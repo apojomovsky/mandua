@@ -9,6 +9,7 @@
    committed index remains available and the error is surfaced.
 3. Search matches a literal phrase using SQLite FTS5's Unicode tokenizer,
    case-insensitively and without requiring users to write FTS query syntax.
+   The last word of the phrase also matches as a prefix.
    Results are sorted note identifiers; an empty phrase returns no results.
 4. External note additions, edits and removals are reflected after refresh.
    The development CLI refreshes before each search. Concurrent external writes

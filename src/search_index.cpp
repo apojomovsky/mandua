@@ -46,7 +46,7 @@ std::string literal_phrase(std::string_view phrase) {
     if (c == '"') quoted += '"';
     quoted += c;
   }
-  quoted += '"';
+  quoted += "\"*";
   return quoted;
 }
 
