@@ -83,11 +83,14 @@ if(MANDUA_GUI)
     find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
   endif()
   find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
-  add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/main.cc
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/icon.svg)
+  file(READ assets/icon.svg ICON)
+  configure_file(cmake/logo.h.in generated/mandua_logo.h @ONLY)
+  add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/logo.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
                  src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
                  src/gui/tab_art.cc src/gui/tab_pane.cc src/gui/theme.cc)
-  target_include_directories(mandua-gui PRIVATE src)
+  target_include_directories(mandua-gui PRIVATE src "${CMAKE_BINARY_DIR}/generated")
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
   target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})

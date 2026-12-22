@@ -1,0 +1,3 @@
+#pragma once
+/** @brief The application icon, from assets/icon.svg. */
+inline constexpr const char* kIconSvg = R"svg(@ICON@)svg";

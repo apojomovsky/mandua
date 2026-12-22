@@ -30,6 +30,11 @@ Bar::Bar(wxWindow* parent, const Style& style)
   });
 }
 
+void Bar::SetPicture(const wxBitmapBundle& picture) {
+  picture_ = picture;
+  Refresh();
+}
+
 void Bar::SetLeft(const wxString& text, const wxColour& colour) {
   left_ = text;
   left_colour_ = colour;
@@ -128,11 +133,18 @@ void Bar::Paint() {
   const int padding = Px(this, 16);
   const int right_width = dc.GetTextExtent(right_).GetWidth();
   const int top = (size.GetHeight() - dc.GetCharHeight()) / 2;
+  int start = padding;
+  if (picture_.IsOk()) {
+    const int side = Px(this, 22);
+    dc.DrawBitmap(picture_.GetBitmap(wxSize(side, side)), start,
+                  (size.GetHeight() - side) / 2, /*useMask=*/true);
+    start += side + Px(this, 8);
+  }
   dc.SetTextForeground(left_colour_);
   dc.DrawText(wxControl::Ellipsize(
                   left_, dc, wxELLIPSIZE_END,
-                  size.GetWidth() - right_width - ItemWidth() - 4 * padding),
-              padding, top);
+                  size.GetWidth() - right_width - ItemWidth() - 3 * padding),
+              start, top);
   dc.SetTextForeground(right_colour_);
   dc.DrawText(right_, size.GetWidth() - right_width - padding, top);
   if (!item_) return;

@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="Mandu'a notes" width="320"></p>
+
 # Mandu'a
 
 Mandu'a is an offline-first note-taking application in early development. The

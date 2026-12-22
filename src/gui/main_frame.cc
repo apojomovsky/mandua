@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "gui/logo.h"
 #include "gui/palette.h"
 #include "gui/sync_dialog.h"
 #include "gui/theme.h"
@@ -117,6 +118,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   ApplyTheme(settings_);
   SetMinSize(FromDIP(wxSize(640, 400)));
   SetSize(FromDIP(wxSize(1200, 780)));
+  SetIcons(LogoIcons());
   BuildMenus();
 
   splitter_ = new Splitter(this);
@@ -351,6 +353,7 @@ void MainFrame::RequestSync() {
 wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
   title_ = new Bar(panel, {&Theme::sidebar, 12, wxFONTWEIGHT_BOLD, 44});
+  title_->SetPicture(Logo(22));
   title_->OnRightClick(
       [this] {
         NewNote();
@@ -525,13 +528,17 @@ void MainFrame::RefreshBacklinks() {
 wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
   panel->SetBackgroundStyle(wxBG_STYLE_PAINT);
-  panel->Bind(wxEVT_PAINT, [panel](wxPaintEvent&) {
+  panel->Bind(wxEVT_PAINT, [panel, logo = Logo(72)](wxPaintEvent&) {
     wxAutoBufferedPaintDC dc(panel);
     const Theme& colours = Colours();
     dc.SetBackground(wxBrush(colours.surface));
     dc.Clear();
     const wxSize size = panel->GetClientSize();
-    int top = size.GetHeight() / 2 - Px(panel, 100);
+    int top = size.GetHeight() / 2 - Px(panel, 145);
+    const int side = Px(panel, 72);
+    dc.DrawBitmap(logo.GetBitmap(wxSize(side, side)),
+                  (size.GetWidth() - side) / 2, top, /*useMask=*/true);
+    top += side + Px(panel, 14);
     const auto line = [&](const wxString& text, double points,
                           wxFontWeight weight, const wxColour& colour) {
       dc.SetFont(UiFont(points, weight));
