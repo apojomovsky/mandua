@@ -24,6 +24,7 @@ uses the same core as the desktop and terminal interfaces.
 | `create_note` | New note |
 | `update_note` | Editing and saving |
 | `append_to_note` | (agents only) |
+| `rename_note` | Rename or move |
 | `trash_note` | Move to trash |
 
 New interface features must add the corresponding tool in the same change.

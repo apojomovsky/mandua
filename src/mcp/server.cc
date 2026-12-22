@@ -197,6 +197,11 @@ Json TrashNote(Workspace& workspace, const Json& arguments) {
   return {{"id", id}, {"trashed", true}};
 }
 
+Json RenameNote(Workspace& workspace, const Json& arguments) {
+  return {{"id", workspace.Rename(Argument(arguments, "id"),
+                                  Text(arguments, "name"))}};
+}
+
 struct Tool {
   const char* name;
   const char* description;
@@ -207,7 +212,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 8> kTools = {{
+constexpr std::array<Tool, 9> kTools = {{
     {"list_notes", "List note ids, optionally only those inside a folder.",
      "folder?", true, false, ListNotes},
     {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
@@ -224,6 +229,9 @@ constexpr std::array<Tool, 8> kTools = {{
      "id content revision", false, true, UpdateNote},
     {"append_to_note", "Add Markdown at the end of a note.", "id text", false,
      false, AppendToNote},
+    {"rename_note",
+     "Rename or move a note. `name` may include folders, like `work/Plan`.",
+     "id name", false, false, RenameNote},
     {"trash_note", "Move a note to the recoverable trash.", "id", false, true,
      TrashNote},
 }};

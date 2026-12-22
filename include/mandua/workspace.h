@@ -78,6 +78,16 @@ class Workspace {
    */
   bool Trash(std::string_view id);
 
+  /** @brief Gives a note a new name, possibly in another folder.
+   * @param id Existing note identifier.
+   * @param name New name, as accepted by Create.
+   * @return New identifier.
+   * @throws std::invalid_argument if the note is absent, the name is unusable
+   * or another note has it.
+   * @throws std::runtime_error if the note cannot be moved.
+   */
+  std::string Rename(std::string_view id, std::string_view name);
+
   /** @brief Makes the next search observe external changes. */
   void InvalidateIndex() { index_stale_ = true; }
 

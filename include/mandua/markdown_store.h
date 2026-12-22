@@ -67,6 +67,14 @@ class MarkdownStore {
    */
   bool Remove(std::string_view id) const;
 
+  /** @brief Renames a note, without replacing another one.
+   * @param from Existing note identifier.
+   * @param to New identifier; missing folders are created.
+   * @throws std::invalid_argument if an identifier is invalid or `to` is taken.
+   * @throws std::filesystem::filesystem_error if `from` cannot be moved.
+   */
+  void Rename(std::string_view from, std::string_view to) const;
+
  private:
   std::filesystem::path root_;
   [[nodiscard]] std::filesystem::path NotePath(std::string_view id) const;

@@ -66,7 +66,8 @@ make mcp-config                       # or NOTES=/path/to/notes
 ```
 
 This builds the server and prints the configuration to add to your MCP client.
-Agents can list, find, search, read, create, edit, append to and trash notes, as
+Agents can list, find, search, read, create, edit, append to, rename and trash
+notes, as
 described in the [MCP specification](specs/0006-mcp-server.md). An edit is
 refused if the note changed since the agent read it, and trashed notes stay in
 `.trash/`. The server runs in Docker without network access, but your client can
