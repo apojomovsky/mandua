@@ -1,0 +1,141 @@
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
+
+#include "mcp/server.h"
+#include "test_directory.h"
+
+using nlohmann::json;
+
+namespace {
+
+json Send(mandua::mcp::Server& server, const json& message) {
+  const auto response = server.Handle(message.dump());
+  REQUIRE(response);
+  REQUIRE(response->find('\n') == std::string::npos);
+  return json::parse(*response);
+}
+
+json Request(const std::string& method, json params = json::object()) {
+  params["_meta"] = {
+      {"io.modelcontextprotocol/protocolVersion", "2026-07-28"},
+      {"io.modelcontextprotocol/clientCapabilities", json::object()}};
+  return {
+      {"jsonrpc", "2.0"}, {"id", 1}, {"method", method}, {"params", params}};
+}
+
+json Call(mandua::mcp::Server& server, const std::string& tool,
+          const json& arguments = json::object()) {
+  return Send(server,
+              Request("tools/call", {{"name", tool}, {"arguments", arguments}}))
+      .at("result");
+}
+
+bool Failed(const json& result) {
+  return result.at("isError").get<bool>();
+}
+
+json Data(const json& result) {
+  REQUIRE_FALSE(Failed(result));
+  return result.at("structuredContent");
+}
+
+}  // namespace
+
+TEST_CASE("both protocol eras are served") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+
+  const auto discover = Send(server, Request("server/discover"));
+  REQUIRE(discover["result"]["supportedVersions"][0] == "2026-07-28");
+  REQUIRE(discover["result"]["resultType"] == "complete");
+
+  const json bare = {{"jsonrpc", "2.0"}, {"id", 2}, {"method", "tools/list"}};
+  REQUIRE(Send(server, bare)["error"]["code"] == -32602);
+
+  const auto hello =
+      Send(server, {{"jsonrpc", "2.0"},
+                    {"id", "a"},
+                    {"method", "initialize"},
+                    {"params", {{"protocolVersion", "2025-06-18"}}}});
+  REQUIRE(hello["id"] == "a");
+  REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
+  REQUIRE_FALSE(server.Handle(
+      R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 8);
+}
+
+TEST_CASE("malformed messages get protocol errors") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+  REQUIRE(json::parse(*server.Handle("{"))["error"]["code"] == -32700);
+  REQUIRE(json::parse(*server.Handle("[]"))["error"]["code"] == -32600);
+  REQUIRE(Send(server, Request("nope"))["error"]["code"] == -32601);
+  REQUIRE(Send(server, Request("tools/call",
+                               {{"name", "nope"}}))["error"]["code"] == -32602);
+  auto future = Request("tools/list");
+  future["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] = "2999";
+  const auto error = Send(server, future)["error"];
+  REQUIRE(error["code"] == -32022);
+  REQUIRE(error["data"]["requested"] == "2999");
+}
+
+TEST_CASE("an agent can create, find, edit and trash notes") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+
+  const auto created =
+      Data(Call(server, "create_note",
+                {{"name", "work/Plan"}, {"content", "# Plan\nbuy yerba\n"}}));
+  REQUIRE(created["id"] == "work/Plan");
+  REQUIRE(Failed(Call(server, "create_note", {{"name", "work/Plan"}})));
+  REQUIRE(Data(Call(server, "list_notes", {{"folder", "work"}}))["notes"] ==
+          json{"work/Plan"});
+  REQUIRE(Data(Call(server, "find_notes", {{"query", "wpl"}}))["notes"] ==
+          json{"work/Plan"});
+  const auto found = Data(Call(server, "search_notes", {{"query", "Yerba"}}));
+  REQUIRE(found["results"][0]["id"] == "work/Plan");
+  REQUIRE(found["results"][0]["excerpt"] == "buy yerba");
+
+  const auto read = Data(Call(server, "read_note", {{"id", "work/Plan"}}));
+  REQUIRE(read["content"] == "# Plan\nbuy yerba\n");
+  Data(Call(server, "append_to_note", {{"id", "work/Plan"}, {"text", "more"}}));
+  REQUIRE(workspace.Read("work/Plan") == "# Plan\nbuy yerba\nmore\n");
+
+  const json stale = {
+      {"id", "work/Plan"}, {"content", "lost"}, {"revision", read["revision"]}};
+  REQUIRE(Failed(Call(server, "update_note", stale)));
+  REQUIRE(workspace.Read("work/Plan") == "# Plan\nbuy yerba\nmore\n");
+  auto fresh = stale;
+  fresh["revision"] =
+      Data(Call(server, "read_note", {{"id", "work/Plan"}}))["revision"];
+  Data(Call(server, "update_note", fresh));
+  REQUIRE(workspace.Read("work/Plan") == "lost");
+
+  Data(Call(server, "trash_note", {{"id", "work/Plan"}}));
+  REQUIRE(Failed(Call(server, "read_note", {{"id", "work/Plan"}})));
+  REQUIRE(std::filesystem::exists(temporary.Path() / ".trash/work/Plan.md"));
+}
+
+TEST_CASE("agents cannot escape the notes or damage unreadable files") {
+  TemporaryDirectory temporary;
+  const auto root = temporary.Path() / "notes";
+  mandua::Workspace workspace(root);
+  std::ofstream(temporary.Path() / "secret.md") << "secret";
+  std::ofstream(root / "binary.md", std::ios::binary) << "\xff\xfe";
+  mandua::mcp::Server server(workspace);
+  REQUIRE(Failed(Call(server, "read_note", {{"id", "../secret"}})));
+  REQUIRE(Failed(Call(server, "create_note", {{"name", "../escape"}})));
+  REQUIRE_FALSE(std::filesystem::exists(temporary.Path() / "escape.md"));
+  REQUIRE(Failed(Call(server, "read_note", {{"id", "binary"}})));
+  REQUIRE(Failed(
+      Call(server, "append_to_note", {{"id", "binary"}, {"text", "x"}})));
+  REQUIRE(Failed(Call(server, "read_note", {{"id", 3}})));
+  REQUIRE(workspace.Read("binary") == "\xff\xfe");
+}

@@ -12,10 +12,11 @@ NOTES ?= $(HOME)/mandua-notes
 # Optimised by default: typing latency in a Debug build is very noticeable.
 BUILD_TYPE ?= RelWithDebInfo
 
-.PHONY: help image bootstrap configure build run tui gui gui-test test lint format tidy docs check clean FORCE
+.PHONY: help image bootstrap configure build run tui gui mcp-config gui-test test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes)' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
+	  'mcp-config Print the MCP client configuration (NOTES=dir)' \
 	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker (BUILD_TYPE=Debug to debug)' \
 	  'run        Run the development CLI in Docker (ARGS="...")' \
@@ -68,6 +69,11 @@ tui: build
 	@mkdir -p "$(NOTES)"
 	@docker run --rm -it $(DOCKER_OPTIONS) -v "$(abspath $(NOTES)):/notes" \
 	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
+
+mcp-config: build
+	@mkdir -p "$(NOTES)"
+	@printf '{\n  "mcpServers": {\n    "mandua": {\n      "command": "%s",\n      "args": ["%s"]\n    }\n  }\n}\n' \
+	  "$(CURDIR)/scripts/mcp.sh" "$(abspath $(NOTES))"
 
 run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)

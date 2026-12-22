@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 add_library(mandua_core src/edit_session.cc src/markdown_store.cc src/note_tree.cc
             src/search_index.cc src/text.cc src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
@@ -21,6 +22,12 @@ endif()
 
 add_executable(mandua src/main.cc)
 target_link_libraries(mandua PRIVATE mandua_core)
+
+add_library(mandua_mcp_lib src/mcp/server.cc)
+target_include_directories(mandua_mcp_lib PUBLIC src)
+target_link_libraries(mandua_mcp_lib PUBLIC mandua_core PRIVATE nlohmann_json::nlohmann_json)
+add_executable(mandua-mcp src/mcp/main.cc)
+target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
 add_library(mandua_tui_lib src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
@@ -53,8 +60,9 @@ if(BUILD_TESTING)
   find_package(Catch2 3 CONFIG REQUIRED)
   add_executable(mandua_core_tests tests/markdown_store_test.cc tests/search_index_test.cc
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
-                 tests/note_tree_test.cc)
-  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib Catch2::Catch2WithMain)
+                 tests/note_tree_test.cc tests/mcp_test.cc)
+  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib
+                        nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
   include(Catch)
   catch_discover_tests(mandua_core_tests)
 endif()
