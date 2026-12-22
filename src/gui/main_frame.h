@@ -32,6 +32,7 @@ class MainFrame : public wxFrame {
   void RefreshSidebar();
   void ShowNote();
   void UpdateState();
+  void Recount();
   void Report(const wxString& message, bool warning = false);
   bool Save();
   bool OpenNote(const std::string& id);
@@ -58,6 +59,8 @@ class MainFrame : public wxFrame {
   wxWindow* empty_ = nullptr;
   wxWindow* page_ = nullptr;
   wxTimer autosave_;
+  wxTimer recount_;
+  std::size_t words_ = 0;
   wxString notice_;
   std::set<std::string> collapsed_;
   bool loading_ = false;

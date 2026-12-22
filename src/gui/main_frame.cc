@@ -92,7 +92,8 @@ MainFrame::MainFrame(const std::filesystem::path& root)
     : wxFrame(nullptr, wxID_ANY, "Mandu'a"),
       workspace_(root),
       session_(workspace_),
-      autosave_(this) {
+      autosave_(this),
+      recount_(this) {
   SetBackgroundColour(kSidebar);
   SetMinSize(FromDIP(wxSize(640, 400)));
   SetSize(FromDIP(wxSize(1200, 780)));
@@ -105,9 +106,18 @@ MainFrame::MainFrame(const std::filesystem::path& root)
 
   Bind(wxEVT_CHAR_HOOK, &MainFrame::HandleShortcut, this);
   Bind(wxEVT_CLOSE_WINDOW, &MainFrame::HandleClose, this);
-  Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
-    Save();
-  });
+  Bind(
+      wxEVT_TIMER,
+      [this](wxTimerEvent&) {
+        Save();
+      },
+      autosave_.GetId());
+  Bind(
+      wxEVT_TIMER,
+      [this](wxTimerEvent&) {
+        Recount();
+      },
+      recount_.GetId());
   Bind(wxEVT_ACTIVATE, [this](wxActivateEvent& event) {
     if (!IsBeingDeleted()) {
       if (event.GetActive()) {
@@ -210,9 +220,11 @@ wxWindow* MainFrame::BuildContent() {
   editor_->Bind(wxEVT_STC_CHANGE, [this](wxStyledTextEvent&) {
     if (loading_) return;
     autosave_.StartOnce(800);
+    // Counting words reads the whole note, so it waits for a pause in typing.
+    recount_.StartOnce(150);
     Report("");
-    UpdateState();
   });
+  // Also follows every change.
   editor_->Bind(wxEVT_STC_UPDATEUI, [this](wxStyledTextEvent&) {
     UpdateState();
   });
@@ -259,6 +271,7 @@ void MainFrame::ShowNote() {
   loading_ = true;
   editor_->Load(session_.Contents(), session_.ReadOnly());
   loading_ = false;
+  Recount();
   page_->Show(open);
   empty_->Show(!open);
   page_->GetParent()->Layout();
@@ -276,6 +289,12 @@ void MainFrame::ShowNote() {
   UpdateState();
 }
 
+void MainFrame::Recount() {
+  recount_.Stop();
+  words_ = CountWords(editor_->Bytes());
+  UpdateState();
+}
+
 void MainFrame::UpdateState() {
   const auto& id = session_.Id();
   if (id.empty()) {
@@ -285,8 +304,7 @@ void MainFrame::UpdateState() {
     SetTitle("Mandu'a");
     return;
   }
-  const std::string bytes = editor_->Bytes();
-  const bool dirty = !session_.ReadOnly() && bytes != session_.Contents();
+  const bool dirty = !session_.ReadOnly() && editor_->GetModify();
   header_->SetLeft(Breadcrumb(id), kText);
   if (session_.ReadOnly()) {
     header_->SetRight("Read-only", kWarning);
@@ -294,9 +312,8 @@ void MainFrame::UpdateState() {
     header_->SetRight(dirty ? "Editing" : "Saved", dirty ? kAccent : kMuted);
   }
   const int position = editor_->GetCurrentPos();
-  const auto words = CountWords(bytes);
-  status_->SetRight(wxString::Format("%zu %s    Ln %d, Col %d", words,
-                                     words == 1 ? "word" : "words",
+  status_->SetRight(wxString::Format("%zu %s    Ln %d, Col %d", words_,
+                                     words_ == 1 ? "word" : "words",
                                      editor_->LineFromPosition(position) + 1,
                                      editor_->GetColumn(position) + 1),
                     kMuted);
@@ -323,6 +340,7 @@ bool MainFrame::Save() {
       Report("");
       RefreshSidebar();
     }
+    editor_->SetSavePoint();
     UpdateState();
     return true;
   } catch (const std::exception& error) {
@@ -338,7 +356,8 @@ bool MainFrame::OpenNote(const std::string& id) {
   bool opened = false;
   Guard([&] {
     opened = session_.Open(id);
-    RefreshSidebar();
+    // Rescanning the notes here would make arrowing through them lag.
+    if (!opened || !tree_->Select(Text(id))) RefreshSidebar();
     ShowNote();
   });
   return opened;
