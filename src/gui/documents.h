@@ -1,6 +1,7 @@
 #pragma once
 
 #include <wx/panel.h>
+#include <wx/sizer.h>
 #include <wx/timer.h>
 
 #include <filesystem>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "gui/editor.h"
+#include "gui/format_bar.h"
 #include "gui/markdown_view.h"
 #include "mandua/edit_session.h"
 #include "mandua/pane_layout.h"
@@ -59,6 +61,11 @@ class Document : public wxPanel {
    * @return Current view.
    */
   [[nodiscard]] View Showing() const { return view_; }
+
+  /** @brief Brings the formatting row up to date.
+   * @param current Whether this is the note that commands act on.
+   */
+  void UpdateFormats(bool current);
 
   /** @brief Brings the formatted text up to date, if shown. */
   void Render();
@@ -117,9 +124,14 @@ class Document : public wxPanel {
   [[nodiscard]] bool Loading() const { return loading_; }
 
  private:
+  void PlaceFormats();
+
   EditSession session_;
   const Settings& settings_;
   std::filesystem::path root_;
+  wxSizer* views_ = nullptr;
+  wxSizerItem* gap_ = nullptr;
+  FormatBar* formats_;
   Editor* editor_;
   wxWindow* divider_ = nullptr;
   MarkdownView* reader_ = nullptr;

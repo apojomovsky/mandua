@@ -57,10 +57,20 @@ Code:
 | `Ctrl+Q` | Save and quit |
 
 Settings cover Vim mode, dark or light theme, accent colour, zoom, editor font
-and size, column width, line numbers, word wrap, tab width, autosave delay and
+and size, column width, live preview, formatting bar, line numbers, word wrap, tab width, autosave delay and
 automatic sync. *Sync Now* is in the File menu and the command palette.
 Not there yet: replace, custom keybindings and the same note in two panes. See
 the [workbench specification](specs/0009-desktop-workbench.md).
+
+## Writing
+
+Notes look formatted while you type: Markdown symbols show only on the line you
+are editing, and clicking a checkbox ticks it. *Toggle Live Preview* switches to
+plain source. A row of buttons above the note sets the text style and adds bold,
+italic, lists, checklists, quotes, code and links; the same actions are in the
+Format menu and the palette, and *Toggle Formatting Bar* hides the row. `Enter`
+continues a list. Tables and images are drawn only in the formatted note. See
+the [live editing specification](specs/0015-live-editing.md).
 
 ## Links between notes
 

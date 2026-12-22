@@ -30,6 +30,10 @@ struct Settings {
   bool line_numbers = false;
   /** @brief Whether long lines wrap. */
   bool word_wrap = true;
+  /** @brief Whether the editor hides Markdown symbols away from the cursor. */
+  bool live_preview = true;
+  /** @brief Whether the row of formatting buttons is shown. */
+  bool format_bar = true;
   /** @brief Spaces per indentation step. */
   int tab_width = 4;
   /** @brief Pause in typing after which a note is saved, in milliseconds. */

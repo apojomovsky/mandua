@@ -140,6 +140,13 @@ class MainFrame : public wxFrame {
   void NextTabCommand();
   void PreviousTabCommand();
   void RevealCommand();
+  void ApplyFormat(markdown::Format format);
+  template <markdown::Format format>
+  void FormatCommand() {
+    ApplyFormat(format);
+  }
+  void LivePreviewCommand();
+  void FormatBarCommand();
   void PreviewCommand();
   void SidePreviewCommand();
   void FollowLinkCommand();

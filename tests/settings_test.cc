@@ -31,6 +31,8 @@ TEST_CASE("every preference persists and is kept in range") {
   settings.line_width = 900;
   settings.line_numbers = true;
   settings.word_wrap = false;
+  settings.live_preview = false;
+  settings.format_bar = false;
   settings.tab_width = 2;
   settings.autosave_ms = 2000;
   settings.sidebar_width = 320;
@@ -46,6 +48,8 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK(loaded.line_width == 900);
   CHECK(loaded.line_numbers);
   CHECK_FALSE(loaded.word_wrap);
+  CHECK_FALSE(loaded.live_preview);
+  CHECK_FALSE(loaded.format_bar);
   CHECK(loaded.tab_width == 2);
   CHECK(loaded.autosave_ms == 2000);
   CHECK(loaded.sidebar_width == 320);

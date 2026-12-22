@@ -60,10 +60,23 @@ Document::Document(wxWindow* parent, EditSession session,
       session_(std::move(session)),
       settings_(settings),
       root_(std::move(root)),
+      formats_(new FormatBar(this,
+                             [this](markdown::Format format) {
+                               editor_->ApplyFormat(format);
+                               editor_->SetFocus();
+                             })),
       editor_(new Editor(this, settings)) {
-  auto* sizer = new wxBoxSizer(wxHORIZONTAL);
-  sizer->Add(editor_, 1, wxEXPAND | wxTOP, Px(this, 18));
+  views_ = new wxBoxSizer(wxHORIZONTAL);
+  views_->Add(editor_, 1, wxEXPAND);
+  auto* sizer = new wxBoxSizer(wxVERTICAL);
+  sizer->Add(formats_, 0, wxEXPAND | wxTOP, Px(this, 4));
+  gap_ = sizer->AddSpacer(Px(this, 18));
+  sizer->Add(views_, 1, wxEXPAND);
   SetSizer(sizer);
+  editor_->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+    formats_->SetIndent(editor_->Indent());
+    event.Skip();
+  });
   Restyle();
 }
 
@@ -71,15 +84,34 @@ void Document::Restyle() {
   SetBackgroundColour(Colours().surface);
   editor_->ApplyAppearance(settings_);
   editor_->SetVim(settings_.vim_mode);
+  formats_->Restyle();
+  formats_->SetIndent(editor_->Indent());
+  PlaceFormats();
   if (divider_ != nullptr) divider_->SetBackgroundColour(Colours().border);
   Render();
   Refresh();
+}
+
+void Document::PlaceFormats() {
+  const bool shown =
+      settings_.format_bar && view_ != View::kReading && !session_.ReadOnly();
+  formats_->Show(shown);
+  // The formatted text brings its own margin.
+  const int gap = shown ? 6 : view_ == View::kReading ? 0 : 18;
+  gap_->AssignSpacer(0, Px(this, gap));
+  Layout();
+}
+
+void Document::UpdateFormats(bool current) {
+  formats_->SetActive(current);
+  if (current) formats_->SetTextStyle(editor_->TextStyle());
 }
 
 void Document::Load() {
   loading_ = true;
   editor_->Load(session_.Contents(), session_.ReadOnly());
   loading_ = false;
+  PlaceFormats();
   Render();
 }
 
@@ -94,15 +126,15 @@ void Document::SetView(View view) {
     reader_->Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent&) {
       if (menu_) menu_();
     });
-    GetSizer()->Add(divider_, 0, wxEXPAND);
-    GetSizer()->Add(reader_, 1, wxEXPAND);
+    views_->Add(divider_, 0, wxEXPAND);
+    views_->Add(reader_, 1, wxEXPAND);
   }
-  GetSizer()->Show(editor_, view != View::kReading);
+  views_->Show(editor_, view != View::kReading);
   if (reader_ != nullptr) {
-    GetSizer()->Show(divider_, view == View::kSplit);
-    GetSizer()->Show(reader_, view != View::kSource);
+    views_->Show(divider_, view == View::kSplit);
+    views_->Show(reader_, view != View::kSource);
   }
-  Layout();
+  PlaceFormats();
   Render();
 }
 
@@ -247,6 +279,7 @@ void Documents::Switched() {
     current->Text().TakeRegister(last_->Text());
   }
   last_ = current;
+  if (current != nullptr) current->UpdateFormats(true);
   if (handlers_.switched) handlers_.switched();
 }
 
@@ -334,7 +367,9 @@ void Documents::Watch(Document& document) {
     if (handlers_.edited) handlers_.edited();
   });
   // Also follows every change.
-  editor.Bind(wxEVT_STC_UPDATEUI, [this, page](wxStyledTextEvent&) {
+  editor.Bind(wxEVT_STC_UPDATEUI, [this, page](wxStyledTextEvent& event) {
+    event.Skip();
+    page->UpdateFormats(page == Current());
     if (page == Current() && handlers_.changed) handlers_.changed();
   });
   for (const auto& type :
@@ -503,6 +538,8 @@ void Documents::RepaintTabs() {
   for (auto* pane : Panes()) {
     for (auto* child : pane->GetChildren()) child->Refresh();
   }
+  const auto* current = Current();
+  for (auto* document : All()) document->UpdateFormats(document == current);
 }
 
 Documents::Node* Documents::Find(

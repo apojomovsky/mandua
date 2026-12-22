@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/format.h"
+#include "mandua/live_view.h"
 #include "mandua/settings.h"
 #include "mandua/vim.h"
 
@@ -88,8 +90,20 @@ class Editor : public wxStyledTextCtrl {
    */
   [[nodiscard]] std::optional<std::string> LinkAt(int position);
 
-  /** @brief Colours the wiki links; call after the text changes. */
-  void MarkLinks();
+  /** @brief Applies or removes formatting at the selection.
+   * @param format What to apply.
+   */
+  void ApplyFormat(markdown::Format format);
+
+  /** @brief Gets the text style of the line with the cursor.
+   * @return Style, as in markdown::TextStyleAt.
+   */
+  [[nodiscard]] markdown::Format TextStyle();
+
+  /** @brief Gets the space left of the writing column.
+   * @return Distance in pixels.
+   */
+  [[nodiscard]] int Indent() const;
 
   /** @brief Sets how files get into the note.
    * @param paste Tries to paste files or a picture; false pastes text instead.
@@ -105,6 +119,13 @@ class Editor : public wxStyledTextCtrl {
   class Drop;
 
   void ApplyStyles(const Settings& settings);
+  void ShowLive();
+  void MarkLinks();
+  void Change(const markdown::TextEdit& edit);
+  [[nodiscard]] std::string_view Contents();
+  void DrawGlyphs();
+  [[nodiscard]] wxRect GlyphArea(const markdown::Glyph& glyph);
+  bool TickAt(const wxPoint& point);
   void CentreColumn();
   void OfferNames();
   void CloseLink();
@@ -115,6 +136,11 @@ class Editor : public wxStyledTextCtrl {
   void Restore(VimResult::History history);
   void ShowMode();
 
+  markdown::LiveView live_;
+  // Styles in use, kept in step with the text; stale while it changes.
+  std::string styles_;
+  bool stale_ = true;
+  bool live_preview_ = true;
   int line_width_ = 760;
   bool line_numbers_ = false;
   Vim vim_;
