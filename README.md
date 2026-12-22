@@ -90,7 +90,8 @@ make check      # Format check, docs, tests, clang-tidy and the GUI test.
 make run ARGS=".notes list"
 ```
 
-Builds are optimised with debug symbols by default; use
+Builds use Clang 22 and lld, for the project and its vcpkg dependencies, and
+are optimised with debug symbols by default; use
 `make build BUILD_TYPE=Debug` for an unoptimised one. `make gui-test` drives the
 desktop app on a virtual display and leaves screenshots in `.build/screenshots`.
 

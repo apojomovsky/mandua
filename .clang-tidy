@@ -1,5 +1,6 @@
 # Drake / Google naming. Trivial accessors may stay snake_case with a NOLINT.
-Checks: 'clang-diagnostic-*,clang-analyzer-*,readability-identifier-naming,google-explicit-constructor,google-build-using-namespace,google-readability-casting'
+Checks: 'clang-diagnostic-*,clang-analyzer-*,-clang-analyzer-optin.core.EnumCastOutOfRange,readability-identifier-naming,google-explicit-constructor,google-build-using-namespace,google-readability-casting'
+# The check excluded above fires on flag enums inside Catch2's assertion macros.
 WarningsAsErrors: '*'
 HeaderFilterRegex: '^/workspace/(include|src|tests)/'
 CheckOptions:
