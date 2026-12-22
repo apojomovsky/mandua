@@ -1,0 +1,217 @@
+#!/bin/sh
+# Types and clicks in the live preview under a virtual X server and checks both
+# the saved notes and what is drawn.
+# Usage: xvfb-run gui_format.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+notes=$(mktemp -d)
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "$notes"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui format test: $1" >&2
+  import -window root "$shots/failure.png" || true
+  exit 1
+}
+
+# Waits up to five seconds for a command to succeed.
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.2
+}
+
+text() {
+  xdotool type --delay 40 -- "$1"
+  sleep 0.2
+}
+
+click() {
+  xdotool mousemove "$1" "$2"
+  sleep 0.1
+  xdotool click 1
+  sleep 0.3
+}
+
+shot() {
+  sleep 0.3
+  import -window root "$shots/$1.png"
+}
+
+# Saves and compares the note with the remaining arguments, one per line.
+expect() {
+  what=$1
+  shift
+  key ctrl+s
+  printf '%s\n' "$@" >"$notes/expected"
+  # Notes typed here do not end in a newline.
+  { cat "$notes/Note.md" && echo; } >"$notes/actual"
+  diff -u "$notes/expected" "$notes/actual" >&2 || fail "$what"
+}
+
+# Runs a command by name.
+command() {
+  key ctrl+shift+p
+  text "$1"
+  key Return
+}
+
+clear() {
+  key ctrl+a Delete
+}
+
+# Counts the pixels of an area that differ between two screenshots.
+changed() {
+  compare -metric AE -extract "$3" "$shots/$1.png" "$shots/$2.png" null: \
+    2>&1 | cut -d' ' -f1 || true
+}
+
+mkdir -p "$shots" "$notes/.mandua"
+openbox >/dev/null 2>&1 &
+wm=$!
+sleep 0.5
+printf 'Note\nNote\n' >"$notes/.mandua/session"
+printf 'start' >"$notes/Note.md"
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
+xdotool windowactivate --sync "$window"
+xdotool windowsize "$window" 1280 760
+sleep 1
+
+# Centres of the buttons.
+row=104
+bold=501
+italic=529
+bullets=570
+numbers=598
+tasks=626
+quote=667
+code=695
+link=723
+
+click 700 400
+clear
+text "a word"
+click $bold $row
+text "s"
+expect "bold takes the word at the cursor" "a **words**"
+click $bold $row
+click $italic $row
+expect "bold gives way to italic" "a *words*"
+click $italic $row
+key ctrl+z ctrl+z ctrl+z
+expect "each action is one undo step" "a **words**"
+
+clear
+text "one"
+click $bullets $row
+key Return
+text "two"
+key Return Return
+text "end"
+expect "Enter continues and ends a list" "- one" "- two" "end"
+key ctrl+a
+click $numbers $row
+expect "numbers replace bullets" "1. one" "2. two" "3. end"
+click $quote $row
+click $tasks $row
+expect "quoted checklist" "> - [ ] one" "> - [ ] two" "> - [ ] end"
+click $tasks $row
+click $quote $row
+click $code $row
+expect "several lines become a block" '```' one two end '```'
+
+clear
+text "site"
+click $link $row
+text "https://a.org"
+expect "the address goes in the brackets" "[site](https://a.org)"
+
+# The style list opens below its button.
+clear
+text "Trip"
+click 430 $row
+key Down Down Return
+key End
+key Return
+text "- [ ] pack"
+key Return Return
+text "see **bold**"
+expect "a title is chosen from the list" "# Trip" "- [ ] pack" "see **bold**"
+shot editing
+
+# Clicking the box only changes its letter.
+click 406 171
+expect "clicking a box ticks it" "# Trip" "- [x] pack" "see **bold**"
+click 406 171
+expect "clicking again unticks it" "# Trip" "- [ ] pack" "see **bold**"
+
+# Symbols show on the edited line only: the first line changes with the cursor.
+key ctrl+End
+shot last-line
+key ctrl+Home
+shot first-line
+[ "$(changed last-line first-line 300x26+390+128)" -gt 100 ] ||
+  fail "the marks of the title did not appear"
+[ "$(changed last-line first-line 300x26+390+186)" -gt 100 ] ||
+  fail "the marks of the last line did not disappear"
+[ "$(changed last-line first-line 300x26+390+158)" -eq 0 ] ||
+  fail "a line without the cursor changed"
+
+command "Toggle Live Preview"
+shot source
+key ctrl+End
+shot source-end
+# The caret itself is a few pixels wide.
+[ "$(changed source source-end 300x26+400+128)" -lt 100 ] ||
+  fail "plain source changes with the cursor"
+grep -qx 'live_preview=off' "$notes/.mandua/settings" ||
+  fail "the choice is not kept"
+command "Toggle Live Preview"
+command "Toggle Formatting Bar"
+grep -qx 'format_bar=off' "$notes/.mandua/settings" ||
+  fail "the row stays"
+shot no-row
+command "Toggle Formatting Bar"
+
+command "Toggle Vim Mode"
+key ctrl+End
+text "o- a"
+key Return
+text "b"
+key Escape
+expect "Vim continues lists while inserting" \
+  "# Trip" "- [ ] pack" "see **bold**" "- a" "- b"
+key u
+expect "Vim undoes the insertion at once" \
+  "# Trip" "- [ ] pack" "see **bold**"
+key Return
+expect "Enter only moves in normal mode" "# Trip" "- [ ] pack" "see **bold**"
+command "Checklist"
+expect "commands are in the palette" "# Trip" "- [ ] pack" \
+  "- [ ] see **bold**"
+command "Toggle Light Theme"
+shot light
+
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+echo "gui format test: passed"

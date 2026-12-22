@@ -1,0 +1,88 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+namespace mandua::markdown {
+
+/** @brief How a byte of Markdown source is shown while it is edited. */
+enum class Look : std::uint8_t {
+  /** @brief Running text. */
+  kText,
+  /** @brief Heading of level 1. */
+  kHeading1,
+  /** @brief Heading of level 2. */
+  kHeading2,
+  /** @brief Heading of level 3 to 6. */
+  kHeading3,
+  /** @brief Quoted, struck or completed text. */
+  kMuted,
+  /** @brief Inline code. */
+  kCode,
+  /** @brief Code block, with its fences and line ends. */
+  kCodeBlock,
+  /** @brief Table, best shown with aligned columns. */
+  kTable,
+  /** @brief Symbols that stay visible, such as those of an image. */
+  kSyntax,
+  /** @brief Symbols to hide unless their line is being edited. */
+  kHidden,
+};
+
+/** @brief Appearance of one byte. */
+struct ByteStyle {
+  /** @brief Kind of content. */
+  Look look = Look::kSyntax;
+  /** @brief Strong emphasis. */
+  bool bold = false;
+  /** @brief Emphasis. */
+  bool italic = false;
+  /** @brief Struck through. */
+  bool strike = false;
+  /** @brief Part of a link. */
+  bool link = false;
+};
+
+/** @brief A symbol to draw in place of some source. */
+struct Glyph {
+  /** @brief What to draw. */
+  enum class Kind : std::uint8_t {
+    /** @brief Dot in place of a list marker. */
+    kBullet,
+    /** @brief Checkbox in place of `[ ]`. */
+    kTask,
+    /** @brief Vertical bar in place of `>`. */
+    kQuote,
+    /** @brief Horizontal line in place of a rule. */
+    kRule,
+  };
+  /** @brief What to draw. */
+  Kind kind;
+  /** @brief Where the source it stands for starts. */
+  std::size_t begin;
+  /** @brief Just past that source. */
+  std::size_t end;
+  /** @brief Start of the list marker that a checkbox also replaces, or
+   * `begin`. */
+  std::size_t lead;
+  /** @brief Whether a task is done. */
+  bool done = false;
+};
+
+/** @brief Appearance of a note while it is edited. */
+struct LiveView {
+  /** @brief One entry for every byte of the source. */
+  std::vector<ByteStyle> bytes;
+  /** @brief Symbols to draw, in order. */
+  std::vector<Glyph> glyphs;
+};
+
+/** @brief Works out how to show Markdown that stays editable.
+ * @param source Note contents.
+ * @return Its appearance.
+ */
+[[nodiscard]] LiveView ViewLive(std::string_view source);
+
+}  // namespace mandua::markdown

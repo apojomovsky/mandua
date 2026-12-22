@@ -1,6 +1,11 @@
 #include "gui/editor.h"
 
+#include <wx/dcclient.h>
+#include <wx/graphics.h>
+
 #include <algorithm>
+#include <cmath>
+#include <memory>
 #include <utility>
 
 #include "gui/theme.h"
@@ -11,6 +16,39 @@ namespace {
 
 // The first indicator not used by lexers.
 constexpr int kLinkIndicator = wxSTC_INDIC_CONTAINER;
+constexpr int kStrikeIndicator = kLinkIndicator + 1;
+
+// Styles below 32 are free when the application does the styling. Each look has
+// four: plain, bold, italic and both.
+constexpr int kLooks = 5;
+constexpr int kCodeStyle = 4 * kLooks;
+constexpr int kBlockStyle = kCodeStyle + 1;
+constexpr int kTableStyle = kCodeStyle + 2;
+constexpr int kSyntaxStyle = kCodeStyle + 3;
+constexpr int kHiddenStyle = kCodeStyle + 4;
+// Takes up room for a symbol drawn over it.
+constexpr int kRoomStyle = kCodeStyle + 5;
+// Never used, so that it differs from every wanted style.
+constexpr char kNoStyle = 31;
+
+int StyleOf(const markdown::ByteStyle& byte, bool reveal) {
+  using markdown::Look;
+  switch (byte.look) {
+    case Look::kCode:
+      return kCodeStyle;
+    case Look::kCodeBlock:
+      return kBlockStyle;
+    case Look::kTable:
+      return kTableStyle;
+    case Look::kSyntax:
+      return kSyntaxStyle;
+    case Look::kHidden:
+      return reveal ? kSyntaxStyle : kHiddenStyle;
+    default:
+      return 4 * static_cast<int>(byte.look) + (byte.bold ? 1 : 0) +
+             (byte.italic ? 2 : 0);
+  }
+}
 
 }  // namespace
 
@@ -76,11 +114,45 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
   Bind(wxEVT_CHAR, &Editor::HandleChar, this);
   Bind(wxEVT_STC_MODIFIED, [this](wxStyledTextEvent& event) {
     const int changes = wxSTC_MOD_INSERTTEXT | wxSTC_MOD_DELETETEXT;
+    const auto at = static_cast<std::size_t>(event.GetPosition());
+    const auto size = static_cast<std::size_t>(event.GetLength());
+    if ((event.GetModificationType() & wxSTC_MOD_INSERTTEXT) != 0) {
+      styles_.insert(at, size, kNoStyle);
+      stale_ = true;
+    } else if ((event.GetModificationType() & wxSTC_MOD_DELETETEXT) != 0) {
+      styles_.erase(at, size);
+      stale_ = true;
+    }
     if (restoring_ && (event.GetModificationType() & changes) != 0 &&
         (restored_at_ < 0 || event.GetPosition() < restored_at_)) {
       restored_at_ = event.GetPosition();
     }
     event.Skip();
+  });
+  Bind(wxEVT_STC_STYLENEEDED, [this](wxStyledTextEvent&) {
+    ShowLive();
+  });
+  Bind(wxEVT_STC_UPDATEUI, [this](wxStyledTextEvent& event) {
+    // Showing symbols moves the text, which must not happen under a drag.
+    if (stale_ || !wxGetMouseState().LeftIsDown()) ShowLive();
+    event.Skip();
+  });
+  Bind(wxEVT_STC_PAINTED, [this](wxStyledTextEvent&) {
+    DrawGlyphs();
+  });
+  for (const auto& type : {wxEVT_SET_FOCUS, wxEVT_KILL_FOCUS}) {
+    Bind(type, [this](wxFocusEvent& event) {
+      event.Skip();
+      CallAfter([this] {
+        if (!wxGetMouseState().LeftIsDown()) ShowLive();
+      });
+    });
+  }
+  Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
+    event.Skip();
+    CallAfter([this] {
+      ShowLive();
+    });
   });
   // Note names may contain the characters that separate entries by default.
   AutoCompSetSeparator('\n');
@@ -97,6 +169,7 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
     event.Skip();
   });
   Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
+    if (TickAt(event.GetPosition())) return;
     if (event.ControlDown() && follow_) {
       const int position = PositionFromPointClose(event.GetX(), event.GetY());
       if (position >= 0) {
@@ -141,15 +214,185 @@ std::optional<std::string> Editor::LinkAt(int position) {
   return std::nullopt;
 }
 
-void Editor::MarkLinks() {
-  SetIndicatorCurrent(kLinkIndicator);
-  IndicatorClearRange(0, GetTextLength());
-  const std::string_view text(GetCharacterPointer(),
-                              static_cast<std::size_t>(GetTextLength()));
-  for (const auto& link : FindWikiLinks(text)) {
-    IndicatorFillRange(static_cast<int>(link.begin),
-                       static_cast<int>(link.end - link.begin));
+std::string_view Editor::Contents() {
+  return {GetCharacterPointer(), static_cast<std::size_t>(GetTextLength())};
+}
+
+void Editor::Change(const markdown::TextEdit& edit) {
+  BeginUndoAction();
+  SetTargetStart(static_cast<int>(edit.begin));
+  SetTargetEnd(static_cast<int>(edit.end));
+  ReplaceTargetRaw(edit.text.data(), static_cast<int>(edit.text.size()));
+  EndUndoAction();
+  SetSelection(static_cast<int>(edit.selection_begin),
+               static_cast<int>(edit.selection_end));
+  ChooseCaretX();
+}
+
+void Editor::ApplyFormat(markdown::Format format) {
+  if (GetReadOnly()) return;
+  const auto edit = markdown::ApplyFormat(
+      format, Contents(), static_cast<std::size_t>(GetSelectionStart()),
+      static_cast<std::size_t>(GetSelectionEnd()));
+  if (vim_.Mode() != VimMode::kInsert) {
+    vim_.Reset();
+    ShowMode();
   }
+  if (edit) Change(*edit);
+}
+
+markdown::Format Editor::TextStyle() {
+  return markdown::TextStyleAt(Contents(),
+                               static_cast<std::size_t>(GetCurrentPos()));
+}
+
+int Editor::Indent() const {
+  const int width = GetClientSize().GetWidth();
+  return std::max(Px(this, 40), (width - Px(this, line_width_)) / 2);
+}
+
+void Editor::MarkLinks() {
+  using markdown::ByteStyle;
+  for (const auto& [indicator, member] :
+       {std::pair{kLinkIndicator, &ByteStyle::link},
+        std::pair{kStrikeIndicator, &ByteStyle::strike}}) {
+    SetIndicatorCurrent(indicator);
+    IndicatorClearRange(0, GetTextLength());
+    const auto& bytes = live_.bytes;
+    for (std::size_t i = 0; i < bytes.size();) {
+      std::size_t stop = i;
+      while (stop < bytes.size() && bytes[stop].*member) ++stop;
+      if (stop > i) {
+        IndicatorFillRange(static_cast<int>(i), static_cast<int>(stop - i));
+      }
+      i = stop + 1;
+    }
+  }
+}
+
+void Editor::ShowLive() {
+  const auto length = static_cast<std::size_t>(GetTextLength());
+  if (stale_) {
+    live_ = markdown::ViewLive({GetCharacterPointer(), length});
+    stale_ = false;
+    MarkLinks();
+  }
+  // Matches found while typing in the find bar have to be readable too.
+  const bool focused = HasFocus() || GetSelectionStart() != GetSelectionEnd();
+  const auto from = static_cast<std::size_t>(
+      PositionFromLine(LineFromPosition(GetSelectionStart())));
+  const auto to = static_cast<std::size_t>(
+      GetLineEndPosition(LineFromPosition(GetSelectionEnd())));
+  const auto caret = static_cast<std::size_t>(GetCurrentPos());
+  std::string wanted(length, kNoStyle);
+  for (std::size_t i = 0; i < length; ++i) {
+    wanted[i] = static_cast<char>(StyleOf(
+        live_.bytes[i], !live_preview_ || (focused && i >= from && i < to)));
+  }
+  for (const auto& glyph : live_.glyphs) {
+    if (!live_preview_) break;
+    const auto begin = glyph.lead;
+    const bool rule = glyph.kind == markdown::Glyph::Kind::kRule;
+    const bool edited =
+        focused &&
+        (rule ? caret >= from && glyph.begin >= from && glyph.begin <= to
+              : caret > begin && caret < glyph.end);
+    for (auto i = begin; i < glyph.end; ++i) {
+      wanted[i] = static_cast<char>(edited            ? kSyntaxStyle
+                                    : i < glyph.begin ? kHiddenStyle
+                                                      : kRoomStyle);
+    }
+  }
+  bool resized = false;
+  // Only what differs is touched, so moving the cursor costs two lines.
+  for (std::size_t i = 0; i < length;) {
+    if (wanted[i] == styles_[i]) {
+      ++i;
+      continue;
+    }
+    std::size_t stop = i;
+    for (; stop < length && wanted[stop] != styles_[stop]; ++stop) {
+      resized = resized || styles_[stop] != kNoStyle;
+    }
+    StartStyling(static_cast<int>(i));
+    SetStyleBytes(static_cast<int>(stop - i), wanted.data() + i);
+    i = stop;
+  }
+  StartStyling(static_cast<int>(length));
+  styles_ = std::move(wanted);
+  // Lines are wrapped anew when their text changes, but not when showing
+  // symbols makes them longer. Setting any style wraps them all again.
+  if (resized) StyleSetVisible(kHiddenStyle, false);
+}
+
+wxRect Editor::GlyphArea(const markdown::Glyph& glyph) {
+  const auto at = PointFromPosition(static_cast<int>(glyph.begin));
+  const auto end = PointFromPosition(static_cast<int>(glyph.end));
+  return {at.x, at.y, end.x - at.x,
+          TextHeight(LineFromPosition(static_cast<int>(glyph.begin)))};
+}
+
+void Editor::DrawGlyphs() {
+  using Kind = markdown::Glyph::Kind;
+  wxPaintDC dc(this);
+  const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+  const Theme& colours = Colours();
+  const wxSize area = GetClientSize();
+  const auto first = static_cast<std::size_t>(
+      PositionFromLine(DocLineFromVisible(GetFirstVisibleLine())));
+  for (const auto& glyph : live_.glyphs) {
+    if (glyph.end > styles_.size() || glyph.begin < first) continue;
+    const wxRect box = GlyphArea(glyph);
+    if (box.y > area.GetHeight()) break;
+    if (styles_[glyph.begin] != kRoomStyle) continue;
+    const double middle = box.y + box.height / 2.0;
+    if (glyph.kind == Kind::kBullet) {
+      const double radius = Px(this, 5) / 2.0;
+      gc->SetPen(*wxTRANSPARENT_PEN);
+      gc->SetBrush(wxBrush(colours.accent));
+      gc->DrawEllipse(box.x + box.width / 2.0 - radius, middle - radius,
+                      2 * radius, 2 * radius);
+    } else if (glyph.kind == Kind::kQuote) {
+      gc->SetPen(*wxTRANSPARENT_PEN);
+      gc->SetBrush(wxBrush(colours.accent));
+      gc->DrawRectangle(box.x, box.y, Px(this, 3), box.height);
+    } else if (glyph.kind == Kind::kRule) {
+      gc->SetPen(*wxTRANSPARENT_PEN);
+      gc->SetBrush(wxBrush(colours.border));
+      gc->DrawRectangle(box.x, middle, Px(this, line_width_), Px(this, 1));
+    } else {
+      const double side = Px(this, 14);
+      const double x = box.x + 0.5;
+      const double y = std::floor(middle - side / 2) + 0.5;
+      gc->SetPen(
+          wxPen(glyph.done ? colours.accent : colours.muted, Px(this, 1)));
+      gc->SetBrush(glyph.done ? wxBrush(colours.accent) : *wxTRANSPARENT_BRUSH);
+      gc->DrawRoundedRectangle(x, y, side, side, Px(this, 3));
+      if (glyph.done) {
+        gc->SetPen(wxPen(colours.surface, Px(this, 2)));
+        const wxPoint2DDouble tick[] = {{x + side * 0.24, y + side * 0.52},
+                                        {x + side * 0.43, y + side * 0.72},
+                                        {x + side * 0.78, y + side * 0.30}};
+        gc->StrokeLines(3, tick);
+      }
+    }
+  }
+}
+
+bool Editor::TickAt(const wxPoint& point) {
+  if (GetReadOnly() || !live_preview_) return false;
+  for (const auto& glyph : live_.glyphs) {
+    if (glyph.kind != markdown::Glyph::Kind::kTask ||
+        !GlyphArea(glyph).Contains(point)) {
+      continue;
+    }
+    // Vim keeps its place, as only one letter changes.
+    SetTargetStart(static_cast<int>(glyph.begin) + 1);
+    SetTargetEnd(static_cast<int>(glyph.begin) + 2);
+    ReplaceTarget(glyph.done ? " " : "x");
+    return true;
+  }
+  return false;
 }
 
 void Editor::SetVim(bool enabled) {
@@ -254,6 +497,17 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
       (code == 'V' && event.GetModifiers() == wxMOD_CONTROL) ||
       (code == WXK_INSERT && event.GetModifiers() == wxMOD_SHIFT);
   if (paste && paste_ && paste_()) return;
+  const bool types = !vim_enabled_ || vim_.Mode() == VimMode::kInsert;
+  if (code == WXK_RETURN && event.GetModifiers() == wxMOD_NONE && types &&
+      !AutoCompActive() && !GetReadOnly() &&
+      GetSelectionStart() == GetSelectionEnd()) {
+    if (const auto edit = markdown::ContinueLine(
+            Contents(), static_cast<std::size_t>(GetCurrentPos()))) {
+      Change(*edit);
+      EnsureCaretVisible();
+      return;
+    }
+  }
   if (!vim_enabled_) return event.Skip();
   std::string_view key;
   if (event.ControlDown()) {
@@ -318,7 +572,6 @@ void Editor::Load(const std::string& contents, bool read_only) {
   EmptyUndoBuffer();
   GotoPos(0);
   SetReadOnly(read_only);
-  MarkLinks();
   ShowMode();
 }
 
@@ -328,18 +581,23 @@ std::string Editor::Bytes() {
 }
 
 void Editor::ApplyAppearance(const Settings& settings) {
+  live_preview_ = settings.live_preview;
   line_width_ = settings.line_width;
   line_numbers_ = settings.line_numbers;
   SetWrapMode(settings.word_wrap ? wxSTC_WRAP_WORD : wxSTC_WRAP_NONE);
   SetUseHorizontalScrollBar(!settings.word_wrap);
   SetTabWidth(settings.tab_width);
-  SetExtraAscent(Px(this, 3));
-  SetExtraDescent(Px(this, 3));
+  // The largest heading already leaves room between lines of text.
+  const int spacing = live_preview_ ? 0 : Px(this, 3);
+  SetExtraAscent(spacing);
+  SetExtraDescent(spacing);
   SetCaretForeground(Colours().accent);
   SetCaretWidth(Px(this, 2));
   SetSelBackground(true, Colours().selection);
   IndicatorSetStyle(kLinkIndicator, wxSTC_INDIC_TEXTFORE);
   IndicatorSetForeground(kLinkIndicator, Colours().accent);
+  IndicatorSetStyle(kStrikeIndicator, wxSTC_INDIC_STRIKE);
+  IndicatorSetForeground(kStrikeIndicator, Colours().muted);
   ApplyStyles(settings);
   CentreColumn();
 }
@@ -372,41 +630,40 @@ void Editor::ApplyStyles(const Settings& settings) {
   StyleSetForeground(wxSTC_STYLE_DEFAULT, colours.text);
   StyleSetBackground(wxSTC_STYLE_DEFAULT, colours.surface);
   StyleClearAll();
-  SetLexer(wxSTC_LEX_MARKDOWN);
+  SetLexer(wxSTC_LEX_CONTAINER);
   StyleSetForeground(wxSTC_STYLE_LINENUMBER, colours.muted);
 
-  for (int style = wxSTC_MARKDOWN_HEADER1; style <= wxSTC_MARKDOWN_HEADER6;
-       ++style) {
-    StyleSetForeground(style, colours.bright);
-    StyleSetBold(style, true);
+  // Every line is as tall as the largest style, so headings stay moderate.
+  const double live_sizes[kLooks] = {1, 1.4, 1.2, 1.1, 1};
+  for (int style = 0; style < 4 * kLooks; ++style) {
+    const int look = style / 4;
+    const bool heading = look >= 1 && look <= 3;
+    const bool bold = heading || style % 2 == 1;
+    StyleSetSizeFractional(
+        style, static_cast<int>(body.GetFractionalPointSize() * 100 *
+                                (live_preview_ ? live_sizes[look] : 1)));
+    StyleSetBold(style, bold);
+    StyleSetItalic(style, style % 4 >= 2);
+    StyleSetForeground(style, look == 4 ? colours.muted
+                              : bold    ? colours.bright
+                                        : colours.text);
   }
-  for (const int style : {wxSTC_MARKDOWN_STRONG1, wxSTC_MARKDOWN_STRONG2}) {
-    StyleSetForeground(style, colours.bright);
-    StyleSetBold(style, true);
-  }
-  for (const int style : {wxSTC_MARKDOWN_EM1, wxSTC_MARKDOWN_EM2}) {
-    StyleSetItalic(style, true);
-  }
-  for (const int style :
-       {wxSTC_MARKDOWN_CODE, wxSTC_MARKDOWN_CODE2, wxSTC_MARKDOWN_CODEBK}) {
+  for (const int style : {kCodeStyle, kBlockStyle, kTableStyle}) {
     StyleSetFont(style, code);
-    StyleSetForeground(style, colours.code);
+    StyleSetForeground(style,
+                       style == kTableStyle ? colours.text : colours.code);
+    if (style != kTableStyle) StyleSetBackground(style, colours.raised);
   }
-  for (const int style : {wxSTC_MARKDOWN_ULIST_ITEM, wxSTC_MARKDOWN_OLIST_ITEM,
-                          wxSTC_MARKDOWN_LINK}) {
-    StyleSetForeground(style, colours.accent);
-  }
-  for (const int style : {wxSTC_MARKDOWN_BLOCKQUOTE, wxSTC_MARKDOWN_HRULE,
-                          wxSTC_MARKDOWN_STRIKEOUT}) {
-    StyleSetForeground(style, colours.muted);
-  }
-  Colourise(0, -1);
+  StyleSetEOLFilled(kBlockStyle, true);
+  StyleSetForeground(kSyntaxStyle, colours.muted);
+  StyleSetVisible(kHiddenStyle, false);
+  StyleSetForeground(kRoomStyle, colours.surface);
+  styles_.assign(static_cast<std::size_t>(GetTextLength()), kNoStyle);
+  ShowLive();
 }
 
 void Editor::CentreColumn() {
-  const int width = GetClientSize().GetWidth();
-  const int column = Px(this, line_width_);
-  const int margin = std::max(Px(this, 40), (width - column) / 2);
+  const int margin = Indent();
   if (line_numbers_) {
     // The number margin is right-aligned, so it can take the whole left side
     // and keep the numbers next to the text.

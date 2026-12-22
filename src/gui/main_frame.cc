@@ -583,7 +583,6 @@ void MainFrame::Recount() {
   recount_.Stop();
   words_ = Current() ? CountWords(Current()->Text().Bytes()) : 0;
   if (auto* document = Current()) {
-    document->Text().MarkLinks();
     document->Render();
   }
   UpdateState();

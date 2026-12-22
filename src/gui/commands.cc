@@ -56,6 +56,32 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&Edit", "Search All Notes", "Ctrl+Shift+F", "",
        &MainFrame::SearchCommand},
       {"&Edit", "Copy Note Path", "", "", &MainFrame::CopyPathCommand},
+      {"F&ormat", "Text", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kText>},
+      {"F&ormat", "Title", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kTitle>},
+      {"F&ormat", "Subtitle", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kSubtitle>},
+      {"F&ormat", "Section", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kSection>},
+      {"F&ormat", nullptr, "", "", nullptr},
+      {"F&ormat", "Bold", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kBold>},
+      {"F&ormat", "Italic", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kItalic>},
+      {"F&ormat", "Code", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kCode>},
+      {"F&ormat", "Link", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kLink>},
+      {"F&ormat", nullptr, "", "", nullptr},
+      {"F&ormat", "Bulleted List", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kBullets>},
+      {"F&ormat", "Numbered List", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kNumbers>},
+      {"F&ormat", "Checklist", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kTasks>},
+      {"F&ormat", "Quote", "", "",
+       &MainFrame::FormatCommand<markdown::Format::kQuote>},
       {"&View", "Command Palette", "Ctrl+Shift+P", "",
        &MainFrame::PaletteCommand},
       {"&View", nullptr, "", "", nullptr},
@@ -77,6 +103,8 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&View", "Zoom Out", "Ctrl+-", "", &MainFrame::ZoomOutCommand},
       {"&View", "Reset Zoom", "Ctrl+0", "", &MainFrame::ZoomResetCommand},
       {"&View", nullptr, "", "", nullptr},
+      {"&View", "Toggle Live Preview", "", "", &MainFrame::LivePreviewCommand},
+      {"&View", "Toggle Formatting Bar", "", "", &MainFrame::FormatBarCommand},
       {"&View", "Toggle Vim Mode", "", "", &MainFrame::VimCommand},
       {"&View", "Toggle Light Theme", "", "", &MainFrame::ThemeCommand},
       {"&View", "Settings", "Ctrl+,", "", &MainFrame::SettingsCommand},
@@ -348,6 +376,24 @@ void MainFrame::SplitRightCommand() {
 
 void MainFrame::SplitDownCommand() {
   documents_->SplitCurrent(DropZone::kBottom);
+}
+
+void MainFrame::ApplyFormat(markdown::Format format) {
+  auto* document = Editable();
+  if (document == nullptr) return;
+  document->Text().ApplyFormat(format);
+  document->Focus();
+}
+
+void MainFrame::LivePreviewCommand() {
+  settings_.live_preview = !settings_.live_preview;
+  ChangeSettings();
+  Report(settings_.live_preview ? "Live preview on" : "Live preview off");
+}
+
+void MainFrame::FormatBarCommand() {
+  settings_.format_bar = !settings_.format_bar;
+  ChangeSettings();
 }
 
 void MainFrame::VimCommand() {

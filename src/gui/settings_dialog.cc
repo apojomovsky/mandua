@@ -102,6 +102,8 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   });
   number("Font size", &Settings::font_size, 8, 32, 1);
   number("Column width", &Settings::line_width, 480, 1600, 20);
+  toggle("Live preview", &Settings::live_preview);
+  toggle("Formatting bar", &Settings::format_bar);
   toggle("Line numbers", &Settings::line_numbers);
   toggle("Word wrap", &Settings::word_wrap);
   toggle("Backlinks panel", &Settings::backlinks);

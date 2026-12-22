@@ -1,0 +1,313 @@
+#include "mandua/live_view.h"
+
+#include <md4c.h>
+
+#include <algorithm>
+#include <functional>
+#include <stdexcept>
+#include <string_view>
+
+namespace mandua::markdown {
+namespace {
+
+constexpr std::string_view kBlank = " \t\r";
+
+struct Styler {
+  std::string_view source;
+  LiveView view;
+  // Whether the parser reported a byte as text, and as the text of an image.
+  std::vector<bool> text;
+  std::vector<bool> image;
+  ByteStyle style{.look = Look::kText};
+  int bold = 0;
+  int italic = 0;
+  int strike = 0;
+  int quote = 0;
+  int code = 0;
+  int images = 0;
+  int table = 0;
+  int heading = 0;
+  std::vector<bool> done;
+  // Extent of the text of the current code block.
+  std::size_t block_begin = std::string_view::npos;
+  std::size_t block_end = 0;
+
+  [[nodiscard]] Look Current() const {
+    if (style.look == Look::kCodeBlock || table > 0) {
+      return table > 0 ? Look::kTable : Look::kCodeBlock;
+    }
+    if (code > 0) return Look::kCode;
+    if (heading > 0) {
+      return heading == 1   ? Look::kHeading1
+             : heading == 2 ? Look::kHeading2
+                            : Look::kHeading3;
+    }
+    const bool finished = !done.empty() && done.back();
+    return quote > 0 || strike > 0 || finished ? Look::kMuted : Look::kText;
+  }
+
+  void Add(std::size_t begin, std::size_t size) {
+    ByteStyle current = style;
+    current.look = Current();
+    current.bold = bold > 0;
+    current.italic = italic > 0;
+    current.strike = strike > 0;
+    for (std::size_t i = begin; i < begin + size; ++i) {
+      view.bytes[i] = current;
+      text[i] = true;
+      image[i] = images > 0;
+    }
+    if (style.look == Look::kCodeBlock) {
+      block_begin = std::min(block_begin, begin);
+      block_end = std::max(block_end, begin + size);
+    }
+  }
+
+  // Line ends and blank lines of a code block share its background.
+  void FillBlock() {
+    if (block_begin == std::string_view::npos) return;
+    const auto stop = source.find('\n', block_end == 0 ? 0 : block_end - 1);
+    const auto end = stop == std::string_view::npos ? source.size() : stop + 1;
+    for (std::size_t i = block_begin; i < end; ++i) {
+      if (!text[i]) view.bytes[i].look = Look::kCodeBlock;
+    }
+  }
+
+  void Line(std::size_t begin, std::size_t end);
+  std::size_t Prefix(std::size_t begin, std::size_t end);
+  void Gap(std::size_t begin, std::size_t end);
+};
+
+int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
+  auto& styler = *static_cast<Styler*>(data);
+  if (type == MD_BLOCK_QUOTE) ++styler.quote;
+  if (type == MD_BLOCK_TABLE) ++styler.table;
+  if (type == MD_BLOCK_H) {
+    styler.heading =
+        static_cast<int>(static_cast<MD_BLOCK_H_DETAIL*>(detail)->level);
+  }
+  if (type == MD_BLOCK_LI) {
+    const auto& item = *static_cast<MD_BLOCK_LI_DETAIL*>(detail);
+    styler.done.push_back(item.is_task && item.task_mark != ' ');
+  }
+  if (type == MD_BLOCK_CODE) {
+    styler.style.look = Look::kCodeBlock;
+    styler.block_begin = std::string_view::npos;
+    styler.block_end = 0;
+  }
+  return 0;
+}
+
+int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
+  auto& styler = *static_cast<Styler*>(data);
+  if (type == MD_BLOCK_QUOTE) --styler.quote;
+  if (type == MD_BLOCK_TABLE) --styler.table;
+  if (type == MD_BLOCK_H) styler.heading = 0;
+  if (type == MD_BLOCK_LI) styler.done.pop_back();
+  if (type == MD_BLOCK_CODE) {
+    styler.FillBlock();
+    styler.style.look = Look::kText;
+  }
+  return 0;
+}
+
+int Span(Styler& styler, MD_SPANTYPE type, int change) {
+  if (type == MD_SPAN_STRONG) styler.bold += change;
+  if (type == MD_SPAN_EM) styler.italic += change;
+  if (type == MD_SPAN_DEL) styler.strike += change;
+  if (type == MD_SPAN_CODE) styler.code += change;
+  if (type == MD_SPAN_IMG) styler.images += change;
+  if (type == MD_SPAN_A || type == MD_SPAN_WIKILINK) {
+    styler.style.link = change > 0;
+  }
+  return 0;
+}
+
+int EnterSpan(MD_SPANTYPE type, void*, void* data) {
+  return Span(*static_cast<Styler*>(data), type, 1);
+}
+
+int LeaveSpan(MD_SPANTYPE type, void*, void* data) {
+  return Span(*static_cast<Styler*>(data), type, -1);
+}
+
+int Text(MD_TEXTTYPE, const MD_CHAR* text, MD_SIZE size, void* data) {
+  auto& styler = *static_cast<Styler*>(data);
+  // Some text, such as line breaks, is not part of the source.
+  const std::less<const char*> before;
+  const char* first = styler.source.data();
+  if (before(text, first) || !before(text, first + styler.source.size())) {
+    return 0;
+  }
+  styler.Add(static_cast<std::size_t>(text - first), size);
+  return 0;
+}
+
+bool Digit(char c) {
+  return c >= '0' && c <= '9';
+}
+
+// Handles the quote and list markers that start a line.
+std::size_t Styler::Prefix(std::size_t begin, std::size_t end) {
+  const auto blank = [&](std::size_t at) {
+    return at < end && kBlank.find(source[at]) != std::string_view::npos;
+  };
+  std::size_t at = begin;
+  while (at < end) {
+    const char c = source[at];
+    if (blank(at)) {
+      ++at;
+      continue;
+    }
+    if (c == '>') {
+      view.glyphs.push_back({Glyph::Kind::kQuote, at, at + 1, at});
+      ++at;
+      continue;
+    }
+    const bool bullet = (c == '-' || c == '*' || c == '+') && blank(at + 1);
+    if (!bullet && !Digit(c)) break;
+    const std::size_t marker = at;
+    if (bullet) {
+      ++at;
+    } else {
+      while (at < end && Digit(source[at])) ++at;
+      if (at < end) ++at;
+    }
+    std::size_t box = at;
+    while (blank(box)) ++box;
+    if (box + 3 <= end && source[box] == '[' && source[box + 2] == ']' &&
+        std::string_view(" xX").find(source[box + 1]) !=
+            std::string_view::npos &&
+        (box + 3 == end || blank(box + 3))) {
+      // The box replaces a bullet, but a number still says something.
+      const auto lead = bullet ? marker : box;
+      for (std::size_t i = lead; i < box; ++i) {
+        view.bytes[i].look = Look::kHidden;
+      }
+      view.glyphs.push_back(
+          {Glyph::Kind::kTask, box, box + 3, lead, source[box + 1] != ' '});
+      at = box + 3;
+    } else if (bullet) {
+      view.glyphs.push_back({Glyph::Kind::kBullet, marker, at, marker});
+    }
+  }
+  return at;
+}
+
+// Hides symbols between pieces of text, except those of images and of links
+// that show nothing else.
+void Styler::Gap(std::size_t begin, std::size_t end) {
+  const auto gap = source.substr(begin, end - begin);
+  if (gap.find_first_not_of(kBlank) == std::string_view::npos) return;
+  const bool after_image = begin > 0 && image[begin - 1];
+  if (after_image || gap.find("![") != std::string_view::npos ||
+      gap.find("[](") != std::string_view::npos) {
+    return;
+  }
+  for (std::size_t i = begin; i < end; ++i) view.bytes[i].look = Look::kHidden;
+}
+
+void Styler::Line(std::size_t begin, std::size_t end) {
+  std::size_t first = begin;
+  while (first < end && !text[first]) ++first;
+  if (first < end && view.bytes[first].look == Look::kTable) {
+    for (std::size_t i = begin; i < end; ++i) {
+      if (!text[i]) view.bytes[i].look = Look::kTable;
+    }
+    return;
+  }
+  const auto line = source.substr(begin, end - begin);
+  const auto start = line.find_first_not_of(kBlank);
+  if (first == end) {
+    if (start == std::string_view::npos) return;
+    const auto body =
+        line.substr(start, line.find_last_not_of(kBlank) - start + 1);
+    const auto symbols = static_cast<std::size_t>(
+        std::count(body.begin(), body.end(), body.front()));
+    const auto blanks =
+        static_cast<std::size_t>(std::count(body.begin(), body.end(), ' '));
+    if (body.starts_with("```") || body.starts_with("~~~")) {
+      for (std::size_t i = begin; i < std::min(end + 1, source.size()); ++i) {
+        view.bytes[i].look = Look::kCodeBlock;
+      }
+      return;
+    }
+    // What the text of the line above is.
+    std::size_t above = begin == 0 ? 0 : begin - 1;
+    while (above > 0 &&
+           kBlank.find(source[above - 1]) != std::string_view::npos) {
+      --above;
+    }
+    const Look before = above == 0 ? Look::kSyntax : view.bytes[above - 1].look;
+    if (before == Look::kTable) {
+      for (std::size_t i = begin; i < end; ++i) {
+        view.bytes[i].look = Look::kTable;
+      }
+      return;
+    }
+    if ((before == Look::kHeading1 || before == Look::kHeading2) &&
+        text[above - 1]) {
+      if (body != "-") return;
+      // A dash would make the text a heading until the item has any text.
+      for (std::size_t i = above; i-- > 0;) {
+        if (view.bytes[i].look == before) {
+          view.bytes[i].look = Look::kText;
+        } else if (text[i]) {
+          break;
+        } else if (source[i] == '\n' && i > 0 && source[i - 1] == '\n') {
+          break;
+        }
+      }
+    }
+    if ((body.front() == '-' || body.front() == '*' || body.front() == '_') &&
+        symbols >= 3 && symbols + blanks == body.size()) {
+      view.glyphs.push_back({Glyph::Kind::kRule, begin + start,
+                             begin + start + body.size(), begin + start});
+      return;
+    }
+    Prefix(begin, end);
+    return;
+  }
+  std::size_t at = Prefix(begin, first);
+  while (at < end) {
+    if (text[at]) {
+      ++at;
+      continue;
+    }
+    std::size_t stop = at;
+    while (stop < end && !text[stop]) ++stop;
+    Gap(at, stop);
+    at = stop;
+  }
+}
+
+}  // namespace
+
+LiveView ViewLive(std::string_view source) {
+  Styler styler;
+  styler.source = source;
+  styler.view.bytes.resize(source.size());
+  styler.text.resize(source.size());
+  styler.image.resize(source.size());
+  MD_PARSER parser{};
+  parser.flags = MD_FLAG_TABLES | MD_FLAG_TASKLISTS | MD_FLAG_STRIKETHROUGH |
+                 MD_FLAG_PERMISSIVEAUTOLINKS | MD_FLAG_NOHTML |
+                 MD_FLAG_WIKILINKS;
+  parser.enter_block = EnterBlock;
+  parser.leave_block = LeaveBlock;
+  parser.enter_span = EnterSpan;
+  parser.leave_span = LeaveSpan;
+  parser.text = Text;
+  if (md_parse(source.data(), static_cast<MD_SIZE>(source.size()), &parser,
+               &styler) != 0) {
+    throw std::runtime_error("cannot read Markdown");
+  }
+  for (std::size_t begin = 0; begin < source.size();) {
+    const auto stop = std::min(source.find('\n', begin), source.size());
+    styler.Line(begin, stop);
+    begin = stop + 1;
+  }
+  return std::move(styler.view);
+}
+
+}  // namespace mandua::markdown
