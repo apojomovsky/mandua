@@ -106,6 +106,44 @@ TEST_CASE("the selected note stays visible in a long list") {
   REQUIRE(Draw(tui).find("250") != std::string::npos);
 }
 
+TEST_CASE("Vim mode is toggled from the list, kept, and edits the file") {
+  TemporaryDirectory temporary;
+  std::ofstream(temporary.Path() / "v.md", std::ios::binary)
+      << "ñandú uno\r\ndos\r\n";
+  mandua::Workspace workspace(temporary.Path());
+  auto tui = mandua::MakeTui(workspace, [] {});
+  Type(tui, ",");
+  tui->OnEvent(Event::Return);
+  REQUIRE(Draw(tui).find("NORMAL") != std::string::npos);
+
+  Type(tui, "ciwche");
+  tui->OnEvent(Event::Escape);
+  Type(tui, "jdd");
+  tui->OnEvent(Event::CtrlS);
+  REQUIRE(Bytes(temporary.Path() / "v.md") == "che uno\r\n");
+
+  Type(tui, "u");
+  Type(tui, "u");
+  tui->OnEvent(Event::CtrlS);
+  REQUIRE(Bytes(temporary.Path() / "v.md") == "ñandú uno\r\ndos\r\n");
+  tui->OnEvent(Event::CtrlR);
+  tui->OnEvent(Event::CtrlS);
+  REQUIRE(Bytes(temporary.Path() / "v.md") == "che uno\r\ndos\r\n");
+
+  Type(tui, "ggVy");
+  REQUIRE(Draw(tui).find("NORMAL") != std::string::npos);
+  Type(tui, "v");
+  REQUIRE(Draw(tui).find("VISUAL") != std::string::npos);
+  tui->OnEvent(Event::Escape);
+  // Esc in Normal mode saves and returns to the list.
+  tui->OnEvent(Event::Escape);
+  Type(tui, "q");
+
+  auto reopened = mandua::MakeTui(workspace, [] {});
+  reopened->OnEvent(Event::Return);
+  REQUIRE(Draw(reopened).find("NORMAL") != std::string::npos);
+}
+
 TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

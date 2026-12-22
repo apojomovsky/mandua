@@ -12,6 +12,7 @@
 #include "gui/editor.h"
 #include "gui/note_list.h"
 #include "mandua/edit_session.h"
+#include "mandua/settings.h"
 #include "mandua/workspace.h"
 
 namespace mandua::gui {
@@ -40,6 +41,7 @@ class MainFrame : public wxFrame {
   void TrashNote(const std::string& id);
   void QuickOpen();
   void NewNote();
+  void ShowSettings();
   void Activate(const ListItem& item);
   void ReloadExternalChanges();
   void HandleShortcut(wxKeyEvent& event);
@@ -48,8 +50,10 @@ class MainFrame : public wxFrame {
   template <typename Action>
   void Guard(Action action);
 
+  std::filesystem::path root_;
   Workspace workspace_;
   EditSession session_;
+  Settings settings_;
   wxWindow* sidebar_ = nullptr;
   wxTextCtrl* search_ = nullptr;
   NoteList* tree_ = nullptr;

@@ -72,6 +72,7 @@ wxWindow* EmptyState(wxWindow* parent) {
   add("Ctrl+N   new note", UiFont(11), kMuted);
   add("Ctrl+P   quick open", UiFont(11), kMuted);
   add("Ctrl+Shift+F   search", UiFont(11), kMuted);
+  add("Ctrl+,   settings", UiFont(11), kMuted);
   sizer->AddStretchSpacer();
   panel->SetSizer(sizer);
   return panel;
@@ -90,8 +91,10 @@ void MainFrame::Guard(Action action) {
 
 MainFrame::MainFrame(const std::filesystem::path& root)
     : wxFrame(nullptr, wxID_ANY, "Mandu'a"),
+      root_(root),
       workspace_(root),
       session_(workspace_),
+      settings_(LoadSettings(root)),
       autosave_(this),
       recount_(this) {
   SetBackgroundColour(kSidebar);
@@ -128,6 +131,11 @@ MainFrame::MainFrame(const std::filesystem::path& root)
     }
     event.Skip();
   });
+
+  editor_->OnModeChange([this] {
+    UpdateState();
+  });
+  editor_->SetVim(settings_.vim_mode);
 
   Guard([this] {
     const auto ids = workspace_.Notes();
@@ -312,11 +320,14 @@ void MainFrame::UpdateState() {
     header_->SetRight(dirty ? "Editing" : "Saved", dirty ? kAccent : kMuted);
   }
   const int position = editor_->GetCurrentPos();
-  status_->SetRight(wxString::Format("%zu %s    Ln %d, Col %d", words_,
-                                     words_ == 1 ? "word" : "words",
-                                     editor_->LineFromPosition(position) + 1,
-                                     editor_->GetColumn(position) + 1),
-                    kMuted);
+  wxString mode = editor_->ModeName();
+  if (!mode.empty()) mode += "    ";
+  status_->SetRight(
+      mode + wxString::Format("%zu %s    Ln %d, Col %d", words_,
+                              words_ == 1 ? "word" : "words",
+                              editor_->LineFromPosition(position) + 1,
+                              editor_->GetColumn(position) + 1),
+      kMuted);
   SetTitle(Text(id) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
 
@@ -452,6 +463,23 @@ void MainFrame::NewNote() {
   if (const auto choice = palette.Choose()) CreateNote(Utf8(choice->key));
 }
 
+void MainFrame::ShowSettings() {
+  Palette palette(this, "Settings", [this](const wxString&) {
+    const wxString state = settings_.vim_mode ? "on" : "off";
+    return std::vector<ListItem>{
+        {ListItem::Kind::kNote, "vim", "Vim mode", state, 0, true}};
+  });
+  if (palette.Choose()) {
+    settings_.vim_mode = !settings_.vim_mode;
+    editor_->SetVim(settings_.vim_mode);
+    Guard([this] {
+      SaveSettings(root_, settings_);
+      Report(settings_.vim_mode ? "Vim mode on" : "Vim mode off");
+    });
+  }
+  if (!session_.Id().empty()) editor_->SetFocus();
+}
+
 void MainFrame::ReloadExternalChanges() {
   Guard([this] {
     workspace_.InvalidateIndex();
@@ -465,6 +493,9 @@ void MainFrame::ReloadExternalChanges() {
 
 void MainFrame::HandleShortcut(wxKeyEvent& event) {
   const int key = event.GetKeyCode();
+  if (key == WXK_ESCAPE && editor_->HasFocus() && editor_->Modal()) {
+    return event.Skip();
+  }
   if (key == WXK_ESCAPE && search_->HasFocus()) {
     search_->Clear();
     editor_->SetFocus();
@@ -490,6 +521,8 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
     sidebar_->Show(!sidebar_->IsShown());
     Layout();
     if (!sidebar_->IsShown()) editor_->SetFocus();
+  } else if (key == ',') {
+    ShowSettings();
   } else if (key == 'S') {
     Save();
   } else if (key == 'Q') {

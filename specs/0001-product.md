@@ -29,7 +29,8 @@ recoverable, and synchronization and conflicts understandable.
 
 The desktop and terminal editors offer an optional Vim mode (modal editing),
 off by default and turned on or off in settings. Settings persist across
-restarts and are shared by both interfaces. Not implemented yet.
+restarts and are shared by both interfaces. See the
+[Vim mode specification](0007-vim-mode.md).
 
 ## Performance
 

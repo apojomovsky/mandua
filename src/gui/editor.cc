@@ -1,6 +1,7 @@
 #include "gui/editor.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "gui/theme.h"
 
@@ -26,9 +27,176 @@ Editor::Editor(wxWindow* parent)
     CentreColumn();
     event.Skip();
   });
+  Bind(wxEVT_KEY_DOWN, &Editor::HandleKeyDown, this);
+  Bind(wxEVT_CHAR, &Editor::HandleChar, this);
+  Bind(wxEVT_STC_MODIFIED, [this](wxStyledTextEvent& event) {
+    const int changes = wxSTC_MOD_INSERTTEXT | wxSTC_MOD_DELETETEXT;
+    if (restoring_ && (event.GetModificationType() & changes) != 0 &&
+        (restored_at_ < 0 || event.GetPosition() < restored_at_)) {
+      restored_at_ = event.GetPosition();
+    }
+    event.Skip();
+  });
+  Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
+    if (vim_.Mode() == VimMode::kVisual ||
+        vim_.Mode() == VimMode::kVisualLine) {
+      vim_.Reset();
+      ShowMode();
+    }
+    event.Skip();
+  });
+}
+
+void Editor::SetVim(bool enabled) {
+  LeaveModes();
+  vim_enabled_ = enabled;
+  ShowMode();
+}
+
+wxString Editor::ModeName() const {
+  if (!vim_enabled_) return "";
+  switch (vim_.Mode()) {
+    case VimMode::kInsert:
+      return "INSERT";
+    case VimMode::kVisual:
+      return "VISUAL";
+    case VimMode::kVisualLine:
+      return "VISUAL LINE";
+    default:
+      return "NORMAL";
+  }
+}
+
+bool Editor::Modal() const {
+  return vim_enabled_ && vim_.Mode() != VimMode::kNormal;
+}
+
+void Editor::OnModeChange(std::function<void()> callback) {
+  mode_changed_ = std::move(callback);
+}
+
+void Editor::LeaveModes() {
+  if (vim_.Mode() == VimMode::kInsert) EndUndoAction();
+  vim_.Reset();
+}
+
+void Editor::ShowMode() {
+  const bool block = vim_enabled_ && vim_.Mode() != VimMode::kInsert;
+  SetCaretStyle(block ? wxSTC_CARETSTYLE_BLOCK : wxSTC_CARETSTYLE_LINE);
+  if (mode_changed_) mode_changed_();
+}
+
+bool Editor::Feed(std::string_view key) {
+  // Read in place: copying a large note on every command would be slow.
+  const std::string_view text(GetCharacterPointer(),
+                              static_cast<std::size_t>(GetTextLength()));
+  const VimMode before = vim_.Mode();
+  const auto result =
+      vim_.Key(key, text, static_cast<std::size_t>(GetCurrentPos()));
+  if (!result.handled) return false;
+  const VimMode mode = vim_.Mode();
+  if (GetReadOnly() && (result.edit || mode == VimMode::kInsert)) {
+    vim_.Reset();
+    return true;
+  }
+  const bool starts_insert =
+      before != VimMode::kInsert && mode == VimMode::kInsert;
+  // Entering insert mode and everything typed in it undo as one step.
+  if (starts_insert) BeginUndoAction();
+  if (result.edit) {
+    SetTargetStart(static_cast<int>(result.edit->begin));
+    SetTargetEnd(static_cast<int>(result.edit->end));
+    ReplaceTargetRaw(result.edit->text.data(),
+                     static_cast<int>(result.edit->text.size()));
+  }
+  const auto begin = static_cast<int>(result.selection_begin);
+  const auto end = static_cast<int>(result.selection_end);
+  if (result.history != VimResult::History::kNone) {
+    Restore(result.history);
+  } else if (begin != end) {
+    const bool backwards = static_cast<int>(result.cursor) == begin;
+    SetSelection(backwards ? end : begin, backwards ? begin : end);
+  } else {
+    GotoPos(static_cast<int>(result.cursor));
+    ChooseCaretX();
+  }
+  if (before == VimMode::kInsert && mode != VimMode::kInsert) EndUndoAction();
+  ShowMode();
+  return true;
+}
+
+void Editor::Restore(VimResult::History history) {
+  restored_at_ = -1;
+  restoring_ = true;
+  if (history == VimResult::History::kUndo) {
+    Undo();
+  } else {
+    Redo();
+  }
+  restoring_ = false;
+  if (restored_at_ < 0) return;
+  // Vim leaves the cursor where the change starts, not after the restored text.
+  const std::string_view text(GetCharacterPointer(),
+                              static_cast<std::size_t>(GetTextLength()));
+  GotoPos(static_cast<int>(
+      Vim::Rest(text, static_cast<std::size_t>(restored_at_))));
+  ChooseCaretX();
+}
+
+void Editor::HandleKeyDown(wxKeyEvent& event) {
+  if (!vim_enabled_) return event.Skip();
+  std::string_view key;
+  if (event.ControlDown()) {
+    if (event.GetKeyCode() == 'R' && !event.AltDown()) key = "<C-r>";
+  } else {
+    switch (event.GetKeyCode()) {
+      case WXK_ESCAPE:
+        key = "<Esc>";
+        break;
+      case WXK_RETURN:
+        key = "<CR>";
+        break;
+      case WXK_BACK:
+        key = "<BS>";
+        break;
+      case WXK_LEFT:
+        key = "<Left>";
+        break;
+      case WXK_RIGHT:
+        key = "<Right>";
+        break;
+      case WXK_UP:
+        key = "<Up>";
+        break;
+      case WXK_DOWN:
+        key = "<Down>";
+        break;
+      case WXK_DELETE:
+        key = "x";
+        break;
+      case WXK_TAB:
+        key = "<Tab>";
+        break;
+      default:
+        break;
+    }
+  }
+  // Insert mode types normally; only Esc belongs to Vim there.
+  if (vim_.Mode() == VimMode::kInsert && key != "<Esc>") return event.Skip();
+  if (key.empty() || (!Feed(key) && key != "<Tab>")) event.Skip();
+}
+
+void Editor::HandleChar(wxKeyEvent& event) {
+  const wxChar typed = event.GetUnicodeKey();
+  if (!vim_enabled_ || typed < ' ' || typed == WXK_DELETE) return event.Skip();
+  // The buffer may point into the string, which therefore has to outlive it.
+  const wxString character{wxUniChar(typed)};
+  const auto utf8 = character.utf8_str();
+  if (!Feed(std::string_view(utf8.data(), utf8.length()))) event.Skip();
 }
 
 void Editor::Load(const std::string& contents, bool read_only) {
+  LeaveModes();
   SetReadOnly(false);
   SetEOLMode(contents.find("\r\n") != std::string::npos ? wxSTC_EOL_CRLF
                                                         : wxSTC_EOL_LF);
@@ -37,6 +205,7 @@ void Editor::Load(const std::string& contents, bool read_only) {
   EmptyUndoBuffer();
   GotoPos(0);
   SetReadOnly(read_only);
+  ShowMode();
 }
 
 std::string Editor::Bytes() {

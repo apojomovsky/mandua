@@ -33,6 +33,11 @@ class Workspace {
   /** @brief Closes the search index. */
   ~Workspace();
 
+  /** @brief Gets the notes directory.
+   * @return Directory given at construction.
+   */
+  [[nodiscard]] const std::filesystem::path& Root() const { return root_; }
+
   /** @brief Lists notes, optionally filtered.
    * @param query Identifier substring or full-text phrase; empty lists all.
    * @return Matching identifiers, folders before notes at every level.

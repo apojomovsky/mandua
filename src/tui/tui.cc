@@ -13,6 +13,9 @@
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/terminal.hpp>
 
+#include "mandua/settings.h"
+#include "mandua/vim.h"
+
 namespace mandua {
 namespace {
 
@@ -22,6 +25,7 @@ using ftxui::Event;
 const auto kAccent = ftxui::Color::RGB(167, 139, 250);
 const auto kMuted = ftxui::Color::RGB(130, 130, 145);
 constexpr std::string_view kTab = "⇥";
+constexpr std::size_t kUndoLimit = 100;
 
 // The terminal interprets control bytes, so they never reach the screen.
 std::string Printable(std::string text) {
@@ -88,15 +92,19 @@ enum class Mode { kList, kSearch, kEditor, kNew, kDelete };
 class Tui : public ftxui::ComponentBase {
  public:
   Tui(Workspace& workspace, std::function<void()> quit)
-      : workspace_(workspace), quit_(std::move(quit)) {
+      : workspace_(workspace),
+        quit_(std::move(quit)),
+        settings_(LoadSettings(workspace.Root())) {
     ftxui::InputOption editor;
     editor.multiline = true;
     editor.cursor_position = &cursor_;
+    editor.insert = &insert_cursor_;
     editor.transform = [](ftxui::InputState state) {
       return state.element;
     };
     ftxui::InputOption line = editor;
     line.multiline = false;
+    line.insert = true;
     line.cursor_position = &line_cursor_;
     editor_ = ftxui::Input(&buffer_.text, editor);
     search_ = ftxui::Input(&query_, line);
@@ -156,19 +164,26 @@ class Tui : public ftxui::ComponentBase {
     }
     auto sidebar = vbox({top, separator(), vbox(std::move(rows)) | yframe}) |
                    size(WIDTH, EQUAL, 30);
-    Element body = open_.empty() ? text("Press n to write your first note") |
-                                       color(kMuted) | center
-                                 : editor_->Render();
+    Element body =
+        text("Press n to write your first note") | color(kMuted) | center;
+    if (!open_.empty()) {
+      body = Selecting() ? SelectionView() : editor_->Render();
+    }
     auto main =
         vbox({text(" " + open_ + (Dirty() ? "  ●" : "")) | color(kMuted),
               separator(), body | flex});
 
     Element prompt = text(" " + Printable(status_)) | color(kAccent);
-    std::string keys = "↑↓ select  ⏎ edit  n new  / search  d delete  q quit";
+    std::string keys =
+        "↑↓ select  ⏎ edit  n new  / search  d delete  , vim  q quit";
     if (mode_ == Mode::kEditor) {
       keys =
           "Esc back  Ctrl+S save  Ctrl+N new  Ctrl+F search  "
           "Ctrl+Q quit";
+      if (settings_.vim_mode) {
+        prompt =
+            hbox({text(" " + std::string(ModeName()) + "  ") | bold, prompt});
+      }
     } else if (mode_ == Mode::kSearch) {
       keys = "type to filter  ↑↓ select  ⏎ keep  Esc clear";
     } else if (mode_ == Mode::kNew) {
@@ -232,6 +247,10 @@ class Tui : public ftxui::ComponentBase {
       StartSearch();
     } else if (event == Event::Character('d') && !open_.empty()) {
       mode_ = Mode::kDelete;
+    } else if (event == Event::Character(',')) {
+      settings_.vim_mode = !settings_.vim_mode;
+      SaveSettings(workspace_.Root(), settings_);
+      status_ = settings_.vim_mode ? "Vim mode on" : "Vim mode off";
     } else if (event == Event::Character('q')) {
       Quit();
     } else if (event == Event::Escape && !query_.empty()) {
@@ -243,6 +262,8 @@ class Tui : public ftxui::ComponentBase {
   void HandleEditor(Event event) {
     if (event == Event::CtrlS) {
       Save();
+    } else if (settings_.vim_mode && HandleVim(event)) {
+      return;
     } else if (event == Event::Escape) {
       if (Save()) {
         mode_ = Mode::kList;
@@ -254,6 +275,138 @@ class Tui : public ftxui::ComponentBase {
       if (event == Event::Tab) event = Event::Character(std::string(kTab));
       editor_->OnEvent(event);
     }
+  }
+
+  // Returns false for events the editor or the application should handle.
+  bool HandleVim(const Event& event) {
+    std::string key;
+    if (event == Event::Escape) {
+      key = "<Esc>";
+    } else if (event == Event::Return) {
+      key = "<CR>";
+    } else if (event == Event::Backspace) {
+      key = "<BS>";
+    } else if (event == Event::ArrowLeft) {
+      key = "<Left>";
+    } else if (event == Event::ArrowRight) {
+      key = "<Right>";
+    } else if (event == Event::ArrowUp) {
+      key = "<Up>";
+    } else if (event == Event::ArrowDown) {
+      key = "<Down>";
+    } else if (event == Event::CtrlR) {
+      key = "<C-r>";
+    } else if (event == Event::Delete) {
+      key = "x";
+    } else if (event.is_character()) {
+      key = event.character();
+    }
+    const VimMode before = vim_.Mode();
+    if (before == VimMode::kInsert && key != "<Esc>") return false;
+    // Tab would otherwise type into the note outside Insert mode.
+    if (key.empty()) return event == Event::Tab;
+    const auto result =
+        vim_.Key(key, buffer_.text, static_cast<std::size_t>(cursor_));
+    if (!result.handled) return false;
+    status_.clear();
+    const bool inserting = vim_.Mode() == VimMode::kInsert;
+    SyncCursorShape();
+    if (buffer_.read_only && (result.edit || inserting)) {
+      vim_.Reset();
+      SyncCursorShape();
+      status_ = "Read-only: has control characters";
+      return true;
+    }
+    // One snapshot covers a command, or a whole stay in Insert mode.
+    if (before != VimMode::kInsert && (result.edit || inserting)) {
+      undo_.push_back({buffer_.text, cursor_});
+      if (undo_.size() > kUndoLimit) undo_.erase(undo_.begin());
+      redo_.clear();
+    }
+    cursor_ = static_cast<int>(result.cursor);
+    selection_begin_ = result.selection_begin;
+    selection_end_ = result.selection_end;
+    if (result.edit) {
+      buffer_.text.replace(result.edit->begin,
+                           result.edit->end - result.edit->begin,
+                           result.edit->text);
+    }
+    if (result.history == VimResult::History::kUndo) Restore(undo_, redo_);
+    if (result.history == VimResult::History::kRedo) Restore(redo_, undo_);
+    // Insert mode left without typing anything is not worth undoing.
+    if (before == VimMode::kInsert && !undo_.empty() &&
+        undo_.back().text == buffer_.text) {
+      undo_.pop_back();
+    }
+    return true;
+  }
+
+  // Overtype only changes the cursor's shape, which shows Normal mode. It is
+  // set as soon as the mode changes, since keys can arrive between redraws.
+  void SyncCursorShape() {
+    insert_cursor_ = !settings_.vim_mode || vim_.Mode() == VimMode::kInsert;
+  }
+
+  struct Snapshot {
+    std::string text;
+    int cursor = 0;
+  };
+
+  void Restore(std::vector<Snapshot>& from, std::vector<Snapshot>& to) {
+    if (from.empty()) return;
+    to.push_back({std::move(buffer_.text), cursor_});
+    buffer_.text = std::move(from.back().text);
+    cursor_ = from.back().cursor;
+    from.pop_back();
+  }
+
+  bool Selecting() const {
+    return mode_ == Mode::kEditor && (vim_.Mode() == VimMode::kVisual ||
+                                      vim_.Mode() == VimMode::kVisualLine);
+  }
+
+  std::string_view ModeName() const {
+    switch (vim_.Mode()) {
+      case VimMode::kInsert:
+        return "INSERT";
+      case VimMode::kVisual:
+        return "VISUAL";
+      case VimMode::kVisualLine:
+        return "VISUAL LINE";
+      default:
+        return "NORMAL";
+    }
+  }
+
+  // The input cannot highlight a range, so selections are drawn here.
+  Element SelectionView() const {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const std::string_view all = buffer_.text;
+    const auto cursor = static_cast<std::size_t>(cursor_);
+    const auto height = static_cast<std::size_t>(Terminal::Size().dimy);
+    std::size_t first = cursor == 0 ? 0 : all.rfind('\n', cursor - 1) + 1;
+    for (std::size_t i = 0; i < height && first > 0; ++i) {
+      first = first == 1 ? 0 : all.rfind('\n', first - 2) + 1;
+    }
+    Elements lines;
+    for (std::size_t start = first;
+         start <= all.size() && lines.size() < 2 * height;) {
+      const auto end = std::min(all.find('\n', start), all.size());
+      const auto from = std::clamp(selection_begin_, start, end);
+      const auto to = std::clamp(selection_end_, start, end);
+      std::string selected(all.substr(from, to - from));
+      // Shows that an empty line is part of the selection.
+      if (selected.empty() && selection_begin_ <= end && end < selection_end_) {
+        selected = " ";
+      }
+      auto line = hbox({text(std::string(all.substr(start, from - start))),
+                        text(selected) | inverted,
+                        text(std::string(all.substr(to, end - to)))});
+      if (cursor >= start && cursor <= end) line = line | focus;
+      lines.push_back(std::move(line));
+      start = end + 1;
+    }
+    return vbox(std::move(lines)) | yframe;
   }
 
   void HandleSearch(Event event) {
@@ -339,6 +492,10 @@ class Tui : public ftxui::ComponentBase {
     buffer_ = Decode(contents);
     saved_ = buffer_.text;
     cursor_ = 0;
+    vim_.Reset();
+    SyncCursorShape();
+    undo_.clear();
+    redo_.clear();
   }
 
   // Only called while the buffer is saved, so reopening cannot lose edits.
@@ -392,6 +549,13 @@ class Tui : public ftxui::ComponentBase {
   int cursor_ = 0;
   int line_cursor_ = 0;
   bool quit_armed_ = false;
+  Settings settings_;
+  Vim vim_;
+  std::vector<Snapshot> undo_;
+  std::vector<Snapshot> redo_;
+  std::size_t selection_begin_ = 0;
+  std::size_t selection_end_ = 0;
+  bool insert_cursor_ = true;
 };
 
 }  // namespace
