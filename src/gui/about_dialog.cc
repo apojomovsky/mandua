@@ -3,6 +3,7 @@
 #include <wx/button.h>
 #include <wx/clipbrd.h>
 #include <wx/sizer.h>
+#include <wx/statbmp.h>
 #include <wx/stattext.h>
 #include <wx/utils.h>
 #include <wx/version.h>
@@ -14,6 +15,7 @@
 #include <gtk/gtk.h>
 #endif
 
+#include "gui/logo.h"
 #include "gui/theme.h"
 #include "mandua/about.h"
 
@@ -58,12 +60,12 @@ AboutDialog::AboutDialog(wxWindow* parent)
   // Controls created below inherit it.
   SetFont(UiFont(10));
   auto* column = new wxBoxSizer(wxVERTICAL);
-  const auto line = [&](const wxString& text, const wxFont& font,
-                        const wxColour& colour, int below) {
+  const auto line = [&](wxSizer* sizer, const wxString& text,
+                        const wxFont& font, const wxColour& colour, int below) {
     auto* label = new wxStaticText(this, wxID_ANY, text);
     label->SetFont(font);
     label->SetForegroundColour(colour);
-    column->Add(label, 0, wxBOTTOM, Px(this, below));
+    sizer->Add(label, 0, wxBOTTOM, Px(this, below));
   };
   const auto table = [&](const Rows& rows) {
     auto* grid = new wxFlexGridSizer(2, Px(this, 6), Px(this, 24));
@@ -78,10 +80,18 @@ AboutDialog::AboutDialog(wxWindow* parent)
   };
   const Rows build = Build();
   const Rows libraries = Libraries();
-  line("Mandu'a", UiFont(18, wxFONTWEIGHT_BOLD), Colours().bright, 2);
-  line("your second brain", UiFont(10), Colours().muted, 18);
+  auto* name = new wxBoxSizer(wxVERTICAL);
+  line(name, "Mandu'a", UiFont(18, wxFONTWEIGHT_BOLD), Colours().bright, 2);
+  line(name, "your second brain", UiFont(10), Colours().muted, 0);
+  auto* heading = new wxBoxSizer(wxHORIZONTAL);
+  const int side = Px(this, 56);
+  heading->Add(new wxStaticBitmap(this, wxID_ANY,
+                                  Logo(side).GetBitmap(wxSize(side, side))),
+               0, wxRIGHT | wxALIGN_CENTER_VERTICAL, Px(this, 16));
+  heading->Add(name, 0, wxALIGN_CENTER_VERTICAL);
+  column->Add(heading, 0, wxBOTTOM, Px(this, 20));
   table(build);
-  line("Libraries", UiFont(10, wxFONTWEIGHT_BOLD), Colours().bright, 8);
+  line(column, "Libraries", UiFont(10, wxFONTWEIGHT_BOLD), Colours().bright, 8);
   table(libraries);
 
   auto* copy = new wxButton(this, wxID_ANY, "Copy");

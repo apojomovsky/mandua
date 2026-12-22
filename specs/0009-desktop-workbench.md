@@ -87,6 +87,13 @@ app. *Copy* puts the same text on the clipboard, for bug reports. A commit marke
 as modified was built with changes that are not in it; outside a Git checkout it
 is unknown.
 
+## Logo
+
+`assets/icon.svg` is the only source of the logo in the app: the window icon, the
+sidebar header, the empty window and *About*. It is drawn on a light tile, so that
+its dark blue shows on dark themes. `assets/logo.svg` adds the lettering, for
+documents. The mark is a single stroke with rounded loops, not a traced picture.
+
 ## Not included
 
 Replace, synced scrolling, the same note in two panes, custom key bindings and

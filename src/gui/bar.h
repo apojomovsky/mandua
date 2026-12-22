@@ -1,5 +1,6 @@
 #pragma once
 
+#include <wx/bmpbndl.h>
 #include <wx/panel.h>
 
 #include <functional>
@@ -45,6 +46,11 @@ class Bar : public wxPanel {
    */
   Bar(wxWindow* parent, const Style& style);
 
+  /** @brief Shows a square picture before the left text.
+   * @param picture Picture, scaled to fit.
+   */
+  void SetPicture(const wxBitmapBundle& picture);
+
   /** @brief Replaces the left text.
    * @param text New text.
    * @param colour Text colour.
@@ -88,6 +94,7 @@ class Bar : public wxPanel {
   void Point(int x);
 
   Style style_;
+  wxBitmapBundle picture_;
   wxString left_;
   wxString right_;
   wxColour left_colour_;

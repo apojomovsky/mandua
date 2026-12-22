@@ -161,6 +161,8 @@ start
 key alt+shift+r
 asked ShowItems "file://$notes/work/The%20plan.md"
 shot not-a-client
+key ctrl+w
+shot empty
 quit
 
 # The connection status follows the server.
