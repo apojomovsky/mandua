@@ -11,6 +11,7 @@
 #include <ftxui/component/component_options.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 namespace mandua {
 namespace {
@@ -119,7 +120,12 @@ class Tui : public ftxui::ComponentBase {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Elements rows;
     std::vector<std::string_view> folders;
-    for (std::size_t i = 0; i < notes_.size(); ++i) {
+    // Only rows that can be on screen are built, so that typing stays fast
+    // however many notes there are.
+    const auto height = static_cast<std::size_t>(Terminal::Size().dimy);
+    const std::size_t first = selected_ > height ? selected_ - height : 0;
+    const std::size_t last = std::min(notes_.size(), selected_ + height);
+    for (std::size_t i = first; i < last; ++i) {
       std::string_view name = notes_[i];
       std::size_t depth = 0;
       for (auto end = name.find('/'); end != std::string_view::npos;
