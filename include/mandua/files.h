@@ -1,0 +1,32 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+namespace mandua {
+
+/** @brief Tells whether a path may name a file inside the notes directory.
+ *
+ * Such a path is UTF-8, relative, separated by `/`, and has no hidden or empty
+ * part, backslash or control character.
+ * @param path Path to check.
+ * @return True if the path is safe to use below the notes directory.
+ */
+[[nodiscard]] bool IsSafeRelativePath(std::string_view path);
+
+/** @brief Converts UTF-8 text to a filesystem path.
+ * @param text UTF-8 path.
+ * @return Native path.
+ */
+[[nodiscard]] std::filesystem::path PathFromUtf8(std::string_view text);
+
+/** @brief Replaces a file so readers see the old or new bytes, never a mix.
+ * @param destination File to write; missing folders are created.
+ * @param bytes Exact contents.
+ * @throws std::runtime_error if the file cannot be written.
+ */
+void WriteFileAtomically(const std::filesystem::path& destination,
+                         std::string_view bytes);
+
+}  // namespace mandua
