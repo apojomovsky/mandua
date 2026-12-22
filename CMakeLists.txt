@@ -11,14 +11,15 @@ find_package(unofficial-sodium CONFIG REQUIRED)
 find_package(httplib CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(md4c CONFIG REQUIRED)
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
-add_library(mandua_core src/edit_session.cc src/files.cc src/markdown_store.cc src/merge.cc
-            src/note_tree.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
+add_library(mandua_core src/edit_session.cc src/files.cc src/markdown.cc src/markdown_store.cc
+            src/merge.cc src/note_tree.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
             src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
 target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
 target_compile_features(mandua_core PUBLIC cxx_std_20)
-target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3)
+target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3 md4c::md4c)
 if(MSVC)
   target_compile_options(mandua_core PRIVATE /W4 /WX)
 else()
@@ -49,7 +50,7 @@ target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync PRIVATE nlohmann_json::n
 add_executable(mandua-mcp src/mcp/main.cc)
 target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
-add_library(mandua_tui_lib src/tui/tui.cc)
+add_library(mandua_tui_lib src/tui/preview.cc src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
 target_link_libraries(mandua_tui_lib PUBLIC mandua_core ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui src/tui/main.cc)
@@ -61,10 +62,10 @@ if(MANDUA_GUI)
   if(UNIX AND NOT APPLE AND NOT CMAKE_CROSSCOMPILING)
     find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
   endif()
-  find_package(wxWidgets 3.2 REQUIRED COMPONENTS aui stc core base)
+  find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
   add_executable(mandua-gui src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/main.cc
-                 src/gui/main_frame.cc src/gui/note_list.cc src/gui/palette.cc src/gui/settings_dialog.cc
-                 src/gui/tab_art.cc src/gui/theme.cc)
+                 src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
+                 src/gui/settings_dialog.cc src/gui/strike.cc src/gui/tab_art.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src)
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
@@ -83,7 +84,7 @@ if(BUILD_TESTING)
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
-                 tests/auto_sync_test.cc)
+                 tests/auto_sync_test.cc tests/markdown_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

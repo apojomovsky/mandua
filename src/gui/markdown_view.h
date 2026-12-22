@@ -1,0 +1,56 @@
+#pragma once
+
+#include <wx/html/htmlwin.h>
+
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <utility>
+
+#include "mandua/settings.h"
+
+namespace mandua::gui {
+
+/** @brief A note shown as formatted text. */
+class MarkdownView : public wxHtmlWindow {
+ public:
+  /** @brief Creates an empty view.
+   * @param parent Owning window.
+   * @param root Notes directory, which images must be inside.
+   * @param settings Preferences; must outlive the view.
+   */
+  MarkdownView(wxWindow* parent, std::filesystem::path root,
+               const Settings& settings);
+
+  /** @brief Shows a note, keeping the scroll position if it is the same one.
+   * @param id Note identifier.
+   * @param source Markdown to show.
+   */
+  void Render(const std::string& id, const std::string& source);
+
+  /** @brief Sets what happens when a link is clicked.
+   * @param follow Receives the target as written.
+   */
+  void OnFollow(std::function<void(const std::string&)> follow) {
+    follow_ = std::move(follow);
+  }
+
+  /** @cond */
+  void OnLinkClicked(const wxHtmlLinkInfo& link) override;
+  /** @endcond */
+
+ private:
+  void Refill();
+  int Column() const;
+
+  std::filesystem::path root_;
+  const Settings& settings_;
+  std::function<void(const std::string&)> follow_;
+  std::string id_;
+  std::string source_;
+  // Everything that affects the page, to leave it alone when nothing changed.
+  std::string shown_;
+  int column_ = 0;
+};
+
+}  // namespace mandua::gui

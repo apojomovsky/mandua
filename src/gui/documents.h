@@ -3,17 +3,29 @@
 #include <wx/aui/auibook.h>
 #include <wx/panel.h>
 
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "gui/editor.h"
+#include "gui/markdown_view.h"
 #include "mandua/edit_session.h"
 #include "mandua/settings.h"
 #include "mandua/workspace.h"
 
 namespace mandua::gui {
+
+/** @brief How a tab shows its note. */
+enum class View {
+  /** @brief The editor. */
+  kSource,
+  /** @brief The formatted text. */
+  kReading,
+  /** @brief Both side by side. */
+  kSplit,
+};
 
 /** @brief The contents of one tab: a note being edited. */
 class Document : public wxPanel {
@@ -21,17 +33,53 @@ class Document : public wxPanel {
   /** @brief Creates the page for an open note.
    * @param parent Notebook.
    * @param session Session holding the note.
-   * @param settings Editor preferences.
+   * @param settings Preferences; must outlive the page.
+   * @param root Notes directory.
    */
-  Document(wxWindow* parent, EditSession session, const Settings& settings);
+  Document(wxWindow* parent, EditSession session, const Settings& settings,
+           std::filesystem::path root);
 
-  /** @brief Applies preferences and the current theme.
-   * @param settings Editor preferences.
-   */
-  void Restyle(const Settings& settings);
+  /** @brief Applies preferences and the current theme. */
+  void Restyle();
 
   /** @brief Replaces the editor's text with the session's. */
   void Load();
+
+  /** @brief Chooses how the note is shown.
+   * @param view New value.
+   */
+  void SetView(View view);
+
+  /** @brief Gets how the note is shown.
+   * @return Current view.
+   */
+  [[nodiscard]] View Showing() const { return view_; }
+
+  /** @brief Brings the formatted text up to date, if shown. */
+  void Render();
+
+  /** @brief Gets the formatted view.
+   * @return View, or `nullptr` if it was never shown.
+   */
+  MarkdownView* Reader() { return reader_; }
+
+  /** @brief Focuses the editor, or the formatted text when reading. */
+  void Focus();
+
+  /** @brief Tells whether the keyboard is in this page.
+   * @return True if the editor or formatted text has the focus.
+   */
+  [[nodiscard]] bool Focused() const;
+
+  /** @brief Sets what the formatted view reports; call before SetView.
+   * @param follow Receives the target of a clicked link.
+   * @param menu Called for a context menu.
+   */
+  void SetReaderHandlers(std::function<void(const std::string&)> follow,
+                         std::function<void()> menu) {
+    follow_ = std::move(follow);
+    menu_ = std::move(menu);
+  }
 
   /** @brief Gets the note's identifier.
    * @return Identifier.
@@ -65,7 +113,14 @@ class Document : public wxPanel {
 
  private:
   EditSession session_;
+  const Settings& settings_;
+  std::filesystem::path root_;
   Editor* editor_;
+  wxWindow* divider_ = nullptr;
+  MarkdownView* reader_ = nullptr;
+  std::function<void(const std::string&)> follow_;
+  std::function<void()> menu_;
+  View view_ = View::kSource;
   bool preview_ = false;
   bool loading_ = false;
 };
@@ -91,6 +146,10 @@ class Documents : public wxAuiNotebook {
     std::function<void(Document&)> tab_menu;
     /** @brief A context menu was requested in an editor. */
     std::function<void(Document&)> editor_menu;
+    /** @brief A link was clicked in the formatted text. */
+    std::function<void(Document&, const std::string& target)> follow;
+    /** @brief A context menu was requested in the formatted text. */
+    std::function<void(Document&)> reader_menu;
   };
 
   /** @brief Creates an area with no tabs.

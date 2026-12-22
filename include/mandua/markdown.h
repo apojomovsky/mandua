@@ -1,0 +1,131 @@
+#pragma once
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace mandua::markdown {
+
+/** @brief A run of text with one formatting. */
+struct Span {
+  /** @brief Visible text; the description of an image. */
+  std::string text;
+  /** @brief Strong emphasis. */
+  bool bold = false;
+  /** @brief Emphasis. */
+  bool italic = false;
+  /** @brief Struck through. */
+  bool strike = false;
+  /** @brief Inline code. */
+  bool code = false;
+  /** @brief Link target, when part of a link. */
+  std::string link;
+  /** @brief Image source, when an image. */
+  std::string image;
+  /** @brief A forced line break, without text. */
+  bool line_break = false;
+};
+
+/** @brief What a Block is. */
+enum class Kind {
+  /** @brief Running text. */
+  kParagraph,
+  /** @brief Heading of `level` 1 to 6. */
+  kHeading,
+  /** @brief Code block, verbatim in its only span. */
+  kCode,
+  /** @brief Block quote. */
+  kQuote,
+  /** @brief List of items. */
+  kList,
+  /** @brief List item. */
+  kItem,
+  /** @brief Horizontal rule. */
+  kRule,
+  /** @brief Table of rows. */
+  kTable,
+  /** @brief Table row of cells. */
+  kRow,
+  /** @brief Table cell. */
+  kCell,
+};
+
+/** @brief One element of a document. */
+struct Block {
+  /** @brief Type of element. */
+  Kind kind = Kind::kParagraph;
+  /** @brief Heading level, or first number of an ordered list. */
+  int level = 0;
+  /** @brief Whether a list is numbered. */
+  bool ordered = false;
+  /** @brief Whether this is a header row. */
+  bool header = false;
+  /** @brief Whether a task item is done; empty for other blocks. */
+  std::optional<bool> task;
+  /** @brief Inline content. */
+  std::vector<Span> spans;
+  /** @brief Nested blocks, which follow `spans`. */
+  std::vector<Block> children;
+};
+
+/** @brief Deepest nesting of blocks; anything deeper is flattened. */
+inline constexpr int kMaxDepth = 32;
+
+/** @brief Reads Markdown.
+ * @param source Note contents. Raw HTML is treated as text.
+ * @return Top-level blocks.
+ */
+[[nodiscard]] std::vector<Block> Parse(std::string_view source);
+
+/** @brief Finds the file a relative link or image points at.
+ * @param note_id Note holding the link.
+ * @param target Link as written, possibly percent-encoded.
+ * @return Path below the notes directory, or an empty optional for addresses,
+ *         absolute paths, hidden files and paths leaving the directory.
+ */
+[[nodiscard]] std::optional<std::string> LinkedPath(std::string_view note_id,
+                                                    std::string_view target);
+
+/** @brief An image that can be shown. */
+struct Image {
+  /** @brief Location the renderer can load. */
+  std::string location;
+  /** @brief Width to show it at, or 0 for its own. */
+  int width = 0;
+};
+
+/** @brief Looks of the HTML produced. */
+struct HtmlStyle {
+  /** @brief Background, as `#rrggbb`. */
+  std::string background = "#ffffff";
+  /** @brief Text colour. */
+  std::string text = "#000000";
+  /** @brief Heading colour. */
+  std::string bright = "#000000";
+  /** @brief Quote and secondary text colour. */
+  std::string muted = "#666666";
+  /** @brief Link colour and quote bar. */
+  std::string accent = "#6d28d9";
+  /** @brief Background of code blocks and header rows. */
+  std::string raised = "#eeeeee";
+  /** @brief Table lines. */
+  std::string border = "#cccccc";
+  /** @brief Inline code colour. */
+  std::string code = "#8a3ffc";
+  /** @brief Column width in pixels. */
+  int width = 800;
+  /** @brief Finds images; an empty optional shows the description. */
+  std::function<std::optional<Image>(std::string_view source)> image;
+};
+
+/** @brief Renders blocks as the simple HTML of small embedded viewers.
+ * @param blocks Parsed document.
+ * @param style Looks.
+ * @return Complete HTML page.
+ */
+[[nodiscard]] std::string ToHtml(const std::vector<Block>& blocks,
+                                 const HtmlStyle& style);
+
+}  // namespace mandua::markdown

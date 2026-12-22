@@ -11,6 +11,7 @@
     "dtl",
     "ftxui",
     "libsodium",
+    "md4c",
     "nlohmann-json",
     {
       "name": "wxwidgets",

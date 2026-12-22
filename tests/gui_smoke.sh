@@ -278,6 +278,86 @@ pid=
 [ "$(sort -u "$notes/.mandua/session" | wc -l)" -eq 2 ] ||
   fail "open tabs were not remembered"
 
+# Preview: formatted text that never changes the note.
+rm -f "$notes/.mandua/session"
+sed -i 's/^light=on$/light=off/' "$notes/.mandua/settings"
+mkdir "$notes/assets"
+convert -size 160x60 gradient:'#4c8dff-#9d6cff' "$notes/assets/banner.png"
+cat >"$notes/preview.md" <<'EOF'
+[Road map](<projects/Road map.md>)
+
+# Heading one
+
+Plain, **bold**, *italic*, ~~struck~~, `inline code` and ñandutí.
+
+## Lists
+
+- first
+- second
+    1. nested
+    2. numbers
+
+- [x] done task
+- [ ] open task
+
+> A quoted thought,
+> on two lines.
+
+| Name | Amount |
+|------|--------|
+| yerba | 2 |
+| chipa | 12 |
+
+```cpp
+int main() {
+  return 0;  // indented
+}
+```
+
+---
+
+![banner](assets/banner.png)
+
+<b>raw HTML stays text</b>
+EOF
+cp "$notes/preview.md" "$work/preview.orig"
+start
+open preview
+key ctrl+shift+v
+shot 18-preview
+text "typed while reading"
+key ctrl+s
+cmp "$notes/preview.md" "$work/preview.orig" || fail "preview changed the note"
+key Next
+key Next
+shot 19-preview-end
+key Prior
+key Prior
+
+key ctrl+shift+v
+key ctrl+End
+text "back in the source"
+key ctrl+s
+grep -q "back in the source" "$notes/preview.md" || fail "source not restored"
+
+key ctrl+k v
+text " and beside it"
+sleep 0.5
+shot 20-side-by-side
+key ctrl+s
+grep -q "source and beside it" "$notes/preview.md" || fail "split lost focus"
+
+# The first line of the preview is a link to another note.
+key ctrl+k v
+key ctrl+shift+v
+xdotool mousemove 390 133 click 1
+sleep 1
+shot 21-followed-link
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+grep -q "Road map" "$notes/.mandua/session" || fail "link was not followed"
+
 # Automatic sync: edits reach another device, and theirs appear here.
 export MANDUA_TOKEN=smoke-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"
@@ -314,7 +394,7 @@ text "sync now"
 key Return
 eventually grep -q "from elsewhere" "$notes/shared.md"
 sleep 1
-shot 18-synced
+shot 22-synced
 # Typing into the reloaded tab must build on what arrived.
 key ctrl+End
 text "and back"

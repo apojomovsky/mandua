@@ -57,6 +57,11 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&View", "Command Palette", "Ctrl+Shift+P", "",
        &MainFrame::PaletteCommand},
       {"&View", nullptr, "", "", nullptr},
+      {"&View", "Toggle Preview", "Ctrl+Shift+V", "",
+       &MainFrame::PreviewCommand},
+      {"&View", "Preview to the Side", "", "Ctrl+K V",
+       &MainFrame::SidePreviewCommand},
+      {"&View", nullptr, "", "", nullptr},
       {"&View", "Toggle Sidebar", "Ctrl+B", "",
        &MainFrame::ToggleSidebarCommand},
       {"&View", "Focus Sidebar", "Ctrl+Shift+E", "",
@@ -201,33 +206,83 @@ void MainFrame::ReopenCommand() {
   documents_->Reopen();
 }
 
+Document* MainFrame::Editable() {
+  auto* document = Current();
+  if (document == nullptr || document->Showing() == View::kReading) {
+    return nullptr;
+  }
+  return document;
+}
+
+MarkdownView* MainFrame::ActiveReader() {
+  auto* document = Current();
+  if (document == nullptr || document->Showing() == View::kSource) {
+    return nullptr;
+  }
+  auto* reader = document->Reader();
+  const bool active =
+      document->Showing() == View::kReading || reader->HasFocus();
+  return active ? reader : nullptr;
+}
+
 void MainFrame::UndoCommand() {
-  if (auto* document = Current()) document->Text().Undo();
+  if (auto* document = Editable()) document->Text().Undo();
 }
 
 void MainFrame::RedoCommand() {
-  if (auto* document = Current()) document->Text().Redo();
+  if (auto* document = Editable()) document->Text().Redo();
 }
 
 void MainFrame::CutCommand() {
-  if (auto* document = Current()) document->Text().Cut();
+  if (auto* document = Editable()) document->Text().Cut();
 }
 
 void MainFrame::CopyCommand() {
-  if (auto* document = Current()) document->Text().Copy();
+  if (auto* reader = ActiveReader()) {
+    const wxString selected = reader->SelectionToText();
+    if (!selected.empty()) CopyText(selected, "Copied");
+  } else if (auto* document = Current()) {
+    document->Text().Copy();
+  }
 }
 
 void MainFrame::PasteCommand() {
-  if (auto* document = Current()) document->Text().Paste();
+  if (auto* document = Editable()) document->Text().Paste();
 }
 
 void MainFrame::SelectAllCommand() {
-  if (auto* document = Current()) document->Text().SelectAll();
+  if (auto* reader = ActiveReader()) {
+    reader->SelectAll();
+  } else if (auto* document = Current()) {
+    document->Text().SelectAll();
+  }
+}
+
+void MainFrame::ShowAs(Document& document, View view) {
+  document.SetView(view);
+  document.Focus();
+  UpdateState();
+}
+
+void MainFrame::PreviewCommand() {
+  if (auto* document = Current()) {
+    ShowAs(*document, document->Showing() == View::kSource ? View::kReading
+                                                           : View::kSource);
+  }
+}
+
+void MainFrame::SidePreviewCommand() {
+  if (auto* document = Current()) {
+    ShowAs(*document,
+           document->Showing() == View::kSplit ? View::kSource : View::kSplit);
+  }
 }
 
 void MainFrame::FindCommand() {
   auto* document = Current();
   if (document == nullptr) return;
+  // Matches are found and highlighted in the source.
+  if (document->Showing() == View::kReading) ShowAs(*document, View::kSource);
   const wxString selected = document->Text().GetSelectedText();
   find_bar_->Show();
   content_->Layout();
@@ -250,7 +305,7 @@ void MainFrame::ToggleSidebarCommand() {
   if (splitter_->IsSplit()) {
     settings_.sidebar_width = ToDIP(splitter_->GetSashPosition());
     splitter_->Unsplit(sidebar_);
-    if (auto* document = Current()) document->Text().SetFocus();
+    if (auto* document = Current()) document->Focus();
   } else {
     sidebar_->Show();
     splitter_->SplitVertically(sidebar_, content_,
@@ -290,7 +345,7 @@ void MainFrame::SettingsCommand() {
     });
   });
   dialog.ShowModal();
-  if (auto* document = Current()) document->Text().SetFocus();
+  if (auto* document = Current()) document->Focus();
 }
 
 void MainFrame::QuickOpenCommand() {
@@ -349,10 +404,14 @@ void MainFrame::CopyPath(const std::string& id) {
   auto path = std::filesystem::absolute(root_) /
               std::filesystem::path(std::u8string(id.begin(), id.end()));
   path += ".md";
+  CopyText(Utf(path.string()), "Path copied");
+}
+
+void MainFrame::CopyText(const wxString& text, const wxString& message) {
   if (wxTheClipboard->Open()) {
-    wxTheClipboard->SetData(new wxTextDataObject(Utf(path.string())));
+    wxTheClipboard->SetData(new wxTextDataObject(text));
     wxTheClipboard->Close();
-    Report("Path copied");
+    Report(message);
   }
 }
 
