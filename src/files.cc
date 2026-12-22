@@ -85,6 +85,17 @@ std::mutex& FilesMutex() {
   return mutex;
 }
 
+std::vector<std::string> ReadLines(const std::filesystem::path& path) {
+  std::vector<std::string> lines;
+  std::ifstream input(path, std::ios::binary);
+  std::string line;
+  while (std::getline(input, line)) {
+    if (line.ends_with('\r')) line.pop_back();
+    if (!line.empty()) lines.push_back(std::move(line));
+  }
+  return lines;
+}
+
 void WriteFileAtomically(const std::filesystem::path& destination,
                          std::string_view bytes) {
   std::filesystem::create_directories(destination.parent_path());

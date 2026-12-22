@@ -343,11 +343,11 @@ void MainFrame::FocusSidebarCommand() {
 }
 
 void MainFrame::SplitRightCommand() {
-  documents_->SplitCurrent(wxRIGHT);
+  documents_->SplitCurrent(DropZone::kRight);
 }
 
 void MainFrame::SplitDownCommand() {
-  documents_->SplitCurrent(wxBOTTOM);
+  documents_->SplitCurrent(DropZone::kBottom);
 }
 
 void MainFrame::VimCommand() {

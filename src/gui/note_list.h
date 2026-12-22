@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "gui/theme.h"
@@ -44,6 +45,12 @@ class NoteList : public wxVScrolledWindow {
     /** @brief A context menu was requested for a row, or `nullptr` for the
      * empty area. */
     std::function<void(const ListItem*)> menu;
+    /** @brief A note is being dragged; receives the pointer on the screen. */
+    std::function<void(const ListItem&, const wxPoint&)> drag;
+    /** @brief A dragged note was released there. */
+    std::function<void(const ListItem&, const wxPoint&)> drop;
+    /** @brief A drag was interrupted. */
+    std::function<void()> cancel;
   };
 
   /** @brief Creates an empty list.
@@ -90,6 +97,10 @@ class NoteList : public wxVScrolledWindow {
   void Paint();
   void DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const;
   void HandleKey(wxKeyEvent& event);
+  void Press(const wxMouseEvent& event);
+  void Release(const wxMouseEvent& event);
+  void Point(const wxMouseEvent& event);
+  void Interrupt();
   int RowAt(const wxMouseEvent& event) const;
   bool Selected() const;
 
@@ -98,6 +109,10 @@ class NoteList : public wxVScrolledWindow {
   Handlers handlers_;
   int selected_ = -1;
   int hover_ = -1;
+  // The row a click or drag started on; rows may be replaced meanwhile.
+  std::optional<ListItem> pressed_;
+  wxPoint pressed_at_;
+  bool dragging_ = false;
 };
 
 }  // namespace mandua::gui

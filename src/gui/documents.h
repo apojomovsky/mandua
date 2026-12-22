@@ -1,10 +1,12 @@
 #pragma once
 
-#include <wx/aui/auibook.h>
 #include <wx/panel.h>
+#include <wx/timer.h>
 
 #include <filesystem>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,10 +14,13 @@
 #include "gui/editor.h"
 #include "gui/markdown_view.h"
 #include "mandua/edit_session.h"
+#include "mandua/pane_layout.h"
 #include "mandua/settings.h"
 #include "mandua/workspace.h"
 
 namespace mandua::gui {
+
+class TabPane;
 
 /** @brief How a tab shows its note. */
 enum class View {
@@ -31,7 +36,7 @@ enum class View {
 class Document : public wxPanel {
  public:
   /** @brief Creates the page for an open note.
-   * @param parent Notebook.
+   * @param parent Pane holding the tab.
    * @param session Session holding the note.
    * @param settings Preferences; must outlive the page.
    * @param root Notes directory.
@@ -125,8 +130,11 @@ class Document : public wxPanel {
   bool loading_ = false;
 };
 
-/** @brief The tabbed, splittable area holding the open notes. */
-class Documents : public wxAuiNotebook {
+/** @brief The open notes, in tabbed panes that split freely.
+ *
+ * There is always at least one pane, and only a lone pane may be empty.
+ */
+class Documents : public wxPanel {
  public:
   /** @brief Reactions of the window; all must be set. */
   struct Handlers {
@@ -163,6 +171,8 @@ class Documents : public wxAuiNotebook {
    */
   Documents(wxWindow* parent, Workspace& workspace, const Settings& settings);
 
+  ~Documents() override;
+
   /** @brief Sets the handlers; replace them with an empty set before closing.
    * @param handlers New handlers.
    */
@@ -188,7 +198,7 @@ class Documents : public wxAuiNotebook {
   [[nodiscard]] Document* FindNote(const std::string& id) const;
 
   /** @brief Gets every open tab.
-   * @return Tabs in opening order.
+   * @return Tabs pane by pane, from left to right and top to bottom.
    */
   [[nodiscard]] std::vector<Document*> All() const;
 
@@ -196,7 +206,7 @@ class Documents : public wxAuiNotebook {
    * @param document Any tab of the pane.
    * @return Tabs of the pane.
    */
-  std::vector<Document*> Pane(Document& document);
+  [[nodiscard]] std::vector<Document*> Pane(Document& document) const;
 
   /** @brief Shows a tab and focuses its editor.
    * @param document Tab to show.
@@ -229,9 +239,44 @@ class Documents : public wxAuiNotebook {
   void Reopen();
 
   /** @brief Moves the current tab to a new pane, if its pane has others.
-   * @param direction `wxRIGHT` or `wxBOTTOM`.
+   * @param side Side of the pane that gets the new one.
    */
-  void SplitCurrent(int direction);
+  void SplitCurrent(DropZone side);
+
+  /** @brief Highlights where a dragged note would land.
+   * @param id Note identifier.
+   * @param point Pointer position on the screen.
+   */
+  void DragNote(const std::string& id, const wxPoint& point);
+
+  /** @brief Opens or moves a note where it was dropped.
+   * @param id Note identifier.
+   * @param point Pointer position on the screen.
+   * @throws std::runtime_error if the note cannot be read.
+   */
+  void DropNote(const std::string& id, const wxPoint& point);
+
+  /** @brief Forgets an interrupted drag. */
+  void EndDrag();
+
+  /** @brief Ignores the rest of the current drag.
+   * @return False if nothing is being dragged.
+   */
+  bool CancelDrag();
+
+  /** @brief Describes the open notes and their panes.
+   * @return Arrangement to restore later.
+   */
+  [[nodiscard]] Session State() const;
+
+  /** @brief Opens notes in the panes they were in; call once, when empty.
+   *
+   * Notes that no longer exist are skipped.
+   * @param session Earlier arrangement.
+   * @throws std::runtime_error if a note cannot be read, after opening the
+   * others.
+   */
+  void Restore(const Session& session);
 
   /** @brief Shows a neighbour of the current tab in its pane.
    * @param delta Tabs to move, wrapping around.
@@ -255,15 +300,57 @@ class Documents : public wxAuiNotebook {
   void Restyle();
 
  private:
+  // A pane, or two parts and the divider between them.
+  struct Node;
+  // Where a drop goes; an index of -1 is after the last tab.
+  struct Target {
+    TabPane* pane;
+    DropZone zone;
+    int index;
+    wxRect highlight;
+  };
+  enum class Drag { kNone, kActive, kCancelled };
+
   void Watch(Document& document);
   void RepaintTabs();
-  Document* At(int page) const;
+  void Switched();
+  void Activate(TabPane& pane);
+  bool Contains(const Document* document) const;
+
+  TabPane* NewPane();
+  std::vector<TabPane*> Panes() const;
+  TabPane* PaneOf(const Document& document) const;
+  Node* Find(Node& node, const std::function<bool(const Node&)>& test) const;
+  TabPane* Split(TabPane& pane, DropZone side);
+  void Collapse(TabPane& pane);
+  void Arrange();
+  void Arrange(Node& node, const wxRect& area);
+  PaneLayout Describe(const Node& node) const;
+  void Build(Node& node, const PaneLayout& layout,
+             std::vector<std::pair<TabPane*, const PaneLayout*>>& panes);
+
+  std::optional<Target> TargetAt(const wxPoint& point,
+                                 const Document* dragged) const;
+  void Hover(const wxPoint& point, const Document* dragged);
+  std::optional<Target> Drop(const wxPoint& point, const Document* dragged);
+  void Place(Document& document, const Target& target);
+  void ClearHighlight();
+  void DragDivider(wxMouseEvent& event);
 
   Workspace& workspace_;
   const Settings& settings_;
   Handlers handlers_;
   std::vector<std::string> closed_;
   Document* last_ = nullptr;
+  std::unique_ptr<Node> root_;
+  TabPane* active_ = nullptr;
+  // Set while tabs move, when the notebooks report passing selections.
+  bool moving_ = false;
+  Drag drag_ = Drag::kNone;
+  wxTimer escape_;
+  wxWindow* highlight_ = nullptr;
+  // The divider under the pointer.
+  Node* divider_ = nullptr;
 };
 
 }  // namespace mandua::gui

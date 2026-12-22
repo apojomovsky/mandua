@@ -19,7 +19,11 @@ SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
 # Optimised by default: typing latency in a Debug build is very noticeable.
 BUILD_TYPE ?= RelWithDebInfo
 
-.PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test sync-test test lint format tidy docs check clean FORCE
+GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore)
+GUI_RUN = docker run --rm --init $(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
+	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
+
+.PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test gui-smoke $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
@@ -135,12 +139,17 @@ docs: image
 tidy: build
 	$(DOCKER_RUN) sh -c 'run-clang-tidy -p .build -quiet "/workspace/(src|tests)/"'
 
+# Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	docker run --rm --init $(DOCKER_OPTIONS) -e LANG=C.UTF-8 -e NO_AT_BRIDGE=1 $(IMAGE) \
-	  timeout 180 xvfb-run -a -s "-screen 0 1280x800x24" \
-	  sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots \
+	@$(MAKE) --no-print-directory -j5 gui-smoke $(GUI_PANES)
+
+gui-smoke:
+	$(GUI_RUN) sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots \
 	  .build/mandua .build/mandua-server
+
+$(GUI_PANES): gui-panes-%:
+	$(GUI_RUN) sh tests/gui_panes.sh .build/mandua-gui .build/screenshots/panes $*
 
 sync-test: build
 	$(DOCKER_RUN) sh tests/sync_smoke.sh .build/mandua .build/mandua-server

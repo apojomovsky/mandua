@@ -69,6 +69,7 @@ class MainFrame : public wxFrame {
   void Report(const wxString& message, bool warning = false);
   Document* Current() const { return documents_->Current(); }
   Document* OpenNote(const std::string& id, bool preview = false);
+  void DropNote(const std::string& id, const wxPoint& point);
   void CreateNote(const std::string& name);
   void NewNote(const std::string& folder = "");
   void RenameNote(const std::string& id);

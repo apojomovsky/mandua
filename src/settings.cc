@@ -2,8 +2,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <fstream>
-#include <stdexcept>
 #include <string_view>
 
 #include "mandua/files.h"
@@ -72,22 +70,11 @@ void Apply(Settings& settings, std::string_view key, std::string_view value) {
   }
 }
 
-std::vector<std::string> Lines(const std::filesystem::path& path) {
-  std::vector<std::string> lines;
-  std::ifstream input(path, std::ios::binary);
-  std::string line;
-  while (std::getline(input, line)) {
-    if (line.ends_with('\r')) line.pop_back();
-    if (!line.empty()) lines.push_back(std::move(line));
-  }
-  return lines;
-}
-
 }  // namespace
 
 Settings LoadSettings(const std::filesystem::path& root) {
   Settings settings;
-  for (const auto& line : Lines(root / ".mandua/settings")) {
+  for (const auto& line : ReadLines(root / ".mandua/settings")) {
     const auto equals = line.find('=');
     if (equals == std::string::npos) continue;
     const std::string_view view = line;
@@ -109,17 +96,6 @@ void SaveSettings(const std::filesystem::path& root, const Settings& settings) {
     text += std::string(name.key) + "=" + settings.*name.field + "\n";
   }
   WriteFileAtomically(root / ".mandua/settings", text);
-}
-
-std::vector<std::string> LoadSession(const std::filesystem::path& root) {
-  return Lines(root / ".mandua/session");
-}
-
-void SaveSession(const std::filesystem::path& root,
-                 const std::vector<std::string>& ids) {
-  std::string text;
-  for (const auto& id : ids) text += id + "\n";
-  WriteFileAtomically(root / ".mandua/session", text);
 }
 
 }  // namespace mandua

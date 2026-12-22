@@ -62,7 +62,8 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
   Fill(dc, tab, page.active ? colours.surface : colours.sidebar);
   Fill(dc, wxRect(tab.GetRight(), tab.y, 1, tab.height), colours.border);
   if (page.active) {
-    Fill(dc, wxRect(tab.x, tab.y, tab.width, Px(window, 2)), colours.accent);
+    Fill(dc, wxRect(tab.x, tab.y, tab.width, Px(window, 2)),
+         state.focused ? colours.accent : colours.border);
   } else {
     Fill(dc, wxRect(tab.x, tab.GetBottom(), tab.width, 1), colours.border);
   }

@@ -12,6 +12,8 @@ struct TabState {
   bool preview = false;
   /** @brief Whether it holds unsaved edits, drawn as a dot. */
   bool dirty = false;
+  /** @brief Whether its pane has the focus, marked with the accent. */
+  bool focused = true;
 };
 
 /** @brief Flat, themed tabs in the style of code editors. */

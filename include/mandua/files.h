@@ -4,6 +4,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace mandua {
 
@@ -29,6 +30,14 @@ namespace mandua {
  * @return The lock.
  */
 [[nodiscard]] std::mutex& FilesMutex();
+
+/** @brief Reads the lines of a small text file.
+ * @param path File to read.
+ * @return Lines without their endings, skipping empty ones; none if the file
+ * cannot be read.
+ */
+[[nodiscard]] std::vector<std::string> ReadLines(
+    const std::filesystem::path& path);
 
 /** @brief Replaces a file so readers see the old or new bytes, never a mix.
  * @param destination File to write; missing folders are created.
