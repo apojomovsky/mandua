@@ -1,6 +1,7 @@
 #include "mandua/workspace.h"
 
 #include <algorithm>
+#include <iterator>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -63,29 +64,29 @@ Workspace::Workspace(const std::filesystem::path& root)
 Workspace::~Workspace() = default;
 
 std::vector<std::string> Workspace::Notes(std::string_view query) {
-  std::set<std::string> matches;
   const auto needle = Lowercase(Trim(query));
-  if (!needle.empty()) {
-    if (!index_) {
-      index_ = std::make_unique<SearchIndex>(root_ / ".mandua/index.sqlite");
-    }
-    if (index_stale_) {
-      index_->Refresh(store_);
-      index_stale_ = false;
-    }
-    for (auto& id : index_->Search(needle)) matches.insert(std::move(id));
+  if (needle.empty()) {
+    auto result = store_.List();
+    std::sort(result.begin(), result.end(), TreeOrder);
+    return result;
   }
-  auto result = store_.List();
-  if (!needle.empty()) {
-    result.erase(std::remove_if(result.begin(), result.end(),
-                                [&](const std::string& id) {
-                                  return !matches.count(id) &&
-                                         Lowercase(id).find(needle) ==
-                                             std::string::npos;
-                                }),
-                 result.end());
+  if (!index_) {
+    index_ = std::make_unique<SearchIndex>(root_ / ".mandua/index.sqlite");
   }
-  std::sort(result.begin(), result.end(), TreeOrder);
+  // The listing is reused while the user types, as long as the index is.
+  if (index_stale_) {
+    ids_ = index_->Refresh(store_);
+    std::sort(ids_.begin(), ids_.end(), TreeOrder);
+    index_stale_ = false;
+  }
+  std::set<std::string> matches;
+  for (auto& id : index_->Search(needle)) matches.insert(std::move(id));
+  std::vector<std::string> result;
+  std::copy_if(ids_.begin(), ids_.end(), std::back_inserter(result),
+               [&](const std::string& id) {
+                 return matches.count(id) != 0 ||
+                        Lowercase(id).find(needle) != std::string::npos;
+               });
   return result;
 }
 

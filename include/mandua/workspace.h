@@ -80,6 +80,7 @@ class Workspace {
   std::filesystem::path root_;
   MarkdownStore store_;
   std::unique_ptr<SearchIndex> index_;
+  std::vector<std::string> ids_;
   bool index_stale_ = true;
 };
 

@@ -27,11 +27,15 @@ class SearchIndex {
    */
   ~SearchIndex();
 
-  /** @brief Rebuilds the index transactionally from the current note files.
+  /** @brief Brings the index up to date, transactionally.
+   *
+   * Only notes whose size or modification time changed, or which were written
+   * moments ago, are read again.
    * @param store Authoritative Markdown store to scan.
+   * @return Identifiers of all indexed notes, sorted.
    * @throws std::runtime_error if indexing fails.
    */
-  void Refresh(const MarkdownStore& store);
+  std::vector<std::string> Refresh(const MarkdownStore& store);
 
   /** @brief Finds notes containing a literal, tokenized phrase.
    * @param phrase Search text; an empty phrase has no matches.

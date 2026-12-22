@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -8,6 +9,15 @@
 
 namespace mandua {
 
+/** @brief Cheap description of a note file, used to detect changes. */
+struct NoteStamp {
+  /** @brief Note identifier. */
+  std::string id;
+  /** @brief Modification time. */
+  std::filesystem::file_time_type modified;
+  /** @brief Size in bytes. */
+  std::uintmax_t size;
+};
 /** @brief Stores notes as individual Markdown files in one directory.
  *
  * External changes are observed on subsequent operations. Concurrent writes to
@@ -42,6 +52,12 @@ class MarkdownStore {
    * @throws std::filesystem::filesystem_error on filesystem errors.
    */
   [[nodiscard]] std::vector<std::string> List() const;
+
+  /** @brief Lists notes like List, with the state of each file.
+   * @return Stamps sorted by identifier; files removed meanwhile are omitted.
+   * @throws std::filesystem::filesystem_error on filesystem errors.
+   */
+  [[nodiscard]] std::vector<NoteStamp> Stamps() const;
 
   /** @brief Removes a note file.
    * @param id Valid note identifier.

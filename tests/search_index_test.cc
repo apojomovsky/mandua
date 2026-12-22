@@ -1,5 +1,8 @@
 #include "mandua/search_index.h"
 
+#include <sqlite3.h>
+
+#include <chrono>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -53,6 +56,57 @@ TEST_CASE("a failed refresh preserves the previous committed index") {
   std::filesystem::remove_all(notes);
   REQUIRE_THROWS(index.Refresh(store));
   REQUIRE(index.Search("preserved") == std::vector<std::string>{"first"});
+}
+
+TEST_CASE("refresh reads only the notes that changed") {
+  TemporaryDirectory temporary;
+  const auto notes = temporary.Path() / "notes";
+  mandua::MarkdownStore store(notes);
+  mandua::SearchIndex index(temporary.Path() / "index.sqlite");
+  store.Save("settled", "quiet words");
+  std::filesystem::last_write_time(
+      notes / "settled.md",
+      std::filesystem::file_time_type::clock::now() - std::chrono::hours(1));
+  index.Refresh(store);
+  // An unreadable file proves that it is not opened again.
+  std::filesystem::permissions(notes / "settled.md",
+                               std::filesystem::perms::none);
+  store.Save("other", "more");
+  REQUIRE(index.Refresh(store) == std::vector<std::string>{"other", "settled"});
+  REQUIRE(index.Search("quiet") == std::vector<std::string>{"settled"});
+}
+
+TEST_CASE("an immediate edit of the same size is noticed") {
+  TemporaryDirectory temporary;
+  mandua::MarkdownStore store(temporary.Path() / "notes");
+  mandua::SearchIndex index(temporary.Path() / "index.sqlite");
+  store.Save("first", "aaaa");
+  index.Refresh(store);
+  const auto path = temporary.Path() / "notes" / "first.md";
+  const auto written = std::filesystem::last_write_time(path);
+  std::ofstream(path) << "bbbb";
+  std::filesystem::last_write_time(path, written);
+  index.Refresh(store);
+  REQUIRE(index.Search("bbbb") == std::vector<std::string>{"first"});
+  REQUIRE(index.Search("aaaa").empty());
+}
+
+TEST_CASE("an index in the previous layout is rebuilt") {
+  TemporaryDirectory temporary;
+  const auto database = temporary.Path() / "index.sqlite";
+  sqlite3* old = nullptr;
+  REQUIRE(sqlite3_open(database.string().c_str(), &old) == SQLITE_OK);
+  REQUIRE(sqlite3_exec(old,
+                       "CREATE VIRTUAL TABLE notes USING fts5(id, body);"
+                       "INSERT INTO notes VALUES('gone', 'stale')",
+                       nullptr, nullptr, nullptr) == SQLITE_OK);
+  REQUIRE(sqlite3_close(old) == SQLITE_OK);
+  mandua::MarkdownStore store(temporary.Path() / "notes");
+  store.Save("first", "fresh");
+  mandua::SearchIndex index(database);
+  REQUIRE(index.Search("stale").empty());
+  index.Refresh(store);
+  REQUIRE(index.Search("fresh") == std::vector<std::string>{"first"});
 }
 
 TEST_CASE("a corrupt cache is reported without replacing it") {

@@ -62,7 +62,8 @@ if(BUILD_TESTING)
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
                  tests/note_tree_test.cc tests/mcp_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib
-                        nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
+                        nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
+                        Catch2::Catch2WithMain)
   include(Catch)
   catch_discover_tests(mandua_core_tests)
 endif()
