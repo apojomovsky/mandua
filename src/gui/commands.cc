@@ -326,13 +326,13 @@ void MainFrame::SearchCommand() {
 void MainFrame::ToggleSidebarCommand() {
   settings_.sidebar_visible = !splitter_->IsSplit();
   if (splitter_->IsSplit()) {
-    settings_.sidebar_width = ToDIP(splitter_->GetSashPosition());
+    settings_.sidebar_width = Dip(this, splitter_->GetSashPosition());
     splitter_->Unsplit(sidebar_);
     if (auto* document = Current()) document->Focus();
   } else {
     sidebar_->Show();
     splitter_->SplitVertically(sidebar_, content_,
-                               FromDIP(settings_.sidebar_width));
+                               Px(this, settings_.sidebar_width));
   }
   SaveSettings(root_, settings_);
 }

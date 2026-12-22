@@ -3,11 +3,13 @@
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/choice.h>
+#include <wx/display.h>
 #include <wx/fontenum.h>
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
 
+#include <algorithm>
 #include <initializer_list>
 #include <string>
 #include <utility>
@@ -19,16 +21,18 @@ namespace mandua::gui {
 SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                                std::function<void()> apply,
                                std::function<void(wxWindow*)> set_up_sync)
-    : wxDialog(parent, wxID_ANY, "Settings") {
+    : wxDialog(parent, wxID_ANY, "Settings"),
+      body_(new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition,
+                                 wxDefaultSize, wxVSCROLL | wxBORDER_NONE)) {
   auto* grid = new wxFlexGridSizer(2, Px(this, 10), Px(this, 24));
   grid->AddGrowableCol(1);
   const auto row = [&](const wxString& label, wxWindow* control) {
-    grid->Add(new wxStaticText(this, wxID_ANY, label), 0,
+    grid->Add(new wxStaticText(body_, wxID_ANY, label), 0,
               wxALIGN_CENTER_VERTICAL);
     grid->Add(control, 0, wxEXPAND);
   };
   const auto toggle = [&](const wxString& label, bool Settings::* field) {
-    auto* box = new wxCheckBox(this, wxID_ANY, "");
+    auto* box = new wxCheckBox(body_, wxID_ANY, "");
     box->SetValue(settings.*field);
     box->Bind(wxEVT_CHECKBOX, [&settings, field, apply](wxCommandEvent& event) {
       settings.*field = event.IsChecked();
@@ -39,7 +43,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   };
   const auto number = [&](const wxString& label, int Settings::* field, int low,
                           int high, int step) {
-    auto* spin = new wxSpinCtrl(this);
+    auto* spin = new wxSpinCtrl(body_);
     spin->SetRange(low, high);
     spin->SetIncrement(step);
     spin->SetValue(settings.*field);
@@ -50,12 +54,13 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  event.Skip();
                });
     row(label, spin);
+    return spin;
   };
   const auto choice = [&](const wxString& label, const wxArrayString& names,
                           const wxString& current,
                           std::function<void(int, const wxString&)> set) {
     auto* list =
-        new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, names);
+        new wxChoice(body_, wxID_ANY, wxDefaultPosition, wxDefaultSize, names);
     list->SetStringSelection(current);
     list->Bind(wxEVT_CHOICE,
                [set = std::move(set), apply](wxCommandEvent& event) {
@@ -80,7 +85,14 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
          settings.accent, [&settings](int, const wxString& value) {
            settings.accent = value.ToStdString();
          });
-  number("Zoom", &Settings::zoom, kMinZoom, kMaxZoom, 1);
+  // Runs before the handler that changes the setting, so it waits for it.
+  number("Zoom", &Settings::zoom, kMinZoom, kMaxZoom, 1)
+      ->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent& event) {
+        CallAfter([this] {
+          Rescale();
+        });
+        event.Skip();
+      });
   wxArrayString fonts = wxFontEnumerator::GetFacenames();
   fonts.Sort();
   const wxString font = wxString::FromUTF8(settings.editor_font.c_str());
@@ -100,23 +112,48 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
          });
   number("Autosave delay (ms)", &Settings::autosave_ms, 200, 10000, 100);
   toggle("Automatic sync", &Settings::auto_sync);
-  auto* server = new wxButton(this, wxID_ANY, "Set Up...");
+  auto* server = new wxButton(body_, wxID_ANY, "Set Up...");
   server->Bind(wxEVT_BUTTON,
                [this, set_up_sync = std::move(set_up_sync)](wxCommandEvent&) {
                  set_up_sync(this);
                });
   row("Sync server", server);
 
+  auto* margin = new wxBoxSizer(wxVERTICAL);
+  margin->Add(grid, 0, wxEXPAND | wxALL, Px(this, 24));
+  body_->SetSizer(margin);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->Add(grid, 0, wxEXPAND | wxALL, Px(this, 24));
+  sizer->Add(body_, 1, wxEXPAND);
   auto* close = new wxButton(this, wxID_CANCEL, "Close");
   sizer->Add(close, 0, wxALIGN_RIGHT | wxLEFT | wxRIGHT | wxBOTTOM,
              Px(this, 24));
-  SetSizerAndFit(sizer);
-  SetMinSize(wxSize(Px(this, 420), -1));
-  Fit();
+  SetSizer(sizer);
+  Rescale();
   CentreOnParent();
   vim->SetFocus();
+}
+
+void SettingsDialog::Rescale() {
+  const wxFont font = UiFont(10);
+  for (wxWindow* parent :
+       {static_cast<wxWindow*>(this), static_cast<wxWindow*>(body_)}) {
+    for (auto* child : parent->GetChildren()) {
+      child->SetFont(font);
+      child->InvalidateBestSize();
+    }
+  }
+  // Rows that do not fit on the screen are reached by scrolling.
+  const int limit = wxDisplay(this).GetClientArea().height - Px(this, 130);
+  const wxSize content = body_->GetSizer()->CalcMin();
+  const bool scrolls = content.y > limit;
+  body_->SetScrollRate(0, Px(this, 10));
+  body_->SetVirtualSize(content);
+  body_->SetMinSize(
+      wxSize(std::max(Px(this, 420), content.x) + (scrolls ? Px(this, 16) : 0),
+             std::min(content.y, limit)));
+  SetMinSize(wxDefaultSize);
+  Fit();
+  Layout();
 }
 
 }  // namespace mandua::gui

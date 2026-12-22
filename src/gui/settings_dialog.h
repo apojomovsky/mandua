@@ -1,6 +1,7 @@
 #pragma once
 
 #include <wx/dialog.h>
+#include <wx/scrolwin.h>
 
 #include <functional>
 
@@ -20,6 +21,11 @@ class SettingsDialog : public wxDialog {
   SettingsDialog(wxWindow* parent, Settings& settings,
                  std::function<void()> apply,
                  std::function<void(wxWindow*)> set_up_sync);
+
+ private:
+  void Rescale();
+
+  wxScrolledWindow* body_;
 };
 
 }  // namespace mandua::gui

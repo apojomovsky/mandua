@@ -49,7 +49,7 @@ Code:
 | `Ctrl+Tab`, `Alt+1`–`9` | Switch tabs |
 | `Ctrl+\` | Split to the right |
 | `Ctrl+B` | Show or hide the sidebar |
-| `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out or reset |
+| `Ctrl+=`, `Ctrl+-`, `Ctrl+0`, `Ctrl+scroll` | Zoom the whole window in, out or reset |
 | `Ctrl+S` | Save now (edits are also saved automatically) |
 | `Ctrl+Shift+D` | Move the open note to `.trash/` (asks first) |
 | `Ctrl+,` | Settings |
