@@ -46,14 +46,14 @@ class Workspace {
    * @return Matching notes sorted by identifier.
    * @throws std::runtime_error if notes or the index cannot be read.
    */
-  [[nodiscard]] std::vector<NoteSummary> notes(std::string_view query = {});
+  [[nodiscard]] std::vector<NoteSummary> Notes(std::string_view query = {});
 
   /** @brief Reads a note.
    * @param id Note identifier.
    * @return Contents, or an empty optional if absent.
    * @throws std::runtime_error if the note cannot be read.
    */
-  [[nodiscard]] std::optional<std::string> read(std::string_view id) const;
+  [[nodiscard]] std::optional<std::string> Read(std::string_view id) const;
 
   /** @brief Creates a note headed by the given name.
    * @param name Human-readable name, converted to an identifier.
@@ -61,7 +61,7 @@ class Workspace {
    * @throws std::invalid_argument if the name is unusable or already taken.
    * @throws std::runtime_error if the note cannot be written.
    */
-  std::string create(std::string_view name);
+  std::string Create(std::string_view name);
 
   /** @brief Saves an edit without overwriting changes made elsewhere.
    * @param id Note identifier.
@@ -70,7 +70,7 @@ class Workspace {
    * @return Where the edited contents were stored.
    * @throws std::runtime_error if the note cannot be written.
    */
-  SaveResult save(std::string_view id, std::string_view original,
+  SaveResult Save(std::string_view id, std::string_view original,
                   std::string_view edited);
 
   /** @brief Moves a note to the trash directory.
@@ -78,10 +78,10 @@ class Workspace {
    * @return False if the note was absent.
    * @throws std::runtime_error if the note cannot be moved.
    */
-  bool trash(std::string_view id);
+  bool Trash(std::string_view id);
 
   /** @brief Makes the next search observe external changes. */
-  void invalidate_index() { index_stale_ = true; }
+  void InvalidateIndex() { index_stale_ = true; }
 
  private:
   std::filesystem::path root_;

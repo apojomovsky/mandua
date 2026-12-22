@@ -2,14 +2,15 @@
 
 #include <algorithm>
 #include <exception>
-#include <ftxui/component/component.hpp>
-#include <ftxui/component/component_options.hpp>
-#include <ftxui/component/event.hpp>
-#include <ftxui/dom/elements.hpp>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <ftxui/component/component.hpp>
+#include <ftxui/component/component_options.hpp>
+#include <ftxui/component/event.hpp>
+#include <ftxui/dom/elements.hpp>
 
 namespace mandua {
 namespace {
@@ -178,7 +179,7 @@ class Tui : public ftxui::ComponentBase {
     quit_armed_ = false;
     if (mode_ == Mode::kDelete) {
       mode_ = Mode::kList;
-      if (event == Event::Character('y') && workspace_.trash(open_)) {
+      if (event == Event::Character('y') && workspace_.Trash(open_)) {
         status_ = "Moved to .trash: " + open_;
         open_.clear();
         Reload();
@@ -255,7 +256,7 @@ class Tui : public ftxui::ComponentBase {
       mode_ = Mode::kList;
       status_.clear();
     } else if (event == Event::Return) {
-      const auto id = workspace_.create(name_text_);
+      const auto id = workspace_.Create(name_text_);
       query_.clear();
       open_ = id;
       Reload();
@@ -279,7 +280,7 @@ class Tui : public ftxui::ComponentBase {
   void StartSearch() {
     if (!Save()) return;
     mode_ = Mode::kSearch;
-    workspace_.invalidate_index();
+    workspace_.InvalidateIndex();
     line_cursor_ = static_cast<int>(query_.size());
     Reload();
   }
@@ -295,7 +296,7 @@ class Tui : public ftxui::ComponentBase {
   bool Save() {
     if (!Dirty()) return true;
     try {
-      const auto result = workspace_.save(open_, original_, Encode(buffer_));
+      const auto result = workspace_.Save(open_, original_, Encode(buffer_));
       open_ = result.id;
       original_ = Encode(buffer_);
       saved_ = buffer_.text;
@@ -310,7 +311,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Open(const std::string& id) {
-    const auto contents = workspace_.read(id).value_or("");
+    const auto contents = workspace_.Read(id).value_or("");
     open_ = id;
     original_ = contents;
     buffer_ = Decode(contents);
@@ -320,7 +321,7 @@ class Tui : public ftxui::ComponentBase {
 
   // Only called while the buffer is saved, so reopening cannot lose edits.
   void Reload() {
-    notes_ = workspace_.notes(query_);
+    notes_ = workspace_.Notes(query_);
     const auto found =
         std::find_if(notes_.begin(), notes_.end(), [this](const auto& note) {
           return note.id == open_;

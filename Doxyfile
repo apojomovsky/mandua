@@ -1,6 +1,7 @@
 PROJECT_NAME = Mandua
 OUTPUT_DIRECTORY = .build/docs
-INPUT = include
+INPUT = include src
+FILE_PATTERNS = *.h
 RECURSIVE = YES
 QUIET = YES
 GENERATE_HTML = YES

@@ -31,14 +31,14 @@ class SearchIndex {
    * @param store Authoritative Markdown store to scan.
    * @throws std::runtime_error if indexing fails.
    */
-  void refresh(const MarkdownStore& store);
+  void Refresh(const MarkdownStore& store);
 
   /** @brief Finds notes containing a literal, tokenized phrase.
    * @param phrase Search text; an empty phrase has no matches.
    * @return Matching note identifiers in sorted order.
    * @throws std::runtime_error if the query fails.
    */
-  [[nodiscard]] std::vector<std::string> search(std::string_view phrase) const;
+  [[nodiscard]] std::vector<std::string> Search(std::string_view phrase) const;
 
  private:
   struct Impl;

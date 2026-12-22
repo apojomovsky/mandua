@@ -4,3 +4,16 @@ DerivePointerAlignment: false
 PointerAlignment: Left
 AllowShortFunctionsOnASingleLine: Inline
 AllowShortLambdasOnASingleLine: Empty
+# Drake include order: C, C++, other libraries, then this project.
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<.*\.h>'
+    Priority: 1
+  - Regex: '^<[a-z_]+>'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 3
+  - Regex: '^"(mandua|tui|gui)/'
+    Priority: 4
+  - Regex: '^"'
+    Priority: 5

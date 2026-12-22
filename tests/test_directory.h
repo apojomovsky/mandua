@@ -18,7 +18,7 @@ class TemporaryDirectory {
     throw std::runtime_error("Cannot create isolated test directory");
   }
   ~TemporaryDirectory() { std::filesystem::remove_all(path_); }
-  const std::filesystem::path& path() const { return path_; }
+  const std::filesystem::path& Path() const { return path_; }
 
  private:
   std::filesystem::path path_;

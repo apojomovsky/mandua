@@ -16,31 +16,31 @@ namespace {
 using Database = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
 using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
-[[noreturn]] void fail(sqlite3* database, std::string_view operation) {
+[[noreturn]] void Fail(sqlite3* database, std::string_view operation) {
   throw std::runtime_error(std::string(operation) + ": " +
                            sqlite3_errmsg(database));
 }
 
-void execute(sqlite3* database, const char* sql) {
+void Execute(sqlite3* database, const char* sql) {
   if (sqlite3_exec(database, sql, nullptr, nullptr, nullptr) != SQLITE_OK)
-    fail(database, "SQLite operation failed");
+    Fail(database, "SQLite operation failed");
 }
 
-Statement prepare(sqlite3* database, const char* sql) {
+Statement Prepare(sqlite3* database, const char* sql) {
   sqlite3_stmt* statement = nullptr;
   if (sqlite3_prepare_v2(database, sql, -1, &statement, nullptr) != SQLITE_OK)
-    fail(database, "Cannot prepare SQLite statement");
+    Fail(database, "Cannot prepare SQLite statement");
   return Statement(statement, sqlite3_finalize);
 }
 
-void bind(sqlite3* database, sqlite3_stmt* statement, int position,
+void Bind(sqlite3* database, sqlite3_stmt* statement, int position,
           std::string_view value) {
   if (sqlite3_bind_text64(statement, position, value.data(), value.size(),
                           SQLITE_TRANSIENT, SQLITE_UTF8) != SQLITE_OK)
-    fail(database, "Cannot bind SQLite value");
+    Fail(database, "Cannot bind SQLite value");
 }
 
-std::string literal_phrase(std::string_view phrase) {
+std::string LiteralPhrase(std::string_view phrase) {
   std::string quoted = "\"";
   for (const char c : phrase) {
     if (c == '"') quoted += '"';
@@ -65,10 +65,10 @@ struct SearchIndex::Impl {
                         SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
     database.reset(opened);
     if (result != SQLITE_OK) {
-      if (opened) fail(opened, "Cannot open search index");
+      if (opened) Fail(opened, "Cannot open search index");
       throw std::runtime_error("Cannot allocate SQLite connection");
     }
-    execute(database.get(),
+    Execute(database.get(),
             "CREATE VIRTUAL TABLE IF NOT EXISTS notes USING fts5("
             "id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2')");
   }
@@ -81,29 +81,29 @@ SearchIndex::SearchIndex(const std::filesystem::path& database)
 
 SearchIndex::~SearchIndex() = default;
 
-void SearchIndex::refresh(const MarkdownStore& store) {
+void SearchIndex::Refresh(const MarkdownStore& store) {
   sqlite3* database = impl_->database.get();
-  execute(database, "BEGIN IMMEDIATE");
+  Execute(database, "BEGIN IMMEDIATE");
   try {
-    execute(database, "DELETE FROM notes");
-    auto insert = prepare(database, "INSERT INTO notes(id, body) VALUES(?, ?)");
-    for (const auto& id : store.list()) {
-      const auto contents = store.read(id);
+    Execute(database, "DELETE FROM notes");
+    auto insert = Prepare(database, "INSERT INTO notes(id, body) VALUES(?, ?)");
+    for (const auto& id : store.List()) {
+      const auto contents = store.Read(id);
       if (!contents)
         throw std::runtime_error("Note disappeared during indexing: " + id);
-      bind(database, insert.get(), 1, id);
-      bind(database, insert.get(), 2, *contents);
+      Bind(database, insert.get(), 1, id);
+      Bind(database, insert.get(), 2, *contents);
       if (sqlite3_step(insert.get()) != SQLITE_DONE)
-        fail(database, "Cannot index note");
+        Fail(database, "Cannot index note");
       if (sqlite3_reset(insert.get()) != SQLITE_OK ||
           sqlite3_clear_bindings(insert.get()) != SQLITE_OK)
-        fail(database, "Cannot reset index statement");
+        Fail(database, "Cannot reset index statement");
     }
-    execute(database, "COMMIT");
+    Execute(database, "COMMIT");
   } catch (...) {
     if (!sqlite3_get_autocommit(database)) {
       try {
-        execute(database, "ROLLBACK");
+        Execute(database, "ROLLBACK");
       } catch (const std::exception& error) {
         std::throw_with_nested(std::runtime_error(
             "Cannot roll back index refresh: " + std::string(error.what())));
@@ -113,13 +113,13 @@ void SearchIndex::refresh(const MarkdownStore& store) {
   }
 }
 
-std::vector<std::string> SearchIndex::search(std::string_view phrase) const {
+std::vector<std::string> SearchIndex::Search(std::string_view phrase) const {
   if (phrase.empty()) return {};
   sqlite3* database = impl_->database.get();
   auto query =
-      prepare(database, "SELECT id FROM notes WHERE notes MATCH ? ORDER BY id");
-  const auto literal = literal_phrase(phrase);
-  bind(database, query.get(), 1, literal);
+      Prepare(database, "SELECT id FROM notes WHERE notes MATCH ? ORDER BY id");
+  const auto literal = LiteralPhrase(phrase);
+  Bind(database, query.get(), 1, literal);
   std::vector<std::string> results;
   int result = SQLITE_OK;
   while ((result = sqlite3_step(query.get())) == SQLITE_ROW) {
@@ -128,7 +128,7 @@ std::vector<std::string> SearchIndex::search(std::string_view phrase) const {
     if (!id) throw std::runtime_error("Search index contains an invalid ID");
     results.emplace_back(id, sqlite3_column_bytes(query.get(), 0));
   }
-  if (result != SQLITE_DONE) fail(database, "Cannot search index");
+  if (result != SQLITE_DONE) Fail(database, "Cannot search index");
   return results;
 }
 

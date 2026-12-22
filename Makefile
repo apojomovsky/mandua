@@ -10,7 +10,7 @@ DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 
 NOTES ?= $(HOME)/mandua-notes
 
-.PHONY: help image bootstrap configure build run tui test lint tidy docs check clean
+.PHONY: help image bootstrap configure build run tui test lint format tidy docs check clean
 help:
 	@printf '%s\n' 'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
 	  'bootstrap  Install repository hooks and set the author email' \
@@ -18,7 +18,8 @@ help:
 	  'run        Run the development CLI in Docker (ARGS="...")' \
 	  'test       Build and run tests in Docker' \
 	  'lint       Check C++ formatting in Docker' \
-	  'tidy       Run clang-tidy in Docker' \
+	  'format     Reformat C++ sources' \
+	  'tidy       Run clang-tidy and naming checks in Docker' \
 	  'docs       Check public API documentation in Docker' \
 	  'check      Run formatting, documentation and tests' \
 	  'clean      Remove project build output (retains dependency cache)' \
@@ -56,14 +57,18 @@ test: build
 	$(DOCKER_RUN) ctest --test-dir .build --output-on-failure
 
 lint: image
-	$(DOCKER_RUN) sh -c 'find include src tests -type f \( -name "*.cpp" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'
+	$(DOCKER_RUN) sh -c 'find include src tests -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'
+	@if grep -rnE '\\(brief|param|return|throws)' include src tests; then echo 'Use @ for Doxygen commands.' >&2; exit 1; fi
+
+format: image
+	$(DOCKER_RUN) sh -c 'find include src tests -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format -i {} +'
 
 docs: image
 	@mkdir -p .build/docs
 	$(DOCKER_RUN) doxygen Doxyfile
 
 tidy: build
-	$(DOCKER_RUN) sh -c 'clang-tidy -p .build $$(find src tests -name "*.cpp") --warnings-as-errors="*"'
+	$(DOCKER_RUN) sh -c 'run-clang-tidy -p .build -quiet "/workspace/(src|tests)/"'
 
 check: lint docs test tidy
 

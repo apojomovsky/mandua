@@ -2,8 +2,9 @@
 #include <unistd.h>
 
 #include <exception>
-#include <ftxui/component/screen_interactive.hpp>
 #include <iostream>
+
+#include <ftxui/component/screen_interactive.hpp>
 
 #include "tui/tui.h"
 
