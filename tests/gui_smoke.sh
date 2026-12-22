@@ -1,0 +1,148 @@
+#!/bin/sh
+# Drives the real application under a virtual X server and checks the files.
+# Usage: xvfb-run gui_smoke.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+notes=$(mktemp -d)
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "$notes"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui smoke test: $1" >&2
+  exit 1
+}
+
+# Waits up to five seconds for a command to succeed.
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.4
+}
+
+text() {
+  xdotool type --delay 30 "$1"
+  sleep 0.4
+}
+
+shot() {
+  import -window root "$shots/$1.png"
+}
+
+start() {
+  "$app" "$notes" &
+  pid=$!
+  eventually xdotool search --onlyvisible --class mandua-gui
+  sleep 1
+}
+
+mkdir -p "$notes/projects" "$notes/journal" "$shots"
+cat >"$notes/projects/Road map.md" <<'EOF'
+# Road map
+
+A **second brain** that stays *fast* and keeps plain Markdown files.
+
+## This week
+
+- Real folders and ordinary filenames
+- A desktop interface that looks good
+- Quick open with `Ctrl+P`
+
+> Notes are yours: open them with any editor.
+
+See [the specification](specs/0001-product.md).
+
+```
+make gui NOTES=~/notes
+```
+EOF
+printf '# Ideas\n' >"$notes/Ideas.md"
+printf '# Groceries\n\n- yerba\n- mandió\n' >"$notes/Groceries.md"
+printf '# Yesterday\n' >"$notes/journal/2026-12-21.md"
+printf 'title\r\n\ttabbed\r\n' >"$notes/windows.md"
+
+openbox >/dev/null 2>&1 &
+wm=$!
+
+start
+shot 01-start
+
+key ctrl+n
+text "journal/Today"
+shot 02-new-note
+key Return
+text "Che ra'y, mandu'a: ñandutí"
+sleep 1.5
+grep -q "ñandutí" "$notes/journal/Today.md" || fail "autosave did not write"
+grep -q "^# Today$" "$notes/journal/Today.md" || fail "heading missing"
+
+key ctrl+p
+text "road"
+shot 03-quick-open
+key Return
+sleep 0.5
+shot 04-editor
+
+key ctrl+p
+text "windows"
+key Return
+text "x"
+key ctrl+s
+printf 'xtitle\r\n\ttabbed\r\n' | cmp - "$notes/windows.md" ||
+  fail "bytes were not preserved"
+
+printf 'changed elsewhere\n' >"$notes/windows.md"
+text "y"
+key ctrl+s
+grep -q "changed elsewhere" "$notes/windows.md" || fail "external edit lost"
+grep -q "^xytitle" "$notes/windows-conflict.md" || fail "no conflict copy"
+shot 05-conflict
+
+key ctrl+shift+f
+text "yerba"
+shot 06-search
+key Return
+key ctrl+End
+text "cocido"
+key ctrl+s
+grep -q "cocido" "$notes/Groceries.md" || fail "Enter did not open the result"
+key ctrl+shift+f
+key Escape
+
+key ctrl+p
+text "Ideas"
+key Return
+key ctrl+shift+d
+shot 07-confirm
+key alt+y
+eventually test -f "$notes/.trash/Ideas.md"
+[ ! -e "$notes/Ideas.md" ] || fail "note was not moved"
+
+# Edits still unsaved when the window is closed must reach the disk.
+key ctrl+p
+text "Groceries"
+key Return
+key ctrl+End
+xdotool type "chipa"
+key ctrl+q
+# The outer timeout bounds this wait if the window refuses to close.
+wait "$pid" || fail "application exited with an error"
+pid=
+grep -q "chipa" "$notes/Groceries.md" || fail "quit did not save"
+
+echo "gui smoke test passed"

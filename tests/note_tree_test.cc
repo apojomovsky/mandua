@@ -1,0 +1,38 @@
+#include "mandua/note_tree.h"
+
+#include <string>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+namespace {
+
+std::vector<std::string> Draw(const std::vector<mandua::TreeRow>& rows) {
+  std::vector<std::string> lines;
+  for (const auto& row : rows) {
+    lines.push_back(std::string(static_cast<std::size_t>(row.depth), ' ') +
+                    row.name + (row.folder ? "/" : ""));
+  }
+  return lines;
+}
+
+}  // namespace
+
+TEST_CASE("the tree nests folders and hides collapsed contents") {
+  const std::vector<std::string> ids{"a/b/c", "a/d", "e/f", "g"};
+  REQUIRE(Draw(mandua::BuildTree(ids)) ==
+          std::vector<std::string>{"a/", " b/", "  c", " d", "e/", " f", "g"});
+  REQUIRE(Draw(mandua::BuildTree(ids, {"a"})) ==
+          std::vector<std::string>{"a/", "e/", " f", "g"});
+  REQUIRE(Draw(mandua::BuildTree(ids, {"a/b"})) ==
+          std::vector<std::string>{"a/", " b/", " d", "e/", " f", "g"});
+}
+
+TEST_CASE("fuzzy matching prefers filenames and word starts") {
+  const std::vector<std::string> ids{"meetings/random", "projects/Road map",
+                                     "broadcast mop"};
+  REQUIRE(mandua::FuzzyFilter(ids, "").size() == 3);
+  REQUIRE(mandua::FuzzyFilter(ids, "rm").front() == "projects/Road map");
+  REQUIRE(mandua::FuzzyFilter(ids, "ROAD MAP").front() == "projects/Road map");
+  REQUIRE(mandua::FuzzyFilter(ids, "zzz").empty());
+}

@@ -1,0 +1,23 @@
+# Desktop UI: first usable slice
+
+The look follows Zed and Obsidian: one dark window, a quiet sidebar, a centred
+writing column and keyboard access to everything. Linux first, using wxWidgets.
+
+## Acceptance criteria
+
+1. The sidebar shows notes as a collapsible folder tree, folders first. A search
+   box filters it by path substring or full text.
+2. The editor shows the selected note with Markdown styling. Saving keeps the
+   note's bytes, including tabs and line endings.
+3. Edits are saved automatically shortly after typing stops, when switching
+   notes, when the window loses focus and before quitting.
+4. A note changed on disk is never overwritten: the edited text is saved as a
+   conflict copy and the user is told. An unedited note is reloaded when the
+   window regains focus.
+5. Content that is not valid UTF-8, or contains NUL, is shown read-only.
+6. Quick open (`Ctrl+P`) matches note paths fuzzily and offers to create a note
+   for an unmatched name. `Ctrl+N` creates a note.
+7. Moving a note to the trash requires confirmation.
+8. If saving fails, the text is kept and closing the window asks before
+   discarding it.
+9. `Ctrl+Shift+F` focuses search, `Ctrl+B` toggles the sidebar, `Ctrl+Q` quits.

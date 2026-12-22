@@ -1,0 +1,191 @@
+#include "gui/note_list.h"
+
+#include <wx/control.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcgraph.h>
+
+#include <algorithm>
+#include <utility>
+
+#include "gui/theme.h"
+
+namespace mandua::gui {
+
+NoteList::NoteList(wxWindow* parent, const wxColour& background)
+    : wxVScrolledWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                        wxBORDER_NONE | wxWANTS_CHARS),
+      background_(background) {
+  SetBackgroundStyle(wxBG_STYLE_PAINT);
+  SetFont(UiFont(10.5));
+  Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+    Paint();
+  });
+  Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+    Refresh();
+    event.Skip();
+  });
+  Bind(wxEVT_KEY_DOWN, &NoteList::HandleKey, this);
+  Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
+    const int row = RowAt(event);
+    if (row != hover_) {
+      hover_ = row;
+      Refresh();
+    }
+  });
+  Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) {
+    hover_ = -1;
+    Refresh();
+  });
+  Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
+    const int row = RowAt(event);
+    if (row < 0) return;
+    selected_ = row;
+    Refresh();
+    Activate();
+  });
+  Bind(wxEVT_RIGHT_DOWN, [this](wxMouseEvent& event) {
+    const int row = RowAt(event);
+    if (row < 0 || !handlers_.remove) return;
+    handlers_.remove(items_[static_cast<std::size_t>(row)], /*menu=*/true);
+  });
+}
+
+void NoteList::SetHandlers(Handlers handlers) {
+  handlers_ = std::move(handlers);
+}
+
+void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
+  items_ = std::move(items);
+  selected_ = -1;
+  hover_ = -1;
+  for (std::size_t i = 0; i < items_.size(); ++i) {
+    if (items_[i].kind != ListItem::Kind::kFolder &&
+        items_[i].key == selected) {
+      selected_ = static_cast<int>(i);
+      break;
+    }
+  }
+  SetRowCount(items_.size());
+  if (Selected() && !IsVisible(static_cast<std::size_t>(selected_))) {
+    ScrollToRow(static_cast<std::size_t>(selected_));
+  }
+  Refresh();
+}
+
+void NoteList::Move(int delta) {
+  if (items_.empty()) return;
+  const int last = static_cast<int>(items_.size()) - 1;
+  selected_ = std::clamp(selected_ + delta, 0, last);
+  const auto row = static_cast<std::size_t>(selected_);
+  if (row < GetVisibleRowsBegin()) {
+    ScrollToRow(row);
+  } else if (row + 1 >= GetVisibleRowsEnd()) {
+    ScrollRows(delta);
+  }
+  Refresh();
+  if (handlers_.select) handlers_.select(items_[row]);
+}
+
+void NoteList::Activate() {
+  if (!Selected() || !handlers_.activate) return;
+  // The handler may replace the rows.
+  const ListItem item = items_[static_cast<std::size_t>(selected_)];
+  handlers_.activate(item);
+}
+
+wxCoord NoteList::OnGetRowHeight(std::size_t) const {
+  return FromDIP(30);
+}
+
+bool NoteList::Selected() const {
+  return selected_ >= 0 && selected_ < static_cast<int>(items_.size());
+}
+
+int NoteList::RowAt(const wxMouseEvent& event) const {
+  const int row = VirtualHitTest(event.GetY());
+  return row >= 0 && row < static_cast<int>(items_.size()) ? row : -1;
+}
+
+void NoteList::HandleKey(wxKeyEvent& event) {
+  switch (event.GetKeyCode()) {
+    case WXK_UP:
+      Move(-1);
+      break;
+    case WXK_DOWN:
+      Move(1);
+      break;
+    case WXK_RETURN:
+      Activate();
+      break;
+    case WXK_DELETE:
+      if (Selected() && handlers_.remove) {
+        handlers_.remove(items_[static_cast<std::size_t>(selected_)],
+                         /*menu=*/false);
+      }
+      break;
+    default:
+      event.Skip();
+  }
+}
+
+void NoteList::Paint() {
+  wxAutoBufferedPaintDC buffer(this);
+  buffer.SetBackground(wxBrush(background_));
+  buffer.Clear();
+  wxGCDC dc(buffer);
+  dc.SetFont(GetFont());
+  int top = 0;
+  for (auto row = GetVisibleRowsBegin(); row < GetVisibleRowsEnd(); ++row) {
+    const int height = OnGetRowHeight(row);
+    DrawRow(dc, row, wxRect(0, top, GetClientSize().GetWidth(), height));
+    top += height;
+  }
+}
+
+void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
+  const ListItem& item = items_[row];
+  const bool selected = static_cast<int>(row) == selected_;
+  wxRect pill = area;
+  pill.Deflate(FromDIP(8), FromDIP(1));
+  if (selected || static_cast<int>(row) == hover_) {
+    dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.SetBrush(wxBrush(selected ? kSelection : kRaised));
+    dc.DrawRoundedRectangle(pill, FromDIP(6));
+  }
+  const int text_top = area.y + (area.height - dc.GetCharHeight()) / 2;
+  int left = pill.x + FromDIP(10) + item.depth * FromDIP(14);
+  if (item.kind == ListItem::Kind::kFolder) {
+    // A chevron drawn with lines renders identically with any font.
+    const int middle = area.y + area.height / 2;
+    const int size = FromDIP(3);
+    dc.SetPen(wxPen(kMuted, FromDIP(2)));
+    if (item.expanded) {
+      dc.DrawLine(left, middle - size / 2, left + size, middle + size / 2);
+      dc.DrawLine(left + size, middle + size / 2, left + 2 * size,
+                  middle - size / 2);
+    } else {
+      dc.DrawLine(left + size / 2, middle - size, left + 3 * size / 2, middle);
+      dc.DrawLine(left + 3 * size / 2, middle, left + size / 2, middle + size);
+    }
+  }
+  left += FromDIP(14);
+
+  const int right = pill.GetRight() - FromDIP(10);
+  int detail_width = 0;
+  if (!item.detail.empty()) {
+    const wxString detail = wxControl::Ellipsize(
+        item.detail, dc, wxELLIPSIZE_START, pill.width / 2);
+    detail_width = dc.GetTextExtent(detail).GetWidth() + FromDIP(8);
+    dc.SetTextForeground(kMuted);
+    dc.DrawText(detail, right - detail_width + FromDIP(8), text_top);
+  }
+  wxColour colour = selected ? kBright : kText;
+  if (item.kind == ListItem::Kind::kFolder) colour = kMuted;
+  if (item.kind == ListItem::Kind::kCreate) colour = kAccent;
+  dc.SetTextForeground(colour);
+  dc.DrawText(wxControl::Ellipsize(item.label, dc, wxELLIPSIZE_END,
+                                   right - left - detail_width),
+              left, text_top);
+}
+
+}  // namespace mandua::gui

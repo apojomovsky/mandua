@@ -6,6 +6,10 @@
     "catch2",
     "ftxui",
     {
+      "name": "wxwidgets",
+      "platform": "!linux"
+    },
+    {
       "name": "sqlite3",
       "features": ["fts5"]
     }
