@@ -30,6 +30,15 @@ class EditSession {
   /** @brief Forgets the open note without saving. */
   void Close();
 
+  /** @brief Renames the open note, keeping the session on it.
+   * @param name New name, as accepted by Workspace::Rename.
+   * @return New identifier.
+   * @throws std::invalid_argument if no note is open or the name cannot be
+   * used.
+   * @throws std::runtime_error if the note cannot be moved.
+   */
+  const std::string& Rename(std::string_view name);
+
   /** @brief Gets the open note's identifier.
    * @return Identifier, empty when no note is open.
    */

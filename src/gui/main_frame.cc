@@ -1,9 +1,9 @@
 #include "gui/main_frame.h"
 
+#include <wx/dcbuffer.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
-#include <wx/stattext.h>
 
 #include <cctype>
 #include <exception>
@@ -17,13 +17,8 @@
 namespace mandua::gui {
 namespace {
 
-wxString Text(const std::string& utf8) {
-  return wxString::FromUTF8(utf8.data(), utf8.size());
-}
-
-std::string Utf8(const wxString& text) {
-  const auto buffer = text.utf8_str();
-  return std::string(buffer.data(), buffer.length());
+wxString Utf(const std::string& text) {
+  return wxString::FromUTF8(text.data(), text.size());
 }
 
 // Markdown punctuation such as `#` or `-` on its own is not a word.
@@ -42,77 +37,58 @@ std::size_t CountWords(const std::string& text) {
   return words;
 }
 
-wxString Breadcrumb(const std::string& id) {
-  wxString text = Text(id);
-  text.Replace("/", "  /  ");
-  return text;
-}
+// The sidebar divider, drawn as a hairline instead of the native grip.
+class Splitter : public wxSplitterWindow {
+ public:
+  explicit Splitter(wxWindow* parent)
+      : wxSplitterWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                         wxSP_LIVE_UPDATE | wxSP_NOBORDER) {}
 
-wxWindow* Divider(wxWindow* parent) {
-  auto* line = new wxPanel(parent, wxID_ANY, wxDefaultPosition, wxSize(1, 1));
-  line->SetBackgroundColour(kBorder);
-  return line;
-}
-
-wxWindow* EmptyState(wxWindow* parent) {
-  auto* panel = new wxPanel(parent);
-  panel->SetBackgroundColour(kSurface);
-  auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->AddStretchSpacer();
-  const auto add = [&](const wxString& text, const wxFont& font,
-                       const wxColour& colour) {
-    auto* label = new wxStaticText(panel, wxID_ANY, text);
-    label->SetFont(font);
-    label->SetForegroundColour(colour);
-    sizer->Add(label, 0, wxALIGN_CENTER | wxBOTTOM, panel->FromDIP(10));
-  };
-  add("Mandu'a", UiFont(24, wxFONTWEIGHT_BOLD), kBright);
-  add("your second brain", UiFont(12), kMuted);
-  add(" ", UiFont(12), kMuted);
-  add("Ctrl+N   new note", UiFont(11), kMuted);
-  add("Ctrl+P   quick open", UiFont(11), kMuted);
-  add("Ctrl+Shift+F   search", UiFont(11), kMuted);
-  add("Ctrl+,   settings", UiFont(11), kMuted);
-  sizer->AddStretchSpacer();
-  panel->SetSizer(sizer);
-  return panel;
-}
+ protected:
+  void DrawSash(wxDC& dc) override {
+    if (!IsSplit()) return;
+    const wxRect sash(GetSashPosition(), 0, GetSashSize(),
+                      GetClientSize().GetHeight());
+    dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.SetBrush(wxBrush(Colours().sidebar));
+    dc.DrawRectangle(sash);
+    dc.SetBrush(wxBrush(Colours().border));
+    dc.DrawRectangle(sash.GetRight(), 0, 1, sash.height);
+  }
+};
 
 }  // namespace
-
-template <typename Action>
-void MainFrame::Guard(Action action) {
-  try {
-    action();
-  } catch (const std::exception& error) {
-    Report(wxString::FromUTF8(error.what()), /*warning=*/true);
-  }
-}
 
 MainFrame::MainFrame(const std::filesystem::path& root)
     : wxFrame(nullptr, wxID_ANY, "Mandu'a"),
       root_(root),
       workspace_(root),
-      session_(workspace_),
       settings_(LoadSettings(root)),
       autosave_(this),
       recount_(this) {
-  SetBackgroundColour(kSidebar);
+  ApplyTheme(settings_);
   SetMinSize(FromDIP(wxSize(640, 400)));
   SetSize(FromDIP(wxSize(1200, 780)));
+  BuildMenus();
 
-  auto* sizer = new wxBoxSizer(wxHORIZONTAL);
-  sidebar_ = BuildSidebar();
-  sizer->Add(sidebar_, 0, wxEXPAND);
-  sizer->Add(BuildContent(), 1, wxEXPAND);
+  splitter_ = new Splitter(this);
+  splitter_->SetMinimumPaneSize(FromDIP(180));
+  splitter_->SetSashGravity(0);
+  sidebar_ = BuildSidebar(splitter_);
+  content_ = BuildContent(splitter_);
+  splitter_->SplitVertically(sidebar_, content_,
+                             FromDIP(settings_.sidebar_width));
+  auto* sizer = new wxBoxSizer(wxVERTICAL);
+  sizer->Add(splitter_, 1, wxEXPAND);
   SetSizer(sizer);
+  if (!settings_.sidebar_visible) splitter_->Unsplit(sidebar_);
 
   Bind(wxEVT_CHAR_HOOK, &MainFrame::HandleShortcut, this);
   Bind(wxEVT_CLOSE_WINDOW, &MainFrame::HandleClose, this);
   Bind(
       wxEVT_TIMER,
       [this](wxTimerEvent&) {
-        Save();
+        documents_->SaveAll();
       },
       autosave_.GetId());
   Bind(
@@ -126,47 +102,74 @@ MainFrame::MainFrame(const std::filesystem::path& root)
       if (event.GetActive()) {
         ReloadExternalChanges();
       } else {
-        Save();
+        documents_->SaveAll();
+        SaveLayout();
       }
     }
     event.Skip();
   });
 
-  editor_->OnModeChange([this] {
-    UpdateState();
-  });
-  editor_->SetVim(settings_.vim_mode);
+  documents_->SetHandlers(
+      {[this] {
+         ShowCurrent();
+       },
+       [this] {
+         UpdateState();
+       },
+       [this] {
+         autosave_.StartOnce(settings_.autosave_ms);
+         // Counting words reads the whole note, so it waits for a pause.
+         recount_.StartOnce(150);
+         message_.clear();
+       },
+       [this](const std::string& copy) {
+         notice_ = "This note changed on disk. Your version is in \"" +
+                   Utf(copy) + "\" (Esc to dismiss)";
+         Report("");
+         RefreshSidebar();
+       },
+       [this](const std::string& reason) {
+         Report("Save failed: " + Utf(reason), /*warning=*/true);
+       },
+       [this](Document& document) {
+         documents_->Close(document);
+       },
+       [this](Document& document) {
+         TabMenu(document);
+       },
+       [this](Document& document) {
+         EditorMenu(document);
+       }});
 
+  ApplyAppearance();
   Guard([this] {
+    for (const auto& id : LoadSession(root_)) {
+      documents_->Open(id, /*preview=*/false);
+    }
     const auto ids = workspace_.Notes();
-    if (!ids.empty()) session_.Open(ids.front());
+    if (Current() == nullptr && !ids.empty()) {
+      documents_->Open(ids.front(), /*preview=*/true);
+    }
     RefreshSidebar();
   });
-  ShowNote();
-  if (!session_.Id().empty()) editor_->SetFocus();
+  ShowCurrent();
   Centre();
 }
 
-wxWindow* MainFrame::BuildSidebar() {
-  auto* panel = new wxPanel(this);
-  panel->SetBackgroundColour(kSidebar);
-  panel->SetMinSize(FromDIP(wxSize(270, -1)));
-  auto* title =
-      new Bar(panel, {kSidebar, UiFont(12, wxFONTWEIGHT_BOLD), /*height=*/48});
-  title->SetLeft("Mandu'a", kBright);
-  title->SetRight("+", kAccent);
-  title->OnRightClick([this] {
+wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
+  auto* panel = new wxPanel(parent);
+  title_ = new Bar(panel, {&Theme::sidebar, 12, wxFONTWEIGHT_BOLD, 44});
+  title_->OnRightClick([this] {
     NewNote();
   });
 
   search_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition,
                            wxDefaultSize, wxTE_PROCESS_ENTER);
-  search_->SetFont(UiFont(10.5));
   search_->SetHint("Search notes");
   search_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     Guard([this] {
-      const auto ids = workspace_.Notes(Utf8(search_->GetValue()));
-      if (!ids.empty() && OpenNote(ids.front())) editor_->SetFocus();
+      const auto ids = workspace_.Notes(search_->GetValue().utf8_string());
+      if (!ids.empty()) OpenNote(ids.front());
     });
   });
   search_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
@@ -183,80 +186,130 @@ wxWindow* MainFrame::BuildSidebar() {
     }
   });
 
-  tree_ = new NoteList(panel, kSidebar);
+  tree_ = new NoteList(panel, &Theme::sidebar);
   tree_->SetHandlers({[this](const ListItem& item) {
-                        if (item.kind == ListItem::Kind::kNote)
-                          OpenNote(Utf8(item.key));
+                        OpenNote(item.key.utf8_string(), /*preview=*/true);
                       },
                       [this](const ListItem& item) {
                         Activate(item);
                       },
-                      [this](const ListItem& item, bool menu) {
-                        if (item.kind != ListItem::Kind::kNote) return;
-                        const std::string id = Utf8(item.key);
-                        if (!menu) return TrashNote(id);
-                        wxMenu context;
-                        context.Append(wxID_DELETE, "Move to trash");
-                        if (tree_->GetPopupMenuSelectionFromUser(context) ==
-                            wxID_DELETE) {
-                          TrashNote(id);
+                      [this](const ListItem& item) {
+                        if (item.kind == ListItem::Kind::kNote) {
+                          TrashNote(item.key.utf8_string());
                         }
+                      },
+                      [this](const ListItem* item) {
+                        SidebarMenu(item);
                       }});
 
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->Add(title, 0, wxEXPAND);
+  sizer->Add(title_, 0, wxEXPAND);
   sizer->Add(search_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(10));
   sizer->Add(tree_, 1, wxEXPAND);
   panel->SetSizer(sizer);
   return panel;
 }
 
-wxWindow* MainFrame::BuildContent() {
-  auto* panel = new wxPanel(this);
-  panel->SetBackgroundColour(kSurface);
-  header_ = new Bar(panel, {kSurface, UiFont(10.5), /*height=*/47});
-  status_ = new Bar(panel, {kSidebar, UiFont(9.5), /*height=*/28});
+wxWindow* MainFrame::BuildContent(wxWindow* parent) {
+  auto* panel = new wxPanel(parent);
+  documents_ = new Documents(panel, workspace_, settings_);
+  empty_ = BuildEmptyState(panel);
+  status_ = new Bar(panel, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 28});
 
-  page_ = new wxPanel(panel);
-  page_->SetBackgroundColour(kSurface);
-  editor_ = new Editor(page_);
-  auto* page_sizer = new wxBoxSizer(wxVERTICAL);
-  page_sizer->Add(editor_, 1, wxEXPAND | wxTOP, FromDIP(20));
-  page_->SetSizer(page_sizer);
-  empty_ = EmptyState(panel);
-
-  editor_->Bind(wxEVT_STC_CHANGE, [this](wxStyledTextEvent&) {
-    if (loading_) return;
-    autosave_.StartOnce(800);
-    // Counting words reads the whole note, so it waits for a pause in typing.
-    recount_.StartOnce(150);
-    Report("");
+  find_bar_ = new wxPanel(panel);
+  find_ = new wxTextCtrl(find_bar_, wxID_ANY, "", wxDefaultPosition,
+                         wxDefaultSize, wxTE_PROCESS_ENTER);
+  find_->SetHint("Find in note");
+  find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
+    // Typing refines the current match instead of jumping to the next one.
+    if (auto* document = Current()) {
+      document->Text().SetEmptySelection(document->Text().GetSelectionStart());
+    }
+    Find(/*forward=*/true);
   });
-  // Also follows every change.
-  editor_->Bind(wxEVT_STC_UPDATEUI, [this](wxStyledTextEvent&) {
-    UpdateState();
-  });
+  auto* find_sizer = new wxBoxSizer(wxHORIZONTAL);
+  find_sizer->AddStretchSpacer(1);
+  find_sizer->Add(find_, 1, wxALL, FromDIP(8));
+  find_bar_->SetSizer(find_sizer);
+  find_bar_->Hide();
 
   auto* column = new wxBoxSizer(wxVERTICAL);
-  column->Add(header_, 0, wxEXPAND);
-  column->Add(Divider(panel), 0, wxEXPAND);
-  column->Add(page_, 1, wxEXPAND);
+  column->Add(documents_, 1, wxEXPAND);
   column->Add(empty_, 1, wxEXPAND);
-  column->Add(Divider(panel), 0, wxEXPAND);
+  column->Add(find_bar_, 0, wxEXPAND);
   column->Add(status_, 0, wxEXPAND);
   panel->SetSizer(column);
+  return panel;
+}
 
-  auto* bordered = new wxPanel(this);
-  auto* row = new wxBoxSizer(wxHORIZONTAL);
-  bordered->SetBackgroundColour(kBorder);
-  panel->Reparent(bordered);
-  row->Add(panel, 1, wxEXPAND | wxLEFT, 1);
-  bordered->SetSizer(row);
-  return bordered;
+wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
+  auto* panel = new wxPanel(parent);
+  panel->SetBackgroundStyle(wxBG_STYLE_PAINT);
+  panel->Bind(wxEVT_PAINT, [panel](wxPaintEvent&) {
+    wxAutoBufferedPaintDC dc(panel);
+    const Theme& colours = Colours();
+    dc.SetBackground(wxBrush(colours.surface));
+    dc.Clear();
+    const wxSize size = panel->GetClientSize();
+    int top = size.GetHeight() / 2 - Px(panel, 100);
+    const auto line = [&](const wxString& text, double points,
+                          wxFontWeight weight, const wxColour& colour) {
+      dc.SetFont(UiFont(points, weight));
+      dc.SetTextForeground(colour);
+      dc.DrawText(
+          text, (size.GetWidth() - dc.GetTextExtent(text).GetWidth()) / 2, top);
+      top += dc.GetCharHeight() + Px(panel, 10);
+    };
+    line("Mandu'a", 24, wxFONTWEIGHT_BOLD, colours.bright);
+    line("your second brain", 12, wxFONTWEIGHT_NORMAL, colours.muted);
+    top += Px(panel, 20);
+    for (const char* hint : {"Ctrl+N   new note", "Ctrl+P   quick open",
+                             "Ctrl+Shift+P   commands", "Ctrl+,   settings"}) {
+      line(hint, 11, wxFONTWEIGHT_NORMAL, colours.muted);
+    }
+  });
+  panel->Bind(wxEVT_SIZE, [panel](wxSizeEvent& event) {
+    panel->Refresh();
+    event.Skip();
+  });
+  return panel;
+}
+
+void MainFrame::ApplyAppearance() {
+  ApplyTheme(settings_);
+  const Theme& colours = Colours();
+  SetBackgroundColour(colours.sidebar);
+  splitter_->SetBackgroundColour(colours.sidebar);
+  sidebar_->SetBackgroundColour(colours.sidebar);
+  content_->SetBackgroundColour(colours.surface);
+  find_bar_->SetBackgroundColour(colours.surface);
+  search_->SetFont(UiFont(10.5));
+  find_->SetFont(UiFont(10.5));
+  title_->Restyle();
+  title_->SetLeft("Mandu'a", colours.bright);
+  title_->SetRight("+", colours.accent);
+  status_->Restyle();
+  tree_->Restyle();
+  documents_->Restyle();
+  sidebar_->Layout();
+  content_->Layout();
+  Refresh();
+}
+
+void MainFrame::ChangeSettings() {
+  ApplyAppearance();
+  UpdateState();
+  SaveSettings(root_, settings_);
+}
+
+void MainFrame::SetZoom(int zoom) {
+  settings_.zoom = std::clamp(zoom, kMinZoom, kMaxZoom);
+  ChangeSettings();
+  Report(wxString::Format("Zoom %+d", settings_.zoom));
 }
 
 void MainFrame::RefreshSidebar() {
-  const auto query = Utf8(search_->GetValue());
+  const auto query = search_->GetValue().utf8_string();
   const auto ids = workspace_.Notes(query);
   // Search results are always shown, even inside collapsed folders.
   const auto rows =
@@ -265,282 +318,459 @@ void MainFrame::RefreshSidebar() {
   for (const auto& row : rows) {
     ListItem item;
     item.kind = row.folder ? ListItem::Kind::kFolder : ListItem::Kind::kNote;
-    item.key = Text(row.path);
-    item.label = Text(row.name);
+    item.key = Utf(row.path);
+    item.label = Utf(row.name);
     item.depth = row.depth;
     item.expanded = !query.empty() || !collapsed_.count(row.path);
     items.push_back(std::move(item));
   }
-  tree_->SetItems(std::move(items), Text(session_.Id()));
+  tree_->SetItems(std::move(items),
+                  Current() ? Utf(Current()->Id()) : wxString());
 }
 
-void MainFrame::ShowNote() {
-  const bool open = !session_.Id().empty();
-  loading_ = true;
-  editor_->Load(session_.Contents(), session_.ReadOnly());
-  loading_ = false;
+void MainFrame::ShowCurrent() {
+  auto* document = Current();
+  documents_->Show(document != nullptr);
+  empty_->Show(document == nullptr);
+  if (document == nullptr) find_bar_->Hide();
+  content_->Layout();
+  message_.clear();
+  if (document != nullptr) {
+    tree_->Select(Utf(document->Id()));
+    if (document->Session().ReadOnly()) {
+      message_ = "Read-only: this file is not UTF-8 text";
+      warning_ = true;
+    }
+  }
   Recount();
-  page_->Show(open);
-  empty_->Show(!open);
-  page_->GetParent()->Layout();
-  if (!open) {
-    // Shortcuts are only delivered while a visible control has the focus.
-    sidebar_->Show();
-    Layout();
-    tree_->SetFocus();
-  }
-  if (session_.ReadOnly()) {
-    Report("Read-only: this file is not UTF-8 text", /*warning=*/true);
-  } else {
-    Report("");
-  }
-  UpdateState();
+  Report(message_, warning_ && !message_.empty());
 }
 
 void MainFrame::Recount() {
   recount_.Stop();
-  words_ = CountWords(editor_->Bytes());
+  words_ = Current() ? CountWords(Current()->Text().Bytes()) : 0;
   UpdateState();
 }
 
 void MainFrame::UpdateState() {
-  const auto& id = session_.Id();
-  if (id.empty()) {
-    header_->SetLeft("", kMuted);
-    header_->SetRight("", kMuted);
-    status_->SetRight("", kMuted);
+  auto* document = Current();
+  Report(message_, warning_);
+  if (document == nullptr) {
+    status_->SetRight("", Colours().muted);
     SetTitle("Mandu'a");
     return;
   }
-  const bool dirty = !session_.ReadOnly() && editor_->GetModify();
-  header_->SetLeft(Breadcrumb(id), kText);
-  if (session_.ReadOnly()) {
-    header_->SetRight("Read-only", kWarning);
-  } else {
-    header_->SetRight(dirty ? "Editing" : "Saved", dirty ? kAccent : kMuted);
+  Editor& editor = document->Text();
+  wxString state = "Saved";
+  if (document->Session().ReadOnly()) {
+    state = "Read-only";
+  } else if (editor.GetModify()) {
+    state = "Editing";
   }
-  const int position = editor_->GetCurrentPos();
-  wxString mode = editor_->ModeName();
+  const int position = editor.GetCurrentPos();
+  wxString mode = editor.ModeName();
   if (!mode.empty()) mode += "    ";
   status_->SetRight(
-      mode + wxString::Format("%zu %s    Ln %d, Col %d", words_,
+      mode + wxString::Format("%s    %zu %s    Ln %d, Col %d", state, words_,
                               words_ == 1 ? "word" : "words",
-                              editor_->LineFromPosition(position) + 1,
-                              editor_->GetColumn(position) + 1),
-      kMuted);
-  SetTitle(Text(id) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
+                              editor.LineFromPosition(position) + 1,
+                              editor.GetColumn(position) + 1),
+      Colours().muted);
+  SetTitle(Utf(document->Id()) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
 
 void MainFrame::Report(const wxString& message, bool warning) {
+  message_ = message;
+  warning_ = warning;
   // A conflict notice stays until dismissed, whatever else happens.
   if (!notice_.empty()) {
-    status_->SetLeft(notice_, kWarning);
+    status_->SetLeft(notice_, Colours().warning);
+  } else if (!message.empty()) {
+    status_->SetLeft(message, warning ? Colours().warning : Colours().muted);
   } else {
-    status_->SetLeft(message, warning ? kWarning : kMuted);
+    wxString path = Current() ? Utf(Current()->Id()) : wxString();
+    path.Replace("/", "  /  ");
+    status_->SetLeft(path, Colours().muted);
   }
 }
 
-bool MainFrame::Save() {
-  autosave_.Stop();
-  if (session_.Id().empty()) return true;
-  try {
-    const auto result = session_.Save(editor_->Bytes());
-    if (result && result->conflict) {
-      notice_ = "This note changed on disk. Your version is in \"" +
-                Text(result->id) + "\" (Esc to dismiss)";
-      Report("");
-      RefreshSidebar();
-    }
-    editor_->SetSavePoint();
-    UpdateState();
-    return true;
-  } catch (const std::exception& error) {
-    Report("Save failed: " + wxString::FromUTF8(error.what()),
-           /*warning=*/true);
-    return false;
-  }
-}
-
-bool MainFrame::OpenNote(const std::string& id) {
-  if (id == session_.Id()) return true;
-  if (!Save()) return false;
-  bool opened = false;
+Document* MainFrame::OpenNote(const std::string& id, bool preview) {
+  Document* document = nullptr;
+  wxWindow* focus = FindFocus();
   Guard([&] {
-    opened = session_.Open(id);
+    document = documents_->Open(id, preview);
     // Rescanning the notes here would make arrowing through them lag.
-    if (!opened || !tree_->Select(Text(id))) RefreshSidebar();
-    ShowNote();
+    if (document == nullptr) RefreshSidebar();
   });
-  return opened;
+  // Previewing from the sidebar leaves the keyboard there.
+  if (preview && focus == tree_) tree_->SetFocus();
+  return document;
 }
 
 void MainFrame::CreateNote(const std::string& name) {
-  if (!Save()) return;
   Guard([&] {
     const auto id = workspace_.Create(name);
     search_->ChangeValue("");
     collapsed_.clear();
-    session_.Open(id);
+    auto* document = documents_->Open(id, /*preview=*/false);
     RefreshSidebar();
-    ShowNote();
-    editor_->SetFocus();
-    editor_->DocumentEnd();
-    Report("Created " + Text(id));
+    if (document == nullptr) return;
+    document->Text().DocumentEnd();
+    Report("Created " + Utf(id));
+  });
+}
+
+void MainFrame::NewNote(const std::string& folder) {
+  Palette palette(
+      this, "Name the new note, e.g. projects/Roadmap",
+      [&folder](const wxString& query) {
+        std::vector<ListItem> items;
+        if (!query.Strip(wxString::both).empty() && query != Utf(folder)) {
+          items.push_back({ListItem::Kind::kCreate, query,
+                           "Create \"" + query + "\"", "", 0, true});
+        }
+        return items;
+      },
+      Utf(folder));
+  palette.ContinueTyping();
+  if (const auto choice = palette.Choose()) {
+    CreateNote(choice->key.utf8_string());
+  }
+}
+
+void MainFrame::RenameNote(const std::string& id) {
+  Palette palette(
+      this, "New name",
+      [&id](const wxString& query) {
+        std::vector<ListItem> items;
+        if (!query.Strip(wxString::both).empty()) {
+          items.push_back({ListItem::Kind::kCreate, query,
+                           "Rename to \"" + query + "\"", "", 0, true});
+        }
+        return items;
+      },
+      Utf(id));
+  const auto choice = palette.Choose();
+  if (!choice) return;
+  Guard([&] {
+    const std::string name = choice->key.utf8_string();
+    std::string renamed;
+    if (auto* document = documents_->FindNote(id)) {
+      if (!documents_->Save(*document)) return;
+      renamed = document->Session().Rename(name);
+      documents_->Retitle(*document);
+    } else {
+      renamed = workspace_.Rename(id, name);
+    }
+    RefreshSidebar();
+    UpdateState();
+    Report("Renamed to " + Utf(renamed));
+  });
+}
+
+void MainFrame::DuplicateNote(const std::string& id) {
+  Guard([&] {
+    if (auto* document = documents_->FindNote(id)) {
+      if (!documents_->Save(*document)) return;
+    }
+    const auto contents = workspace_.Read(id);
+    if (!contents) return;
+    std::string name = id + " copy";
+    for (int i = 2; workspace_.Read(name); ++i) {
+      name = id + " copy " + std::to_string(i);
+    }
+    const auto copy = workspace_.Create(name);
+    workspace_.Save(copy, *workspace_.Read(copy), *contents);
+    documents_->Open(copy, /*preview=*/false);
+    RefreshSidebar();
   });
 }
 
 void MainFrame::TrashNote(const std::string& id) {
-  wxMessageDialog confirm(this, "Move \"" + Text(id) + "\" to the trash?",
+  wxMessageDialog confirm(this, "Move \"" + Utf(id) + "\" to the trash?",
                           "Mandu'a", wxYES_NO | wxNO_DEFAULT);
   confirm.SetExtendedMessage("The file is kept in the .trash folder.");
-  if (confirm.ShowModal() != wxID_YES || !Save()) return;
+  if (confirm.ShowModal() != wxID_YES) return;
   Guard([&] {
-    const bool current = id == session_.Id();
+    auto* document = documents_->FindNote(id);
+    if (document != nullptr && !documents_->Save(*document)) return;
     if (!workspace_.Trash(id)) return;
-    if (current) session_.Close();
+    if (document != nullptr) documents_->Discard(*document);
     RefreshSidebar();
-    if (current) ShowNote();
-    Report("Moved to .trash: " + Text(id));
+    Report("Moved to .trash: " + Utf(id));
   });
 }
 
 void MainFrame::Activate(const ListItem& item) {
-  const std::string key = Utf8(item.key);
+  const std::string key = item.key.utf8_string();
   if (item.kind == ListItem::Kind::kFolder) {
     if (!collapsed_.erase(key)) collapsed_.insert(key);
     Guard([this] {
       RefreshSidebar();
     });
-  } else if (OpenNote(key)) {
-    editor_->SetFocus();
+  } else {
+    OpenNote(key);
   }
 }
 
-void MainFrame::QuickOpen() {
-  if (!Save()) return;
-  Guard([this] {
-    workspace_.InvalidateIndex();
-    const auto ids = workspace_.Notes();
-    Palette palette(this, "Open or create a note", [&](const wxString& query) {
-      std::vector<ListItem> items;
-      bool exact = false;
-      for (const auto& id : FuzzyFilter(ids, Utf8(query))) {
-        const auto slash = id.find_last_of('/');
-        ListItem item;
-        item.key = Text(id);
-        item.label = Text(id.substr(slash + 1));
-        if (slash != std::string::npos) item.detail = Text(id.substr(0, slash));
-        exact = exact || item.key == query;
-        items.push_back(std::move(item));
-      }
-      if (!exact && !query.Strip(wxString::both).empty()) {
-        items.push_back({ListItem::Kind::kCreate, query,
-                         "Create \"" + query + "\"", "", 0, true});
-      }
-      return items;
-    });
-    const auto choice = palette.Choose();
-    if (!choice) return;
-    if (choice->kind == ListItem::Kind::kCreate) {
-      CreateNote(Utf8(choice->key));
-    } else if (OpenNote(Utf8(choice->key))) {
-      editor_->SetFocus();
+void MainFrame::Popup(const std::vector<Choice>& choices) {
+  wxMenu menu;
+  int id = 0;
+  for (const auto& [label, action] : choices) {
+    ++id;
+    if (label.empty()) {
+      menu.AppendSeparator();
+    } else {
+      menu.Append(id, label);
     }
-  });
-}
-
-void MainFrame::NewNote() {
-  Palette palette(
-      this, "Name the new note, e.g. projects/Roadmap",
-      [](const wxString& query) {
-        std::vector<ListItem> items;
-        if (!query.Strip(wxString::both).empty()) {
-          items.push_back({ListItem::Kind::kCreate, query,
-                           "Create \"" + query + "\"", "", 0, true});
-        }
-        return items;
-      });
-  if (const auto choice = palette.Choose()) CreateNote(Utf8(choice->key));
-}
-
-void MainFrame::ShowSettings() {
-  Palette palette(this, "Settings", [this](const wxString&) {
-    const wxString state = settings_.vim_mode ? "on" : "off";
-    return std::vector<ListItem>{
-        {ListItem::Kind::kNote, "vim", "Vim mode", state, 0, true}};
-  });
-  if (palette.Choose()) {
-    settings_.vim_mode = !settings_.vim_mode;
-    editor_->SetVim(settings_.vim_mode);
-    Guard([this] {
-      SaveSettings(root_, settings_);
-      Report(settings_.vim_mode ? "Vim mode on" : "Vim mode off");
-    });
   }
-  if (!session_.Id().empty()) editor_->SetFocus();
+  const int chosen = GetPopupMenuSelectionFromUser(menu);
+  if (chosen > 0 && chosen <= id) {
+    Guard(choices[static_cast<std::size_t>(chosen - 1)].second);
+  }
+}
+
+void MainFrame::SidebarMenu(const ListItem* item) {
+  if (item == nullptr) {
+    return Popup({{"New Note", [this] {
+                     NewNote();
+                   }}});
+  }
+  const std::string key = item->key.utf8_string();
+  if (item->kind == ListItem::Kind::kFolder) {
+    const ListItem folder = *item;
+    return Popup({{"New Note Here",
+                   [this, key] {
+                     NewNote(key + "/");
+                   }},
+                  {item->expanded ? "Collapse" : "Expand", [this, folder] {
+                     Activate(folder);
+                   }}});
+  }
+  Popup({{"Open",
+          [this, key] {
+            OpenNote(key);
+          }},
+         {"Open to the Side",
+          [this, key] {
+            if (OpenNote(key)) documents_->SplitCurrent(wxRIGHT);
+          }},
+         {"", nullptr},
+         {"Rename...",
+          [this, key] {
+            RenameNote(key);
+          }},
+         {"Duplicate",
+          [this, key] {
+            DuplicateNote(key);
+          }},
+         {"Copy Path",
+          [this, key] {
+            CopyPath(key);
+          }},
+         {"", nullptr},
+         {"Move to Trash", [this, key] {
+            TrashNote(key);
+          }}});
+}
+
+void MainFrame::TabMenu(Document&) {
+  Popup({{"Close",
+          [this] {
+            CloseTabCommand();
+          }},
+         {"Close Others",
+          [this] {
+            CloseOthersCommand();
+          }},
+         {"Close to the Right",
+          [this] {
+            CloseRightCommand();
+          }},
+         {"Close All",
+          [this] {
+            CloseAllCommand();
+          }},
+         {"", nullptr},
+         {"Split Right",
+          [this] {
+            SplitRightCommand();
+          }},
+         {"Split Down",
+          [this] {
+            SplitDownCommand();
+          }},
+         {"", nullptr},
+         {"Copy Path",
+          [this] {
+            CopyPathCommand();
+          }},
+         {"Reveal in Sidebar", [this] {
+            RevealCommand();
+          }}});
+}
+
+void MainFrame::EditorMenu(Document& document) {
+  documents_->ShowTab(document);
+  Popup({{"Undo",
+          [this] {
+            UndoCommand();
+          }},
+         {"Redo",
+          [this] {
+            RedoCommand();
+          }},
+         {"", nullptr},
+         {"Cut",
+          [this] {
+            CutCommand();
+          }},
+         {"Copy",
+          [this] {
+            CopyCommand();
+          }},
+         {"Paste",
+          [this] {
+            PasteCommand();
+          }},
+         {"Select All",
+          [this] {
+            SelectAllCommand();
+          }},
+         {"", nullptr},
+         {"Rename Note...",
+          [this] {
+            RenameCommand();
+          }},
+         {"Copy Note Path", [this] {
+            CopyPathCommand();
+          }}});
+}
+
+void MainFrame::Find(bool forward) {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const wxString needle = find_->GetValue();
+  if (document->Text().Find(needle, forward) || needle.empty()) {
+    Report("");
+  } else {
+    Report("No matches", /*warning=*/true);
+  }
 }
 
 void MainFrame::ReloadExternalChanges() {
   Guard([this] {
     workspace_.InvalidateIndex();
-    const bool dirty = !session_.Id().empty() && !session_.ReadOnly() &&
-                       editor_->Bytes() != session_.Contents();
-    // Unsaved edits stay; saving them creates a conflict copy if needed.
-    if (!dirty && session_.Refresh()) ShowNote();
+    documents_->Reload();
     RefreshSidebar();
+  });
+}
+
+void MainFrame::SaveLayout() {
+  Guard([this] {
+    std::vector<std::string> ids;
+    for (auto* document : documents_->All()) ids.push_back(document->Id());
+    // Listed again, the current note is the one shown after restoring.
+    if (Current() != nullptr) ids.push_back(Current()->Id());
+    SaveSession(root_, ids);
+    if (splitter_->IsSplit()) {
+      const int width = ToDIP(splitter_->GetSashPosition());
+      if (width != settings_.sidebar_width) {
+        settings_.sidebar_width = width;
+        SaveSettings(root_, settings_);
+      }
+    }
   });
 }
 
 void MainFrame::HandleShortcut(wxKeyEvent& event) {
   const int key = event.GetKeyCode();
-  if (key == WXK_ESCAPE && editor_->HasFocus() && editor_->Modal()) {
+  if (key == WXK_SHIFT || key == WXK_CONTROL || key == WXK_ALT) {
     return event.Skip();
   }
-  if (key == WXK_ESCAPE && search_->HasFocus()) {
-    search_->Clear();
-    editor_->SetFocus();
+  auto* document = Current();
+  if (key == WXK_ESCAPE) {
+    if (document && document->Text().HasFocus() && document->Text().Modal()) {
+      return event.Skip();
+    }
+    if (find_->HasFocus()) {
+      find_bar_->Hide();
+      content_->Layout();
+      if (document) document->Text().SetFocus();
+    } else if (search_->HasFocus()) {
+      search_->Clear();
+      if (document) document->Text().SetFocus();
+    } else if (!notice_.empty()) {
+      notice_.clear();
+      Report("");
+    } else {
+      event.Skip();
+    }
     return;
   }
-  if (key == WXK_ESCAPE && !notice_.empty()) {
-    notice_.clear();
-    Report("");
+  if ((key == WXK_RETURN || key == WXK_NUMPAD_ENTER) && find_->HasFocus()) {
+    return Find(!event.ShiftDown());
+  }
+  // Dispatched here because a focused control may bind the same keys and
+  // swallow them before the menu bar sees them.
+  for (const Command& command : Commands()) {
+    wxAcceleratorEntry accelerator;
+    if (command.shortcut[0] != '\0' &&
+        accelerator.FromString(wxString("\t") + command.shortcut) &&
+        accelerator.GetKeyCode() == key &&
+        accelerator.GetFlags() == event.GetModifiers()) {
+      return Run(command);
+    }
+  }
+  if (event.AltDown() && !event.ControlDown() && key >= '1' && key <= '9' &&
+      document != nullptr) {
+    const auto pane = documents_->Pane(*document);
+    const auto index = static_cast<std::size_t>(key - '1');
+    if (index < pane.size()) documents_->ShowTab(*pane[index]);
     return;
   }
-  if (!event.ControlDown() || event.AltDown()) return event.Skip();
-  if (key == 'N') {
-    NewNote();
-  } else if (key == 'P') {
-    QuickOpen();
-  } else if (key == 'F') {
-    sidebar_->Show();
-    Layout();
-    workspace_.InvalidateIndex();
-    search_->SetFocus();
-    search_->SelectAll();
-  } else if (key == 'B' && !session_.Id().empty()) {
-    sidebar_->Show(!sidebar_->IsShown());
-    Layout();
-    if (!sidebar_->IsShown()) editor_->SetFocus();
-  } else if (key == ',') {
-    ShowSettings();
-  } else if (key == 'S') {
-    Save();
-  } else if (key == 'Q') {
-    Close();
-  } else if (key == 'D' && event.ShiftDown() && !session_.Id().empty()) {
-    TrashNote(session_.Id());
+  if (!event.ControlDown() || event.AltDown()) {
+    chord_ = false;
+    return event.Skip();
+  }
+  const bool chord = std::exchange(chord_, false);
+  if (key == 'K') {
+    chord_ = true;
+  } else if (key == 'W' && chord) {
+    CloseAllCommand();
+  } else if (key == WXK_TAB) {
+    documents_->Step(event.ShiftDown() ? -1 : 1);
+  } else if (key == WXK_PAGEDOWN) {
+    documents_->Step(1);
+  } else if (key == WXK_PAGEUP) {
+    documents_->Step(-1);
+    // `Ctrl+=` is a menu shortcut; these are its other spellings.
+  } else if (key == '+' || key == WXK_NUMPAD_ADD ||
+             (key == '=' && event.ShiftDown())) {
+    Guard([this] {
+      ZoomInCommand();
+    });
+  } else if (key == WXK_NUMPAD_SUBTRACT) {
+    Guard([this] {
+      ZoomOutCommand();
+    });
   } else {
     event.Skip();
   }
 }
 
 void MainFrame::HandleClose(wxCloseEvent& event) {
-  if (!Save() && event.CanVeto() &&
+  if (!documents_->SaveAll() && event.CanVeto() &&
       wxMessageBox("Your last edits could not be saved. Discard them?",
                    "Mandu'a", wxYES_NO | wxNO_DEFAULT, this) != wxYES) {
     event.Veto();
     return;
   }
+  SaveLayout();
+  autosave_.Stop();
+  recount_.Stop();
+  // Tearing down the tabs must not call back into a half-destroyed window.
+  documents_->SetHandlers({});
   Destroy();
 }
 

@@ -11,11 +11,20 @@ char Lower(char c) {
   return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
 }
 
+// Where the query appears verbatim, or the start of the text when it does not.
+std::size_t Anchor(std::string_view id, std::string_view query) {
+  const auto found = std::search(id.begin(), id.end(), query.begin(),
+                                 query.end(), [](char left, char right) {
+                                   return Lower(left) == Lower(right);
+                                 });
+  return found == id.end() ? 0 : static_cast<std::size_t>(found - id.begin());
+}
+
 // Higher is better: consecutive characters, word starts and filename hits win.
 std::optional<int> Score(std::string_view id, std::string_view query) {
   const auto leaf = id.find_last_of('/') + 1;
   int score = 0;
-  std::size_t at = 0;
+  std::size_t at = Anchor(id, query);
   std::size_t previous = std::string_view::npos;
   for (const char wanted : query) {
     if (wanted == ' ') continue;

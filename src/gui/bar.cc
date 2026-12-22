@@ -8,10 +8,9 @@
 namespace mandua::gui {
 
 Bar::Bar(wxWindow* parent, const Style& style)
-    : wxPanel(parent), background_(style.background) {
+    : wxPanel(parent), style_(style) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
-  SetFont(style.font);
-  SetMinSize(wxSize(-1, FromDIP(style.height)));
+  Restyle();
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
     Paint();
   });
@@ -20,7 +19,7 @@ Bar::Bar(wxWindow* parent, const Style& style)
     event.Skip();
   });
   Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
-    const int width = GetTextExtent(right_).GetWidth() + FromDIP(32);
+    const int width = GetTextExtent(right_).GetWidth() + Px(this, 32);
     if (action_ && event.GetX() >= GetClientSize().GetWidth() - width) {
       action_();
     }
@@ -44,13 +43,19 @@ void Bar::OnRightClick(std::function<void()> action) {
   SetCursor(wxCursor(wxCURSOR_HAND));
 }
 
+void Bar::Restyle() {
+  SetFont(UiFont(style_.points, style_.weight));
+  SetMinSize(wxSize(-1, Px(this, style_.height)));
+  Refresh();
+}
+
 void Bar::Paint() {
   wxAutoBufferedPaintDC dc(this);
-  dc.SetBackground(wxBrush(background_));
+  dc.SetBackground(wxBrush(Colours().*style_.background));
   dc.Clear();
   dc.SetFont(GetFont());
   const wxSize size = GetClientSize();
-  const int padding = FromDIP(16);
+  const int padding = Px(this, 16);
   const int right_width = dc.GetTextExtent(right_).GetWidth();
   const int top = (size.GetHeight() - dc.GetCharHeight()) / 2;
   dc.SetTextForeground(left_colour_);

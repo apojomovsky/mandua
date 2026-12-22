@@ -36,3 +36,8 @@ TEST_CASE("fuzzy matching prefers filenames and word starts") {
   REQUIRE(mandua::FuzzyFilter(ids, "ROAD MAP").front() == "projects/Road map");
   REQUIRE(mandua::FuzzyFilter(ids, "zzz").empty());
 }
+
+TEST_CASE("An exact word outranks letters scattered over other entries") {
+  const std::vector<std::string> titles = {"Split Right", "Toggle Light Theme"};
+  REQUIRE(mandua::FuzzyFilter(titles, "light").front() == "Toggle Light Theme");
+}

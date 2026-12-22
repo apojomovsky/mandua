@@ -22,17 +22,36 @@ and needs network access. Later runs rebuild only what changed.
 
 ## Desktop app
 
+A sidebar of folders and notes next to tabbed editors that can be dragged into
+split panes. A single click in the sidebar opens a preview tab (italic) that the
+next one reuses; editing or double-clicking keeps it. Right-click the sidebar, a
+tab or the text for common actions. Open tabs are restored on the next start.
+Shortcuts follow VS Code:
+
 | Key | Action |
 | --- | --- |
 | `Ctrl+P` | Quick open or create a note |
+| `Ctrl+Shift+P` | Command palette |
 | `Ctrl+N` | New note |
-| `Ctrl+Shift+F` | Search; `Enter` opens the first result |
+| `F2` | Rename the note; `/` moves it to a folder |
+| `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
+| `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
+| `Ctrl+W`, `Ctrl+K Ctrl+W` | Close this tab, or all tabs |
+| `Ctrl+Shift+T` | Reopen a closed tab |
+| `Ctrl+Tab`, `Alt+1`–`9` | Switch tabs |
+| `Ctrl+\` | Split to the right |
 | `Ctrl+B` | Show or hide the sidebar |
+| `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out or reset |
 | `Ctrl+S` | Save now (edits are also saved automatically) |
 | `Ctrl+Shift+D` | Move the open note to `.trash/` (asks first) |
-| `Ctrl+,` | Settings, including Vim mode |
-| `Esc` | Leave search or dismiss a notice |
+| `Ctrl+,` | Settings |
+| `Esc` | Leave search or find, or dismiss a notice |
 | `Ctrl+Q` | Save and quit |
+
+Settings cover Vim mode, dark or light theme, accent colour, zoom, editor font
+and size, column width, line numbers, word wrap, tab width and autosave delay.
+Not there yet: replace, custom keybindings and the same note in two panes. See
+the [workbench specification](specs/0009-desktop-workbench.md).
 
 ## Terminal app
 
@@ -67,12 +86,11 @@ make mcp-config                       # or NOTES=/path/to/notes
 
 This builds the server and prints the configuration to add to your MCP client.
 Agents can list, find, search, read, create, edit, append to, rename and trash
-notes, as
-described in the [MCP specification](specs/0006-mcp-server.md). An edit is
-refused if the note changed since the agent read it, and trashed notes stay in
-`.trash/`. The server runs in Docker without network access, but your client can
-send what it reads to its model provider: connect only clients you trust with
-your notes.
+notes, as described in the [MCP specification](specs/0006-mcp-server.md). An
+edit is refused if the note changed since the agent read it, and trashed notes
+stay in `.trash/`. The server runs in Docker without network access, but your
+client can send what it reads to its model provider: connect only clients you
+trust with your notes.
 
 ## Notes on disk
 

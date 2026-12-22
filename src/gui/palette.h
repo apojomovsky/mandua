@@ -21,8 +21,13 @@ class Palette : public wxDialog {
    * @param parent Window to cover.
    * @param hint Placeholder of the query box.
    * @param provider Called on every query change.
+   * @param initial Text already in the query box, selected.
    */
-  Palette(wxWindow* parent, const wxString& hint, Provider provider);
+  Palette(wxWindow* parent, const wxString& hint, Provider provider,
+          const wxString& initial = "");
+
+  /** @brief Puts the cursor after the initial text so typing extends it. */
+  void ContinueTyping() { query_->SetInsertionPointEnd(); }
 
   /** @brief Shows the overlay until a row is chosen or it is dismissed.
    * @return The chosen row, or an empty optional.

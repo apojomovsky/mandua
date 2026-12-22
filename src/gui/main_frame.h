@@ -1,24 +1,27 @@
 #pragma once
 
 #include <wx/frame.h>
+#include <wx/splitter.h>
 #include <wx/textctrl.h>
 #include <wx/timer.h>
 
+#include <exception>
 #include <filesystem>
+#include <functional>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "gui/bar.h"
-#include "gui/editor.h"
+#include "gui/documents.h"
 #include "gui/note_list.h"
-#include "mandua/edit_session.h"
 #include "mandua/settings.h"
 #include "mandua/workspace.h"
 
 namespace mandua::gui {
 
-/** @brief The application window: note tree on the left, editor on the right.
- */
+/** @brief The application window: note tree on the left, tabs on the right. */
 class MainFrame : public wxFrame {
  public:
   /** @brief Creates the window showing a notes directory.
@@ -28,46 +31,126 @@ class MainFrame : public wxFrame {
   explicit MainFrame(const std::filesystem::path& root);
 
  private:
-  wxWindow* BuildSidebar();
-  wxWindow* BuildContent();
+  /** @brief One entry of the menu bar and the command palette. */
+  struct Command {
+    /** @brief Menu holding it. */
+    const char* menu;
+    /** @brief Name, or `nullptr` for a menu separator. */
+    const char* title;
+    /** @brief Shortcut registered by the menu, possibly empty. */
+    const char* shortcut;
+    /** @brief Shortcut handled elsewhere, only shown, possibly empty. */
+    const char* keys;
+    /** @brief What it does. */
+    void (MainFrame::*run)();
+  };
+
+  /** @brief A context menu entry; an empty label is a separator. */
+  using Choice = std::pair<wxString, std::function<void()>>;
+
+  static const std::vector<Command>& Commands();
+  void BuildMenus();
+  void Run(const Command& command);
+  wxWindow* BuildSidebar(wxWindow* parent);
+  wxWindow* BuildContent(wxWindow* parent);
+  wxWindow* BuildEmptyState(wxWindow* parent);
+  void Popup(const std::vector<Choice>& choices);
+
+  void ApplyAppearance();
+  void ChangeSettings();
   void RefreshSidebar();
-  void ShowNote();
+  void ShowCurrent();
   void UpdateState();
   void Recount();
   void Report(const wxString& message, bool warning = false);
-  bool Save();
-  bool OpenNote(const std::string& id);
+  Document* Current() const { return documents_->Current(); }
+  Document* OpenNote(const std::string& id, bool preview = false);
   void CreateNote(const std::string& name);
+  void NewNote(const std::string& folder = "");
+  void RenameNote(const std::string& id);
+  void DuplicateNote(const std::string& id);
   void TrashNote(const std::string& id);
-  void QuickOpen();
-  void NewNote();
-  void ShowSettings();
+  void CopyPath(const std::string& id);
+  void CloseTabs(const std::vector<Document*>& tabs);
   void Activate(const ListItem& item);
+  void SidebarMenu(const ListItem* item);
+  void TabMenu(Document& document);
+  void EditorMenu(Document& document);
+  void SetZoom(int zoom);
+  void Find(bool forward);
   void ReloadExternalChanges();
+  void SaveLayout();
   void HandleShortcut(wxKeyEvent& event);
   void HandleClose(wxCloseEvent& event);
 
+  void NewNoteCommand() { NewNote(); }
+  void SaveCommand();
+  void RenameCommand();
+  void DuplicateCommand();
+  void TrashCommand();
+  void CloseTabCommand();
+  void CloseOthersCommand();
+  void CloseRightCommand();
+  void CloseAllCommand();
+  void ReopenCommand();
+  void QuitCommand() { Close(); }
+  void UndoCommand();
+  void RedoCommand();
+  void CutCommand();
+  void CopyCommand();
+  void PasteCommand();
+  void SelectAllCommand();
+  void FindCommand();
+  void SearchCommand();
+  void CopyPathCommand();
+  void PaletteCommand();
+  void ToggleSidebarCommand();
+  void FocusSidebarCommand();
+  void SplitRightCommand();
+  void SplitDownCommand();
+  void ZoomInCommand() { SetZoom(settings_.zoom + 1); }
+  void ZoomOutCommand() { SetZoom(settings_.zoom - 1); }
+  void ZoomResetCommand() { SetZoom(0); }
+  void VimCommand();
+  void ThemeCommand();
+  void SettingsCommand();
+  void QuickOpenCommand();
+  void NextTabCommand();
+  void PreviousTabCommand();
+  void RevealCommand();
+
+  /** @brief Runs an action, reporting what it throws. */
   template <typename Action>
-  void Guard(Action action);
+  void Guard(Action action) {
+    try {
+      action();
+    } catch (const std::exception& error) {
+      Report(wxString::FromUTF8(error.what()), /*warning=*/true);
+    }
+  }
 
   std::filesystem::path root_;
   Workspace workspace_;
-  EditSession session_;
   Settings settings_;
+  wxSplitterWindow* splitter_ = nullptr;
   wxWindow* sidebar_ = nullptr;
+  wxWindow* content_ = nullptr;
   wxTextCtrl* search_ = nullptr;
   NoteList* tree_ = nullptr;
-  Bar* header_ = nullptr;
+  Bar* title_ = nullptr;
   Bar* status_ = nullptr;
-  Editor* editor_ = nullptr;
+  Documents* documents_ = nullptr;
   wxWindow* empty_ = nullptr;
-  wxWindow* page_ = nullptr;
+  wxWindow* find_bar_ = nullptr;
+  wxTextCtrl* find_ = nullptr;
   wxTimer autosave_;
   wxTimer recount_;
   std::size_t words_ = 0;
+  wxString message_;
+  bool warning_ = false;
   wxString notice_;
   std::set<std::string> collapsed_;
-  bool loading_ = false;
+  bool chord_ = false;
 };
 
 }  // namespace mandua::gui

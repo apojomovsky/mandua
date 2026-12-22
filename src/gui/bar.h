@@ -4,6 +4,8 @@
 
 #include <functional>
 
+#include "gui/theme.h"
+
 namespace mandua::gui {
 
 /** @brief Flat strip with a text on each side, used for headers and status. */
@@ -11,11 +13,13 @@ class Bar : public wxPanel {
  public:
   /** @brief Visual parameters of a bar. */
   struct Style {
-    /** @brief Background colour. */
-    wxColour background;
-    /** @brief Font of both texts. */
-    wxFont font;
-    /** @brief Height in device-independent pixels. */
+    /** @brief Theme colour of the background. */
+    wxColour Theme::* background;
+    /** @brief Font size of both texts at normal zoom. */
+    double points;
+    /** @brief Weight of both texts. */
+    wxFontWeight weight;
+    /** @brief Height in device-independent pixels at normal zoom. */
     int height;
   };
 
@@ -42,10 +46,13 @@ class Bar : public wxPanel {
    */
   void OnRightClick(std::function<void()> action);
 
+  /** @brief Adopts the current theme and zoom. */
+  void Restyle();
+
  private:
   void Paint();
 
-  wxColour background_;
+  Style style_;
   wxString left_;
   wxString right_;
   wxColour left_colour_;
