@@ -23,11 +23,14 @@ and needs network access. Later runs rebuild only what changed.
 
 ## Desktop app
 
-A sidebar of folders and notes next to tabbed editors that can be dragged into
-split panes. A single click in the sidebar opens a preview tab (italic) that the
-next one reuses; editing or double-clicking keeps it. Right-click the sidebar, a
-tab or the text for common actions. Open tabs are restored on the next start.
-Shortcuts follow VS Code:
+A sidebar of folders and notes next to tabbed editors in split panes. Drag a tab
+or a sidebar note to a side of any pane to split it there, or to the middle to
+add it to that pane; the landing place is highlighted and `Esc` cancels. Drag a
+divider to resize, or double-click it to make both sides equal. A single click
+in the sidebar opens a preview tab (italic) that the next one reuses; editing or
+double-clicking keeps it. Right-click the sidebar, a tab or the text for common
+actions. Open tabs and panes are restored on the next start. Shortcuts follow VS
+Code:
 
 | Key | Action |
 | --- | --- |

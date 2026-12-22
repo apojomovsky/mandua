@@ -63,19 +63,4 @@ inline constexpr int kMaxZoom = 8;
  */
 void SaveSettings(const std::filesystem::path& root, const Settings& settings);
 
-/** @brief Reads the notes that were open last time.
- * @param root Notes directory.
- * @return Note identifiers in tab order.
- */
-[[nodiscard]] std::vector<std::string> LoadSession(
-    const std::filesystem::path& root);
-
-/** @brief Remembers the open notes.
- * @param root Notes directory.
- * @param ids Note identifiers in tab order.
- * @throws std::runtime_error if they cannot be written.
- */
-void SaveSession(const std::filesystem::path& root,
-                 const std::vector<std::string>& ids);
-
 }  // namespace mandua

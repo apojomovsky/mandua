@@ -1,11 +1,13 @@
 #include "gui/documents.h"
 
-#include <wx/aui/dockart.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcgraph.h>
 #include <wx/sizer.h>
 
+#include <algorithm>
 #include <exception>
 
-#include "gui/tab_art.h"
+#include "gui/tab_pane.h"
 #include "gui/theme.h"
 
 namespace mandua::gui {
@@ -13,6 +15,37 @@ namespace {
 
 wxString Utf(const std::string& text) {
   return wxString::FromUTF8(text.data(), text.size());
+}
+
+// Translucent rectangle drawn over the panes during a drag.
+class Highlight : public wxWindow {
+ public:
+  Highlight(wxWindow* parent, const wxRect& area) {
+    SetBackgroundStyle(wxBG_STYLE_TRANSPARENT);
+    Create(parent, wxID_ANY, area.GetPosition(), area.GetSize(), wxBORDER_NONE);
+    Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+      wxPaintDC paint(this);
+      wxGCDC dc(paint);
+      const wxColour accent = Colours().accent;
+      dc.SetPen(
+          wxPen(wxColour(accent.Red(), accent.Green(), accent.Blue(), 160),
+                Px(this, 1)));
+      dc.SetBrush(
+          wxBrush(wxColour(accent.Red(), accent.Green(), accent.Blue(), 56)));
+      dc.DrawRectangle(GetClientRect());
+    });
+  }
+};
+
+// The half of an area on one side, or all of it for the centre.
+wxRect Side(wxRect area, DropZone zone) {
+  const int across = area.width / 2;
+  const int down = area.height / 2;
+  if (zone == DropZone::kRight) area.x += area.width - across;
+  if (zone == DropZone::kBottom) area.y += area.height - down;
+  if (zone == DropZone::kLeft || zone == DropZone::kRight) area.width = across;
+  if (zone == DropZone::kTop || zone == DropZone::kBottom) area.height = down;
+  return area;
 }
 
 }  // namespace
@@ -88,55 +121,152 @@ bool Document::Focused() const {
   return editor_->HasFocus() || (reader_ != nullptr && reader_->HasFocus());
 }
 
+struct Documents::Node {
+  // Set for panes only.
+  TabPane* pane = nullptr;
+  bool columns = true;
+  int share = 500;
+  std::unique_ptr<Node> first;
+  std::unique_ptr<Node> second;
+  Node* parent = nullptr;
+  wxRect area;
+  wxRect divider;
+};
+
 Documents::Documents(wxWindow* parent, Workspace& workspace,
                      const Settings& settings)
-    : wxAuiNotebook(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                    wxAUI_NB_TAB_MOVE | wxAUI_NB_TAB_SPLIT |
-                        wxAUI_NB_CLOSE_ON_ALL_TABS |
-                        wxAUI_NB_MIDDLE_CLICK_CLOSE | wxBORDER_NONE),
+    : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+              wxBORDER_NONE),
       workspace_(workspace),
-      settings_(settings) {
-  SetArtProvider(new TabArt([](const wxWindow* page) {
-    auto* document = static_cast<Document*>(const_cast<wxWindow*>(page));
-    return TabState{document->Preview(), document->Text().GetModify()};
-  }));
+      settings_(settings),
+      root_(std::make_unique<Node>()) {
+  SetBackgroundStyle(wxBG_STYLE_PAINT);
+  active_ = root_->pane = NewPane();
   Restyle();
 
-  Bind(wxEVT_AUINOTEBOOK_PAGE_CLOSE, [this](wxAuiNotebookEvent& event) {
-    // The notebook is still using the page, so close it afterwards.
-    event.Veto();
-    if (auto* document = At(event.GetSelection())) {
-      CallAfter([this, document] {
-        if (GetPageIndex(document) != wxNOT_FOUND && handlers_.close) {
-          handlers_.close(*document);
-        }
-      });
-    }
-  });
-  Bind(wxEVT_AUINOTEBOOK_TAB_RIGHT_DOWN, [this](wxAuiNotebookEvent& event) {
-    if (auto* document = At(event.GetSelection())) {
-      ShowTab(*document);
-      if (handlers_.tab_menu) handlers_.tab_menu(*document);
-    }
-  });
-  Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGED, [this](wxAuiNotebookEvent& event) {
+  Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     event.Skip();
-    auto* current = Current();
-    if (current != nullptr && last_ != nullptr && current != last_) {
-      current->Text().TakeRegister(last_->Text());
+    Arrange();
+  });
+  Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+    // Only the dividers are visible between the panes.
+    wxAutoBufferedPaintDC dc(this);
+    dc.SetBackground(wxBrush(Colours().border));
+    dc.Clear();
+    if (divider_ != nullptr) {
+      dc.SetPen(*wxTRANSPARENT_PEN);
+      dc.SetBrush(wxBrush(Colours().accent));
+      dc.DrawRectangle(divider_->divider);
     }
-    last_ = current;
-    if (handlers_.switched) handlers_.switched();
+  });
+  for (const auto& type : {wxEVT_MOTION, wxEVT_LEFT_DOWN, wxEVT_LEFT_UP,
+                           wxEVT_LEFT_DCLICK, wxEVT_LEAVE_WINDOW}) {
+    Bind(type, &Documents::DragDivider, this);
+  }
+  // GTK reports no keys to a window that has captured the mouse.
+  escape_.Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+    if (wxGetKeyState(WXK_ESCAPE)) CancelDrag();
+  });
+  Bind(wxEVT_MOUSE_CAPTURE_LOST, [this](wxMouseCaptureLostEvent&) {
+    divider_ = nullptr;
+    Refresh();
   });
 }
 
-Document* Documents::At(int page) const {
-  if (page < 0 || page >= static_cast<int>(GetPageCount())) return nullptr;
-  return static_cast<Document*>(GetPage(static_cast<std::size_t>(page)));
+Documents::~Documents() {
+  // The panes report changes while they close their tabs.
+  handlers_ = {};
+  moving_ = true;
+  DestroyChildren();
+}
+
+TabPane* Documents::NewPane() {
+  TabPane::Handlers handlers;
+  handlers.activated = [this](TabPane& pane) {
+    Activate(pane);
+  };
+  handlers.clicked = [this](Document& document) {
+    // Clicking the visible tab would leave the keyboard in the strip.
+    CallAfter([this, page = &document] {
+      if (Contains(page) && drag_ == Drag::kNone) ShowTab(*page);
+    });
+  };
+  handlers.switched = [this] {
+    Switched();
+  };
+  handlers.close = [this](Document& document) {
+    // The notebook is still using the page, so close it afterwards.
+    CallAfter([this, page = &document] {
+      if (Contains(page) && handlers_.close) handlers_.close(*page);
+    });
+  };
+  handlers.menu = [this](Document& document) {
+    ShowTab(document);
+    if (handlers_.tab_menu) handlers_.tab_menu(document);
+  };
+  handlers.drag = [this](Document& document, const wxPoint& point) {
+    Hover(point, &document);
+  };
+  handlers.drop = [this](Document& document, const wxPoint& point) {
+    const auto target = Drop(point, &document);
+    if (!target) return;
+    // Moving the tab may close the pane that is still handling the event.
+    CallAfter([this, page = &document, target = *target] {
+      const auto panes = Panes();
+      if (Contains(page) &&
+          std::find(panes.begin(), panes.end(), target.pane) != panes.end()) {
+        Place(*page, target);
+      }
+    });
+  };
+  handlers.cancel = [this] {
+    EndDrag();
+  };
+  handlers.focused = [this](const TabPane& pane) {
+    return &pane == active_;
+  };
+  return new TabPane(this, std::move(handlers));
+}
+
+void Documents::Activate(TabPane& pane) {
+  if (moving_ || &pane == active_) return;
+  active_ = &pane;
+  RepaintTabs();
+  Switched();
+}
+
+void Documents::Switched() {
+  if (moving_) return;
+  auto* current = Current();
+  if (current == last_) return;
+  if (current != nullptr && last_ != nullptr) {
+    current->Text().TakeRegister(last_->Text());
+  }
+  last_ = current;
+  if (handlers_.switched) handlers_.switched();
 }
 
 Document* Documents::Current() const {
-  return At(GetSelection());
+  return active_->Shown();
+}
+
+bool Documents::Contains(const Document* document) const {
+  const auto all = All();
+  return std::find(all.begin(), all.end(), document) != all.end();
+}
+
+std::vector<Document*> Documents::All() const {
+  std::vector<Document*> documents;
+  for (const auto* pane : Panes()) {
+    const auto tabs = pane->All();
+    documents.insert(documents.end(), tabs.begin(), tabs.end());
+  }
+  return documents;
+}
+
+std::vector<Document*> Documents::Pane(Document& document) const {
+  const auto* pane = PaneOf(document);
+  return pane != nullptr ? pane->All() : std::vector<Document*>();
 }
 
 Document* Documents::FindNote(const std::string& id) const {
@@ -146,26 +276,6 @@ Document* Documents::FindNote(const std::string& id) const {
   return nullptr;
 }
 
-std::vector<Document*> Documents::All() const {
-  std::vector<Document*> documents;
-  for (std::size_t i = 0; i < GetPageCount(); ++i) {
-    documents.push_back(static_cast<Document*>(GetPage(i)));
-  }
-  return documents;
-}
-
-std::vector<Document*> Documents::Pane(Document& document) {
-  std::vector<Document*> documents;
-  wxAuiTabCtrl* tabs = nullptr;
-  int index = 0;
-  if (FindTab(&document, &tabs, &index)) {
-    for (std::size_t i = 0; i < tabs->GetPageCount(); ++i) {
-      documents.push_back(static_cast<Document*>(tabs->GetPage(i).window));
-    }
-  }
-  return documents;
-}
-
 Document* Documents::Open(const std::string& id, bool preview) {
   if (auto* found = FindNote(id)) {
     if (!preview) Pin(*found);
@@ -173,7 +283,7 @@ Document* Documents::Open(const std::string& id, bool preview) {
     return found;
   }
   if (preview) {
-    for (auto* document : All()) {
+    for (auto* document : active_->All()) {
       if (!document->Preview() || document->Text().GetModify()) continue;
       // Look first: a failed open would empty the reused tab.
       if (!workspace_.Read(id)) return nullptr;
@@ -189,11 +299,11 @@ Document* Documents::Open(const std::string& id, bool preview) {
   EditSession session(workspace_);
   if (!session.Open(id)) return nullptr;
   auto* document =
-      new Document(this, std::move(session), settings_, workspace_.Root());
+      new Document(active_, std::move(session), settings_, workspace_.Root());
   document->SetPreview(preview);
   document->Load();
   Watch(*document);
-  AddPage(document, "", /*select=*/true);
+  active_->AddPage(document, "", /*select=*/true);
   Retitle(*document);
   ShowTab(*document);
   return document;
@@ -206,7 +316,7 @@ void Documents::Watch(Document& document) {
       [this, page](const std::string& target) {
         // Following may replace the page that is still handling the click.
         CallAfter([this, page, target] {
-          if (GetPageIndex(page) != wxNOT_FOUND && handlers_.follow) {
+          if (Contains(page) && handlers_.follow) {
             handlers_.follow(*page, target);
           }
         });
@@ -238,7 +348,7 @@ void Documents::Watch(Document& document) {
   editor.OnLinks(
       [this, page](const std::string& target) {
         CallAfter([this, page, target] {
-          if (GetPageIndex(page) != wxNOT_FOUND && handlers_.follow) {
+          if (Contains(page) && handlers_.follow) {
             handlers_.follow(*page, "wiki:" + target);
           }
         });
@@ -262,9 +372,10 @@ void Documents::Watch(Document& document) {
 }
 
 void Documents::ShowTab(Document& document) {
-  const int page = GetPageIndex(&document);
-  if (page == wxNOT_FOUND) return;
-  SetSelection(static_cast<std::size_t>(page));
+  TabPane* pane = PaneOf(document);
+  if (pane == nullptr) return;
+  pane->SetSelection(static_cast<std::size_t>(pane->GetPageIndex(&document)));
+  Activate(*pane);
   document.Focus();
 }
 
@@ -300,13 +411,17 @@ bool Documents::Close(Document& document) {
 }
 
 void Documents::Discard(Document& document) {
-  const int page = GetPageIndex(&document);
-  if (page == wxNOT_FOUND) return;
+  TabPane* pane = PaneOf(document);
+  if (pane == nullptr) return;
   const bool focused = document.Focused();
+  moving_ = true;
   last_ = nullptr;
-  DeletePage(static_cast<std::size_t>(page));
+  pane->DeletePage(static_cast<std::size_t>(pane->GetPageIndex(&document)));
+  if (pane->GetPageCount() == 0) Collapse(*pane);
+  moving_ = false;
   last_ = Current();
   if (focused && last_ != nullptr) last_->Focus();
+  RepaintTabs();
   if (handlers_.switched) handlers_.switched();
 }
 
@@ -320,12 +435,10 @@ void Documents::Reopen() {
   }
 }
 
-void Documents::SplitCurrent(int direction) {
+void Documents::SplitCurrent(DropZone side) {
   auto* document = Current();
-  if (document == nullptr || Pane(*document).size() < 2) return;
-  Pin(*document);
-  Split(static_cast<std::size_t>(GetSelection()), direction);
-  document->Focus();
+  if (document == nullptr || active_->GetPageCount() < 2) return;
+  Place(*document, {active_, side, -1, {}});
 }
 
 void Documents::Step(int delta) {
@@ -348,12 +461,13 @@ void Documents::Pin(Document& document) {
 }
 
 void Documents::Retitle(Document& document) {
-  const int page = GetPageIndex(&document);
-  if (page == wxNOT_FOUND) return;
+  TabPane* pane = PaneOf(document);
+  if (pane == nullptr) return;
+  const auto page = static_cast<std::size_t>(pane->GetPageIndex(&document));
   const std::string& id = document.Id();
   const auto slash = id.find_last_of('/');
-  SetPageText(static_cast<std::size_t>(page), Utf(id.substr(slash + 1)));
-  SetPageToolTip(static_cast<std::size_t>(page), Utf(id));
+  pane->SetPageText(page, Utf(id.substr(slash + 1)));
+  pane->SetPageToolTip(page, Utf(id));
   RepaintTabs();
 }
 
@@ -373,20 +487,337 @@ void Documents::Reload() {
 }
 
 void Documents::Restyle() {
-  const Theme& colours = Colours();
-  SetTabCtrlHeight(Px(this, 36));
-  wxAuiDockArt* art = m_mgr.GetArtProvider();
-  art->SetColour(wxAUI_DOCKART_BACKGROUND_COLOUR, colours.border);
-  art->SetColour(wxAUI_DOCKART_SASH_COLOUR, colours.border);
-  art->SetMetric(wxAUI_DOCKART_SASH_SIZE, Px(this, 4));
-  SetBackgroundColour(colours.surface);
+  SetBackgroundColour(Colours().surface);
+  for (auto* pane : Panes()) pane->Restyle();
   for (auto* document : All()) document->Restyle();
-  m_mgr.Update();
+  // The dividers scale with the zoom.
+  Arrange();
   RepaintTabs();
 }
 
 void Documents::RepaintTabs() {
-  for (auto* child : GetChildren()) child->Refresh();
+  for (auto* pane : Panes()) {
+    for (auto* child : pane->GetChildren()) child->Refresh();
+  }
+}
+
+Documents::Node* Documents::Find(
+    Node& node, const std::function<bool(const Node&)>& test) const {
+  if (test(node)) return &node;
+  if (node.pane != nullptr) return nullptr;
+  auto* found = Find(*node.first, test);
+  return found != nullptr ? found : Find(*node.second, test);
+}
+
+std::vector<TabPane*> Documents::Panes() const {
+  std::vector<TabPane*> panes;
+  Find(*root_, [&](const Node& node) {
+    if (node.pane != nullptr) panes.push_back(node.pane);
+    return false;
+  });
+  return panes;
+}
+
+TabPane* Documents::PaneOf(const Document& document) const {
+  for (auto* pane : Panes()) {
+    if (pane->FindPage(&document) != wxNOT_FOUND) return pane;
+  }
+  return nullptr;
+}
+
+TabPane* Documents::Split(TabPane& pane, DropZone side) {
+  Node* node = Find(*root_, [&](const Node& candidate) {
+    return candidate.pane == &pane;
+  });
+  auto old = std::make_unique<Node>();
+  auto added = std::make_unique<Node>();
+  old->pane = &pane;
+  added->pane = NewPane();
+  old->parent = added->parent = node;
+  TabPane* created = added->pane;
+  const bool before = side == DropZone::kLeft || side == DropZone::kTop;
+  node->pane = nullptr;
+  node->columns = side == DropZone::kLeft || side == DropZone::kRight;
+  node->share = 500;
+  node->first = std::move(before ? added : old);
+  node->second = std::move(before ? old : added);
+  Arrange();
+  return created;
+}
+
+void Documents::Collapse(TabPane& pane) {
+  Node* node = Find(*root_, [&](const Node& candidate) {
+    return candidate.pane == &pane;
+  });
+  Node* parent = node->parent;
+  if (parent == nullptr) return;
+  // The other part takes the place of both.
+  const auto kept =
+      std::move(parent->first.get() == node ? parent->second : parent->first);
+  Node* above = parent->parent;
+  *parent = std::move(*kept);
+  parent->parent = above;
+  if (parent->first) parent->first->parent = parent;
+  if (parent->second) parent->second->parent = parent;
+  divider_ = nullptr;
+  if (active_ == &pane) {
+    active_ = Find(*parent, [](const Node& candidate) {
+                return candidate.pane != nullptr;
+              })->pane;
+  }
+  pane.Hide();
+  CallAfter([closed = &pane] {
+    closed->Destroy();
+  });
+  Arrange();
+}
+
+void Documents::Arrange() {
+  Arrange(*root_, GetClientRect());
+  Refresh();
+}
+
+void Documents::Arrange(Node& node, const wxRect& area) {
+  node.area = area;
+  if (node.pane != nullptr) {
+    node.pane->SetSize(area);
+    return;
+  }
+  const int gap = Px(this, 4);
+  const int space =
+      std::max(0, (node.columns ? area.width : area.height) - gap);
+  const int size = space * node.share / 1000;
+  wxRect first = area;
+  wxRect second = area;
+  node.divider = area;
+  if (node.columns) {
+    first.width = size;
+    node.divider.x += size;
+    node.divider.width = gap;
+    second.x += size + gap;
+    second.width = space - size;
+  } else {
+    first.height = size;
+    node.divider.y += size;
+    node.divider.height = gap;
+    second.y += size + gap;
+    second.height = space - size;
+  }
+  Arrange(*node.first, first);
+  Arrange(*node.second, second);
+}
+
+void Documents::DragDivider(wxMouseEvent& event) {
+  const auto share = [&](int position) {
+    const int space =
+        divider_->columns ? divider_->area.width : divider_->area.height;
+    const int least = std::min(500, Px(this, 120) * 1000 / std::max(1, space));
+    divider_->share =
+        std::clamp(position * 1000 / std::max(1, space), least, 1000 - least);
+    Arrange();
+  };
+  if (HasCapture()) {
+    if (event.LeftUp()) {
+      ReleaseMouse();
+    } else if (event.Dragging() && divider_ != nullptr) {
+      share(divider_->columns ? event.GetX() - divider_->area.x
+                              : event.GetY() - divider_->area.y);
+    }
+    return;
+  }
+  Node* under = event.Leaving() ? nullptr : Find(*root_, [&](const Node& node) {
+    return node.pane == nullptr && node.divider.Contains(event.GetPosition());
+  });
+  if (under != divider_) {
+    divider_ = under;
+    SetCursor(under == nullptr ? wxNullCursor
+                               : wxCursor(under->columns ? wxCURSOR_SIZEWE
+                                                         : wxCURSOR_SIZENS));
+    Refresh();
+  }
+  if (divider_ == nullptr) return;
+  if (event.LeftDClick()) {
+    divider_->share = 500;
+    Arrange();
+  } else if (event.LeftDown()) {
+    CaptureMouse();
+  }
+}
+
+std::optional<Documents::Target> Documents::TargetAt(
+    const wxPoint& point, const Document* dragged) const {
+  for (auto* pane : Panes()) {
+    wxRect body = pane->GetScreenRect();
+    if (!IsShownOnScreen() || !body.Contains(point)) continue;
+    const bool own = dragged != nullptr && PaneOf(*dragged) == pane;
+    const wxRect strip = pane->Strip();
+    if (strip.Contains(point)) {
+      if (own) return std::nullopt;
+      const int index = pane->TabAt(point);
+      const wxRect area = index < 0 ? strip : pane->TabArea(index);
+      return Target{pane, DropZone::kCenter, index, area};
+    }
+    body.y += strip.height;
+    body.height -= strip.height;
+    const DropZone zone =
+        ZoneAt(point.x - body.x, point.y - body.y, body.width, body.height);
+    const bool useless = zone == DropZone::kCenter ? pane->Shown() == dragged
+                                                   : pane->GetPageCount() == 1;
+    if (own && useless) return std::nullopt;
+    return Target{pane, zone, -1, Side(body, zone)};
+  }
+  return std::nullopt;
+}
+
+void Documents::Hover(const wxPoint& point, const Document* dragged) {
+  if (drag_ == Drag::kCancelled) return;
+  drag_ = Drag::kActive;
+  if (!escape_.IsRunning()) escape_.Start(15);
+  const auto target = TargetAt(point, dragged);
+  if (!target) {
+    ClearHighlight();
+    return;
+  }
+  wxRect area = target->highlight;
+  area.SetPosition(ScreenToClient(area.GetPosition()));
+  if (highlight_ != nullptr && highlight_->GetRect() == area) return;
+  // GTK paints siblings in creation order, so only a new window is on top.
+  ClearHighlight();
+  highlight_ = new Highlight(this, area);
+}
+
+std::optional<Documents::Target> Documents::Drop(const wxPoint& point,
+                                                 const Document* dragged) {
+  const bool cancelled = drag_ == Drag::kCancelled;
+  EndDrag();
+  return cancelled ? std::nullopt : TargetAt(point, dragged);
+}
+
+void Documents::ClearHighlight() {
+  if (highlight_ != nullptr) highlight_->Destroy();
+  highlight_ = nullptr;
+}
+
+void Documents::EndDrag() {
+  drag_ = Drag::kNone;
+  escape_.Stop();
+  ClearHighlight();
+}
+
+bool Documents::CancelDrag() {
+  if (drag_ == Drag::kNone) return false;
+  drag_ = Drag::kCancelled;
+  ClearHighlight();
+  return true;
+}
+
+void Documents::DragNote(const std::string& id, const wxPoint& point) {
+  Hover(point, FindNote(id));
+}
+
+void Documents::DropNote(const std::string& id, const wxPoint& point) {
+  auto* document = FindNote(id);
+  const auto target = Drop(point, document);
+  if (!target) return;
+  if (document == nullptr) {
+    // Opened in the pane first, so an unreadable note splits nothing.
+    active_ = target->pane;
+    document = Open(id, /*preview=*/false);
+    if (document == nullptr) return;
+  }
+  Place(*document, *target);
+}
+
+void Documents::Place(Document& document, const Target& target) {
+  Pin(document);
+  TabPane* from = PaneOf(document);
+  TabPane* to = target.zone == DropZone::kCenter
+                    ? target.pane
+                    : Split(*target.pane, target.zone);
+  if (to != from) {
+    moving_ = true;
+    from->RemovePage(static_cast<std::size_t>(from->GetPageIndex(&document)));
+    document.Reparent(to);
+    const auto index = target.index < 0
+                           ? to->GetPageCount()
+                           : static_cast<std::size_t>(target.index);
+    to->InsertPage(index, &document, "", /*select=*/true);
+    active_ = to;
+    if (from->GetPageCount() == 0) Collapse(*from);
+    moving_ = false;
+    Retitle(document);
+  }
+  ShowTab(document);
+  Switched();
+}
+
+PaneLayout Documents::Describe(const Node& node) const {
+  PaneLayout layout;
+  if (node.pane != nullptr) {
+    for (const auto* document : node.pane->All()) {
+      layout.notes.push_back(document->Id());
+    }
+    if (const auto* shown = node.pane->Shown()) layout.shown = shown->Id();
+    return layout;
+  }
+  layout.kind =
+      node.columns ? PaneLayout::Kind::kColumns : PaneLayout::Kind::kRows;
+  layout.share = node.share;
+  layout.parts = {Describe(*node.first), Describe(*node.second)};
+  return layout;
+}
+
+Session Documents::State() const {
+  return {Describe(*root_), Current() != nullptr ? Current()->Id() : ""};
+}
+
+void Documents::Build(
+    Node& node, const PaneLayout& layout,
+    std::vector<std::pair<TabPane*, const PaneLayout*>>& panes) {
+  if (layout.kind == PaneLayout::Kind::kTabs) {
+    if (node.pane == nullptr) node.pane = NewPane();
+    panes.emplace_back(node.pane, &layout);
+    return;
+  }
+  node.columns = layout.kind == PaneLayout::Kind::kColumns;
+  node.share = layout.share;
+  node.first = std::make_unique<Node>();
+  node.second = std::make_unique<Node>();
+  node.first->parent = node.second->parent = &node;
+  // The pane that already exists becomes the first one.
+  node.first->pane = std::exchange(node.pane, nullptr);
+  Build(*node.first, layout.parts.at(0), panes);
+  Build(*node.second, layout.parts.at(1), panes);
+}
+
+void Documents::Restore(const Session& session) {
+  std::vector<std::pair<TabPane*, const PaneLayout*>> panes;
+  Build(*root_, session.layout, panes);
+  Arrange();
+  std::exception_ptr failure;
+  for (const auto& [pane, layout] : panes) {
+    for (const auto& id : layout->notes) {
+      if (FindNote(id) != nullptr) continue;
+      active_ = pane;
+      try {
+        Open(id, /*preview=*/false);
+      } catch (const std::exception&) {
+        failure = std::current_exception();
+      }
+    }
+    if (auto* shown = FindNote(layout->shown)) ShowTab(*shown);
+  }
+  moving_ = true;
+  for (const auto& [pane, layout] : panes) {
+    if (pane->GetPageCount() == 0) Collapse(*pane);
+  }
+  moving_ = false;
+  auto* focused = FindNote(session.focused);
+  if (focused == nullptr) focused = Current();
+  if (focused != nullptr) ShowTab(*focused);
+  RepaintTabs();
+  Switched();
+  if (failure) std::rethrow_exception(failure);
 }
 
 }  // namespace mandua::gui

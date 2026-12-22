@@ -5,6 +5,7 @@
 #include <wx/dcgraph.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 #include "gui/theme.h"
@@ -26,29 +27,20 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
   });
   Bind(wxEVT_KEY_DOWN, &NoteList::HandleKey, this);
   Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
-    const int row = RowAt(event);
-    if (row != hover_) {
-      hover_ = row;
-      Refresh();
-    }
+    Point(event);
   });
   Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) {
     hover_ = -1;
     Refresh();
   });
   Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
-    SetFocus();
-    const int row = RowAt(event);
-    if (row < 0) return;
-    selected_ = row;
-    Refresh();
-    // The handlers may replace the rows.
-    const ListItem item = items_[static_cast<std::size_t>(row)];
-    if (handlers_.select && item.kind == ListItem::Kind::kNote) {
-      handlers_.select(item);
-    } else {
-      Activate();
-    }
+    Press(event);
+  });
+  Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
+    Release(event);
+  });
+  Bind(wxEVT_MOUSE_CAPTURE_LOST, [this](wxMouseCaptureLostEvent&) {
+    Interrupt();
   });
   Bind(wxEVT_LEFT_DCLICK, [this](wxMouseEvent& event) {
     const int row = RowAt(event);
@@ -67,6 +59,60 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
     const ListItem item = items_[static_cast<std::size_t>(row)];
     handlers_.menu(&item);
   });
+}
+
+void NoteList::Press(const wxMouseEvent& event) {
+  SetFocus();
+  const int row = RowAt(event);
+  if (row < 0) return;
+  selected_ = row;
+  pressed_ = items_[static_cast<std::size_t>(row)];
+  pressed_at_ = event.GetPosition();
+  if (!HasCapture()) CaptureMouse();
+  Refresh();
+}
+
+void NoteList::Point(const wxMouseEvent& event) {
+  if (pressed_ && handlers_.drag && pressed_->kind == ListItem::Kind::kNote) {
+    const wxPoint moved = event.GetPosition() - pressed_at_;
+    const int threshold = Px(this, 5);
+    dragging_ = dragging_ || std::abs(moved.x) > threshold ||
+                std::abs(moved.y) > threshold;
+    if (dragging_) {
+      handlers_.drag(*pressed_, ClientToScreen(event.GetPosition()));
+      return;
+    }
+  }
+  const int row = RowAt(event);
+  if (row != hover_) {
+    hover_ = row;
+    Refresh();
+  }
+}
+
+void NoteList::Release(const wxMouseEvent& event) {
+  if (HasCapture()) ReleaseMouse();
+  if (!pressed_) return;
+  // The handlers may replace the rows.
+  const ListItem item = *std::exchange(pressed_, std::nullopt);
+  if (std::exchange(dragging_, false)) {
+    if (handlers_.drop) {
+      handlers_.drop(item, ClientToScreen(event.GetPosition()));
+    }
+    return;
+  }
+  // As for a button, releasing elsewhere is not a click.
+  if (!GetClientRect().Contains(event.GetPosition())) return;
+  if (handlers_.select && item.kind == ListItem::Kind::kNote) {
+    handlers_.select(item);
+  } else if (handlers_.activate) {
+    handlers_.activate(item);
+  }
+}
+
+void NoteList::Interrupt() {
+  pressed_.reset();
+  if (std::exchange(dragging_, false) && handlers_.cancel) handlers_.cancel();
 }
 
 void NoteList::Restyle() {

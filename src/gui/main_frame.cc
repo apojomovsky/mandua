@@ -162,9 +162,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
 
   ApplyAppearance();
   Guard([this] {
-    for (const auto& id : LoadSession(root_)) {
-      documents_->Open(id, /*preview=*/false);
-    }
+    documents_->Restore(LoadSession(root_));
     const auto ids = workspace_.Notes();
     if (Current() == nullptr && !ids.empty()) {
       documents_->Open(ids.front(), /*preview=*/true);
@@ -301,6 +299,15 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                       },
                       [this](const ListItem* item) {
                         SidebarMenu(item);
+                      },
+                      [this](const ListItem& item, const wxPoint& point) {
+                        documents_->DragNote(item.key.utf8_string(), point);
+                      },
+                      [this](const ListItem& item, const wxPoint& point) {
+                        DropNote(item.key.utf8_string(), point);
+                      },
+                      [this] {
+                        documents_->EndDrag();
                       }});
 
   auto* sizer = new wxBoxSizer(wxVERTICAL);
@@ -597,6 +604,17 @@ Document* MainFrame::OpenNote(const std::string& id, bool preview) {
   return document;
 }
 
+void MainFrame::DropNote(const std::string& id, const wxPoint& point) {
+  if (Current() == nullptr) {
+    documents_->EndDrag();
+    if (empty_->GetScreenRect().Contains(point)) OpenNote(id);
+    return;
+  }
+  Guard([&] {
+    documents_->DropNote(id, point);
+  });
+}
+
 void MainFrame::CreateNote(const std::string& name) {
   Guard([&] {
     const auto id = workspace_.Create(name);
@@ -754,7 +772,7 @@ void MainFrame::SidebarMenu(const ListItem* item) {
           }},
          {"Open to the Side",
           [this, key] {
-            if (OpenNote(key)) documents_->SplitCurrent(wxRIGHT);
+            if (OpenNote(key)) documents_->SplitCurrent(DropZone::kRight);
           }},
          {"", nullptr},
          {"Rename...",
@@ -923,11 +941,7 @@ void MainFrame::ReloadExternalChanges() {
 
 void MainFrame::SaveLayout() {
   Guard([this] {
-    std::vector<std::string> ids;
-    for (auto* document : documents_->All()) ids.push_back(document->Id());
-    // Listed again, the current note is the one shown after restoring.
-    if (Current() != nullptr) ids.push_back(Current()->Id());
-    SaveSession(root_, ids);
+    SaveSession(root_, documents_->State());
     if (splitter_->IsSplit()) {
       const int width = ToDIP(splitter_->GetSashPosition());
       if (width != settings_.sidebar_width) {
@@ -945,6 +959,7 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
   }
   auto* document = Current();
   if (key == WXK_ESCAPE) {
+    if (documents_->CancelDrag()) return;
     if (document && document->Text().HasFocus() &&
         (document->Text().Modal() || document->Text().AutoCompActive())) {
       return event.Skip();

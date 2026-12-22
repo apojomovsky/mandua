@@ -14,7 +14,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
 add_library(mandua_core src/attachments.cc src/edit_session.cc src/files.cc src/markdown.cc src/markdown_store.cc
-            src/merge.cc src/note_tree.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
+            src/merge.cc src/note_tree.cc src/pane_layout.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
 target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
@@ -67,7 +67,7 @@ if(MANDUA_GUI)
   add_executable(mandua-gui src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
                  src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
-                 src/gui/tab_art.cc src/gui/theme.cc)
+                 src/gui/tab_art.cc src/gui/tab_pane.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src)
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
@@ -87,7 +87,7 @@ if(BUILD_TESTING)
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
-                 tests/wiki_links_test.cc)
+                 tests/wiki_links_test.cc tests/pane_layout_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

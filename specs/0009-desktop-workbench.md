@@ -6,13 +6,40 @@ this one applies. Behaviour and shortcuts follow VS Code.
 ## Tabs and panes
 
 - A single click or arrowing in the sidebar shows the note in the preview tab,
-  whose title is italic and which the next preview reuses. A double click,
+  whose title is italic and which the next preview in that pane reuses. A double click,
   `Enter`, quick open, creating or editing a note keeps the tab.
 - A note is open in at most one tab; opening it again shows that tab.
-- Tabs can be dragged to reorder, or to an edge of the editor area to split it.
-  Pane dividers and the sidebar edge can be dragged.
+- Tabs can be dragged to reorder, to another pane, or to a side of any pane to
+  split it. See [Splitting with the mouse](#splitting-with-the-mouse).
 - Closing a tab saves it. A tab whose text cannot be saved stays open.
-- Open tabs are restored at the next start.
+- Open tabs and panes, with their sizes, are restored at the next start.
+
+## Splitting with the mouse
+
+- Dragging a tab or a sidebar note over a pane highlights where it would land.
+  Within 30% of a side it splits the pane there, side by side for left and right
+  and stacked for top and bottom; the nearest side wins. In the middle it joins
+  the pane, and over the tabs it goes before the tab under the pointer.
+- Panes split freely inside other panes. The new pane takes half of the space.
+- Nothing is highlighted or changed where a drop has no effect: the pane a tab
+  is already in, or a side of a pane whose only tab is the dragged one.
+- A dropped note keeps its tab and gets the focus. A note that is already open
+  moves, because a note has at most one tab. `Esc` cancels the drag.
+- Sidebar notes open when the button is released, so dragging one does not
+  replace the preview first.
+- Dividers can be dragged; a double click makes both sides equal. Panes keep
+  their proportions when the window changes size.
+- A pane closes with its last tab and its neighbour takes the space. Only the
+  focused pane marks its tab with the accent colour, and new tabs open there.
+
+## Session file
+
+`.mandua/session` holds one note identifier per line in tab order, followed by
+the shown one again. Lines starting with `.`, which no identifier does, describe
+splits: `.columns N` or `.rows N` is followed by its two parts, the first taking
+`N` thousandths; `.tabs` starts a pane; `.focused ID` ends the file. A file
+without them is a single pane, as written by earlier versions. A damaged file
+restores its notes in one pane.
 
 ## Commands
 
@@ -57,5 +84,6 @@ custom themes.
 
 ## Acceptance criteria
 
-- Core tests cover renaming and settings persistence.
-- The GUI test drives tabs, shortcuts, zoom, settings and renaming on real files.
+- Core tests cover renaming, drop zones and the persistence of settings and panes.
+- The GUI test drives tabs, shortcuts, zoom, settings and renaming on real files,
+  and splits panes by dragging tabs and notes with the mouse.

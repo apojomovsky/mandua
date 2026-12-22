@@ -1,0 +1,134 @@
+#include "gui/tab_pane.h"
+
+#include <wx/aui/dockart.h>
+
+#include <utility>
+
+#include "gui/documents.h"
+#include "gui/tab_art.h"
+#include "gui/theme.h"
+
+namespace mandua::gui {
+
+TabPane::TabPane(wxWindow* parent, Handlers handlers)
+    : wxAuiNotebook(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                    wxAUI_NB_TAB_MOVE | wxAUI_NB_CLOSE_ON_ALL_TABS |
+                        wxAUI_NB_MIDDLE_CLICK_CLOSE | wxBORDER_NONE),
+      handlers_(std::move(handlers)) {
+  SetArtProvider(new TabArt([this](const wxWindow* page) {
+    auto* document = static_cast<Document*>(const_cast<wxWindow*>(page));
+    return TabState{document->Preview(), document->Text().GetModify(),
+                    handlers_.focused(*this)};
+  }));
+  Restyle();
+
+  Bind(wxEVT_CHILD_FOCUS, [this](wxChildFocusEvent& event) {
+    event.Skip();
+    handlers_.activated(*this);
+  });
+  Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGING, [this](wxAuiNotebookEvent& event) {
+    event.Skip();
+    // The tab strip reports clicks this way, also on the visible tab.
+    if (event.GetEventObject() == this) return;
+    if (auto* document = At(event.GetSelection())) {
+      handlers_.clicked(*document);
+    }
+  });
+  Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGED, [this](wxAuiNotebookEvent& event) {
+    event.Skip();
+    handlers_.switched();
+  });
+  Bind(wxEVT_AUINOTEBOOK_PAGE_CLOSE, [this](wxAuiNotebookEvent& event) {
+    event.Veto();
+    if (auto* document = At(event.GetSelection())) handlers_.close(*document);
+  });
+  Bind(wxEVT_AUINOTEBOOK_TAB_RIGHT_DOWN, [this](wxAuiNotebookEvent& event) {
+    if (auto* document = At(event.GetSelection())) handlers_.menu(*document);
+  });
+  // The notebook itself reorders the tabs while they stay in the strip.
+  Bind(wxEVT_AUINOTEBOOK_BEGIN_DRAG, [this](wxAuiNotebookEvent& event) {
+    event.Skip();
+    if (auto* tabs = Tabs()) {
+      tabs->Unbind(wxEVT_MOUSE_CAPTURE_LOST, &TabPane::HandleCaptureLost, this);
+      tabs->Bind(wxEVT_MOUSE_CAPTURE_LOST, &TabPane::HandleCaptureLost, this);
+    }
+  });
+  Bind(wxEVT_AUINOTEBOOK_DRAG_MOTION, [this](wxAuiNotebookEvent& event) {
+    event.Skip();
+    if (auto* document = At(event.GetSelection())) {
+      handlers_.drag(*document, wxGetMousePosition());
+    }
+  });
+  Bind(wxEVT_AUINOTEBOOK_END_DRAG, [this](wxAuiNotebookEvent& event) {
+    event.Skip();
+    if (auto* document = At(event.GetSelection())) {
+      handlers_.drop(*document, wxGetMousePosition());
+    }
+  });
+}
+
+void TabPane::HandleCaptureLost(wxMouseCaptureLostEvent& event) {
+  event.Skip();
+  handlers_.cancel();
+}
+
+Document* TabPane::At(int page) const {
+  if (page < 0 || page >= static_cast<int>(GetPageCount())) return nullptr;
+  return static_cast<Document*>(GetPage(static_cast<std::size_t>(page)));
+}
+
+std::vector<Document*> TabPane::All() const {
+  std::vector<Document*> documents;
+  for (std::size_t i = 0; i < GetPageCount(); ++i) {
+    documents.push_back(static_cast<Document*>(GetPage(i)));
+  }
+  return documents;
+}
+
+Document* TabPane::Shown() const {
+  return At(GetSelection());
+}
+
+wxAuiTabCtrl* TabPane::Tabs() const {
+  wxAuiTabCtrl* tabs = nullptr;
+  int index = 0;
+  // A lookup that wxWidgets does not declare as const.
+  if (GetPageCount() > 0) {
+    const_cast<TabPane*>(this)->FindTab(GetPage(0), &tabs, &index);
+  }
+  return tabs;
+}
+
+wxRect TabPane::Strip() const {
+  const auto* tabs = Tabs();
+  return tabs != nullptr ? tabs->GetScreenRect() : wxRect();
+}
+
+int TabPane::TabAt(const wxPoint& point) const {
+  const auto* tabs = Tabs();
+  if (tabs == nullptr) return -1;
+  const wxPoint inside = tabs->ScreenToClient(point);
+  wxWindow* page = nullptr;
+  if (!tabs->TabHitTest(inside.x, inside.y, &page)) return -1;
+  return tabs->GetIdxFromWindow(page);
+}
+
+wxRect TabPane::TabArea(int index) const {
+  const auto* tabs = Tabs();
+  if (tabs == nullptr) return {};
+  wxRect area = tabs->GetPage(static_cast<std::size_t>(index)).rect;
+  area.SetPosition(tabs->ClientToScreen(area.GetPosition()));
+  return area;
+}
+
+void TabPane::Restyle() {
+  const Theme& colours = Colours();
+  SetTabCtrlHeight(Px(this, 36));
+  wxAuiDockArt* art = m_mgr.GetArtProvider();
+  art->SetColour(wxAUI_DOCKART_BACKGROUND_COLOUR, colours.border);
+  art->SetColour(wxAUI_DOCKART_SASH_COLOUR, colours.border);
+  SetBackgroundColour(colours.surface);
+  m_mgr.Update();
+}
+
+}  // namespace mandua::gui

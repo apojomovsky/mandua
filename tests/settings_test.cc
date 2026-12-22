@@ -70,15 +70,6 @@ TEST_CASE("automatic sync is on unless turned off") {
   CHECK_FALSE(mandua::LoadSettings(directory.Path()).auto_sync);
 }
 
-TEST_CASE("the open notes are remembered in order") {
-  TemporaryDirectory directory;
-  const auto root = directory.Path();
-  CHECK(mandua::LoadSession(root).empty());
-  mandua::SaveSession(root, {"b", "work/Road map"});
-  CHECK(mandua::LoadSession(root) ==
-        std::vector<std::string>{"b", "work/Road map"});
-}
-
 TEST_CASE("Settings ignore lines they do not understand") {
   TemporaryDirectory directory;
   const auto root = directory.Path();
