@@ -2,21 +2,37 @@
 
 Mandu'a is an offline-first note-taking application in early development. The
 [product specification](specs/0001-product.md) records the intended design.
-What works today is a **terminal app** and a small CLI over plain Markdown
-files with full-text search. The desktop UI, MCP server, attachments, sync and
-encryption are **not implemented yet**.
+What works today is a **desktop app**, a **terminal app** and a small CLI over
+plain Markdown files with full-text search. Vim mode, Markdown preview, the MCP
+server, attachments, sync and encryption are **not implemented yet**.
 
 ## Getting started
 
 Install Docker with a working daemon, Git, and GNU Make. Then run:
 
 ```sh
-make tui                      # Notes live in ~/mandua-notes
-make tui NOTES=/path/to/notes # or in a directory you choose
+make gui                      # Desktop app; needs an X or Xwayland display
+make tui                      # Terminal app
+make gui NOTES=/path/to/notes # Default directory is ~/mandua-notes
 ```
 
-The first run builds the development image and dependencies, which takes a few
-minutes and needs network access.
+The first run builds the development image and dependencies, which takes a while
+and needs network access. Later runs rebuild only what changed.
+
+## Desktop app
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+P` | Quick open or create a note |
+| `Ctrl+N` | New note |
+| `Ctrl+Shift+F` | Search; `Enter` opens the first result |
+| `Ctrl+B` | Show or hide the sidebar |
+| `Ctrl+S` | Save now (edits are also saved automatically) |
+| `Ctrl+Shift+D` | Move the open note to `.trash/` (asks first) |
+| `Esc` | Leave search or dismiss a notice |
+| `Ctrl+Q` | Save and quit |
+
+## Terminal app
 
 | Key | Action |
 | --- | --- |
@@ -29,24 +45,30 @@ minutes and needs network access.
 | `Esc` | Save and return to the list |
 | `q`, `Ctrl+Q`, `Ctrl+C` | Save and quit |
 
-Edits are saved when you leave a note or quit, but not if the terminal window
-is closed or the process is killed. If a file changed on disk while you were
-editing it, your version is saved as `<name>-conflict` and the other is kept.
-Restore a trashed note by moving it out of `.trash/`.
+The terminal app saves when you leave a note or quit, but not if the terminal
+window is closed or the process is killed. Tabs appear as `⇥`; notes containing
+other control characters open read-only.
+
+## Notes on disk
 
 Every `.md` file in the notes directory and its folders is a note, so an existing
 Markdown folder can be opened directly. Name a new note `projects/Roadmap` to put
 it in a folder. Hidden files, symbolic links and names containing backslashes or
-control characters are ignored. Tabs appear as `⇥`; notes containing other
-control characters open read-only.
+control characters are ignored. If a file changed on disk while you were editing
+it, your version is saved as `<name>-conflict` and the other is kept. Restore a
+trashed note by moving it out of `.trash/`.
 
 ## Development
 
 ```sh
 make bootstrap  # Configure the repository email and hooks.
-make check      # Build, test, and check formatting and documentation.
+make check      # Format check, docs, tests, clang-tidy and the GUI test.
 make run ARGS=".notes list"
 ```
+
+Builds are optimised with debug symbols by default; use
+`make build BUILD_TYPE=Debug` for an unoptimised one. `make gui-test` drives the
+desktop app on a virtual display and leaves screenshots in `.build/screenshots`.
 
 The CLI operates on a directory inside the repository mount. For example:
 
@@ -70,7 +92,8 @@ are pinned to the same commit, locking dependency resolution. The Debian base
 image is pinned, but OS packages installed during image build are not yet
 locked to a snapshot. Image builds require network access. `make clean` removes
 only `.build`; `.cache` retains downloaded packages and vcpkg binary artifacts.
-No automatic Docker image, volume, or worktree pruning is performed.
+Building a new development image removes older `mandua-dev` images; no volume or
+worktree pruning is performed.
 
 Linux is the only development target currently validated. Windows, macOS,
 ARM64, native packaging and cross-compilation remain unverified. Notes are

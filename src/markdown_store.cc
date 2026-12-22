@@ -12,37 +12,25 @@
 #include <windows.h>
 #endif
 
+#include "mandua/text.h"
+
 namespace mandua {
 namespace {
 
-// Rejects malformed UTF-8 (including overlong forms and surrogates) as well as
-// C0, DEL and C1 control characters.
-bool PrintableUtf8(std::string_view text) {
-  for (std::size_t i = 0; i < text.size();) {
-    const auto lead = static_cast<unsigned char>(text[i]);
-    if (lead < 0x80) {
-      if (lead < 0x20 || lead == 0x7f) return false;
-      ++i;
-      continue;
-    }
-    const std::size_t length = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : 2;
-    if (lead < 0xc2 || lead > 0xf4 || text.size() - i < length) return false;
-    char32_t code = lead & (0x7f >> length);
-    for (std::size_t k = 1; k < length; ++k) {
-      const auto next = static_cast<unsigned char>(text[i + k]);
-      if ((next & 0xc0) != 0x80) return false;
-      code = (code << 6) | (next & 0x3f);
-    }
-    const char32_t minimum = length == 2 ? 0xa0 : length == 3 ? 0x800 : 0x10000;
-    if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
-      return false;
-    i += length;
+// C0, DEL and C1 (encoded as C2 80..9F) control characters.
+bool HasControl(std::string_view text) {
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    const auto byte = static_cast<unsigned char>(text[i]);
+    if (byte < 0x20 || byte == 0x7f) return true;
+    if (byte == 0xc2 && static_cast<unsigned char>(text[i + 1]) < 0xa0)
+      return true;
   }
-  return true;
+  return false;
 }
 
 bool ValidId(std::string_view id) {
-  if (!PrintableUtf8(id) || id.find('\\') != std::string_view::npos)
+  if (!IsValidUtf8(id) || HasControl(id) ||
+      id.find('\\') != std::string_view::npos)
     return false;
   while (true) {
     const auto end = id.find('/');

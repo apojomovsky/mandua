@@ -8,7 +8,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
-add_library(mandua_core src/markdown_store.cc src/search_index.cc src/workspace.cc)
+add_library(mandua_core src/edit_session.cc src/markdown_store.cc src/note_tree.cc
+            src/search_index.cc src/text.cc src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
 target_compile_features(mandua_core PUBLIC cxx_std_20)
 target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3)
@@ -27,10 +28,32 @@ target_link_libraries(mandua_tui_lib PUBLIC mandua_core ftxui::component ftxui::
 add_executable(mandua-tui src/tui/main.cc)
 target_link_libraries(mandua-tui PRIVATE mandua_tui_lib)
 
+option(MANDUA_GUI "Build the desktop application" ON)
+if(MANDUA_GUI)
+  # The vcpkg toolchain hides system programs from FindwxWidgets.
+  if(UNIX AND NOT APPLE AND NOT CMAKE_CROSSCOMPILING)
+    find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
+  endif()
+  find_package(wxWidgets 3.2 REQUIRED COMPONENTS stc core base)
+  add_executable(mandua-gui src/gui/bar.cc src/gui/editor.cc src/gui/main.cc
+                 src/gui/main_frame.cc src/gui/note_list.cc src/gui/palette.cc)
+  target_include_directories(mandua-gui PRIVATE src)
+  target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
+  target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
+  target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
+  target_link_libraries(mandua-gui PRIVATE mandua_core ${wxWidgets_LIBRARIES})
+  if(UNIX AND NOT APPLE)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+    target_link_libraries(mandua-gui PRIVATE PkgConfig::GTK)
+  endif()
+endif()
+
 if(BUILD_TESTING)
   find_package(Catch2 3 CONFIG REQUIRED)
   add_executable(mandua_core_tests tests/markdown_store_test.cc tests/search_index_test.cc
-                 tests/workspace_test.cc tests/tui_test.cc)
+                 tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
+                 tests/note_tree_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib Catch2::Catch2WithMain)
   include(Catch)
   catch_discover_tests(mandua_core_tests)
