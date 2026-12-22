@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.25)
+project(mandua VERSION 0.1.0 LANGUAGES CXX)
+
+include(CTest)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(mandua_core src/markdown_store.cpp)
+target_include_directories(mandua_core PUBLIC include)
+target_compile_features(mandua_core PUBLIC cxx_std_20)
+if(MSVC)
+  target_compile_options(mandua_core PRIVATE /W4 /WX)
+else()
+  target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+add_executable(mandua src/main.cpp)
+target_link_libraries(mandua PRIVATE mandua_core)
+
+if(BUILD_TESTING)
+  find_package(Catch2 3 CONFIG REQUIRED)
+  add_executable(mandua_core_tests tests/markdown_store_test.cpp)
+  target_link_libraries(mandua_core_tests PRIVATE mandua_core Catch2::Catch2WithMain)
+  include(Catch)
+  catch_discover_tests(mandua_core_tests)
+endif()
