@@ -173,7 +173,9 @@ shot 09-vim
 key ctrl+s
 printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "Vim editing failed"
 text "viwy"
-text "oñandutí"
+# xdotool remaps a key for each accented letter; faster typing loses some.
+xdotool type --delay 120 "oñandutí"
+sleep 0.4
 key Escape
 key ctrl+s
 grep -q "^ñandutí$" "$notes/vim.md" || fail "Vim open line failed"
@@ -241,6 +243,13 @@ key ctrl+minus
 eventually setting zoom=1
 key ctrl+0
 eventually setting zoom=0
+# Scrolling zooms everything, over the text and over the sidebar alike.
+for x in 600 100; do
+  xdotool mousemove "$x" 400 keydown ctrl click 4 click 4 keyup ctrl
+  eventually setting zoom=2
+  xdotool keydown ctrl click 5 click 5 keyup ctrl
+  eventually setting zoom=0
+done
 
 key ctrl+shift+p
 text "light"

@@ -62,7 +62,7 @@ sidebar and tabs.
 | `Ctrl+Shift+E` | Focus the sidebar |
 | `Ctrl+B` | Show or hide the sidebar |
 | `F2` | Rename the note |
-| `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Zoom in, out, reset |
+| `Ctrl+=`, `Ctrl+-`, `Ctrl+0`, `Ctrl+scroll` | Zoom in, out, reset |
 | `Ctrl+,` | Settings |
 | `Ctrl+S`, `Ctrl+Q` | Save, quit |
 
@@ -70,7 +70,9 @@ sidebar and tabs.
 
 Changes apply immediately and persist: theme (dark, light), accent colour, zoom,
 editor font and size, column width, line numbers, word wrap, tab width, autosave
-delay and Vim mode. Zoom scales the interface and the text together.
+delay and Vim mode. Zoom scales the whole
+interface together: text, menus, dialogs, tabs and panels. `Ctrl+scroll` does the
+same anywhere in the window.
 
 ## Renaming
 

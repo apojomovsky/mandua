@@ -1,5 +1,6 @@
 #pragma once
 
+#include <wx/eventfilter.h>
 #include <wx/frame.h>
 #include <wx/splitter.h>
 #include <wx/textctrl.h>
@@ -157,6 +158,7 @@ class MainFrame : public wxFrame {
   std::filesystem::path root_;
   Workspace workspace_;
   Settings settings_;
+  std::unique_ptr<wxEventFilter> wheel_;
   wxSplitterWindow* splitter_ = nullptr;
   wxWindow* sidebar_ = nullptr;
   wxWindow* content_ = nullptr;

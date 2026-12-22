@@ -60,4 +60,11 @@ wxFont UiFont(double points, wxFontWeight weight = wxFONTWEIGHT_NORMAL);
  */
 int Px(const wxWindow* window, int dip);
 
+/** @brief Undoes the scaling of Px.
+ * @param window Window the length belongs to.
+ * @param pixels Length in pixels.
+ * @return Length in device-independent pixels at normal zoom.
+ */
+int Dip(const wxWindow* window, int pixels);
+
 }  // namespace mandua::gui

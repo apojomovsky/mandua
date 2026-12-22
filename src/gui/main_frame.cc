@@ -1,12 +1,15 @@
 #include "gui/main_frame.h"
 
 #include <wx/dcbuffer.h>
+#include <wx/eventfilter.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
 
 #include <cctype>
 #include <exception>
+#include <functional>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -38,6 +41,44 @@ std::size_t CountWords(const std::string& text) {
   }
   return words;
 }
+
+// Turns Ctrl+scroll anywhere in a window into zoom steps. The editor would
+// otherwise zoom only its own text.
+class ZoomWheel : public wxEventFilter {
+ public:
+  ZoomWheel(wxWindow* window, std::function<void(int)> zoom)
+      : window_(window), zoom_(std::move(zoom)) {
+    wxEvtHandler::AddFilter(this);
+  }
+  ~ZoomWheel() override { wxEvtHandler::RemoveFilter(this); }
+
+  int FilterEvent(wxEvent& event) override {
+    if (event.GetEventType() != wxEVT_MOUSEWHEEL) return Event_Skip;
+    const auto& wheel = static_cast<const wxMouseEvent&>(event);
+    auto* source = wxDynamicCast(event.GetEventObject(), wxWindow);
+    if (!wheel.ControlDown() ||
+        wheel.GetWheelAxis() != wxMOUSE_WHEEL_VERTICAL || source == nullptr ||
+        wxGetTopLevelParent(source) != window_) {
+      return Event_Skip;
+    }
+    // Touchpads report fractions of a step.
+    turned_ += wheel.GetWheelRotation();
+    const int steps = turned_ / wheel.GetWheelDelta();
+    turned_ -= steps * wheel.GetWheelDelta();
+    // The window that got the event may be restyled.
+    if (steps != 0) {
+      window_->CallAfter([zoom = zoom_, steps] {
+        zoom(steps);
+      });
+    }
+    return Event_Processed;
+  }
+
+ private:
+  wxWindow* window_;
+  std::function<void(int)> zoom_;
+  int turned_ = 0;
+};
 
 // The sidebar divider, drawn as a hairline instead of the native grip.
 class Splitter : public wxSplitterWindow {
@@ -74,12 +115,11 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   BuildMenus();
 
   splitter_ = new Splitter(this);
-  splitter_->SetMinimumPaneSize(FromDIP(180));
   splitter_->SetSashGravity(0);
   sidebar_ = BuildSidebar(splitter_);
   content_ = BuildContent(splitter_);
   splitter_->SplitVertically(sidebar_, content_,
-                             FromDIP(settings_.sidebar_width));
+                             Px(this, settings_.sidebar_width));
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(splitter_, 1, wxEXPAND);
   SetSizer(sizer);
@@ -160,6 +200,9 @@ MainFrame::MainFrame(const std::filesystem::path& root)
          AttachFiles(document, files);
        }});
 
+  wheel_ = std::make_unique<ZoomWheel>(this, [this](int steps) {
+    SetZoom(settings_.zoom + steps);
+  });
   ApplyAppearance();
   Guard([this] {
     documents_->Restore(LoadSession(root_));
@@ -372,7 +415,6 @@ wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
   auto* outer = new wxBoxSizer(wxHORIZONTAL);
   outer->Add(sizer, 1, wxEXPAND | wxLEFT, FromDIP(1));
   backlinks_->SetSizer(outer);
-  backlinks_->SetMinSize(FromDIP(wxSize(260, -1)));
   backlinks_->Hide();
   return backlinks_;
 }
@@ -451,7 +493,13 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
 }
 
 void MainFrame::ApplyAppearance() {
+  // Panels keep their proportions, so their width follows the zoom.
+  const bool resize = IsShown() && splitter_->IsSplit();
+  const int width = resize ? Dip(this, splitter_->GetSashPosition()) : 0;
   ApplyTheme(settings_);
+  splitter_->SetMinimumPaneSize(Px(this, 180));
+  if (resize) splitter_->SetSashPosition(Px(this, width));
+  backlinks_->SetMinSize(wxSize(Px(this, 260), -1));
   const Theme& colours = Colours();
   SetBackgroundColour(colours.sidebar);
   splitter_->SetBackgroundColour(colours.sidebar);
@@ -943,7 +991,7 @@ void MainFrame::SaveLayout() {
   Guard([this] {
     SaveSession(root_, documents_->State());
     if (splitter_->IsSplit()) {
-      const int width = ToDIP(splitter_->GetSashPosition());
+      const int width = Dip(this, splitter_->GetSashPosition());
       if (width != settings_.sidebar_width) {
         settings_.sidebar_width = width;
         SaveSettings(root_, settings_);
@@ -1054,6 +1102,7 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   sync_.reset();
   // Tearing down the tabs must not call back into a half-destroyed window.
   documents_->SetHandlers({});
+  wheel_.reset();
   Destroy();
 }
 

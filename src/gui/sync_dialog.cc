@@ -49,6 +49,8 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 
 SyncDialog::SyncDialog(wxWindow* parent, std::filesystem::path root)
     : wxDialog(parent, wxID_ANY, "Set Up Sync"), root_(std::move(root)) {
+  // Controls created below inherit it.
+  SetFont(UiFont(10));
   server_page_ = Page(this);
   Explain(server_page_,
           "Keep these notes on your own server. They are encrypted before "

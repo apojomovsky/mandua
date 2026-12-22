@@ -42,17 +42,26 @@ void ApplyGtkStyle(bool light) {
     return colour.GetAsString(wxC2S_HTML_SYNTAX).ToStdString();
   };
   const std::string points = std::to_string(std::lround(10 * scale));
+  const auto pixels = [](double length) {
+    return std::to_string(std::lround(length * scale)) + "px";
+  };
   const std::string style =
       "window, dialog { background-color: " + css(theme.sidebar) +
       "; color: " + css(theme.text) +
+      "; }\n"
+      "tooltip, messagedialog, filechooser { font-size: " +
+      points +
+      "pt; }\n"
+      "check, radio { min-width: " +
+      pixels(14) + "; min-height: " + pixels(14) +
       "; }\n"
       "entry, spinbutton {\n"
       "  background-image: none; background-color: " +
       css(theme.raised) + "; color: " + css(theme.text) +
       ";\n  border: 1px solid " + css(theme.border) +
       "; border-radius: 8px; box-shadow: none;\n"
-      "  min-height: 30px; caret-color: " +
-      css(theme.accent) +
+      "  min-height: " +
+      pixels(30) + "; caret-color: " + css(theme.accent) +
       ";\n}\n"
       "entry { padding: 0 10px; }\n"
       "entry:focus, spinbutton:focus-within { border-color: " +
@@ -128,6 +137,10 @@ wxFont UiFont(double points, wxFontWeight weight) {
 
 int Px(const wxWindow* window, int dip) {
   return window->FromDIP(static_cast<int>(std::lround(dip * scale)));
+}
+
+int Dip(const wxWindow* window, int pixels) {
+  return static_cast<int>(std::lround(window->ToDIP(pixels) / scale));
 }
 
 }  // namespace mandua::gui
