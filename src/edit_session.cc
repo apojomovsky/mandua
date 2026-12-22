@@ -24,6 +24,8 @@ void EditSession::Close() {
 
 const std::string& EditSession::Rename(std::string_view name) {
   id_ = workspace_.Rename(id_, name);
+  // Moving a note can rewrite its links.
+  Refresh();
   return id_;
 }
 

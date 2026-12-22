@@ -235,6 +235,13 @@ void Documents::Watch(Document& document) {
   editor.OnModeChange([this, page] {
     if (page == Current() && handlers_.changed) handlers_.changed();
   });
+  editor.OnAttach(
+      [this, page] {
+        return handlers_.paste && handlers_.paste(*page);
+      },
+      [this, page](const wxArrayString& files) {
+        if (handlers_.drop) handlers_.drop(*page, files);
+      });
 }
 
 void Documents::ShowTab(Document& document) {

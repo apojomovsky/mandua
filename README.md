@@ -57,6 +57,20 @@ automatic sync. *Sync Now* is in the File menu and the command palette.
 Not there yet: replace, custom keybindings and the same note in two panes. See
 the [workbench specification](specs/0009-desktop-workbench.md).
 
+## Pictures and files
+
+Paste a picture or a copied file into a note with `Ctrl+V`, drag a file onto the
+editor, or choose *Insert File* from the Edit menu. A copy goes to `assets/` in
+the notes directory and a relative Markdown link to it is added; moving the note
+updates the link. Attachments are limited to 32 MiB and synchronize with the
+notes. Nothing removes an attachment once no note links to it.
+
+Because the app runs in Docker, `make gui` can only read files from
+`~/Downloads` and `~/Pictures`, mounted read-only; choose other folders with
+`make gui FILES="$HOME/Documents $HOME/scans"`. Pasting a copied picture needs
+no folder. Following a link to a file that is not a note copies its path. See the
+[attachments specification](specs/0013-attachments.md).
+
 ## Terminal app
 
 | Key | Action |
@@ -92,7 +106,7 @@ make mcp-config                       # or NOTES=/path/to/notes
 
 This builds the server and prints the configuration to add to your MCP client.
 Agents can list, find, search, read, create, edit, append to, rename and trash
-notes, and synchronize, as described in the
+notes, attach and read files, and synchronize, as described in the
 [MCP specification](specs/0006-mcp-server.md). An edit is refused if the note
 changed since the agent read it, and trashed notes stay in `.trash/`. The server
 runs in Docker without network access unless sync is set up for the folder

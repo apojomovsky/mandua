@@ -49,6 +49,7 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&Edit", "Cut", "", "Ctrl+X", &MainFrame::CutCommand},
       {"&Edit", "Copy", "", "Ctrl+C", &MainFrame::CopyCommand},
       {"&Edit", "Paste", "", "Ctrl+V", &MainFrame::PasteCommand},
+      {"&Edit", "Insert File...", "", "", &MainFrame::InsertFileCommand},
       {"&Edit", "Select All", "", "Ctrl+A", &MainFrame::SelectAllCommand},
       {"&Edit", nullptr, "", "", nullptr},
       {"&Edit", "Find in Note", "Ctrl+F", "", &MainFrame::FindCommand},
@@ -248,7 +249,9 @@ void MainFrame::CopyCommand() {
 }
 
 void MainFrame::PasteCommand() {
-  if (auto* document = Editable()) document->Text().Paste();
+  if (auto* document = Editable()) {
+    if (!PasteAttachment(*document)) document->Text().Paste();
+  }
 }
 
 void MainFrame::SelectAllCommand() {

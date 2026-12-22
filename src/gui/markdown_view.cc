@@ -7,10 +7,10 @@
 
 #include <algorithm>
 #include <optional>
-#include <system_error>
 
 #include "gui/strike.h"
 #include "gui/theme.h"
+#include "mandua/attachments.h"
 #include "mandua/markdown.h"
 
 namespace mandua::gui {
@@ -26,20 +26,9 @@ std::string Hex(const wxColour& colour) {
 std::optional<markdown::Image> FindImage(const fs::path& root,
                                          const std::string& id,
                                          std::string_view source, int column) {
-  const auto relative = markdown::LinkedPath(id, source);
-  if (!relative) return std::nullopt;
-  std::error_code error;
-  const auto base = fs::canonical(root, error);
-  if (error) return std::nullopt;
-  const auto path = fs::canonical(
-      base / fs::path(std::u8string(relative->begin(), relative->end())),
-      error);
-  if (error || !fs::is_regular_file(path, error) ||
-      std::mismatch(base.begin(), base.end(), path.begin(), path.end()).first !=
-          base.end()) {
-    return std::nullopt;
-  }
-  const wxString name = wxString::FromUTF8(path.string().c_str());
+  const auto path = LinkedFile(root, id, source);
+  if (!path) return std::nullopt;
+  const wxString name = wxString::FromUTF8(path->string().c_str());
   const wxLogNull quiet;
   wxImage image;
   if (!image.LoadFile(name)) return std::nullopt;

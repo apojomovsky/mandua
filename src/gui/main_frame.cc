@@ -149,6 +149,12 @@ MainFrame::MainFrame(const std::filesystem::path& root)
        },
        [this](Document& document) {
          ReaderMenu(document);
+       },
+       [this](Document& document) {
+         return PasteAttachment(document);
+       },
+       [this](Document& document, const wxArrayString& files) {
+         AttachFiles(document, files);
        }});
 
   ApplyAppearance();
@@ -559,7 +565,10 @@ void MainFrame::RenameNote(const std::string& id) {
     std::string renamed;
     if (auto* document = documents_->FindNote(id)) {
       if (!documents_->Save(*document)) return;
+      const std::string before = document->Session().Contents();
       renamed = document->Session().Rename(name);
+      // Moving a note can rewrite its links.
+      if (document->Session().Contents() != before) document->Load();
       documents_->Retitle(*document);
     } else {
       renamed = workspace_.Rename(id, name);
@@ -735,6 +744,10 @@ void MainFrame::EditorMenu(Document& document) {
           [this] {
             PasteCommand();
           }},
+         {"Insert File...",
+          [this] {
+            InsertFileCommand();
+          }},
          {"Select All",
           [this] {
             SelectAllCommand();
@@ -779,6 +792,10 @@ void MainFrame::Follow(Document& from, const std::string& target) {
   }
   if (path->ends_with(".md")) path->resize(path->size() - 3);
   if (!workspace_.Read(*path)) {
+    if (LinkedFile(root_, from.Id(), target)) {
+      return CopyText(wxString::FromUTF8(path->data(), path->size()),
+                      "File path copied");
+    }
     return Report(
         "No such note: " + wxString::FromUTF8(path->data(), path->size()),
         /*warning=*/true);

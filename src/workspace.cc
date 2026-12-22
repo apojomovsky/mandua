@@ -126,6 +126,13 @@ SaveResult Workspace::Save(std::string_view id, std::string_view original,
   return result;
 }
 
+Attachment Workspace::Attach(std::string_view id, std::string_view name,
+                             std::string_view bytes) {
+  auto attachment = SaveAttachment(root_, id, name, bytes);
+  Announce();
+  return attachment;
+}
+
 void Workspace::Announce() {
   InvalidateIndex();
   if (changed_) changed_();
@@ -140,6 +147,10 @@ std::string Workspace::Rename(std::string_view id, std::string_view name) {
     {
       const std::lock_guard lock(FilesMutex());
       store_.Rename(id, renamed);
+      if (const auto contents = store_.Read(renamed)) {
+        const auto relinked = RelinkAttachments(*contents, id, renamed);
+        if (relinked != *contents) store_.Save(renamed, relinked);
+      }
     }
     Announce();
   }

@@ -93,6 +93,10 @@ class MainFrame : public wxFrame {
   void SetUpSync(wxWindow* parent);
   void SetUpSyncCommand() { SetUpSync(this); }
   void RequestSync();
+  void Insert(Document& document, const std::string& markdown);
+  void AttachFiles(Document& document, const wxArrayString& files);
+  bool PasteAttachment(Document& document);
+  void InsertFileCommand();
   void SaveLayout();
   void HandleShortcut(wxKeyEvent& event);
   void HandleClose(wxCloseEvent& event);

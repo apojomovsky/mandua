@@ -19,6 +19,11 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     libgtk-3-dev librsvg2-common libwxgtk3.2-dev openbox x11-utils xauth xdotool xvfb \
     && rm -rf /var/lib/apt/lists/*
 
+# Lets the desktop tests put pictures and files on the clipboard.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    xclip \
+    && rm -rf /var/lib/apt/lists/*
+
 ARG VCPKG_REV=74e6536215718009aae747d86d84b78376bf9e09
 RUN git clone https://github.com/microsoft/vcpkg.git /opt/vcpkg \
     && git -C /opt/vcpkg checkout --detach "${VCPKG_REV}" \

@@ -360,6 +360,68 @@ wait "$pid" || fail "application exited with an error"
 pid=
 grep -q "Road map" "$notes/.mandua/session" || fail "link was not followed"
 
+# Attachments: pasted pictures and files become files of the notes.
+clipboard() {
+  xclip -selection clipboard "$@" >/dev/null 2>&1
+}
+rm -f "$notes/.mandua/session"
+printf '# Pictures\n\n' >"$notes/pictures.md"
+printf 'manual\n' >"$work/user manual.txt"
+start
+open pictures
+key ctrl+End
+clipboard -t image/png -i "$notes/assets/banner.png"
+key ctrl+v
+key ctrl+s
+grep -Eq '^!\[image-[0-9-]+\]\(assets/image-[0-9-]+\.png\)$' \
+  "$notes/pictures.md" || fail "picture was not pasted"
+set -- "$notes"/assets/image-*.png
+[ -f "$1" ] || fail "picture was not stored"
+key Return
+printf 'file://%s\r\n' "$work/user%20manual.txt" >"$work/uris"
+clipboard -t text/uri-list -i "$work/uris"
+key ctrl+v
+key ctrl+s
+grep -q '\[user-manual.txt\](assets/user-manual.txt)$' "$notes/pictures.md" ||
+  fail "copied file was not attached"
+cmp "$notes/assets/user-manual.txt" "$work/user manual.txt" ||
+  fail "attached file differs"
+key Return
+printf 'just text' >"$work/text"
+clipboard -i "$work/text"
+key ctrl+v
+key ctrl+s
+grep -q '^just text$' "$notes/pictures.md" || fail "text was not pasted"
+key ctrl+shift+v
+shot 27-attachments
+key ctrl+shift+v
+printf 'picked\n' >"$work/picked.csv"
+key ctrl+End Return
+key ctrl+shift+p
+text "Insert File"
+key Return
+sleep 1
+text "$work/picked.csv"
+shot 28-insert-file
+key Return
+sleep 1
+key ctrl+s
+grep -q '\[picked.csv\](assets/picked.csv)' "$notes/pictures.md" ||
+  fail "chosen file was not attached"
+key F2
+text "archive/pictures"
+key Return
+eventually grep -q '](\.\./assets/user-manual.txt)' "$notes/archive/pictures.md"
+key ctrl+End
+text " moved"
+key ctrl+s
+grep -q 'picked.csv) moved$' "$notes/archive/pictures.md" ||
+  fail "moved note was not saved"
+[ ! -e "$notes/archive/pictures-conflict.md" ] || fail "move caused a conflict"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
 # Automatic sync: edits reach another device, and theirs appear here.
 export MANDUA_TOKEN=smoke-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"

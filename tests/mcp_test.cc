@@ -63,6 +63,33 @@ TEST_CASE("agents can synchronize and learn what changed") {
   REQUIRE(data.at("conflicts").empty());
 }
 
+TEST_CASE("agents can attach files and read them back") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("work/plan");
+  mandua::mcp::Server server(workspace);
+
+  const auto attached =
+      Data(Call(server, "attach_file",
+                {{"id", "work/plan"}, {"name", "dot.png"}, {"data", "cG5n"}}));
+  CHECK(attached.at("path") == "assets/dot.png");
+  CHECK(workspace.Read("work/plan") == "# plan\n\n![dot](../assets/dot.png)\n");
+
+  const auto read =
+      Call(server, "read_attachment",
+           {{"id", "work/plan"}, {"target", "../assets/dot.png"}});
+  CHECK(Data(read).at("mimeType") == "image/png");
+  CHECK(read.at("content")[0] ==
+        json{{"type", "image"}, {"data", "cG5n"}, {"mimeType", "image/png"}});
+
+  CHECK(Failed(Call(server, "attach_file",
+                    {{"id", "work/plan"}, {"name", "a"}, {"data", "!"}})));
+  CHECK(Failed(Call(server, "attach_file",
+                    {{"id", "none"}, {"name", "a"}, {"data", "cG5n"}})));
+  CHECK(Failed(Call(server, "read_attachment",
+                    {{"id", "work/plan"}, {"target", "../../x"}})));
+}
+
 TEST_CASE("both protocol eras are served") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());
@@ -84,7 +111,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 10);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 12);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
