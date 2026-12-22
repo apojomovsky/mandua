@@ -94,6 +94,18 @@ TEST_CASE("escape sequences in notes are neither drawn nor editable") {
   REQUIRE(Bytes(temporary.Path() / "e.md") == original);
 }
 
+TEST_CASE("the selected note stays visible in a long list") {
+  TemporaryDirectory temporary;
+  std::filesystem::create_directory(temporary.Path() / "f");
+  for (int i = 100; i < 300; ++i) {
+    std::ofstream(temporary.Path() / "f" / (std::to_string(i) + ".md")) << "x";
+  }
+  mandua::Workspace workspace(temporary.Path());
+  auto tui = mandua::MakeTui(workspace, [] {});
+  for (int i = 0; i < 150; ++i) tui->OnEvent(Event::ArrowDown);
+  REQUIRE(Draw(tui).find("250") != std::string::npos);
+}
+
 TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());
