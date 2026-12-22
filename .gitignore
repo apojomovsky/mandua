@@ -1,0 +1,5 @@
+.build/
+.cache/
+.notes/
+.worktrees/
+compile_commands.json

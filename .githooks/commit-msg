@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+if ! git stripspace --strip-comments < "$1" | awk '
+  NR == 1 {
+    if ($0 !~ /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._\/-]+\))?!?: .+$/) exit 1
+    next
+  }
+  { exit 1 }
+  END { if (NR != 1) exit 1 }
+'; then
+  echo "Commit message must be one line in Conventional Commit format." >&2
+  exit 1
+fi
