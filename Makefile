@@ -54,7 +54,7 @@ docs: image
 	$(DOCKER_RUN) doxygen Doxyfile
 
 tidy: build
-	$(DOCKER_RUN) clang-tidy -p .build src/markdown_store.cpp src/main.cpp tests/markdown_store_test.cpp --warnings-as-errors='*'
+	$(DOCKER_RUN) clang-tidy -p .build src/markdown_store.cpp src/search_index.cpp src/main.cpp tests/markdown_store_test.cpp tests/search_index_test.cpp --warnings-as-errors='*'
 
 check: lint docs test tidy
 

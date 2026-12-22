@@ -1,34 +1,15 @@
 #include "mandua/markdown_store.h"
 
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
 
+#include "test_directory.h"
+
 namespace fs = std::filesystem;
 using mandua::MarkdownStore;
-
-namespace {
-
-class TemporaryDirectory {
- public:
-  TemporaryDirectory()
-      : path_(fs::temp_directory_path() /
-              ("mandua-test-" + std::to_string(std::chrono::steady_clock::now()
-                                                   .time_since_epoch()
-                                                   .count()))) {
-    fs::create_directory(path_);
-  }
-  ~TemporaryDirectory() { fs::remove_all(path_); }
-  const fs::path& path() const { return path_; }
-
- private:
-  fs::path path_;
-};
-
-}  // namespace
 
 TEST_CASE("notes persist exact Markdown and can be replaced") {
   TemporaryDirectory temporary;
