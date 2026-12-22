@@ -1,0 +1,21 @@
+# Rebuildable full-text search index
+
+## Acceptance criteria
+
+1. Note files remain authoritative. The SQLite database is a disposable cache
+   and is never needed to recover note content.
+2. Refresh reconstructs the index from the current Markdown store within a
+   SQLite transaction. If a read or database operation fails, the previous
+   committed index remains available and the error is surfaced.
+3. Search matches a literal phrase using SQLite FTS5's Unicode tokenizer,
+   case-insensitively and without requiring users to write FTS query syntax.
+   Results are sorted note identifiers; an empty phrase returns no results.
+4. External note additions, edits and removals are reflected after refresh.
+   The development CLI refreshes before each search. Concurrent external writes
+   are not coordinated; if a note disappears while being indexed, refresh
+   fails rather than committing a partial index.
+5. A corrupted or inaccessible database produces an error; it is not silently
+   deleted. Users may remove the cache themselves and rebuild it.
+6. Markdown and index data are plaintext; the index must not be mistaken for
+   encrypted storage. The initial full rebuild is deliberately simple and may
+   be slow on large collections.

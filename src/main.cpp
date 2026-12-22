@@ -1,4 +1,5 @@
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
@@ -6,12 +7,14 @@
 #include <string_view>
 
 #include "mandua/markdown_store.h"
+#include "mandua/search_index.h"
 
 namespace {
 
 int usage() {
   std::cerr << "Usage: mandua <notes-directory> list\n"
                "       mandua <notes-directory> show|put|delete <id>\n"
+               "       mandua <notes-directory> search <phrase>\n"
                "put reads Markdown from standard input.\n";
   return 2;
 }
@@ -20,10 +23,11 @@ int run(int argc, char** argv) {
   if (argc < 3) return usage();
   const std::string_view command(argv[2]);
   if ((command == "list" && argc != 3) ||
-      ((command == "show" || command == "put" || command == "delete") &&
+      ((command == "show" || command == "put" || command == "delete" ||
+        command == "search") &&
        argc != 4) ||
       (command != "list" && command != "show" && command != "put" &&
-       command != "delete")) {
+       command != "delete" && command != "search")) {
     return usage();
   }
   const mandua::MarkdownStore store(argv[1]);
@@ -36,6 +40,11 @@ int run(int argc, char** argv) {
       return 1;
     }
     std::cout << *note;
+  } else if (command == "search") {
+    mandua::SearchIndex index(std::filesystem::path(argv[1]) / ".mandua" /
+                              "index.sqlite");
+    index.refresh(store);
+    for (const auto& id : index.search(argv[3])) std::cout << id << '\n';
   } else if (command == "put") {
     const std::string text((std::istreambuf_iterator<char>(std::cin)),
                            std::istreambuf_iterator<char>());
