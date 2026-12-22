@@ -72,12 +72,14 @@ gui: build
 	@auth="$${XAUTHORITY:-$$HOME/.Xauthority}"; \
 	  if [ -f "$$auth" ]; then set -- -v "$$auth:/tmp/xauthority:ro" -e XAUTHORITY=/tmp/xauthority; fi; \
 	  docker run --rm --init $(DOCKER_OPTIONS) "$$@" -v "$(abspath $(NOTES)):/notes" \
-	  -v /tmp/.X11-unix:/tmp/.X11-unix -e DISPLAY --hostname "$$(uname -n)" --network none \
+	  -v /tmp/.X11-unix:/tmp/.X11-unix -e DISPLAY --hostname "$$(uname -n)" \
+	  --network "$$(sh scripts/network.sh "$(abspath $(NOTES))")" \
 	  -e LANG=C.UTF-8 -e NO_AT_BRIDGE=1 $(IMAGE) .build/mandua-gui /notes
 
 tui: build
 	@mkdir -p "$(NOTES)"
 	@docker run --rm -it $(DOCKER_OPTIONS) -v "$(abspath $(NOTES)):/notes" \
+	  --network "$$(sh scripts/network.sh "$(abspath $(NOTES))")" \
 	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
 
 mcp-config: build
@@ -132,8 +134,9 @@ tidy: build
 gui-test: build
 	@rm -rf .build/screenshots
 	docker run --rm --init $(DOCKER_OPTIONS) -e LANG=C.UTF-8 -e NO_AT_BRIDGE=1 $(IMAGE) \
-	  timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" \
-	  sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots
+	  timeout 180 xvfb-run -a -s "-screen 0 1280x800x24" \
+	  sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots \
+	  .build/mandua .build/mandua-server
 
 sync-test: build
 	$(DOCKER_RUN) sh tests/sync_smoke.sh .build/mandua .build/mandua-server

@@ -59,6 +59,15 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK(limited.autosave_ms == 800);
 }
 
+TEST_CASE("automatic sync is on unless turned off") {
+  TemporaryDirectory directory;
+  auto settings = mandua::LoadSettings(directory.Path());
+  CHECK(settings.auto_sync);
+  settings.auto_sync = false;
+  mandua::SaveSettings(directory.Path(), settings);
+  CHECK_FALSE(mandua::LoadSettings(directory.Path()).auto_sync);
+}
+
 TEST_CASE("the open notes are remembered in order") {
   TemporaryDirectory directory;
   const auto root = directory.Path();

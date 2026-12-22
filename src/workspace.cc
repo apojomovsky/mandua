@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "mandua/files.h"
 #include "mandua/search_index.h"
 
 namespace mandua {
@@ -99,24 +100,35 @@ std::string Workspace::Create(std::string_view name) {
   if (store_.Read(id)) {
     throw std::invalid_argument("A note named " + id + " already exists");
   }
-  store_.Save(id, "# " + id.substr(id.find_last_of('/') + 1) + "\n\n");
-  InvalidateIndex();
+  {
+    const std::lock_guard lock(FilesMutex());
+    store_.Save(id, "# " + id.substr(id.find_last_of('/') + 1) + "\n\n");
+  }
+  Announce();
   return id;
 }
 
 SaveResult Workspace::Save(std::string_view id, std::string_view original,
                            std::string_view edited) {
-  const auto current = store_.Read(id);
   SaveResult result{std::string(id), false};
-  if (current && *current != original && *current != edited) {
-    result = {std::string(id) + "-conflict", true};
-    for (int n = 2; store_.Read(result.id); ++n) {
-      result.id = std::string(id) + "-conflict-" + std::to_string(n);
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto current = store_.Read(id);
+    if (current && *current != original && *current != edited) {
+      result = {std::string(id) + "-conflict", true};
+      for (int n = 2; store_.Read(result.id); ++n) {
+        result.id = std::string(id) + "-conflict-" + std::to_string(n);
+      }
     }
+    store_.Save(result.id, edited);
   }
-  store_.Save(result.id, edited);
-  InvalidateIndex();
+  Announce();
   return result;
+}
+
+void Workspace::Announce() {
+  InvalidateIndex();
+  if (changed_) changed_();
 }
 
 std::string Workspace::Rename(std::string_view id, std::string_view name) {
@@ -125,8 +137,11 @@ std::string Workspace::Rename(std::string_view id, std::string_view name) {
   }
   auto renamed = TrimParts(name);
   if (renamed != id) {
-    store_.Rename(id, renamed);
-    InvalidateIndex();
+    {
+      const std::lock_guard lock(FilesMutex());
+      store_.Rename(id, renamed);
+    }
+    Announce();
   }
   return renamed;
 }
@@ -143,8 +158,11 @@ bool Workspace::Trash(std::string_view id) {
     destination = directory / relative(name + "-" + std::to_string(n) + ".md");
   }
   std::filesystem::create_directories(destination.parent_path());
-  std::filesystem::rename(root_ / relative(name + ".md"), destination);
-  InvalidateIndex();
+  {
+    const std::lock_guard lock(FilesMutex());
+    std::filesystem::rename(root_ / relative(name + ".md"), destination);
+  }
+  Announce();
   return true;
 }
 

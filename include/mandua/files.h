@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <string_view>
 
@@ -20,6 +21,14 @@ namespace mandua {
  * @return Native path.
  */
 [[nodiscard]] std::filesystem::path PathFromUtf8(std::string_view text);
+
+/** @brief Serializes writers of note files within this process.
+ *
+ * Held while checking a file and then replacing it, so that a save and a
+ * background synchronization cannot overwrite each other.
+ * @return The lock.
+ */
+[[nodiscard]] std::mutex& FilesMutex();
 
 /** @brief Replaces a file so readers see the old or new bytes, never a mix.
  * @param destination File to write; missing folders are created.

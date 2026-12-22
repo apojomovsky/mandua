@@ -38,6 +38,8 @@ struct Settings {
   int sidebar_width = 270;
   /** @brief Whether the sidebar is shown. */
   bool sidebar_visible = true;
+  /** @brief Whether a set up folder is synchronized without asking. */
+  bool auto_sync = true;
 };
 
 /** @brief Smallest zoom step. */

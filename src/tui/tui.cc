@@ -91,9 +91,10 @@ enum class Mode { kList, kSearch, kEditor, kNew, kDelete };
 
 class Tui : public ftxui::ComponentBase {
  public:
-  Tui(Workspace& workspace, std::function<void()> quit)
+  Tui(Workspace& workspace, std::function<void()> quit, TuiSync sync)
       : workspace_(workspace),
         quit_(std::move(quit)),
+        sync_(std::move(sync)),
         settings_(LoadSettings(workspace.Root())) {
     ftxui::InputOption editor;
     editor.multiline = true;
@@ -176,6 +177,7 @@ class Tui : public ftxui::ComponentBase {
     Element prompt = text(" " + Printable(status_)) | color(kAccent);
     std::string keys =
         "↑↓ select  ⏎ edit  n new  / search  d delete  , vim  q quit";
+    if (sync_.status && !sync_.status().empty()) keys += "  s sync";
     if (mode_ == Mode::kEditor) {
       keys =
           "Esc back  Ctrl+S save  Ctrl+N new  Ctrl+F search  "
@@ -195,7 +197,10 @@ class Tui : public ftxui::ComponentBase {
       keys = "y confirm  any other key cancels";
     }
     return vbox({hbox({text(" Mandu'a ") | bold | color(kAccent),
-                       text("your second brain") | color(kMuted)}),
+                       text("your second brain") | color(kMuted), filler(),
+                       text(sync_.status ? Printable(sync_.status()) + " "
+                                         : std::string()) |
+                           color(kMuted)}),
                  separator(), hbox({sidebar, separator(), main | flex}) | flex,
                  separator(), prompt, text(" " + keys) | color(kMuted)}) |
            border;
@@ -213,6 +218,7 @@ class Tui : public ftxui::ComponentBase {
   void Handle(Event event) {
     if (event == Event::CtrlQ || event == Event::CtrlC) return Quit();
     if (event == Event::Custom) return;
+    if (event == NotesChangedEvent()) return ShowChanges();
     quit_armed_ = false;
     if (mode_ == Mode::kDelete) {
       mode_ = Mode::kList;
@@ -247,6 +253,8 @@ class Tui : public ftxui::ComponentBase {
       StartSearch();
     } else if (event == Event::Character('d') && !open_.empty()) {
       mode_ = Mode::kDelete;
+    } else if (event == Event::Character('s') && sync_.request) {
+      sync_.request();
     } else if (event == Event::Character(',')) {
       settings_.vim_mode = !settings_.vim_mode;
       SaveSettings(workspace_.Root(), settings_);
@@ -256,6 +264,29 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::Escape && !query_.empty()) {
       query_.clear();
       Reload();
+    }
+  }
+
+  // Unsaved edits are left alone; saving them makes a conflict copy if needed.
+  void ShowChanges() {
+    workspace_.InvalidateIndex();
+    if (Dirty()) return;
+    if (mode_ == Mode::kList || mode_ == Mode::kSearch) return Reload();
+    const int cursor = cursor_;
+    const auto contents = workspace_.Read(open_);
+    notes_ = workspace_.Notes(query_);
+    const auto found = std::find(notes_.begin(), notes_.end(), open_);
+    selected_ = found == notes_.end()
+                    ? 0
+                    : static_cast<std::size_t>(found - notes_.begin());
+    if (mode_ != Mode::kEditor) return;
+    if (!contents) {
+      status_ = "Removed elsewhere: " + open_;
+      mode_ = Mode::kList;
+      Reload();
+    } else if (*contents != original_) {
+      Open(open_);
+      cursor_ = std::min(cursor, static_cast<int>(buffer_.text.size()));
     }
   }
 
@@ -533,6 +564,7 @@ class Tui : public ftxui::ComponentBase {
 
   Workspace& workspace_;
   std::function<void()> quit_;
+  TuiSync sync_;
   ftxui::Component editor_;
   ftxui::Component search_;
   ftxui::Component name_;
@@ -560,8 +592,13 @@ class Tui : public ftxui::ComponentBase {
 
 }  // namespace
 
-ftxui::Component MakeTui(Workspace& workspace, std::function<void()> quit) {
-  return ftxui::Make<Tui>(workspace, std::move(quit));
+ftxui::Event NotesChangedEvent() {
+  return ftxui::Event::Special("mandua:notes-changed");
+}
+
+ftxui::Component MakeTui(Workspace& workspace, std::function<void()> quit,
+                         TuiSync sync) {
+  return ftxui::Make<Tui>(workspace, std::move(quit), std::move(sync));
 }
 
 }  // namespace mandua

@@ -80,6 +80,11 @@ std::filesystem::path PathFromUtf8(std::string_view text) {
   return std::filesystem::path(std::u8string(text.begin(), text.end()));
 }
 
+std::mutex& FilesMutex() {
+  static std::mutex mutex;
+  return mutex;
+}
+
 void WriteFileAtomically(const std::filesystem::path& destination,
                          std::string_view bytes) {
   std::filesystem::create_directories(destination.parent_path());

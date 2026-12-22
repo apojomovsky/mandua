@@ -202,6 +202,18 @@ Json RenameNote(Workspace& workspace, const Json& arguments) {
                                   Text(arguments, "name"))}};
 }
 
+Json SyncNow(const SyncNotes& sync) {
+  const auto report = sync ? sync() : std::nullopt;
+  if (!report) {
+    throw std::invalid_argument(
+        "This folder is not set up to synchronize. The user can do it with "
+        "`make sync-setup`.");
+  }
+  return {{"sent", report->uploaded},       {"received", report->downloaded},
+          {"merged", report->merged},       {"trashed", report->trashed},
+          {"conflicts", report->conflicts}, {"pending", report->pending}};
+}
+
 struct Tool {
   const char* name;
   const char* description;
@@ -209,10 +221,11 @@ struct Tool {
   const char* arguments;
   bool read_only;
   bool destructive;
+  /** @brief Null for synchronization, which does not act on the workspace. */
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 9> kTools = {{
+constexpr std::array<Tool, 10> kTools = {{
     {"list_notes", "List note ids, optionally only those inside a folder.",
      "folder?", true, false, ListNotes},
     {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
@@ -234,6 +247,11 @@ constexpr std::array<Tool, 9> kTools = {{
      "id name", false, false, RenameNote},
     {"trash_note", "Move a note to the recoverable trash.", "id", false, true,
      TrashNote},
+    {"sync_notes",
+     "Synchronize with the user's server now. Success means everything is "
+     "synchronized; the lists cover this run only, so changes already moved by "
+     "the automatic background sync are not repeated.",
+     "", false, false, nullptr},
 }};
 
 Json Describe(const Tool& tool) {
@@ -263,7 +281,7 @@ Json Describe(const Tool& tool) {
             {"openWorldHint", false}}}};
 }
 
-Json CallTool(Workspace& workspace, const Json& params) {
+Json CallTool(Workspace& workspace, const SyncNotes& sync, const Json& params) {
   const auto name = params.value("name", Json());
   const auto tool =
       std::find_if(kTools.begin(), kTools.end(), [&](const Tool& candidate) {
@@ -276,7 +294,8 @@ Json CallTool(Workspace& workspace, const Json& params) {
   }
   Json result;
   try {
-    const auto data = tool->run(workspace, arguments);
+    const auto data =
+        tool->run ? tool->run(workspace, arguments) : SyncNow(sync);
     result = {{"structuredContent", data}, {"isError", false}};
     result["content"] = {{{"type", "text"}, {"text", Dump(data)}}};
   } catch (const std::exception& error) {
@@ -298,8 +317,8 @@ Json Initialize(const Json& params) {
           {"instructions", kInstructions}};
 }
 
-Json Dispatch(Workspace& workspace, const std::string& method,
-              const Json& params, bool modern) {
+Json Dispatch(Workspace& workspace, const SyncNotes& sync,
+              const std::string& method, const Json& params, bool modern) {
   if (method == "server/discover" && modern) {
     return {{"supportedVersions", {kModern}},
             {"capabilities", {{"tools", Json::object()}}},
@@ -314,7 +333,7 @@ Json Dispatch(Workspace& workspace, const std::string& method,
     if (modern) result.update({{"ttlMs", 3600000}, {"cacheScope", "private"}});
     return result;
   }
-  if (method == "tools/call") return CallTool(workspace, params);
+  if (method == "tools/call") return CallTool(workspace, sync, params);
   if (method == "ping" && !modern) return Json::object();
   throw ProtocolError{-32601, "Method not found"};
 }
@@ -354,7 +373,7 @@ std::optional<std::string> Server::Handle(std::string_view message) {
                             "Send initialize first, or declare protocol "
                             "version 2026-07-28 in _meta"};
       }
-      result = Dispatch(workspace_, method, params, modern);
+      result = Dispatch(workspace_, sync_, method, params, modern);
       if (modern) {
         result["resultType"] = "complete";
         result["_meta"] = {{"io.modelcontextprotocol/serverInfo", Info()}};

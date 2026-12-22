@@ -14,6 +14,8 @@ sql::Database OpenPrivately(const fs::path& root) {
   const auto path = root / ".mandua" / "sync.sqlite";
   auto database = sql::Open(path);
   fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write);
+  // Another interface may be writing to it.
+  sqlite3_busy_timeout(database.get(), 5000);
   return database;
 }
 

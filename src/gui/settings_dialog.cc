@@ -97,6 +97,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
            settings.tab_width = wxAtoi(value);
          });
   number("Autosave delay (ms)", &Settings::autosave_ms, 200, 10000, 100);
+  toggle("Automatic sync", &Settings::auto_sync);
 
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(grid, 0, wxEXPAND | wxALL, Px(this, 24));

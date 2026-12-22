@@ -11,7 +11,8 @@ uses the same core as the desktop and terminal interfaces.
 - Serves revision `2026-07-28` (per-request `_meta`, `server/discover`) and the
   earlier `initialize` handshake revisions.
 - Writes only protocol messages to standard output, one per line.
-- Exits when standard input closes. Performs no network access.
+- Exits when standard input closes. Uses the network only to synchronize a
+  folder that was set up for it.
 
 ## Tools
 
@@ -26,6 +27,7 @@ uses the same core as the desktop and terminal interfaces.
 | `append_to_note` | (agents only) |
 | `rename_note` | Rename or move |
 | `trash_note` | Move to trash |
+| `sync_notes` | Sync now |
 
 New interface features must add the corresponding tool in the same change.
 

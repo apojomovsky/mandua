@@ -34,6 +34,7 @@ constexpr Flag kFlags[] = {
     {"line_numbers", &Settings::line_numbers},
     {"wrap", &Settings::word_wrap},
     {"sidebar", &Settings::sidebar_visible},
+    {"autosync", &Settings::auto_sync},
 };
 
 constexpr Number kNumbers[] = {

@@ -10,6 +10,23 @@
 
 #include "test_directory.h"
 
+TEST_CASE("every change made through the workspace is announced") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  int changes = 0;
+  workspace.OnChange([&] {
+    ++changes;
+  });
+  workspace.Create("a");
+  workspace.Save("a", "# a\n\n", "text");
+  workspace.Rename("a", "b");
+  workspace.Trash("b");
+  REQUIRE(changes == 4);
+  REQUIRE_FALSE(workspace.Read("b"));
+  REQUIRE_FALSE(workspace.Trash("b"));
+  REQUIRE(changes == 4);
+}
+
 TEST_CASE("notes are created from names and never overwritten") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

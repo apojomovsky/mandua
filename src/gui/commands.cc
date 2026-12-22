@@ -28,6 +28,7 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&File", "Rename Note", "F2", "", &MainFrame::RenameCommand},
       {"&File", "Duplicate Note", "", "", &MainFrame::DuplicateCommand},
       {"&File", "Move to Trash", "Ctrl+Shift+D", "", &MainFrame::TrashCommand},
+      {"&File", "Sync Now", "", "", &MainFrame::SyncCommand},
       {"&File", nullptr, "", "", nullptr},
       {"&File", "Close Tab", "Ctrl+W", "", &MainFrame::CloseTabCommand},
       {"&File", "Close Other Tabs", "", "", &MainFrame::CloseOthersCommand},

@@ -8,6 +8,7 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -17,6 +18,7 @@
 #include "gui/documents.h"
 #include "gui/note_list.h"
 #include "mandua/settings.h"
+#include "mandua/sync/auto_sync.h"
 #include "mandua/workspace.h"
 
 namespace mandua::gui {
@@ -79,6 +81,9 @@ class MainFrame : public wxFrame {
   void SetZoom(int zoom);
   void Find(bool forward);
   void ReloadExternalChanges();
+  void StartSync();
+  void ShowSync(const sync::AutoStatus& status);
+  void SyncCommand();
   void SaveLayout();
   void HandleShortcut(wxKeyEvent& event);
   void HandleClose(wxCloseEvent& event);
@@ -151,6 +156,11 @@ class MainFrame : public wxFrame {
   wxString notice_;
   std::set<std::string> collapsed_;
   bool chord_ = false;
+  wxString sync_state_;
+  bool sync_asked_ = false;
+  bool sync_failed_ = false;
+  // Last, so that it stops before what it reports to goes away.
+  std::unique_ptr<sync::AutoSync> sync_;
 };
 
 }  // namespace mandua::gui

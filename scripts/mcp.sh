@@ -13,5 +13,6 @@ if [ ! -x "$root/.build/mandua-mcp" ] ||
 fi
 mkdir -p "$notes"
 notes=$(cd "$notes" && pwd)
-exec docker run --rm -i --init --network none --user "$(id -u):$(id -g)" \
+network=$(sh "$root/scripts/network.sh" "$notes")
+exec docker run --rm -i --init --network "$network" --user "$(id -u):$(id -g)" \
   -v "$root/.build:/app:ro" -v "$notes:/notes" "$image" /app/mandua-mcp /notes
