@@ -8,9 +8,12 @@ DOCKER_OPTIONS = --user $(UID_VALUE):$(GID_VALUE) \
 	-v "$(CURDIR):/workspace" -w /workspace
 DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 
-.PHONY: help image bootstrap configure build run test lint tidy docs check clean
+NOTES ?= $(HOME)/mandua-notes
+
+.PHONY: help image bootstrap configure build run tui test lint tidy docs check clean
 help:
-	@printf '%s\n' 'bootstrap  Install repository hooks and set the author email' \
+	@printf '%s\n' 'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
+	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker' \
 	  'run        Run the development CLI in Docker (ARGS="...")' \
 	  'test       Build and run tests in Docker' \
@@ -36,9 +39,15 @@ configure: .build/build.ninja
 	  -DCMAKE_BUILD_TYPE=Debug \
 	  -DCMAKE_TOOLCHAIN_FILE=/opt/vcpkg/scripts/buildsystems/vcpkg.cmake \
 	  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+	@touch $@
 
 build: configure
 	$(DOCKER_RUN) cmake --build .build
+
+tui: build
+	@mkdir -p "$(NOTES)"
+	@docker run --rm -it $(DOCKER_OPTIONS) -v "$(abspath $(NOTES)):/notes" \
+	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
 
 run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)
@@ -54,7 +63,7 @@ docs: image
 	$(DOCKER_RUN) doxygen Doxyfile
 
 tidy: build
-	$(DOCKER_RUN) clang-tidy -p .build src/markdown_store.cpp src/search_index.cpp src/main.cpp tests/markdown_store_test.cpp tests/search_index_test.cpp --warnings-as-errors='*'
+	$(DOCKER_RUN) sh -c 'clang-tidy -p .build $$(find src tests -name "*.cpp") --warnings-as-errors="*"'
 
 check: lint docs test tidy
 

@@ -8,6 +8,7 @@
 
 #include "mandua/markdown_store.h"
 #include "mandua/search_index.h"
+#include "mandua/workspace.h"
 
 namespace {
 
@@ -50,7 +51,7 @@ int run(int argc, char** argv) {
                            std::istreambuf_iterator<char>());
     if (std::cin.bad()) throw std::runtime_error("Cannot read standard input");
     store.save(argv[3], text);
-  } else if (!store.remove(argv[3])) {
+  } else if (!mandua::Workspace(argv[1]).trash(argv[3])) {
     std::cerr << "Note not found: " << argv[3] << '\n';
     return 1;
   }
