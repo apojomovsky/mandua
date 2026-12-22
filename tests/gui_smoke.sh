@@ -145,4 +145,34 @@ wait "$pid" || fail "application exited with an error"
 pid=
 grep -q "chipa" "$notes/Groceries.md" || fail "quit did not save"
 
+# Vim mode: enabled from settings, applied to the real file and remembered.
+printf 'uno dos\ntres\n' >"$notes/vim.md"
+start
+key ctrl+comma
+shot 08-settings
+key Return
+key ctrl+p
+text "vim"
+key Return
+text "dw"
+text "iche "
+key Escape
+text "j"
+text "dd"
+text "u"
+shot 09-vim
+key ctrl+s
+printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "Vim editing failed"
+text "viwy"
+text "oñandutí"
+key Escape
+key ctrl+s
+grep -q "^ñandutí$" "$notes/vim.md" || fail "Vim open line failed"
+text "u"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "insert did not undo"
+grep -q "^vim=on$" "$notes/.mandua/settings" || fail "setting not saved"
+
 echo "gui smoke test passed"

@@ -3,8 +3,9 @@
 Mandu'a is an offline-first note-taking application in early development. The
 [product specification](specs/0001-product.md) records the intended design.
 What works today is a **desktop app**, a **terminal app**, an **MCP server** and
-a small CLI over plain Markdown files with full-text search. Vim mode, Markdown
-preview, attachments, sync and encryption are **not implemented yet**.
+a small CLI over plain Markdown files with full-text search. Both apps have an
+optional Vim mode. Markdown preview, attachments, sync and encryption are **not
+implemented yet**.
 
 ## Getting started
 
@@ -29,6 +30,7 @@ and needs network access. Later runs rebuild only what changed.
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+S` | Save now (edits are also saved automatically) |
 | `Ctrl+Shift+D` | Move the open note to `.trash/` (asks first) |
+| `Ctrl+,` | Settings, including Vim mode |
 | `Esc` | Leave search or dismiss a notice |
 | `Ctrl+Q` | Save and quit |
 
@@ -41,6 +43,7 @@ and needs network access. Later runs rebuild only what changed.
 | `n`, `Ctrl+N` | New note |
 | `/`, `Ctrl+F` | Search; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move to `.trash/` (asks first) |
+| `,` | Turn Vim mode on or off |
 | `Ctrl+S` | Save |
 | `Esc` | Save and return to the list |
 | `q`, `Ctrl+Q`, `Ctrl+C` | Save and quit |
@@ -48,6 +51,13 @@ and needs network access. Later runs rebuild only what changed.
 The terminal app saves when you leave a note or quit, but not if the terminal
 window is closed or the process is killed. Tabs appear as `⇥`; notes containing
 other control characters open read-only.
+
+## Vim mode
+
+Off by default; the choice is remembered and shared by both apps. It covers the
+everyday motions, operators, text objects, visual selection and undo, but not
+`.`, `:` commands, in-note search, named registers or macros. See the
+[Vim mode specification](specs/0007-vim-mode.md) for the supported keys.
 
 ## Use from agents (MCP)
 
