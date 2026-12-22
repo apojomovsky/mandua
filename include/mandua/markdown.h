@@ -22,6 +22,8 @@ struct Span {
   bool code = false;
   /** @brief Link target, when part of a link. */
   std::string link;
+  /** @brief Whether `link` is the target of a `[[wiki link]]`. */
+  bool wiki = false;
   /** @brief Image source, when an image. */
   std::string image;
   /** @brief A forced line break, without text. */

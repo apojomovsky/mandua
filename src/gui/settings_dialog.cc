@@ -92,6 +92,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   number("Column width", &Settings::line_width, 480, 1600, 20);
   toggle("Line numbers", &Settings::line_numbers);
   toggle("Word wrap", &Settings::word_wrap);
+  toggle("Backlinks panel", &Settings::backlinks);
   choice("Tab width", names({"2", "4", "8"}),
          wxString::Format("%d", settings.tab_width),
          [&settings](int, const wxString& value) {

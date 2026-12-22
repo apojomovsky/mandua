@@ -8,6 +8,7 @@
 
 #include "mandua/files.h"
 #include "mandua/search_index.h"
+#include "mandua/wiki_links.h"
 
 namespace mandua {
 namespace {
@@ -71,15 +72,7 @@ std::vector<std::string> Workspace::Notes(std::string_view query) {
     std::sort(result.begin(), result.end(), TreeOrder);
     return result;
   }
-  if (!index_) {
-    index_ = std::make_unique<SearchIndex>(root_ / ".mandua/index.sqlite");
-  }
-  // The listing is reused while the user types, as long as the index is.
-  if (index_stale_) {
-    ids_ = index_->Refresh(store_);
-    std::sort(ids_.begin(), ids_.end(), TreeOrder);
-    index_stale_ = false;
-  }
+  RefreshIndex();
   std::set<std::string> matches;
   for (auto& id : index_->Search(needle)) matches.insert(std::move(id));
   std::vector<std::string> result;
@@ -89,6 +82,67 @@ std::vector<std::string> Workspace::Notes(std::string_view query) {
                         Lowercase(id).find(needle) != std::string::npos;
                });
   return result;
+}
+
+void Workspace::RefreshIndex() {
+  if (!index_) {
+    index_ = std::make_unique<SearchIndex>(root_ / ".mandua/index.sqlite");
+  }
+  // The listing is reused while the user types, as long as the index is.
+  if (index_stale_) {
+    ids_ = index_->Refresh(store_);
+    std::sort(ids_.begin(), ids_.end(), TreeOrder);
+    index_stale_ = false;
+  }
+}
+
+std::string Workspace::OpenLink(std::string_view from,
+                                std::string_view target) {
+  if (auto found = LinkResolver(store_.List()).Resolve(from, target)) {
+    return *found;
+  }
+  return Create(NewLinkedNote(from, target));
+}
+
+std::vector<Backlink> Workspace::Backlinks(std::string_view id) {
+  RefreshIndex();
+  const LinkResolver notes(ids_);
+  std::vector<Backlink> result;
+  for (auto& link : index_->Links()) {
+    if (link.source == id || notes.Resolve(link.source, link.target) != id) {
+      continue;
+    }
+    // One entry for a line, however often it links.
+    if (!result.empty() && result.back().id == link.source &&
+        result.back().line == link.line) {
+      continue;
+    }
+    result.push_back({std::move(link.source), link.line, std::move(link.text)});
+  }
+  return result;
+}
+
+std::vector<OutgoingLink> Workspace::Links(std::string_view id) const {
+  const auto contents = store_.Read(id);
+  if (!contents) return {};
+  const LinkResolver notes(store_.List());
+  std::vector<OutgoingLink> result;
+  for (auto& link : FindWikiLinks(*contents)) {
+    auto found = notes.Resolve(id, link.target);
+    result.push_back({std::move(link.target), std::move(found)});
+  }
+  return result;
+}
+
+std::vector<std::string> Workspace::LinkNames(std::string_view from) const {
+  const auto ids = store_.List();
+  const LinkResolver notes(ids);
+  std::vector<std::string> names;
+  for (const auto& id : ids) {
+    if (id != from) names.push_back(notes.NameFor(id, from));
+  }
+  std::sort(names.begin(), names.end());
+  return names;
 }
 
 std::optional<std::string> Workspace::Read(std::string_view id) const {
@@ -138,7 +192,8 @@ void Workspace::Announce() {
   if (changed_) changed_();
 }
 
-std::string Workspace::Rename(std::string_view id, std::string_view name) {
+std::string Workspace::Rename(std::string_view id, std::string_view name,
+                              std::vector<std::string>* relinked) {
   if (!store_.Read(id)) {
     throw std::invalid_argument("Note not found: " + std::string(id));
   }
@@ -146,10 +201,21 @@ std::string Workspace::Rename(std::string_view id, std::string_view name) {
   if (renamed != id) {
     {
       const std::lock_guard lock(FilesMutex());
+      const LinkResolver before(store_.List());
       store_.Rename(id, renamed);
-      if (const auto contents = store_.Read(renamed)) {
-        const auto relinked = RelinkAttachments(*contents, id, renamed);
-        if (relinked != *contents) store_.Save(renamed, relinked);
+      const auto ids = store_.List();
+      const LinkResolver after(ids);
+      for (const auto& note : ids) {
+        const auto contents = store_.Read(note);
+        if (!contents) continue;
+        const bool moved = note == renamed;
+        auto edited =
+            moved ? RelinkAttachments(*contents, id, renamed) : *contents;
+        edited = Retarget(edited, moved ? id : std::string_view(note), note,
+                          before, after, id, renamed);
+        if (edited == *contents) continue;
+        store_.Save(note, edited);
+        if (!moved && relinked != nullptr) relinked->push_back(note);
       }
     }
     Announce();

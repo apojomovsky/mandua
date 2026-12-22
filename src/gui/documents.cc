@@ -235,6 +235,23 @@ void Documents::Watch(Document& document) {
   editor.OnModeChange([this, page] {
     if (page == Current() && handlers_.changed) handlers_.changed();
   });
+  editor.OnLinks(
+      [this, page](const std::string& target) {
+        CallAfter([this, page, target] {
+          if (GetPageIndex(page) != wxNOT_FOUND && handlers_.follow) {
+            handlers_.follow(*page, "wiki:" + target);
+          }
+        });
+      },
+      [this, page] {
+        std::vector<std::string> names;
+        // A list that cannot be read is not worth interrupting typing.
+        try {
+          names = workspace_.LinkNames(page->Id());
+        } catch (const std::exception&) {
+        }
+        return names;
+      });
   editor.OnAttach(
       [this, page] {
         return handlers_.paste && handlers_.paste(*page);

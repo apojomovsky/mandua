@@ -1,0 +1,39 @@
+# 0014: Wiki links and backlinks
+
+Status: accepted
+
+## Syntax
+
+`[[Name]]` links to a note and `[[Name|label]]` shows other text. A `#heading`
+suffix is kept but not navigated to. Links in code are not links. A target is at
+most 100 bytes.
+
+## Resolution
+
+A name finds a note in any folder, ignoring ASCII case. A complete identifier
+always wins, so every note can be linked. Otherwise the name or the end of an
+identifier (`work/Plan`) is matched, preferring the exact spelling, then the
+linking note's folder, then the least nested, then the first in order.
+
+Following a link to a note that does not exist creates it, in the linking
+note's folder unless the target names one.
+
+## Renaming
+
+Renaming or moving a note rewrites every wiki link that would otherwise stop
+pointing at the same note, keeping labels and headings. Relative Markdown links
+between notes are not rewritten.
+
+## Backlinks
+
+The index records each note's links. The backlinks of a note are the lines of
+other notes that link to it. Only wiki links count.
+
+## Interfaces
+
+- Desktop: `[[` offers note names; `Ctrl+click` or `F12` follows a link;
+  links are clickable in the formatted text; `Ctrl+Shift+B` shows backlinks.
+- Terminal: `Ctrl+]` follows the link at the cursor; `l` lists the links to and
+  from the selected note.
+- Agents: `note_links` returns both directions; `rename_note` reports the notes
+  it rewrote.

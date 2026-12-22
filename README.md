@@ -35,6 +35,8 @@ Shortcuts follow VS Code:
 | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
+| `F12`, `Ctrl+click` | Follow the wiki link |
+| `Ctrl+Shift+B` | Show or hide backlinks |
 | `Ctrl+Shift+V` | Switch between the source and the formatted note |
 | `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
@@ -56,6 +58,14 @@ and size, column width, line numbers, word wrap, tab width, autosave delay and
 automatic sync. *Sync Now* is in the File menu and the command palette.
 Not there yet: replace, custom keybindings and the same note in two panes. See
 the [workbench specification](specs/0009-desktop-workbench.md).
+
+## Links between notes
+
+Write `[[Name]]` to link to a note in any folder, or `[[Name|label]]` to show
+other text. The desktop offers names as you type `[[`, links work in the
+formatted note, and following a link to a note that does not exist creates it.
+Renaming a note updates the links to it, and backlinks show which lines point at
+the note you are reading. See the [wiki links specification](specs/0014-wiki-links.md).
 
 ## Pictures and files
 
@@ -81,6 +91,8 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `/`, `Ctrl+F` | Search; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move to `.trash/` (asks first) |
 | `p` | Show the note formatted; `PageUp`/`PageDown` scroll |
+| `l` | List the links to and from the note |
+| `Ctrl+]` | In the editor, follow the link at the cursor |
 | `,` | Turn Vim mode on or off |
 | `s` | Sync now |
 | `Ctrl+S` | Save |
@@ -106,7 +118,8 @@ make mcp-config                       # or NOTES=/path/to/notes
 
 This builds the server and prints the configuration to add to your MCP client.
 Agents can list, find, search, read, create, edit, append to, rename and trash
-notes, attach and read files, and synchronize, as described in the
+notes, follow their links and backlinks, attach and read files, and synchronize,
+as described in the
 [MCP specification](specs/0006-mcp-server.md). An edit is refused if the note
 changed since the agent read it, and trashed notes stay in `.trash/`. The server
 runs in Docker without network access unless sync is set up for the folder

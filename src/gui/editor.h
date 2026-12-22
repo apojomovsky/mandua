@@ -4,9 +4,11 @@
 #include <wx/stc/stc.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "mandua/settings.h"
 #include "mandua/vim.h"
@@ -70,6 +72,25 @@ class Editor : public wxStyledTextCtrl {
    */
   void OnModeChange(std::function<void()> callback);
 
+  /** @brief Sets what wiki links do.
+   * @param follow Receives the target of a Ctrl+clicked link.
+   * @param names Supplies the targets offered after `[[` is typed.
+   */
+  void OnLinks(std::function<void(const std::string&)> follow,
+               std::function<std::vector<std::string>()> names) {
+    follow_ = std::move(follow);
+    names_ = std::move(names);
+  }
+
+  /** @brief Gets the wiki link around a position.
+   * @param position Byte offset.
+   * @return Its target, or an empty optional.
+   */
+  [[nodiscard]] std::optional<std::string> LinkAt(int position);
+
+  /** @brief Colours the wiki links; call after the text changes. */
+  void MarkLinks();
+
   /** @brief Sets how files get into the note.
    * @param paste Tries to paste files or a picture; false pastes text instead.
    * @param drop Receives files dropped at the cursor.
@@ -85,6 +106,8 @@ class Editor : public wxStyledTextCtrl {
 
   void ApplyStyles(const Settings& settings);
   void CentreColumn();
+  void OfferNames();
+  void CloseLink();
   bool Feed(std::string_view key);
   void HandleKeyDown(wxKeyEvent& event);
   void HandleChar(wxKeyEvent& event);
@@ -99,6 +122,8 @@ class Editor : public wxStyledTextCtrl {
   bool restoring_ = false;
   int restored_at_ = -1;
   std::function<void()> mode_changed_;
+  std::function<void(const std::string&)> follow_;
+  std::function<std::vector<std::string>()> names_;
   std::function<bool()> paste_;
   std::function<void(const wxArrayString&)> drop_;
 };

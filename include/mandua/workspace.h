@@ -24,6 +24,24 @@ struct SaveResult {
   bool conflict;
 };
 
+/** @brief A line of another note linking to a note. */
+struct Backlink {
+  /** @brief Note holding the link. */
+  std::string id;
+  /** @brief Line number, from 1. */
+  std::size_t line;
+  /** @brief That line, possibly shortened. */
+  std::string text;
+};
+
+/** @brief A wiki link written in a note. */
+struct OutgoingLink {
+  /** @brief Target as written. */
+  std::string target;
+  /** @brief Note it means; empty if there is none yet. */
+  std::optional<std::string> id;
+};
+
 /** @brief Application operations on a notes directory, shared by interfaces. */
 class Workspace {
  public:
@@ -82,14 +100,48 @@ class Workspace {
   bool Trash(std::string_view id);
 
   /** @brief Gives a note a new name, possibly in another folder.
+   *
+   * Wiki links are rewritten so that they keep meaning the same notes.
    * @param id Existing note identifier.
    * @param name New name, as accepted by Create.
+   * @param relinked If not null, receives the other notes rewritten.
    * @return New identifier.
    * @throws std::invalid_argument if the note is absent, the name is unusable
    * or another note has it.
    * @throws std::runtime_error if the note cannot be moved.
    */
-  std::string Rename(std::string_view id, std::string_view name);
+  std::string Rename(std::string_view id, std::string_view name,
+                     std::vector<std::string>* relinked = nullptr);
+
+  /** @brief Follows a wiki link, creating the note if there is none.
+   * @param from Note holding the link.
+   * @param target Target as written.
+   * @return Identifier of the linked note.
+   * @throws std::invalid_argument if the target cannot name a note.
+   * @throws std::runtime_error if the note cannot be created.
+   */
+  std::string OpenLink(std::string_view from, std::string_view target);
+
+  /** @brief Finds the lines of other notes that link to a note.
+   * @param id Note identifier.
+   * @return Backlinks ordered by note, then position.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  [[nodiscard]] std::vector<Backlink> Backlinks(std::string_view id);
+
+  /** @brief Gets the wiki links written in a note.
+   * @param id Note identifier.
+   * @return Links in order of appearance; empty if the note is absent.
+   * @throws std::runtime_error if notes cannot be read.
+   */
+  [[nodiscard]] std::vector<OutgoingLink> Links(std::string_view id) const;
+
+  /** @brief Gets the targets to offer while a link is typed.
+   * @param from Note being edited.
+   * @return Shortest target for every other note, sorted.
+   * @throws std::runtime_error if notes cannot be read.
+   */
+  [[nodiscard]] std::vector<std::string> LinkNames(std::string_view from) const;
 
   /** @brief Stores a file for a note to link to; see SaveAttachment.
    * @param id Note identifier.
@@ -114,6 +166,7 @@ class Workspace {
 
  private:
   void Announce();
+  void RefreshIndex();
 
   std::function<void()> changed_;
   std::filesystem::path root_;

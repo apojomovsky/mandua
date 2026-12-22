@@ -68,6 +68,8 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
        &MainFrame::ToggleSidebarCommand},
       {"&View", "Focus Sidebar", "Ctrl+Shift+E", "",
        &MainFrame::FocusSidebarCommand},
+      {"&View", "Toggle Backlinks", "Ctrl+Shift+B", "",
+       &MainFrame::ToggleBacklinksCommand},
       {"&View", "Split Right", "Ctrl+\\", "", &MainFrame::SplitRightCommand},
       {"&View", "Split Down", "", "", &MainFrame::SplitDownCommand},
       {"&View", nullptr, "", "", nullptr},
@@ -79,6 +81,7 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&View", "Toggle Light Theme", "", "", &MainFrame::ThemeCommand},
       {"&View", "Settings", "Ctrl+,", "", &MainFrame::SettingsCommand},
       {"&Go", "Quick Open", "Ctrl+P", "", &MainFrame::QuickOpenCommand},
+      {"&Go", "Follow Link", "F12", "", &MainFrame::FollowLinkCommand},
       {"&Go", "Next Tab", "", "Ctrl+Tab", &MainFrame::NextTabCommand},
       {"&Go", "Previous Tab", "", "Ctrl+Shift+Tab",
        &MainFrame::PreviousTabCommand},
@@ -280,6 +283,22 @@ void MainFrame::SidePreviewCommand() {
     ShowAs(*document,
            document->Showing() == View::kSplit ? View::kSource : View::kSplit);
   }
+}
+
+void MainFrame::FollowLinkCommand() {
+  auto* document = Editable();
+  if (document == nullptr) return;
+  Editor& editor = document->Text();
+  if (const auto target = editor.LinkAt(editor.GetCurrentPos())) {
+    Follow(*document, "wiki:" + *target);
+  } else {
+    Report("No link at the cursor");
+  }
+}
+
+void MainFrame::ToggleBacklinksCommand() {
+  settings_.backlinks = !settings_.backlinks;
+  ChangeSettings();
 }
 
 void MainFrame::FindCommand() {

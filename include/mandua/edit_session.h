@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mandua/workspace.h"
 
@@ -32,12 +33,14 @@ class EditSession {
 
   /** @brief Renames the open note, keeping the session on it.
    * @param name New name, as accepted by Workspace::Rename.
+   * @param relinked As for Workspace::Rename.
    * @return New identifier.
    * @throws std::invalid_argument if no note is open or the name cannot be
    * used.
    * @throws std::runtime_error if the note cannot be moved.
    */
-  const std::string& Rename(std::string_view name);
+  const std::string& Rename(std::string_view name,
+                            std::vector<std::string>* relinked = nullptr);
 
   /** @brief Gets the open note's identifier.
    * @return Identifier, empty when no note is open.

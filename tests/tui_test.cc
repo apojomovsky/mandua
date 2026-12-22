@@ -230,3 +230,23 @@ TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   tui->OnEvent(Event::CtrlQ);
   REQUIRE(quits == 1);
 }
+
+TEST_CASE("wiki links are followed and listed") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  std::ofstream(temporary.Path() / "a.md") << "[[b]]\n";
+  auto tui = mandua::MakeTui(workspace, [] {});
+
+  tui->OnEvent(Event::Return);
+  tui->OnEvent(Event::Special("\x1d"));
+  REQUIRE(workspace.Read("b") == "# b\n\n");
+
+  tui->OnEvent(Event::Escape);
+  Type(tui, "l");
+  REQUIRE(Draw(tui).find("a: [[b]]") != std::string::npos);
+  tui->OnEvent(Event::Return);
+  Type(tui, "seen ");
+  tui->OnEvent(Event::CtrlS);
+  REQUIRE(workspace.Read("a") == "seen [[b]]\n");
+}

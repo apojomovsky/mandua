@@ -188,6 +188,11 @@ int EnterSpan(MD_SPANTYPE type, void* detail, void* data) {
     builder.style.link =
         Attribute(static_cast<MD_SPAN_A_DETAIL*>(detail)->href);
   }
+  if (type == MD_SPAN_WIKILINK) {
+    builder.style.link =
+        Attribute(static_cast<MD_SPAN_WIKILINK_DETAIL*>(detail)->target);
+    builder.style.wiki = true;
+  }
   if (type == MD_SPAN_IMG) {
     builder.style.image =
         Attribute(static_cast<MD_SPAN_IMG_DETAIL*>(detail)->src);
@@ -202,6 +207,10 @@ int LeaveSpan(MD_SPANTYPE type, void*, void* data) {
   if (type == MD_SPAN_DEL) --builder.strike;
   if (type == MD_SPAN_CODE) builder.style.code = false;
   if (type == MD_SPAN_A) builder.style.link.clear();
+  if (type == MD_SPAN_WIKILINK) {
+    builder.style.link.clear();
+    builder.style.wiki = false;
+  }
   if (type == MD_SPAN_IMG) builder.style.image.clear();
   return 0;
 }
@@ -435,7 +444,8 @@ class Html {
         close.insert(0, end);
       };
       if (!span.link.empty()) {
-        wrap("<a href=\"" + Escape(span.link) + "\">", "</a>");
+        const std::string scheme = span.wiki ? "wiki:" : "";
+        wrap("<a href=\"" + scheme + Escape(span.link) + "\">", "</a>");
       }
       if (span.bold) wrap("<b>", "</b>");
       if (span.italic) wrap("<i>", "</i>");
@@ -469,7 +479,8 @@ class Html {
 std::vector<Block> Parse(std::string_view source) {
   MD_PARSER parser{};
   parser.flags = MD_FLAG_TABLES | MD_FLAG_TASKLISTS | MD_FLAG_STRIKETHROUGH |
-                 MD_FLAG_PERMISSIVEAUTOLINKS | MD_FLAG_NOHTML;
+                 MD_FLAG_PERMISSIVEAUTOLINKS | MD_FLAG_NOHTML |
+                 MD_FLAG_WIKILINKS;
   parser.enter_block = EnterBlock;
   parser.leave_block = LeaveBlock;
   parser.enter_span = EnterSpan;
