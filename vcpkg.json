@@ -5,6 +5,7 @@
   "dependencies": [
     "catch2",
     "ftxui",
+    "nlohmann-json",
     {
       "name": "wxwidgets",
       "platform": "!linux"

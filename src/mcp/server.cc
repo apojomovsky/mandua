@@ -1,0 +1,367 @@
+#include "mcp/server.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "mandua/note_tree.h"
+#include "mandua/text.h"
+
+namespace mandua::mcp {
+namespace {
+
+using Json = nlohmann::json;
+
+constexpr const char* kModern = "2026-07-28";
+constexpr std::array<const char*, 4> kLegacy = {"2025-11-25", "2025-06-18",
+                                                "2025-03-26", "2024-11-05"};
+constexpr const char* kVersionKey = "io.modelcontextprotocol/protocolVersion";
+constexpr const char* kInstructions =
+    "Markdown notes of the user. Note ids are paths without `.md`, such as "
+    "`projects/Roadmap`. Read a note before updating it.";
+constexpr std::size_t kLimit = 200;
+
+/** @brief A request that cannot be answered with a result. */
+struct ProtocolError {
+  int code;
+  std::string message;
+  Json data = nullptr;
+};
+
+Json Info() {
+  return {{"name", "mandua"}, {"version", "0.1.0"}};
+}
+
+std::string Dump(const Json& value) {
+  return value.dump(-1, ' ', false, Json::error_handler_t::replace);
+}
+
+// Detects concurrent edits; not a security measure.
+std::string Revision(std::string_view contents) {
+  std::uint64_t hash = 14695981039346656037ULL;
+  for (const char c : contents) {
+    hash = (hash ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
+  }
+  std::array<char, 17> text{};
+  std::snprintf(text.data(), text.size(), "%016llx",
+                static_cast<unsigned long long>(hash));
+  return text.data();
+}
+
+std::string Argument(const Json& arguments, const char* name) {
+  const auto found = arguments.find(name);
+  if (found == arguments.end() || !found->is_string()) {
+    throw std::invalid_argument(std::string("Missing text argument: ") + name);
+  }
+  return found->get<std::string>();
+}
+
+std::string Text(const Json& arguments, const char* name) {
+  auto text = Argument(arguments, name);
+  if (!IsValidUtf8(text)) {
+    throw std::invalid_argument(std::string("Not UTF-8: ") + name);
+  }
+  return text;
+}
+
+std::string Contents(const Workspace& workspace, const std::string& id) {
+  auto contents = workspace.Read(id);
+  if (!contents) throw std::invalid_argument("Note not found: " + id);
+  if (!IsValidUtf8(*contents)) {
+    throw std::invalid_argument("Note is not UTF-8 text: " + id);
+  }
+  return std::move(*contents);
+}
+
+// The first line containing the query, ignoring ASCII case.
+std::string Excerpt(std::string_view contents, std::string_view query) {
+  const auto same = [](char left, char right) {
+    const auto lower = [](char c) {
+      return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+    };
+    return lower(left) == lower(right);
+  };
+  const auto at = std::search(contents.begin(), contents.end(), query.begin(),
+                              query.end(), same);
+  if (at == contents.end()) return {};
+  const auto position = static_cast<std::size_t>(at - contents.begin());
+  const auto newline = contents.rfind('\n', position);
+  const auto start = newline == std::string_view::npos ? 0 : newline + 1;
+  auto end = std::min(contents.find('\n', position), contents.size());
+  end = std::min(end, start + 200);
+  // Do not cut a UTF-8 sequence in half.
+  while (end < contents.size() &&
+         (static_cast<unsigned char>(contents[end]) & 0xC0) == 0x80) {
+    --end;
+  }
+  return std::string(contents.substr(start, end - start));
+}
+
+Json Listing(const std::vector<std::string>& ids) {
+  Json notes = Json::array();
+  for (std::size_t i = 0; i < std::min(ids.size(), kLimit); ++i) {
+    notes.push_back(ids[i]);
+  }
+  return {{"notes", notes}, {"total", ids.size()}};
+}
+
+Json ListNotes(Workspace& workspace, const Json& arguments) {
+  auto ids = workspace.Notes();
+  if (arguments.contains("folder")) {
+    const auto prefix = Argument(arguments, "folder") + "/";
+    ids.erase(std::remove_if(ids.begin(), ids.end(),
+                             [&](const std::string& id) {
+                               return id.rfind(prefix, 0) != 0;
+                             }),
+              ids.end());
+  }
+  return Listing(ids);
+}
+
+Json FindNotes(Workspace& workspace, const Json& arguments) {
+  return Listing(FuzzyFilter(workspace.Notes(), Argument(arguments, "query")));
+}
+
+Json SearchNotes(Workspace& workspace, const Json& arguments) {
+  const auto query = Text(arguments, "query");
+  workspace.InvalidateIndex();
+  const auto ids = workspace.Notes(query);
+  Json results = Json::array();
+  for (std::size_t i = 0; i < std::min(ids.size(), std::size_t{50}); ++i) {
+    const auto contents = workspace.Read(ids[i]).value_or("");
+    results.push_back(
+        {{"id", ids[i]},
+         {"excerpt",
+          IsValidUtf8(contents) ? Excerpt(contents, query) : std::string()}});
+  }
+  return {{"results", results}, {"total", ids.size()}};
+}
+
+Json ReadNote(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  const auto contents = Contents(workspace, id);
+  return {{"id", id}, {"content", contents}, {"revision", Revision(contents)}};
+}
+
+Json Saved(const SaveResult& result, std::string_view contents) {
+  return {{"id", result.id},
+          {"conflict", result.conflict},
+          {"revision", Revision(contents)}};
+}
+
+Json CreateNote(Workspace& workspace, const Json& arguments) {
+  const bool has_content = arguments.contains("content");
+  const auto content = has_content ? Text(arguments, "content") : "";
+  const auto id = workspace.Create(Text(arguments, "name"));
+  const auto initial = Contents(workspace, id);
+  if (!has_content) return Saved({id, false}, initial);
+  return Saved(workspace.Save(id, initial, content), content);
+}
+
+Json UpdateNote(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  const auto content = Text(arguments, "content");
+  const auto current = Contents(workspace, id);
+  if (Argument(arguments, "revision") != Revision(current)) {
+    throw std::invalid_argument(
+        "The note changed since it was read. Read it again, then retry.");
+  }
+  return Saved(workspace.Save(id, current, content), content);
+}
+
+Json AppendToNote(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  const auto text = Text(arguments, "text");
+  const auto current = Contents(workspace, id);
+  const std::string end =
+      current.find("\r\n") == std::string::npos ? "\n" : "\r\n";
+  auto edited = current;
+  if (!edited.empty() && edited.back() != '\n') edited += end;
+  edited += text;
+  if (!text.empty() && text.back() != '\n') edited += end;
+  return Saved(workspace.Save(id, current, edited), edited);
+}
+
+Json TrashNote(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  if (!workspace.Trash(id)) {
+    throw std::invalid_argument("Note not found: " + id);
+  }
+  return {{"id", id}, {"trashed", true}};
+}
+
+struct Tool {
+  const char* name;
+  const char* description;
+  /** @brief Space-separated argument names; a trailing `?` marks optional. */
+  const char* arguments;
+  bool read_only;
+  bool destructive;
+  Json (*run)(Workspace&, const Json&);
+};
+
+constexpr std::array<Tool, 8> kTools = {{
+    {"list_notes", "List note ids, optionally only those inside a folder.",
+     "folder?", true, false, ListNotes},
+    {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
+     true, false, FindNotes},
+    {"search_notes", "Full-text search of note contents and ids.", "query",
+     true, false, SearchNotes},
+    {"read_note", "Read a note and its current revision.", "id", true, false,
+     ReadNote},
+    {"create_note",
+     "Create a new note. `name` may include folders, like `projects/Roadmap`.",
+     "name content?", false, false, CreateNote},
+    {"update_note",
+     "Replace a note's Markdown. `revision` comes from read_note.",
+     "id content revision", false, true, UpdateNote},
+    {"append_to_note", "Add Markdown at the end of a note.", "id text", false,
+     false, AppendToNote},
+    {"trash_note", "Move a note to the recoverable trash.", "id", false, true,
+     TrashNote},
+}};
+
+Json Describe(const Tool& tool) {
+  Json properties = Json::object();
+  Json required = Json::array();
+  std::string_view names = tool.arguments;
+  while (!names.empty()) {
+    const auto end = std::min(names.find(' '), names.size());
+    std::string name(names.substr(0, end));
+    names.remove_prefix(std::min(end + 1, names.size()));
+    if (name.back() == '?') {
+      name.pop_back();
+    } else {
+      required.push_back(name);
+    }
+    properties[name] = {{"type", "string"}};
+  }
+  return {{"name", tool.name},
+          {"description", tool.description},
+          {"inputSchema",
+           {{"type", "object"},
+            {"properties", properties},
+            {"required", required}}},
+          {"annotations",
+           {{"readOnlyHint", tool.read_only},
+            {"destructiveHint", tool.destructive},
+            {"openWorldHint", false}}}};
+}
+
+Json CallTool(Workspace& workspace, const Json& params) {
+  const auto name = params.value("name", Json());
+  const auto tool =
+      std::find_if(kTools.begin(), kTools.end(), [&](const Tool& candidate) {
+        return name == candidate.name;
+      });
+  if (tool == kTools.end()) throw ProtocolError{-32602, "Unknown tool"};
+  const auto arguments = params.value("arguments", Json::object());
+  if (!arguments.is_object()) {
+    throw ProtocolError{-32602, "Arguments must be an object"};
+  }
+  Json result;
+  try {
+    const auto data = tool->run(workspace, arguments);
+    result = {{"structuredContent", data}, {"isError", false}};
+    result["content"] = {{{"type", "text"}, {"text", Dump(data)}}};
+  } catch (const std::exception& error) {
+    result["isError"] = true;
+    result["content"] = {{{"type", "text"}, {"text", error.what()}}};
+  }
+  return result;
+}
+
+Json Initialize(const Json& params) {
+  const auto requested = params.value("protocolVersion", Json());
+  const bool known =
+      std::any_of(kLegacy.begin(), kLegacy.end(), [&](const char* version) {
+        return requested == version;
+      });
+  return {{"protocolVersion", known ? requested : Json(kLegacy.front())},
+          {"capabilities", {{"tools", Json::object()}}},
+          {"serverInfo", Info()},
+          {"instructions", kInstructions}};
+}
+
+Json Dispatch(Workspace& workspace, const std::string& method,
+              const Json& params, bool modern) {
+  if (method == "server/discover" && modern) {
+    return {{"supportedVersions", {kModern}},
+            {"capabilities", {{"tools", Json::object()}}},
+            {"instructions", kInstructions},
+            {"ttlMs", 3600000},
+            {"cacheScope", "private"}};
+  }
+  if (method == "tools/list") {
+    Json tools = Json::array();
+    for (const auto& tool : kTools) tools.push_back(Describe(tool));
+    Json result = {{"tools", tools}};
+    if (modern) result.update({{"ttlMs", 3600000}, {"cacheScope", "private"}});
+    return result;
+  }
+  if (method == "tools/call") return CallTool(workspace, params);
+  if (method == "ping" && !modern) return Json::object();
+  throw ProtocolError{-32601, "Method not found"};
+}
+
+}  // namespace
+
+std::optional<std::string> Server::Handle(std::string_view message) {
+  Json id = nullptr;
+  try {
+    const auto request = Json::parse(message, nullptr, false);
+    if (request.is_discarded()) throw ProtocolError{-32700, "Parse error"};
+    if (!request.is_object() || !request.contains("method") ||
+        !request["method"].is_string()) {
+      throw ProtocolError{-32600, "Invalid request"};
+    }
+    if (!request.contains("id")) return std::nullopt;
+    id = request["id"];
+    const auto method = request["method"].get<std::string>();
+    const auto params = request.value("params", Json::object());
+    if (!params.is_object()) throw ProtocolError{-32602, "Invalid params"};
+
+    Json result;
+    const auto meta = params.value("_meta", Json::object());
+    const bool modern = meta.is_object() && meta.contains(kVersionKey);
+    if (method == "initialize") {
+      initialized_ = true;
+      result = Initialize(params);
+    } else {
+      if (modern && meta[kVersionKey] != kModern) {
+        throw ProtocolError{
+            -32022,
+            "Unsupported protocol version",
+            {{"supported", {kModern}}, {"requested", meta[kVersionKey]}}};
+      }
+      if (!modern && !initialized_ && method != "ping") {
+        throw ProtocolError{-32602,
+                            "Send initialize first, or declare protocol "
+                            "version 2026-07-28 in _meta"};
+      }
+      result = Dispatch(workspace_, method, params, modern);
+      if (modern) {
+        result["resultType"] = "complete";
+        result["_meta"] = {{"io.modelcontextprotocol/serverInfo", Info()}};
+      }
+    }
+    return Dump({{"jsonrpc", "2.0"}, {"id", id}, {"result", result}});
+  } catch (const ProtocolError& error) {
+    Json body = {{"code", error.code}, {"message", error.message}};
+    if (!error.data.is_null()) body["data"] = error.data;
+    return Dump({{"jsonrpc", "2.0"}, {"id", id}, {"error", body}});
+  } catch (const std::exception& error) {
+    return Dump({{"jsonrpc", "2.0"},
+                 {"id", id},
+                 {"error", {{"code", -32603}, {"message", error.what()}}}});
+  }
+}
+
+}  // namespace mandua::mcp

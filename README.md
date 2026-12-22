@@ -2,9 +2,9 @@
 
 Mandu'a is an offline-first note-taking application in early development. The
 [product specification](specs/0001-product.md) records the intended design.
-What works today is a **desktop app**, a **terminal app** and a small CLI over
-plain Markdown files with full-text search. Vim mode, Markdown preview, the MCP
-server, attachments, sync and encryption are **not implemented yet**.
+What works today is a **desktop app**, a **terminal app**, an **MCP server** and
+a small CLI over plain Markdown files with full-text search. Vim mode, Markdown
+preview, attachments, sync and encryption are **not implemented yet**.
 
 ## Getting started
 
@@ -48,6 +48,20 @@ and needs network access. Later runs rebuild only what changed.
 The terminal app saves when you leave a note or quit, but not if the terminal
 window is closed or the process is killed. Tabs appear as `⇥`; notes containing
 other control characters open read-only.
+
+## Use from agents (MCP)
+
+```sh
+make mcp-config                       # or NOTES=/path/to/notes
+```
+
+This builds the server and prints the configuration to add to your MCP client.
+Agents can list, find, search, read, create, edit, append to and trash notes, as
+described in the [MCP specification](specs/0006-mcp-server.md). An edit is
+refused if the note changed since the agent read it, and trashed notes stay in
+`.trash/`. The server runs in Docker without network access, but your client can
+send what it reads to its model provider: connect only clients you trust with
+your notes.
 
 ## Notes on disk
 

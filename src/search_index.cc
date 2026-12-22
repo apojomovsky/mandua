@@ -68,6 +68,8 @@ struct SearchIndex::Impl {
       if (opened) Fail(opened, "Cannot open search index");
       throw std::runtime_error("Cannot allocate SQLite connection");
     }
+    // The apps and the MCP server may index the same notes at once.
+    sqlite3_busy_timeout(database.get(), 5000);
     Execute(database.get(),
             "CREATE VIRTUAL TABLE IF NOT EXISTS notes USING fts5("
             "id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2')");
