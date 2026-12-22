@@ -10,12 +10,15 @@
 #include "mandua/search_index.h"
 #include "mandua/workspace.h"
 
+#include "sync_command.h"
+
 namespace {
 
 int Usage() {
   std::cerr << "Usage: mandua <notes-directory> list\n"
                "       mandua <notes-directory> show|put|delete <id>\n"
                "       mandua <notes-directory> search <phrase>\n"
+               "       mandua <notes-directory> sync [setup <url>]\n"
                "put reads Markdown from standard input.\n";
   return 2;
 }
@@ -23,6 +26,9 @@ int Usage() {
 int Run(int argc, char** argv) {
   if (argc < 3) return Usage();
   const std::string_view command(argv[2]);
+  if (command == "sync") {
+    return mandua::SyncCommand(argv[1], {argv + 3, argv + argc});
+  }
   if ((command == "list" && argc != 3) ||
       ((command == "show" || command == "put" || command == "delete" ||
         command == "search") &&

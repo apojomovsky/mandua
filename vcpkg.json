@@ -4,8 +4,13 @@
   "builtin-baseline": "74e6536215718009aae747d86d84b78376bf9e09",
   "dependencies": [
     "catch2",
+    {
+      "name": "cpp-httplib",
+      "features": ["openssl"]
+    },
     "dtl",
     "ftxui",
+    "libsodium",
     "nlohmann-json",
     {
       "name": "wxwidgets",
