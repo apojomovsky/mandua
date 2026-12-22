@@ -29,6 +29,7 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&File", "Duplicate Note", "", "", &MainFrame::DuplicateCommand},
       {"&File", "Move to Trash", "Ctrl+Shift+D", "", &MainFrame::TrashCommand},
       {"&File", "Sync Now", "", "", &MainFrame::SyncCommand},
+      {"&File", "Set Up Sync...", "", "", &MainFrame::SetUpSyncCommand},
       {"&File", nullptr, "", "", nullptr},
       {"&File", "Close Tab", "Ctrl+W", "", &MainFrame::CloseTabCommand},
       {"&File", "Close Other Tabs", "", "", &MainFrame::CloseOthersCommand},
@@ -339,11 +340,18 @@ void MainFrame::ThemeCommand() {
 }
 
 void MainFrame::SettingsCommand() {
-  SettingsDialog dialog(this, settings_, [this] {
-    Guard([this] {
-      ChangeSettings();
-    });
-  });
+  SettingsDialog dialog(
+      this, settings_,
+      [this] {
+        Guard([this] {
+          ChangeSettings();
+        });
+      },
+      [this](wxWindow* parent) {
+        Guard([this, parent] {
+          SetUpSync(parent);
+        });
+      });
   dialog.ShowModal();
   if (auto* document = Current()) document->Focus();
 }

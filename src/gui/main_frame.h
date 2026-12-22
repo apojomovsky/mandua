@@ -90,6 +90,9 @@ class MainFrame : public wxFrame {
   void StartSync();
   void ShowSync(const sync::AutoStatus& status);
   void SyncCommand();
+  void SetUpSync(wxWindow* parent);
+  void SetUpSyncCommand() { SetUpSync(this); }
+  void RequestSync();
   void SaveLayout();
   void HandleShortcut(wxKeyEvent& event);
   void HandleClose(wxCloseEvent& event);

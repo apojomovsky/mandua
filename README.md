@@ -119,6 +119,9 @@ address by editing `deploy/compose.yaml`.
 
 On each device:
 
+On each desktop, choose *Set Up Sync* in the File menu and enter the server
+address and token. From a terminal, for the TUI or MCP only:
+
 ```sh
 make sync-setup URL=https://notes.example.org   # Once
 make sync                                       # Without opening an app
@@ -129,11 +132,11 @@ after a change, every minute, and before closing. Turn *Automatic sync* off in
 the settings to synchronize only on request. See the
 [automatic sync specification](specs/0010-automatic-sync.md).
 
-Add `NOTES=/path/to/notes` if needed, and `ALLOW_HTTP=1` to accept plain HTTP
-inside a VPN. The first setup asks you to choose a passphrase and prints a
-recovery key **once**: losing both means the server copy cannot be read. Later
-devices ask for either one. `MANDUA_TOKEN` and `MANDUA_PASSPHRASE` are used
-instead of prompts when set.
+In a terminal, add `NOTES=/path/to/notes` if needed, and `ALLOW_HTTP=1` to accept
+plain HTTP inside a VPN. The first setup asks you to choose a passphrase and
+shows a recovery key **once**: losing both means the server copy cannot be read.
+Later devices ask for either one. The CLI uses `MANDUA_TOKEN` and
+`MANDUA_PASSPHRASE` instead of prompts when set.
 
 All files are synchronized, attachments included, except hidden ones, symbolic
 links and files over 32 MiB. Separate edits to a Markdown note are merged;

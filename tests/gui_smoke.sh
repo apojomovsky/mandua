@@ -13,7 +13,9 @@ work=$(mktemp -d)
 pid=
 wm=
 served=
+fresh=
 cleanup() {
+  [ -z "$fresh" ] || kill "$fresh" 2>/dev/null || true
   [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
   [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
   [ -z "$served" ] || kill "$served" 2>/dev/null || true
@@ -404,5 +406,65 @@ pid=
 received "and back"
 received "from elsewhere"
 [ ! -e "$notes/shared-conflict.md" ] || fail "reload caused a conflict"
+
+# Setup in the app: join the vault above, after a wrong passphrase.
+connect() {
+  text "$1"
+  key Tab
+  text "$MANDUA_TOKEN"
+  key Return
+  sleep 1
+}
+notes=$work/c
+mkdir "$notes"
+start
+key ctrl+shift+p
+text "sync now"
+key Return
+shot 23-sync-setup
+connect http://127.0.0.1:18788
+text "not the passphrase"
+key Return
+sleep 3
+shot 24-sync-refused
+[ ! -e "$notes/.mandua/sync.sqlite" ] || fail "wrong passphrase was accepted"
+key ctrl+a
+text "$MANDUA_PASSPHRASE"
+key Return
+eventually grep -q "from elsewhere" "$notes/shared.md"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
+# Setup in the app: create the vault of a new server.
+"$server" "$work/fresh" --port 18789 >"$work/fresh.log" &
+fresh=$!
+eventually curl -s -o /dev/null http://127.0.0.1:18789
+notes=$work/d
+mkdir "$notes"
+printf '# First\n' >"$notes/first.md"
+start
+key ctrl+shift+p
+text "set up sync"
+key Return
+connect http://127.0.0.1:18789
+text "$MANDUA_PASSPHRASE"
+key Tab
+text "$MANDUA_PASSPHRASE"
+key Return
+sleep 3
+shot 25-recovery-key
+key Escape
+key space
+key Return
+sleep 1
+shot 26-after-setup
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+mkdir "$work/e"
+"$cli" "$work/e" sync setup http://127.0.0.1:18789 >/dev/null
+"$cli" "$work/e" show first | grep -q "^# First$" ||
+  fail "created vault did not receive the notes"
 
 echo "gui smoke test passed"

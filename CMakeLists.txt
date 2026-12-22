@@ -65,7 +65,8 @@ if(MANDUA_GUI)
   find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
   add_executable(mandua-gui src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
-                 src/gui/settings_dialog.cc src/gui/strike.cc src/gui/tab_art.cc src/gui/theme.cc)
+                 src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
+                 src/gui/tab_art.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src)
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
