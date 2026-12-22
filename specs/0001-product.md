@@ -27,6 +27,18 @@ consistent spacing, keyboard shortcuts, accessible focus and contrast, and
 clear, non-disruptive feedback. Actions must be discoverable, deletion
 recoverable, and synchronization and conflicts understandable.
 
+The desktop and terminal editors offer an optional Vim mode (modal editing),
+off by default and turned on or off in settings. Settings persist across
+restarts and are shared by both interfaces. Not implemented yet.
+
+## Performance
+
+Speed is a requirement, not an optimisation pass. Typing must feel immediate:
+a keystroke reaches the screen within 16 ms in notes of up to 10,000 lines.
+Opening a note and searching 10,000 notes each take under 100 ms, and startup
+under 500 ms. Applications ship optimised builds. These budgets are targets
+until a repeatable benchmark verifies each one.
+
 ## Sync and privacy
 
 Synchronization must work after independent offline edits. Conflicting
