@@ -42,22 +42,22 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
     ++quits;
   });
 
-  Type(tui, "nIdeas");
+  Type(tui, "nwork/Ideas");
   tui->OnEvent(Event::Return);
   Type(tui, "hello");
   tui->OnEvent(Event::CtrlS);
-  REQUIRE(workspace.Read("ideas") == "# Ideas\n\nhello");
+  REQUIRE(workspace.Read("work/Ideas") == "# Ideas\n\nhello");
   tui->OnEvent(Event::Escape);
-  REQUIRE(Draw(tui).find("Ideas") != std::string::npos);
+  REQUIRE(Draw(tui).find("▾ work") != std::string::npos);
 
   Type(tui, "/zzz");
   REQUIRE(Draw(tui).find("No matching notes") != std::string::npos);
   tui->OnEvent(Event::Escape);
 
   Type(tui, "dx");
-  REQUIRE(workspace.Read("ideas").has_value());
+  REQUIRE(workspace.Read("work/Ideas").has_value());
   Type(tui, "dy");
-  REQUIRE_FALSE(workspace.Read("ideas").has_value());
+  REQUIRE_FALSE(workspace.Read("work/Ideas").has_value());
   Type(tui, "q");
   REQUIRE(quits == 1);
 }

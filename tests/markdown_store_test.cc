@@ -30,7 +30,9 @@ TEST_CASE("invalid identifiers are rejected by every operation") {
   TemporaryDirectory temporary;
   MarkdownStore store(temporary.Path());
   for (const std::string id :
-       {"", ".", "..", "../escape", "a/b", "a\\b", "some note", "note.md"}) {
+       {"", ".", "..", "../escape", "a/../b", "/abs", "a/", "a//b", ".hidden",
+        "a/.hidden", "a\\b", "a\nb", "a\x7f", "c1\xc2\x9b", "bad\xff",
+        "overlong\xc0\xaf", "surrogate\xed\xa0\x80"}) {
     CAPTURE(id);
     REQUIRE_THROWS_AS(store.Read(id), std::invalid_argument);
     REQUIRE_THROWS_AS(store.Save(id, "x"), std::invalid_argument);
@@ -44,13 +46,46 @@ TEST_CASE("external edits and deletions are visible") {
   store.Save("z", "z");
   std::ofstream(temporary.Path() / "a.md") << "external";
   std::ofstream(temporary.Path() / "ignored.txt") << "ignore";
-  std::ofstream(temporary.Path() / "invalid name.md") << "ignore";
+  std::ofstream(temporary.Path() / ".hidden.md") << "ignore";
+  fs::create_directory(temporary.Path() / ".trash");
+  std::ofstream(temporary.Path() / ".trash" / "old.md") << "ignore";
   fs::create_directory(temporary.Path() / "directory.md");
   REQUIRE(store.List() == std::vector<std::string>{"a", "z"});
   REQUIRE(store.Read("a") == "external");
   REQUIRE(store.Remove("a"));
   REQUIRE_FALSE(store.Remove("a"));
   REQUIRE_FALSE(store.Read("a").has_value());
+}
+
+TEST_CASE("folders and ordinary filenames are notes") {
+  TemporaryDirectory temporary;
+  MarkdownStore store(temporary.Path());
+  store.Save("projects/Road map", "plan");
+  store.Save("Café ñandutí (v2.1)", "tea");
+  REQUIRE(fs::is_regular_file(temporary.Path() / "projects" / "Road map.md"));
+  REQUIRE(store.List() ==
+          std::vector<std::string>{"Café ñandutí (v2.1)", "projects/Road map"});
+  REQUIRE(store.Read("projects/Road map") == "plan");
+  REQUIRE_FALSE(store.Read("missing/note").has_value());
+  REQUIRE(store.Remove("projects/Road map"));
+}
+
+TEST_CASE("symbolic links never lead reads or writes outside the store") {
+  TemporaryDirectory temporary;
+  const auto outside = temporary.Path() / "outside";
+  fs::create_directory(outside);
+  std::ofstream(outside / "secret.md") << "secret";
+  MarkdownStore store(temporary.Path() / "notes");
+  fs::create_directory_symlink(outside, temporary.Path() / "notes" / "link");
+  fs::create_symlink(outside / "secret.md",
+                     temporary.Path() / "notes" / "alias.md");
+  REQUIRE(store.List().empty());
+  REQUIRE_THROWS(store.Read("alias"));
+  REQUIRE_THROWS(store.Read("link/secret"));
+  REQUIRE_THROWS(store.Save("link/new", "x"));
+  REQUIRE_THROWS(store.Remove("link/secret"));
+  REQUIRE_FALSE(fs::exists(outside / "new.md"));
+  REQUIRE(fs::exists(outside / "secret.md"));
 }
 
 TEST_CASE("filesystem errors are surfaced") {

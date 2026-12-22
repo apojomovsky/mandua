@@ -26,33 +26,33 @@ std::string_view Trim(std::string_view text) {
   return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
 }
 
-std::string Title(std::string_view contents, const std::string& fallback) {
-  while (!contents.empty()) {
-    const auto end = contents.find('\n');
-    auto line = Trim(contents.substr(0, end));
-    line.remove_prefix(std::min(line.find_first_not_of('#'), line.size()));
-    line = Trim(line);
-    if (!line.empty()) return std::string(line);
-    if (end == std::string_view::npos) break;
-    contents.remove_prefix(end + 1);
+// Orders identifiers as a file tree: at each level folders precede notes.
+bool TreeOrder(std::string_view left, std::string_view right) {
+  while (true) {
+    const auto left_end = left.find('/');
+    const auto right_end = right.find('/');
+    const bool left_folder = left_end != std::string_view::npos;
+    const bool right_folder = right_end != std::string_view::npos;
+    if (left_folder != right_folder) return left_folder;
+    const auto left_part = left.substr(0, left_end);
+    const auto right_part = right.substr(0, right_end);
+    if (left_part != right_part || !left_folder) return left_part < right_part;
+    left.remove_prefix(left_end + 1);
+    right.remove_prefix(right_end + 1);
   }
-  return fallback;
 }
 
-std::string Slug(std::string_view name) {
+std::string TrimParts(std::string_view name) {
   std::string id;
-  for (const char c : Trim(name)) {
-    const char lower = Lower(c);
-    if ((lower >= 'a' && lower <= 'z') || (c >= '0' && c <= '9') || c == '_') {
-      id += lower;
-    } else if (static_cast<unsigned char>(c) >= 0x80) {
-      throw std::invalid_argument("Use ASCII letters and digits in names");
-    } else if (!id.empty() && id.back() != '-') {
-      id += '-';
-    }
+  while (true) {
+    const auto end = name.find('/');
+    const auto part = Trim(name.substr(0, end));
+    if (part.empty()) throw std::invalid_argument("The name is incomplete");
+    id += part;
+    if (end == std::string_view::npos) return id;
+    id += '/';
+    name.remove_prefix(end + 1);
   }
-  while (!id.empty() && id.back() == '-') id.pop_back();
-  return id;
 }
 
 }  // namespace
@@ -62,7 +62,7 @@ Workspace::Workspace(const std::filesystem::path& root)
 
 Workspace::~Workspace() = default;
 
-std::vector<NoteSummary> Workspace::Notes(std::string_view query) {
+std::vector<std::string> Workspace::Notes(std::string_view query) {
   std::set<std::string> matches;
   const auto needle = Lowercase(Trim(query));
   if (!needle.empty()) {
@@ -75,14 +75,17 @@ std::vector<NoteSummary> Workspace::Notes(std::string_view query) {
     }
     for (auto& id : index_->Search(needle)) matches.insert(std::move(id));
   }
-  std::vector<NoteSummary> result;
-  for (const auto& id : store_.List()) {
-    if (!needle.empty() && !matches.count(id) &&
-        Lowercase(id).find(needle) == std::string::npos) {
-      continue;
-    }
-    result.push_back({id, Title(store_.Read(id).value_or(""), id)});
+  auto result = store_.List();
+  if (!needle.empty()) {
+    result.erase(std::remove_if(result.begin(), result.end(),
+                                [&](const std::string& id) {
+                                  return !matches.count(id) &&
+                                         Lowercase(id).find(needle) ==
+                                             std::string::npos;
+                                }),
+                 result.end());
   }
+  std::sort(result.begin(), result.end(), TreeOrder);
   return result;
 }
 
@@ -91,12 +94,11 @@ std::optional<std::string> Workspace::Read(std::string_view id) const {
 }
 
 std::string Workspace::Create(std::string_view name) {
-  const auto id = Slug(name);
-  if (id.empty()) throw std::invalid_argument("The name needs letters");
+  const auto id = TrimParts(name);
   if (store_.Read(id)) {
     throw std::invalid_argument("A note named " + id + " already exists");
   }
-  store_.Save(id, "# " + std::string(Trim(name)) + "\n\n");
+  store_.Save(id, "# " + id.substr(id.find_last_of('/') + 1) + "\n\n");
   InvalidateIndex();
   return id;
 }
@@ -118,14 +120,17 @@ SaveResult Workspace::Save(std::string_view id, std::string_view original,
 
 bool Workspace::Trash(std::string_view id) {
   if (!store_.Read(id)) return false;
-  const auto directory = root_ / ".trash";
-  std::filesystem::create_directory(directory);
+  const auto relative = [](const std::string& name) {
+    return std::filesystem::path(std::u8string(name.begin(), name.end()));
+  };
   const std::string name(id);
-  auto destination = directory / (name + ".md");
+  const auto directory = root_ / ".trash";
+  auto destination = directory / relative(name + ".md");
   for (int n = 2; std::filesystem::exists(destination); ++n) {
-    destination = directory / (name + "-" + std::to_string(n) + ".md");
+    destination = directory / relative(name + "-" + std::to_string(n) + ".md");
   }
-  std::filesystem::rename(root_ / (name + ".md"), destination);
+  std::filesystem::create_directories(destination.parent_path());
+  std::filesystem::rename(root_ / relative(name + ".md"), destination);
   InvalidateIndex();
   return true;
 }
