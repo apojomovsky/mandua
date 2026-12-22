@@ -45,6 +45,24 @@ json Data(const json& result) {
 
 }  // namespace
 
+TEST_CASE("agents can synchronize and learn what changed") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server alone(workspace);
+  REQUIRE(Failed(Call(alone, "sync_notes")));
+
+  mandua::sync::Report report;
+  report.downloaded = {"a.md"};
+  report.uploaded = {"b.md", "c.md"};
+  mandua::mcp::Server server(workspace, [&] {
+    return std::optional<mandua::sync::Report>(report);
+  });
+  const auto data = Data(Call(server, "sync_notes"));
+  REQUIRE(data.at("received") == json{"a.md"});
+  REQUIRE(data.at("sent").size() == 2);
+  REQUIRE(data.at("conflicts").empty());
+}
+
 TEST_CASE("both protocol eras are served") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());
@@ -66,7 +84,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 9);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 10);
 }
 
 TEST_CASE("malformed messages get protocol errors") {

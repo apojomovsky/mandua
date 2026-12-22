@@ -1,10 +1,12 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "mandua/markdown_store.h"
@@ -91,7 +93,17 @@ class Workspace {
   /** @brief Makes the next search observe external changes. */
   void InvalidateIndex() { index_stale_ = true; }
 
+  /** @brief Reports every change made through this object.
+   * @param listener Called after notes are written, moved or trashed.
+   */
+  void OnChange(std::function<void()> listener) {
+    changed_ = std::move(listener);
+  }
+
  private:
+  void Announce();
+
+  std::function<void()> changed_;
   std::filesystem::path root_;
   MarkdownStore store_;
   std::unique_ptr<SearchIndex> index_;

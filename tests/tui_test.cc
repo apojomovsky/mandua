@@ -62,6 +62,42 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
   REQUIRE(quits == 1);
 }
 
+TEST_CASE("changes arriving from elsewhere are shown without losing edits") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  int requested = 0;
+  auto tui = mandua::MakeTui(workspace, [] {},
+                             {[] {
+                                return std::string("Synced");
+                              },
+                              [&] {
+                                ++requested;
+                              }});
+  REQUIRE(Draw(tui).find("Synced") != std::string::npos);
+  Type(tui, "s");
+  REQUIRE(requested == 1);
+
+  std::ofstream(temporary.Path() / "a.md") << "from elsewhere";
+  std::ofstream(temporary.Path() / "new.md") << "another";
+  tui->OnEvent(mandua::NotesChangedEvent());
+  REQUIRE(Draw(tui).find("from elsewhere") != std::string::npos);
+  REQUIRE(Draw(tui).find("new") != std::string::npos);
+
+  tui->OnEvent(Event::Return);
+  std::ofstream(temporary.Path() / "a.md") << "changed again";
+  tui->OnEvent(mandua::NotesChangedEvent());
+  REQUIRE(Draw(tui).find("changed again") != std::string::npos);
+
+  Type(tui, "mine ");
+  std::ofstream(temporary.Path() / "a.md") << "theirs";
+  tui->OnEvent(mandua::NotesChangedEvent());
+  REQUIRE(Draw(tui).find("mine ") != std::string::npos);
+  tui->OnEvent(Event::CtrlS);
+  REQUIRE(workspace.Read("a") == "theirs");
+  REQUIRE(workspace.Read("a-conflict") == "mine changed again");
+}
+
 TEST_CASE("quitting saves, and unmodified notes are left untouched") {
   TemporaryDirectory temporary;
   const std::string original = "# T\r\n\r\n\tindented\r\n";

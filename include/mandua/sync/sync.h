@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,12 @@ struct Report {
   std::vector<std::string> conflicts;
   /** @brief Explanations of files left for the next run. */
   std::vector<std::string> pending;
+};
+
+/** @brief Another process or interface is synchronizing the same folder. */
+class Busy : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
 };
 
 /** @brief Brings a notes directory and a server to the same state.

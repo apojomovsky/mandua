@@ -3,12 +3,45 @@
 
 #include <exception>
 #include <iostream>
+#include <mutex>
+#include <string>
 
 #include <ftxui/component/screen_interactive.hpp>
 
+#include "mandua/settings.h"
+#include "mandua/sync/auto_sync.h"
 #include "tui/tui.h"
 
 namespace {
+
+// Written by the synchronization thread and read while drawing.
+class SyncLabel {
+ public:
+  void Set(const mandua::sync::AutoStatus& status) {
+    using mandua::sync::AutoState;
+    std::string text;
+    if (status.state == AutoState::kSyncing) {
+      text = "Syncing…";
+    } else if (status.state == AutoState::kFailed) {
+      text = "Sync failed: " + status.error;
+    } else if (status.state == AutoState::kIdle) {
+      const auto pending = status.report.pending.size();
+      text = pending ? "Synced, " + std::to_string(pending) + " pending"
+                     : "Synced";
+    }
+    const std::lock_guard lock(mutex_);
+    text_ = std::move(text);
+  }
+
+  std::string Get() {
+    const std::lock_guard lock(mutex_);
+    return text_;
+  }
+
+ private:
+  std::mutex mutex_;
+  std::string text_;
+};
 
 // Lets Ctrl+S and Ctrl+Q reach the application instead of pausing output.
 class NoFlowControl {
@@ -48,7 +81,30 @@ int main(int argc, char** argv) {
     screen.TrackMouse(false);
     screen.ForceHandleCtrlC(false);
     screen.ForceHandleCtrlZ(false);
-    screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure()));
+    SyncLabel label;
+    // Destroyed before the screen it posts to.
+    mandua::sync::AutoSync sync(
+        mandua::sync::DeviceJob(argv[1]),
+        [&](const mandua::sync::AutoStatus& status) {
+          label.Set(status);
+          if (mandua::sync::ChangedLocalFiles(status.report)) {
+            screen.PostEvent(mandua::NotesChangedEvent());
+          } else {
+            screen.PostEvent(ftxui::Event::Custom);
+          }
+        },
+        mandua::LoadSettings(argv[1]).auto_sync);
+    workspace.OnChange([&sync] {
+      sync.Changed();
+    });
+    screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(),
+                                {[&label] {
+                                   return label.Get();
+                                 },
+                                 [&sync] {
+                                   sync.Request();
+                                 }}));
+    workspace.OnChange({});
   } catch (const std::exception& error) {
     std::cerr << "mandua-tui: " << error.what() << '\n';
     return 1;

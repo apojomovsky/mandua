@@ -112,7 +112,7 @@ sql::Database Lock(const fs::path& root) {
   auto database = sql::Open(root / ".mandua" / "sync.lock");
   if (sqlite3_exec(database.get(), "BEGIN EXCLUSIVE", nullptr, nullptr,
                    nullptr) != SQLITE_OK) {
-    throw std::runtime_error("Another synchronization is running");
+    throw Busy("Another synchronization is running");
   }
   return database;
 }
@@ -277,6 +277,7 @@ class Run {
   bool Replace(const std::string& path, const Content& expected,
                const Content& content) {
     try {
+      const std::lock_guard lock(FilesMutex());
       if (ReadFile(root_, path) != expected) {
         report_.pending.push_back(path + ": changed while synchronizing");
         return false;

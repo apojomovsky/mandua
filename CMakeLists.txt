@@ -25,10 +25,11 @@ else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_library(mandua_sync src/sync/http.cc src/sync/server_store.cc src/sync/state.cc
-            src/sync/sync.cc src/sync/vault.cc)
+add_library(mandua_sync src/sync/auto_sync.cc src/sync/http.cc src/sync/server_store.cc
+            src/sync/state.cc src/sync/sync.cc src/sync/vault.cc)
 target_include_directories(mandua_sync PRIVATE src)
-target_link_libraries(mandua_sync PUBLIC mandua_core
+find_package(Threads REQUIRED)
+target_link_libraries(mandua_sync PUBLIC mandua_core Threads::Threads
                       PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3
                               httplib::httplib nlohmann_json::nlohmann_json)
 if(NOT MSVC)
@@ -44,7 +45,7 @@ target_link_libraries(mandua PRIVATE mandua_sync)
 
 add_library(mandua_mcp_lib src/mcp/server.cc)
 target_include_directories(mandua_mcp_lib PUBLIC src)
-target_link_libraries(mandua_mcp_lib PUBLIC mandua_core PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync PRIVATE nlohmann_json::nlohmann_json)
 add_executable(mandua-mcp src/mcp/main.cc)
 target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
@@ -52,7 +53,7 @@ add_library(mandua_tui_lib src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
 target_link_libraries(mandua_tui_lib PUBLIC mandua_core ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui src/tui/main.cc)
-target_link_libraries(mandua-tui PRIVATE mandua_tui_lib)
+target_link_libraries(mandua-tui PRIVATE mandua_tui_lib mandua_sync)
 
 option(MANDUA_GUI "Build the desktop application" ON)
 if(MANDUA_GUI)
@@ -68,7 +69,7 @@ if(MANDUA_GUI)
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
   target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
-  target_link_libraries(mandua-gui PRIVATE mandua_core ${wxWidgets_LIBRARIES})
+  target_link_libraries(mandua-gui PRIVATE mandua_sync ${wxWidgets_LIBRARIES})
   if(UNIX AND NOT APPLE)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
@@ -81,7 +82,8 @@ if(BUILD_TESTING)
   add_executable(mandua_core_tests tests/markdown_store_test.cc tests/search_index_test.cc
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
-                 tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc)
+                 tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
+                 tests/auto_sync_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

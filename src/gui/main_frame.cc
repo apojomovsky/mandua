@@ -154,6 +154,78 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   });
   ShowCurrent();
   Centre();
+  StartSync();
+}
+
+void MainFrame::StartSync() {
+  sync_ = std::make_unique<sync::AutoSync>(
+      sync::DeviceJob(root_),
+      [this](const sync::AutoStatus& status) {
+        // Called on the background thread.
+        CallAfter([this, status] {
+          ShowSync(status);
+        });
+      },
+      settings_.auto_sync);
+  workspace_.OnChange([this] {
+    sync_->Changed();
+  });
+}
+
+void MainFrame::ShowSync(const sync::AutoStatus& status) {
+  // The window is closing.
+  if (!sync_) return;
+  switch (status.state) {
+    case sync::AutoState::kOff:
+      sync_state_.clear();
+      break;
+    case sync::AutoState::kSyncing:
+      sync_state_ = wxString::FromUTF8("Syncing\xe2\x80\xa6");
+      break;
+    case sync::AutoState::kIdle:
+      sync_state_ = "Synced";
+      break;
+    case sync::AutoState::kFailed:
+      sync_state_ = "Sync failed";
+      break;
+  }
+  const sync::Report& report = status.report;
+  if (sync::ChangedLocalFiles(report)) ReloadExternalChanges();
+  if (!report.conflicts.empty()) {
+    notice_ = wxString::Format(
+        "Sync kept both versions of %zu notes, see the conflict copies "
+        "(Esc to dismiss)",
+        report.conflicts.size());
+  }
+  if (status.state == sync::AutoState::kFailed) {
+    // Retries stay quiet unless somebody is waiting for the answer.
+    if (!sync_failed_ || sync_asked_) {
+      Report("Sync failed: " + Utf(status.error), /*warning=*/true);
+    }
+    sync_failed_ = true;
+    sync_asked_ = false;
+  } else if (status.state == sync::AutoState::kIdle) {
+    sync_failed_ = false;
+    if (sync_asked_) {
+      Report(wxString::Format("Synced: %zu received, %zu sent",
+                              report.downloaded.size(),
+                              report.uploaded.size()));
+    }
+    sync_asked_ = false;
+  }
+  UpdateState();
+}
+
+void MainFrame::SyncCommand() {
+  documents_->SaveAll();
+  if (!sync::DeviceJob(root_).ready()) {
+    Report("Sync is not set up: run make sync-setup URL=... in a terminal",
+           /*warning=*/true);
+    return;
+  }
+  sync_asked_ = true;
+  Report(wxString::FromUTF8("Syncing\xe2\x80\xa6"));
+  sync_->Request();
 }
 
 wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
@@ -300,6 +372,7 @@ void MainFrame::ChangeSettings() {
   ApplyAppearance();
   UpdateState();
   SaveSettings(root_, settings_);
+  sync_->SetEnabled(settings_.auto_sync);
 }
 
 void MainFrame::SetZoom(int zoom) {
@@ -355,8 +428,10 @@ void MainFrame::Recount() {
 void MainFrame::UpdateState() {
   auto* document = Current();
   Report(message_, warning_);
+  const wxString synced =
+      sync_state_.empty() ? wxString() : sync_state_ + "    ";
   if (document == nullptr) {
-    status_->SetRight("", Colours().muted);
+    status_->SetRight(sync_state_, Colours().muted);
     SetTitle("Mandu'a");
     return;
   }
@@ -370,12 +445,12 @@ void MainFrame::UpdateState() {
   const int position = editor.GetCurrentPos();
   wxString mode = editor.ModeName();
   if (!mode.empty()) mode += "    ";
-  status_->SetRight(
-      mode + wxString::Format("%s    %zu %s    Ln %d, Col %d", state, words_,
-                              words_ == 1 ? "word" : "words",
-                              editor.LineFromPosition(position) + 1,
-                              editor.GetColumn(position) + 1),
-      Colours().muted);
+  status_->SetRight(mode + synced +
+                        wxString::Format("%s    %zu %s    Ln %d, Col %d", state,
+                                         words_, words_ == 1 ? "word" : "words",
+                                         editor.LineFromPosition(position) + 1,
+                                         editor.GetColumn(position) + 1),
+                    Colours().muted);
   SetTitle(Utf(document->Id()) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
 
@@ -769,6 +844,10 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   SaveLayout();
   autosave_.Stop();
   recount_.Stop();
+  // Sending the last edits may take a few seconds.
+  Hide();
+  workspace_.OnChange({});
+  sync_.reset();
   // Tearing down the tabs must not call back into a half-destroyed window.
   documents_->SetHandlers({});
   Destroy();

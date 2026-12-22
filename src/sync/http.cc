@@ -8,6 +8,7 @@
 #include <httplib.h>
 #include <sodium.h>
 
+#include <atomic>
 #include <charconv>
 #include <filesystem>
 #include <stdexcept>
@@ -87,20 +88,25 @@ class HttpRemote : public Remote {
     }
   }
 
+  void Cancel() override {
+    cancelled_ = true;
+    client_.stop();
+  }
+
   std::optional<VaultRecord> Vault() override {
-    const auto response = Check(client_.Get(prefix_ + "/v1/vault"), {200, 404});
+    const auto response = Check(Ready().Get(prefix_ + "/v1/vault"), {200, 404});
     if (response.status == 404) return std::nullopt;
     return Decode(response.body);
   }
 
   bool CreateVault(const VaultRecord& vault) override {
-    return Check(client_.Put(prefix_ + "/v1/vault", Encode(vault), kJson),
+    return Check(Ready().Put(prefix_ + "/v1/vault", Encode(vault), kJson),
                  {201, 409})
                .status == 201;
   }
 
   std::vector<RemoteObject> List() override {
-    const auto response = Check(client_.Get(prefix_ + "/v1/objects"), {200});
+    const auto response = Check(Ready().Get(prefix_ + "/v1/objects"), {200});
     std::vector<RemoteObject> objects;
     for (const auto& entry : Json::parse(response.body)) {
       objects.push_back(
@@ -110,7 +116,7 @@ class HttpRemote : public Remote {
   }
 
   std::optional<Blob> Get(std::string_view id) override {
-    const auto response = Check(client_.Get(Object(id)), {200, 404});
+    const auto response = Check(Ready().Get(Object(id)), {200, 404});
     if (response.status == 404) return std::nullopt;
     return Blob{Number(response.get_header_value(kRevisionHeader)),
                 response.body};
@@ -119,7 +125,7 @@ class HttpRemote : public Remote {
   std::optional<std::int64_t> Put(std::string_view id, std::int64_t base,
                                   std::string_view data) override {
     const auto response =
-        Check(client_.Put(Object(id) + "?base=" + std::to_string(base),
+        Check(Ready().Put(Object(id) + "?base=" + std::to_string(base),
                           data.data(), data.size(), kBinary),
               {200, 409});
     if (response.status == 409) return std::nullopt;
@@ -127,6 +133,11 @@ class HttpRemote : public Remote {
   }
 
  private:
+  httplib::Client& Ready() {
+    if (cancelled_) throw std::runtime_error("Synchronization was cancelled");
+    return client_;
+  }
+
   std::string Object(std::string_view id) const {
     return prefix_ + "/v1/objects/" + std::string(id);
   }
@@ -149,6 +160,7 @@ class HttpRemote : public Remote {
 
   httplib::Client client_;
   std::string prefix_;
+  std::atomic<bool> cancelled_{false};
 };
 
 bool IsLoopback(std::string_view host) {

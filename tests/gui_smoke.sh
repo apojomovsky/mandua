@@ -1,17 +1,23 @@
 #!/bin/sh
 # Drives the real application under a virtual X server and checks the files.
-# Usage: xvfb-run gui_smoke.sh <mandua-gui> <screenshot-directory>
+# Usage: xvfb-run gui_smoke.sh <mandua-gui> <screenshot-directory> <mandua>
+#        <mandua-server>
 set -eu
 
 app=$1
 shots=$2
+cli=$3
+server=$4
 notes=$(mktemp -d)
+work=$(mktemp -d)
 pid=
 wm=
+served=
 cleanup() {
   [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
   [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
-  rm -rf -- "$notes"
+  [ -z "$served" ] || kill "$served" 2>/dev/null || true
+  rm -rf -- "$notes" "$work"
 }
 trap cleanup EXIT
 
@@ -271,5 +277,52 @@ wait "$pid" || fail "application exited with an error"
 pid=
 [ "$(sort -u "$notes/.mandua/session" | wc -l)" -eq 2 ] ||
   fail "open tabs were not remembered"
+
+# Automatic sync: edits reach another device, and theirs appear here.
+export MANDUA_TOKEN=smoke-test-token-0123456789
+export MANDUA_PASSPHRASE="correct horse battery"
+"$server" "$work/server" --port 18788 >"$work/server.log" &
+served=$!
+eventually curl -s -o /dev/null http://127.0.0.1:18788
+notes=$work/a
+other=$work/b
+mkdir "$notes" "$other"
+printf '# Shared\n' >"$notes/shared.md"
+"$cli" "$notes" sync setup http://127.0.0.1:18788 >/dev/null
+"$cli" "$other" sync setup http://127.0.0.1:18788 >/dev/null
+
+# Waits until the other device receives a line containing the given text.
+received() {
+  tries=30
+  until "$cli" "$other" sync >/dev/null &&
+    "$cli" "$other" show shared | grep -q "$1"; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "not synchronized: $1"
+    sleep 0.5
+  done
+}
+
+start
+key ctrl+End
+text "from the desktop"
+received "from the desktop"
+
+printf '# Shared\nfrom elsewhere\n' | "$cli" "$other" put shared
+"$cli" "$other" sync >/dev/null
+key ctrl+shift+p
+text "sync now"
+key Return
+eventually grep -q "from elsewhere" "$notes/shared.md"
+sleep 1
+shot 18-synced
+# Typing into the reloaded tab must build on what arrived.
+key ctrl+End
+text "and back"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+received "and back"
+received "from elsewhere"
+[ ! -e "$notes/shared-conflict.md" ] || fail "reload caused a conflict"
 
 echo "gui smoke test passed"

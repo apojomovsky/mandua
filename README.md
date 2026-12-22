@@ -5,8 +5,8 @@ Mandu'a is an offline-first note-taking application in early development. The
 What works today is a **desktop app**, a **terminal app**, an **MCP server** and
 a small CLI over plain Markdown files with full-text search, plus
 **end-to-end encrypted sync** with a server you host. Both apps have an optional
-Vim mode. Markdown preview, attaching files from the apps and automatic sync are
-**not implemented yet**.
+Vim mode. Markdown preview and attaching files from the apps are **not
+implemented yet**.
 
 ## Getting started
 
@@ -50,7 +50,8 @@ Shortcuts follow VS Code:
 | `Ctrl+Q` | Save and quit |
 
 Settings cover Vim mode, dark or light theme, accent colour, zoom, editor font
-and size, column width, line numbers, word wrap, tab width and autosave delay.
+and size, column width, line numbers, word wrap, tab width, autosave delay and
+automatic sync. *Sync Now* is in the File menu and the command palette.
 Not there yet: replace, custom keybindings and the same note in two panes. See
 the [workbench specification](specs/0009-desktop-workbench.md).
 
@@ -64,6 +65,7 @@ the [workbench specification](specs/0009-desktop-workbench.md).
 | `/`, `Ctrl+F` | Search; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move to `.trash/` (asks first) |
 | `,` | Turn Vim mode on or off |
+| `s` | Sync now |
 | `Ctrl+S` | Save |
 | `Esc` | Save and return to the list |
 | `q`, `Ctrl+Q`, `Ctrl+C` | Save and quit |
@@ -87,16 +89,17 @@ make mcp-config                       # or NOTES=/path/to/notes
 
 This builds the server and prints the configuration to add to your MCP client.
 Agents can list, find, search, read, create, edit, append to, rename and trash
-notes, as described in the [MCP specification](specs/0006-mcp-server.md). An
-edit is refused if the note changed since the agent read it, and trashed notes
-stay in `.trash/`. The server runs in Docker without network access, but your
-client can send what it reads to its model provider: connect only clients you
-trust with your notes.
+notes, and synchronize, as described in the
+[MCP specification](specs/0006-mcp-server.md). An edit is refused if the note
+changed since the agent read it, and trashed notes stay in `.trash/`. The server
+runs in Docker without network access unless sync is set up for the folder
+(restart your client after setting it up). Your client can send what it reads to
+its model provider: connect only clients you trust with your notes.
 
 ## Sync
 
-A server keeps the reference copy; devices work offline and synchronize when you
-ask. Everything is encrypted before it leaves the device.
+A server keeps the reference copy; devices work offline and synchronize when they
+can reach it. Everything is encrypted before it leaves the device.
 
 On the server, from a clone of this repository:
 
@@ -115,8 +118,13 @@ On each device:
 
 ```sh
 make sync-setup URL=https://notes.example.org   # Once
-make sync                                       # Whenever you like
+make sync                                       # Without opening an app
 ```
+
+After setup, the apps and the MCP server synchronize on start, a few seconds
+after a change, every minute, and before closing. Turn *Automatic sync* off in
+the settings to synchronize only on request. See the
+[automatic sync specification](specs/0010-automatic-sync.md).
 
 Add `NOTES=/path/to/notes` if needed, and `ALLOW_HTTP=1` to accept plain HTTP
 inside a VPN. The first setup asks you to choose a passphrase and prints a

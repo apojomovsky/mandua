@@ -3,6 +3,9 @@
 #include <iostream>
 #include <string>
 
+#include "mandua/settings.h"
+#include "mandua/sync/auto_sync.h"
+
 #include "mcp/server.h"
 
 int main(int argc, char** argv) {
@@ -11,8 +14,16 @@ int main(int argc, char** argv) {
     return 2;
   }
   try {
-    mandua::Workspace workspace{std::filesystem::path(argv[1])};
-    mandua::mcp::Server server(workspace);
+    const std::filesystem::path root(argv[1]);
+    mandua::Workspace workspace{root};
+    mandua::sync::AutoSync sync(mandua::sync::DeviceJob(root), {},
+                                mandua::LoadSettings(root).auto_sync);
+    workspace.OnChange([&sync] {
+      sync.Changed();
+    });
+    mandua::mcp::Server server(workspace, [&sync] {
+      return sync.Run();
+    });
     for (std::string line; std::getline(std::cin, line);) {
       if (line.empty()) continue;
       if (const auto response = server.Handle(line)) {

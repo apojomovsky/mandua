@@ -52,6 +52,9 @@ class Remote {
   /** @brief Destroys the remote. */
   virtual ~Remote() = default;
 
+  /** @brief Makes current and later requests fail; callable from any thread. */
+  virtual void Cancel() {}
+
   /** @brief Gets the vault.
    * @return The vault, or an empty optional if none was created.
    * @throws std::runtime_error if the server cannot be used.
