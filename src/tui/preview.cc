@@ -1,0 +1,195 @@
+#include "tui/preview.h"
+
+#include <string>
+#include <utility>
+
+#include <ftxui/screen/color.hpp>
+
+namespace mandua {
+namespace {
+
+using ftxui::Element;
+using ftxui::Elements;
+using markdown::Block;
+using markdown::Kind;
+using markdown::Span;
+
+const auto kAccent = ftxui::Color::RGB(167, 139, 250);
+const auto kMuted = ftxui::Color::RGB(130, 130, 145);
+const auto kCode = ftxui::Color::RGB(152, 195, 121);
+// Longer words are cut, since only whole pieces wrap.
+constexpr std::size_t kLongestPiece = 40;
+
+// The terminal interprets control bytes, so they never reach the screen.
+std::string Clean(const std::string& text) {
+  std::string out;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    const auto c = static_cast<unsigned char>(text[i]);
+    if (c == '\t') {
+      out += "    ";
+    } else if (c < 0x20 || c == 0x7f) {
+      out += ' ';
+    } else if (c == 0xC2 && i + 1 < text.size() &&
+               static_cast<unsigned char>(text[i + 1]) < 0xA0) {
+      // C1 controls, encoded as UTF-8.
+      out += ' ';
+      ++i;
+    } else {
+      out += text[i];
+    }
+  }
+  return out;
+}
+
+Element Styled(const std::string& text, const Span& span) {
+  auto element = ftxui::text(text);
+  if (span.bold) element = element | ftxui::bold;
+  if (span.italic) element = element | ftxui::italic;
+  if (span.strike) element = element | ftxui::strikethrough;
+  if (span.code) element = element | ftxui::color(kCode);
+  if (!span.link.empty()) {
+    element = element | ftxui::underlined | ftxui::color(kAccent);
+    if (span.link.starts_with("https://") || span.link.starts_with("http://")) {
+      element = ftxui::hyperlink(Clean(span.link), element);
+    }
+  }
+  return element;
+}
+
+// Spans joined into words, which wrap without splitting across styles.
+Element Flow(const std::vector<Span>& spans) {
+  Elements lines;
+  Elements words;
+  Elements word;
+  const auto end_word = [&] {
+    if (!word.empty()) words.push_back(ftxui::hbox(std::move(word)));
+    word.clear();
+  };
+  const auto end_line = [&] {
+    end_word();
+    lines.push_back(ftxui::hflow(std::move(words)));
+    words.clear();
+  };
+  for (const Span& span : spans) {
+    if (span.line_break) {
+      end_line();
+      continue;
+    }
+    const std::string text =
+        Clean(span.image.empty() ? span.text : "[image: " + span.text + "]");
+    std::size_t start = 0;
+    std::size_t length = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+      ++length;
+      const bool space = text[i] == ' ';
+      // Never cut inside a UTF-8 sequence.
+      const bool boundary =
+          i + 1 == text.size() ||
+          (static_cast<unsigned char>(text[i + 1]) & 0xC0) != 0x80;
+      if (!space && !(length >= kLongestPiece && boundary) &&
+          i + 1 != text.size()) {
+        continue;
+      }
+      word.push_back(Styled(text.substr(start, i + 1 - start), span));
+      if (space || length >= kLongestPiece) end_word();
+      start = i + 1;
+      length = 0;
+    }
+  }
+  end_line();
+  return ftxui::vbox(std::move(lines));
+}
+
+Elements Lay(const std::vector<Block>& blocks, bool spaced);
+
+Element Body(const Block& block) {
+  Elements parts;
+  if (!block.spans.empty()) parts.push_back(Flow(block.spans));
+  for (auto& child : Lay(block.children, /*spaced=*/false)) {
+    parts.push_back(std::move(child));
+  }
+  return ftxui::vbox(std::move(parts));
+}
+
+Element List(const Block& list) {
+  Elements rows;
+  int number = list.level;
+  for (const Block& item : list.children) {
+    std::string marker = list.ordered ? std::to_string(number++) + "." : "•";
+    if (item.task) marker = *item.task ? "☑" : "☐";
+    rows.push_back(
+        ftxui::hbox({ftxui::text(" " + marker + " ") | ftxui::color(kAccent),
+                     Body(item) | ftxui::flex}));
+  }
+  return ftxui::vbox(std::move(rows));
+}
+
+Element Code(const Block& block) {
+  std::string source;
+  for (const Span& span : block.spans) source += span.text;
+  Elements lines;
+  for (std::size_t start = 0; start <= source.size();) {
+    const auto end = std::min(source.find('\n', start), source.size());
+    lines.push_back(
+        ftxui::text("  " + Clean(source.substr(start, end - start))) |
+        ftxui::color(kCode));
+    start = end + 1;
+  }
+  return ftxui::vbox(std::move(lines));
+}
+
+Element Table(const Block& table) {
+  std::vector<Elements> grid;
+  for (const Block& row : table.children) {
+    Elements cells;
+    for (const Block& cell : row.children) {
+      std::string content;
+      for (const Span& span : cell.spans) content += span.text;
+      auto element = ftxui::text(" " + Clean(content) + "  ");
+      if (row.header) element = element | ftxui::bold | ftxui::underlined;
+      cells.push_back(std::move(element));
+    }
+    grid.push_back(std::move(cells));
+  }
+  return ftxui::hbox({ftxui::gridbox(std::move(grid)), ftxui::filler()});
+}
+
+Element One(const Block& block) {
+  switch (block.kind) {
+    case Kind::kHeading: {
+      auto heading = Flow(block.spans) | ftxui::bold;
+      return block.level <= 2 ? heading | ftxui::color(kAccent) : heading;
+    }
+    case Kind::kCode:
+      return Code(block);
+    case Kind::kQuote:
+      return ftxui::hbox({ftxui::separatorHeavy() | ftxui::color(kAccent),
+                          ftxui::text(" "),
+                          Body(block) | ftxui::color(kMuted) | ftxui::flex});
+    case Kind::kList:
+      return List(block);
+    case Kind::kRule:
+      return ftxui::separator() | ftxui::color(kMuted);
+    case Kind::kTable:
+      return Table(block);
+    default:
+      return Body(block);
+  }
+}
+
+Elements Lay(const std::vector<Block>& blocks, bool spaced) {
+  Elements out;
+  for (const Block& block : blocks) {
+    if (spaced && !out.empty()) out.push_back(ftxui::text(""));
+    out.push_back(One(block));
+  }
+  return out;
+}
+
+}  // namespace
+
+ftxui::Element RenderMarkdown(const std::vector<Block>& blocks) {
+  return ftxui::vbox(Lay(blocks, /*spaced=*/true));
+}
+
+}  // namespace mandua

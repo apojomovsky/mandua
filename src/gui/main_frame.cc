@@ -12,6 +12,7 @@
 
 #include "gui/palette.h"
 #include "gui/theme.h"
+#include "mandua/markdown.h"
 #include "mandua/note_tree.h"
 
 namespace mandua::gui {
@@ -139,6 +140,14 @@ MainFrame::MainFrame(const std::filesystem::path& root)
        },
        [this](Document& document) {
          EditorMenu(document);
+       },
+       [this](Document& document, const std::string& target) {
+         Guard([&] {
+           Follow(document, target);
+         });
+       },
+       [this](Document& document) {
+         ReaderMenu(document);
        }});
 
   ApplyAppearance();
@@ -422,6 +431,7 @@ void MainFrame::ShowCurrent() {
 void MainFrame::Recount() {
   recount_.Stop();
   words_ = Current() ? CountWords(Current()->Text().Bytes()) : 0;
+  if (auto* document = Current()) document->Render();
   UpdateState();
 }
 
@@ -445,11 +455,17 @@ void MainFrame::UpdateState() {
   const int position = editor.GetCurrentPos();
   wxString mode = editor.ModeName();
   if (!mode.empty()) mode += "    ";
+  wxString place =
+      wxString::Format("Ln %d, Col %d", editor.LineFromPosition(position) + 1,
+                       editor.GetColumn(position) + 1);
+  if (document->Showing() == View::kReading) {
+    mode.clear();
+    place = "Reading";
+  }
   status_->SetRight(mode + synced +
-                        wxString::Format("%s    %zu %s    Ln %d, Col %d", state,
-                                         words_, words_ == 1 ? "word" : "words",
-                                         editor.LineFromPosition(position) + 1,
-                                         editor.GetColumn(position) + 1),
+                        wxString::Format("%s    %zu %s    ", state, words_,
+                                         words_ == 1 ? "word" : "words") +
+                        place,
                     Colours().muted);
   SetTitle(Utf(document->Id()) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
@@ -722,6 +738,44 @@ void MainFrame::EditorMenu(Document& document) {
           }}});
 }
 
+void MainFrame::ReaderMenu(Document& document) {
+  documents_->ShowTab(document);
+  // Choosing an item must not depend on where the focus went meanwhile.
+  document.Reader()->SetFocus();
+  Popup({{"Copy",
+          [this] {
+            CopyCommand();
+          }},
+         {"Select All",
+          [this] {
+            SelectAllCommand();
+          }},
+         {"", nullptr},
+         {"Edit Source",
+          [this] {
+            if (auto* current = Current()) ShowAs(*current, View::kSource);
+          }},
+         {"Copy Note Path", [this] {
+            CopyPathCommand();
+          }}});
+}
+
+void MainFrame::Follow(Document& from, const std::string& target) {
+  auto path = markdown::LinkedPath(from.Id(), target);
+  if (!path) {
+    return CopyText(wxString::FromUTF8(target.data(), target.size()),
+                    "Link copied");
+  }
+  if (path->ends_with(".md")) path->resize(path->size() - 3);
+  if (!workspace_.Read(*path)) {
+    return Report(
+        "No such note: " + wxString::FromUTF8(path->data(), path->size()),
+        /*warning=*/true);
+  }
+  const View view = from.Showing();
+  if (Document* opened = OpenNote(*path)) ShowAs(*opened, view);
+}
+
 void MainFrame::Find(bool forward) {
   auto* document = Current();
   if (document == nullptr) return;
@@ -771,10 +825,10 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
     if (find_->HasFocus()) {
       find_bar_->Hide();
       content_->Layout();
-      if (document) document->Text().SetFocus();
+      if (document) document->Focus();
     } else if (search_->HasFocus()) {
       search_->Clear();
-      if (document) document->Text().SetFocus();
+      if (document) document->Focus();
     } else if (!notice_.empty()) {
       notice_.clear();
       Report("");
@@ -802,6 +856,14 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
     const auto pane = documents_->Pane(*document);
     const auto index = static_cast<std::size_t>(key - '1');
     if (index < pane.size()) documents_->ShowTab(*pane[index]);
+    return;
+  }
+  // As in VS Code, the second key of this chord does not need Ctrl.
+  if (chord_ && key == 'V' && !event.AltDown()) {
+    chord_ = false;
+    Guard([this] {
+      SidePreviewCommand();
+    });
     return;
   }
   if (!event.ControlDown() || event.AltDown()) {

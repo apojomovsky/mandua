@@ -78,6 +78,12 @@ class MainFrame : public wxFrame {
   void SidebarMenu(const ListItem* item);
   void TabMenu(Document& document);
   void EditorMenu(Document& document);
+  void ReaderMenu(Document& document);
+  void Follow(Document& from, const std::string& target);
+  void ShowAs(Document& document, View view);
+  Document* Editable();
+  MarkdownView* ActiveReader();
+  void CopyText(const wxString& text, const wxString& message);
   void SetZoom(int zoom);
   void Find(bool forward);
   void ReloadExternalChanges();
@@ -123,6 +129,8 @@ class MainFrame : public wxFrame {
   void NextTabCommand();
   void PreviousTabCommand();
   void RevealCommand();
+  void PreviewCommand();
+  void SidePreviewCommand();
 
   /** @brief Runs an action, reporting what it throws. */
   template <typename Action>

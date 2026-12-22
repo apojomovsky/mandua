@@ -1,4 +1,5 @@
 #include <wx/app.h>
+#include <wx/image.h>
 #include <wx/msgdlg.h>
 
 #include <csignal>
@@ -16,6 +17,7 @@ class Application : public wxApp {
       wxMessageOutput::Get()->Printf("Usage: mandua-gui <notes-directory>\n");
       return false;
     }
+    wxInitAllImageHandlers();
     try {
       frame_ = new mandua::gui::MainFrame(
           std::filesystem::path(argv[1].fn_str().data()));

@@ -180,6 +180,38 @@ TEST_CASE("Vim mode is toggled from the list, kept, and edits the file") {
   REQUIRE(Draw(reopened).find("NORMAL") != std::string::npos);
 }
 
+TEST_CASE("a note can be read formatted and scrolled") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  std::string body = "## Plan\n\nsome **bold** words\n\n- [x] done\n\n";
+  for (int i = 0; i < 30; ++i) body += "paragraph\n\n";
+  body += "the \x1b]0;evil\x07 end\n";
+  std::ofstream(temporary.Path() / "a.md", std::ios::binary) << body;
+  auto tui = mandua::MakeTui(workspace, [] {});
+
+  Type(tui, "p");
+  auto screen = Draw(tui);
+  REQUIRE(screen.find("Plan") != std::string::npos);
+  REQUIRE(screen.find("## Plan") == std::string::npos);
+  REQUIRE(screen.find("**") == std::string::npos);
+  REQUIRE(screen.find("☑") != std::string::npos);
+  REQUIRE(screen.find("end") == std::string::npos);
+
+  for (int i = 0; i < 20; ++i) {
+    tui->OnEvent(Event::PageDown);
+    screen = Draw(tui);
+  }
+  REQUIRE(screen.find("end") != std::string::npos);
+  REQUIRE(screen.find("\x1b]0;") == std::string::npos);
+  // Scrolling stops at the end, so one step back moves at once.
+  tui->OnEvent(Event::PageUp);
+  REQUIRE(Draw(tui).find("end") == std::string::npos);
+
+  Type(tui, "p");
+  REQUIRE(Draw(tui).find("## Plan") != std::string::npos);
+  REQUIRE(Bytes(temporary.Path() / "a.md") == body);
+}
+
 TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

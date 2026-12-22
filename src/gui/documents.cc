@@ -18,20 +18,24 @@ wxString Utf(const std::string& text) {
 }  // namespace
 
 Document::Document(wxWindow* parent, EditSession session,
-                   const Settings& settings)
+                   const Settings& settings, std::filesystem::path root)
     : wxPanel(parent),
       session_(std::move(session)),
+      settings_(settings),
+      root_(std::move(root)),
       editor_(new Editor(this, settings)) {
-  auto* sizer = new wxBoxSizer(wxVERTICAL);
+  auto* sizer = new wxBoxSizer(wxHORIZONTAL);
   sizer->Add(editor_, 1, wxEXPAND | wxTOP, Px(this, 18));
   SetSizer(sizer);
-  Restyle(settings);
+  Restyle();
 }
 
-void Document::Restyle(const Settings& settings) {
+void Document::Restyle() {
   SetBackgroundColour(Colours().surface);
-  editor_->ApplyAppearance(settings);
-  editor_->SetVim(settings.vim_mode);
+  editor_->ApplyAppearance(settings_);
+  editor_->SetVim(settings_.vim_mode);
+  if (divider_ != nullptr) divider_->SetBackgroundColour(Colours().border);
+  Render();
   Refresh();
 }
 
@@ -39,6 +43,49 @@ void Document::Load() {
   loading_ = true;
   editor_->Load(session_.Contents(), session_.ReadOnly());
   loading_ = false;
+  Render();
+}
+
+void Document::SetView(View view) {
+  view_ = view;
+  if (view != View::kSource && reader_ == nullptr) {
+    divider_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(1, -1),
+                            wxBORDER_NONE);
+    divider_->SetBackgroundColour(Colours().border);
+    reader_ = new MarkdownView(this, root_, settings_);
+    reader_->OnFollow(follow_);
+    reader_->Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent&) {
+      if (menu_) menu_();
+    });
+    GetSizer()->Add(divider_, 0, wxEXPAND);
+    GetSizer()->Add(reader_, 1, wxEXPAND);
+  }
+  GetSizer()->Show(editor_, view != View::kReading);
+  if (reader_ != nullptr) {
+    GetSizer()->Show(divider_, view == View::kSplit);
+    GetSizer()->Show(reader_, view != View::kSource);
+  }
+  Layout();
+  Render();
+}
+
+void Document::Render() {
+  if (view_ == View::kSource) return;
+  // Only files that are not UTF-8 are opened read-only.
+  reader_->Render(Id(), session_.ReadOnly() ? "*This file is not UTF-8 text.*"
+                                            : editor_->Bytes());
+}
+
+void Document::Focus() {
+  if (view_ == View::kReading) {
+    reader_->SetFocus();
+  } else {
+    editor_->SetFocus();
+  }
+}
+
+bool Document::Focused() const {
+  return editor_->HasFocus() || (reader_ != nullptr && reader_->HasFocus());
 }
 
 Documents::Documents(wxWindow* parent, Workspace& workspace,
@@ -141,7 +188,8 @@ Document* Documents::Open(const std::string& id, bool preview) {
   }
   EditSession session(workspace_);
   if (!session.Open(id)) return nullptr;
-  auto* document = new Document(this, std::move(session), settings_);
+  auto* document =
+      new Document(this, std::move(session), settings_, workspace_.Root());
   document->SetPreview(preview);
   document->Load();
   Watch(*document);
@@ -154,6 +202,18 @@ Document* Documents::Open(const std::string& id, bool preview) {
 void Documents::Watch(Document& document) {
   Document* page = &document;
   Editor& editor = document.Text();
+  document.SetReaderHandlers(
+      [this, page](const std::string& target) {
+        // Following may replace the page that is still handling the click.
+        CallAfter([this, page, target] {
+          if (GetPageIndex(page) != wxNOT_FOUND && handlers_.follow) {
+            handlers_.follow(*page, target);
+          }
+        });
+      },
+      [this, page] {
+        if (handlers_.reader_menu) handlers_.reader_menu(*page);
+      });
   editor.Bind(wxEVT_STC_CHANGE, [this, page](wxStyledTextEvent&) {
     if (page->Loading()) return;
     if (page->Preview()) Pin(*page);
@@ -181,7 +241,7 @@ void Documents::ShowTab(Document& document) {
   const int page = GetPageIndex(&document);
   if (page == wxNOT_FOUND) return;
   SetSelection(static_cast<std::size_t>(page));
-  document.Text().SetFocus();
+  document.Focus();
 }
 
 bool Documents::Save(Document& document) {
@@ -218,11 +278,11 @@ bool Documents::Close(Document& document) {
 void Documents::Discard(Document& document) {
   const int page = GetPageIndex(&document);
   if (page == wxNOT_FOUND) return;
-  const bool focused = document.Text().HasFocus();
+  const bool focused = document.Focused();
   last_ = nullptr;
   DeletePage(static_cast<std::size_t>(page));
   last_ = Current();
-  if (focused && last_ != nullptr) last_->Text().SetFocus();
+  if (focused && last_ != nullptr) last_->Focus();
   if (handlers_.switched) handlers_.switched();
 }
 
@@ -241,7 +301,7 @@ void Documents::SplitCurrent(int direction) {
   if (document == nullptr || Pane(*document).size() < 2) return;
   Pin(*document);
   Split(static_cast<std::size_t>(GetSelection()), direction);
-  document->Text().SetFocus();
+  document->Focus();
 }
 
 void Documents::Step(int delta) {
@@ -296,7 +356,7 @@ void Documents::Restyle() {
   art->SetColour(wxAUI_DOCKART_SASH_COLOUR, colours.border);
   art->SetMetric(wxAUI_DOCKART_SASH_SIZE, Px(this, 4));
   SetBackgroundColour(colours.surface);
-  for (auto* document : All()) document->Restyle(settings_);
+  for (auto* document : All()) document->Restyle();
   m_mgr.Update();
   RepaintTabs();
 }

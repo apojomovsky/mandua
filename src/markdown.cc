@@ -1,0 +1,534 @@
+#include "mandua/markdown.h"
+
+#include <md4c.h>
+
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <stdexcept>
+#include <utility>
+
+namespace mandua::markdown {
+namespace {
+
+void AppendUtf8(std::string& out, std::uint32_t code) {
+  if (code == 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {
+    code = 0xFFFD;
+  }
+  if (code < 0x80) {
+    out += static_cast<char>(code);
+    return;
+  }
+  const int extra = code < 0x800 ? 1 : code < 0x10000 ? 2 : 3;
+  out +=
+      static_cast<char>(((0xFF << (7 - extra)) & 0xFF) | (code >> (6 * extra)));
+  for (int shift = 6 * (extra - 1); shift >= 0; shift -= 6) {
+    out += static_cast<char>(0x80 | ((code >> shift) & 0x3F));
+  }
+}
+
+// The references people type; others are left as written.
+std::string Decode(std::string_view entity) {
+  constexpr std::pair<std::string_view, std::uint32_t> named[] = {
+      {"amp", '&'},      {"lt", '<'},       {"gt", '>'},       {"quot", '"'},
+      {"apos", '\''},    {"nbsp", 0xA0},    {"copy", 0xA9},    {"reg", 0xAE},
+      {"ndash", 0x2013}, {"mdash", 0x2014}, {"hellip", 0x2026}};
+  const auto name = entity.substr(1, entity.size() - 2);
+  std::string out;
+  if (name.starts_with('#')) {
+    const bool hex = name.size() > 1 && (name[1] == 'x' || name[1] == 'X');
+    std::uint32_t code = 0;
+    std::from_chars(name.data() + (hex ? 2 : 1), name.data() + name.size(),
+                    code, hex ? 16 : 10);
+    AppendUtf8(out, code);
+    return out;
+  }
+  for (const auto& [known, code] : named) {
+    if (name == known) {
+      AppendUtf8(out, code);
+      return out;
+    }
+  }
+  return std::string(entity);
+}
+
+std::string Attribute(const MD_ATTRIBUTE& attribute) {
+  std::string out;
+  for (int i = 0;
+       attribute.size > 0 && attribute.substr_offsets[i] < attribute.size;
+       ++i) {
+    const std::string_view part(
+        attribute.text + attribute.substr_offsets[i],
+        attribute.substr_offsets[i + 1] - attribute.substr_offsets[i]);
+    out += attribute.substr_types[i] == MD_TEXT_ENTITY ? Decode(part)
+                                                       : std::string(part);
+  }
+  return out;
+}
+
+struct Builder {
+  Block root;
+  // Open blocks, outermost first. Only the last one grows, so the others
+  // stay where they are.
+  std::vector<Block*> open{&root};
+  int flattened = 0;
+  Span style;
+  int bold = 0;
+  int italic = 0;
+  int strike = 0;
+
+  // Where inline content goes without moving above earlier nested blocks.
+  std::vector<Span>& Spans() {
+    Block& block = *open.back();
+    if (block.children.empty()) return block.spans;
+    if (flattened == 0 && block.children.back().kind != Kind::kParagraph) {
+      block.children.emplace_back();
+    }
+    return block.children.back().spans;
+  }
+
+  void Add(std::string text) {
+    Span span = style;
+    span.text = std::move(text);
+    span.bold = bold > 0;
+    span.italic = italic > 0;
+    span.strike = strike > 0;
+    auto& spans = Spans();
+    // Pieces of one image description or code block belong together.
+    if (!spans.empty() && !spans.back().line_break &&
+        (open.back()->kind == Kind::kCode ||
+         (!span.image.empty() && spans.back().image == span.image))) {
+      spans.back().text += span.text;
+    } else {
+      spans.push_back(std::move(span));
+    }
+  }
+};
+
+std::optional<Kind> KindOf(MD_BLOCKTYPE type) {
+  switch (type) {
+    case MD_BLOCK_P:
+      return Kind::kParagraph;
+    case MD_BLOCK_H:
+      return Kind::kHeading;
+    case MD_BLOCK_CODE:
+      return Kind::kCode;
+    case MD_BLOCK_QUOTE:
+      return Kind::kQuote;
+    case MD_BLOCK_UL:
+    case MD_BLOCK_OL:
+      return Kind::kList;
+    case MD_BLOCK_LI:
+      return Kind::kItem;
+    case MD_BLOCK_HR:
+      return Kind::kRule;
+    case MD_BLOCK_TABLE:
+      return Kind::kTable;
+    case MD_BLOCK_TR:
+      return Kind::kRow;
+    case MD_BLOCK_TH:
+    case MD_BLOCK_TD:
+      return Kind::kCell;
+    default:
+      return std::nullopt;
+  }
+}
+
+int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
+  auto& builder = *static_cast<Builder*>(data);
+  if (type == MD_BLOCK_TH) builder.open.back()->header = true;
+  const auto kind = KindOf(type);
+  if (!kind) return 0;
+  if (builder.open.size() > static_cast<std::size_t>(kMaxDepth)) {
+    ++builder.flattened;
+    return 0;
+  }
+  Block block;
+  block.kind = *kind;
+  if (type == MD_BLOCK_H) {
+    block.level =
+        static_cast<int>(static_cast<MD_BLOCK_H_DETAIL*>(detail)->level);
+  } else if (type == MD_BLOCK_OL) {
+    block.ordered = true;
+    block.level =
+        static_cast<int>(static_cast<MD_BLOCK_OL_DETAIL*>(detail)->start);
+  } else if (type == MD_BLOCK_LI) {
+    const auto& item = *static_cast<MD_BLOCK_LI_DETAIL*>(detail);
+    if (item.is_task) block.task = item.task_mark != ' ';
+  }
+  auto& children = builder.open.back()->children;
+  children.push_back(std::move(block));
+  builder.open.push_back(&children.back());
+  return 0;
+}
+
+int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
+  auto& builder = *static_cast<Builder*>(data);
+  if (!KindOf(type)) return 0;
+  if (builder.flattened > 0) {
+    --builder.flattened;
+    return 0;
+  }
+  Block& block = *builder.open.back();
+  if (block.kind == Kind::kCode && !block.spans.empty() &&
+      block.spans.back().text.ends_with('\n')) {
+    block.spans.back().text.pop_back();
+  }
+  builder.open.pop_back();
+  return 0;
+}
+
+int EnterSpan(MD_SPANTYPE type, void* detail, void* data) {
+  auto& builder = *static_cast<Builder*>(data);
+  if (type == MD_SPAN_STRONG) ++builder.bold;
+  if (type == MD_SPAN_EM) ++builder.italic;
+  if (type == MD_SPAN_DEL) ++builder.strike;
+  if (type == MD_SPAN_CODE) builder.style.code = true;
+  if (type == MD_SPAN_A) {
+    builder.style.link =
+        Attribute(static_cast<MD_SPAN_A_DETAIL*>(detail)->href);
+  }
+  if (type == MD_SPAN_IMG) {
+    builder.style.image =
+        Attribute(static_cast<MD_SPAN_IMG_DETAIL*>(detail)->src);
+  }
+  return 0;
+}
+
+int LeaveSpan(MD_SPANTYPE type, void*, void* data) {
+  auto& builder = *static_cast<Builder*>(data);
+  if (type == MD_SPAN_STRONG) --builder.bold;
+  if (type == MD_SPAN_EM) --builder.italic;
+  if (type == MD_SPAN_DEL) --builder.strike;
+  if (type == MD_SPAN_CODE) builder.style.code = false;
+  if (type == MD_SPAN_A) builder.style.link.clear();
+  if (type == MD_SPAN_IMG) builder.style.image.clear();
+  return 0;
+}
+
+int Text(MD_TEXTTYPE type, const MD_CHAR* text, MD_SIZE size, void* data) {
+  auto& builder = *static_cast<Builder*>(data);
+  const std::string_view piece(text, size);
+  if (type == MD_TEXT_BR) {
+    Span span;
+    span.line_break = true;
+    builder.Spans().push_back(std::move(span));
+  } else if (type == MD_TEXT_SOFTBR) {
+    builder.Add(" ");
+  } else if (type == MD_TEXT_ENTITY) {
+    builder.Add(Decode(piece));
+  } else if (type == MD_TEXT_NULLCHAR) {
+    builder.Add("\xEF\xBF\xBD");
+  } else {
+    builder.Add(std::string(piece));
+  }
+  return 0;
+}
+
+std::string Unescape(std::string_view text) {
+  std::string out;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    unsigned value = 0;
+    if (text[i] == '%' && i + 2 < text.size() &&
+        std::from_chars(text.data() + i + 1, text.data() + i + 3, value, 16)
+                .ptr == text.data() + i + 3) {
+      out += static_cast<char>(value);
+      i += 2;
+    } else {
+      out += text[i];
+    }
+  }
+  return out;
+}
+
+std::string Escape(std::string_view text) {
+  std::string out;
+  for (const char c : text) {
+    if (c == '&') {
+      out += "&amp;";
+    } else if (c == '<') {
+      out += "&lt;";
+    } else if (c == '>') {
+      out += "&gt;";
+    } else if (c == '"') {
+      out += "&quot;";
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
+class Html {
+ public:
+  explicit Html(const HtmlStyle& style) : style_(style) {}
+
+  std::string Page(const std::vector<Block>& blocks) {
+    out_ = "<html><body bgcolor=\"" + style_.background + "\" text=\"" +
+           style_.text + "\" link=\"" + style_.accent +
+           "\"><center><table width=\"" + std::to_string(style_.width) +
+           "\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>";
+    Blocks(blocks);
+    out_ += "</td></tr></table></center></body></html>";
+    return std::move(out_);
+  }
+
+ private:
+  void Blocks(const std::vector<Block>& blocks) {
+    for (const Block& block : blocks) One(block);
+  }
+
+  void Contents(const Block& block) {
+    Spans(block.spans);
+    Blocks(block.children);
+  }
+
+  // A leading paragraph is written inline, so it starts where its container
+  // does instead of on the next line.
+  void Tight(const Block& block) {
+    Spans(block.spans);
+    auto child = block.children.begin();
+    if (block.spans.empty() && child != block.children.end() &&
+        child->kind == Kind::kParagraph) {
+      Contents(*child++);
+    }
+    for (; child != block.children.end(); ++child) One(*child);
+  }
+
+  // Tables are flush with their neighbours unless given room.
+  void Gap() {
+    if (nesting_ == 0) out_ += "<p></p>";
+  }
+
+  // Unlike `<pre>`, this leaves no empty line above the code.
+  void Code(const Block& block) {
+    Gap();
+    out_ +=
+        "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr>"
+        "<td bgcolor=\"" +
+        style_.raised + "\"><tt>";
+    for (const Span& span : block.spans) {
+      for (const char c : span.text) {
+        if (c == '\n') {
+          out_ += "<br>";
+        } else if (c == ' ') {
+          out_ += "&nbsp;";
+        } else if (c == '\t') {
+          out_ += "&nbsp;&nbsp;&nbsp;&nbsp;";
+        } else {
+          out_ += Escape({&c, 1});
+        }
+      }
+    }
+    out_ += "</tt></td></tr></table>";
+  }
+
+  void One(const Block& block) {
+    switch (block.kind) {
+      case Kind::kParagraph:
+        out_ += "<p>";
+        Contents(block);
+        out_ += "</p>";
+        break;
+      case Kind::kHeading: {
+        const std::string tag =
+            "h" + std::to_string(std::clamp(block.level, 1, 6));
+        out_ += "<" + tag + "><font color=\"" + style_.bright + "\">";
+        Contents(block);
+        out_ += "</font></" + tag + ">";
+        break;
+      }
+      case Kind::kCode:
+        Code(block);
+        break;
+      case Kind::kQuote:
+        Gap();
+        out_ +=
+            "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>"
+            "<td width=\"3\" bgcolor=\"" +
+            style_.accent + "\"></td><td width=\"12\"></td><td><font color=\"" +
+            style_.muted + "\">";
+        ++nesting_;
+        Tight(block);
+        --nesting_;
+        out_ += "</font></td></tr></table>";
+        break;
+      case Kind::kList:
+        List(block);
+        break;
+      case Kind::kRule:
+        out_ += "<hr>";
+        break;
+      case Kind::kTable:
+        Table(block);
+        break;
+      default:
+        Contents(block);
+    }
+  }
+
+  // The viewer's own lists cannot show tasks or start at another number.
+  void List(const Block& list) {
+    const bool custom = (list.ordered && list.level != 1) ||
+                        std::any_of(list.children.begin(), list.children.end(),
+                                    [](const Block& item) {
+                                      return item.task.has_value();
+                                    });
+    if (!custom) {
+      const std::string tag = list.ordered ? "ol" : "ul";
+      out_ += "<" + tag + ">";
+      ++nesting_;
+      for (const Block& item : list.children) {
+        out_ += "<li>";
+        Tight(item);
+        out_ += "</li>";
+      }
+      --nesting_;
+      out_ += "</" + tag + ">";
+      return;
+    }
+    Gap();
+    out_ += "<table cellpadding=\"2\" cellspacing=\"0\">";
+    ++nesting_;
+    int number = list.level;
+    for (const Block& item : list.children) {
+      std::string marker = list.ordered ? std::to_string(number++) + "." : "•";
+      if (item.task) marker = *item.task ? "☑" : "☐";
+      out_ += "<tr><td width=\"16\"></td><td valign=\"top\"><font color=\"" +
+              style_.accent + "\">" + marker + "</font></td><td>";
+      Tight(item);
+      out_ += "</td></tr>";
+    }
+    --nesting_;
+    out_ += "</table>";
+  }
+
+  void Table(const Block& table) {
+    Gap();
+    out_ += "<table cellpadding=\"6\" cellspacing=\"1\" bgcolor=\"" +
+            style_.border + "\">";
+    for (const Block& row : table.children) {
+      out_ += "<tr>";
+      for (const Block& cell : row.children) {
+        out_ += "<td bgcolor=\"" +
+                (row.header ? style_.raised : style_.background) + "\">";
+        if (row.header) out_ += "<b>";
+        Contents(cell);
+        if (row.header) out_ += "</b>";
+        out_ += "</td>";
+      }
+      out_ += "</tr>";
+    }
+    out_ += "</table>";
+  }
+
+  void Spans(const std::vector<Span>& spans) {
+    for (const Span& span : spans) {
+      if (span.line_break) {
+        out_ += "<br>";
+        continue;
+      }
+      std::string open;
+      std::string close;
+      const auto wrap = [&](const std::string& start, const std::string& end) {
+        open += start;
+        close.insert(0, end);
+      };
+      if (!span.link.empty()) {
+        wrap("<a href=\"" + Escape(span.link) + "\">", "</a>");
+      }
+      if (span.bold) wrap("<b>", "</b>");
+      if (span.italic) wrap("<i>", "</i>");
+      if (span.strike) wrap("<del>", "</del>");
+      if (span.code) {
+        wrap("<font color=\"" + style_.code + "\"><tt>", "</tt></font>");
+      }
+      out_ += open + Inline(span) + close;
+    }
+  }
+
+  std::string Inline(const Span& span) {
+    if (span.image.empty()) return Escape(span.text);
+    const auto image = style_.image ? style_.image(span.image) : std::nullopt;
+    if (!image) return "[image: " + Escape(span.text) + "]";
+    std::string tag = "<img src=\"" + Escape(image->location) + "\"";
+    if (image->width > 0) {
+      tag += " width=\"" + std::to_string(image->width) + "\"";
+    }
+    return tag + " alt=\"" + Escape(span.text) + "\">";
+  }
+
+  const HtmlStyle& style_;
+  std::string out_;
+  // Depth of lists and quotes.
+  int nesting_ = 0;
+};
+
+}  // namespace
+
+std::vector<Block> Parse(std::string_view source) {
+  MD_PARSER parser{};
+  parser.flags = MD_FLAG_TABLES | MD_FLAG_TASKLISTS | MD_FLAG_STRIKETHROUGH |
+                 MD_FLAG_PERMISSIVEAUTOLINKS | MD_FLAG_NOHTML;
+  parser.enter_block = EnterBlock;
+  parser.leave_block = LeaveBlock;
+  parser.enter_span = EnterSpan;
+  parser.leave_span = LeaveSpan;
+  parser.text = Text;
+  Builder builder;
+  if (md_parse(source.data(), static_cast<MD_SIZE>(source.size()), &parser,
+               &builder) != 0) {
+    throw std::runtime_error("Cannot read this Markdown");
+  }
+  return std::move(builder.root.children);
+}
+
+std::optional<std::string> LinkedPath(std::string_view note_id,
+                                      std::string_view target) {
+  target = target.substr(0, target.find_first_of("#?"));
+  // A colon means a scheme such as https: or mailto:.
+  if (target.empty() || target.front() == '/' ||
+      target.find(':') != std::string_view::npos) {
+    return std::nullopt;
+  }
+  const std::string decoded = Unescape(target);
+  if (decoded.starts_with('/') ||
+      std::any_of(decoded.begin(), decoded.end(), [](unsigned char c) {
+        return c < 0x20 || c == '\\';
+      })) {
+    return std::nullopt;
+  }
+  const auto slash = note_id.find_last_of('/');
+  std::string joined(
+      slash == std::string_view::npos ? "" : note_id.substr(0, slash + 1));
+  joined += decoded;
+  std::vector<std::string_view> parts;
+  const std::string_view all = joined;
+  for (std::size_t start = 0; start <= all.size();) {
+    const auto end = std::min(all.find('/', start), all.size());
+    const auto part = all.substr(start, end - start);
+    start = end + 1;
+    if (part.empty() || part == ".") continue;
+    if (part == "..") {
+      if (parts.empty()) return std::nullopt;
+      parts.pop_back();
+    } else if (part.front() == '.') {
+      return std::nullopt;
+    } else {
+      parts.push_back(part);
+    }
+  }
+  std::string path;
+  for (const auto part : parts) {
+    if (!path.empty()) path += '/';
+    path += part;
+  }
+  if (path.empty()) return std::nullopt;
+  return path;
+}
+
+std::string ToHtml(const std::vector<Block>& blocks, const HtmlStyle& style) {
+  return Html(style).Page(blocks);
+}
+
+}  // namespace mandua::markdown

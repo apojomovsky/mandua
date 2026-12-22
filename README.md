@@ -5,7 +5,7 @@ Mandu'a is an offline-first note-taking application in early development. The
 What works today is a **desktop app**, a **terminal app**, an **MCP server** and
 a small CLI over plain Markdown files with full-text search, plus
 **end-to-end encrypted sync** with a server you host. Both apps have an optional
-Vim mode. Markdown preview and attaching files from the apps are **not
+Vim mode and show formatted Markdown. Attaching files from the apps is **not
 implemented yet**.
 
 ## Getting started
@@ -35,6 +35,8 @@ Shortcuts follow VS Code:
 | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
+| `Ctrl+Shift+V` | Switch between the source and the formatted note |
+| `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
 | `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
 | `Ctrl+W`, `Ctrl+K Ctrl+W` | Close this tab, or all tabs |
@@ -64,6 +66,7 @@ the [workbench specification](specs/0009-desktop-workbench.md).
 | `n`, `Ctrl+N` | New note |
 | `/`, `Ctrl+F` | Search; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move to `.trash/` (asks first) |
+| `p` | Show the note formatted; `PageUp`/`PageDown` scroll |
 | `,` | Turn Vim mode on or off |
 | `s` | Sync now |
 | `Ctrl+S` | Save |

@@ -13,8 +13,10 @@
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/terminal.hpp>
 
+#include "mandua/markdown.h"
 #include "mandua/settings.h"
 #include "mandua/vim.h"
+#include "tui/preview.h"
 
 namespace mandua {
 namespace {
@@ -168,7 +170,13 @@ class Tui : public ftxui::ComponentBase {
     Element body =
         text("Press n to write your first note") | color(kMuted) | center;
     if (!open_.empty()) {
-      body = Selecting() ? SelectionView() : editor_->Render();
+      if (Selecting()) {
+        body = SelectionView();
+      } else if (preview_ && mode_ != Mode::kEditor) {
+        body = PreviewView();
+      } else {
+        body = editor_->Render();
+      }
     }
     auto main =
         vbox({text(" " + open_ + (Dirty() ? "  ●" : "")) | color(kMuted),
@@ -176,8 +184,12 @@ class Tui : public ftxui::ComponentBase {
 
     Element prompt = text(" " + Printable(status_)) | color(kAccent);
     std::string keys =
-        "↑↓ select  ⏎ edit  n new  / search  d delete  , vim  q quit";
+        "↑↓ select  ⏎ edit  n new  / search  d delete  p preview  , vim  q "
+        "quit";
     if (sync_.status && !sync_.status().empty()) keys += "  s sync";
+    if (preview_ && mode_ == Mode::kList) {
+      keys = "p source  PgUp/PgDn scroll  ↑↓ select  ⏎ edit  q quit";
+    }
     if (mode_ == Mode::kEditor) {
       keys =
           "Esc back  Ctrl+S save  Ctrl+N new  Ctrl+F search  "
@@ -253,6 +265,14 @@ class Tui : public ftxui::ComponentBase {
       StartSearch();
     } else if (event == Event::Character('d') && !open_.empty()) {
       mode_ = Mode::kDelete;
+    } else if (event == Event::Character('p') && !open_.empty()) {
+      preview_ = !preview_;
+      scroll_ = 0;
+    } else if (event == Event::PageDown && preview_) {
+      // The end marker is drawn only once the last line is on screen.
+      if (end_box_.y_min > end_box_.y_max) scroll_ += PageStep();
+    } else if (event == Event::PageUp && preview_) {
+      scroll_ = std::max(0, scroll_ - PageStep());
     } else if (event == Event::Character('s') && sync_.request) {
       sync_.request();
     } else if (event == Event::Character(',')) {
@@ -409,6 +429,24 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
+  int PageStep() const {
+    return std::max(1, view_box_.y_max - view_box_.y_min - 1);
+  }
+
+  Element PreviewView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    // Reading the note again on every frame would make moving around lag.
+    if (parsed_ != buffer_.text) {
+      parsed_ = buffer_.text;
+      blocks_ = markdown::Parse(Encode(buffer_));
+    }
+    // The frame centres the focused line, so aim half a view further down.
+    const int middle = scroll_ + (view_box_.y_max - view_box_.y_min) / 2;
+    end_box_ = {0, 0, 0, -1};
+    return vbox({RenderMarkdown(blocks_), text("") | reflect(end_box_)}) |
+           focusPosition(0, middle) | yframe | reflect(view_box_);
+  }
+
   // The input cannot highlight a range, so selections are drawn here.
   Element SelectionView() const {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
@@ -465,6 +503,7 @@ class Tui : public ftxui::ComponentBase {
       const auto id = workspace_.Create(name_text_);
       query_.clear();
       open_ = id;
+      scroll_ = 0;
       Reload();
       Open(id);
       cursor_ = static_cast<int>(buffer_.text.size());
@@ -518,6 +557,7 @@ class Tui : public ftxui::ComponentBase {
 
   void Open(const std::string& id) {
     const auto contents = workspace_.Read(id).value_or("");
+    if (id != open_) scroll_ = 0;
     open_ = id;
     original_ = contents;
     buffer_ = Decode(contents);
@@ -588,6 +628,12 @@ class Tui : public ftxui::ComponentBase {
   std::size_t selection_begin_ = 0;
   std::size_t selection_end_ = 0;
   bool insert_cursor_ = true;
+  bool preview_ = false;
+  int scroll_ = 0;
+  std::vector<markdown::Block> blocks_;
+  std::string parsed_;
+  ftxui::Box view_box_;
+  ftxui::Box end_box_;
 };
 
 }  // namespace
