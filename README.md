@@ -3,9 +3,10 @@
 Mandu'a is an offline-first note-taking application in early development. The
 [product specification](specs/0001-product.md) records the intended design.
 What works today is a **desktop app**, a **terminal app**, an **MCP server** and
-a small CLI over plain Markdown files with full-text search. Both apps have an
-optional Vim mode. Markdown preview, attachments, sync and encryption are **not
-implemented yet**.
+a small CLI over plain Markdown files with full-text search, plus
+**end-to-end encrypted sync** with a server you host. Both apps have an optional
+Vim mode. Markdown preview, attaching files from the apps and automatic sync are
+**not implemented yet**.
 
 ## Getting started
 
@@ -92,6 +93,52 @@ stay in `.trash/`. The server runs in Docker without network access, but your
 client can send what it reads to its model provider: connect only clients you
 trust with your notes.
 
+## Sync
+
+A server keeps the reference copy; devices work offline and synchronize when you
+ask. Everything is encrypted before it leaves the device.
+
+On the server, from a clone of this repository:
+
+```sh
+make server-image
+export MANDUA_TOKEN=$(openssl rand -hex 24)   # Keep it; devices need it
+docker compose -f deploy/compose.yaml up -d
+```
+
+To build elsewhere, copy the image with
+`docker save mandua-server | ssh host docker load`. The port is published on
+loopback only. Put a TLS reverse proxy in front of it, or publish it on your VPN
+address by editing `deploy/compose.yaml`.
+
+On each device:
+
+```sh
+make sync-setup URL=https://notes.example.org   # Once
+make sync                                       # Whenever you like
+```
+
+Add `NOTES=/path/to/notes` if needed, and `ALLOW_HTTP=1` to accept plain HTTP
+inside a VPN. The first setup asks you to choose a passphrase and prints a
+recovery key **once**: losing both means the server copy cannot be read. Later
+devices ask for either one. `MANDUA_TOKEN` and `MANDUA_PASSPHRASE` are used
+instead of prompts when set.
+
+All files are synchronized, attachments included, except hidden ones, symbolic
+links and files over 32 MiB. Separate edits to a Markdown note are merged;
+overlapping ones keep both as `<name>-conflict`; files deleted on another device
+go to `.trash/`. The device keeps the token and vault key in
+`.mandua/sync.sqlite`, readable only by you.
+
+The server stores only the latest versions, so it is **not a backup**. To back up
+its data, stop it first. Current limits: the server image has only been built for
+x86_64, certificates from a private CA are not trusted, `.local` host names may
+not resolve from inside Docker, and the design has had no security audit. See the
+[sync specification](specs/0008-sync.md).
+
+`make server` runs a throwaway-friendly server in the foreground on this machine,
+storing data in `SERVER_DATA`.
+
 ## Notes on disk
 
 Every `.md` file in the notes directory and its folders is a note, so an existing
@@ -105,7 +152,7 @@ trashed note by moving it out of `.trash/`.
 
 ```sh
 make bootstrap  # Configure the repository email and hooks.
-make check      # Format check, docs, tests, clang-tidy and the GUI test.
+make check      # Format check, docs, tests, clang-tidy and the smoke tests.
 make run ARGS=".notes list"
 ```
 
@@ -140,7 +187,7 @@ worktree pruning is performed.
 
 Linux is the only development target currently validated. Windows, macOS,
 ARM64, native packaging and cross-compilation remain unverified. Notes are
-plaintext and there is no synchronization or encryption yet.
+plaintext on each device.
 
 Run `make bootstrap` in each clone to configure Git hooks and the requested
 author email. The global Git name is inherited. Commit messages must be a

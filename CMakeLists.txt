@@ -7,6 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
+find_package(unofficial-sodium CONFIG REQUIRED)
+find_package(httplib CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
@@ -23,8 +25,22 @@ else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_executable(mandua src/main.cc)
-target_link_libraries(mandua PRIVATE mandua_core)
+add_library(mandua_sync src/sync/http.cc src/sync/server_store.cc src/sync/state.cc
+            src/sync/sync.cc src/sync/vault.cc)
+target_include_directories(mandua_sync PRIVATE src)
+target_link_libraries(mandua_sync PUBLIC mandua_core
+                      PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3
+                              httplib::httplib nlohmann_json::nlohmann_json)
+if(NOT MSVC)
+  target_compile_options(mandua_sync PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+add_executable(mandua-server src/server/main.cc)
+target_link_libraries(mandua-server PRIVATE mandua_sync)
+
+add_executable(mandua src/main.cc src/sync_command.cc)
+target_include_directories(mandua PRIVATE src)
+target_link_libraries(mandua PRIVATE mandua_sync)
 
 add_library(mandua_mcp_lib src/mcp/server.cc)
 target_include_directories(mandua_mcp_lib PUBLIC src)
@@ -65,8 +81,8 @@ if(BUILD_TESTING)
   add_executable(mandua_core_tests tests/markdown_store_test.cc tests/search_index_test.cc
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
-                 tests/settings_test.cc tests/merge_test.cc)
-  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib
+                 tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc)
+  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)
   include(Catch)

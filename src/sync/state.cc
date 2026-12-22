@@ -1,0 +1,121 @@
+#include "sync/state.h"
+
+#include "mandua/sync/sync.h"
+
+#include "sync/crypto.h"
+
+namespace mandua::sync {
+namespace {
+
+namespace fs = std::filesystem;
+
+// The database holds the vault key, so it is private before anything is in it.
+sql::Database OpenPrivately(const fs::path& root) {
+  const auto path = root / ".mandua" / "sync.sqlite";
+  auto database = sql::Open(path);
+  fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write);
+  return database;
+}
+
+bool IsMarkdown(std::string_view path) {
+  return path.ends_with(".md");
+}
+
+}  // namespace
+
+State::State(const fs::path& root) : database_(OpenPrivately(root)) {
+  // A record lost to a power cut is only reconciled again on the next run.
+  sql::Execute(database_.get(),
+               "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;"
+               "CREATE TABLE IF NOT EXISTS config("
+               "name TEXT PRIMARY KEY, value BLOB NOT NULL);"
+               "CREATE TABLE IF NOT EXISTS files("
+               "path TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
+               "deleted INTEGER NOT NULL, hash BLOB NOT NULL, "
+               "content BLOB NOT NULL)");
+}
+
+std::vector<std::string> State::Paths() const {
+  auto* database = database_.get();
+  const auto query = sql::Prepare(database, "SELECT path FROM files");
+  std::vector<std::string> paths;
+  while (sql::Step(database, query.get())) {
+    paths.push_back(sql::Column(query.get(), 0));
+  }
+  return paths;
+}
+
+std::optional<Entry> State::Find(std::string_view path) const {
+  auto* database = database_.get();
+  const auto query = sql::Prepare(database,
+                                  "SELECT revision, deleted, hash, content "
+                                  "FROM files WHERE path = ?");
+  sql::Bind(database, query.get(), 1, path);
+  if (!sql::Step(database, query.get())) return std::nullopt;
+  return Entry{sqlite3_column_int64(query.get(), 0),
+               sqlite3_column_int(query.get(), 1) != 0,
+               sql::Column(query.get(), 2), sql::Column(query.get(), 3)};
+}
+
+void State::Record(std::string_view path, std::int64_t revision,
+                   const std::optional<std::string>& content) {
+  auto* database = database_.get();
+  const auto write = sql::Prepare(
+      database, "INSERT OR REPLACE INTO files VALUES(?, ?, ?, ?, ?)");
+  sql::Bind(database, write.get(), 1, path);
+  sql::Bind(database, write.get(), 2, static_cast<sqlite3_int64>(revision));
+  sql::Bind(database, write.get(), 3,
+            static_cast<sqlite3_int64>(content ? 0 : 1));
+  sql::BindBlob(database, write.get(), 4,
+                content ? Hash(*content, {}) : std::string());
+  sql::BindBlob(database, write.get(), 5,
+                content && IsMarkdown(path) ? std::string_view(*content)
+                                            : std::string_view());
+  sql::Run(database, write.get());
+}
+
+std::optional<std::string> State::Setting(std::string_view name) const {
+  auto* database = database_.get();
+  const auto query =
+      sql::Prepare(database, "SELECT value FROM config WHERE name = ?");
+  sql::Bind(database, query.get(), 1, name);
+  if (!sql::Step(database, query.get())) return std::nullopt;
+  return sql::Column(query.get(), 0);
+}
+
+void State::Set(std::string_view name, std::string_view value) {
+  auto* database = database_.get();
+  const auto write =
+      sql::Prepare(database, "INSERT OR REPLACE INTO config VALUES(?, ?)");
+  sql::Bind(database, write.get(), 1, name);
+  sql::BindBlob(database, write.get(), 2, value);
+  sql::Run(database, write.get());
+}
+
+void State::ForgetFiles() {
+  sql::Execute(database_.get(), "DELETE FROM files");
+}
+
+void SaveConfig(const fs::path& root, const DeviceConfig& config) {
+  State state(root);
+  if (state.Setting("vault_id") != config.key.vault_id) state.ForgetFiles();
+  state.Set("url", config.url);
+  state.Set("token", config.token);
+  state.Set("allow_http", config.allow_http ? "1" : "0");
+  state.Set("vault_id", config.key.vault_id);
+  state.Set("key", config.key.key);
+}
+
+std::optional<DeviceConfig> LoadConfig(const fs::path& root) {
+  if (!fs::exists(root / ".mandua" / "sync.sqlite")) return std::nullopt;
+  const State state(root);
+  const auto url = state.Setting("url");
+  const auto token = state.Setting("token");
+  const auto vault = state.Setting("vault_id");
+  const auto key = state.Setting("key");
+  if (!url || !token || !vault || !key) return std::nullopt;
+  return DeviceConfig{
+      *url, *token, state.Setting("allow_http") == "1", {*vault, *key}};
+}
+
+}  // namespace mandua::sync

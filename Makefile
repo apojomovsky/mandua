@@ -9,24 +9,34 @@ DOCKER_OPTIONS = --user $(UID_VALUE):$(GID_VALUE) \
 DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 
 NOTES ?= $(HOME)/mandua-notes
+SERVER_DATA ?= $(HOME)/mandua-server-data
+# Reaches a server on this machine or the network; prompts need a terminal.
+SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
+	--network host -v "$(abspath $(NOTES)):/notes" \
+	-e MANDUA_TOKEN -e MANDUA_PASSPHRASE $(IMAGE) .build/mandua /notes sync
 # Optimised by default: typing latency in a Debug build is very noticeable.
 BUILD_TYPE ?= RelWithDebInfo
 
-.PHONY: help image bootstrap configure build run tui gui mcp-config gui-test test lint format tidy docs check clean FORCE
+.PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test sync-test test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes)' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
 	  'mcp-config Print the MCP client configuration (NOTES=dir)' \
+	  'sync-setup Connect notes to a server (URL=..., NOTES=dir, ALLOW_HTTP=1)' \
+	  'sync       Synchronize notes with their server (NOTES=dir)' \
+	  'server     Run a server here (MANDUA_TOKEN=..., SERVER_DATA=dir)' \
+	  'server-image Build the deployable server image' \
 	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker (BUILD_TYPE=Debug to debug)' \
 	  'run        Run the development CLI in Docker (ARGS="...")' \
 	  'test       Build and run tests in Docker' \
 	  'gui-test   Drive the desktop app on a virtual display' \
+	  'sync-test  Drive the server and two devices end to end' \
 	  'lint       Check C++ formatting in Docker' \
 	  'format     Reformat C++ sources' \
 	  'tidy       Run clang-tidy and naming checks in Docker' \
 	  'docs       Check public API documentation in Docker' \
-	  'check      Run formatting, documentation, tests, tidy and the GUI test' \
+	  'check      Run formatting, documentation, tests, tidy and the smoke tests' \
 	  'clean      Remove project build output (retains dependency cache)' \
 	  'image      Build the development image if absent, removing older ones'
 
@@ -75,6 +85,30 @@ mcp-config: build
 	@printf '{\n  "mcpServers": {\n    "mandua": {\n      "command": "%s",\n      "args": ["%s"]\n    }\n  }\n}\n' \
 	  "$(CURDIR)/scripts/mcp.sh" "$(abspath $(NOTES))"
 
+sync: build
+	@mkdir -p "$(NOTES)"
+	@$(SYNC_RUN)
+
+sync-setup: build
+	@test -n "$(URL)" || { echo 'Usage: make sync-setup URL=https://host [NOTES=dir]' >&2; exit 1; }
+	@mkdir -p "$(NOTES)"
+	@$(SYNC_RUN) setup "$(URL)" $(if $(ALLOW_HTTP),--allow-http)
+
+# Replaces the previous image so rebuilding does not fill the disk.
+server-image: build
+	@mkdir -p .build/server
+	$(DOCKER_RUN) llvm-strip-22 -o .build/server/mandua-server .build/mandua-server
+	@old=$$(docker image inspect -f '{{.Id}}' mandua-server:latest 2>/dev/null); \
+	  docker build -q -t mandua-server:latest -f deploy/Dockerfile .build/server && \
+	  new=$$(docker image inspect -f '{{.Id}}' mandua-server:latest) && \
+	  { [ -z "$$old" ] || [ "$$old" = "$$new" ] || docker rmi "$$old" >/dev/null 2>&1 || true; }
+
+server: server-image
+	@test -n "$$MANDUA_TOKEN" || { echo 'Set MANDUA_TOKEN to a secret of 16+ characters.' >&2; exit 1; }
+	@mkdir -p "$(SERVER_DATA)"
+	docker run --rm --init --user $(UID_VALUE):$(GID_VALUE) -e MANDUA_TOKEN \
+	  -p 127.0.0.1:8787:8787 -v "$(abspath $(SERVER_DATA)):/data" mandua-server:latest
+
 run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)
 
@@ -101,7 +135,10 @@ gui-test: build
 	  timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" \
 	  sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots
 
-check: lint docs test tidy gui-test
+sync-test: build
+	$(DOCKER_RUN) sh tests/sync_smoke.sh .build/mandua .build/mandua-server
+
+check: lint docs test tidy gui-test sync-test
 
 clean:
 	rm -rf -- .build

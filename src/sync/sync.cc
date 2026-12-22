@@ -1,0 +1,338 @@
+#include "mandua/sync/sync.h"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <set>
+#include <stdexcept>
+
+#include "mandua/files.h"
+#include "mandua/merge.h"
+
+#include "sqlite.h"
+#include "sync/crypto.h"
+#include "sync/state.h"
+
+namespace mandua::sync {
+namespace {
+
+namespace fs = std::filesystem;
+
+// Empty means the file does not exist.
+using Content = std::optional<std::string>;
+
+enum class Kind { kMissing, kFile, kSkipped };
+
+// Looks at a path without following links, so that something unusual is never
+// mistaken for a deletion or written through.
+Kind Inspect(const fs::path& root, std::string_view path) {
+  const fs::path relative = PathFromUtf8(path);
+  fs::path at = root;
+  for (const auto& part : relative.parent_path()) {
+    at /= part;
+    const auto status = fs::symlink_status(at);
+    if (fs::is_symlink(status)) return Kind::kSkipped;
+    if (!fs::is_directory(status)) return Kind::kMissing;
+  }
+  const auto status = fs::symlink_status(root / relative);
+  if (!fs::exists(status)) return Kind::kMissing;
+  if (!fs::is_regular_file(status) ||
+      fs::file_size(root / relative) > kMaxFileBytes) {
+    return Kind::kSkipped;
+  }
+  return Kind::kFile;
+}
+
+Content ReadFile(const fs::path& root, std::string_view path) {
+  if (Inspect(root, path) != Kind::kFile) return std::nullopt;
+  const auto file = root / PathFromUtf8(path);
+  std::ifstream input(file, std::ios::binary);
+  std::string bytes((std::istreambuf_iterator<char>(input)),
+                    std::istreambuf_iterator<char>());
+  if (!input || input.bad()) {
+    throw std::runtime_error("Cannot read " + std::string(path));
+  }
+  return bytes;
+}
+
+std::vector<std::string> LocalFiles(const fs::path& root) {
+  std::vector<std::string> paths;
+  fs::recursive_directory_iterator entries(root);
+  for (auto at = begin(entries); at != end(entries); ++at) {
+    if (at->path().filename().native().front() == '.') {
+      if (at->is_directory()) at.disable_recursion_pending();
+      continue;
+    }
+    if (!fs::is_regular_file(at->symlink_status())) continue;
+    const auto utf8 = at->path().lexically_relative(root).generic_u8string();
+    std::string path(utf8.begin(), utf8.end());
+    if (IsSafeRelativePath(path) && Inspect(root, path) == Kind::kFile) {
+      paths.push_back(std::move(path));
+    }
+  }
+  return paths;
+}
+
+// A version of a file as it travels: format, deletion flag, path and bytes.
+std::string Pack(std::string_view path, const Content& content) {
+  std::string payload{'\1', content ? '\0' : '\1'};
+  const auto length = static_cast<std::uint32_t>(path.size());
+  for (int shift = 24; shift >= 0; shift -= 8) {
+    payload += static_cast<char>((length >> shift) & 0xffU);
+  }
+  payload += path;
+  if (content) payload += *content;
+  return payload;
+}
+
+struct Version {
+  std::string path;
+  Content content;
+};
+
+Version Unpack(std::string_view payload) {
+  if (payload.size() < 6 || payload[0] != '\1') {
+    throw std::runtime_error("Content needs a newer version of Mandu'a");
+  }
+  std::uint32_t length = 0;
+  for (std::size_t i = 2; i < 6; ++i) {
+    length = (length << 8U) | static_cast<unsigned char>(payload[i]);
+  }
+  if (length > payload.size() - 6) {
+    throw std::runtime_error("The server returned malformed content");
+  }
+  Version version{std::string(payload.substr(6, length)), std::nullopt};
+  if (payload[1] == '\0') version.content = payload.substr(6 + length);
+  return version;
+}
+
+// Holds an exclusive SQLite lock, which the system releases even after a crash.
+sql::Database Lock(const fs::path& root) {
+  auto database = sql::Open(root / ".mandua" / "sync.lock");
+  if (sqlite3_exec(database.get(), "BEGIN EXCLUSIVE", nullptr, nullptr,
+                   nullptr) != SQLITE_OK) {
+    throw std::runtime_error("Another synchronization is running");
+  }
+  return database;
+}
+
+class Run {
+ public:
+  Run(const fs::path& root, Remote& remote, const VaultKey& key)
+      : root_(root), remote_(remote), key_(key), state_(root) {}
+
+  Report Execute() {
+    const auto vault = remote_.Vault();
+    if (!vault || vault->id != key_.vault_id) {
+      throw std::runtime_error(
+          "The server holds another vault; run sync setup again");
+    }
+    RefuseEmptied();
+    for (const auto& object : remote_.List()) {
+      listed_.emplace(object.id, object.revision);
+    }
+    ReceiveChanges();
+    SendChanges();
+    for (auto* paths :
+         {&report_.uploaded, &report_.downloaded, &report_.trashed,
+          &report_.merged, &report_.conflicts, &report_.pending}) {
+      std::sort(paths->begin(), paths->end());
+    }
+    return std::move(report_);
+  }
+
+ private:
+  void RefuseEmptied() const {
+    int synchronized = 0;
+    for (const auto& path : state_.Paths()) {
+      if (state_.Find(path)->deleted) continue;
+      if (Inspect(root_, path) != Kind::kMissing) return;
+      ++synchronized;
+    }
+    if (synchronized > 1) {
+      throw std::runtime_error(
+          "Every synchronized file is gone; is this the right directory?");
+    }
+  }
+
+  // Handles the objects that moved on since the last run.
+  void ReceiveChanges() {
+    std::map<std::string, std::string> known;
+    for (const auto& path : state_.Paths()) {
+      known.emplace(ObjectId(key_, path), path);
+    }
+    for (const auto& [id, revision] : listed_) {
+      if (const auto at = known.find(id); at != known.end()) {
+        const auto entry = state_.Find(at->second);
+        // An older revision is a server restored from a backup: keep ours.
+        if (revision <= entry->revision) continue;
+      }
+      const auto blob = remote_.Get(id);
+      if (!blob) continue;
+      const Version version = Unpack(Unseal(key_, id, blob->data));
+      if (!IsSafeRelativePath(version.path) ||
+          ObjectId(key_, version.path) != id) {
+        throw std::runtime_error("The server returned an unsafe file name");
+      }
+      handled_.insert(version.path);
+      Reconcile(version.path, blob->revision, version.content);
+    }
+  }
+
+  // Sends what changed here while the server's copy stayed put.
+  void SendChanges() {
+    std::set<std::string> paths;
+    for (auto& path : LocalFiles(root_)) paths.insert(std::move(path));
+    for (auto& path : state_.Paths()) paths.insert(std::move(path));
+    for (const auto& path : paths) {
+      if (handled_.count(path)) continue;
+      const Kind kind = Inspect(root_, path);
+      if (kind == Kind::kSkipped) continue;
+      const Content local = ReadFile(root_, path);
+      const auto entry = state_.Find(path);
+      const auto at = listed_.find(ObjectId(key_, path));
+      const std::int64_t revision = at == listed_.end() ? 0 : at->second;
+      if (entry && revision == entry->revision && !Changed(local, entry)) {
+        continue;
+      }
+      if (!entry && !local) continue;
+      Upload(path, local, revision);
+    }
+  }
+
+  static bool Changed(const Content& local, const std::optional<Entry>& base) {
+    if (!base || base->deleted) return local.has_value();
+    return !local || Hash(*local, {}) != base->hash;
+  }
+
+  void Reconcile(const std::string& path, std::int64_t revision,
+                 const Content& remote) {
+    if (Inspect(root_, path) == Kind::kSkipped) {
+      report_.pending.push_back(path + ": something else is in its place");
+      return;
+    }
+    const Content local = ReadFile(root_, path);
+    const auto base = state_.Find(path);
+    if (local == remote) {
+      state_.Record(path, revision, remote);
+    } else if (!Changed(local, base) || !local) {
+      // Either only the server changed, or a change beats our deletion.
+      if (!Replace(path, local, remote)) return;
+      state_.Record(path, revision, remote);
+      (remote ? report_.downloaded : report_.trashed).push_back(path);
+    } else if (!remote) {
+      state_.Record(path, revision, remote);
+      Upload(path, local, revision);
+    } else if (const auto merged = Merge(path, base, *local, *remote)) {
+      if (!Replace(path, local, *merged)) return;
+      // The server's version is now the base: an interrupted upload resumes.
+      state_.Record(path, revision, remote);
+      report_.merged.push_back(path);
+      if (*merged != *remote) Upload(path, *merged, revision);
+    } else {
+      Diverge(path, revision, *local, *remote);
+    }
+  }
+
+  static Content Merge(const std::string& path,
+                       const std::optional<Entry>& base,
+                       const std::string& local, const std::string& remote) {
+    if (!path.ends_with(".md") || !base || base->deleted) return std::nullopt;
+    return MergeLines(base->content, local, remote);
+  }
+
+  // Keeps both versions: the server's under the name, ours beside it.
+  void Diverge(const std::string& path, std::int64_t revision,
+               const std::string& local, const std::string& remote) {
+    const std::string copy = FreeName(path);
+    if (!Replace(copy, std::nullopt, local) || !Replace(path, local, remote)) {
+      return;
+    }
+    state_.Record(path, revision, remote);
+    handled_.insert(copy);
+    report_.conflicts.push_back(copy);
+    Upload(copy, local, 0);
+  }
+
+  std::string FreeName(const std::string& path) const {
+    const auto slash = path.find_last_of('/');
+    auto dot = path.find_last_of('.');
+    if (dot == std::string::npos ||
+        (slash != std::string::npos && dot < slash)) {
+      dot = path.size();
+    }
+    for (int number = 1;; ++number) {
+      const std::string name =
+          path.substr(0, dot) + "-conflict" +
+          (number == 1 ? "" : "-" + std::to_string(number)) + path.substr(dot);
+      if (Inspect(root_, name) == Kind::kMissing && !state_.Find(name) &&
+          !listed_.count(ObjectId(key_, name))) {
+        return name;
+      }
+    }
+  }
+
+  // Writes or trashes a file, unless it changed since it was read.
+  bool Replace(const std::string& path, const Content& expected,
+               const Content& content) {
+    try {
+      if (ReadFile(root_, path) != expected) {
+        report_.pending.push_back(path + ": changed while synchronizing");
+        return false;
+      }
+      const auto file = root_ / PathFromUtf8(path);
+      if (content) {
+        WriteFileAtomically(file, *content);
+      } else if (expected) {
+        MoveToTrash(path);
+      }
+      return true;
+    } catch (const std::runtime_error& error) {
+      report_.pending.push_back(path + ": " + error.what());
+      return false;
+    }
+  }
+
+  void MoveToTrash(const std::string& path) const {
+    const auto relative = PathFromUtf8(path);
+    auto destination = root_ / ".trash" / relative;
+    for (int number = 2; fs::exists(destination); ++number) {
+      destination = root_ / ".trash" / relative.parent_path() / relative.stem();
+      destination += "-" + std::to_string(number);
+      destination += relative.extension();
+    }
+    fs::create_directories(destination.parent_path());
+    fs::rename(root_ / relative, destination);
+  }
+
+  void Upload(const std::string& path, const Content& content,
+              std::int64_t base) {
+    const std::string id = ObjectId(key_, path);
+    const auto revision =
+        remote_.Put(id, base, Seal(key_, id, Pack(path, content)));
+    if (!revision) {
+      report_.pending.push_back(path + ": changed on the server meanwhile");
+      return;
+    }
+    state_.Record(path, *revision, content);
+    report_.uploaded.push_back(path);
+  }
+
+  const fs::path root_;
+  Remote& remote_;
+  const VaultKey& key_;
+  State state_;
+  std::map<std::string, std::int64_t> listed_;
+  std::set<std::string> handled_;
+  Report report_;
+};
+
+}  // namespace
+
+Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& key) {
+  const auto lock = Lock(root);
+  return Run(root, remote, key).Execute();
+}
+
+}  // namespace mandua::sync
