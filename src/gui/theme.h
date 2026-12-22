@@ -30,6 +30,8 @@ struct Theme {
   wxColour selection;
   /** @brief Warnings such as conflicts and failed saves. */
   wxColour warning;
+  /** @brief Things in order, such as a working connection. */
+  wxColour good;
   /** @brief Code text. */
   wxColour code;
 };

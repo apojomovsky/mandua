@@ -118,12 +118,12 @@ void ApplyTheme(const Settings& settings) {
     theme = {Rgb(0xf3f3f5), Rgb(0xffffff),      Rgb(0xe9e9ee),
              Rgb(0xdcdce3), Rgb(0x2e2e36),      Rgb(0x111116),
              Rgb(0x71717f), Rgb(accent->light), Rgb(accent->light_selection),
-             Rgb(0xa45a00), Rgb(0x1d7a4f)};
+             Rgb(0xa45a00), Rgb(0x1f8a55),      Rgb(0x1d7a4f)};
   } else {
     theme = {Rgb(0x17171c), Rgb(0x1e1e24),     Rgb(0x25252e),
              Rgb(0x2c2c36), Rgb(0xd6d6de),     Rgb(0xf2f2f7),
              Rgb(0x808090), Rgb(accent->dark), Rgb(accent->dark_selection),
-             Rgb(0xf5b869), Rgb(0x94d3a2)};
+             Rgb(0xf5b869), Rgb(0x6fd39a),     Rgb(0x94d3a2)};
   }
   scale = std::pow(1.1, settings.zoom);
 #ifdef __WXGTK__

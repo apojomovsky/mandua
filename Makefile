@@ -23,7 +23,7 @@ GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore)
 GUI_RUN = docker run --rm --init $(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test gui-smoke gui-format $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
+.PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test gui-smoke gui-format gui-folders $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
@@ -72,11 +72,20 @@ configure: .build/build.ninja
 build: configure
 	$(DOCKER_RUN) cmake --build .build
 
+# The app asks the file manager through a proxy that forwards nothing else.
 gui: build
 	@test -n "$$DISPLAY" || { echo 'make gui needs an X display (DISPLAY is unset).' >&2; exit 1; }
 	@mkdir -p "$(NOTES)"
 	@auth="$${XAUTHORITY:-$$HOME/.Xauthority}"; \
 	  if [ -f "$$auth" ]; then set -- -v "$$auth:/tmp/xauthority:ro" -e XAUTHORITY=/tmp/xauthority; fi; \
+	  bus=$$(mktemp -d); trap 'rm -rf -- "$$bus"; kill $$proxy 2>/dev/null || true' EXIT; \
+	  if command -v xdg-dbus-proxy >/dev/null && [ -n "$$DBUS_SESSION_BUS_ADDRESS" ]; then \
+	    xdg-dbus-proxy "$$DBUS_SESSION_BUS_ADDRESS" "$$bus/socket" --filter \
+	      $(addprefix --call=org.freedesktop.FileManager1=org.freedesktop.FileManager1.,\
+	      $(addsuffix @/org/freedesktop/FileManager1,ShowItems ShowFolders)) & proxy=$$!; \
+	  fi; \
+	  set -- "$$@" -v "$$bus:/run/mandua" -e MANDUA_SESSION_BUS=unix:path=/run/mandua/socket \
+	    -e MANDUA_HOST_NOTES="$(abspath $(NOTES))"; \
 	  for dir in $(abspath $(FILES)); do set -- "$$@" -v "$$dir:$$dir:ro"; done; \
 	  docker run --rm --init $(DOCKER_OPTIONS) "$$@" -v "$(abspath $(NOTES)):/notes" \
 	  -e MANDUA_FILES="$(firstword $(abspath $(FILES)))" \
@@ -142,7 +151,7 @@ tidy: build
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j6 gui-smoke gui-format $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j7 gui-smoke gui-format gui-folders $(GUI_PANES)
 
 gui-smoke:
 	$(GUI_RUN) sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots \
@@ -150,6 +159,13 @@ gui-smoke:
 
 gui-format:
 	$(GUI_RUN) sh tests/gui_format.sh .build/mandua-gui .build/screenshots/format
+
+# A message bus only starts for a user with a name.
+gui-folders: DOCKER_OPTIONS += -v "$(CURDIR)/.build/passwd:/etc/passwd:ro"
+gui-folders:
+	@echo "user:x:$(UID_VALUE):$(GID_VALUE)::/tmp:/bin/sh" >.build/passwd
+	$(GUI_RUN) sh tests/gui_folders.sh .build/mandua-gui .build/screenshots/folders \
+	  .build/mandua .build/mandua-server
 
 $(GUI_PANES): gui-panes-%:
 	$(GUI_RUN) sh tests/gui_panes.sh .build/mandua-gui .build/screenshots/panes $*

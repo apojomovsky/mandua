@@ -221,3 +221,35 @@ TEST_CASE("a folder without configuration has no device job") {
   REQUIRE_FALSE(mandua::sync::DeviceJob(temporary.Path()).ready());
   REQUIRE_FALSE(std::filesystem::exists(temporary.Path() / ".mandua"));
 }
+
+TEST_CASE("an unreachable server is told apart from one that refuses") {
+  TemporaryDirectory storage;
+  TemporaryDirectory device;
+  mandua::sync::ServerStore store{storage.Path() / "server.sqlite"};
+  mandua::sync::HttpServer http{store, "a-token-long-enough"};
+  const int port = http.Bind("127.0.0.1", 0);
+  std::thread server([&] {
+    http.Serve();
+  });
+  http.WaitUntilReady();
+  mandua::sync::SaveConfig(
+      device.Path(), {"http://127.0.0.1:" + std::to_string(port),
+                      "another-long-token", false, mandua::sync::VaultKey{}});
+  mandua::sync::AutoStatus last;
+  {
+    AutoSync sync(
+        mandua::sync::DeviceJob(device.Path()),
+        [&](const mandua::sync::AutoStatus& status) {
+          last = status;
+        },
+        false, kFast);
+    REQUIRE_THROWS(sync.Run());
+    REQUIRE(last.state == AutoState::kFailed);
+    REQUIRE_FALSE(last.unreachable);
+    http.Stop();
+    server.join();
+    REQUIRE_THROWS(sync.Run());
+    REQUIRE(last.state == AutoState::kFailed);
+    REQUIRE(last.unreachable);
+  }
+}

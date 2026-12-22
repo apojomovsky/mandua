@@ -66,6 +66,35 @@ class Workspace {
    */
   [[nodiscard]] std::vector<std::string> Notes(std::string_view query = {});
 
+  /** @brief Lists what the sidebar shows: every note and empty folder.
+   * @return Entries for BuildTree, where empty folders end in `/`.
+   * @throws std::runtime_error if the directory cannot be read.
+   */
+  [[nodiscard]] std::vector<std::string> Tree() const;
+
+  /** @brief Lists the folders holding nothing but hidden files.
+   * @return Sorted paths; folders that only hold such folders are left out.
+   * @throws std::runtime_error if the directory cannot be read.
+   */
+  [[nodiscard]] std::vector<std::string> EmptyFolders() const {
+    return store_.EmptyFolders();
+  }
+
+  /** @brief Creates an empty folder.
+   * @param name Name, as accepted by Create.
+   * @return Path of the folder.
+   * @throws std::invalid_argument if the name is unusable or already taken.
+   * @throws std::runtime_error if the folder cannot be created.
+   */
+  std::string CreateFolder(std::string_view name);
+
+  /** @brief Removes an empty folder.
+   * @param path Path of the folder.
+   * @throws std::invalid_argument if it is absent or holds anything.
+   * @throws std::runtime_error if the folder cannot be removed.
+   */
+  void RemoveFolder(std::string_view path);
+
   /** @brief Reads a note.
    * @param id Note identifier.
    * @return Contents, or an empty optional if absent.

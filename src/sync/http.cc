@@ -145,8 +145,8 @@ class HttpRemote : public Remote {
   static httplib::Response Check(const httplib::Result& result,
                                  std::initializer_list<int> expected) {
     if (!result) {
-      throw std::runtime_error("Cannot reach the server: " +
-                               httplib::to_string(result.error()));
+      throw Unreachable("Cannot reach the server: " +
+                        httplib::to_string(result.error()));
     }
     for (const int status : expected) {
       if (result->status == status) return *result;

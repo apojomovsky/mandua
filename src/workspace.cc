@@ -84,6 +84,28 @@ std::vector<std::string> Workspace::Notes(std::string_view query) {
   return result;
 }
 
+std::vector<std::string> Workspace::Tree() const {
+  auto result = store_.List();
+  for (const auto& folder : store_.EmptyFolders()) {
+    result.push_back(folder + "/");
+  }
+  std::sort(result.begin(), result.end(), TreeOrder);
+  return result;
+}
+
+// Folders are not indexed or synchronized, so nothing is announced.
+std::string Workspace::CreateFolder(std::string_view name) {
+  auto path = TrimParts(name);
+  const std::lock_guard lock(FilesMutex());
+  store_.CreateFolder(path);
+  return path;
+}
+
+void Workspace::RemoveFolder(std::string_view path) {
+  const std::lock_guard lock(FilesMutex());
+  store_.RemoveFolder(path);
+}
+
 void Workspace::RefreshIndex() {
   if (!index_) {
     index_ = std::make_unique<SearchIndex>(root_ / ".mandua/index.sqlite");

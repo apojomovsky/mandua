@@ -56,6 +56,14 @@ Code:
 | `Esc` | Leave search or find, or dismiss a notice |
 | `Ctrl+Q` | Save and quit |
 
+*New Folder* is the button beside `+`, and is also in the sidebar menus. An empty
+folder can be removed from its menu; it is not synchronized until it holds a
+note. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager;
+as the app runs in Docker, this needs `xdg-dbus-proxy` on the host (installed
+with Flatpak), which lets the app reach the file manager and nothing else. See
+the [folders specification](specs/0016-folders.md). *About Mandu'a* in the Help
+menu shows the build and the library versions.
+
 Settings cover Vim mode, dark or light theme, accent colour, zoom, editor font
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width, autosave delay and
 automatic sync. *Sync Now* is in the File menu and the command palette.
@@ -131,7 +139,7 @@ make mcp-config                       # or NOTES=/path/to/notes
 
 This builds the server and prints the configuration to add to your MCP client.
 Agents can list, find, search, read, create, edit, append to, rename and trash
-notes, follow their links and backlinks, attach and read files, and synchronize,
+notes, create folders and remove empty ones, follow their links and backlinks, attach and read files, and synchronize,
 as described in the
 [MCP specification](specs/0006-mcp-server.md). An edit is refused if the note
 changed since the agent read it, and trashed notes stay in `.trash/`. The server
@@ -166,6 +174,9 @@ address and token. From a terminal, for the TUI or MCP only:
 make sync-setup URL=https://notes.example.org   # Once
 make sync                                       # Without opening an app
 ```
+
+The status bar shows whether the last contact with the server worked: point at it
+for details, click it to synchronize now.
 
 After setup, the apps and the MCP server synchronize on start, a few seconds
 after a change, every minute, and before closing. Turn *Automatic sync* off in

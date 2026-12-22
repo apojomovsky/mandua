@@ -1,0 +1,203 @@
+#!/bin/sh
+# Creates and removes folders, asks a pretend desktop to show files, opens the
+# About dialog and watches the connection status under a virtual X server.
+# Usage: xvfb-run gui_folders.sh <mandua-gui> <screenshot-directory> <mandua>
+#        <mandua-server>
+set -eu
+
+app=$1
+shots=$2
+cli=$3
+server=$4
+notes=$(mktemp -d)
+work=$(mktemp -d)
+pids=
+pid=
+cleanup() {
+  for each in $pid $pids; do kill "$each" 2>/dev/null || true; done
+  rm -rf -- "$notes" "$work"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui folders test: $1" >&2
+  import -window root "$shots/failure.png" || true
+  exit 1
+}
+
+# Waits up to five seconds for a command to succeed.
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.3
+}
+
+text() {
+  xdotool type --delay 40 -- "$1"
+  sleep 0.3
+}
+
+click() {
+  xdotool mousemove "$2" "$3"
+  sleep 0.1
+  xdotool click "$1"
+  sleep 0.5
+}
+
+shot() {
+  sleep 0.3
+  import -window root "$shots/$1.png"
+}
+
+command() {
+  key ctrl+shift+p
+  text "$1"
+  key Return
+}
+
+start() {
+  "$app" "$notes" &
+  pid=$!
+  eventually xdotool search --onlyvisible --class mandua-gui
+  window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
+  xdotool windowactivate --sync "$window"
+  xdotool windowsize "$window" 1280 760
+  sleep 1
+}
+
+quit() {
+  key ctrl+q
+  wait "$pid" || fail "application exited with an error"
+  pid=
+}
+
+# Checks the last call the file manager got.
+asked() {
+  eventually grep -q "member=$1" "$work/calls"
+  eventually grep -qF "string \"$2\"" "$work/calls"
+  : >"$work/calls"
+}
+
+absent() {
+  [ ! -e "$1" ]
+}
+
+mkdir -p "$shots" "$notes/work" "$notes/.mandua"
+printf 'plan\n' >"$notes/work/The plan.md"
+printf 'work/The plan\nwork/The plan\n' >"$notes/.mandua/session"
+openbox >/dev/null 2>&1 &
+pids=$!
+
+# A session bus without a file manager: calls are recorded, then fail.
+dbus-daemon --session --nofork --address="unix:path=$work/bus" &
+pids="$pids $!"
+eventually test -S "$work/bus"
+dbus-monitor --address "unix:path=$work/bus" \
+  "interface='org.freedesktop.FileManager1'" >>"$work/calls" &
+pids="$pids $!"
+export MANDUA_SESSION_BUS="unix:path=$work/bus"
+export MANDUA_HOST_NOTES="/home/some one/notes"
+
+start
+# The button beside "+".
+click 1 205 48
+text "ideas/later"
+shot new-folder
+key Return
+eventually test -d "$notes/ideas/later"
+shot created
+# Rows: ideas, later, work, The plan. The menu of "later".
+click 3 100 177
+shot folder-menu
+key Down Down Return
+text "deep"
+key Return
+eventually test -d "$notes/ideas/later/deep"
+click 3 100 207
+key Up Return
+eventually absent "$notes/ideas/later/deep"
+click 1 100 177
+key Delete
+eventually absent "$notes/ideas/later"
+# "work" is not empty.
+click 1 100 177
+key Delete
+sleep 0.3
+[ -f "$notes/work/The plan.md" ] || fail "a folder with notes was removed"
+shot refused
+click 1 100 177
+
+key alt+shift+r
+asked ShowItems "file:///home/some%20one/notes/work/The%20plan.md"
+shot no-file-manager
+click 3 100 177
+key Up Return
+asked ShowFolders "file:///home/some%20one/notes/work"
+command "Copy Note Path"
+[ "$(xclip -selection clipboard -o)" = \
+  "/home/some one/notes/work/The plan.md" ] || fail "wrong path was copied"
+
+command "About"
+shot about
+key shift+Tab Return
+xclip -selection clipboard -o >"$work/about"
+for name in Version Commit Compiler wxWidgets GTK sqlite3 libsodium md4c; do
+  grep -Eq "^$name: .+" "$work/about" || fail "About does not tell $name"
+done
+key Escape
+quit
+
+# Without a proxy or a container, paths are those of the notes.
+unset MANDUA_HOST_NOTES
+start
+key alt+shift+r
+asked ShowItems "file://$notes/work/The%20plan.md"
+shot not-a-client
+quit
+
+# The connection status follows the server.
+export MANDUA_TOKEN=folders-test-token-0123456789
+export MANDUA_PASSPHRASE="correct horse battery"
+serve() {
+  "$server" "$work/server" --port 18790 >"$work/server.log" 2>&1 &
+  served=$!
+  eventually curl -s -o /dev/null http://127.0.0.1:18790
+}
+serve
+"$cli" "$notes" sync setup http://127.0.0.1:18790 >/dev/null
+start
+sleep 1
+shot connected
+kill "$served"
+wait "$served" || true
+command "Sync Now"
+sleep 1
+shot offline
+MANDUA_TOKEN=some-other-token-0123456789 serve
+command "Sync Now"
+sleep 1
+shot error
+kill "$served"
+wait "$served" || true
+serve
+command "Sync Now"
+sleep 1
+shot connected-again
+for other in offline error; do
+  # The right part of the status bar.
+  changed=$(compare -metric AE -extract 480x24+800+753 "$shots/connected.png" \
+    "$shots/$other.png" null: 2>&1 | cut -d' ' -f1 || true)
+  [ "$changed" -gt 20 ] || fail "the status looks connected when $other"
+done
+quit
+kill "$served"
+
+echo "gui folders test: passed"

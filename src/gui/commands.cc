@@ -7,9 +7,11 @@
 #include <string>
 #include <vector>
 
+#include "gui/about_dialog.h"
 #include "gui/main_frame.h"
 #include "gui/palette.h"
 #include "gui/settings_dialog.h"
+#include "mandua/files.h"
 #include "mandua/note_tree.h"
 
 namespace mandua::gui {
@@ -24,9 +26,12 @@ wxString Utf(const std::string& text) {
 const std::vector<MainFrame::Command>& MainFrame::Commands() {
   static const std::vector<Command> commands = {
       {"&File", "New Note", "Ctrl+N", "", &MainFrame::NewNoteCommand},
+      {"&File", "New Folder", "", "", &MainFrame::NewFolderCommand},
       {"&File", "Save", "Ctrl+S", "", &MainFrame::SaveCommand},
       {"&File", "Rename Note", "F2", "", &MainFrame::RenameCommand},
       {"&File", "Duplicate Note", "", "", &MainFrame::DuplicateCommand},
+      {"&File", "Open Containing Folder", "Shift+Alt+R", "",
+       &MainFrame::ContainingFolderCommand},
       {"&File", "Move to Trash", "Ctrl+Shift+D", "", &MainFrame::TrashCommand},
       {"&File", "Sync Now", "", "", &MainFrame::SyncCommand},
       {"&File", "Set Up Sync...", "", "", &MainFrame::SetUpSyncCommand},
@@ -114,6 +119,7 @@ const std::vector<MainFrame::Command>& MainFrame::Commands() {
       {"&Go", "Previous Tab", "", "Ctrl+Shift+Tab",
        &MainFrame::PreviousTabCommand},
       {"&Go", "Reveal Note in Sidebar", "", "", &MainFrame::RevealCommand},
+      {"&Help", "About Mandu'a", "", "", &MainFrame::AboutCommand},
   };
   return commands;
 }
@@ -205,6 +211,15 @@ void MainFrame::TrashCommand() {
 
 void MainFrame::CopyPathCommand() {
   if (auto* document = Current()) CopyPath(document->Id());
+}
+
+void MainFrame::ContainingFolderCommand() {
+  if (auto* document = Current()) ShowNote(document->Id());
+}
+
+void MainFrame::AboutCommand() {
+  AboutDialog(this).ShowModal();
+  if (auto* document = Current()) document->Focus();
 }
 
 void MainFrame::CloseTabCommand() {
@@ -477,9 +492,7 @@ void MainFrame::RevealCommand() {
 }
 
 void MainFrame::CopyPath(const std::string& id) {
-  auto path = std::filesystem::absolute(root_) /
-              std::filesystem::path(std::u8string(id.begin(), id.end()));
-  path += ".md";
+  const auto path = HostPath(root_, PathFromUtf8(id + ".md"));
   CopyText(Utf(path.string()), "Path copied");
 }
 

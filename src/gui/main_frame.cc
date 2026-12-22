@@ -5,19 +5,24 @@
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
+#include <wx/weakref.h>
 
 #include <cctype>
 #include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 #include "gui/palette.h"
 #include "gui/sync_dialog.h"
 #include "gui/theme.h"
+#include "mandua/files.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/sync/vault.h"
 
 namespace mandua::gui {
 namespace {
@@ -218,6 +223,8 @@ MainFrame::MainFrame(const std::filesystem::path& root)
 }
 
 void MainFrame::StartSync() {
+  ReadServer();
+  ShowConnection();
   sync_ = std::make_unique<sync::AutoSync>(
       sync::DeviceJob(root_),
       [this](const sync::AutoStatus& status) {
@@ -235,20 +242,14 @@ void MainFrame::StartSync() {
 void MainFrame::ShowSync(const sync::AutoStatus& status) {
   // The window is closing.
   if (!sync_) return;
-  switch (status.state) {
-    case sync::AutoState::kOff:
-      sync_state_.clear();
-      break;
-    case sync::AutoState::kSyncing:
-      sync_state_ = wxString::FromUTF8("Syncing\xe2\x80\xa6");
-      break;
-    case sync::AutoState::kIdle:
-      sync_state_ = "Synced";
-      break;
-    case sync::AutoState::kFailed:
-      sync_state_ = "Sync failed";
-      break;
+  // While running, the reason of the last failure is still worth knowing.
+  if (status.state == sync::AutoState::kSyncing) {
+    connection_.state = status.state;
+  } else {
+    connection_ = status;
   }
+  if (status.state == sync::AutoState::kIdle) synced_at_ = wxDateTime::Now();
+  ReadServer();
   const sync::Report& report = status.report;
   if (sync::ChangedLocalFiles(report)) ReloadExternalChanges();
   if (!report.conflicts.empty()) {
@@ -273,7 +274,56 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
     }
     sync_asked_ = false;
   }
+  ShowConnection();
   UpdateState();
+}
+
+// Setting up may have changed it, so it is read again after every run.
+void MainFrame::ReadServer() {
+  try {
+    const auto config = sync::LoadConfig(root_);
+    server_ = config ? Utf(config->url) : wxString();
+  } catch (const std::exception&) {
+    server_ = "the server";
+  }
+}
+
+void MainFrame::ShowConnection() {
+  if (server_.empty()) return status_->SetItem(std::nullopt);
+  const Theme& colours = Colours();
+  Bar::Item item;
+  item.colour = colours.muted;
+  switch (connection_.state) {
+    case sync::AutoState::kSyncing:
+      item.text = wxString::FromUTF8("Syncing\xe2\x80\xa6");
+      item.hint = "Synchronizing with " + server_;
+      item.colour = colours.accent;
+      break;
+    case sync::AutoState::kFailed:
+      item.text = connection_.unreachable ? "Offline" : "Sync error";
+      item.hint = server_ + "\n" + Utf(connection_.error);
+      item.colour = colours.warning;
+      break;
+    case sync::AutoState::kIdle:
+      if (settings_.auto_sync) {
+        item.text = "Connected";
+        item.hint = "Connected to " + server_;
+        item.colour = colours.good;
+        break;
+      }
+      [[fallthrough]];
+    case sync::AutoState::kOff:
+      item.text = settings_.auto_sync ? "Connecting" : "Auto sync off";
+      item.hint = server_;
+      break;
+  }
+  if (synced_at_.IsValid()) {
+    item.hint += "\nLast synchronized at " + synced_at_.FormatISOTime();
+  }
+  if (connection_.state != sync::AutoState::kSyncing) {
+    item.hint += "\nClick to synchronize now";
+  }
+  status_->SetItem(std::move(item));
 }
 
 void MainFrame::SyncCommand() {
@@ -301,8 +351,13 @@ void MainFrame::RequestSync() {
 wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
   title_ = new Bar(panel, {&Theme::sidebar, 12, wxFONTWEIGHT_BOLD, 44});
-  title_->OnRightClick([this] {
-    NewNote();
+  title_->OnRightClick(
+      [this] {
+        NewNote();
+      },
+      "New note (Ctrl+N)");
+  title_->OnItemClick([this] {
+    NewFolder();
   });
 
   search_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition,
@@ -338,6 +393,8 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                       [this](const ListItem& item) {
                         if (item.kind == ListItem::Kind::kNote) {
                           TrashNote(item.key.utf8_string());
+                        } else {
+                          RemoveFolder(item.key.utf8_string());
                         }
                       },
                       [this](const ListItem* item) {
@@ -366,6 +423,12 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   documents_ = new Documents(panel, workspace_, settings_);
   empty_ = BuildEmptyState(panel);
   status_ = new Bar(panel, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 28});
+
+  status_->OnItemClick([this] {
+    Guard([this] {
+      SyncCommand();
+    });
+  });
 
   find_bar_ = new wxPanel(panel);
   find_ = new wxTextCtrl(find_bar_, wxID_ANY, "", wxDefaultPosition,
@@ -511,7 +574,10 @@ void MainFrame::ApplyAppearance() {
   title_->Restyle();
   title_->SetLeft("Mandu'a", colours.bright);
   title_->SetRight("+", colours.accent);
+  title_->SetItem(
+      Bar::Item{Bar::Item::Icon::kNewFolder, colours.muted, "", "New folder"});
   status_->Restyle();
+  ShowConnection();
   tree_->Restyle();
   backlinks_->SetBackgroundColour(colours.border);
   backlinks_title_->Restyle();
@@ -539,7 +605,7 @@ void MainFrame::SetZoom(int zoom) {
 
 void MainFrame::RefreshSidebar() {
   const auto query = search_->GetValue().utf8_string();
-  const auto ids = workspace_.Notes(query);
+  const auto ids = query.empty() ? workspace_.Tree() : workspace_.Notes(query);
   // Search results are always shown, even inside collapsed folders.
   const auto rows =
       BuildTree(ids, query.empty() ? collapsed_ : std::set<std::string>{});
@@ -591,10 +657,8 @@ void MainFrame::Recount() {
 void MainFrame::UpdateState() {
   auto* document = Current();
   Report(message_, warning_);
-  const wxString synced =
-      sync_state_.empty() ? wxString() : sync_state_ + "    ";
   if (document == nullptr) {
-    status_->SetRight(sync_state_, Colours().muted);
+    status_->SetRight("", Colours().muted);
     SetTitle("Mandu'a");
     return;
   }
@@ -615,7 +679,7 @@ void MainFrame::UpdateState() {
     mode.clear();
     place = "Reading";
   }
-  status_->SetRight(mode + synced +
+  status_->SetRight(mode +
                         wxString::Format("%s    %zu %s    ", state, words_,
                                          words_ == 1 ? "word" : "words") +
                         place,
@@ -691,6 +755,51 @@ void MainFrame::NewNote(const std::string& folder) {
   if (const auto choice = palette.Choose()) {
     CreateNote(choice->key.utf8_string());
   }
+}
+
+void MainFrame::NewFolder(const std::string& folder) {
+  Palette palette(
+      this, "Name the new folder, e.g. projects/2027",
+      [&folder](const wxString& query) {
+        std::vector<ListItem> items;
+        if (!query.Strip(wxString::both).empty() && query != Utf(folder)) {
+          items.push_back({ListItem::Kind::kCreate, query,
+                           "Create folder \"" + query + "\"", "", 0, true});
+        }
+        return items;
+      },
+      Utf(folder));
+  palette.ContinueTyping();
+  const auto choice = palette.Choose();
+  if (!choice) return;
+  Guard([&] {
+    const auto path = workspace_.CreateFolder(choice->key.utf8_string());
+    search_->ChangeValue("");
+    for (auto slash = path.find('/'); slash != std::string::npos;
+         slash = path.find('/', slash + 1)) {
+      collapsed_.erase(path.substr(0, slash));
+    }
+    RefreshSidebar();
+    tree_->Select(Utf(path), ListItem::Kind::kFolder);
+    Report("Created folder " + Utf(path));
+  });
+}
+
+void MainFrame::RemoveFolder(const std::string& path) {
+  Guard([&] {
+    workspace_.RemoveFolder(path);
+    collapsed_.erase(path);
+    RefreshSidebar();
+    Report("Removed folder " + Utf(path));
+  });
+}
+
+void MainFrame::Reveal(const std::string& path, gui::Reveal how) {
+  const wxWeakRef<MainFrame> self(this);
+  ShowInFileManager(HostPath(root_, PathFromUtf8(path)), how,
+                    [self](const wxString& reason) {
+                      if (self) self->Report(reason, /*warning=*/true);
+                    });
 }
 
 void MainFrame::RenameNote(const std::string& id) {
@@ -771,8 +880,11 @@ void MainFrame::Activate(const ListItem& item) {
   const std::string key = item.key.utf8_string();
   if (item.kind == ListItem::Kind::kFolder) {
     if (!collapsed_.erase(key)) collapsed_.insert(key);
-    Guard([this] {
+    const wxString path = item.key;
+    Guard([&] {
       RefreshSidebar();
+      // Keys such as Delete act on what was clicked, not on the open note.
+      tree_->Select(path, ListItem::Kind::kFolder);
     });
   } else {
     OpenNote(key);
@@ -798,20 +910,46 @@ void MainFrame::Popup(const std::vector<Choice>& choices) {
 
 void MainFrame::SidebarMenu(const ListItem* item) {
   if (item == nullptr) {
-    return Popup({{"New Note", [this] {
+    return Popup({{"New Note",
+                   [this] {
                      NewNote();
+                   }},
+                  {"New Folder",
+                   [this] {
+                     NewFolder();
+                   }},
+                  {"", nullptr},
+                  {"Open Notes Folder", [this] {
+                     Reveal("", gui::Reveal::kFolder);
                    }}});
   }
   const std::string key = item->key.utf8_string();
   if (item->kind == ListItem::Kind::kFolder) {
     const ListItem folder = *item;
-    return Popup({{"New Note Here",
-                   [this, key] {
-                     NewNote(key + "/");
-                   }},
-                  {item->expanded ? "Collapse" : "Expand", [this, folder] {
-                     Activate(folder);
-                   }}});
+    std::vector<Choice> choices = {{"New Note Here",
+                                    [this, key] {
+                                      NewNote(key + "/");
+                                    }},
+                                   {"New Folder Here",
+                                    [this, key] {
+                                      NewFolder(key + "/");
+                                    }},
+                                   {"", nullptr},
+                                   {item->expanded ? "Collapse" : "Expand",
+                                    [this, folder] {
+                                      Activate(folder);
+                                    }},
+                                   {"Open Folder", [this, key] {
+                                      Reveal(key, gui::Reveal::kFolder);
+                                    }}};
+    std::error_code gone;
+    if (std::filesystem::is_empty(root_ / PathFromUtf8(key), gone) && !gone) {
+      choices.insert(choices.end(),
+                     {{"", nullptr}, {"Remove Empty Folder", [this, key] {
+                                        RemoveFolder(key);
+                                      }}});
+    }
+    return Popup(choices);
   }
   Popup({{"Open",
           [this, key] {
@@ -833,6 +971,10 @@ void MainFrame::SidebarMenu(const ListItem* item) {
          {"Copy Path",
           [this, key] {
             CopyPath(key);
+          }},
+         {"Open Containing Folder",
+          [this, key] {
+            ShowNote(key);
           }},
          {"", nullptr},
          {"Move to Trash", [this, key] {
@@ -870,6 +1012,10 @@ void MainFrame::TabMenu(Document&) {
          {"Copy Path",
           [this] {
             CopyPathCommand();
+          }},
+         {"Open Containing Folder",
+          [this] {
+            ContainingFolderCommand();
           }},
          {"Reveal in Sidebar", [this] {
             RevealCommand();
@@ -912,8 +1058,12 @@ void MainFrame::EditorMenu(Document& document) {
           [this] {
             RenameCommand();
           }},
-         {"Copy Note Path", [this] {
+         {"Copy Note Path",
+          [this] {
             CopyPathCommand();
+          }},
+         {"Open Containing Folder", [this] {
+            ContainingFolderCommand();
           }}});
 }
 
@@ -934,8 +1084,12 @@ void MainFrame::ReaderMenu(Document& document) {
           [this] {
             if (auto* current = Current()) ShowAs(*current, View::kSource);
           }},
-         {"Copy Note Path", [this] {
+         {"Copy Note Path",
+          [this] {
             CopyPathCommand();
+          }},
+         {"Open Containing Folder", [this] {
+            ContainingFolderCommand();
           }}});
 }
 
@@ -982,7 +1136,13 @@ void MainFrame::ReloadExternalChanges() {
   Guard([this] {
     workspace_.InvalidateIndex();
     documents_->Reload();
+    const ListItem* selected = tree_->Current();
+    const wxString folder =
+        selected != nullptr && selected->kind == ListItem::Kind::kFolder
+            ? selected->key
+            : wxString();
     RefreshSidebar();
+    if (!folder.empty()) tree_->Select(folder, ListItem::Kind::kFolder);
   });
 }
 

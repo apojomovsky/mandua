@@ -138,9 +138,10 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
   if (!Select(selected)) Refresh();
 }
 
-bool NoteList::Select(const wxString& key) {
+bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
   for (std::size_t i = 0; i < items_.size(); ++i) {
-    if (items_[i].kind == ListItem::Kind::kFolder || items_[i].key != key) {
+    const bool folder = items_[i].kind == ListItem::Kind::kFolder;
+    if (folder != (kind == ListItem::Kind::kFolder) || items_[i].key != key) {
       continue;
     }
     selected_ = static_cast<int>(i);

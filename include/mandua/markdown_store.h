@@ -59,6 +59,26 @@ class MarkdownStore {
    */
   [[nodiscard]] std::vector<NoteStamp> Stamps() const;
 
+  /** @brief Lists the folders holding nothing but hidden files.
+   * @return Sorted paths; folders that only hold such folders are left out.
+   * @throws std::filesystem::filesystem_error on filesystem errors.
+   */
+  [[nodiscard]] std::vector<std::string> EmptyFolders() const;
+
+  /** @brief Creates a folder and the missing ones around it.
+   * @param path Path following the rules of note identifiers.
+   * @throws std::invalid_argument if the path is invalid or taken.
+   * @throws std::filesystem::filesystem_error on filesystem errors.
+   */
+  void CreateFolder(std::string_view path) const;
+
+  /** @brief Removes a folder that holds nothing, hidden files included.
+   * @param path Path of the folder.
+   * @throws std::invalid_argument if it is invalid, absent or not empty.
+   * @throws std::filesystem::filesystem_error on filesystem errors.
+   */
+  void RemoveFolder(std::string_view path) const;
+
   /** @brief Removes a note file.
    * @param id Valid note identifier.
    * @return True if the note was removed, false if it was absent.
@@ -78,6 +98,7 @@ class MarkdownStore {
  private:
   std::filesystem::path root_;
   [[nodiscard]] std::filesystem::path NotePath(std::string_view id) const;
+  [[nodiscard]] std::filesystem::path FolderPath(std::string_view path) const;
 };
 
 }  // namespace mandua

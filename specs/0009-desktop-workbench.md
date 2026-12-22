@@ -79,6 +79,14 @@ same anywhere in the window.
 A name follows the rules for new notes and may move the note to another folder.
 An existing note is never replaced. The MCP server offers the same operation.
 
+## About
+
+*About Mandu'a*, in the Help menu and the palette, shows the version, commit,
+build type, compiler and system, and the version of every library in the desktop
+app. *Copy* puts the same text on the clipboard, for bug reports. A commit marked
+as modified was built with changes that are not in it; outside a Git checkout it
+is unknown.
+
 ## Not included
 
 Replace, synced scrolling, the same note in two panes, custom key bindings and

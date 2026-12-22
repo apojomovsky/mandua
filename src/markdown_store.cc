@@ -107,6 +107,68 @@ std::vector<NoteStamp> MarkdownStore::Stamps() const {
   return stamps;
 }
 
+std::vector<std::string> MarkdownStore::EmptyFolders() const {
+  std::vector<std::string> folders;
+  // The contents of a folder come right after it.
+  std::optional<std::string> last;
+  int depth = 0;
+  const auto flush = [&] {
+    if (last && IsSafeRelativePath(*last)) folders.push_back(std::move(*last));
+    last.reset();
+  };
+  std::filesystem::recursive_directory_iterator entries(
+      root_, std::filesystem::directory_options::skip_permission_denied);
+  for (auto at = begin(entries); at != end(entries); ++at) {
+    const auto& path = at->path();
+    // Unlike symlink_status, these do not ask the disk again.
+    const bool folder = !at->is_symlink() && at->is_directory();
+    if (path.filename().native().front() == '.') {
+      if (folder) at.disable_recursion_pending();
+      continue;
+    }
+    if (at.depth() > depth) last.reset();
+    flush();
+    if (!folder) continue;
+    depth = at.depth();
+    const auto utf8 = path.lexically_relative(root_).generic_u8string();
+    last.emplace(utf8.begin(), utf8.end());
+  }
+  flush();
+  std::sort(folders.begin(), folders.end());
+  return folders;
+}
+
+std::filesystem::path MarkdownStore::FolderPath(std::string_view path) const {
+  if (!IsSafeRelativePath(path)) {
+    throw std::invalid_argument("Not a usable folder name: " +
+                                std::string(path));
+  }
+  // Checks that nothing on the way is a link or a file.
+  return NotePath(std::string(path) + "/note").parent_path();
+}
+
+void MarkdownStore::CreateFolder(std::string_view path) const {
+  const auto folder = FolderPath(path);
+  if (std::filesystem::exists(folder)) {
+    throw std::invalid_argument("A folder named " + std::string(path) +
+                                " already exists");
+  }
+  std::filesystem::create_directories(folder);
+}
+
+void MarkdownStore::RemoveFolder(std::string_view path) const {
+  const auto folder = FolderPath(path);
+  if (!std::filesystem::exists(folder)) {
+    throw std::invalid_argument("Folder not found: " + std::string(path));
+  }
+  if (!std::filesystem::is_empty(folder)) {
+    throw std::invalid_argument("The folder " + std::string(path) +
+                                " is not empty");
+  }
+  // Fails rather than lose a file that appeared meanwhile.
+  std::filesystem::remove(folder);
+}
+
 bool MarkdownStore::Remove(std::string_view id) const {
   const auto path = NotePath(id);
   const auto status = std::filesystem::symlink_status(path);

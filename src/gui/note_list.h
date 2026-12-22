@@ -78,11 +78,12 @@ class NoteList : public wxVScrolledWindow {
    */
   void SetItems(std::vector<ListItem> items, const wxString& selected);
 
-  /** @brief Highlights a note already in the list, without reporting it.
-   * @param key Key of the note.
+  /** @brief Highlights a row already in the list, without reporting it.
+   * @param key Key of the row.
+   * @param kind Kind of the row; a folder may share its key with a note.
    * @return False if no row holds it, leaving the selection unchanged.
    */
-  bool Select(const wxString& key);
+  bool Select(const wxString& key, ListItem::Kind kind = ListItem::Kind::kNote);
 
   /** @brief Moves the selection and reports it.
    * @param delta Rows to move; clamped to the list.

@@ -30,6 +30,8 @@ uses the same core as the desktop and terminal interfaces.
 | `attach_file` | Pasting or inserting a file |
 | `read_attachment` | Seeing a picture or file |
 | `trash_note` | Move to trash |
+| `create_folder` | New folder |
+| `remove_folder` | Remove empty folder |
 | `sync_notes` | Sync now |
 
 New interface features must add the corresponding tool in the same change.
