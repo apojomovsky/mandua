@@ -194,6 +194,14 @@ TEST_CASE("Vim keeps CRLF line endings and multi-byte characters") {
   CHECK(Run("|ñandutí che", "dw") == "|che");
 }
 
+TEST_CASE("Vim registers can be shared between editors") {
+  Editor source("|one\ntwo");
+  source.Type("yy");
+  Editor target("|three");
+  target.vim.TakeRegister(source.vim);
+  CHECK(target.Type("p").text == "three\none");
+}
+
 TEST_CASE("Vim hands history to the editor and swallows unknown keys") {
   Editor editor("|abc");
   editor.Type("u");

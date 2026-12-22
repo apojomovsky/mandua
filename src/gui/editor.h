@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "mandua/settings.h"
 #include "mandua/vim.h"
 
 namespace mandua::gui {
@@ -15,8 +16,26 @@ class Editor : public wxStyledTextCtrl {
  public:
   /** @brief Creates an empty editor.
    * @param parent Owning window.
+   * @param settings Appearance and editing preferences.
    */
-  explicit Editor(wxWindow* parent);
+  Editor(wxWindow* parent, const Settings& settings);
+
+  /** @brief Applies preferences and the current theme.
+   * @param settings Appearance and editing preferences.
+   */
+  void ApplyAppearance(const Settings& settings);
+
+  /** @brief Selects the next occurrence of a text, wrapping around.
+   * @param needle Text to find, ignoring case.
+   * @param forward Whether to search towards the end.
+   * @return False if the note does not contain it.
+   */
+  bool Find(const wxString& needle, bool forward);
+
+  /** @brief Takes over the Vim register of another editor.
+   * @param other Source of the register.
+   */
+  void TakeRegister(const Editor& other) { vim_.TakeRegister(other.vim_); }
 
   /** @brief Replaces the document and forgets undo history.
    * @param contents Note bytes; kept exactly.
@@ -50,7 +69,7 @@ class Editor : public wxStyledTextCtrl {
   void OnModeChange(std::function<void()> callback);
 
  private:
-  void ApplyStyles();
+  void ApplyStyles(const Settings& settings);
   void CentreColumn();
   bool Feed(std::string_view key);
   void HandleKeyDown(wxKeyEvent& event);
@@ -59,6 +78,8 @@ class Editor : public wxStyledTextCtrl {
   void Restore(VimResult::History history);
   void ShowMode();
 
+  int line_width_ = 760;
+  bool line_numbers_ = false;
   Vim vim_;
   bool vim_enabled_ = false;
   bool restoring_ = false;

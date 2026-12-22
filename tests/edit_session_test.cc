@@ -25,6 +25,18 @@ TEST_CASE("a session saves only edits and follows conflict copies") {
   REQUIRE(workspace.Read("a") == "external");
 }
 
+TEST_CASE("a renamed note stays open and saves to its new name") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  mandua::EditSession session(workspace);
+  REQUIRE(session.Open("a"));
+  REQUIRE(session.Rename("b") == "b");
+  REQUIRE_FALSE(session.Save("mine")->conflict);
+  REQUIRE(workspace.Read("b") == "mine");
+  REQUIRE_FALSE(workspace.Read("a"));
+}
+
 TEST_CASE("refreshing picks up external edits and deletion") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

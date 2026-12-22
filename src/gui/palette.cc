@@ -8,37 +8,40 @@
 
 namespace mandua::gui {
 
-Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider)
+Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
+                 const wxString& initial)
     : wxDialog(parent, wxID_ANY, "Quick open", wxDefaultPosition, wxDefaultSize,
                wxBORDER_NONE),
       provider_(std::move(provider)) {
-  SetBackgroundColour(kBorder);
+  SetBackgroundColour(Colours().border);
   auto* panel = new wxPanel(this);
-  panel->SetBackgroundColour(kSidebar);
+  panel->SetBackgroundColour(Colours().sidebar);
   query_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
                           wxTE_PROCESS_ENTER);
   query_->SetFont(UiFont(12));
   query_->SetHint(hint);
-  list_ = new NoteList(panel, kSidebar);
+  list_ = new NoteList(panel, &Theme::sidebar);
   list_->SetHandlers({nullptr,
                       [this](const ListItem& item) {
                         choice_ = item;
                         EndModal(wxID_OK);
                       },
-                      nullptr});
+                      nullptr, nullptr});
+  query_->ChangeValue(initial);
+  query_->SelectAll();
 
   auto* inner = new wxBoxSizer(wxVERTICAL);
-  inner->Add(query_, 0, wxEXPAND | wxALL, FromDIP(10));
-  inner->Add(list_, 1, wxEXPAND | wxBOTTOM, FromDIP(6));
+  inner->Add(query_, 0, wxEXPAND | wxALL, Px(this, 10));
+  inner->Add(list_, 1, wxEXPAND | wxBOTTOM, Px(this, 6));
   panel->SetSizer(inner);
   auto* outer = new wxBoxSizer(wxVERTICAL);
   outer->Add(panel, 1, wxEXPAND | wxALL, 1);
   SetSizer(outer);
 
-  SetSize(FromDIP(wxSize(580, 380)));
+  SetSize(wxSize(Px(this, 580), Px(this, 380)));
   const wxRect frame = parent->GetScreenRect();
   SetPosition(wxPoint(frame.x + (frame.width - GetSize().x) / 2,
-                      frame.y + FromDIP(90)));
+                      frame.y + Px(this, 90)));
 
   query_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
     RefreshRows();

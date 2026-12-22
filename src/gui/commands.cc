@@ -1,0 +1,358 @@
+// The command table and what each command does.
+
+#include <wx/clipbrd.h>
+#include <wx/menu.h>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "gui/main_frame.h"
+#include "gui/palette.h"
+#include "gui/settings_dialog.h"
+#include "mandua/note_tree.h"
+
+namespace mandua::gui {
+namespace {
+
+wxString Utf(const std::string& text) {
+  return wxString::FromUTF8(text.data(), text.size());
+}
+
+}  // namespace
+
+const std::vector<MainFrame::Command>& MainFrame::Commands() {
+  static const std::vector<Command> commands = {
+      {"&File", "New Note", "Ctrl+N", "", &MainFrame::NewNoteCommand},
+      {"&File", "Save", "Ctrl+S", "", &MainFrame::SaveCommand},
+      {"&File", "Rename Note", "F2", "", &MainFrame::RenameCommand},
+      {"&File", "Duplicate Note", "", "", &MainFrame::DuplicateCommand},
+      {"&File", "Move to Trash", "Ctrl+Shift+D", "", &MainFrame::TrashCommand},
+      {"&File", nullptr, "", "", nullptr},
+      {"&File", "Close Tab", "Ctrl+W", "", &MainFrame::CloseTabCommand},
+      {"&File", "Close Other Tabs", "", "", &MainFrame::CloseOthersCommand},
+      {"&File", "Close Tabs to the Right", "", "",
+       &MainFrame::CloseRightCommand},
+      {"&File", "Close All Tabs", "", "Ctrl+K Ctrl+W",
+       &MainFrame::CloseAllCommand},
+      {"&File", "Reopen Closed Tab", "Ctrl+Shift+T", "",
+       &MainFrame::ReopenCommand},
+      {"&File", nullptr, "", "", nullptr},
+      {"&File", "Quit", "Ctrl+Q", "", &MainFrame::QuitCommand},
+      // Editing keys belong to whichever control has the focus, so they are not
+      // registered as menu shortcuts.
+      {"&Edit", "Undo", "", "Ctrl+Z", &MainFrame::UndoCommand},
+      {"&Edit", "Redo", "", "Ctrl+Y", &MainFrame::RedoCommand},
+      {"&Edit", nullptr, "", "", nullptr},
+      {"&Edit", "Cut", "", "Ctrl+X", &MainFrame::CutCommand},
+      {"&Edit", "Copy", "", "Ctrl+C", &MainFrame::CopyCommand},
+      {"&Edit", "Paste", "", "Ctrl+V", &MainFrame::PasteCommand},
+      {"&Edit", "Select All", "", "Ctrl+A", &MainFrame::SelectAllCommand},
+      {"&Edit", nullptr, "", "", nullptr},
+      {"&Edit", "Find in Note", "Ctrl+F", "", &MainFrame::FindCommand},
+      {"&Edit", "Search All Notes", "Ctrl+Shift+F", "",
+       &MainFrame::SearchCommand},
+      {"&Edit", "Copy Note Path", "", "", &MainFrame::CopyPathCommand},
+      {"&View", "Command Palette", "Ctrl+Shift+P", "",
+       &MainFrame::PaletteCommand},
+      {"&View", nullptr, "", "", nullptr},
+      {"&View", "Toggle Sidebar", "Ctrl+B", "",
+       &MainFrame::ToggleSidebarCommand},
+      {"&View", "Focus Sidebar", "Ctrl+Shift+E", "",
+       &MainFrame::FocusSidebarCommand},
+      {"&View", "Split Right", "Ctrl+\\", "", &MainFrame::SplitRightCommand},
+      {"&View", "Split Down", "", "", &MainFrame::SplitDownCommand},
+      {"&View", nullptr, "", "", nullptr},
+      {"&View", "Zoom In", "Ctrl+=", "", &MainFrame::ZoomInCommand},
+      {"&View", "Zoom Out", "Ctrl+-", "", &MainFrame::ZoomOutCommand},
+      {"&View", "Reset Zoom", "Ctrl+0", "", &MainFrame::ZoomResetCommand},
+      {"&View", nullptr, "", "", nullptr},
+      {"&View", "Toggle Vim Mode", "", "", &MainFrame::VimCommand},
+      {"&View", "Toggle Light Theme", "", "", &MainFrame::ThemeCommand},
+      {"&View", "Settings", "Ctrl+,", "", &MainFrame::SettingsCommand},
+      {"&Go", "Quick Open", "Ctrl+P", "", &MainFrame::QuickOpenCommand},
+      {"&Go", "Next Tab", "", "Ctrl+Tab", &MainFrame::NextTabCommand},
+      {"&Go", "Previous Tab", "", "Ctrl+Shift+Tab",
+       &MainFrame::PreviousTabCommand},
+      {"&Go", "Reveal Note in Sidebar", "", "", &MainFrame::RevealCommand},
+  };
+  return commands;
+}
+
+void MainFrame::BuildMenus() {
+  auto* bar = new wxMenuBar;
+  wxMenu* menu = nullptr;
+  std::string name;
+  int id = wxID_HIGHEST;
+  for (const Command& command : Commands()) {
+    if (name != command.menu) {
+      name = command.menu;
+      menu = new wxMenu;
+      bar->Append(menu, name);
+    }
+    if (command.title == nullptr) {
+      menu->AppendSeparator();
+      continue;
+    }
+    wxString label = command.title;
+    if (command.shortcut[0] != '\0') label += wxString("\t") + command.shortcut;
+    menu->Append(++id, label);
+    Bind(
+        wxEVT_MENU,
+        [this, &command](wxCommandEvent&) {
+          Run(command);
+        },
+        id);
+  }
+  SetMenuBar(bar);
+}
+
+void MainFrame::Run(const Command& command) {
+  // Ctrl+K Ctrl+W may reach the menu shortcut of Ctrl+W.
+  const bool chord = chord_;
+  chord_ = false;
+  if (chord && command.run == &MainFrame::CloseTabCommand) {
+    return CloseAllCommand();
+  }
+  Guard([this, &command] {
+    (this->*command.run)();
+  });
+}
+
+void MainFrame::PaletteCommand() {
+  std::vector<std::string> titles;
+  for (const Command& command : Commands()) {
+    if (command.title != nullptr && command.run != &MainFrame::PaletteCommand) {
+      titles.emplace_back(command.title);
+    }
+  }
+  const auto find = [](const wxString& title) -> const Command* {
+    for (const Command& command : Commands()) {
+      if (command.title != nullptr && title == command.title) return &command;
+    }
+    return nullptr;
+  };
+  Palette palette(this, "Run a command", [&](const wxString& query) {
+    std::vector<ListItem> items;
+    for (const auto& title : FuzzyFilter(titles, query.utf8_string())) {
+      const Command* command = find(Utf(title));
+      const char* keys =
+          command->shortcut[0] != '\0' ? command->shortcut : command->keys;
+      items.push_back(
+          {ListItem::Kind::kNote, Utf(title), Utf(title), keys, 0, true});
+    }
+    return items;
+  });
+  if (const auto choice = palette.Choose()) {
+    if (const Command* command = find(choice->key)) Run(*command);
+  }
+}
+
+void MainFrame::SaveCommand() {
+  if (auto* document = Current()) documents_->Save(*document);
+}
+
+void MainFrame::RenameCommand() {
+  if (auto* document = Current()) RenameNote(document->Id());
+}
+
+void MainFrame::DuplicateCommand() {
+  if (auto* document = Current()) DuplicateNote(document->Id());
+}
+
+void MainFrame::TrashCommand() {
+  if (auto* document = Current()) TrashNote(document->Id());
+}
+
+void MainFrame::CopyPathCommand() {
+  if (auto* document = Current()) CopyPath(document->Id());
+}
+
+void MainFrame::CloseTabCommand() {
+  if (auto* document = Current()) documents_->Close(*document);
+}
+
+void MainFrame::CloseTabs(const std::vector<Document*>& tabs) {
+  for (auto* document : tabs) documents_->Close(*document);
+}
+
+void MainFrame::CloseOthersCommand() {
+  auto* current = Current();
+  if (current == nullptr) return;
+  auto tabs = documents_->Pane(*current);
+  std::erase(tabs, current);
+  CloseTabs(tabs);
+}
+
+void MainFrame::CloseRightCommand() {
+  auto* current = Current();
+  if (current == nullptr) return;
+  const auto tabs = documents_->Pane(*current);
+  const auto here = std::find(tabs.begin(), tabs.end(), current);
+  CloseTabs({here + 1, tabs.end()});
+}
+
+void MainFrame::CloseAllCommand() {
+  CloseTabs(documents_->All());
+}
+
+void MainFrame::ReopenCommand() {
+  documents_->Reopen();
+}
+
+void MainFrame::UndoCommand() {
+  if (auto* document = Current()) document->Text().Undo();
+}
+
+void MainFrame::RedoCommand() {
+  if (auto* document = Current()) document->Text().Redo();
+}
+
+void MainFrame::CutCommand() {
+  if (auto* document = Current()) document->Text().Cut();
+}
+
+void MainFrame::CopyCommand() {
+  if (auto* document = Current()) document->Text().Copy();
+}
+
+void MainFrame::PasteCommand() {
+  if (auto* document = Current()) document->Text().Paste();
+}
+
+void MainFrame::SelectAllCommand() {
+  if (auto* document = Current()) document->Text().SelectAll();
+}
+
+void MainFrame::FindCommand() {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const wxString selected = document->Text().GetSelectedText();
+  find_bar_->Show();
+  content_->Layout();
+  if (!selected.empty() && !selected.Contains("\n")) {
+    find_->ChangeValue(selected);
+  }
+  find_->SetFocus();
+  find_->SelectAll();
+}
+
+void MainFrame::SearchCommand() {
+  if (!splitter_->IsSplit()) ToggleSidebarCommand();
+  workspace_.InvalidateIndex();
+  search_->SetFocus();
+  search_->SelectAll();
+}
+
+void MainFrame::ToggleSidebarCommand() {
+  settings_.sidebar_visible = !splitter_->IsSplit();
+  if (splitter_->IsSplit()) {
+    settings_.sidebar_width = ToDIP(splitter_->GetSashPosition());
+    splitter_->Unsplit(sidebar_);
+    if (auto* document = Current()) document->Text().SetFocus();
+  } else {
+    sidebar_->Show();
+    splitter_->SplitVertically(sidebar_, content_,
+                               FromDIP(settings_.sidebar_width));
+  }
+  SaveSettings(root_, settings_);
+}
+
+void MainFrame::FocusSidebarCommand() {
+  if (!splitter_->IsSplit()) ToggleSidebarCommand();
+  tree_->SetFocus();
+}
+
+void MainFrame::SplitRightCommand() {
+  documents_->SplitCurrent(wxRIGHT);
+}
+
+void MainFrame::SplitDownCommand() {
+  documents_->SplitCurrent(wxBOTTOM);
+}
+
+void MainFrame::VimCommand() {
+  settings_.vim_mode = !settings_.vim_mode;
+  ChangeSettings();
+  Report(settings_.vim_mode ? "Vim mode on" : "Vim mode off");
+}
+
+void MainFrame::ThemeCommand() {
+  settings_.light_theme = !settings_.light_theme;
+  ChangeSettings();
+}
+
+void MainFrame::SettingsCommand() {
+  SettingsDialog dialog(this, settings_, [this] {
+    Guard([this] {
+      ChangeSettings();
+    });
+  });
+  dialog.ShowModal();
+  if (auto* document = Current()) document->Text().SetFocus();
+}
+
+void MainFrame::QuickOpenCommand() {
+  documents_->SaveAll();
+  workspace_.InvalidateIndex();
+  const auto ids = workspace_.Notes();
+  Palette palette(this, "Open or create a note", [&](const wxString& query) {
+    std::vector<ListItem> items;
+    bool exact = false;
+    for (const auto& id : FuzzyFilter(ids, query.utf8_string())) {
+      const auto slash = id.find_last_of('/');
+      ListItem item;
+      item.key = Utf(id);
+      item.label = Utf(id.substr(slash + 1));
+      if (slash != std::string::npos) item.detail = Utf(id.substr(0, slash));
+      exact = exact || item.key == query;
+      items.push_back(std::move(item));
+    }
+    if (!exact && !query.Strip(wxString::both).empty()) {
+      items.push_back({ListItem::Kind::kCreate, query,
+                       "Create \"" + query + "\"", "", 0, true});
+    }
+    return items;
+  });
+  const auto choice = palette.Choose();
+  if (!choice) return;
+  if (choice->kind == ListItem::Kind::kCreate) {
+    CreateNote(choice->key.utf8_string());
+  } else {
+    OpenNote(choice->key.utf8_string());
+  }
+}
+
+void MainFrame::NextTabCommand() {
+  documents_->Step(1);
+}
+
+void MainFrame::PreviousTabCommand() {
+  documents_->Step(-1);
+}
+
+void MainFrame::RevealCommand() {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const std::string& id = document->Id();
+  for (auto slash = id.find('/'); slash != std::string::npos;
+       slash = id.find('/', slash + 1)) {
+    collapsed_.erase(id.substr(0, slash));
+  }
+  search_->ChangeValue("");
+  RefreshSidebar();
+  FocusSidebarCommand();
+}
+
+void MainFrame::CopyPath(const std::string& id) {
+  auto path = std::filesystem::absolute(root_) /
+              std::filesystem::path(std::u8string(id.begin(), id.end()));
+  path += ".md";
+  if (wxTheClipboard->Open()) {
+    wxTheClipboard->SetData(new wxTextDataObject(Utf(path.string())));
+    wxTheClipboard->Close();
+    Report("Path copied");
+  }
+}
+
+}  // namespace mandua::gui

@@ -2,40 +2,62 @@
 
 #include <wx/colour.h>
 #include <wx/font.h>
-#include <wx/string.h>
+#include <wx/window.h>
+
+#include "mandua/settings.h"
 
 namespace mandua::gui {
 
-/** @brief Sidebar and chrome background. */
-inline const wxColour kSidebar(23, 23, 28);
-/** @brief Writing surface background. */
-inline const wxColour kSurface(30, 30, 36);
-/** @brief Raised elements such as the quick switcher and hovered rows. */
-inline const wxColour kRaised(37, 37, 46);
-/** @brief Hairline separators. */
-inline const wxColour kBorder(44, 44, 54);
-/** @brief Primary text. */
-inline const wxColour kText(214, 214, 222);
-/** @brief Strong text such as headings. */
-inline const wxColour kBright(242, 242, 247);
-/** @brief Secondary text. */
-inline const wxColour kMuted(128, 128, 144);
-/** @brief Accent used for the caret, links and markers. */
-inline const wxColour kAccent(167, 139, 250);
-/** @brief Selected row and text selection background. */
-inline const wxColour kSelection(58, 51, 87);
-/** @brief Warnings such as conflicts and failed saves. */
-inline const wxColour kWarning(245, 184, 105);
-/** @brief Code text. */
-inline const wxColour kCode(148, 211, 162);
+/** @brief Colours of the current theme. */
+struct Theme {
+  /** @brief Sidebar and chrome background. */
+  wxColour sidebar;
+  /** @brief Writing surface background. */
+  wxColour surface;
+  /** @brief Raised elements such as hovered rows. */
+  wxColour raised;
+  /** @brief Hairline separators. */
+  wxColour border;
+  /** @brief Primary text. */
+  wxColour text;
+  /** @brief Strong text such as headings. */
+  wxColour bright;
+  /** @brief Secondary text. */
+  wxColour muted;
+  /** @brief Accent used for the caret, links and markers. */
+  wxColour accent;
+  /** @brief Selected row and text selection background. */
+  wxColour selection;
+  /** @brief Warnings such as conflicts and failed saves. */
+  wxColour warning;
+  /** @brief Code text. */
+  wxColour code;
+};
 
-/** @brief Gets the interface font.
- * @param points Size in points.
+/** @brief Gets the current colours.
+ * @return Theme chosen by the last ApplyTheme.
+ */
+const Theme& Colours();
+
+/** @brief Switches colours and zoom, and restyles native controls.
+ *
+ * Windows that cache a colour or a font must be restyled afterwards.
+ * @param settings Preferences holding the theme, accent and zoom.
+ */
+void ApplyTheme(const Settings& settings);
+
+/** @brief Gets the interface font at the current zoom.
+ * @param points Size in points at normal zoom.
  * @param weight Font weight.
  * @return Inter, or the closest font the system substitutes.
  */
-inline wxFont UiFont(double points, wxFontWeight weight = wxFONTWEIGHT_NORMAL) {
-  return wxFont(wxFontInfo(points).FaceName("Inter").Weight(weight));
-}
+wxFont UiFont(double points, wxFontWeight weight = wxFONTWEIGHT_NORMAL);
+
+/** @brief Scales a length by the display density and the current zoom.
+ * @param window Window the length belongs to.
+ * @param dip Length in device-independent pixels at normal zoom.
+ * @return Length in pixels.
+ */
+int Px(const wxWindow* window, int dip);
 
 }  // namespace mandua::gui

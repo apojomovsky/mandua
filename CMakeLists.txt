@@ -44,9 +44,10 @@ if(MANDUA_GUI)
   if(UNIX AND NOT APPLE AND NOT CMAKE_CROSSCOMPILING)
     find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
   endif()
-  find_package(wxWidgets 3.2 REQUIRED COMPONENTS stc core base)
-  add_executable(mandua-gui src/gui/bar.cc src/gui/editor.cc src/gui/main.cc
-                 src/gui/main_frame.cc src/gui/note_list.cc src/gui/palette.cc)
+  find_package(wxWidgets 3.2 REQUIRED COMPONENTS aui stc core base)
+  add_executable(mandua-gui src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/main.cc
+                 src/gui/main_frame.cc src/gui/note_list.cc src/gui/palette.cc src/gui/settings_dialog.cc
+                 src/gui/tab_art.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src)
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})

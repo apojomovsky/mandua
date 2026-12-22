@@ -7,22 +7,18 @@
 
 namespace mandua::gui {
 
-Editor::Editor(wxWindow* parent)
+Editor::Editor(wxWindow* parent, const Settings& settings)
     : wxStyledTextCtrl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                        wxBORDER_NONE) {
   SetCodePage(wxSTC_CP_UTF8);
-  ApplyStyles();
   for (int margin = 0; margin < 5; ++margin) SetMarginWidth(margin, 0);
-  SetWrapMode(wxSTC_WRAP_WORD);
+  SetMarginType(0, wxSTC_MARGIN_NUMBER);
   SetUseHorizontalScrollBar(false);
   SetEndAtLastLine(false);
-  SetExtraAscent(FromDIP(3));
-  SetExtraDescent(FromDIP(3));
-  SetCaretForeground(kAccent);
-  SetCaretWidth(FromDIP(2));
-  SetSelBackground(true, kSelection);
-  SetTabWidth(4);
   SetUseTabs(false);
+  // The window offers its own context menu.
+  UsePopUp(wxSTC_POPUP_NEVER);
+  ApplyAppearance(settings);
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     CentreColumn();
     event.Skip();
@@ -213,22 +209,59 @@ std::string Editor::Bytes() {
   return std::string(raw.data(), static_cast<std::size_t>(GetTextLength()));
 }
 
-void Editor::ApplyStyles() {
-  const wxFont body = UiFont(12);
-  const wxFont code(wxFontInfo(11).FaceName("JetBrains Mono"));
+void Editor::ApplyAppearance(const Settings& settings) {
+  line_width_ = settings.line_width;
+  line_numbers_ = settings.line_numbers;
+  SetWrapMode(settings.word_wrap ? wxSTC_WRAP_WORD : wxSTC_WRAP_NONE);
+  SetUseHorizontalScrollBar(!settings.word_wrap);
+  SetTabWidth(settings.tab_width);
+  SetExtraAscent(Px(this, 3));
+  SetExtraDescent(Px(this, 3));
+  SetCaretForeground(Colours().accent);
+  SetCaretWidth(Px(this, 2));
+  SetSelBackground(true, Colours().selection);
+  ApplyStyles(settings);
+  CentreColumn();
+}
+
+bool Editor::Find(const wxString& needle, bool forward) {
+  if (needle.empty()) return false;
+  SetSearchFlags(0);
+  const int length = GetTextLength();
+  const auto search = [&](int from, int to) {
+    SetTargetStart(from);
+    SetTargetEnd(to);
+    return SearchInTarget(needle) >= 0;
+  };
+  // A reversed target range searches backwards.
+  const bool found =
+      forward ? search(GetSelectionEnd(), length) || search(0, length)
+              : search(GetSelectionStart(), 0) || search(length, 0);
+  if (!found) return false;
+  SetSelection(GetTargetStart(), GetTargetEnd());
+  return true;
+}
+
+void Editor::ApplyStyles(const Settings& settings) {
+  const Theme& colours = Colours();
+  wxFont body = UiFont(settings.font_size);
+  body.SetFaceName(wxString::FromUTF8(settings.editor_font.c_str()));
+  wxFont code = UiFont(settings.font_size - 1);
+  code.SetFaceName("JetBrains Mono");
   StyleSetFont(wxSTC_STYLE_DEFAULT, body);
-  StyleSetForeground(wxSTC_STYLE_DEFAULT, kText);
-  StyleSetBackground(wxSTC_STYLE_DEFAULT, kSurface);
+  StyleSetForeground(wxSTC_STYLE_DEFAULT, colours.text);
+  StyleSetBackground(wxSTC_STYLE_DEFAULT, colours.surface);
   StyleClearAll();
   SetLexer(wxSTC_LEX_MARKDOWN);
+  StyleSetForeground(wxSTC_STYLE_LINENUMBER, colours.muted);
 
   for (int style = wxSTC_MARKDOWN_HEADER1; style <= wxSTC_MARKDOWN_HEADER6;
        ++style) {
-    StyleSetForeground(style, kBright);
+    StyleSetForeground(style, colours.bright);
     StyleSetBold(style, true);
   }
   for (const int style : {wxSTC_MARKDOWN_STRONG1, wxSTC_MARKDOWN_STRONG2}) {
-    StyleSetForeground(style, kBright);
+    StyleSetForeground(style, colours.bright);
     StyleSetBold(style, true);
   }
   for (const int style : {wxSTC_MARKDOWN_EM1, wxSTC_MARKDOWN_EM2}) {
@@ -237,22 +270,32 @@ void Editor::ApplyStyles() {
   for (const int style :
        {wxSTC_MARKDOWN_CODE, wxSTC_MARKDOWN_CODE2, wxSTC_MARKDOWN_CODEBK}) {
     StyleSetFont(style, code);
-    StyleSetForeground(style, kCode);
+    StyleSetForeground(style, colours.code);
   }
   for (const int style : {wxSTC_MARKDOWN_ULIST_ITEM, wxSTC_MARKDOWN_OLIST_ITEM,
                           wxSTC_MARKDOWN_LINK}) {
-    StyleSetForeground(style, kAccent);
+    StyleSetForeground(style, colours.accent);
   }
   for (const int style : {wxSTC_MARKDOWN_BLOCKQUOTE, wxSTC_MARKDOWN_HRULE,
                           wxSTC_MARKDOWN_STRIKEOUT}) {
-    StyleSetForeground(style, kMuted);
+    StyleSetForeground(style, colours.muted);
   }
+  Colourise(0, -1);
 }
 
 void Editor::CentreColumn() {
   const int width = GetClientSize().GetWidth();
-  const int margin = std::max(FromDIP(40), (width - FromDIP(760)) / 2);
-  SetMargins(margin, margin);
+  const int column = Px(this, line_width_);
+  const int margin = std::max(Px(this, 40), (width - column) / 2);
+  if (line_numbers_) {
+    // The number margin is right-aligned, so it can take the whole left side
+    // and keep the numbers next to the text.
+    SetMarginWidth(0, margin - Px(this, 12));
+    SetMargins(Px(this, 12), margin);
+  } else {
+    SetMarginWidth(0, 0);
+    SetMargins(margin, margin);
+  }
 }
 
 }  // namespace mandua::gui

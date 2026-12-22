@@ -66,6 +66,14 @@ class Vim {
    */
   void Reset();
 
+  /** @brief Takes over the unnamed register of another editor.
+   * @param other Source of the register.
+   */
+  void TakeRegister(const Vim& other) {
+    register_ = other.register_;
+    register_linewise_ = other.register_linewise_;
+  }
+
   /** @brief Gets where a Normal mode cursor may rest.
    * @param text Whole buffer.
    * @param cursor Wanted byte offset.

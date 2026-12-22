@@ -150,7 +150,8 @@ printf 'uno dos\ntres\n' >"$notes/vim.md"
 start
 key ctrl+comma
 shot 08-settings
-key Return
+key space
+key Escape
 key ctrl+p
 text "vim"
 key Return
@@ -174,5 +175,101 @@ wait "$pid" || fail "application exited with an error"
 pid=
 printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "insert did not undo"
 grep -q "^vim=on$" "$notes/.mandua/settings" || fail "setting not saved"
+
+# Workbench: tabs, splits, renaming, zoom, themes and session restore.
+setting() {
+  grep -q "^$1$" "$notes/.mandua/settings"
+}
+open() {
+  key ctrl+p
+  text "$1"
+  key Return
+}
+sed -i 's/^vim=on$/vim=off/' "$notes/.mandua/settings"
+rm -f "$notes/.mandua/session"
+printf 'alpha\n' >"$notes/alpha.md"
+printf 'beta\n' >"$notes/beta.md"
+printf 'gamma\n' >"$notes/gamma.md"
+start
+open alpha
+open beta
+open gamma
+shot 10-tabs
+key alt+3
+key ctrl+End
+text "two"
+key ctrl+Tab
+key ctrl+End
+text "three"
+key ctrl+w
+grep -q "three" "$notes/gamma.md" || fail "closing a tab did not save it"
+key ctrl+shift+t
+key ctrl+End
+text "again"
+key ctrl+s
+grep -q "threeagain" "$notes/gamma.md" || fail "closed tab did not reopen"
+
+key F2
+text "archive/delta"
+key Return
+eventually test -f "$notes/archive/delta.md"
+[ ! -e "$notes/gamma.md" ] || fail "rename left the old file"
+
+key ctrl+shift+p
+text "split right"
+shot 11-commands
+key Return
+shot 12-split
+
+key ctrl+f
+text "alp"
+key Escape
+
+key ctrl+equal
+key ctrl+equal
+eventually setting zoom=2
+shot 13-zoom
+key ctrl+minus
+eventually setting zoom=1
+key ctrl+0
+eventually setting zoom=0
+
+key ctrl+shift+p
+text "light"
+key Return
+eventually setting light=on
+shot 14-light
+key ctrl+comma
+shot 15-settings-light
+key Escape
+
+xdotool mousemove 600 400 click 3
+sleep 0.5
+shot 16-context-menu
+key Escape
+
+# The first row is the "archive" folder; its menu creates a note inside it.
+xdotool mousemove 56 147 click 3
+sleep 0.5
+key Down Return
+text "epsilon"
+key Return
+eventually test -f "$notes/archive/epsilon.md"
+key ctrl+w
+
+key ctrl+b
+eventually setting sidebar=off
+key ctrl+b
+eventually setting sidebar=on
+
+key ctrl+k ctrl+w
+shot 17-empty
+key ctrl+shift+t
+key ctrl+shift+t
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+[ "$(sort -u "$notes/.mandua/session" | wc -l)" -eq 2 ] ||
+  fail "open tabs were not remembered"
 
 echo "gui smoke test passed"

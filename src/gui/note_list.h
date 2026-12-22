@@ -6,6 +6,8 @@
 #include <functional>
 #include <vector>
 
+#include "gui/theme.h"
+
 namespace mandua::gui {
 
 /** @brief One row of a note list. */
@@ -32,19 +34,31 @@ class NoteList : public wxVScrolledWindow {
  public:
   /** @brief Reactions to user input; unset entries are ignored. */
   struct Handlers {
-    /** @brief The selection moved by keyboard. */
+    /** @brief A note was clicked or reached by keyboard. When unset, clicking
+     * activates. */
     std::function<void(const ListItem&)> select;
-    /** @brief A row was clicked or Enter pressed. */
+    /** @brief Enter or a double click, or any click on a folder. */
     std::function<void(const ListItem&)> activate;
-    /** @brief A context menu or deletion was requested for a row. */
-    std::function<void(const ListItem&, bool menu)> remove;
+    /** @brief Deletion of the selected row was requested. */
+    std::function<void(const ListItem&)> remove;
+    /** @brief A context menu was requested for a row, or `nullptr` for the
+     * empty area. */
+    std::function<void(const ListItem*)> menu;
   };
 
   /** @brief Creates an empty list.
    * @param parent Owning window.
-   * @param background Background colour.
+   * @param background Theme colour of the background.
    */
-  NoteList(wxWindow* parent, const wxColour& background);
+  NoteList(wxWindow* parent, wxColour Theme::* background);
+
+  /** @brief Adopts the current theme and zoom. */
+  void Restyle();
+
+  /** @brief Gets the selected row.
+   * @return The row, or `nullptr`.
+   */
+  [[nodiscard]] const ListItem* Current() const;
 
   /** @brief Sets the input handlers.
    * @param handlers New handlers.
@@ -79,7 +93,7 @@ class NoteList : public wxVScrolledWindow {
   int RowAt(const wxMouseEvent& event) const;
   bool Selected() const;
 
-  wxColour background_;
+  wxColour Theme::* background_;
   std::vector<ListItem> items_;
   Handlers handlers_;
   int selected_ = -1;

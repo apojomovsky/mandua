@@ -22,6 +22,11 @@ void EditSession::Close() {
   read_only_ = false;
 }
 
+const std::string& EditSession::Rename(std::string_view name) {
+  id_ = workspace_.Rename(id_, name);
+  return id_;
+}
+
 std::optional<SaveResult> EditSession::Save(std::string_view edited) {
   if (id_.empty() || read_only_ || edited == contents_) return std::nullopt;
   auto result = workspace_.Save(id_, contents_, edited);
