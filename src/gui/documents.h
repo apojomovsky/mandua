@@ -150,6 +150,10 @@ class Documents : public wxAuiNotebook {
     std::function<void(Document&, const std::string& target)> follow;
     /** @brief A context menu was requested in the formatted text. */
     std::function<void(Document&)> reader_menu;
+    /** @brief Paste in an editor; true if it added files instead of text. */
+    std::function<bool(Document&)> paste;
+    /** @brief Files were dropped on an editor. */
+    std::function<void(Document&, const wxArrayString& files)> drop;
   };
 
   /** @brief Creates an area with no tabs.

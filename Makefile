@@ -9,6 +9,8 @@ DOCKER_OPTIONS = --user $(UID_VALUE):$(GID_VALUE) \
 DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 
 NOTES ?= $(HOME)/mandua-notes
+# Folders the desktop app may read files from, mounted read-only.
+FILES ?= $(wildcard $(HOME)/Downloads $(HOME)/Pictures)
 SERVER_DATA ?= $(HOME)/mandua-server-data
 # Reaches a server on this machine or the network; prompts need a terminal.
 SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
@@ -19,7 +21,7 @@ BUILD_TYPE ?= RelWithDebInfo
 
 .PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test sync-test test lint format tidy docs check clean FORCE
 help:
-	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes)' \
+	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
 	  'mcp-config Print the MCP client configuration (NOTES=dir)' \
 	  'sync-setup Connect notes to a server (URL=..., NOTES=dir, ALLOW_HTTP=1)' \
@@ -71,7 +73,9 @@ gui: build
 	@mkdir -p "$(NOTES)"
 	@auth="$${XAUTHORITY:-$$HOME/.Xauthority}"; \
 	  if [ -f "$$auth" ]; then set -- -v "$$auth:/tmp/xauthority:ro" -e XAUTHORITY=/tmp/xauthority; fi; \
+	  for dir in $(abspath $(FILES)); do set -- "$$@" -v "$$dir:$$dir:ro"; done; \
 	  docker run --rm --init $(DOCKER_OPTIONS) "$$@" -v "$(abspath $(NOTES)):/notes" \
+	  -e MANDUA_FILES="$(firstword $(abspath $(FILES)))" \
 	  -v /tmp/.X11-unix:/tmp/.X11-unix -e DISPLAY --hostname "$$(uname -n)" \
 	  --network host \
 	  -e LANG=C.UTF-8 -e NO_AT_BRIDGE=1 $(IMAGE) .build/mandua-gui /notes

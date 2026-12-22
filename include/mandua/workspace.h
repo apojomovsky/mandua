@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/attachments.h"
 #include "mandua/markdown_store.h"
 
 namespace mandua {
@@ -89,6 +90,17 @@ class Workspace {
    * @throws std::runtime_error if the note cannot be moved.
    */
   std::string Rename(std::string_view id, std::string_view name);
+
+  /** @brief Stores a file for a note to link to; see SaveAttachment.
+   * @param id Note identifier.
+   * @param name Preferred filename.
+   * @param bytes Contents.
+   * @return Where it was stored and the Markdown for it.
+   * @throws std::invalid_argument if the note is unsafe or the file too large.
+   * @throws std::runtime_error if the file cannot be written.
+   */
+  Attachment Attach(std::string_view id, std::string_view name,
+                    std::string_view bytes);
 
   /** @brief Makes the next search observe external changes. */
   void InvalidateIndex() { index_stale_ = true; }

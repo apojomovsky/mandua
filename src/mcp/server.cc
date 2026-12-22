@@ -1,10 +1,15 @@
 #include "mcp/server.h"
 
+#include <sodium.h>
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -189,6 +194,73 @@ Json AppendToNote(Workspace& workspace, const Json& arguments) {
   return Saved(workspace.Save(id, current, edited), edited);
 }
 
+constexpr std::size_t kReadLimit = 5U << 20U;
+
+std::string Decode(const std::string& base64) {
+  std::string bytes(base64.size() / 4 * 3 + 3, '\0');
+  std::size_t length = 0;
+  if (sodium_base642bin(reinterpret_cast<unsigned char*>(bytes.data()),
+                        bytes.size(), base64.data(), base64.size(), " \r\n",
+                        &length, nullptr,
+                        sodium_base64_VARIANT_ORIGINAL) != 0) {
+    throw std::invalid_argument("data is not valid base64");
+  }
+  bytes.resize(length);
+  return bytes;
+}
+
+std::string Encode(const std::string& bytes) {
+  std::string text(
+      sodium_base64_ENCODED_LEN(bytes.size(), sodium_base64_VARIANT_ORIGINAL),
+      '\0');
+  sodium_bin2base64(text.data(), text.size(),
+                    reinterpret_cast<const unsigned char*>(bytes.data()),
+                    bytes.size(), sodium_base64_VARIANT_ORIGINAL);
+  // The length includes the terminator.
+  text.pop_back();
+  return text;
+}
+
+std::string MimeType(std::string extension) {
+  for (char& c : extension) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  if (extension == ".png") return "image/png";
+  if (extension == ".jpg" || extension == ".jpeg") return "image/jpeg";
+  if (extension == ".gif") return "image/gif";
+  if (extension == ".webp") return "image/webp";
+  if (extension == ".pdf") return "application/pdf";
+  return "application/octet-stream";
+}
+
+Json AttachFile(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  const auto current = Contents(workspace, id);
+  const auto attachment = workspace.Attach(id, Text(arguments, "name"),
+                                           Decode(Argument(arguments, "data")));
+  auto result =
+      AppendToNote(workspace, {{"id", id}, {"text", attachment.markdown}});
+  result["path"] = attachment.path;
+  result["markdown"] = attachment.markdown;
+  return result;
+}
+
+// The bytes travel as `blob`, which becomes a content block of its own.
+Json ReadAttachment(Workspace& workspace, const Json& arguments) {
+  const auto file = LinkedFile(workspace.Root(), Argument(arguments, "id"),
+                               Argument(arguments, "target"));
+  if (!file) throw std::invalid_argument("No such file in the notes");
+  if (std::filesystem::file_size(*file) > kReadLimit) {
+    throw std::invalid_argument("The file is larger than 5 MiB");
+  }
+  std::ifstream input(*file, std::ios::binary);
+  const std::string bytes{std::istreambuf_iterator<char>(input), {}};
+  if (!input) throw std::runtime_error("Cannot read the file");
+  return {{"mimeType", MimeType(file->extension().string())},
+          {"size", bytes.size()},
+          {"blob", Encode(bytes)}};
+}
+
 Json TrashNote(Workspace& workspace, const Json& arguments) {
   const auto id = Argument(arguments, "id");
   if (!workspace.Trash(id)) {
@@ -225,7 +297,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 10> kTools = {{
+constexpr std::array<Tool, 12> kTools = {{
     {"list_notes", "List note ids, optionally only those inside a folder.",
      "folder?", true, false, ListNotes},
     {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
@@ -242,6 +314,12 @@ constexpr std::array<Tool, 10> kTools = {{
      "id content revision", false, true, UpdateNote},
     {"append_to_note", "Add Markdown at the end of a note.", "id text", false,
      false, AppendToNote},
+    {"attach_file",
+     "Store a file (base64 `data`) and append its link to a note.",
+     "id name data", false, false, AttachFile},
+    {"read_attachment",
+     "Read a file a note links to. `target` is the link as written.",
+     "id target", true, false, ReadAttachment},
     {"rename_note",
      "Rename or move a note. `name` may include folders, like `work/Plan`.",
      "id name", false, false, RenameNote},
@@ -294,10 +372,25 @@ Json CallTool(Workspace& workspace, const SyncNotes& sync, const Json& params) {
   }
   Json result;
   try {
-    const auto data =
-        tool->run ? tool->run(workspace, arguments) : SyncNow(sync);
+    auto data = tool->run ? tool->run(workspace, arguments) : SyncNow(sync);
+    Json block;
+    if (const auto blob = data.find("blob"); blob != data.end()) {
+      const auto type = data.at("mimeType").get<std::string>();
+      if (type.starts_with("image/")) {
+        block = {{"type", "image"}, {"data", *blob}, {"mimeType", type}};
+      } else {
+        const Json resource = {
+            {"uri", "attachment:" + arguments.value("target", "")},
+            {"mimeType", type},
+            {"blob", *blob}};
+        block = {{"type", "resource"}, {"resource", resource}};
+      }
+      data.erase("blob");
+    } else {
+      block = {{"type", "text"}, {"text", Dump(data)}};
+    }
     result = {{"structuredContent", data}, {"isError", false}};
-    result["content"] = {{{"type", "text"}, {"text", Dump(data)}}};
+    result["content"] = Json::array({block});
   } catch (const std::exception& error) {
     result["isError"] = true;
     result["content"] = {{{"type", "text"}, {"text", error.what()}}};

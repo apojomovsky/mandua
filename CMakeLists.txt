@@ -13,7 +13,7 @@ find_package(ftxui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
-add_library(mandua_core src/edit_session.cc src/files.cc src/markdown.cc src/markdown_store.cc
+add_library(mandua_core src/attachments.cc src/edit_session.cc src/files.cc src/markdown.cc src/markdown_store.cc
             src/merge.cc src/note_tree.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
             src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
@@ -46,7 +46,8 @@ target_link_libraries(mandua PRIVATE mandua_sync)
 
 add_library(mandua_mcp_lib src/mcp/server.cc)
 target_include_directories(mandua_mcp_lib PUBLIC src)
-target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync
+                      PRIVATE unofficial-sodium::sodium nlohmann_json::nlohmann_json)
 add_executable(mandua-mcp src/mcp/main.cc)
 target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
@@ -63,7 +64,7 @@ if(MANDUA_GUI)
     find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
   endif()
   find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
-  add_executable(mandua-gui src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/main.cc
+  add_executable(mandua-gui src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
                  src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
                  src/gui/tab_art.cc src/gui/theme.cc)
@@ -85,7 +86,7 @@ if(BUILD_TESTING)
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
-                 tests/auto_sync_test.cc tests/markdown_test.cc)
+                 tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

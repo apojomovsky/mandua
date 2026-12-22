@@ -1,10 +1,12 @@
 #pragma once
 
+#include <wx/dnd.h>
 #include <wx/stc/stc.h>
 
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "mandua/settings.h"
 #include "mandua/vim.h"
@@ -68,7 +70,19 @@ class Editor : public wxStyledTextCtrl {
    */
   void OnModeChange(std::function<void()> callback);
 
+  /** @brief Sets how files get into the note.
+   * @param paste Tries to paste files or a picture; false pastes text instead.
+   * @param drop Receives files dropped at the cursor.
+   */
+  void OnAttach(std::function<bool()> paste,
+                std::function<void(const wxArrayString&)> drop) {
+    paste_ = std::move(paste);
+    drop_ = std::move(drop);
+  }
+
  private:
+  class Drop;
+
   void ApplyStyles(const Settings& settings);
   void CentreColumn();
   bool Feed(std::string_view key);
@@ -85,6 +99,8 @@ class Editor : public wxStyledTextCtrl {
   bool restoring_ = false;
   int restored_at_ = -1;
   std::function<void()> mode_changed_;
+  std::function<bool()> paste_;
+  std::function<void(const wxArrayString&)> drop_;
 };
 
 }  // namespace mandua::gui

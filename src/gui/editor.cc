@@ -7,6 +7,47 @@
 
 namespace mandua::gui {
 
+// Accepts files as well as the text the control already accepted.
+class Editor::Drop : public wxDropTarget {
+ public:
+  explicit Drop(Editor& editor) : editor_(editor) {
+    auto* data = new wxDataObjectComposite;
+    files_ = new wxFileDataObject;
+    text_ = new wxTextDataObject;
+    data->Add(files_, /*preferred=*/true);
+    data->Add(text_);
+    SetDataObject(data);
+  }
+
+  wxDragResult OnEnter(wxCoord x, wxCoord y, wxDragResult def) override {
+    return editor_.DoDragEnter(x, y, def);
+  }
+
+  wxDragResult OnDragOver(wxCoord x, wxCoord y, wxDragResult def) override {
+    return editor_.DoDragOver(x, y, def);
+  }
+
+  void OnLeave() override { editor_.DoDragLeave(); }
+
+  wxDragResult OnData(wxCoord x, wxCoord y, wxDragResult def) override {
+    if (!GetData()) return wxDragNone;
+    auto* data = static_cast<wxDataObjectComposite*>(GetDataObject());
+    if (data->GetReceivedFormat() != wxDataFormat(wxDF_FILENAME)) {
+      return editor_.DoDropText(x, y, text_->GetText()) ? def : wxDragNone;
+    }
+    editor_.DoDragLeave();
+    editor_.GotoPos(editor_.PositionFromPoint(wxPoint(x, y)));
+    if (editor_.drop_) editor_.drop_(files_->GetFilenames());
+    // Never a move: the original files stay where they are.
+    return wxDragCopy;
+  }
+
+ private:
+  Editor& editor_;
+  wxFileDataObject* files_;
+  wxTextDataObject* text_;
+};
+
 Editor::Editor(wxWindow* parent, const Settings& settings)
     : wxStyledTextCtrl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                        wxBORDER_NONE) {
@@ -18,6 +59,7 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
   SetUseTabs(false);
   // The window offers its own context menu.
   UsePopUp(wxSTC_POPUP_NEVER);
+  SetDropTarget(new Drop(*this));
   ApplyAppearance(settings);
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     CentreColumn();
@@ -140,6 +182,11 @@ void Editor::Restore(VimResult::History history) {
 }
 
 void Editor::HandleKeyDown(wxKeyEvent& event) {
+  const int code = event.GetKeyCode();
+  const bool paste =
+      (code == 'V' && event.GetModifiers() == wxMOD_CONTROL) ||
+      (code == WXK_INSERT && event.GetModifiers() == wxMOD_SHIFT);
+  if (paste && paste_ && paste_()) return;
   if (!vim_enabled_) return event.Skip();
   std::string_view key;
   if (event.ControlDown()) {
