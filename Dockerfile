@@ -1,9 +1,17 @@
-FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
+# Everything, dependencies included, is compiled with Clang and linked with lld.
+# g++ stays for libstdc++, which the system wxWidgets is built against.
+ARG LLVM=22
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    build-essential ca-certificates clang-format clang-tidy cmake curl doxygen git \
+    autoconf automake build-essential ca-certificates clang-${LLVM} clang-format-${LLVM} \
+    clang-tidy-${LLVM} cmake curl doxygen git libtool linux-libc-dev lld-${LLVM} llvm-${LLVM} \
     ninja-build pkg-config python3 tar unzip zip \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && for tool in clang clang++ clang-format clang-tidy run-clang-tidy lld ld.lld llvm-ar llvm-ranlib; do \
+         ln -s "/usr/bin/${tool}-${LLVM}" "/usr/local/bin/${tool}"; \
+       done
+ENV CC=clang CXX=clang++ LDFLAGS=-fuse-ld=lld
 
 # Desktop UI: wxWidgets and fonts, plus a virtual X server for its tests.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
