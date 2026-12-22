@@ -66,7 +66,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 8);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 9);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -117,6 +117,11 @@ TEST_CASE("an agent can create, find, edit and trash notes") {
       Data(Call(server, "read_note", {{"id", "work/Plan"}}))["revision"];
   Data(Call(server, "update_note", fresh));
   REQUIRE(workspace.Read("work/Plan") == "lost");
+
+  Data(Call(server, "rename_note", {{"id", "work/Plan"}, {"name", "Done"}}));
+  REQUIRE(workspace.Read("Done") == "lost");
+  REQUIRE_FALSE(workspace.Read("work/Plan"));
+  Data(Call(server, "rename_note", {{"id", "Done"}, {"name", "work/Plan"}}));
 
   Data(Call(server, "trash_note", {{"id", "work/Plan"}}));
   REQUIRE(Failed(Call(server, "read_note", {{"id", "work/Plan"}})));

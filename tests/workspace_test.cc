@@ -50,6 +50,21 @@ TEST_CASE("saving preserves changes made elsewhere as a conflict copy") {
   REQUIRE(workspace.Read(id) == "updated");
 }
 
+TEST_CASE("renaming moves a note without replacing another") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  workspace.Create("b");
+  REQUIRE(workspace.Rename("a", " work / Plan ") == "work/Plan");
+  REQUIRE(workspace.Read("work/Plan") == "# a\n\n");
+  REQUIRE_FALSE(workspace.Read("a"));
+  REQUIRE(workspace.Rename("work/Plan", "work/Plan") == "work/Plan");
+  REQUIRE_THROWS_AS(workspace.Rename("b", "work/Plan"), std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.Rename("b", "../x"), std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.Rename("a", "c"), std::invalid_argument);
+  REQUIRE(workspace.Read("b") == "# b\n\n");
+}
+
 TEST_CASE("trashing never overwrites earlier trashed notes") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

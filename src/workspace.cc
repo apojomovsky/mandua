@@ -119,6 +119,18 @@ SaveResult Workspace::Save(std::string_view id, std::string_view original,
   return result;
 }
 
+std::string Workspace::Rename(std::string_view id, std::string_view name) {
+  if (!store_.Read(id)) {
+    throw std::invalid_argument("Note not found: " + std::string(id));
+  }
+  auto renamed = TrimParts(name);
+  if (renamed != id) {
+    store_.Rename(id, renamed);
+    InvalidateIndex();
+  }
+  return renamed;
+}
+
 bool Workspace::Trash(std::string_view id) {
   if (!store_.Read(id)) return false;
   const auto relative = [](const std::string& name) {

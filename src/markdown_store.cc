@@ -116,4 +116,15 @@ bool MarkdownStore::Remove(std::string_view id) const {
   return std::filesystem::remove(path);
 }
 
+void MarkdownStore::Rename(std::string_view from, std::string_view to) const {
+  const auto source = NotePath(from);
+  const auto destination = NotePath(to);
+  if (std::filesystem::exists(std::filesystem::symlink_status(destination))) {
+    throw std::invalid_argument("A note named " + std::string(to) +
+                                " already exists");
+  }
+  std::filesystem::create_directories(destination.parent_path());
+  std::filesystem::rename(source, destination);
+}
+
 }  // namespace mandua
