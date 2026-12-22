@@ -34,10 +34,11 @@ is closed or the process is killed. If a file changed on disk while you were
 editing it, your version is saved as `<name>-conflict` and the other is kept.
 Restore a trashed note by moving it out of `.trash/`.
 
-Only `.md` files directly inside the notes directory, named with ASCII letters,
-digits, `-` or `_`, are shown. Files with spaces or other characters in their
-names, and subdirectories, are ignored. Tabs appear as `⇥`; notes containing
-other control characters open read-only.
+Every `.md` file in the notes directory and its folders is a note, so an existing
+Markdown folder can be opened directly. Name a new note `projects/Roadmap` to put
+it in a folder. Hidden files, symbolic links and names containing backslashes or
+control characters are ignored. Tabs appear as `⇥`; notes containing other
+control characters open read-only.
 
 ## Development
 

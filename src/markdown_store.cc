@@ -15,11 +15,46 @@
 namespace mandua {
 namespace {
 
+// Rejects malformed UTF-8 (including overlong forms and surrogates) as well as
+// C0, DEL and C1 control characters.
+bool PrintableUtf8(std::string_view text) {
+  for (std::size_t i = 0; i < text.size();) {
+    const auto lead = static_cast<unsigned char>(text[i]);
+    if (lead < 0x80) {
+      if (lead < 0x20 || lead == 0x7f) return false;
+      ++i;
+      continue;
+    }
+    const std::size_t length = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : 2;
+    if (lead < 0xc2 || lead > 0xf4 || text.size() - i < length) return false;
+    char32_t code = lead & (0x7f >> length);
+    for (std::size_t k = 1; k < length; ++k) {
+      const auto next = static_cast<unsigned char>(text[i + k]);
+      if ((next & 0xc0) != 0x80) return false;
+      code = (code << 6) | (next & 0x3f);
+    }
+    const char32_t minimum = length == 2 ? 0xa0 : length == 3 ? 0x800 : 0x10000;
+    if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+      return false;
+    i += length;
+  }
+  return true;
+}
+
 bool ValidId(std::string_view id) {
-  return !id.empty() && std::all_of(id.begin(), id.end(), [](char c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-           (c >= '0' && c <= '9') || c == '_' || c == '-';
-  });
+  if (!PrintableUtf8(id) || id.find('\\') != std::string_view::npos)
+    return false;
+  while (true) {
+    const auto end = id.find('/');
+    const auto part = id.substr(0, end);
+    if (part.empty() || part.front() == '.') return false;
+    if (end == std::string_view::npos) return true;
+    id.remove_prefix(end + 1);
+  }
+}
+
+std::filesystem::path FromUtf8(const std::string& text) {
+  return std::filesystem::path(std::u8string(text.begin(), text.end()));
 }
 
 class TemporaryDirectory {
@@ -72,7 +107,18 @@ MarkdownStore::MarkdownStore(std::filesystem::path root)
 
 std::filesystem::path MarkdownStore::NotePath(std::string_view id) const {
   if (!ValidId(id)) throw std::invalid_argument("Invalid note identifier");
-  return root_ / (std::string(id) + ".md");
+  const auto relative = FromUtf8(std::string(id) + ".md");
+  auto parent = root_;
+  for (const auto& part : relative.parent_path()) {
+    parent /= part;
+    const auto status = std::filesystem::symlink_status(parent);
+    if (std::filesystem::exists(status) &&
+        !std::filesystem::is_directory(status)) {
+      throw std::runtime_error("Note folder is not a directory: " +
+                               parent.string());
+    }
+  }
+  return root_ / relative;
 }
 
 std::optional<std::string> MarkdownStore::Read(std::string_view id) const {
@@ -92,7 +138,8 @@ std::optional<std::string> MarkdownStore::Read(std::string_view id) const {
 
 void MarkdownStore::Save(std::string_view id, std::string_view markdown) const {
   const auto destination = NotePath(id);
-  TemporaryDirectory temporary(root_);
+  std::filesystem::create_directories(destination.parent_path());
+  TemporaryDirectory temporary(destination.parent_path());
   const auto source = temporary.Path() / "note";
   std::ofstream output(source, std::ios::binary | std::ios::trunc);
   if (!output) throw std::runtime_error("Cannot create temporary note");
@@ -104,12 +151,21 @@ void MarkdownStore::Save(std::string_view id, std::string_view markdown) const {
 
 std::vector<std::string> MarkdownStore::List() const {
   std::vector<std::string> ids;
-  for (const auto& entry : std::filesystem::directory_iterator(root_)) {
-    if (!std::filesystem::is_regular_file(entry.symlink_status()) ||
-        entry.path().extension() != ".md") {
+  std::filesystem::recursive_directory_iterator entries(
+      root_, std::filesystem::directory_options::skip_permission_denied);
+  for (auto at = begin(entries); at != end(entries); ++at) {
+    const auto& path = at->path();
+    if (path.filename().native().front() == '.') {
+      if (at->is_directory()) at.disable_recursion_pending();
       continue;
     }
-    auto id = entry.path().stem().string();
+    if (!std::filesystem::is_regular_file(at->symlink_status()) ||
+        path.extension() != ".md") {
+      continue;
+    }
+    auto relative = path.lexically_relative(root_);
+    const auto utf8 = relative.replace_extension().generic_u8string();
+    std::string id(utf8.begin(), utf8.end());
     if (ValidId(id)) ids.push_back(std::move(id));
   }
   std::sort(ids.begin(), ids.end());

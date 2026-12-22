@@ -13,14 +13,6 @@ namespace mandua {
 
 class SearchIndex;
 
-/** @brief A note as shown in lists. */
-struct NoteSummary {
-  /** @brief Note identifier. */
-  std::string id;
-  /** @brief First non-blank line without heading marks, or the identifier. */
-  std::string title;
-};
-
 /** @brief Outcome of saving an edited note. */
 struct SaveResult {
   /** @brief Identifier that now holds the edited contents. */
@@ -43,10 +35,10 @@ class Workspace {
 
   /** @brief Lists notes, optionally filtered.
    * @param query Identifier substring or full-text phrase; empty lists all.
-   * @return Matching notes sorted by identifier.
+   * @return Matching identifiers, folders before notes at every level.
    * @throws std::runtime_error if notes or the index cannot be read.
    */
-  [[nodiscard]] std::vector<NoteSummary> Notes(std::string_view query = {});
+  [[nodiscard]] std::vector<std::string> Notes(std::string_view query = {});
 
   /** @brief Reads a note.
    * @param id Note identifier.
@@ -56,7 +48,8 @@ class Workspace {
   [[nodiscard]] std::optional<std::string> Read(std::string_view id) const;
 
   /** @brief Creates a note headed by the given name.
-   * @param name Human-readable name, converted to an identifier.
+   * @param name Filename, optionally preceded by folders separated by `/`;
+   * spaces around each part are removed.
    * @return Identifier of the new note.
    * @throws std::invalid_argument if the name is unusable or already taken.
    * @throws std::runtime_error if the note cannot be written.

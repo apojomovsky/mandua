@@ -10,24 +10,27 @@
 
 #include "test_directory.h"
 
-namespace {
-
-std::vector<std::string> Ids(const std::vector<mandua::NoteSummary>& notes) {
-  std::vector<std::string> ids;
-  for (const auto& note : notes) ids.push_back(note.id);
-  return ids;
-}
-
-}  // namespace
-
 TEST_CASE("notes are created from names and never overwritten") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());
-  REQUIRE(workspace.Create("  Shopping List! ") == "shopping-list");
-  REQUIRE(workspace.Read("shopping-list") == "# Shopping List!\n\n");
-  REQUIRE_THROWS_AS(workspace.Create("shopping list"), std::invalid_argument);
-  REQUIRE_THROWS_AS(workspace.Create(" ?! "), std::invalid_argument);
-  REQUIRE(workspace.Notes().at(0).title == "Shopping List!");
+  REQUIRE(workspace.Create("  Lists / Shopping List! ") ==
+          "Lists/Shopping List!");
+  REQUIRE(workspace.Read("Lists/Shopping List!") == "# Shopping List!\n\n");
+  REQUIRE_THROWS_AS(workspace.Create("Lists/Shopping List!"),
+                    std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.Create("  "), std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.Create("Lists/ "), std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.Create("../x"), std::invalid_argument);
+}
+
+TEST_CASE("folders are listed before notes at every level") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  for (const auto* name : {"a", "b/z", "b/c/d", "b-side", "c/e"}) {
+    workspace.Create(name);
+  }
+  REQUIRE(workspace.Notes() ==
+          std::vector<std::string>{"b/c/d", "b/z", "c/e", "a", "b-side"});
 }
 
 TEST_CASE("saving preserves changes made elsewhere as a conflict copy") {
@@ -58,6 +61,10 @@ TEST_CASE("trashing never overwrites earlier trashed notes") {
   REQUIRE(workspace.Notes().empty());
   REQUIRE(std::filesystem::exists(temporary.Path() / ".trash" / "a.md"));
   REQUIRE(std::filesystem::exists(temporary.Path() / ".trash" / "a-2.md"));
+  workspace.Create("folder/a");
+  REQUIRE(workspace.Trash("folder/a"));
+  REQUIRE(
+      std::filesystem::exists(temporary.Path() / ".trash" / "folder" / "a.md"));
 }
 
 TEST_CASE("queries match identifiers and word prefixes in text") {
@@ -66,9 +73,8 @@ TEST_CASE("queries match identifiers and word prefixes in text") {
   workspace.Create("groceries");
   workspace.Create("work");
   workspace.Save("work", "# work\n\n", "Quarterly planning");
-  REQUIRE(Ids(workspace.Notes("GROC")) ==
-          std::vector<std::string>{"groceries"});
-  REQUIRE(Ids(workspace.Notes("quarterly plan")) ==
+  REQUIRE(workspace.Notes("GROC") == std::vector<std::string>{"groceries"});
+  REQUIRE(workspace.Notes("quarterly plan") ==
           std::vector<std::string>{"work"});
   REQUIRE(workspace.Notes("!!! \"").empty());
   REQUIRE(workspace.Notes().size() == 2);

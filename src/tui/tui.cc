@@ -118,8 +118,24 @@ class Tui : public ftxui::ComponentBase {
   Element OnRender() override {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Elements rows;
+    std::vector<std::string_view> folders;
     for (std::size_t i = 0; i < notes_.size(); ++i) {
-      auto row = text(" " + Printable(notes_[i].title));
+      std::string_view name = notes_[i];
+      std::size_t depth = 0;
+      for (auto end = name.find('/'); end != std::string_view::npos;
+           end = name.find('/'), ++depth) {
+        const auto folder = name.substr(0, end);
+        if (depth >= folders.size() || folders[depth] != folder) {
+          folders.resize(depth);
+          folders.push_back(folder);
+          rows.push_back(text(std::string(1 + 2 * depth, ' ') + "▾ " +
+                              std::string(folder)) |
+                         color(kMuted));
+        }
+        name.remove_prefix(end + 1);
+      }
+      folders.resize(depth);
+      auto row = text(std::string(1 + 2 * depth, ' ') + std::string(name));
       if (i == selected_) row = row | bold | color(kAccent) | inverted | focus;
       rows.push_back(std::move(row));
     }
@@ -150,7 +166,7 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kSearch) {
       keys = "type to filter  ↑↓ select  ⏎ keep  Esc clear";
     } else if (mode_ == Mode::kNew) {
-      prompt = hbox({text(" New note: ") | color(kAccent),
+      prompt = hbox({text(" New note (folder/name): ") | color(kAccent),
                      name_->Render() | flex, text(status_)});
       keys = "⏎ create  Esc cancel";
     } else if (mode_ == Mode::kDelete) {
@@ -322,10 +338,7 @@ class Tui : public ftxui::ComponentBase {
   // Only called while the buffer is saved, so reopening cannot lose edits.
   void Reload() {
     notes_ = workspace_.Notes(query_);
-    const auto found =
-        std::find_if(notes_.begin(), notes_.end(), [this](const auto& note) {
-          return note.id == open_;
-        });
+    const auto found = std::find(notes_.begin(), notes_.end(), open_);
     selected_ = found == notes_.end()
                     ? 0
                     : static_cast<std::size_t>(found - notes_.begin());
@@ -334,7 +347,7 @@ class Tui : public ftxui::ComponentBase {
       buffer_ = {};
       saved_.clear();
     } else {
-      Open(notes_[selected_].id);
+      Open(notes_[selected_]);
     }
   }
 
@@ -343,7 +356,7 @@ class Tui : public ftxui::ComponentBase {
     const auto size = static_cast<int>(notes_.size());
     selected_ = static_cast<std::size_t>(
         std::clamp(static_cast<int>(selected_) + delta, 0, size - 1));
-    Open(notes_[selected_].id);
+    Open(notes_[selected_]);
   }
 
   template <typename Action>
@@ -360,7 +373,7 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component editor_;
   ftxui::Component search_;
   ftxui::Component name_;
-  std::vector<NoteSummary> notes_;
+  std::vector<std::string> notes_;
   std::size_t selected_ = 0;
   Mode mode_ = Mode::kList;
   std::string open_;
