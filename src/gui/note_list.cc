@@ -58,18 +58,21 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
   items_ = std::move(items);
   selected_ = -1;
   hover_ = -1;
-  for (std::size_t i = 0; i < items_.size(); ++i) {
-    if (items_[i].kind != ListItem::Kind::kFolder &&
-        items_[i].key == selected) {
-      selected_ = static_cast<int>(i);
-      break;
-    }
-  }
   SetRowCount(items_.size());
-  if (Selected() && !IsVisible(static_cast<std::size_t>(selected_))) {
-    ScrollToRow(static_cast<std::size_t>(selected_));
+  if (!Select(selected)) Refresh();
+}
+
+bool NoteList::Select(const wxString& key) {
+  for (std::size_t i = 0; i < items_.size(); ++i) {
+    if (items_[i].kind == ListItem::Kind::kFolder || items_[i].key != key) {
+      continue;
+    }
+    selected_ = static_cast<int>(i);
+    if (!IsVisible(i)) ScrollToRow(i);
+    Refresh();
+    return true;
   }
-  Refresh();
+  return false;
 }
 
 void NoteList::Move(int delta) {
