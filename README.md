@@ -96,9 +96,8 @@ make run ARGS=".notes search First"
 `.build` are deleted by `make clean`.
 
 Search uses `.mandua/index.sqlite` inside the notes directory. The index is
-plaintext and disposable; if corrupted, remove that file and search again. It
-is rebuilt by rescanning all notes, so it is not yet optimized for large
-collections.
+plaintext and disposable; if corrupted, remove that file and search again. Only
+notes whose size or modification time changed are read again.
 
 `make help` lists commands. Container image names are derived from the
 Dockerfile; an existing matching image is reused. vcpkg's baseline and checkout

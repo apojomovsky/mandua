@@ -81,6 +81,28 @@ void ReplaceFile(const std::filesystem::path& source,
 #endif
 }
 
+// Calls visit(id, entry) for every note below the root.
+template <typename Visit>
+void Walk(const std::filesystem::path& root, Visit visit) {
+  std::filesystem::recursive_directory_iterator entries(
+      root, std::filesystem::directory_options::skip_permission_denied);
+  for (auto at = begin(entries); at != end(entries); ++at) {
+    const auto& path = at->path();
+    if (path.filename().native().front() == '.') {
+      if (at->is_directory()) at.disable_recursion_pending();
+      continue;
+    }
+    if (!std::filesystem::is_regular_file(at->symlink_status()) ||
+        path.extension() != ".md") {
+      continue;
+    }
+    auto relative = path.lexically_relative(root);
+    const auto utf8 = relative.replace_extension().generic_u8string();
+    std::string id(utf8.begin(), utf8.end());
+    if (ValidId(id)) visit(std::move(id), *at);
+  }
+}
+
 }  // namespace
 
 MarkdownStore::MarkdownStore(std::filesystem::path root)
@@ -139,25 +161,27 @@ void MarkdownStore::Save(std::string_view id, std::string_view markdown) const {
 
 std::vector<std::string> MarkdownStore::List() const {
   std::vector<std::string> ids;
-  std::filesystem::recursive_directory_iterator entries(
-      root_, std::filesystem::directory_options::skip_permission_denied);
-  for (auto at = begin(entries); at != end(entries); ++at) {
-    const auto& path = at->path();
-    if (path.filename().native().front() == '.') {
-      if (at->is_directory()) at.disable_recursion_pending();
-      continue;
-    }
-    if (!std::filesystem::is_regular_file(at->symlink_status()) ||
-        path.extension() != ".md") {
-      continue;
-    }
-    auto relative = path.lexically_relative(root_);
-    const auto utf8 = relative.replace_extension().generic_u8string();
-    std::string id(utf8.begin(), utf8.end());
-    if (ValidId(id)) ids.push_back(std::move(id));
-  }
+  Walk(root_, [&](std::string id, const auto&) {
+    ids.push_back(std::move(id));
+  });
   std::sort(ids.begin(), ids.end());
   return ids;
+}
+
+std::vector<NoteStamp> MarkdownStore::Stamps() const {
+  std::vector<NoteStamp> stamps;
+  Walk(root_, [&](std::string id, const auto& entry) {
+    std::error_code no_time;
+    std::error_code no_size;
+    const auto modified = entry.last_write_time(no_time);
+    const auto size = entry.file_size(no_size);
+    if (!no_time && !no_size) stamps.push_back({std::move(id), modified, size});
+  });
+  std::sort(stamps.begin(), stamps.end(),
+            [](const NoteStamp& left, const NoteStamp& right) {
+              return left.id < right.id;
+            });
+  return stamps;
 }
 
 bool MarkdownStore::Remove(std::string_view id) const {
