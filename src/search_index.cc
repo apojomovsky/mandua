@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "mandua/markdown_store.h"
+#include "mandua/wiki_links.h"
 
 #include "sqlite.h"
 
@@ -35,7 +36,22 @@ std::string LiteralPhrase(std::string_view phrase) {
 }
 
 // Bump the version, and drop the old tables, when the layout changes.
-constexpr int kLayout = 1;
+constexpr int kLayout = 2;
+constexpr std::size_t kLineLimit = 200;
+
+// The line starting before `at`, without cutting a UTF-8 sequence in half.
+std::string_view LineAround(std::string_view contents, std::size_t at) {
+  const auto newline = contents.rfind('\n', at);
+  const auto start = newline == std::string_view::npos ? 0 : newline + 1;
+  auto end = std::min(contents.find('\n', at), contents.size());
+  end = std::min(end, start + kLineLimit);
+  while (end < contents.size() && end > start &&
+         (static_cast<unsigned char>(contents[end]) & 0xC0) == 0x80) {
+    --end;
+  }
+  if (end > start && contents[end - 1] == '\r') --end;
+  return contents.substr(start, end - start);
+}
 // Stored instead of a size to have a file read again next time.
 constexpr sqlite3_int64 kUnsettled = -1;
 
@@ -56,11 +72,15 @@ void Migrate(sqlite3* database) {
           "DROP TABLE IF EXISTS notes;"
           "DROP TABLE IF EXISTS bodies;"
           "DROP TABLE IF EXISTS files;"
+          "DROP TABLE IF EXISTS links;"
+          "CREATE TABLE links(row INTEGER NOT NULL, target TEXT NOT NULL,"
+          " line INTEGER NOT NULL, text TEXT NOT NULL);"
+          "CREATE INDEX links_row ON links(row);"
           "CREATE TABLE files(row INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,"
           " modified INTEGER NOT NULL, size INTEGER NOT NULL);"
           "CREATE VIRTUAL TABLE bodies USING fts5("
           "id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2');"
-          "PRAGMA user_version = 1");
+          "PRAGMA user_version = 2");
 }
 
 std::unordered_map<std::string, Entry> Indexed(sqlite3* database) {
@@ -113,6 +133,10 @@ std::vector<std::string> SearchIndex::Refresh(const MarkdownStore& store) {
                             "size = excluded.size RETURNING row");
     auto put_body = Prepare(
         database, "INSERT INTO bodies(rowid, id, body) VALUES(?, ?, ?)");
+    auto forget_links = Prepare(database, "DELETE FROM links WHERE row = ?");
+    auto put_link = Prepare(database,
+                            "INSERT INTO links(row, target, line, text) "
+                            "VALUES(?, ?, ?, ?)");
     // A file written this recently may change again within its timestamp.
     const auto recent =
         std::filesystem::file_time_type::clock::now() - std::chrono::seconds(2);
@@ -130,6 +154,8 @@ std::vector<std::string> SearchIndex::Refresh(const MarkdownStore& store) {
         if (entry.modified == modified && entry.size == size) continue;
         Bind(database, forget_body.get(), 1, entry.row);
         Run(database, forget_body.get());
+        Bind(database, forget_links.get(), 1, entry.row);
+        Run(database, forget_links.get());
       }
       const auto contents = store.Read(stamp.id);
       if (!contents)
@@ -147,12 +173,22 @@ std::vector<std::string> SearchIndex::Refresh(const MarkdownStore& store) {
       Bind(database, put_body.get(), 2, stamp.id);
       Bind(database, put_body.get(), 3, *contents);
       Run(database, put_body.get());
+      for (const auto& link : FindWikiLinks(*contents)) {
+        Bind(database, put_link.get(), 1, row);
+        Bind(database, put_link.get(), 2, link.target);
+        Bind(database, put_link.get(), 3,
+             static_cast<sqlite3_int64>(link.line));
+        Bind(database, put_link.get(), 4, LineAround(*contents, link.begin));
+        Run(database, put_link.get());
+      }
     }
     for (const auto& [id, entry] : indexed) {
       Bind(database, forget_body.get(), 1, entry.row);
       Run(database, forget_body.get());
       Bind(database, forget_file.get(), 1, entry.row);
       Run(database, forget_file.get());
+      Bind(database, forget_links.get(), 1, entry.row);
+      Run(database, forget_links.get());
     }
   });
   return ids;
@@ -175,6 +211,30 @@ std::vector<std::string> SearchIndex::Search(std::string_view phrase) const {
   }
   if (result != SQLITE_DONE) Fail(database, "Cannot search index");
   return results;
+}
+
+std::vector<IndexedLink> SearchIndex::Links() const {
+  sqlite3* database = impl_->database.get();
+  auto query = Prepare(database,
+                       "SELECT files.id, links.target, links.line, links.text "
+                       "FROM links JOIN files ON files.row = links.row "
+                       "ORDER BY files.id, links.rowid");
+  const auto column = [&query](int index) {
+    const auto* text =
+        reinterpret_cast<const char*>(sqlite3_column_text(query.get(), index));
+    return text ? std::string(text, sqlite3_column_bytes(query.get(), index))
+                : std::string();
+  };
+  std::vector<IndexedLink> links;
+  int result = SQLITE_OK;
+  while ((result = sqlite3_step(query.get())) == SQLITE_ROW) {
+    links.push_back(
+        {column(0), column(1),
+         static_cast<std::size_t>(sqlite3_column_int64(query.get(), 2)),
+         column(3)});
+  }
+  if (result != SQLITE_DONE) Fail(database, "Cannot read links");
+  return links;
 }
 
 }  // namespace mandua

@@ -56,6 +56,8 @@ class MainFrame : public wxFrame {
   wxWindow* BuildSidebar(wxWindow* parent);
   wxWindow* BuildContent(wxWindow* parent);
   wxWindow* BuildEmptyState(wxWindow* parent);
+  wxWindow* BuildBacklinks(wxWindow* parent);
+  void RefreshBacklinks();
   void Popup(const std::vector<Choice>& choices);
 
   void ApplyAppearance();
@@ -138,6 +140,8 @@ class MainFrame : public wxFrame {
   void RevealCommand();
   void PreviewCommand();
   void SidePreviewCommand();
+  void FollowLinkCommand();
+  void ToggleBacklinksCommand();
 
   /** @brief Runs an action, reporting what it throws. */
   template <typename Action>
@@ -161,6 +165,9 @@ class MainFrame : public wxFrame {
   Bar* status_ = nullptr;
   Documents* documents_ = nullptr;
   wxWindow* empty_ = nullptr;
+  wxWindow* backlinks_ = nullptr;
+  Bar* backlinks_title_ = nullptr;
+  NoteList* backlink_list_ = nullptr;
   wxWindow* find_bar_ = nullptr;
   wxTextCtrl* find_ = nullptr;
   wxTimer autosave_;

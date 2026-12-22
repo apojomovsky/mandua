@@ -30,7 +30,8 @@ constexpr std::array<const char*, 4> kLegacy = {"2025-11-25", "2025-06-18",
 constexpr const char* kVersionKey = "io.modelcontextprotocol/protocolVersion";
 constexpr const char* kInstructions =
     "Markdown notes of the user. Note ids are paths without `.md`, such as "
-    "`projects/Roadmap`. Read a note before updating it.";
+    "`projects/Roadmap`. Link related notes with [[Name]]. Read a note before "
+    "updating it.";
 constexpr std::size_t kLimit = 200;
 
 /** @brief A request that cannot be answered with a result. */
@@ -269,9 +270,37 @@ Json TrashNote(Workspace& workspace, const Json& arguments) {
   return {{"id", id}, {"trashed", true}};
 }
 
+Json NoteLinks(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  Contents(workspace, id);
+  workspace.InvalidateIndex();
+  Json backlinks = Json::array();
+  for (const auto& link : workspace.Backlinks(id)) {
+    const Json entry = {
+        {"id", link.id},
+        {"line", link.line},
+        {"text", IsValidUtf8(link.text) ? link.text : std::string()}};
+    backlinks.push_back(entry);
+  }
+  Json links = Json::array();
+  for (const auto& link : workspace.Links(id)) {
+    const Json target = link.id ? Json(*link.id) : Json(nullptr);
+    const Json entry = {{"target", link.target}, {"id", target}};
+    links.push_back(entry);
+  }
+  Json result;
+  result["links"] = links;
+  result["backlinks"] = backlinks;
+  return result;
+}
+
 Json RenameNote(Workspace& workspace, const Json& arguments) {
-  return {{"id", workspace.Rename(Argument(arguments, "id"),
-                                  Text(arguments, "name"))}};
+  std::vector<std::string> relinked;
+  Json result;
+  result["id"] = workspace.Rename(Argument(arguments, "id"),
+                                  Text(arguments, "name"), &relinked);
+  result["updated"] = relinked;
+  return result;
 }
 
 Json SyncNow(const SyncNotes& sync) {
@@ -297,7 +326,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 12> kTools = {{
+constexpr std::array<Tool, 13> kTools = {{
     {"list_notes", "List note ids, optionally only those inside a folder.",
      "folder?", true, false, ListNotes},
     {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
@@ -320,8 +349,13 @@ constexpr std::array<Tool, 12> kTools = {{
     {"read_attachment",
      "Read a file a note links to. `target` is the link as written.",
      "id target", true, false, ReadAttachment},
+    {"note_links",
+     "Get the [[wiki links]] a note contains and the lines of other notes that "
+     "link to it.",
+     "id", true, false, NoteLinks},
     {"rename_note",
-     "Rename or move a note. `name` may include folders, like `work/Plan`.",
+     "Rename or move a note, rewriting [[wiki links]] to it. `name` may "
+     "include folders, like `work/Plan`.",
      "id name", false, false, RenameNote},
     {"trash_note", "Move a note to the recoverable trash.", "id", false, true,
      TrashNote},

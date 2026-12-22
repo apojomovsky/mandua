@@ -422,6 +422,63 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 
+# Wiki links: completion, following, backlinks and renaming.
+mkdir -p "$notes/wiki"
+printf '# Zebra\n' >"$notes/wiki/Zebra.md"
+printf 'Stripes are described in [[Zebra|the zebra note]].\n' \
+  >"$notes/wiki/Source.md"
+printf 'links\n' >"$notes/links.md"
+start
+open links
+key ctrl+End
+text "see [[Zeb"
+shot 29-link-completion
+key Return
+key ctrl+s
+grep -q 'see \[\[Zebra\]\]' "$notes/links.md" || fail "link was not completed"
+key Left Left Left
+key F12
+key ctrl+End
+text "followed"
+key ctrl+s
+grep -q '^followed' "$notes/wiki/Zebra.md" || fail "link was not followed"
+key ctrl+shift+b
+sleep 0.5
+shot 30-backlinks
+setting backlinks=on || fail "backlinks panel was not remembered"
+key F2
+text "wiki/Quagga"
+key Return
+eventually grep -q 'see \[\[Quagga\]\]' "$notes/links.md"
+grep -q '\[\[Quagga|the zebra note\]\]' "$notes/wiki/Source.md" ||
+  fail "renaming did not update links"
+key ctrl+shift+b
+open links
+key ctrl+End
+key Return
+# No existing name matches, so the list closes while typing.
+text "[[Brand New]]"
+key Left Left Left
+key F12
+eventually test -f "$notes/Brand New.md"
+printf '[[Source]] is where the story starts.\n' >"$notes/wiki/Jump.md"
+open links
+open Jump
+shot 31-wiki-link
+key ctrl+shift+v
+shot 32-wiki-preview
+xdotool mousemove 390 133 click 1
+sleep 1
+key ctrl+shift+v
+key ctrl+End
+text "clicked"
+key ctrl+s
+grep -q '^clicked' "$notes/wiki/Source.md" ||
+  fail "wiki link in the preview was not followed"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
 # Automatic sync: edits reach another device, and theirs appear here.
 export MANDUA_TOKEN=smoke-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"

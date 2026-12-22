@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -9,6 +10,18 @@
 namespace mandua {
 
 class MarkdownStore;
+
+/** @brief A wiki link recorded by the index. */
+struct IndexedLink {
+  /** @brief Note holding the link. */
+  std::string source;
+  /** @brief Target as written. */
+  std::string target;
+  /** @brief Line number, from 1. */
+  std::size_t line;
+  /** @brief That line, possibly shortened. */
+  std::string text;
+};
 
 /** @brief Disposable SQLite full-text index of a Markdown store.
  *
@@ -43,6 +56,12 @@ class SearchIndex {
    * @throws std::runtime_error if the query fails.
    */
   [[nodiscard]] std::vector<std::string> Search(std::string_view phrase) const;
+
+  /** @brief Gets the wiki links of all indexed notes.
+   * @return Links ordered by source, then position.
+   * @throws std::runtime_error if the query fails.
+   */
+  [[nodiscard]] std::vector<IndexedLink> Links() const;
 
  private:
   struct Impl;

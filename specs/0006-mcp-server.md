@@ -25,6 +25,7 @@ uses the same core as the desktop and terminal interfaces.
 | `create_note` | New note |
 | `update_note` | Editing and saving |
 | `append_to_note` | (agents only) |
+| `note_links` | Following links and seeing backlinks |
 | `rename_note` | Rename or move |
 | `attach_file` | Pasting or inserting a file |
 | `read_attachment` | Seeing a picture or file |

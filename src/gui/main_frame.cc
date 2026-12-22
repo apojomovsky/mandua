@@ -91,6 +91,9 @@ MainFrame::MainFrame(const std::filesystem::path& root)
       wxEVT_TIMER,
       [this](wxTimerEvent&) {
         documents_->SaveAll();
+        Guard([this] {
+          RefreshBacklinks();
+        });
       },
       autosave_.GetId());
   Bind(
@@ -331,13 +334,80 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   find_bar_->SetSizer(find_sizer);
   find_bar_->Hide();
 
+  auto* body = new wxBoxSizer(wxVERTICAL);
+  body->Add(documents_, 1, wxEXPAND);
+  body->Add(empty_, 1, wxEXPAND);
+  body->Add(find_bar_, 0, wxEXPAND);
+  auto* middle = new wxBoxSizer(wxHORIZONTAL);
+  middle->Add(body, 1, wxEXPAND);
+  middle->Add(BuildBacklinks(panel), 0, wxEXPAND);
   auto* column = new wxBoxSizer(wxVERTICAL);
-  column->Add(documents_, 1, wxEXPAND);
-  column->Add(empty_, 1, wxEXPAND);
-  column->Add(find_bar_, 0, wxEXPAND);
+  column->Add(middle, 1, wxEXPAND);
   column->Add(status_, 0, wxEXPAND);
   panel->SetSizer(column);
   return panel;
+}
+
+wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
+  backlinks_ = new wxPanel(parent);
+  backlinks_title_ =
+      new Bar(backlinks_, {&Theme::sidebar, 10.5, wxFONTWEIGHT_BOLD, 36});
+  backlink_list_ = new NoteList(backlinks_, &Theme::sidebar);
+  NoteList::Handlers handlers;
+  handlers.activate = [this](const ListItem& item) {
+    if (!item.key.empty()) OpenNote(item.key.utf8_string());
+  };
+  backlink_list_->SetHandlers(std::move(handlers));
+  auto* sizer = new wxBoxSizer(wxVERTICAL);
+  sizer->Add(backlinks_title_, 0, wxEXPAND);
+  sizer->Add(backlink_list_, 1, wxEXPAND);
+  // The border is the panel showing through on the left.
+  auto* outer = new wxBoxSizer(wxHORIZONTAL);
+  outer->Add(sizer, 1, wxEXPAND | wxLEFT, FromDIP(1));
+  backlinks_->SetSizer(outer);
+  backlinks_->SetMinSize(FromDIP(wxSize(260, -1)));
+  backlinks_->Hide();
+  return backlinks_;
+}
+
+void MainFrame::RefreshBacklinks() {
+  auto* document = Current();
+  const bool show = settings_.backlinks && document != nullptr;
+  if (backlinks_->IsShown() != show) {
+    backlinks_->Show(show);
+    content_->Layout();
+  }
+  if (!show) return;
+  const auto links = workspace_.Backlinks(document->Id());
+  std::vector<ListItem> items;
+  std::string previous;
+  for (const auto& link : links) {
+    if (link.id != previous) {
+      const auto slash = link.id.find_last_of('/');
+      ListItem note;
+      note.key = Utf(link.id);
+      note.label = Utf(link.id.substr(slash + 1));
+      if (slash != std::string::npos) {
+        note.detail = Utf(link.id.substr(0, slash));
+      }
+      items.push_back(std::move(note));
+      previous = link.id;
+    }
+    ListItem line;
+    line.key = Utf(link.id);
+    // Files that are not UTF-8 have no line to quote.
+    line.label = Utf(link.text).Strip(wxString::both);
+    line.depth = 1;
+    items.push_back(std::move(line));
+  }
+  if (items.empty()) {
+    ListItem none;
+    none.label = "No links to this note";
+    items.push_back(std::move(none));
+  }
+  backlinks_title_->SetRight(wxString::Format("%zu", links.size()),
+                             Colours().muted);
+  backlink_list_->SetItems(std::move(items), "");
 }
 
 wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
@@ -388,6 +458,10 @@ void MainFrame::ApplyAppearance() {
   title_->SetRight("+", colours.accent);
   status_->Restyle();
   tree_->Restyle();
+  backlinks_->SetBackgroundColour(colours.border);
+  backlinks_title_->Restyle();
+  backlinks_title_->SetLeft("Backlinks", colours.bright);
+  backlink_list_->Restyle();
   documents_->Restyle();
   sidebar_->Layout();
   content_->Layout();
@@ -397,6 +471,7 @@ void MainFrame::ApplyAppearance() {
 void MainFrame::ChangeSettings() {
   ApplyAppearance();
   UpdateState();
+  RefreshBacklinks();
   SaveSettings(root_, settings_);
   sync_->SetEnabled(settings_.auto_sync);
 }
@@ -425,6 +500,7 @@ void MainFrame::RefreshSidebar() {
   }
   tree_->SetItems(std::move(items),
                   Current() ? Utf(Current()->Id()) : wxString());
+  RefreshBacklinks();
 }
 
 void MainFrame::ShowCurrent() {
@@ -443,12 +519,18 @@ void MainFrame::ShowCurrent() {
   }
   Recount();
   Report(message_, warning_ && !message_.empty());
+  Guard([this] {
+    RefreshBacklinks();
+  });
 }
 
 void MainFrame::Recount() {
   recount_.Stop();
   words_ = Current() ? CountWords(Current()->Text().Bytes()) : 0;
-  if (auto* document = Current()) document->Render();
+  if (auto* document = Current()) {
+    document->Text().MarkLinks();
+    document->Render();
+  }
   UpdateState();
 }
 
@@ -562,20 +644,28 @@ void MainFrame::RenameNote(const std::string& id) {
   if (!choice) return;
   Guard([&] {
     const std::string name = choice->key.utf8_string();
+    // Links are rewritten on disk, so every edit has to be there first.
+    if (!documents_->SaveAll()) return;
     std::string renamed;
+    std::vector<std::string> relinked;
     if (auto* document = documents_->FindNote(id)) {
-      if (!documents_->Save(*document)) return;
       const std::string before = document->Session().Contents();
-      renamed = document->Session().Rename(name);
+      renamed = document->Session().Rename(name, &relinked);
       // Moving a note can rewrite its links.
       if (document->Session().Contents() != before) document->Load();
       documents_->Retitle(*document);
     } else {
-      renamed = workspace_.Rename(id, name);
+      renamed = workspace_.Rename(id, name, &relinked);
     }
+    documents_->Reload();
     RefreshSidebar();
     UpdateState();
-    Report("Renamed to " + Utf(renamed));
+    wxString message = "Renamed to " + Utf(renamed);
+    if (!relinked.empty()) {
+      message += wxString::Format(", updated links in %zu %s", relinked.size(),
+                                  relinked.size() == 1 ? "note" : "notes");
+    }
+    Report(message);
   });
 }
 
@@ -785,6 +875,15 @@ void MainFrame::ReaderMenu(Document& document) {
 }
 
 void MainFrame::Follow(Document& from, const std::string& target) {
+  const View view = from.Showing();
+  if (target.starts_with("wiki:")) {
+    // A missing note is created; its links must see what is on disk.
+    if (!documents_->SaveAll()) return;
+    const auto id = workspace_.OpenLink(from.Id(), target.substr(5));
+    if (Document* opened = OpenNote(id)) ShowAs(*opened, view);
+    RefreshSidebar();
+    return;
+  }
   auto path = markdown::LinkedPath(from.Id(), target);
   if (!path) {
     return CopyText(wxString::FromUTF8(target.data(), target.size()),
@@ -800,7 +899,6 @@ void MainFrame::Follow(Document& from, const std::string& target) {
         "No such note: " + wxString::FromUTF8(path->data(), path->size()),
         /*warning=*/true);
   }
-  const View view = from.Showing();
   if (Document* opened = OpenNote(*path)) ShowAs(*opened, view);
 }
 
@@ -847,7 +945,8 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
   }
   auto* document = Current();
   if (key == WXK_ESCAPE) {
-    if (document && document->Text().HasFocus() && document->Text().Modal()) {
+    if (document && document->Text().HasFocus() &&
+        (document->Text().Modal() || document->Text().AutoCompActive())) {
       return event.Skip();
     }
     if (find_->HasFocus()) {

@@ -15,7 +15,7 @@ find_package(md4c CONFIG REQUIRED)
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
 add_library(mandua_core src/attachments.cc src/edit_session.cc src/files.cc src/markdown.cc src/markdown_store.cc
             src/merge.cc src/note_tree.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
-            src/workspace.cc)
+            src/wiki_links.cc src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
 target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
 target_compile_features(mandua_core PUBLIC cxx_std_20)
@@ -86,7 +86,8 @@ if(BUILD_TESTING)
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
-                 tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc)
+                 tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
+                 tests/wiki_links_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

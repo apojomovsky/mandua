@@ -16,6 +16,7 @@
 #include "mandua/markdown.h"
 #include "mandua/settings.h"
 #include "mandua/vim.h"
+#include "mandua/wiki_links.h"
 #include "tui/preview.h"
 
 namespace mandua {
@@ -89,7 +90,17 @@ std::string Encode(const Buffer& buffer) {
   return raw;
 }
 
-enum class Mode { kList, kSearch, kEditor, kNew, kDelete };
+enum class Mode { kList, kSearch, kEditor, kNew, kDelete, kLinks };
+
+// Terminals send this byte for Ctrl+].
+const Event kFollow = Event::Special("\x1d");
+
+// One row of the links of a note.
+struct LinkRow {
+  std::string label;
+  std::string target;
+  bool backlink = false;
+};
 
 class Tui : public ftxui::ComponentBase {
  public:
@@ -170,7 +181,9 @@ class Tui : public ftxui::ComponentBase {
     Element body =
         text("Press n to write your first note") | color(kMuted) | center;
     if (!open_.empty()) {
-      if (Selecting()) {
+      if (mode_ == Mode::kLinks) {
+        body = LinksView();
+      } else if (Selecting()) {
         body = SelectionView();
       } else if (preview_ && mode_ != Mode::kEditor) {
         body = PreviewView();
@@ -184,20 +197,22 @@ class Tui : public ftxui::ComponentBase {
 
     Element prompt = text(" " + Printable(status_)) | color(kAccent);
     std::string keys =
-        "↑↓ select  ⏎ edit  n new  / search  d delete  p preview  , vim  q "
-        "quit";
+        "↑↓ select  ⏎ edit  n new  / search  d delete  p preview  l links  "
+        ", vim  q quit";
     if (sync_.status && !sync_.status().empty()) keys += "  s sync";
     if (preview_ && mode_ == Mode::kList) {
       keys = "p source  PgUp/PgDn scroll  ↑↓ select  ⏎ edit  q quit";
     }
     if (mode_ == Mode::kEditor) {
       keys =
-          "Esc back  Ctrl+S save  Ctrl+N new  Ctrl+F search  "
-          "Ctrl+Q quit";
+          "Esc back  Ctrl+S save  Ctrl+] follow link  Ctrl+N new  "
+          "Ctrl+F search  Ctrl+Q quit";
       if (settings_.vim_mode) {
         prompt =
             hbox({text(" " + std::string(ModeName()) + "  ") | bold, prompt});
       }
+    } else if (mode_ == Mode::kLinks) {
+      keys = "↑↓ select  ⏎ open  Esc back";
     } else if (mode_ == Mode::kSearch) {
       keys = "type to filter  ↑↓ select  ⏎ keep  Esc clear";
     } else if (mode_ == Mode::kNew) {
@@ -246,7 +261,75 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::CtrlF) return StartSearch();
     if (mode_ == Mode::kSearch) return HandleSearch(std::move(event));
     if (mode_ == Mode::kEditor) return HandleEditor(std::move(event));
+    if (mode_ == Mode::kLinks) return HandleLinks(event);
     HandleList(event);
+  }
+
+  void ShowLinks() {
+    workspace_.InvalidateIndex();
+    links_.clear();
+    link_ = 0;
+    for (const auto& link : workspace_.Backlinks(open_)) {
+      links_.push_back({link.id + ": " + link.text, link.id, true});
+    }
+    for (const auto& link : workspace_.Links(open_)) {
+      links_.push_back({link.target + (link.id ? "" : "  (new)"), link.target});
+    }
+    mode_ = Mode::kLinks;
+  }
+
+  void HandleLinks(const Event& event) {
+    const std::size_t count = links_.size();
+    if (event == Event::Escape || event == Event::Character('q')) {
+      mode_ = Mode::kList;
+    } else if (event == Event::ArrowUp || event == Event::Character('k')) {
+      if (link_ > 0) --link_;
+    } else if (event == Event::ArrowDown || event == Event::Character('j')) {
+      if (link_ + 1 < count) ++link_;
+    } else if (event == Event::Return && link_ < count) {
+      Follow(links_[link_].target);
+    }
+  }
+
+  // Opens the linked note for editing, creating it if there is none.
+  void Follow(const std::string& target) {
+    if (!Save()) return;
+    const auto id = workspace_.OpenLink(open_, target);
+    query_.clear();
+    open_ = id;
+    scroll_ = 0;
+    Reload();
+    mode_ = Mode::kEditor;
+    status_ = buffer_.read_only ? "Read-only: has control characters"
+                                : "Opened " + id;
+  }
+
+  void FollowAtCursor() {
+    const auto cursor = static_cast<std::size_t>(cursor_);
+    for (const auto& link : FindWikiLinks(buffer_.text)) {
+      if (cursor >= link.begin && cursor < link.end) return Follow(link.target);
+    }
+    status_ = "No link at the cursor";
+  }
+
+  Element LinksView() const {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    Elements rows;
+    for (const bool backlinks : {true, false}) {
+      rows.push_back(text(backlinks ? " Linked from" : " Links to") | bold);
+      const auto before = rows.size();
+      for (std::size_t i = 0; i < links_.size(); ++i) {
+        if (links_[i].backlink != backlinks) continue;
+        auto row = text("   " + Printable(links_[i].label));
+        if (i == link_) row = row | color(kAccent) | inverted | focus;
+        rows.push_back(std::move(row));
+      }
+      if (rows.size() == before) {
+        rows.push_back(text("   Nothing") | color(kMuted));
+      }
+      rows.push_back(text(""));
+    }
+    return vbox(std::move(rows)) | yframe;
   }
 
   void HandleList(const Event& event) {
@@ -273,6 +356,8 @@ class Tui : public ftxui::ComponentBase {
       if (end_box_.y_min > end_box_.y_max) scroll_ += PageStep();
     } else if (event == Event::PageUp && preview_) {
       scroll_ = std::max(0, scroll_ - PageStep());
+    } else if (event == Event::Character('l') && !open_.empty()) {
+      ShowLinks();
     } else if (event == Event::Character('s') && sync_.request) {
       sync_.request();
     } else if (event == Event::Character(',')) {
@@ -291,6 +376,8 @@ class Tui : public ftxui::ComponentBase {
   void ShowChanges() {
     workspace_.InvalidateIndex();
     if (Dirty()) return;
+    // The listed links may no longer be right.
+    if (mode_ == Mode::kLinks) mode_ = Mode::kList;
     if (mode_ == Mode::kList || mode_ == Mode::kSearch) return Reload();
     const int cursor = cursor_;
     const auto contents = workspace_.Read(open_);
@@ -311,7 +398,9 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void HandleEditor(Event event) {
-    if (event == Event::CtrlS) {
+    if (event == kFollow) {
+      FollowAtCursor();
+    } else if (event == Event::CtrlS) {
       Save();
     } else if (settings_.vim_mode && HandleVim(event)) {
       return;
@@ -609,6 +698,8 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component search_;
   ftxui::Component name_;
   std::vector<std::string> notes_;
+  std::vector<LinkRow> links_;
+  std::size_t link_ = 0;
   std::size_t selected_ = 0;
   Mode mode_ = Mode::kList;
   std::string open_;

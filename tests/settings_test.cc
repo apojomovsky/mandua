@@ -35,6 +35,7 @@ TEST_CASE("every preference persists and is kept in range") {
   settings.autosave_ms = 2000;
   settings.sidebar_width = 320;
   settings.sidebar_visible = false;
+  settings.backlinks = true;
   mandua::SaveSettings(root, settings);
   const auto loaded = mandua::LoadSettings(root);
   CHECK(loaded.light_theme);
@@ -49,6 +50,7 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK(loaded.autosave_ms == 2000);
   CHECK(loaded.sidebar_width == 320);
   CHECK_FALSE(loaded.sidebar_visible);
+  CHECK(loaded.backlinks);
 
   std::ofstream(root / ".mandua/settings")
       << "zoom=99\nfont_size=-1\ntab_width=many\nautosave_ms=1e9\n";

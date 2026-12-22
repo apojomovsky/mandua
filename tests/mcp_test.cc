@@ -111,7 +111,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 12);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 13);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -188,4 +188,21 @@ TEST_CASE("agents cannot escape the notes or damage unreadable files") {
       Call(server, "append_to_note", {{"id", "binary"}, {"text", "x"}})));
   REQUIRE(Failed(Call(server, "read_note", {{"id", 3}})));
   REQUIRE(workspace.Read("binary") == "\xff\xfe");
+}
+
+TEST_CASE("agents can follow links in both directions") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("Plan");
+  mandua::mcp::Server server(workspace);
+  Data(Call(server, "create_note",
+            {{"name", "log"}, {"content", "did [[plan]], [[later]]\n"}}));
+  const auto plan = Data(Call(server, "note_links", {{"id", "Plan"}}));
+  REQUIRE(plan.at("backlinks").at(0).at("id") == "log");
+  const auto log = Data(Call(server, "note_links", {{"id", "log"}}));
+  REQUIRE(log.at("links").at(0).at("id") == "Plan");
+  REQUIRE(log.at("links").at(1).at("id").is_null());
+  const auto renamed = Data(
+      Call(server, "rename_note", {{"id", "Plan"}, {"name", "work/Road"}}));
+  REQUIRE(renamed.at("updated") == json{"log"});
 }

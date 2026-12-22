@@ -146,7 +146,7 @@ class Documents : public wxAuiNotebook {
     std::function<void(Document&)> tab_menu;
     /** @brief A context menu was requested in an editor. */
     std::function<void(Document&)> editor_menu;
-    /** @brief A link was clicked in the formatted text. */
+    /** @brief A link was clicked; wiki links start with `wiki:`. */
     std::function<void(Document&, const std::string& target)> follow;
     /** @brief A context menu was requested in the formatted text. */
     std::function<void(Document&)> reader_menu;

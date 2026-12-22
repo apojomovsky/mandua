@@ -4,8 +4,15 @@
 #include <utility>
 
 #include "gui/theme.h"
+#include "mandua/wiki_links.h"
 
 namespace mandua::gui {
+namespace {
+
+// The first indicator not used by lexers.
+constexpr int kLinkIndicator = wxSTC_INDIC_CONTAINER;
+
+}  // namespace
 
 // Accepts files as well as the text the control already accepted.
 class Editor::Drop : public wxDropTarget {
@@ -75,7 +82,27 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
     }
     event.Skip();
   });
+  // Note names may contain the characters that separate entries by default.
+  AutoCompSetSeparator('\n');
+  AutoCompSetTypeSeparator('\x1f');
+  AutoCompSetIgnoreCase(true);
+  AutoCompSetOrder(wxSTC_ORDER_PERFORMSORT);
+  AutoCompSetMaxHeight(10);
+  Bind(wxEVT_STC_CHARADDED, [this](wxStyledTextEvent& event) {
+    if (event.GetKey() == '[') OfferNames();
+    event.Skip();
+  });
+  Bind(wxEVT_STC_AUTOCOMP_COMPLETED, [this](wxStyledTextEvent& event) {
+    CloseLink();
+    event.Skip();
+  });
   Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
+    if (event.ControlDown() && follow_) {
+      const int position = PositionFromPointClose(event.GetX(), event.GetY());
+      if (position >= 0) {
+        if (const auto target = LinkAt(position)) return follow_(*target);
+      }
+    }
     if (vim_.Mode() == VimMode::kVisual ||
         vim_.Mode() == VimMode::kVisualLine) {
       vim_.Reset();
@@ -83,6 +110,46 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
     }
     event.Skip();
   });
+}
+
+void Editor::OfferNames() {
+  const int position = GetCurrentPos();
+  if (!names_ || position < 2 || GetCharAt(position - 2) != '[') return;
+  wxString list;
+  for (const auto& name : names_()) {
+    if (!list.empty()) list += '\n';
+    list += wxString::FromUTF8(name.data(), name.size());
+  }
+  if (!list.empty()) AutoCompShow(0, list);
+}
+
+void Editor::CloseLink() {
+  const int position = GetCurrentPos();
+  if (GetTextRange(position, position + 2) != "]]") {
+    InsertText(position, "]]");
+  }
+  GotoPos(position + 2);
+}
+
+std::optional<std::string> Editor::LinkAt(int position) {
+  const std::string_view text(GetCharacterPointer(),
+                              static_cast<std::size_t>(GetTextLength()));
+  const auto at = static_cast<std::size_t>(position);
+  for (auto& link : FindWikiLinks(text)) {
+    if (at >= link.begin && at < link.end) return std::move(link.target);
+  }
+  return std::nullopt;
+}
+
+void Editor::MarkLinks() {
+  SetIndicatorCurrent(kLinkIndicator);
+  IndicatorClearRange(0, GetTextLength());
+  const std::string_view text(GetCharacterPointer(),
+                              static_cast<std::size_t>(GetTextLength()));
+  for (const auto& link : FindWikiLinks(text)) {
+    IndicatorFillRange(static_cast<int>(link.begin),
+                       static_cast<int>(link.end - link.begin));
+  }
 }
 
 void Editor::SetVim(bool enabled) {
@@ -224,8 +291,11 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
         break;
     }
   }
-  // Insert mode types normally; only Esc belongs to Vim there.
-  if (vim_.Mode() == VimMode::kInsert && key != "<Esc>") return event.Skip();
+  // Insert mode types normally; only Esc belongs to Vim there, unless it is
+  // needed to dismiss the list of note names.
+  if (vim_.Mode() == VimMode::kInsert && (key != "<Esc>" || AutoCompActive())) {
+    return event.Skip();
+  }
   if (key.empty() || (!Feed(key) && key != "<Tab>")) event.Skip();
 }
 
@@ -248,6 +318,7 @@ void Editor::Load(const std::string& contents, bool read_only) {
   EmptyUndoBuffer();
   GotoPos(0);
   SetReadOnly(read_only);
+  MarkLinks();
   ShowMode();
 }
 
@@ -267,6 +338,8 @@ void Editor::ApplyAppearance(const Settings& settings) {
   SetCaretForeground(Colours().accent);
   SetCaretWidth(Px(this, 2));
   SetSelBackground(true, Colours().selection);
+  IndicatorSetStyle(kLinkIndicator, wxSTC_INDIC_TEXTFORE);
+  IndicatorSetForeground(kLinkIndicator, Colours().accent);
   ApplyStyles(settings);
   CentreColumn();
 }
