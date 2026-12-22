@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
-add_library(mandua_core src/markdown_store.cpp src/search_index.cpp src/workspace.cpp)
+add_library(mandua_core src/markdown_store.cc src/search_index.cc src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
 target_compile_features(mandua_core PUBLIC cxx_std_20)
 target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3)
@@ -18,19 +18,19 @@ else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_executable(mandua src/main.cpp)
+add_executable(mandua src/main.cc)
 target_link_libraries(mandua PRIVATE mandua_core)
 
-add_library(mandua_tui_lib src/tui/tui.cpp)
+add_library(mandua_tui_lib src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
 target_link_libraries(mandua_tui_lib PUBLIC mandua_core ftxui::component ftxui::dom ftxui::screen)
-add_executable(mandua-tui src/tui/main.cpp)
+add_executable(mandua-tui src/tui/main.cc)
 target_link_libraries(mandua-tui PRIVATE mandua_tui_lib)
 
 if(BUILD_TESTING)
   find_package(Catch2 3 CONFIG REQUIRED)
-  add_executable(mandua_core_tests tests/markdown_store_test.cpp tests/search_index_test.cpp
-                 tests/workspace_test.cpp tests/tui_test.cpp)
+  add_executable(mandua_core_tests tests/markdown_store_test.cc tests/search_index_test.cc
+                 tests/workspace_test.cc tests/tui_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib Catch2::Catch2WithMain)
   include(Catch)
   catch_discover_tests(mandua_core_tests)

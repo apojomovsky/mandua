@@ -62,7 +62,7 @@ Workspace::Workspace(const std::filesystem::path& root)
 
 Workspace::~Workspace() = default;
 
-std::vector<NoteSummary> Workspace::notes(std::string_view query) {
+std::vector<NoteSummary> Workspace::Notes(std::string_view query) {
   std::set<std::string> matches;
   const auto needle = Lowercase(Trim(query));
   if (!needle.empty()) {
@@ -70,54 +70,54 @@ std::vector<NoteSummary> Workspace::notes(std::string_view query) {
       index_ = std::make_unique<SearchIndex>(root_ / ".mandua/index.sqlite");
     }
     if (index_stale_) {
-      index_->refresh(store_);
+      index_->Refresh(store_);
       index_stale_ = false;
     }
-    for (auto& id : index_->search(needle)) matches.insert(std::move(id));
+    for (auto& id : index_->Search(needle)) matches.insert(std::move(id));
   }
   std::vector<NoteSummary> result;
-  for (const auto& id : store_.list()) {
+  for (const auto& id : store_.List()) {
     if (!needle.empty() && !matches.count(id) &&
         Lowercase(id).find(needle) == std::string::npos) {
       continue;
     }
-    result.push_back({id, Title(store_.read(id).value_or(""), id)});
+    result.push_back({id, Title(store_.Read(id).value_or(""), id)});
   }
   return result;
 }
 
-std::optional<std::string> Workspace::read(std::string_view id) const {
-  return store_.read(id);
+std::optional<std::string> Workspace::Read(std::string_view id) const {
+  return store_.Read(id);
 }
 
-std::string Workspace::create(std::string_view name) {
+std::string Workspace::Create(std::string_view name) {
   const auto id = Slug(name);
   if (id.empty()) throw std::invalid_argument("The name needs letters");
-  if (store_.read(id)) {
+  if (store_.Read(id)) {
     throw std::invalid_argument("A note named " + id + " already exists");
   }
-  store_.save(id, "# " + std::string(Trim(name)) + "\n\n");
-  invalidate_index();
+  store_.Save(id, "# " + std::string(Trim(name)) + "\n\n");
+  InvalidateIndex();
   return id;
 }
 
-SaveResult Workspace::save(std::string_view id, std::string_view original,
+SaveResult Workspace::Save(std::string_view id, std::string_view original,
                            std::string_view edited) {
-  const auto current = store_.read(id);
+  const auto current = store_.Read(id);
   SaveResult result{std::string(id), false};
   if (current && *current != original && *current != edited) {
     result = {std::string(id) + "-conflict", true};
-    for (int n = 2; store_.read(result.id); ++n) {
+    for (int n = 2; store_.Read(result.id); ++n) {
       result.id = std::string(id) + "-conflict-" + std::to_string(n);
     }
   }
-  store_.save(result.id, edited);
-  invalidate_index();
+  store_.Save(result.id, edited);
+  InvalidateIndex();
   return result;
 }
 
-bool Workspace::trash(std::string_view id) {
-  if (!store_.read(id)) return false;
+bool Workspace::Trash(std::string_view id) {
+  if (!store_.Read(id)) return false;
   const auto directory = root_ / ".trash";
   std::filesystem::create_directory(directory);
   const std::string name(id);
@@ -126,7 +126,7 @@ bool Workspace::trash(std::string_view id) {
     destination = directory / (name + "-" + std::to_string(n) + ".md");
   }
   std::filesystem::rename(root_ / (name + ".md"), destination);
-  invalidate_index();
+  InvalidateIndex();
   return true;
 }
 

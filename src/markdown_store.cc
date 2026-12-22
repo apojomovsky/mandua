@@ -15,7 +15,7 @@
 namespace mandua {
 namespace {
 
-bool valid_id(std::string_view id) {
+bool ValidId(std::string_view id) {
   return !id.empty() && std::all_of(id.begin(), id.end(), [](char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
            (c >= '0' && c <= '9') || c == '_' || c == '-';
@@ -37,14 +37,14 @@ class TemporaryDirectory {
     std::error_code error;
     std::filesystem::remove_all(path_, error);
   }
-  const std::filesystem::path& path() const { return path_; }
+  const std::filesystem::path& Path() const { return path_; }
 
  private:
   std::filesystem::path path_;
 };
 
-void replace_file(const std::filesystem::path& source,
-                  const std::filesystem::path& destination) {
+void ReplaceFile(const std::filesystem::path& source,
+                 const std::filesystem::path& destination) {
 #ifdef _WIN32
   if (!MoveFileExW(source.c_str(), destination.c_str(),
                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
@@ -70,13 +70,13 @@ MarkdownStore::MarkdownStore(std::filesystem::path root)
   }
 }
 
-std::filesystem::path MarkdownStore::note_path(std::string_view id) const {
-  if (!valid_id(id)) throw std::invalid_argument("Invalid note identifier");
+std::filesystem::path MarkdownStore::NotePath(std::string_view id) const {
+  if (!ValidId(id)) throw std::invalid_argument("Invalid note identifier");
   return root_ / (std::string(id) + ".md");
 }
 
-std::optional<std::string> MarkdownStore::read(std::string_view id) const {
-  const auto path = note_path(id);
+std::optional<std::string> MarkdownStore::Read(std::string_view id) const {
+  const auto path = NotePath(id);
   const auto status = std::filesystem::symlink_status(path);
   if (!std::filesystem::exists(status)) return std::nullopt;
   if (!std::filesystem::is_regular_file(status))
@@ -90,19 +90,19 @@ std::optional<std::string> MarkdownStore::read(std::string_view id) const {
   return contents;
 }
 
-void MarkdownStore::save(std::string_view id, std::string_view markdown) const {
-  const auto destination = note_path(id);
+void MarkdownStore::Save(std::string_view id, std::string_view markdown) const {
+  const auto destination = NotePath(id);
   TemporaryDirectory temporary(root_);
-  const auto source = temporary.path() / "note";
+  const auto source = temporary.Path() / "note";
   std::ofstream output(source, std::ios::binary | std::ios::trunc);
   if (!output) throw std::runtime_error("Cannot create temporary note");
   output.write(markdown.data(), static_cast<std::streamsize>(markdown.size()));
   output.close();
   if (!output) throw std::runtime_error("Cannot write temporary note");
-  replace_file(source, destination);
+  ReplaceFile(source, destination);
 }
 
-std::vector<std::string> MarkdownStore::list() const {
+std::vector<std::string> MarkdownStore::List() const {
   std::vector<std::string> ids;
   for (const auto& entry : std::filesystem::directory_iterator(root_)) {
     if (!std::filesystem::is_regular_file(entry.symlink_status()) ||
@@ -110,14 +110,14 @@ std::vector<std::string> MarkdownStore::list() const {
       continue;
     }
     auto id = entry.path().stem().string();
-    if (valid_id(id)) ids.push_back(std::move(id));
+    if (ValidId(id)) ids.push_back(std::move(id));
   }
   std::sort(ids.begin(), ids.end());
   return ids;
 }
 
-bool MarkdownStore::remove(std::string_view id) const {
-  const auto path = note_path(id);
+bool MarkdownStore::Remove(std::string_view id) const {
+  const auto path = NotePath(id);
   const auto status = std::filesystem::symlink_status(path);
   if (!std::filesystem::exists(status)) return false;
   if (!std::filesystem::is_regular_file(status))

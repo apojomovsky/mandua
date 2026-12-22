@@ -1,7 +1,8 @@
 #pragma once
 
-#include <ftxui/component/component_base.hpp>
 #include <functional>
+
+#include <ftxui/component/component_base.hpp>
 
 #include "mandua/workspace.h"
 

@@ -1,12 +1,13 @@
 #include "tui/tui.h"
 
-#include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/screen/screen.hpp>
-#include <string>
 
 #include "test_directory.h"
 
@@ -35,7 +36,7 @@ std::string Bytes(const std::filesystem::path& path) {
 
 TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
   TemporaryDirectory temporary;
-  mandua::Workspace workspace(temporary.path());
+  mandua::Workspace workspace(temporary.Path());
   int quits = 0;
   auto tui = mandua::MakeTui(workspace, [&] {
     ++quits;
@@ -45,7 +46,7 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
   tui->OnEvent(Event::Return);
   Type(tui, "hello");
   tui->OnEvent(Event::CtrlS);
-  REQUIRE(workspace.read("ideas") == "# Ideas\n\nhello");
+  REQUIRE(workspace.Read("ideas") == "# Ideas\n\nhello");
   tui->OnEvent(Event::Escape);
   REQUIRE(Draw(tui).find("Ideas") != std::string::npos);
 
@@ -54,9 +55,9 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
   tui->OnEvent(Event::Escape);
 
   Type(tui, "dx");
-  REQUIRE(workspace.read("ideas").has_value());
+  REQUIRE(workspace.Read("ideas").has_value());
   Type(tui, "dy");
-  REQUIRE_FALSE(workspace.read("ideas").has_value());
+  REQUIRE_FALSE(workspace.Read("ideas").has_value());
   Type(tui, "q");
   REQUIRE(quits == 1);
 }
@@ -64,8 +65,8 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
 TEST_CASE("quitting saves, and unmodified notes are left untouched") {
   TemporaryDirectory temporary;
   const std::string original = "# T\r\n\r\n\tindented\r\n";
-  std::ofstream(temporary.path() / "t.md", std::ios::binary) << original;
-  mandua::Workspace workspace(temporary.path());
+  std::ofstream(temporary.Path() / "t.md", std::ios::binary) << original;
+  mandua::Workspace workspace(temporary.Path());
   int quits = 0;
   auto tui = mandua::MakeTui(workspace, [&] {
     ++quits;
@@ -73,38 +74,38 @@ TEST_CASE("quitting saves, and unmodified notes are left untouched") {
   REQUIRE(Draw(tui).find('\t') == std::string::npos);
   tui->OnEvent(Event::Return);
   tui->OnEvent(Event::CtrlS);
-  REQUIRE(Bytes(temporary.path() / "t.md") == original);
+  REQUIRE(Bytes(temporary.Path() / "t.md") == original);
   Type(tui, "x");
   tui->OnEvent(Event::CtrlQ);
   REQUIRE(quits == 1);
-  REQUIRE(Bytes(temporary.path() / "t.md") == "x" + original);
+  REQUIRE(Bytes(temporary.Path() / "t.md") == "x" + original);
 }
 
 TEST_CASE("escape sequences in notes are neither drawn nor editable") {
   TemporaryDirectory temporary;
   const std::string original = "a\x1b]0;owned\x07";
-  std::ofstream(temporary.path() / "e.md", std::ios::binary) << original;
-  mandua::Workspace workspace(temporary.path());
+  std::ofstream(temporary.Path() / "e.md", std::ios::binary) << original;
+  mandua::Workspace workspace(temporary.Path());
   auto tui = mandua::MakeTui(workspace, [] {});
   tui->OnEvent(Event::Return);
   Type(tui, "x");
   tui->OnEvent(Event::CtrlS);
   REQUIRE(Draw(tui).find("\x1b]0") == std::string::npos);
-  REQUIRE(Bytes(temporary.path() / "e.md") == original);
+  REQUIRE(Bytes(temporary.Path() / "e.md") == original);
 }
 
 TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   TemporaryDirectory temporary;
-  mandua::Workspace workspace(temporary.path());
-  workspace.create("a");
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
   int quits = 0;
   auto tui = mandua::MakeTui(workspace, [&] {
     ++quits;
   });
   tui->OnEvent(Event::Return);
   Type(tui, "x");
-  std::filesystem::remove(temporary.path() / "a.md");
-  std::filesystem::create_directory(temporary.path() / "a.md");
+  std::filesystem::remove(temporary.Path() / "a.md");
+  std::filesystem::create_directory(temporary.Path() / "a.md");
   tui->OnEvent(Event::CtrlQ);
   REQUIRE(quits == 0);
   REQUIRE(Draw(tui).find("Save failed") != std::string::npos);

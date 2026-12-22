@@ -27,7 +27,7 @@ class MarkdownStore {
    * @throws std::invalid_argument if the identifier is invalid.
    * @throws std::runtime_error if a note cannot be read.
    */
-  [[nodiscard]] std::optional<std::string> read(std::string_view id) const;
+  [[nodiscard]] std::optional<std::string> Read(std::string_view id) const;
 
   /** @brief Replaces a note with the specified bytes, or creates it.
    * @param id Valid note identifier.
@@ -35,13 +35,13 @@ class MarkdownStore {
    * @throws std::invalid_argument if the identifier is invalid.
    * @throws std::runtime_error if the note cannot be written.
    */
-  void save(std::string_view id, std::string_view markdown) const;
+  void Save(std::string_view id, std::string_view markdown) const;
 
   /** @brief Lists the sorted identifiers of readable note filenames.
    * @return Valid identifiers corresponding to regular Markdown files.
    * @throws std::filesystem::filesystem_error on filesystem errors.
    */
-  [[nodiscard]] std::vector<std::string> list() const;
+  [[nodiscard]] std::vector<std::string> List() const;
 
   /** @brief Removes a note file.
    * @param id Valid note identifier.
@@ -49,11 +49,11 @@ class MarkdownStore {
    * @throws std::invalid_argument if the identifier is invalid.
    * @throws std::filesystem::filesystem_error on filesystem errors.
    */
-  bool remove(std::string_view id) const;
+  bool Remove(std::string_view id) const;
 
  private:
   std::filesystem::path root_;
-  [[nodiscard]] std::filesystem::path note_path(std::string_view id) const;
+  [[nodiscard]] std::filesystem::path NotePath(std::string_view id) const;
 };
 
 }  // namespace mandua
