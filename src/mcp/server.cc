@@ -16,6 +16,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mandua/about.h"
 #include "mandua/note_tree.h"
 #include "mandua/text.h"
 
@@ -42,7 +43,7 @@ struct ProtocolError {
 };
 
 Json Info() {
-  return {{"name", "mandua"}, {"version", "0.1.0"}};
+  return {{"name", "mandua"}, {"version", AboutBuild().version}};
 }
 
 std::string Dump(const Json& value) {
@@ -120,15 +121,19 @@ Json Listing(const std::vector<std::string>& ids) {
 
 Json ListNotes(Workspace& workspace, const Json& arguments) {
   auto ids = workspace.Notes();
+  auto folders = workspace.EmptyFolders();
   if (arguments.contains("folder")) {
     const auto prefix = Argument(arguments, "folder") + "/";
-    ids.erase(std::remove_if(ids.begin(), ids.end(),
-                             [&](const std::string& id) {
-                               return id.rfind(prefix, 0) != 0;
-                             }),
-              ids.end());
+    const auto outside = [&](const std::string& path) {
+      return !path.starts_with(prefix);
+    };
+    std::erase_if(ids, outside);
+    std::erase_if(folders, outside);
   }
-  return Listing(ids);
+  auto listing = Listing(ids);
+  folders.resize(std::min(folders.size(), kLimit));
+  listing["empty_folders"] = folders;
+  return listing;
 }
 
 Json FindNotes(Workspace& workspace, const Json& arguments) {
@@ -270,6 +275,16 @@ Json TrashNote(Workspace& workspace, const Json& arguments) {
   return {{"id", id}, {"trashed", true}};
 }
 
+Json CreateFolder(Workspace& workspace, const Json& arguments) {
+  return {{"id", workspace.CreateFolder(Text(arguments, "name"))}};
+}
+
+Json RemoveFolder(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  workspace.RemoveFolder(id);
+  return {{"id", id}, {"removed", true}};
+}
+
 Json NoteLinks(Workspace& workspace, const Json& arguments) {
   const auto id = Argument(arguments, "id");
   Contents(workspace, id);
@@ -326,8 +341,10 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 13> kTools = {{
-    {"list_notes", "List note ids, optionally only those inside a folder.",
+constexpr std::array<Tool, 15> kTools = {{
+    {"list_notes",
+     "List note ids and empty folders, optionally only those inside a "
+     "folder.",
      "folder?", true, false, ListNotes},
     {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
      true, false, FindNotes},
@@ -359,6 +376,12 @@ constexpr std::array<Tool, 13> kTools = {{
      "id name", false, false, RenameNote},
     {"trash_note", "Move a note to the recoverable trash.", "id", false, true,
      TrashNote},
+    {"create_folder",
+     "Create an empty folder. Not needed before create_note, which creates the "
+     "folders in its name.",
+     "name", false, false, CreateFolder},
+    {"remove_folder", "Remove a folder that holds nothing.", "id", false, true,
+     RemoveFolder},
     {"sync_notes",
      "Synchronize with the user's server now. Success means everything is "
      "synchronized; the lists cover this run only, so changes already moved by "

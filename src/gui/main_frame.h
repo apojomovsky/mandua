@@ -1,5 +1,6 @@
 #pragma once
 
+#include <wx/datetime.h>
 #include <wx/eventfilter.h>
 #include <wx/frame.h>
 #include <wx/splitter.h>
@@ -17,6 +18,7 @@
 
 #include "gui/bar.h"
 #include "gui/documents.h"
+#include "gui/file_manager.h"
 #include "gui/note_list.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
@@ -77,6 +79,12 @@ class MainFrame : public wxFrame {
   void DuplicateNote(const std::string& id);
   void TrashNote(const std::string& id);
   void CopyPath(const std::string& id);
+  void NewFolder(const std::string& folder = "");
+  void RemoveFolder(const std::string& path);
+  void Reveal(const std::string& path, gui::Reveal how);
+  void ShowNote(const std::string& id) {
+    Reveal(id + ".md", gui::Reveal::kContaining);
+  }
   void CloseTabs(const std::vector<Document*>& tabs);
   void Activate(const ListItem& item);
   void SidebarMenu(const ListItem* item);
@@ -93,6 +101,8 @@ class MainFrame : public wxFrame {
   void ReloadExternalChanges();
   void StartSync();
   void ShowSync(const sync::AutoStatus& status);
+  void ReadServer();
+  void ShowConnection();
   void SyncCommand();
   void SetUpSync(wxWindow* parent);
   void SetUpSyncCommand() { SetUpSync(this); }
@@ -106,6 +116,9 @@ class MainFrame : public wxFrame {
   void HandleClose(wxCloseEvent& event);
 
   void NewNoteCommand() { NewNote(); }
+  void NewFolderCommand() { NewFolder(); }
+  void ContainingFolderCommand();
+  void AboutCommand();
   void SaveCommand();
   void RenameCommand();
   void DuplicateCommand();
@@ -188,7 +201,11 @@ class MainFrame : public wxFrame {
   wxString notice_;
   std::set<std::string> collapsed_;
   bool chord_ = false;
-  wxString sync_state_;
+  // What the last contact with the server was like.
+  sync::AutoStatus connection_;
+  // Address of the server; empty if there is none.
+  wxString server_;
+  wxDateTime synced_at_;
   bool sync_asked_ = false;
   bool sync_failed_ = false;
   // Last, so that it stops before what it reports to goes away.

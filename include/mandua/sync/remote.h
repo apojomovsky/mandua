@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +14,12 @@ inline constexpr std::uintmax_t kMaxFileBytes = 32U << 20U;
 
 /** @brief Largest sealed object a server accepts. */
 inline constexpr std::size_t kMaxObjectBytes = kMaxFileBytes + (64U << 10U);
+
+/** @brief No answer came from the server, as opposed to a refusal. */
+class Unreachable : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
 
 /** @brief The vault key as the server keeps it: wrapped, never usable. */
 struct VaultRecord {

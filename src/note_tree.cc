@@ -73,7 +73,7 @@ std::vector<TreeRow> BuildTree(const std::vector<std::string>& ids,
       hidden = collapsed.count(folder) > 0;
       start = end + 1;
     }
-    if (hidden) continue;
+    if (hidden || start == id.size()) continue;
     open.resize(static_cast<std::size_t>(depth));
     rows.push_back({id, id.substr(start), depth, /*folder=*/false});
   }

@@ -35,6 +35,24 @@ Turning *Automatic sync* off in the settings leaves only the explicit requests.
 - A folder that was never set up shows nothing and uses no network.
 - The terminal app saves on leaving a note, so that is when an edit is sent.
 
+## Connection status
+
+The desktop status bar tells how the last contact with the server went:
+
+| Shown | Meaning |
+| --- | --- |
+| Connected | The last synchronization succeeded |
+| Syncing | One is running |
+| Offline | The server could not be reached |
+| Sync error | The server was reached, or could be, but it failed |
+| Auto sync off | Contact happens only on request |
+
+- Pointing at it shows the server, the time of the last success and the error.
+  Clicking it synchronizes now.
+- There is no permanent connection: a server that goes away or comes back is
+  noticed at the next synchronization, within a minute.
+- A folder that was never set up shows nothing.
+
 ## Acceptance criteria
 
 - A change made on one device appears on another with both apps open.

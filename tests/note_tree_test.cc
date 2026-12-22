@@ -28,6 +28,13 @@ TEST_CASE("the tree nests folders and hides collapsed contents") {
           std::vector<std::string>{"a/", " b/", " d", "e/", " f", "g"});
 }
 
+TEST_CASE("the tree shows empty folders") {
+  REQUIRE(Draw(mandua::BuildTree({"a/b/", "a/c", "d/", "e"})) ==
+          std::vector<std::string>{"a/", " b/", " c", "d/", "e"});
+  REQUIRE(Draw(mandua::BuildTree({"a/b/", "d/"}, {"a"})) ==
+          std::vector<std::string>{"a/", "d/"});
+}
+
 TEST_CASE("fuzzy matching prefers filenames and word starts") {
   const std::vector<std::string> ids{"meetings/random", "projects/Road map",
                                      "broadcast mop"};

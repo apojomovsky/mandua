@@ -13,10 +13,29 @@ find_package(ftxui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
-add_library(mandua_core src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
+# Versions as installed by vcpkg; test and build tools are left out.
+file(GLOB packages RELATIVE "${VCPKG_INSTALLED_DIR}/vcpkg/info"
+     "${VCPKG_INSTALLED_DIR}/vcpkg/info/*_${VCPKG_TARGET_TRIPLET}.list")
+set(libraries)
+foreach(package IN LISTS packages)
+  if(NOT package MATCHES "^(catch2|vcpkg-)" AND package MATCHES "^([^_]+)_([^_#]+)")
+    list(APPEND libraries "${CMAKE_MATCH_1}=${CMAKE_MATCH_2}")
+  endif()
+endforeach()
+list(SORT libraries)
+list(JOIN libraries "," libraries)
+set(build_info "${CMAKE_BINARY_DIR}/generated/mandua_build_info.h")
+add_custom_target(mandua_build_info
+  COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUTPUT=${build_info}
+          -DVERSION=${PROJECT_VERSION} -DBUILD_TYPE=${CMAKE_BUILD_TYPE}
+          -DLIBRARIES=${libraries} -P ${CMAKE_SOURCE_DIR}/cmake/build_info.cmake
+  BYPRODUCTS ${build_info} VERBATIM)
+
+add_library(mandua_core src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
             src/merge.cc src/note_tree.cc src/pane_layout.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
-target_include_directories(mandua_core PUBLIC include)
+add_dependencies(mandua_core mandua_build_info)
+target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
 target_compile_features(mandua_core PUBLIC cxx_std_20)
 target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3 md4c::md4c)
@@ -64,7 +83,7 @@ if(MANDUA_GUI)
     find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
   endif()
   find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
-  add_executable(mandua-gui src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/format_bar.cc src/gui/main.cc
+  add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
                  src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
                  src/gui/tab_art.cc src/gui/tab_pane.cc src/gui/theme.cc)
@@ -88,7 +107,7 @@ if(BUILD_TESTING)
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
                  tests/wiki_links_test.cc tests/pane_layout_test.cc
-                 tests/format_test.cc tests/live_view_test.cc)
+                 tests/format_test.cc tests/live_view_test.cc tests/about_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

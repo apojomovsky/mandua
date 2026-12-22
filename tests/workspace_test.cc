@@ -111,3 +111,51 @@ TEST_CASE("queries match identifiers and word prefixes in text") {
   REQUIRE(workspace.Notes("!!! \"").empty());
   REQUIRE(workspace.Notes().size() == 2);
 }
+
+TEST_CASE("empty folders are listed with the notes") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  const auto& root = temporary.Path();
+  workspace.Create("b/note");
+  REQUIRE(workspace.CreateFolder(" b / c ") == "b/c");
+  REQUIRE(workspace.CreateFolder("a/x/y") == "a/x/y");
+  REQUIRE(workspace.CreateFolder("z") == "z");
+  std::filesystem::create_directories(root / ".hidden/inside");
+  std::filesystem::create_directories(root / "assets");
+  std::ofstream(root / "assets/picture.png") << "x";
+  std::ofstream(root / "z/.keep") << "x";
+  REQUIRE(workspace.EmptyFolders() ==
+          std::vector<std::string>{"a/x/y", "b/c", "z"});
+  REQUIRE(workspace.Tree() ==
+          std::vector<std::string>{"a/x/y/", "b/c/", "b/note", "z/"});
+  REQUIRE(workspace.Notes() == std::vector<std::string>{"b/note"});
+}
+
+TEST_CASE("folders are neither replaced nor created outside the notes") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a/note");
+  for (const auto* name : {"a", "", "a/", "../x", ".git", "a//b"}) {
+    REQUIRE_THROWS_AS(workspace.CreateFolder(name), std::invalid_argument);
+  }
+  std::filesystem::create_directory_symlink("/tmp", temporary.Path() / "link");
+  REQUIRE_THROWS(workspace.CreateFolder("link/x"));
+  REQUIRE_THROWS(workspace.RemoveFolder("link"));
+}
+
+TEST_CASE("only empty folders are removed") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a/note");
+  workspace.CreateFolder("a/b/c");
+  REQUIRE_THROWS_AS(workspace.RemoveFolder("a"), std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.RemoveFolder("a/b"), std::invalid_argument);
+  REQUIRE_THROWS(workspace.RemoveFolder("a/note.md"));
+  REQUIRE_THROWS_AS(workspace.RemoveFolder("missing"), std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.RemoveFolder(""), std::invalid_argument);
+  REQUIRE_THROWS_AS(workspace.RemoveFolder(".."), std::invalid_argument);
+  workspace.RemoveFolder("a/b/c");
+  workspace.RemoveFolder("a/b");
+  REQUIRE(workspace.EmptyFolders().empty());
+  REQUIRE(workspace.Read("a/note"));
+}

@@ -1,0 +1,41 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace mandua {
+
+/** @brief What this program was built from. */
+struct BuildInfo {
+  /** @brief Version of the application. */
+  std::string version;
+  /** @brief Abbreviated commit and its date, or `unknown`. */
+  std::string commit;
+  /** @brief CMake build type. */
+  std::string type;
+  /** @brief Compiler and its version. */
+  std::string compiler;
+};
+
+/** @brief A third-party library. */
+struct Library {
+  /** @brief Name of the package. */
+  std::string name;
+  /** @brief Version of the package. */
+  std::string version;
+};
+
+/** @brief Describes this build.
+ * @return Version, commit, build type and compiler.
+ */
+[[nodiscard]] BuildInfo AboutBuild();
+
+/** @brief Lists the libraries compiled into the applications.
+ *
+ * Libraries provided by the system, such as wxWidgets on Linux, are not known
+ * here.
+ * @return Libraries sorted by name.
+ */
+[[nodiscard]] std::vector<Library> BundledLibraries();
+
+}  // namespace mandua

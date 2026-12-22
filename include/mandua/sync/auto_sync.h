@@ -51,6 +51,8 @@ struct AutoStatus {
   std::string error;
   /** @brief What the run that just finished did. */
   Report report;
+  /** @brief Whether it failed because no answer came from the server. */
+  bool unreachable = false;
 };
 
 /** @brief Tells whether a run changed local files.

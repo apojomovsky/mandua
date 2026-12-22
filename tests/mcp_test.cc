@@ -111,7 +111,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 13);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 15);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -205,4 +205,22 @@ TEST_CASE("agents can follow links in both directions") {
   const auto renamed = Data(
       Call(server, "rename_note", {{"id", "Plan"}, {"name", "work/Road"}}));
   REQUIRE(renamed.at("updated") == json{"log"});
+}
+
+TEST_CASE("agents can create, see and remove empty folders") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+  workspace.Create("work/Plan");
+  REQUIRE(Data(Call(server, "create_folder", {{"name", "work/Ideas"}}))["id"] ==
+          "work/Ideas");
+  REQUIRE(Failed(Call(server, "create_folder", {{"name", "work"}})));
+  const auto listed = Data(Call(server, "list_notes", {{"folder", "work"}}));
+  REQUIRE(listed["empty_folders"] == json{"work/Ideas"});
+  REQUIRE(listed["notes"] == json{"work/Plan"});
+  REQUIRE(Data(Call(server, "list_notes", {{"folder", "x"}}))["empty_folders"]
+              .empty());
+  REQUIRE(Failed(Call(server, "remove_folder", {{"id", "work"}})));
+  Data(Call(server, "remove_folder", {{"id", "work/Ideas"}}));
+  REQUIRE_FALSE(std::filesystem::exists(temporary.Path() / "work/Ideas"));
 }

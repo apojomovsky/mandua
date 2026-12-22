@@ -20,7 +20,8 @@ struct TreeRow {
 };
 
 /** @brief Builds the visible rows of a folder tree.
- * @param ids Note identifiers in tree order, as returned by Workspace::Notes.
+ * @param ids Note identifiers in tree order, as returned by Workspace::Notes,
+ * or with empty folders, ending in `/`, as returned by Workspace::Tree.
  * @param collapsed Folder paths whose contents are hidden.
  * @return Folder and note rows in display order.
  */

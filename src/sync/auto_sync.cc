@@ -167,7 +167,10 @@ void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
     status.state = AutoState::kSyncing;
   } catch (const std::exception& error) {
     failure = std::current_exception();
-    status = {AutoState::kFailed, error.what(), {}};
+    status = {AutoState::kFailed,
+              error.what(),
+              {},
+              dynamic_cast<const Unreachable*>(&error) != nullptr};
   }
   tell(status);
 
