@@ -21,8 +21,12 @@ wxString Utf(const std::string& text) {
 class Highlight : public wxWindow {
  public:
   Highlight(wxWindow* parent, const wxRect& area) {
-    SetBackgroundStyle(wxBG_STYLE_TRANSPARENT);
+    // Not wxBG_STYLE_TRANSPARENT: under a compositor wxGTK paints such a window
+    // as part of its parent, below the panes. GTK blends plain windows anyway,
+    // as long as nothing erases them first.
+    SetBackgroundStyle(wxBG_STYLE_ERASE);
     Create(parent, wxID_ANY, area.GetPosition(), area.GetSize(), wxBORDER_NONE);
+    Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {});
     Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
       wxPaintDC paint(this);
       wxGCDC dc(paint);

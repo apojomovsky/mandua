@@ -11,9 +11,11 @@ part=$3
 notes=$(mktemp -d)
 pid=
 wm=
+compositor=
 cleanup() {
   [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
   [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  [ -z "$compositor" ] || kill "$compositor" 2>/dev/null || true
   rm -rf -- "$notes"
 }
 trap cleanup EXIT
@@ -112,6 +114,12 @@ drag() {
 mkdir -p "$shots"
 openbox &
 wm=$!
+# GTK paints differently under a compositor; "split" runs without one.
+if [ "$part" != split ]; then
+  python3 "$(dirname "$0")/fake_compositor.py" &
+  compositor=$!
+  sleep 0.5
+fi
 for note in alpha beta delta gamma; do
   printf '# %s\n\nText of %s.\n' "$note" "$note" >"$notes/$note.md"
 done
