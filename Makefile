@@ -73,7 +73,7 @@ gui: build
 	  if [ -f "$$auth" ]; then set -- -v "$$auth:/tmp/xauthority:ro" -e XAUTHORITY=/tmp/xauthority; fi; \
 	  docker run --rm --init $(DOCKER_OPTIONS) "$$@" -v "$(abspath $(NOTES)):/notes" \
 	  -v /tmp/.X11-unix:/tmp/.X11-unix -e DISPLAY --hostname "$$(uname -n)" \
-	  --network "$$(sh scripts/network.sh "$(abspath $(NOTES))")" \
+	  --network host \
 	  -e LANG=C.UTF-8 -e NO_AT_BRIDGE=1 $(IMAGE) .build/mandua-gui /notes
 
 tui: build

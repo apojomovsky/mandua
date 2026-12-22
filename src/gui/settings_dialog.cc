@@ -17,7 +17,8 @@
 namespace mandua::gui {
 
 SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
-                               std::function<void()> apply)
+                               std::function<void()> apply,
+                               std::function<void(wxWindow*)> set_up_sync)
     : wxDialog(parent, wxID_ANY, "Settings") {
   auto* grid = new wxFlexGridSizer(2, Px(this, 10), Px(this, 24));
   grid->AddGrowableCol(1);
@@ -98,6 +99,12 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
          });
   number("Autosave delay (ms)", &Settings::autosave_ms, 200, 10000, 100);
   toggle("Automatic sync", &Settings::auto_sync);
+  auto* server = new wxButton(this, wxID_ANY, "Set Up...");
+  server->Bind(wxEVT_BUTTON,
+               [this, set_up_sync = std::move(set_up_sync)](wxCommandEvent&) {
+                 set_up_sync(this);
+               });
+  row("Sync server", server);
 
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(grid, 0, wxEXPAND | wxALL, Px(this, 24));

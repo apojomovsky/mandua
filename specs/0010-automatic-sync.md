@@ -7,7 +7,8 @@ Implemented.
 ## Scope
 
 Once a notes folder is set up (see [sync](0008-sync.md)), the desktop, terminal
-and MCP interfaces keep it synchronized by themselves. Setup stays in the CLI.
+and MCP interfaces keep it synchronized by themselves. Setup is done in the CLI
+or [the desktop app](0012-desktop-sync-setup.md).
 
 ## When it runs
 

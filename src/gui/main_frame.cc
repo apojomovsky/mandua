@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "gui/palette.h"
+#include "gui/sync_dialog.h"
 #include "gui/theme.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
@@ -228,10 +229,20 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
 void MainFrame::SyncCommand() {
   documents_->SaveAll();
   if (!sync::DeviceJob(root_).ready()) {
-    Report("Sync is not set up: run make sync-setup URL=... in a terminal",
-           /*warning=*/true);
+    SetUpSync(this);
     return;
   }
+  RequestSync();
+}
+
+void MainFrame::SetUpSync(wxWindow* parent) {
+  documents_->SaveAll();
+  SyncDialog dialog(parent, root_);
+  dialog.ShowModal();
+  if (dialog.Configured()) RequestSync();
+}
+
+void MainFrame::RequestSync() {
   sync_asked_ = true;
   Report(wxString::FromUTF8("Syncing\xe2\x80\xa6"));
   sync_->Request();

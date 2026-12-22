@@ -15,9 +15,11 @@ class SettingsDialog : public wxDialog {
    * @param parent Window to centre on.
    * @param settings Preferences to edit; must outlive the dialog.
    * @param apply Called after every change.
+   * @param set_up_sync Called to connect to a server, with this dialog.
    */
   SettingsDialog(wxWindow* parent, Settings& settings,
-                 std::function<void()> apply);
+                 std::function<void()> apply,
+                 std::function<void(wxWindow*)> set_up_sync);
 };
 
 }  // namespace mandua::gui
