@@ -3,83 +3,14 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
-#include <random>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
-
-#include "mandua/text.h"
+#include "mandua/files.h"
 
 namespace mandua {
 namespace {
-
-// C0, DEL and C1 (encoded as C2 80..9F) control characters.
-bool HasControl(std::string_view text) {
-  for (std::size_t i = 0; i < text.size(); ++i) {
-    const auto byte = static_cast<unsigned char>(text[i]);
-    if (byte < 0x20 || byte == 0x7f) return true;
-    if (byte == 0xc2 && static_cast<unsigned char>(text[i + 1]) < 0xa0)
-      return true;
-  }
-  return false;
-}
-
-bool ValidId(std::string_view id) {
-  if (!IsValidUtf8(id) || HasControl(id) ||
-      id.find('\\') != std::string_view::npos)
-    return false;
-  while (true) {
-    const auto end = id.find('/');
-    const auto part = id.substr(0, end);
-    if (part.empty() || part.front() == '.') return false;
-    if (end == std::string_view::npos) return true;
-    id.remove_prefix(end + 1);
-  }
-}
-
-std::filesystem::path FromUtf8(const std::string& text) {
-  return std::filesystem::path(std::u8string(text.begin(), text.end()));
-}
-
-class TemporaryDirectory {
- public:
-  explicit TemporaryDirectory(const std::filesystem::path& root) {
-    std::random_device random;
-    for (int attempt = 0; attempt < 32; ++attempt) {
-      path_ = root / (".mandua-tmp-" + std::to_string(random()) + "-" +
-                      std::to_string(random()));
-      if (std::filesystem::create_directory(path_)) return;
-    }
-    throw std::runtime_error("Could not create temporary note directory");
-  }
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-  const std::filesystem::path& Path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
-
-void ReplaceFile(const std::filesystem::path& source,
-                 const std::filesystem::path& destination) {
-#ifdef _WIN32
-  if (!MoveFileExW(source.c_str(), destination.c_str(),
-                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-    throw std::filesystem::filesystem_error(
-        "Cannot replace note", source, destination,
-        std::error_code(static_cast<int>(GetLastError()),
-                        std::system_category()));
-  }
-#else
-  std::filesystem::rename(source, destination);
-#endif
-}
 
 // Calls visit(id, entry) for every note below the root.
 template <typename Visit>
@@ -99,7 +30,7 @@ void Walk(const std::filesystem::path& root, Visit visit) {
     auto relative = path.lexically_relative(root);
     const auto utf8 = relative.replace_extension().generic_u8string();
     std::string id(utf8.begin(), utf8.end());
-    if (ValidId(id)) visit(std::move(id), *at);
+    if (IsSafeRelativePath(id)) visit(std::move(id), *at);
   }
 }
 
@@ -116,8 +47,9 @@ MarkdownStore::MarkdownStore(std::filesystem::path root)
 }
 
 std::filesystem::path MarkdownStore::NotePath(std::string_view id) const {
-  if (!ValidId(id)) throw std::invalid_argument("Invalid note identifier");
-  const auto relative = FromUtf8(std::string(id) + ".md");
+  if (!IsSafeRelativePath(id))
+    throw std::invalid_argument("Invalid note identifier");
+  const auto relative = PathFromUtf8(std::string(id) + ".md");
   auto parent = root_;
   for (const auto& part : relative.parent_path()) {
     parent /= part;
@@ -147,16 +79,7 @@ std::optional<std::string> MarkdownStore::Read(std::string_view id) const {
 }
 
 void MarkdownStore::Save(std::string_view id, std::string_view markdown) const {
-  const auto destination = NotePath(id);
-  std::filesystem::create_directories(destination.parent_path());
-  TemporaryDirectory temporary(destination.parent_path());
-  const auto source = temporary.Path() / "note";
-  std::ofstream output(source, std::ios::binary | std::ios::trunc);
-  if (!output) throw std::runtime_error("Cannot create temporary note");
-  output.write(markdown.data(), static_cast<std::streamsize>(markdown.size()));
-  output.close();
-  if (!output) throw std::runtime_error("Cannot write temporary note");
-  ReplaceFile(source, destination);
+  WriteFileAtomically(NotePath(id), markdown);
 }
 
 std::vector<std::string> MarkdownStore::List() const {

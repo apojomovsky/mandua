@@ -9,9 +9,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-add_library(mandua_core src/edit_session.cc src/markdown_store.cc src/note_tree.cc
-            src/search_index.cc src/settings.cc src/text.cc src/vim.cc src/workspace.cc)
+find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
+add_library(mandua_core src/edit_session.cc src/files.cc src/markdown_store.cc src/merge.cc
+            src/note_tree.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
+            src/workspace.cc)
 target_include_directories(mandua_core PUBLIC include)
+target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
 target_compile_features(mandua_core PUBLIC cxx_std_20)
 target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3)
 if(MSVC)
@@ -61,7 +64,7 @@ if(BUILD_TESTING)
   add_executable(mandua_core_tests tests/markdown_store_test.cc tests/search_index_test.cc
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
-                 tests/settings_test.cc)
+                 tests/settings_test.cc tests/merge_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

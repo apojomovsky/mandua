@@ -12,35 +12,17 @@
 
 #include "mandua/markdown_store.h"
 
+#include "sqlite.h"
+
 namespace mandua {
 namespace {
 
-using Database = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
-using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
-
-[[noreturn]] void Fail(sqlite3* database, std::string_view operation) {
-  throw std::runtime_error(std::string(operation) + ": " +
-                           sqlite3_errmsg(database));
-}
-
-void Execute(sqlite3* database, const char* sql) {
-  if (sqlite3_exec(database, sql, nullptr, nullptr, nullptr) != SQLITE_OK)
-    Fail(database, "SQLite operation failed");
-}
-
-Statement Prepare(sqlite3* database, const char* sql) {
-  sqlite3_stmt* statement = nullptr;
-  if (sqlite3_prepare_v2(database, sql, -1, &statement, nullptr) != SQLITE_OK)
-    Fail(database, "Cannot prepare SQLite statement");
-  return Statement(statement, sqlite3_finalize);
-}
-
-void Bind(sqlite3* database, sqlite3_stmt* statement, int position,
-          std::string_view value) {
-  if (sqlite3_bind_text64(statement, position, value.data(), value.size(),
-                          SQLITE_TRANSIENT, SQLITE_UTF8) != SQLITE_OK)
-    Fail(database, "Cannot bind SQLite value");
-}
+using sql::Bind;
+using sql::Execute;
+using sql::Fail;
+using sql::Prepare;
+using sql::Run;
+using sql::Transaction;
 
 std::string LiteralPhrase(std::string_view phrase) {
   std::string quoted = "\"";
@@ -62,40 +44,6 @@ struct Entry {
   sqlite3_int64 modified;
   sqlite3_int64 size;
 };
-
-void Bind(sqlite3* database, sqlite3_stmt* statement, int position,
-          sqlite3_int64 value) {
-  if (sqlite3_bind_int64(statement, position, value) != SQLITE_OK)
-    Fail(database, "Cannot bind SQLite value");
-}
-
-// Runs a statement that returns no rows and makes it ready for reuse.
-void Run(sqlite3* database, sqlite3_stmt* statement) {
-  if (sqlite3_step(statement) != SQLITE_DONE)
-    Fail(database, "Cannot update index");
-  if (sqlite3_reset(statement) != SQLITE_OK ||
-      sqlite3_clear_bindings(statement) != SQLITE_OK)
-    Fail(database, "Cannot reset index statement");
-}
-
-template <typename Work>
-void Transaction(sqlite3* database, Work work) {
-  Execute(database, "BEGIN IMMEDIATE");
-  try {
-    work();
-    Execute(database, "COMMIT");
-  } catch (...) {
-    if (!sqlite3_get_autocommit(database)) {
-      try {
-        Execute(database, "ROLLBACK");
-      } catch (const std::exception& error) {
-        std::throw_with_nested(std::runtime_error(
-            "Cannot roll back index refresh: " + std::string(error.what())));
-      }
-    }
-    throw;
-  }
-}
 
 void Migrate(sqlite3* database) {
   auto version = Prepare(database, "PRAGMA user_version");
@@ -135,21 +83,7 @@ std::unordered_map<std::string, Entry> Indexed(sqlite3* database) {
 }  // namespace
 
 struct SearchIndex::Impl {
-  explicit Impl(const std::filesystem::path& path)
-      : database(nullptr, sqlite3_close) {
-    if (!path.parent_path().empty())
-      std::filesystem::create_directories(path.parent_path());
-    const auto utf8 = path.u8string();
-    const std::string filename(utf8.begin(), utf8.end());
-    sqlite3* opened = nullptr;
-    const int result =
-        sqlite3_open_v2(filename.c_str(), &opened,
-                        SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
-    database.reset(opened);
-    if (result != SQLITE_OK) {
-      if (opened) Fail(opened, "Cannot open search index");
-      throw std::runtime_error("Cannot allocate SQLite connection");
-    }
+  explicit Impl(const std::filesystem::path& path) : database(sql::Open(path)) {
     // The apps and the MCP server may index the same notes at once.
     sqlite3_busy_timeout(database.get(), 5000);
     Transaction(database.get(), [this] {
@@ -157,7 +91,7 @@ struct SearchIndex::Impl {
     });
   }
 
-  Database database;
+  sql::Database database;
 };
 
 SearchIndex::SearchIndex(const std::filesystem::path& database)
