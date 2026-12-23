@@ -18,3 +18,6 @@
 7. Search filters notes by identifier substring or full text, where the last
    word may be a prefix. An empty query shows every note.
 8. Every action works from the keyboard and is listed on screen.
+9. Wherever text can be typed, the terminal cursor is visible at its place, and
+   the view scrolls to keep it on screen. It is a bar while typing and a block in
+   the other Vim modes.
