@@ -34,4 +34,5 @@ listed in `FILES` (by default `Downloads` and `Pictures`).
 - Trashing a note keeps its attachments.
 - Nothing is read or written through symbolic links or in hidden files.
 
-Pasting is not available in the terminal app.
+The terminal app lists folders to pick a file from; see
+[spec 0020](0020-terminal-splits.md). It cannot paste pictures or copied files.

@@ -17,7 +17,8 @@ TerminalColours Convert(const Settings& settings) {
   const auto from = ColoursOf(settings);
   return {Rgb(from.sidebar), Rgb(from.surface), Rgb(from.raised),
           Rgb(from.border),  Rgb(from.text),    Rgb(from.bright),
-          Rgb(from.muted),   Rgb(from.accent),  Rgb(from.code)};
+          Rgb(from.muted),   Rgb(from.accent),  Rgb(from.selection),
+          Rgb(from.code)};
 }
 
 TerminalColours& Current() {

@@ -225,6 +225,14 @@ restore() {
   expect "centring a divider" \
     ".columns 500" ".tabs" alpha alpha ".tabs" beta beta ".focused beta"
 
+  # F6 goes to the next pane, and from the last one to the first.
+  start .columns\ 500 .tabs alpha alpha .tabs beta beta .focused\ beta
+  key F6
+  xdotool type --delay 30 "first"
+  expect "going to the next pane" \
+    ".columns 500" ".tabs" alpha alpha ".tabs" beta beta ".focused alpha"
+  grep -q first "$notes/alpha.md" || fail "F6 did not move the focus"
+
   # Missing notes and the panes they leave empty are dropped.
   start .columns\ 500 .tabs gone gone .tabs beta beta .focused\ gone
   expect "restoring missing notes" beta beta

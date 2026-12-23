@@ -129,6 +129,9 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `w`, `Ctrl+W` | Close the tab |
 | `t` | Reopen the last closed tab |
 | `b`, `Ctrl+B` | Hide the list while editing, or show it |
+| `Ctrl+\` | Split: move the tab to a new pane on the right |
+| `F6`, `Shift+F6` | Next and previous pane |
+| `v`, `Alt+V` | Show the formatted note beside its source |
 | `m` | Give the mouse to the terminal, or take it back |
 | `s` | Sync now |
 | `Ctrl+S` | Save |
@@ -149,7 +152,10 @@ line you are on, and long lines wrap.
 | `[[` | Pick a note to link to |
 
 With the mouse, click a note to open it, a checkbox to tick it, and the text to
-edit there. Drag a note or folder onto a folder of the list to move it. In the
+edit there. Drag a note or folder onto a folder of the list to move it. Drag a
+tab or a note to a side of a pane to split it, and the line between panes to
+resize them. *Insert File*, among the commands, adds a file from the folders in
+`FILES`, as for the desktop app. In the
 text, drag or double-click to select, `Ctrl`+click a link to follow it, and
 scroll with the wheel. Hold `Shift` to select with the terminal instead, or press
 `m` in the list to turn the mouse off. Inside tmux this needs `set -g mouse on`.

@@ -116,6 +116,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {"&View", CommandId::kSplitRight, "Ctrl+\\", "",
        &MainFrame::SplitRightCommand},
       {"&View", CommandId::kSplitDown, "", "", &MainFrame::SplitDownCommand},
+      {"&View", CommandId::kNextPane, "F6", "", &MainFrame::NextPaneCommand},
       {"&View", std::nullopt, "", "", nullptr},
       {"&View", CommandId::kZoomIn, "Ctrl+=", "", &MainFrame::ZoomInCommand},
       {"&View", CommandId::kZoomOut, "Ctrl+-", "", &MainFrame::ZoomOutCommand},
@@ -418,6 +419,10 @@ void MainFrame::FocusSidebarCommand() {
 
 void MainFrame::SplitRightCommand() {
   documents_->SplitCurrent(DropZone::kRight);
+}
+
+void MainFrame::NextPaneCommand() {
+  documents_->NextPane();
 }
 
 void MainFrame::SplitDownCommand() {

@@ -158,6 +158,7 @@ class MainFrame : public wxFrame {
   void FocusSidebarCommand();
   void SplitRightCommand();
   void SplitDownCommand();
+  void NextPaneCommand();
   void ZoomInCommand() { SetZoom(settings_.zoom + 1); }
   void ZoomOutCommand() { SetZoom(settings_.zoom - 1); }
   void ZoomResetCommand() { SetZoom(0); }

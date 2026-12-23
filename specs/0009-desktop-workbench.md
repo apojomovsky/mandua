@@ -59,6 +59,7 @@ sidebar and tabs.
 | `Ctrl+Tab`, `Ctrl+PageDown` (with `Shift`, `PageUp`) | Next (previous) tab |
 | `Alt+1` … `Alt+9` | Show that tab |
 | `Ctrl+\` | Split right |
+| `F6` | Focus the next pane |
 | `Ctrl+F` | Find in note; `Enter`, `Shift+Enter`, `Esc` |
 | `Ctrl+Shift+F` | Search all notes |
 | `Ctrl+Shift+E` | Focus the sidebar |
