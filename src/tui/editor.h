@@ -50,6 +50,14 @@ class Editor : public ftxui::ComponentBase {
    */
   void Configure(const Settings& settings);
 
+  /** @brief Takes over what was copied, and the registers and searches of Vim.
+   * @param other Editor used before.
+   */
+  void Inherit(const Editor& other) {
+    vim_.Inherit(other.vim_);
+    clipboard_ = other.clipboard_;
+  }
+
   /** @brief Replaces the document and forgets undo history.
    * @param text Note bytes; kept exactly.
    * @param read_only Whether changes are refused.

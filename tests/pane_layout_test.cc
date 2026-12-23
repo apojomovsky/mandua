@@ -112,3 +112,23 @@ TEST_CASE("sizes and focus outside the arrangement are corrected") {
   CHECK(session.layout.parts.at(0).shown == "a");
   CHECK(session.focused == "a");
 }
+
+TEST_CASE("an interface without panes keeps the arrangement") {
+  using mandua::WithNotes;
+  mandua::PaneLayout split;
+  split.kind = mandua::PaneLayout::Kind::kRows;
+  split.parts = {Tabs({"a", "b"}, "a"), Tabs({"c"}, "c")};
+  const Session before{split, "c"};
+  CHECK(mandua::OpenNotes(split) == std::vector<std::string>{"a", "b", "c"});
+  CHECK(WithNotes(before, {"a", "b", "c"}, "c") == before);
+
+  auto after = WithNotes(before, {"a", "b", "c", "d"}, "b");
+  CHECK(after.layout.parts.at(0) == Tabs({"a", "b"}, "b"));
+  CHECK(after.layout.parts.at(1) == Tabs({"c", "d"}, "c"));
+  CHECK(after.focused == "b");
+  // A pane without notes gives its space away.
+  CHECK(WithNotes(before, {"b", "d"}, "d") ==
+        Session{Tabs({"b", "d"}, "d"), "d"});
+  CHECK(WithNotes(before, {}, "") == Session{});
+  CHECK(WithNotes({}, {"x"}, "x") == Session{Tabs({"x"}, "x"), "x"});
+}

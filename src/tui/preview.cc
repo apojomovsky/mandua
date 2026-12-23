@@ -46,9 +46,9 @@ Element Styled(const std::string& text, const Span& span,
   if (span.bold) element = element | ftxui::bold;
   if (span.italic) element = element | ftxui::italic;
   if (span.strike) element = element | ftxui::strikethrough;
-  if (span.code) element = element | ftxui::color(kCode);
+  if (span.code) element = element | ftxui::color(Colours().code);
   if (!span.link.empty()) {
-    element = element | ftxui::underlined | ftxui::color(kAccent);
+    element = element | ftxui::underlined | ftxui::color(Colours().accent);
     if (span.link.starts_with("https://") || span.link.starts_with("http://")) {
       element = ftxui::hyperlink(Clean(span.link), element);
     }
@@ -122,7 +122,8 @@ Element List(const Block& list, PreviewTargets& targets) {
   for (const Block& item : list.children) {
     std::string marker = list.ordered ? std::to_string(number++) + "." : "•";
     if (item.task) marker = *item.task ? "☑" : "☐";
-    auto mark = ftxui::text(" " + marker + " ") | ftxui::color(kAccent);
+    auto mark =
+        ftxui::text(" " + marker + " ") | ftxui::color(Colours().accent);
     if (item.task) {
       targets.tasks.push_back({0, -1, 0, -1});
       mark = mark | ftxui::reflect(targets.tasks.back());
@@ -141,7 +142,7 @@ Element Code(const Block& block) {
     const auto end = std::min(source.find('\n', start), source.size());
     lines.push_back(
         ftxui::text("  " + Clean(source.substr(start, end - start))) |
-        ftxui::color(kCode));
+        ftxui::color(Colours().code));
     start = end + 1;
   }
   return ftxui::vbox(std::move(lines));
@@ -167,18 +168,20 @@ Element One(const Block& block, PreviewTargets& targets) {
   switch (block.kind) {
     case Kind::kHeading: {
       auto heading = Flow(block.spans, targets) | ftxui::bold;
-      return block.level <= 2 ? heading | ftxui::color(kAccent) : heading;
+      return block.level <= 2 ? heading | ftxui::color(Colours().accent)
+                              : heading;
     }
     case Kind::kCode:
       return Code(block);
     case Kind::kQuote:
       return ftxui::hbox(
-          {ftxui::separatorHeavy() | ftxui::color(kAccent), ftxui::text(" "),
-           Body(block, targets) | ftxui::color(kMuted) | ftxui::flex});
+          {ftxui::separatorHeavy() | ftxui::color(Colours().accent),
+           ftxui::text(" "),
+           Body(block, targets) | ftxui::color(Colours().muted) | ftxui::flex});
     case Kind::kList:
       return List(block, targets);
     case Kind::kRule:
-      return ftxui::separator() | ftxui::color(kMuted);
+      return ftxui::separator() | ftxui::color(Colours().muted);
     case Kind::kTable:
       return Table(block);
     default:

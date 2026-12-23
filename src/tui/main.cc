@@ -226,6 +226,9 @@ int main(int argc, char** argv) {
     host.schedule = [&autosave](int milliseconds) {
       autosave.Start(milliseconds);
     };
+    host.auto_sync = [&sync](bool enabled) {
+      sync.SetEnabled(enabled);
+    };
     host.mouse = [&mouse](bool taken) {
       mouse.Set(taken);
     };

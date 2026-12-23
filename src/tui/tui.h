@@ -23,6 +23,8 @@ struct TuiHost {
   std::function<void(int milliseconds)> schedule = {};
   /** @brief Takes the mouse from the terminal, or gives it back. */
   std::function<void(bool taken)> mouse = {};
+  /** @brief Turns synchronizing without being asked on or off. */
+  std::function<void(bool enabled)> auto_sync = {};
 };
 
 /** @brief Event to deliver when note files changed behind the interface.

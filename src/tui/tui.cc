@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <iterator>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <span>
@@ -24,6 +25,7 @@
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/string.hpp>
 
 #include "mandua/about.h"
 #include "mandua/commands.h"
@@ -31,8 +33,10 @@
 #include "mandua/files.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/pane_layout.h"
 #include "mandua/settings.h"
 #include "mandua/text.h"
+#include "mandua/theme.h"
 #include "mandua/wiki_links.h"
 #include "tui/colours.h"
 #include "tui/editor.h"
@@ -64,7 +68,8 @@ enum class Mode {
   kDelete,
   kLinks,
   kPalette,
-  kAbout
+  kAbout,
+  kSettings
 };
 
 // What `Ctrl+T` offers, by the key that picks it.
@@ -140,6 +145,103 @@ struct Offer {
 constexpr int kPaletteWidth = 56;
 constexpr int kPaletteRows = 12;
 
+// What the settings screen offers, and how each is shown and changed.
+struct Option {
+  const char* name;
+  std::string (*value)(const Settings&);
+  void (*change)(Settings&, int step);
+};
+
+template <bool Settings::* flag>
+constexpr Option Flag(const char* name) {
+  return {name,
+          [](const Settings& settings) {
+            return std::string(settings.*flag ? "on" : "off");
+          },
+          [](Settings& settings, int) {
+            settings.*flag = !(settings.*flag);
+          }};
+}
+
+constexpr Option kOptions[] = {
+    Flag<&Settings::vim_mode>("Vim mode"),
+    {"Theme",
+     [](const Settings& settings) {
+       return std::string(settings.light_theme ? "light" : "dark");
+     },
+     [](Settings& settings, int) {
+       settings.light_theme = !settings.light_theme;
+     }},
+    {"Accent colour",
+     [](const Settings& settings) {
+       return settings.accent;
+     },
+     [](Settings& settings, int step) {
+       const auto count = std::ssize(kAccentNames);
+       const auto now = std::find(std::begin(kAccentNames),
+                                  std::end(kAccentNames), settings.accent) -
+                        std::begin(kAccentNames);
+       settings.accent = kAccentNames[(now % count + step + count) % count];
+     }},
+    Flag<&Settings::live_preview>("Live preview"),
+    Flag<&Settings::line_numbers>("Line numbers"),
+    Flag<&Settings::word_wrap>("Word wrap"),
+    {"Tab width",
+     [](const Settings& settings) {
+       return std::to_string(settings.tab_width);
+     },
+     [](Settings& settings, int step) {
+       const int width =
+           step > 0 ? settings.tab_width * 2 : settings.tab_width / 2;
+       settings.tab_width = width > 8 ? 2 : width < 2 ? 8 : width;
+     }},
+    {"Autosave delay (ms)",
+     [](const Settings& settings) {
+       return std::to_string(settings.autosave_ms);
+     },
+     [](Settings& settings, int step) {
+       settings.autosave_ms =
+           std::clamp(settings.autosave_ms + 100 * step, 200, 10000);
+     }},
+    Flag<&Settings::sidebar_visible>("List beside the editor"),
+    Flag<&Settings::mouse>("Mouse"),
+    Flag<&Settings::auto_sync>("Automatic sync"),
+};
+
+// Gives everything the colours of the theme, where nothing else was chosen.
+class Canvas : public ftxui::Node {
+ public:
+  explicit Canvas(Element child) : Node({std::move(child)}) {}
+
+  void ComputeRequirement() override {
+    Node::ComputeRequirement();
+    requirement_ = children_[0]->requirement();
+  }
+
+  void SetBox(ftxui::Box box) override {
+    Node::SetBox(box);
+    children_[0]->SetBox(box);
+  }
+
+  void Render(ftxui::Screen& screen) override {
+    Node::Render(screen);
+    for (int y = box_.y_min; y <= box_.y_max; ++y) {
+      for (int x = box_.x_min; x <= box_.x_max; ++x) {
+        auto& pixel = screen.PixelAt(x, y);
+        if (pixel.background_color == ftxui::Color::Default) {
+          pixel.background_color = Colours().surface;
+        }
+        if (pixel.foreground_color == ftxui::Color::Default) {
+          // Lines between areas start with these bytes in UTF-8.
+          const bool line = pixel.character.starts_with("\xe2\x94") ||
+                            pixel.character.starts_with("\xe2\x95");
+          pixel.foreground_color = line ? Colours().border : Colours().text;
+        }
+      }
+    }
+  }
+};
+
 // Builds its contents only once it knows its place on the screen.
 class Placed : public ftxui::Node {
  public:
@@ -163,6 +265,16 @@ class Placed : public ftxui::Node {
   std::function<Element(const ftxui::Box&)> build_;
 };
 
+// An open note with its editor. Only the one shown can have unsaved text.
+struct Tab {
+  Tab(Workspace& workspace, std::shared_ptr<Editor> its_editor)
+      : session(workspace), editor(std::move(its_editor)) {}
+  EditSession session;
+  std::shared_ptr<Editor> editor;
+  // Otherwise it is the preview, which the next note takes over.
+  bool kept = false;
+};
+
 class Tui : public ftxui::ComponentBase {
  public:
   Tui(Workspace& workspace, std::function<void()> quit, TuiHost host)
@@ -170,22 +282,9 @@ class Tui : public ftxui::ComponentBase {
         quit_(std::move(quit)),
         host_(std::move(host)),
         settings_(LoadSettings(workspace.Root())),
-        session_(workspace) {
-    EditorHost callbacks;
-    callbacks.names = [this] {
-      return workspace_.LinkNames(session_.Id());
-    };
-    callbacks.copy = [this](const std::string& text) {
-      if (host_.copy) host_.copy(text);
-    };
-    callbacks.changed = [this] {
-      if (host_.schedule) host_.schedule(settings_.autosave_ms);
-    };
-    callbacks.act = [this](VimResult::Action action) {
-      if (!Save()) return;
-      if (action == VimResult::Action::kClose) Leave();
-    };
-    editor_ = ftxui::Make<Editor>(settings_, std::move(callbacks));
+        blank_(NewTab()),
+        tab_(blank_.get()) {
+    ApplyTheme(settings_);
     ftxui::InputOption line;
     line.multiline = false;
     line.cursor_position = &line_cursor_;
@@ -204,17 +303,28 @@ class Tui : public ftxui::ComponentBase {
     // Direct children, as FTXUI shows the cursor only in a component that is
     // the active child of every one above it.
     for (const ftxui::Component& part :
-         {ftxui::Component(editor_), search_, name_, find_, palette_, empty_}) {
+         {search_, name_, find_, palette_, empty_}) {
       Add(part);
     }
     Guard([this] {
+      Restore();
       Reload();
     });
     if (host_.mouse) host_.mouse(settings_.mouse);
   }
 
+  // Also when the terminal goes away without anybody quitting.
+  ~Tui() override {
+    Guard([this] {
+      if (!quit_done_) Save();
+      Remember();
+    });
+  }
+  Tui(const Tui&) = delete;
+  Tui& operator=(const Tui&) = delete;
+
   ftxui::Component ActiveChild() override {
-    if (mode_ == Mode::kEditor || mode_ == Mode::kFormat) return editor_;
+    if (mode_ == Mode::kEditor || mode_ == Mode::kFormat) return tab_->editor;
     if (mode_ == Mode::kSearch) return query_.empty() ? empty_ : search_;
     if (mode_ == Mode::kName) return name_text_.empty() ? empty_ : name_;
     if (mode_ == Mode::kFind) return needle_.empty() ? empty_ : find_;
@@ -225,22 +335,24 @@ class Tui : public ftxui::ComponentBase {
   bool Focusable() const override { return true; }
 
   Element OnRender() override {
-    editor_->SetEditing(Editing());
+    tab_->editor->SetEditing(Editing());
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Element top = text(" Notes") | bold;
     if (mode_ == Mode::kSearch || !query_.empty()) {
       auto search = mode_ == Mode::kSearch ? Field(search_) : search_->Render();
-      top = hbox({text(" / ") | color(kAccent), search | flex});
+      top = hbox({text(" / ") | color(Colours().accent), search | flex});
     }
     auto sidebar = vbox({top, separator(),
                          std::make_shared<Placed>([this](const Box& box) {
                            return ListView(box);
                          })}) |
                    size(WIDTH, EQUAL, 30);
+    const bool listed = settings_.sidebar_visible || !AtText();
+    if (!listed) list_box_ = {0, -1, 0, -1};
     Element body = text(entries_.empty() ? "Press n to write your first note"
                                          : "Select a note to read it") |
-                   color(kMuted) | center;
-    const std::string& open = session_.Id();
+                   color(Colours().muted) | center;
+    const std::string& open = tab_->session.Id();
     if (mode_ == Mode::kAbout) {
       body = AboutView();
     } else if (!open.empty()) {
@@ -249,13 +361,15 @@ class Tui : public ftxui::ComponentBase {
       } else if (preview_ && !Editing()) {
         body = PreviewView();
       } else {
-        body = editor_->Render();
+        body = tab_->editor->Render();
       }
     }
-    auto main = vbox({text(" " + open + (Dirty() ? "  ●" : "")) | color(kMuted),
+    auto main = vbox({std::make_shared<Placed>([this](const Box& box) {
+                        return TabsView(box);
+                      }) | size(HEIGHT, EQUAL, 1),
                       separator(), body | flex});
 
-    Element prompt = text(" " + Printable(status_)) | color(kAccent);
+    Element prompt = text(" " + Printable(status_)) | color(Colours().accent);
     Element hints;
     std::string keys = preview_ ? "p source  PgUp/PgDn scroll" : "p preview";
     keys += "  l links  Ctrl+P open  > commands  q quit";
@@ -266,21 +380,22 @@ class Tui : public ftxui::ComponentBase {
                                      "  r rename or move  d trash  / search"
                                    : " ⏎ edit  n new  f folder  r rename or "
                                      "move  c copy  d trash  / search") |
-               color(kMuted);
+               color(Colours().muted);
     }
     if (mode_ == Mode::kEditor) {
       keys =
           "Esc back  Ctrl+P open  Ctrl+F find  Ctrl+T format  Ctrl+] link  "
           "Ctrl+Q quit";
-      if (!editor_->VimPrompt().empty()) {
-        prompt = hbox({text(" " + Printable(editor_->VimPrompt())),
+      if (!tab_->editor->VimPrompt().empty()) {
+        prompt = hbox({text(" " + Printable(tab_->editor->VimPrompt())),
                        text(" ") | inverted});
-      } else if (!editor_->Message().empty()) {
-        prompt = text(" " + Printable(editor_->Message())) | color(kAccent);
+      } else if (!tab_->editor->Message().empty()) {
+        prompt = text(" " + Printable(tab_->editor->Message())) |
+                 color(Colours().accent);
       }
     } else if (mode_ == Mode::kFind) {
-      prompt = hbox({text(" Find: ") | color(kAccent), Field(find_) | flex,
-                     text(status_)});
+      prompt = hbox({text(" Find: ") | color(Colours().accent),
+                     Field(find_) | flex, text(status_)});
       keys = "⏎ next  ↑↓ previous, next  Esc back to the note";
     } else if (mode_ == Mode::kFormat) {
       // Two rows, so that all of it fits in 80 columns.
@@ -288,12 +403,12 @@ class Tui : public ftxui::ComponentBase {
       for (const auto& choice : kFormats) {
         auto& row = rows[&choice - kFormats < std::ssize(kFormats) / 2 ? 0 : 1];
         row.push_back(hbox({text(" " + std::string(1, choice.key)) | bold |
-                                color(kAccent),
+                                color(Colours().accent),
                             text(" " + std::string(choice.name) + " ")}) |
                       reflect(format_boxes_[&choice - kFormats]));
       }
       rows[1].push_back(
-          hbox({text(" x") | bold | color(kAccent), text(" tick")}) |
+          hbox({text(" x") | bold | color(Colours().accent), text(" tick")}) |
           reflect(format_boxes_[std::size(kFormats)]));
       prompt = hbox(std::move(rows[0]));
       hints = hbox(std::move(rows[1]));
@@ -301,6 +416,8 @@ class Tui : public ftxui::ComponentBase {
       keys = "↑↓ select  ⏎ open  Esc back";
     } else if (mode_ == Mode::kPalette) {
       keys = "type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close";
+    } else if (mode_ == Mode::kSettings) {
+      keys = "↑↓ select  ←→ ⏎ change  Esc close";
     } else if (mode_ == Mode::kAbout) {
       keys = "any key goes back";
     } else if (mode_ == Mode::kSearch) {
@@ -310,7 +427,7 @@ class Tui : public ftxui::ComponentBase {
       const char* label = rename                       ? " New name: "
                           : naming_ == Naming::kFolder ? " New folder: "
                                                        : " New note: ";
-      prompt = hbox({text(label) | color(kAccent), Field(name_) | flex,
+      prompt = hbox({text(label) | color(Colours().accent), Field(name_) | flex,
                      text(Printable(status_))});
       keys = rename ? "⏎ rename  / moves to a folder  Esc cancel"
                     : "⏎ create  / puts it in a folder  Esc cancel";
@@ -321,18 +438,28 @@ class Tui : public ftxui::ComponentBase {
                bold;
       keys = "y confirm  any other key cancels";
     }
-    if (!hints) hints = text(" " + keys) | color(kMuted);
+    if (!hints) hints = text(" " + keys) | color(Colours().muted);
     auto screen =
-        vbox({hbox({text(" Mandu'a ") | bold | color(kAccent),
-                    text("your second brain") | color(kMuted), filler(),
+        vbox({hbox({text(" Mandu'a ") | bold | color(Colours().accent),
+                    text(open.empty() ? "your second brain" : Printable(open)) |
+                        color(Colours().muted),
+                    filler(),
                     text(host_.status ? Printable(host_.status()) + " "
                                       : std::string()) |
-                        color(kMuted)}),
-              separator(), hbox({sidebar, separator(), main | flex}) | flex,
+                        color(Colours().muted)}),
+              separator(),
+              (listed ? hbox({sidebar | bgcolor(Colours().sidebar), separator(),
+                              main | flex})
+                      : std::move(main)) |
+                  flex,
               separator(), hbox({prompt | flex, StateView()}), hints}) |
         border;
-    if (mode_ != Mode::kPalette) return screen;
-    return dbox({std::move(screen), PaletteView()});
+    if (mode_ == Mode::kPalette) {
+      screen = dbox({std::move(screen), PaletteView()});
+    } else if (mode_ == Mode::kSettings) {
+      screen = dbox({std::move(screen), SettingsView()});
+    }
+    return std::make_shared<Canvas>(std::move(screen));
   }
 
   bool OnEvent(Event event) override {
@@ -359,12 +486,19 @@ class Tui : public ftxui::ComponentBase {
   bool Editing() const {
     return mode_ == Mode::kEditor || mode_ == Mode::kFind ||
            mode_ == Mode::kFormat ||
-           (mode_ == Mode::kPalette && back_ == Mode::kEditor);
+           ((mode_ == Mode::kPalette || mode_ == Mode::kSettings) &&
+            back_ == Mode::kEditor);
+  }
+
+  // Also while something is asked about the note being edited.
+  bool AtText() const {
+    return Editing() || ((mode_ == Mode::kName || mode_ == Mode::kDelete) &&
+                         back_ == Mode::kEditor);
   }
 
   bool NoteOpen() {
-    if (session_.Id().empty()) status_ = "No note is open";
-    return !session_.Id().empty();
+    if (tab_->session.Id().empty()) status_ = "No note is open";
+    return !tab_->session.Id().empty();
   }
 
   // Goes to the open note for a command that works on its text.
@@ -382,7 +516,7 @@ class Tui : public ftxui::ComponentBase {
     if (rows_.empty()) {
       return text(query_.empty() ? " No notes yet. Press n."
                                  : " No matching notes") |
-             color(kMuted);
+             color(Colours().muted);
     }
     const auto height =
         static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
@@ -408,16 +542,16 @@ class Tui : public ftxui::ComponentBase {
       }
       auto row = text(label + entry.name);
       if (i == selected_) {
-        row = row | bold | color(kAccent) | inverted;
+        row = row | bold | color(Colours().accent) | inverted;
       } else if (entry.folder) {
-        row = row | color(kMuted);
-      } else if (entry.path == session_.Id()) {
-        row = row | color(kAccent);
+        row = row | color(Colours().muted);
+      } else if (entry.path == tab_->session.Id()) {
+        row = row | color(Colours().accent);
       }
       if (drop_ && i != selected_ &&
           (drop_->empty() || entry.path == *drop_ ||
            entry.path.starts_with(*drop_ + "/"))) {
-        row = row | bgcolor(kRaised);
+        row = row | bgcolor(Colours().raised);
       }
       shown.push_back(std::move(row));
     }
@@ -432,7 +566,7 @@ class Tui : public ftxui::ComponentBase {
   void Arrange() {
     rows_ = BuildTree(entries_,
                       query_.empty() ? collapsed_ : std::set<std::string>{});
-    if (Editing()) chosen_ = {session_.Id(), false};
+    if (Editing()) chosen_ = {tab_->session.Id(), false};
     auto found = Find();
     if (found == rows_.end() && query_.empty()) {
       // Hidden notes are stood for by the folder that hides them.
@@ -459,6 +593,7 @@ class Tui : public ftxui::ComponentBase {
         found = before == rows_.rend() ? rows_.begin() : before.base() - 1;
       }
       chosen_ = {found->path, found->folder};
+      strayed_ = true;
     }
     selected_ = static_cast<std::size_t>(found - rows_.begin());
   }
@@ -497,18 +632,24 @@ class Tui : public ftxui::ComponentBase {
   void HandleMouse(const ftxui::Mouse& mouse) {
     using ftxui::Mouse;
     if (mode_ == Mode::kPalette) return PointPalette(mouse);
+    if (mode_ == Mode::kSettings) return PointSettings(mouse);
     if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
       return Wheel(mouse.x, mouse.y,
                    mouse.button == Mouse::WheelDown ? kWheelRows : -kWheelRows);
     }
     if (mouse.motion == Mouse::Released) {
       dragging_ = false;
-      editor_->Release();
+      tab_->editor->Release();
       return Drop();
+    }
+    if (mouse.button == Mouse::Middle && mouse.motion == Mouse::Pressed) {
+      if (auto* tab = TabAt(mouse.x, mouse.y)) CloseTab(*tab);
+      return;
     }
     if (mouse.button != Mouse::Left) return;
     if (mouse.motion == Mouse::Moved) {
-      if (dragging_ && mode_ == Mode::kEditor) editor_->Drag(mouse.x, mouse.y);
+      if (dragging_ && mode_ == Mode::kEditor)
+        tab_->editor->Drag(mouse.x, mouse.y);
       if (grabbed_) DragItem(mouse.x, mouse.y);
       return;
     }
@@ -530,7 +671,12 @@ class Tui : public ftxui::ComponentBase {
       }
     }
     if (list_box_.Contain(mouse.x, mouse.y)) return ClickList(mouse.y, twice);
-    if (session_.Id().empty()) return;
+    if (auto* tab = TabAt(mouse.x, mouse.y)) {
+      if (tab == tab_ && mouse.x == close_x_) return CloseTab(*tab);
+      if (tab == tab_ && twice) tab->kept = true;
+      return SwitchTo(*tab);
+    }
+    if (tab_->session.Id().empty()) return;
     if (mode_ == Mode::kLinks) return ClickLinks(mouse.x, mouse.y);
     if (preview_ && !Editing()) return ClickPreview(mouse.x, mouse.y);
     ClickNote(mouse, twice);
@@ -547,8 +693,8 @@ class Tui : public ftxui::ComponentBase {
       HandleLinks(rows > 0 ? Event::ArrowDown : Event::ArrowUp);
     } else if (preview_ && !Editing()) {
       ScrollPreview(rows);
-    } else if (editor_->Contains(x, y)) {
-      editor_->ScrollRows(rows);
+    } else if (tab_->editor->Contains(x, y)) {
+      tab_->editor->ScrollRows(rows);
     }
   }
 
@@ -578,7 +724,8 @@ class Tui : public ftxui::ComponentBase {
     status_.clear();
     chosen_ = item;
     selected_ = row;
-    if (item.path != session_.Id()) Open(item.path);
+    if (item.path != tab_->session.Id()) Open(item.path);
+    if (twice) tab_->kept = true;
     if (edit) Edit();
   }
 
@@ -633,27 +780,28 @@ class Tui : public ftxui::ComponentBase {
       relinked = move.relinked.size();
       MoveCollapsed(collapsed_, item.path, path);
       for (const auto& [before, after] : move.notes) {
-        if (before == session_.Id()) {
-          if (session_.Follow(after)) LoadAgain();
-          break;
+        std::replace(closed_.begin(), closed_.end(), before, after);
+        if (auto* tab = TabOf(before)) {
+          if (tab->session.Follow(after)) LoadAgain(*tab);
         }
       }
     } else {
       std::vector<std::string> changed;
-      if (item.path == session_.Id()) {
-        const std::string before = session_.Contents();
-        path = session_.Rename(name, &changed);
-        if (session_.Contents() != before) LoadAgain();
+      if (auto* tab = TabOf(item.path)) {
+        const std::string before = tab->session.Contents();
+        path = tab->session.Rename(name, &changed);
+        if (tab->session.Contents() != before) LoadAgain(*tab);
       } else {
         path = workspace_.Rename(item.path, name, &changed);
       }
+      std::replace(closed_.begin(), closed_.end(), item.path, path);
       relinked = changed.size();
     }
     RevealPath(collapsed_, path);
     if (!Editing()) chosen_ = {path, item.folder};
     list_follow_ = true;
     if (Editing()) {
-      if (session_.Refresh()) LoadAgain();
+      if (tab_->session.Refresh()) LoadAgain(*tab_);
       Relist();
     } else {
       Reload();
@@ -662,8 +810,9 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // Shows the note as it now is on disk, without losing the place.
-  void LoadAgain() {
-    editor_->Load(session_.Contents(), session_.ReadOnly(), editor_->Cursor());
+  static void LoadAgain(Tab& tab) {
+    tab.editor->Load(tab.session.Contents(), tab.session.ReadOnly(),
+                     tab.editor->Cursor());
   }
 
   void ClickLinks(int x, int y) {
@@ -677,7 +826,7 @@ class Tui : public ftxui::ComponentBase {
     LeavePrompt();
     for (std::size_t i = 0; i < targets_.tasks.size(); ++i) {
       if (!targets_.tasks[i].Contain(x, y)) continue;
-      if (editor_->TickTask(i, targets_.tasks.size())) return SaveTick();
+      if (tab_->editor->TickTask(i, targets_.tasks.size())) return SaveTick();
       status_ = "This task can only be ticked in the editor";
       return;
     }
@@ -690,19 +839,19 @@ class Tui : public ftxui::ComponentBase {
   void ClickNote(const ftxui::Mouse& mouse, bool twice) {
     const int x = mouse.x;
     const int y = mouse.y;
-    if (mode_ == Mode::kEditor && editor_->PickName(x, y)) return;
-    if (!editor_->Contains(x, y)) return;
+    if (mode_ == Mode::kEditor && tab_->editor->PickName(x, y)) return;
+    if (!tab_->editor->Contains(x, y)) return;
     LeavePrompt();
     if (mouse.control) {
-      const auto at = editor_->PositionAt(x, y);
+      const auto at = tab_->editor->PositionAt(x, y);
       if (FollowAt(at)) return;
     }
-    if (editor_->TickAt(x, y)) {
+    if (tab_->editor->TickAt(x, y)) {
       if (!Editing()) SaveTick();
       return;
     }
     dragging_ = true;
-    editor_->Press(x, y, twice);
+    tab_->editor->Press(x, y, twice);
     Edit();
   }
 
@@ -720,20 +869,22 @@ class Tui : public ftxui::ComponentBase {
   // Mode, saved state, words and position of the note being edited.
   Element StateView() {
     if (!Editing() || mode_ == Mode::kFormat) return ftxui::text("");
-    const std::string& text = editor_->Text();
+    const std::string& text = tab_->editor->Text();
     // Counting again on every frame would be felt in long notes.
     if (counted_ != text) {
       counted_ = text;
       words_ = CountWords(text);
     }
     std::string state = "  ";
-    if (!editor_->ModeName().empty()) {
-      state += std::string(editor_->ModeName()) + "  ";
+    if (!tab_->editor->ModeName().empty()) {
+      state += std::string(tab_->editor->ModeName()) + "  ";
     }
-    state += session_.ReadOnly() ? "Read-only" : Dirty() ? "Editing" : "Saved";
+    state += tab_->session.ReadOnly() ? "Read-only"
+             : Dirty()                ? "Editing"
+                                      : "Saved";
     state += "  " + std::to_string(words_) + (words_ == 1 ? " word" : " words");
-    return ftxui::text(state + "  " + editor_->Place() + " ") |
-           ftxui::color(kMuted);
+    return ftxui::text(state + "  " + tab_->editor->Place() + " ") |
+           ftxui::color(Colours().muted);
   }
 
   void Handle(Event event) {
@@ -756,6 +907,7 @@ class Tui : public ftxui::ComponentBase {
     }
     if (event == Event::Custom) return;
     if (event == NotesChangedEvent()) return ShowChanges();
+    const std::string code = event.input();
     quit_armed_ = false;
     if (drop_) status_.clear();
     grabbed_.reset();
@@ -771,7 +923,18 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kName) return HandleName(std::move(event));
     if (mode_ == Mode::kPalette) return HandlePalette(std::move(event));
+    if (mode_ == Mode::kSettings) return HandleSettings(event);
     if (event == Event::CtrlP) return QuickOpen();
+    if (event == Event::CtrlW) return CloseCurrent();
+    if (event == Event::CtrlB) return ToggleSidebar();
+    if (code == "\x1b[6;5~" || code == "\x1b[1;3C") return NextTab();
+    if (code == "\x1b[5;5~" || code == "\x1b[1;3D") return PreviousTab();
+    if (code.size() == 2 && code[0] == '\x1b' && code[1] >= '1' &&
+        code[1] <= '9') {
+      const auto index = static_cast<std::size_t>(code[1] - '1');
+      if (index < tabs_.size()) SwitchTo(*tabs_[index]);
+      return;
+    }
     if (event == Event::CtrlN) return NewNote();
     if (event == Event::F2 && Editing()) return Rename();
     if (mode_ == Mode::kFind) return HandleFind(std::move(event));
@@ -787,10 +950,10 @@ class Tui : public ftxui::ComponentBase {
     workspace_.InvalidateIndex();
     links_.clear();
     link_ = 0;
-    for (const auto& link : workspace_.Backlinks(session_.Id())) {
+    for (const auto& link : workspace_.Backlinks(tab_->session.Id())) {
       links_.push_back({link.id + ": " + link.text, link.id, true});
     }
-    for (const auto& link : workspace_.Links(session_.Id())) {
+    for (const auto& link : workspace_.Links(tab_->session.Id())) {
       links_.push_back({link.target + (link.id ? "" : "  (new)"), link.target});
     }
     mode_ = Mode::kLinks;
@@ -814,15 +977,18 @@ class Tui : public ftxui::ComponentBase {
   void Follow(const std::string& target) {
     if (!Save()) return;
     const bool edit = mode_ != Mode::kList;
-    const auto id = workspace_.OpenLink(session_.Id(), target);
+    const auto id = workspace_.OpenLink(tab_->session.Id(), target);
     query_.clear();
     Show(id);
-    if (edit) Edit();
+    if (edit) {
+      tab_->kept = true;
+      Edit();
+    }
     if (status_.empty()) status_ = "Opened " + id;
   }
 
   bool FollowAt(std::size_t position) {
-    for (const auto& link : FindWikiLinks(editor_->Text())) {
+    for (const auto& link : FindWikiLinks(tab_->editor->Text())) {
       if (position >= link.begin && position < link.end) {
         Follow(link.target);
         return true;
@@ -833,27 +999,28 @@ class Tui : public ftxui::ComponentBase {
 
   // Selects a note in the list and opens it from its start.
   void Show(const std::string& id) {
-    if (id != session_.Id()) Open(id);
+    if (id != tab_->session.Id()) Open(id);
     RevealPath(collapsed_, id);
     chosen_ = {id, false};
     Reload();
   }
 
   void Edit() {
+    if (tab_->session.Id().empty()) return;
     mode_ = Mode::kEditor;
     // Before any key arrives, as several can come between two frames.
-    editor_->SetEditing(true);
-    status_ = session_.ReadOnly() ? "Read-only: not a text note" : "";
+    tab_->editor->SetEditing(true);
+    status_ = tab_->session.ReadOnly() ? "Read-only: not a text note" : "";
     // A folder may have been selected while this note was shown.
-    if (chosen_.folder || chosen_.path != session_.Id()) {
-      RevealPath(collapsed_, session_.Id());
+    if (chosen_.folder || chosen_.path != tab_->session.Id()) {
+      RevealPath(collapsed_, tab_->session.Id());
       Arrange();
     }
   }
 
   void Leave() {
     mode_ = Mode::kList;
-    editor_->SetEditing(false);
+    tab_->editor->SetEditing(false);
     Reload();
   }
 
@@ -867,11 +1034,11 @@ class Tui : public ftxui::ComponentBase {
       for (std::size_t i = 0; i < links_.size(); ++i) {
         if (links_[i].backlink != backlinks) continue;
         auto row = text("   " + Printable(links_[i].label));
-        if (i == link_) row = row | color(kAccent) | inverted | focus;
+        if (i == link_) row = row | color(Colours().accent) | inverted | focus;
         rows.push_back(row | reflect(link_boxes_[i]));
       }
       if (rows.size() == before) {
-        rows.push_back(text("   Nothing") | color(kMuted));
+        rows.push_back(text("   Nothing") | color(Colours().muted));
       }
       rows.push_back(text(""));
     }
@@ -890,9 +1057,13 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::Return) {
       if (chosen_.folder && !rows_.empty()) {
         Fold(chosen_.path);
-      } else if (!session_.Id().empty()) {
+      } else if (!rows_.empty()) {
+        if (chosen_.path != tab_->session.Id()) Open(chosen_.path);
+        tab_->kept = true;
         Edit();
       }
+    } else if (event == Event::Tab || event == Event::TabReverse) {
+      event == Event::Tab ? NextTab() : PreviousTab();
     } else if (event == Event::F2) {
       Rename();
     } else if (event == Event::Delete) {
@@ -902,7 +1073,7 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::PageUp && preview_) {
       ScrollPreview(-PageStep());
     } else if (event == Event::PageDown || event == Event::PageUp) {
-      editor_->Scroll(event == Event::PageDown ? 1 : -1);
+      tab_->editor->Scroll(event == Event::PageDown ? 1 : -1);
     } else if (event == Event::Escape && !query_.empty()) {
       query_.clear();
       Reload();
@@ -919,19 +1090,22 @@ class Tui : public ftxui::ComponentBase {
   void ShowChanges() {
     workspace_.InvalidateIndex();
     if (Dirty()) return;
+    RefreshOthers();
     // The listed links may no longer be right.
     if (mode_ == Mode::kLinks) mode_ = Mode::kList;
     if (mode_ == Mode::kList || mode_ == Mode::kSearch) return Reload();
-    const std::string id = session_.Id();
-    const bool changed = session_.Refresh();
+    const std::string id = tab_->session.Id();
+    const bool changed = tab_->session.Refresh();
     Relist();
-    if (!id.empty() && session_.Id().empty()) {
+    if (!id.empty() && tab_->session.Id().empty()) {
+      mode_ = Mode::kList;
+      Drop(*tab_);
+      strayed_ = strayed_ && tabs_.empty();
+      Reload();
       status_ = "Removed elsewhere: " + id;
-      Leave();
     } else if (changed) {
-      editor_->Load(session_.Contents(), session_.ReadOnly(),
-                    editor_->Cursor());
-      editor_->SetEditing(Editing());
+      LoadAgain(*tab_);
+      tab_->editor->SetEditing(Editing());
     }
   }
 
@@ -942,10 +1116,12 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::CtrlS) {
       SaveNote();
     } else if (event == Event::CtrlT) {
-      if (!session_.ReadOnly()) mode_ = Mode::kFormat;
-    } else if (!editor_->OnEvent(event) && event == Event::Escape) {
+      if (!tab_->session.ReadOnly()) mode_ = Mode::kFormat;
+    } else if (!tab_->editor->OnEvent(event) && event == Event::Escape) {
       if (Save()) Leave();
     }
+    // Only now, as the editor that asked goes away with its tab.
+    if (std::exchange(closing_, false)) CloseCurrent();
   }
 
   void HandleFormat(const Event& event) {
@@ -955,9 +1131,9 @@ class Tui : public ftxui::ComponentBase {
 
   void PickFormat(char key) {
     mode_ = Mode::kEditor;
-    if (key == 'x') return editor_->ToggleTask();
+    if (key == 'x') return tab_->editor->ToggleTask();
     for (const auto& choice : kFormats) {
-      if (key == choice.key) return editor_->Apply(choice.format);
+      if (key == choice.key) return tab_->editor->Apply(choice.format);
     }
   }
 
@@ -984,12 +1160,12 @@ class Tui : public ftxui::ComponentBase {
       if (needle_ == before) return;
       stay = true;
     }
-    const bool found = editor_->Find(needle_, forward, stay);
+    const bool found = tab_->editor->Find(needle_, forward, stay);
     status_ = found ? "" : "Not found ";
   }
 
   void Paste(std::string text) {
-    if (mode_ == Mode::kEditor) return editor_->Paste(text);
+    if (mode_ == Mode::kEditor) return tab_->editor->Paste(text);
     const auto field = mode_ == Mode::kSearch    ? search_
                        : mode_ == Mode::kName    ? name_
                        : mode_ == Mode::kFind    ? find_
@@ -1020,8 +1196,8 @@ class Tui : public ftxui::ComponentBase {
   Element PreviewView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     // Reading the note again on every frame would make moving around lag.
-    if (parsed_ != editor_->Text()) {
-      parsed_ = editor_->Text();
+    if (parsed_ != tab_->editor->Text()) {
+      parsed_ = tab_->editor->Text();
       blocks_ = markdown::Parse(parsed_);
     }
     // The frame centres the focused line, so aim half a view further down.
@@ -1102,14 +1278,15 @@ class Tui : public ftxui::ComponentBase {
     const auto id = workspace_.Create(name);
     query_.clear();
     Show(id);
+    tab_->kept = true;
     Edit();
-    editor_->SetCursor(editor_->Text().size());
+    tab_->editor->SetCursor(tab_->editor->Text().size());
     status_ = "Created " + id;
   }
 
   // What a command about notes means: the one being edited, or the selection.
   bool Target() {
-    target_ = Editing() ? Item{session_.Id(), false} : chosen_;
+    target_ = Editing() ? Item{tab_->session.Id(), false} : chosen_;
     if (Editing() || !rows_.empty()) return true;
     status_ = "Nothing is selected";
     return false;
@@ -1141,14 +1318,19 @@ class Tui : public ftxui::ComponentBase {
   void Trash() {
     if (!Save()) return;
     mode_ = Mode::kList;
-    editor_->SetEditing(false);
+    tab_->editor->SetEditing(false);
     const std::string path = target_.path;
     if (target_.folder) {
       workspace_.TrashFolder(path);
-      if (session_.Id().starts_with(path + "/")) session_.Close();
+      for (std::size_t i = tabs_.size(); i-- > 0;) {
+        if (i < tabs_.size() &&
+            tabs_[i]->session.Id().starts_with(path + "/")) {
+          Drop(*tabs_[i]);
+        }
+      }
     } else {
       if (!workspace_.Trash(path)) return;
-      if (session_.Id() == path) session_.Close();
+      if (auto* tab = TabOf(path)) Drop(*tab);
     }
     Reload();
     status_ = "Moved to .trash: " + path;
@@ -1171,7 +1353,7 @@ class Tui : public ftxui::ComponentBase {
 
   void SaveNote() {
     if (NoteOpen() && Save() && status_.empty()) {
-      status_ = "Saved " + session_.Id();
+      status_ = "Saved " + tab_->session.Id();
     }
   }
 
@@ -1187,6 +1369,7 @@ class Tui : public ftxui::ComponentBase {
     query_.clear();
     mode_ = Mode::kList;
     Show(copy);
+    tab_->kept = true;
     if (edit) Edit();
     status_ = "Created " + copy;
   }
@@ -1201,14 +1384,14 @@ class Tui : public ftxui::ComponentBase {
   void CopyPath() {
     if (!NoteOpen()) return;
     const auto path =
-        HostPath(workspace_.Root(), PathFromUtf8(session_.Id() + ".md"));
+        HostPath(workspace_.Root(), PathFromUtf8(tab_->session.Id() + ".md"));
     if (host_.copy) host_.copy(path.string());
     status_ = "Path copied";
   }
 
   // Sends the editor the key that stands for a command.
   void Press(const Event& key) {
-    if (EditNote()) editor_->OnEvent(key);
+    if (EditNote()) tab_->editor->OnEvent(key);
   }
   void Undo() { Press(Event::CtrlZ); }
   void Redo() { Press(Event::CtrlY); }
@@ -1217,16 +1400,16 @@ class Tui : public ftxui::ComponentBase {
   void PasteCopied() { Press(Event::CtrlV); }
 
   void SelectAll() {
-    if (EditNote()) editor_->SelectAll();
+    if (EditNote()) tab_->editor->SelectAll();
   }
 
   template <markdown::Format format>
   void Format() {
-    if (EditNote()) editor_->Apply(format);
+    if (EditNote()) tab_->editor->Apply(format);
   }
 
   void ToggleTask() {
-    if (EditNote()) editor_->ToggleTask();
+    if (EditNote()) tab_->editor->ToggleTask();
   }
 
   void TogglePreview() {
@@ -1244,8 +1427,8 @@ class Tui : public ftxui::ComponentBase {
     if (!NoteOpen() || !Save()) return;
     query_.clear();
     mode_ = Mode::kList;
-    editor_->SetEditing(false);
-    Show(session_.Id());
+    tab_->editor->SetEditing(false);
+    Show(tab_->session.Id());
     list_follow_ = true;
   }
 
@@ -1253,27 +1436,99 @@ class Tui : public ftxui::ComponentBase {
     if (!NoteOpen()) return;
     // Without a cursor, one of all the links is picked.
     if (!Editing()) return ShowLinks();
-    if (!FollowAt(editor_->Cursor())) status_ = "No link at the cursor";
+    if (!FollowAt(tab_->editor->Cursor())) status_ = "No link at the cursor";
   }
 
   void Links() {
     if (!NoteOpen() || !Save()) return;
-    editor_->SetEditing(false);
+    tab_->editor->SetEditing(false);
     ShowLinks();
   }
 
   void ToggleSetting(bool Settings::* setting, const char* name) {
-    settings_.*setting = !(settings_.*setting);
-    SaveSettings(workspace_.Root(), settings_);
-    editor_->Configure(settings_);
+    ChangeSettings([setting](Settings& settings) {
+      settings.*setting = !(settings.*setting);
+    });
     status_ = std::string(name) + (settings_.*setting ? " on" : " off");
   }
   void ToggleVim() { ToggleSetting(&Settings::vim_mode, "Vim mode"); }
   void ToggleLive() { ToggleSetting(&Settings::live_preview, "Live preview"); }
 
+  void ToggleTheme() { ToggleSetting(&Settings::light_theme, "Light theme"); }
+  void ToggleSidebar() {
+    ToggleSetting(&Settings::sidebar_visible, "List beside the editor");
+  }
+
+  // Changes only what was asked for, whatever the desktop stored meanwhile.
+  template <typename Change>
+  void ChangeSettings(Change change) {
+    settings_ = LoadSettings(workspace_.Root());
+    const bool mouse = settings_.mouse;
+    const bool auto_sync = settings_.auto_sync;
+    change(settings_);
+    SaveSettings(workspace_.Root(), settings_);
+    ApplyTheme(settings_);
+    blank_->editor->Configure(settings_);
+    for (const auto& tab : tabs_) tab->editor->Configure(settings_);
+    if (host_.mouse && settings_.mouse != mouse) host_.mouse(settings_.mouse);
+    if (host_.auto_sync && settings_.auto_sync != auto_sync) {
+      host_.auto_sync(settings_.auto_sync);
+    }
+  }
+
+  void OpenSettings() {
+    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    mode_ = Mode::kSettings;
+    status_.clear();
+    option_ = 0;
+  }
+
+  void HandleSettings(const Event& event) {
+    if (event == Event::Escape || event == Event::Character('q')) {
+      mode_ = back_;
+    } else if (event == Event::ArrowUp || event == Event::Character('k')) {
+      if (option_ > 0) --option_;
+    } else if (event == Event::ArrowDown || event == Event::Character('j')) {
+      if (option_ + 1 < std::size(kOptions)) ++option_;
+    } else if (event == Event::ArrowRight || event == Event::Return ||
+               event == Event::Character(' ')) {
+      ChangeOption(1);
+    } else if (event == Event::ArrowLeft) {
+      ChangeOption(-1);
+    }
+  }
+
+  void ChangeOption(int step) {
+    ChangeSettings([&](Settings& settings) {
+      kOptions[option_].change(settings, step);
+    });
+  }
+
+  void PointSettings(const ftxui::Mouse& mouse) {
+    using ftxui::Mouse;
+    if (mouse.button != Mouse::Left || mouse.motion != Mouse::Pressed) return;
+    if (offers_box_.Contain(mouse.x, mouse.y)) {
+      const auto row =
+          offers_top_ + static_cast<std::size_t>(mouse.y - offers_box_.y_min);
+      if (row >= std::size(kOptions)) return;
+      option_ = row;
+      return ChangeOption(1);
+    }
+    if (!palette_box_.Contain(mouse.x, mouse.y)) mode_ = back_;
+  }
+
+  Element SettingsView() {
+    std::vector<Offer> rows;
+    for (const auto& option : kOptions) {
+      rows.push_back({Offer::Kind::kCommand, "", option.name,
+                      "‹ " + option.value(settings_) + " ›"});
+    }
+    return Overlay(ftxui::text("Settings") | ftxui::bold, std::move(rows),
+                   option_);
+  }
+
   void ToggleMouse() {
     ToggleSetting(&Settings::mouse, "Mouse");
-    if (host_.mouse) host_.mouse(settings_.mouse);
     if (!settings_.mouse) status_ += ": the terminal has it";
   }
 
@@ -1291,11 +1546,11 @@ class Tui : public ftxui::ComponentBase {
       if (!libraries.empty()) libraries += ", ";
       libraries += library.name + " " + library.version;
     }
-    return vbox({text("Mandu'a " + build.version) | bold | color(kAccent),
-                 text(""), text("Commit    " + build.commit),
-                 text("Build     " + build.type),
-                 text("Compiler  " + build.compiler), text(""),
-                 text("Libraries") | bold, paragraph(libraries)});
+    return vbox(
+        {text("Mandu'a " + build.version) | bold | color(Colours().accent),
+         text(""), text("Commit    " + build.commit),
+         text("Build     " + build.type), text("Compiler  " + build.compiler),
+         text(""), text("Libraries") | bold, paragraph(libraries)});
   }
 
   // A command of this app, with the key that runs it from the list.
@@ -1317,6 +1572,16 @@ class Tui : public ftxui::ComponentBase {
         {"c", &Tui::Duplicate, CommandId::kDuplicate, 'c'},
         {"d", &Tui::AskTrash, CommandId::kTrash, 'd'},
         {"s", &Tui::SyncNow, CommandId::kSync, 's'},
+        {"Ctrl+W", &Tui::CloseCurrent, CommandId::kCloseTab, 'w'},
+        {"", &Tui::CloseOthers, CommandId::kCloseOthers, 0},
+        {"", &Tui::CloseRight, CommandId::kCloseRight, 0},
+        {"", &Tui::CloseAll, CommandId::kCloseAll, 0},
+        {"t", &Tui::Reopen, CommandId::kReopen, 't'},
+        {"Alt+→", &Tui::NextTab, CommandId::kNextTab, 0},
+        {"Alt+←", &Tui::PreviousTab, CommandId::kPreviousTab, 0},
+        {"Ctrl+B", &Tui::ToggleSidebar, CommandId::kToggleSidebar, 'b'},
+        {"", &Tui::ToggleTheme, CommandId::kTheme, 0},
+        {",", &Tui::OpenSettings, CommandId::kSettings, ','},
         {"Ctrl+Q", &Tui::Quit, CommandId::kQuit, 'q'},
         {"Ctrl+Z", &Tui::Undo, CommandId::kUndo, 0},
         {"Ctrl+Y", &Tui::Redo, CommandId::kRedo, 0},
@@ -1345,7 +1610,7 @@ class Tui : public ftxui::ComponentBase {
         {"Esc", &Tui::FocusList, CommandId::kFocusSidebar, 0},
         {"l", &Tui::Links, CommandId::kBacklinks, 'l'},
         {"", &Tui::ToggleLive, CommandId::kLivePreview, 0},
-        {",", &Tui::ToggleVim, CommandId::kVim, ','},
+        {"", &Tui::ToggleVim, CommandId::kVim, 0},
         {"m", &Tui::ToggleMouse, CommandId::kMouse, 'm'},
         {"Ctrl+P", &Tui::QuickOpen, CommandId::kQuickOpen, 0},
         {"Ctrl+]", &Tui::FollowLink, CommandId::kFollowLink, 0},
@@ -1456,55 +1721,65 @@ class Tui : public ftxui::ComponentBase {
     } else {
       query_.clear();
       Show(offer.key);
+      tab_->kept = true;
       Edit();
     }
   }
 
-  Element PaletteView() {
+  Element PaletteView() { return Overlay(Field(palette_), offers_, offered_); }
+
+  // A box over the screen with a heading and rows, one of them selected.
+  Element Overlay(Element heading, std::vector<Offer> offers,
+                  std::size_t selected) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
-    auto list = std::make_shared<Placed>([this](const Box& box) {
+    auto list = std::make_shared<Placed>([this, offers = std::move(offers),
+                                          selected](const Box& box) {
       offers_box_ = box;
       const auto height =
           static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
-      offers_top_ = std::min(offers_top_, offered_);
-      if (offered_ >= offers_top_ + height) offers_top_ = offered_ - height + 1;
+      offers_top_ = std::min(offers_top_, selected);
+      if (selected >= offers_top_ + height) offers_top_ = selected - height + 1;
       Elements rows;
-      if (offers_.empty()) {
-        rows.push_back(text(" Nothing matches") | color(kMuted));
+      if (offers.empty()) {
+        rows.push_back(text(" Nothing matches") | color(Colours().muted));
       }
-      const auto last = std::min(offers_.size(), offers_top_ + height);
+      const auto last = std::min(offers.size(), offers_top_ + height);
       for (std::size_t i = offers_top_; i < last; ++i) {
-        auto row = hbox({text(" " + Printable(offers_[i].label)) | flex_shrink,
+        auto row = hbox({text(" " + Printable(offers[i].label)) | flex_shrink,
                          filler(),
-                         text("  " + offers_[i].detail + " ") | color(kMuted)});
-        if (i == offered_) row = row | bgcolor(kRaised) | bold;
+                         text("  " + Printable(offers[i].detail) + " ") |
+                             color(Colours().muted)});
+        if (i == selected) row = row | bgcolor(Colours().raised) | bold;
         rows.push_back(std::move(row));
       }
       return vbox(std::move(rows));
     });
-    auto box = vbox({hbox({text(" "), Field(palette_) | flex}), separator(),
+    auto box = vbox({hbox({text(" "), std::move(heading) | flex}), separator(),
                      std::move(list)}) |
                border | size(WIDTH, EQUAL, kPaletteWidth) |
-               size(HEIGHT, EQUAL, kPaletteRows + 4) | clear_under |
-               reflect(palette_box_);
+               size(HEIGHT, EQUAL, kPaletteRows + 4) |
+               bgcolor(Colours().sidebar) | clear_under | reflect(palette_box_);
     return vbox({text(""), hbox({filler(), std::move(box), filler()})});
   }
 
   void Quit() {
-    if (Save() || quit_armed_) return quit_();
+    if (Save() || quit_armed_) {
+      quit_done_ = true;
+      return quit_();
+    }
     quit_armed_ = true;
     status_ += " - Ctrl+Q again discards your edits";
   }
 
   bool Dirty() const {
-    return !session_.Id().empty() && !session_.ReadOnly() &&
-           editor_->Text() != session_.Contents();
+    return !tab_->session.Id().empty() && !tab_->session.ReadOnly() &&
+           tab_->editor->Text() != tab_->session.Contents();
   }
 
   bool Save() {
     if (!Dirty()) return true;
     try {
-      const auto result = session_.Save(editor_->Text());
+      const auto result = tab_->session.Save(tab_->editor->Text());
       if (result && result->conflict) {
         if (!chosen_.folder) chosen_.path = result->id;
         Relist();
@@ -1517,11 +1792,278 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
+  // Shows a note, in the preview tab unless it has a tab already. The note
+  // shown before is taken to be saved.
   void Open(const std::string& id) {
+    if (auto* tab = TabOf(id)) return Activate(*tab);
+    auto tab = NewTab();
+    if (!tab->session.Open(id)) return;
+    LoadAgain(*tab);
+    const auto preview =
+        std::find_if(tabs_.begin(), tabs_.end(), [](const auto& candidate) {
+          return !candidate->kept;
+        });
+    Tab& opened = *tab;
+    if (preview == tabs_.end()) {
+      tabs_.push_back(std::move(tab));
+    } else {
+      opened.editor->Inherit(*(*preview)->editor);
+      const bool shown = preview->get() == tab_;
+      (*preview)->editor->Detach();
+      *preview = std::move(tab);
+      if (shown) tab_ = &opened;
+    }
+    Activate(opened);
+  }
+
+  // Its editor hears from the terminal only while its tab is shown.
+  std::unique_ptr<Tab> NewTab() {
+    EditorHost callbacks;
+    callbacks.names = [this] {
+      return workspace_.LinkNames(tab_->session.Id());
+    };
+    callbacks.copy = [this](const std::string& text) {
+      if (host_.copy) host_.copy(text);
+    };
+    callbacks.changed = [this] {
+      tab_->kept = true;
+      if (host_.schedule) host_.schedule(settings_.autosave_ms);
+    };
+    callbacks.act = [this](VimResult::Action action) {
+      if (Save()) closing_ = action == VimResult::Action::kClose;
+    };
+    auto tab = std::make_unique<Tab>(
+        workspace_, ftxui::Make<Editor>(settings_, std::move(callbacks)));
+    Add(tab->editor);
+    return tab;
+  }
+
+  Tab* TabOf(const std::string& id) {
+    for (const auto& tab : tabs_) {
+      if (tab->session.Id() == id) return tab.get();
+    }
+    return nullptr;
+  }
+
+  void Activate(Tab& tab) {
+    if (&tab != tab_) {
+      tab_->editor->SetEditing(false);
+      tab.editor->Inherit(*tab_->editor);
+      tab_ = &tab;
+    }
     scroll_ = 0;
     list_follow_ = true;
-    session_.Open(id);
-    editor_->Load(session_.Contents(), session_.ReadOnly());
+    strayed_ = false;
+    if (tab.session.Refresh()) {
+      if (tab.session.Id().empty()) return Drop(tab);
+      LoadAgain(tab);
+    }
+    tab.editor->SetEditing(Editing());
+  }
+
+  // Takes a tab away, and shows its neighbour if it was the one shown.
+  void Drop(Tab& tab) {
+    const auto at =
+        std::find_if(tabs_.begin(), tabs_.end(), [&](const auto& candidate) {
+          return candidate.get() == &tab;
+        });
+    if (at == tabs_.end()) return;
+    const auto index = static_cast<std::size_t>(at - tabs_.begin());
+    // Kept until its successor has taken over the registers.
+    const auto gone = std::move(*at);
+    tabs_.erase(at);
+    if (tab_ == gone.get()) {
+      Tab& next =
+          tabs_.empty() ? *blank_ : *tabs_[std::min(index, tabs_.size() - 1)];
+      Activate(next);
+    }
+    gone->editor->Detach();
+  }
+
+  // Follows changes to the notes that are not shown.
+  void RefreshOthers() {
+    for (std::size_t i = tabs_.size(); i-- > 0;) {
+      Tab& tab = *tabs_[i];
+      if (&tab == tab_ || !tab.session.Refresh()) continue;
+      if (tab.session.Id().empty()) {
+        Drop(tab);
+      } else {
+        LoadAgain(tab);
+      }
+    }
+  }
+
+  // Selects the note shown, after another tab came forward.
+  void ShowTab() {
+    if (tab_->session.Id().empty()) {
+      if (Editing() || mode_ == Mode::kLinks) mode_ = Mode::kList;
+    } else {
+      chosen_ = {tab_->session.Id(), false};
+      if (mode_ == Mode::kLinks) mode_ = Mode::kList;
+    }
+    Arrange();
+    strayed_ = false;
+  }
+
+  void SwitchTo(Tab& tab) {
+    if (!Save()) return;
+    if (mode_ == Mode::kFind || mode_ == Mode::kFormat) mode_ = Mode::kEditor;
+    Activate(tab);
+    ShowTab();
+  }
+
+  void StepTab(std::ptrdiff_t step) {
+    const auto count = std::ssize(tabs_);
+    for (std::ptrdiff_t i = 0; i < count; ++i) {
+      if (tabs_[static_cast<std::size_t>(i)].get() != tab_) continue;
+      return SwitchTo(
+          *tabs_[static_cast<std::size_t>((i + step + count) % count)]);
+    }
+  }
+  void NextTab() { StepTab(1); }
+  void PreviousTab() { StepTab(-1); }
+
+  void CloseTab(Tab& tab) {
+    if (!Save()) return;
+    if (mode_ == Mode::kFind || mode_ == Mode::kFormat) mode_ = Mode::kEditor;
+    closed_.push_back(tab.session.Id());
+    Drop(tab);
+    ShowTab();
+  }
+
+  void CloseCurrent() {
+    if (NoteOpen()) CloseTab(*tab_);
+  }
+
+  // Closes the tabs from an index on, except the one shown.
+  void CloseFrom(std::size_t first) {
+    if (!NoteOpen() || !Save()) return;
+    for (std::size_t i = tabs_.size(); i-- > first;) {
+      if (tabs_[i].get() == tab_) continue;
+      closed_.push_back(tabs_[i]->session.Id());
+      Drop(*tabs_[i]);
+    }
+  }
+  void CloseOthers() { CloseFrom(0); }
+
+  void CloseRight() {
+    std::size_t first = 0;
+    while (first < tabs_.size() && tabs_[first].get() != tab_) ++first;
+    CloseFrom(first);
+  }
+
+  void CloseAll() {
+    CloseOthers();
+    if (tabs_.size() == 1) CloseCurrent();
+  }
+
+  void Reopen() {
+    if (!Save()) return;
+    while (!closed_.empty()) {
+      const std::string id = std::move(closed_.back());
+      closed_.pop_back();
+      if (TabOf(id) != nullptr || !workspace_.Read(id)) continue;
+      Open(id);
+      tab_->kept = true;
+      return ShowTab();
+    }
+    status_ = "No closed tab to reopen";
+  }
+
+  void Restore() {
+    const Session session = LoadSession(workspace_.Root());
+    const auto notes = OpenNotes(session.layout);
+    for (const auto& id : notes) {
+      // One that cannot be read must not keep the others closed.
+      Guard([&] {
+        if (TabOf(id) != nullptr) return;
+        Open(id);
+        if (auto* tab = TabOf(id)) tab->kept = notes.size() > 1;
+      });
+    }
+    if (auto* tab = TabOf(session.focused)) Activate(*tab);
+    if (!tab_->session.Id().empty()) chosen_ = {tab_->session.Id(), false};
+  }
+
+  // Stores the open notes, if they are not what is stored already.
+  void Remember() {
+    std::vector<std::string> notes;
+    for (const auto& tab : tabs_) {
+      if (tab->kept || tabs_.size() == 1) notes.push_back(tab->session.Id());
+    }
+    std::string shown = tab_->session.Id();
+    if (std::find(notes.begin(), notes.end(), shown) == notes.end()) {
+      shown = notes.empty() ? "" : notes.back();
+    }
+    const Session before = LoadSession(workspace_.Root());
+    const Session after = WithNotes(before, notes, shown);
+    if (after != before) SaveSession(workspace_.Root(), after);
+  }
+
+  std::string TabLabel(const Tab& tab) const {
+    const std::string& id = tab.session.Id();
+    const bool dirty = &tab == tab_ && Dirty();
+    return " " + Printable(id.substr(id.find_last_of('/') + 1)) +
+           (dirty ? " ●" : "") + (&tab == tab_ ? " × " : " ");
+  }
+
+  Element TabsView(const ftxui::Box& box) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    tab_boxes_.clear();
+    close_x_ = -1;
+    if (tabs_.empty()) return text("");
+    // The ends are left for the signs that there are more.
+    const int room = box.x_max - box.x_min - 1;
+    std::size_t shown = 0;
+    while (tabs_[shown].get() != tab_) ++shown;
+    std::vector<int> widths;
+    for (const auto& tab : tabs_) {
+      widths.push_back(string_width(TabLabel(*tab)));
+    }
+    first_tab_ = std::min(first_tab_, shown);
+    const auto width = [&](std::size_t from, std::size_t to) {
+      return std::accumulate(widths.begin() + static_cast<std::ptrdiff_t>(from),
+                             widths.begin() + static_cast<std::ptrdiff_t>(to),
+                             0);
+    };
+    while (first_tab_ < shown && width(first_tab_, shown + 1) > room) {
+      ++first_tab_;
+    }
+    while (first_tab_ > 0 && width(first_tab_ - 1, tabs_.size()) <= room) {
+      --first_tab_;
+    }
+    Elements row{text(first_tab_ > 0 ? "‹" : " ") | color(Colours().muted)};
+    int x = box.x_min + 1;
+    for (std::size_t i = first_tab_; i < tabs_.size(); ++i) {
+      const int end = std::min(x + widths[i] - 1, box.x_max - 1);
+      if (end - x < std::min(widths[i] - 1, 3)) break;
+      auto label = text(TabLabel(*tabs_[i])) | size(WIDTH, EQUAL, end - x + 1);
+      if (!tabs_[i]->kept) label = label | italic;
+      if (tabs_[i].get() == tab_) {
+        label =
+            label | bold | color(Colours().accent) | bgcolor(Colours().raised);
+        close_x_ = x + widths[i] - 2;
+      } else {
+        label = label | color(Colours().muted);
+      }
+      row.push_back(std::move(label));
+      tab_boxes_.push_back({x, end, box.y_min, box.y_min});
+      x = end + 1;
+    }
+    if (first_tab_ + tab_boxes_.size() < tabs_.size()) {
+      row.push_back(filler());
+      row.push_back(text("›") | color(Colours().muted));
+    }
+    return hbox(std::move(row));
+  }
+
+  Tab* TabAt(int x, int y) {
+    for (std::size_t i = 0; i < tab_boxes_.size(); ++i) {
+      if (tab_boxes_[i].Contain(x, y) && first_tab_ + i < tabs_.size()) {
+        return tabs_[first_tab_ + i].get();
+      }
+    }
+    return nullptr;
   }
 
   void Relist() {
@@ -1532,15 +2074,14 @@ class Tui : public ftxui::ComponentBase {
   // Only called while the note is saved, so reopening cannot lose edits.
   void Reload() {
     Relist();
-    if (!rows_.empty() && !chosen_.folder && chosen_.path != session_.Id()) {
+    if (std::exchange(strayed_, false) && !chosen_.folder) {
       return Open(chosen_.path);
     }
-    if (rows_.empty()) session_.Close();
-    const bool changed = session_.Refresh();
-    if (session_.Id().empty()) {
-      editor_->Load("", false);
-    } else if (changed) {
-      LoadAgain();
+    if (!tab_->session.Refresh()) return;
+    if (tab_->session.Id().empty()) {
+      Drop(*tab_);
+    } else {
+      LoadAgain(*tab_);
     }
   }
 
@@ -1554,7 +2095,8 @@ class Tui : public ftxui::ComponentBase {
     selected_ = static_cast<std::size_t>(row);
     chosen_ = {rows_[selected_].path, rows_[selected_].folder};
     list_follow_ = true;
-    if (!chosen_.folder && chosen_.path != session_.Id()) Open(chosen_.path);
+    if (!chosen_.folder && chosen_.path != tab_->session.Id())
+      Open(chosen_.path);
   }
 
   template <typename Action>
@@ -1570,8 +2112,20 @@ class Tui : public ftxui::ComponentBase {
   std::function<void()> quit_;
   TuiHost host_;
   Settings settings_;
-  EditSession session_;
-  std::shared_ptr<Editor> editor_;
+  // Stands in when no note is open.
+  std::unique_ptr<Tab> blank_;
+  std::vector<std::unique_ptr<Tab>> tabs_;
+  Tab* tab_;
+  std::vector<std::string> closed_;
+  // Where the tabs were last drawn, from the first that fitted.
+  std::vector<ftxui::Box> tab_boxes_;
+  std::size_t first_tab_ = 0;
+  int close_x_ = -1;
+  bool closing_ = false;
+  bool quit_done_ = false;
+  // Whether the selection moved by itself, away from the note shown.
+  bool strayed_ = false;
+  std::size_t option_ = 0;
   ftxui::Component search_;
   ftxui::Component name_;
   ftxui::Component find_;
