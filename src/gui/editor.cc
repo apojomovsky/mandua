@@ -1,10 +1,12 @@
 #include "gui/editor.h"
 
+#include <wx/clipbrd.h>
 #include <wx/dcclient.h>
 #include <wx/graphics.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <utility>
 
@@ -48,6 +50,22 @@ int StyleOf(const markdown::ByteStyle& byte, bool reveal) {
       return 4 * static_cast<int>(byte.look) + (byte.bold ? 1 : 0) +
              (byte.italic ? 2 : 0);
   }
+}
+
+std::string ReadClipboard() {
+  wxTextDataObject data;
+  if (!wxTheClipboard->Open()) return "";
+  const bool found = wxTheClipboard->IsSupported(wxDF_UNICODETEXT) &&
+                     wxTheClipboard->GetData(data);
+  wxTheClipboard->Close();
+  return found ? data.GetText().utf8_string() : "";
+}
+
+void WriteClipboard(const std::string& text) {
+  if (!wxTheClipboard->Open()) return;
+  wxTheClipboard->SetData(
+      new wxTextDataObject(wxString::FromUTF8(text.data(), text.size())));
+  wxTheClipboard->Close();
 }
 
 }  // namespace
@@ -105,6 +123,7 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
   // The window offers its own context menu.
   UsePopUp(wxSTC_POPUP_NEVER);
   SetDropTarget(new Drop(*this));
+  vim_.UseClipboard(ReadClipboard, WriteClipboard);
   ApplyAppearance(settings);
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     CentreColumn();
@@ -176,7 +195,8 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
         if (const auto target = LinkAt(position)) return follow_(*target);
       }
     }
-    if (vim_.Mode() == VimMode::kVisual ||
+    message_.clear();
+    if (!vim_.Prompt().empty() || vim_.Mode() == VimMode::kVisual ||
         vim_.Mode() == VimMode::kVisualLine) {
       vim_.Reset();
       ShowMode();
@@ -395,6 +415,11 @@ bool Editor::TickAt(const wxPoint& point) {
   return false;
 }
 
+wxString Editor::VimPrompt() const {
+  const auto& prompt = vim_.Prompt();
+  return wxString::FromUTF8(prompt.data(), prompt.size());
+}
+
 void Editor::SetVim(bool enabled) {
   LeaveModes();
   vim_enabled_ = enabled;
@@ -416,7 +441,8 @@ wxString Editor::ModeName() const {
 }
 
 bool Editor::Modal() const {
-  return vim_enabled_ && vim_.Mode() != VimMode::kNormal;
+  return vim_enabled_ &&
+         (vim_.Mode() != VimMode::kNormal || !vim_.Prompt().empty());
 }
 
 void Editor::OnModeChange(std::function<void()> callback) {
@@ -424,6 +450,7 @@ void Editor::OnModeChange(std::function<void()> callback) {
 }
 
 void Editor::LeaveModes() {
+  message_.clear();
   if (vim_.Mode() == VimMode::kInsert) EndUndoAction();
   vim_.Reset();
 }
@@ -439,9 +466,19 @@ bool Editor::Feed(std::string_view key) {
   const std::string_view text(GetCharacterPointer(),
                               static_cast<std::size_t>(GetTextLength()));
   const VimMode before = vim_.Mode();
+  if (key == "<C-d>" || key == "<C-u>") {
+    // Half of what is on screen, where a long line takes several rows.
+    const int half = std::max(1, LinesOnScreen() / 2);
+    const int step = key == "<C-d>" ? half : -half;
+    const int line = LineFromPosition(GetCurrentPos());
+    const int there = DocLineFromVisible(VisibleFromDocLine(line) + step);
+    vim_.SetHalfPage(static_cast<std::size_t>(std::abs(there - line)));
+    if (before != VimMode::kInsert) LineScroll(0, step);
+  }
   const auto result =
       vim_.Key(key, text, static_cast<std::size_t>(GetCurrentPos()));
   if (!result.handled) return false;
+  message_ = wxString::FromUTF8(result.message.data(), result.message.size());
   const VimMode mode = vim_.Mode();
   if (GetReadOnly() && (result.edit || mode == VimMode::kInsert)) {
     vim_.Reset();
@@ -470,6 +507,7 @@ bool Editor::Feed(std::string_view key) {
   }
   if (before == VimMode::kInsert && mode != VimMode::kInsert) EndUndoAction();
   ShowMode();
+  if (result.action != VimResult::Action::kNone && act_) act_(result.action);
   return true;
 }
 
@@ -511,7 +549,11 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
   if (!vim_enabled_) return event.Skip();
   std::string_view key;
   if (event.ControlDown()) {
-    if (event.GetKeyCode() == 'R' && !event.AltDown()) key = "<C-r>";
+    if (event.GetModifiers() == wxMOD_CONTROL) {
+      if (code == 'R') key = "<C-r>";
+      if (code == 'D') key = "<C-d>";
+      if (code == 'U') key = "<C-u>";
+    }
   } else {
     switch (event.GetKeyCode()) {
       case WXK_ESCAPE:
@@ -536,7 +578,7 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
         key = "<Down>";
         break;
       case WXK_DELETE:
-        key = "x";
+        key = "<Del>";
         break;
       case WXK_TAB:
         key = "<Tab>";

@@ -180,6 +180,27 @@ key Escape
 key ctrl+s
 grep -q "^ñandutí$" "$notes/vim.md" || fail "Vim open line failed"
 text "u"
+# Searching, the clipboard, replacing, saving and closing.
+text "gg/tr"
+shot 09-vim-search
+key Return
+text '"+yy'
+[ "$(timeout 5 xclip -selection clipboard -o)" = "tres" ] ||
+  fail "Vim did not reach the clipboard"
+text ":%s/e/3/g"
+key Return
+shot 09-vim-replace
+text ":w"
+key Return
+sleep 0.4
+printf 'ch3 dos\ntr3s\n' | cmp - "$notes/vim.md" || fail "Vim replace failed"
+key ctrl+u
+text "ux."
+text "uu:q"
+key Return
+sleep 0.4
+shot 09-vim-closed
+printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "Vim close did not save"
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=

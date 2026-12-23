@@ -105,11 +105,21 @@ struct LinkRow {
 
 class Tui : public ftxui::ComponentBase {
  public:
-  Tui(Workspace& workspace, std::function<void()> quit, TuiSync sync)
+  Tui(Workspace& workspace, std::function<void()> quit, TuiSync sync,
+      std::function<void(const std::string&)> copy)
       : workspace_(workspace),
         quit_(std::move(quit)),
         sync_(std::move(sync)),
+        copy_(std::move(copy)),
         settings_(LoadSettings(workspace.Root())) {
+    vim_.UseClipboard(
+        [this] {
+          return clipboard_;
+        },
+        [this](const std::string& text) {
+          clipboard_ = text;
+          if (copy_) copy_(Encode({text, false, false}));
+        });
     ftxui::InputOption editor;
     editor.multiline = true;
     editor.cursor_position = &cursor_;
@@ -229,6 +239,9 @@ class Tui : public ftxui::ComponentBase {
       if (settings_.vim_mode) {
         prompt =
             hbox({text(" " + std::string(ModeName()) + "  ") | bold, prompt});
+        if (!vim_.Prompt().empty()) {
+          prompt = hbox({text(" " + vim_.Prompt()), text(" ") | inverted});
+        }
       }
     } else if (mode_ == Mode::kLinks) {
       keys = "↑↓ select  ⏎ open  Esc back";
@@ -439,7 +452,11 @@ class Tui : public ftxui::ComponentBase {
   // Returns false for events the editor or the application should handle.
   bool HandleVim(const Event& event) {
     std::string key;
-    if (event == Event::Escape) {
+    if (event == Event::CtrlD) {
+      key = "<C-d>";
+    } else if (event == Event::CtrlU) {
+      key = "<C-u>";
+    } else if (event == Event::Escape) {
       key = "<Esc>";
     } else if (event == Event::Return) {
       key = "<CR>";
@@ -456,7 +473,7 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::CtrlR) {
       key = "<C-r>";
     } else if (event == Event::Delete) {
-      key = "x";
+      key = "<Del>";
     } else if (event.is_character()) {
       key = event.character();
     }
@@ -464,10 +481,13 @@ class Tui : public ftxui::ComponentBase {
     if (before == VimMode::kInsert && key != "<Esc>") return false;
     // Tab would otherwise type into the note outside Insert mode.
     if (key.empty()) return event == Event::Tab;
+    // Without the frame, the title and the lines below the note.
+    const int rows = std::max(2, ftxui::Terminal::Size().dimy - 9);
+    vim_.SetHalfPage(static_cast<std::size_t>(rows) / 2);
     const auto result =
         vim_.Key(key, buffer_.text, static_cast<std::size_t>(cursor_));
     if (!result.handled) return false;
-    status_.clear();
+    status_ = result.message;
     const bool inserting = vim_.Mode() == VimMode::kInsert;
     SyncCursorShape();
     if (buffer_.read_only && (result.edit || inserting)) {
@@ -496,6 +516,11 @@ class Tui : public ftxui::ComponentBase {
     if (before == VimMode::kInsert && !undo_.empty() &&
         undo_.back().text == buffer_.text) {
       undo_.pop_back();
+    }
+    if (result.action != VimResult::Action::kNone && Save() &&
+        result.action == VimResult::Action::kClose) {
+      mode_ = Mode::kList;
+      Reload();
     }
     return true;
   }
@@ -725,6 +750,10 @@ class Tui : public ftxui::ComponentBase {
   Workspace& workspace_;
   std::function<void()> quit_;
   TuiSync sync_;
+  std::function<void(const std::string&)> copy_;
+  // Terminals do not let the clipboard be read, so this is what was copied
+  // here.
+  std::string clipboard_;
   ftxui::Component editor_;
   ftxui::Component selection_;
   ftxui::Component empty_;
@@ -767,8 +796,10 @@ ftxui::Event NotesChangedEvent() {
 }
 
 ftxui::Component MakeTui(Workspace& workspace, std::function<void()> quit,
-                         TuiSync sync) {
-  return ftxui::Make<Tui>(workspace, std::move(quit), std::move(sync));
+                         TuiSync sync,
+                         std::function<void(const std::string&)> copy) {
+  return ftxui::Make<Tui>(workspace, std::move(quit), std::move(sync),
+                          std::move(copy));
 }
 
 }  // namespace mandua

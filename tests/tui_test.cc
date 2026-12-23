@@ -324,3 +324,37 @@ TEST_CASE("the cursor is always visible while text is edited") {
   REQUIRE(cursor().x == home.x);
   REQUIRE(cursor().y == home.y);
 }
+
+TEST_CASE("Vim searches, commands and the clipboard work in the terminal") {
+  TemporaryDirectory temporary;
+  std::ofstream(temporary.Path() / "v.md") << "one\n\ttwo\none\n";
+  mandua::Workspace workspace(temporary.Path());
+  std::string copied;
+  auto tui = mandua::MakeTui(
+      workspace, [] {}, {},
+      [&](const std::string& text) {
+        copied = text;
+      });
+  Type(tui, ",");
+  tui->OnEvent(Event::Return);
+  Type(tui, "/tw");
+  REQUIRE(Draw(tui).find("/tw") != std::string::npos);
+  tui->OnEvent(Event::Return);
+  Type(tui, "\"+yy");
+  // The glyph standing for a tab stays inside the app.
+  REQUIRE(copied == "\ttwo\n");
+  Type(tui, "\"+p:%s/one/uno/");
+  tui->OnEvent(Event::Return);
+  REQUIRE(Draw(tui).find("2 replacements") != std::string::npos);
+  Type(tui, ":w");
+  tui->OnEvent(Event::Return);
+  REQUIRE(Bytes(temporary.Path() / "v.md") == "uno\n\ttwo\n\ttwo\nuno\n");
+  // Esc leaves the prompt first, and the note only after that.
+  Type(tui, "/x");
+  tui->OnEvent(Event::Escape);
+  REQUIRE(Draw(tui).find("NORMAL") != std::string::npos);
+  Type(tui, "x.:q");
+  tui->OnEvent(Event::Return);
+  REQUIRE(Draw(tui).find("NORMAL") == std::string::npos);
+  REQUIRE(Bytes(temporary.Path() / "v.md") == "uno\n\ttwo\n\ttwo\no\n");
+}
