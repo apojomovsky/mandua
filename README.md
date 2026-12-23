@@ -196,28 +196,36 @@ its model provider: connect only clients you trust with your notes.
 A server keeps the reference copy; devices work offline and synchronize when they
 can reach it. Everything is encrypted before it leaves the device.
 
-On the server, from a clone of this repository:
+Put the server on a computer you reach through SSH, or leave `HOST` out for this
+one:
 
 ```sh
-make server-image
-export MANDUA_DATA=$HOME/mandua-server MANDUA_USER=$(id -u):$(id -g)
-mkdir -p "$MANDUA_DATA"
-docker compose -f deploy/compose.yaml up -d
-docker compose -f deploy/compose.yaml exec mandua \
-  mandua-server /data code --address 192.168.1.5   # This computer, for devices
+make server-install HOST=you@host
 ```
 
-The last command prints the **connection code**. The server makes its own
-certificate and secret; the code carries both, so devices trust that server only
-and need nothing else. Treat it like a password: whoever has it can fetch or
-overwrite the encrypted data, though not read your notes.
+It needs Docker there, usable without `sudo`, and an x86_64 processor. It prints
+the **connection code** for your devices. The server makes its own certificate and
+secret; the code carries both, so devices trust that server only and need nothing
+else. Treat it like a password: whoever has it can fetch or overwrite the encrypted
+data, though not read your notes.
 
-To build elsewhere, copy the image with
-`docker save mandua-server | ssh host docker load`. The port is open on every
-network of that computer, even past a firewall such as `ufw`; limit it to one
-address, such as that of a VPN, in `deploy/compose.yaml`. Do not expose it to the
-internet, as the design has had no security audit. The same file tells how to
-use your own TLS reverse proxy instead.
+| Command | Action |
+| --- | --- |
+| `make server-install` | Install, or update keeping the data and the code |
+| `make server-code` | Print the code again, for another device |
+| `make server-backup` | Bring a copy of the data to this computer; `FILE=` names it |
+| `make server-restore FILE=` | Go back to such a copy; what it replaces is kept |
+| `make server-uninstall` | Remove the server, but not its data |
+
+All take `HOST`. When installing, `DIR` chooses where the data is kept there
+(`mandua-server` in the home directory by default), `ADDRESS` how devices reach that
+computer if not as SSH does, `PORT` another port than 8787, and `LISTEN` the only
+address of that computer to listen on, such as that of a VPN. Otherwise the port is
+open on all its networks, even past a firewall such as `ufw`. Do not expose it to
+the internet, as the design has had no security audit.
+
+To run it your own way, such as behind a TLS reverse proxy, start from
+[deploy/compose.yaml](deploy/compose.yaml) and `make server-image`.
 
 On each device:
 
@@ -251,18 +259,10 @@ overlapping ones keep both as `<name>-conflict`; files deleted on another device
 go to `.trash/`. The device keeps the token and vault key in
 `.mandua/sync.sqlite`, readable only by you.
 
-Everything the server keeps is in `MANDUA_DATA`; it refuses to start on a Docker
-volume, which a clean-up could erase. To back it up while it runs:
-
-```sh
-docker compose -f deploy/compose.yaml exec mandua mandua-server /data backup
-```
-
-This writes `backup.sqlite` there, the file to copy elsewhere: a live
-`server.sqlite` may be copied halfway through a change. To go back to it, stop
-the server and run it once with `restore /data/backup.sqlite` in place of its
-usual arguments; the data it replaces is kept beside it. Then synchronize the
-most up-to-date device first.
+Everything the server keeps is in one directory. To include it in backups of your
+own, copy its `backup.sqlite`, which `make server-backup` or `mandua-server /data
+backup` renews: a live `server.sqlite` may be copied halfway through a change. After
+going back to a copy, synchronize the most up-to-date device first.
 
 The server stores only the latest versions, so it does not protect against a
 note deleted or changed by mistake. Current limits: the server image has only been built for
