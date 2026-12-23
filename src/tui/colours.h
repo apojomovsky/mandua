@@ -24,6 +24,8 @@ struct TerminalColours {
   ftxui::Color muted;
   /** @brief What is active or can be followed. */
   ftxui::Color accent;
+  /** @brief Background of where something dragged would go. */
+  ftxui::Color selection;
   /** @brief Code. */
   ftxui::Color code;
 };

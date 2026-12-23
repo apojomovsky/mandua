@@ -83,17 +83,6 @@ struct Session {
  */
 [[nodiscard]] std::vector<std::string> OpenNotes(const PaneLayout& layout);
 
-/** @brief Updates an arrangement for an interface that shows no panes.
- * @param session Arrangement before. Notes stay in their pane, and a pane left
- * empty gives its space to its neighbour.
- * @param notes Notes that are open now; new ones join the focused pane.
- * @param focused Note shown, one of `notes`, or empty if there are none.
- * @return Arrangement holding exactly those notes.
- */
-[[nodiscard]] Session WithNotes(Session session,
-                                const std::vector<std::string>& notes,
-                                const std::string& focused);
-
 /** @brief Remembers the open notes and their arrangement.
  * @param root Notes directory.
  * @param session Open notes.

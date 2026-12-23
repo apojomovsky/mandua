@@ -482,6 +482,25 @@ void Editor::Scroll(int pages) {
   ScrollRows(pages * std::max(height_ - 1, 1));
 }
 
+float Editor::Progress() {
+  Sync();
+  std::size_t line = top_line_;
+  if (editing_ && follow_) {
+    line = LineOf(cursor_);
+  } else if (top_line_ > 0 || top_row_ > 0) {
+    // At the top, the start of the note is meant.
+    auto left = static_cast<std::size_t>(height_ / 2) + top_row_;
+    while (line + 1 < lines_.size()) {
+      const auto rows = Lay(line).rows.size();
+      if (left < rows) break;
+      left -= rows;
+      ++line;
+    }
+  }
+  if (lines_.size() < 2) return 0;
+  return static_cast<float>(line) / static_cast<float>(lines_.size() - 1);
+}
+
 void Editor::ScrollRows(int rows) {
   Sync();
   follow_ = false;

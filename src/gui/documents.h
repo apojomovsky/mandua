@@ -302,6 +302,9 @@ class Documents : public wxPanel {
    */
   void Step(int delta);
 
+  /** @brief Goes to the pane after the focused one, wrapping around. */
+  void NextPane();
+
   /** @brief Keeps a preview tab.
    * @param document Tab to keep.
    */
@@ -381,6 +384,8 @@ class Documents : public wxPanel {
   wxWindow* highlight_ = nullptr;
   // The divider under the pointer.
   Node* divider_ = nullptr;
+  // Whether it moved since the button went down.
+  bool resized_ = false;
 };
 
 }  // namespace mandua::gui

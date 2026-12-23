@@ -56,6 +56,7 @@ enum class CommandId : std::uint8_t {
   kBacklinks,
   kSplitRight,
   kSplitDown,
+  kNextPane,
   kZoomIn,
   kZoomOut,
   kZoomReset,
@@ -85,9 +86,6 @@ struct CommandInfo {
   std::string_view not_on_desktop = {};
 };
 
-/** @brief Reason of commands that wait for splits in the terminal app. */
-inline constexpr std::string_view kNoSplitsYet =
-    "The terminal app shows one note at a time so far";
 /** @brief Reason of commands about the size of text. */
 inline constexpr std::string_view kTerminalZooms =
     "The terminal sets the size of its text";
@@ -116,8 +114,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kCut, "Cut"},
     {CommandId::kCopy, "Copy"},
     {CommandId::kPaste, "Paste"},
-    {CommandId::kInsertFile, "Insert File...",
-     "The terminal app has no way to pick files so far"},
+    {CommandId::kInsertFile, "Insert File..."},
     {CommandId::kSelectAll, "Select All"},
     {CommandId::kFind, "Find in Note"},
     {CommandId::kSearch, "Search All Notes"},
@@ -138,12 +135,13 @@ inline constexpr CommandInfo kCommands[] = {
      "Checkboxes are clicked on the desktop"},
     {CommandId::kPalette, "Command Palette"},
     {CommandId::kPreview, "Toggle Preview"},
-    {CommandId::kSidePreview, "Preview to the Side", kNoSplitsYet},
+    {CommandId::kSidePreview, "Preview to the Side"},
     {CommandId::kToggleSidebar, "Toggle Sidebar"},
     {CommandId::kFocusSidebar, "Focus Sidebar"},
     {CommandId::kBacklinks, "Toggle Backlinks"},
-    {CommandId::kSplitRight, "Split Right", kNoSplitsYet},
-    {CommandId::kSplitDown, "Split Down", kNoSplitsYet},
+    {CommandId::kSplitRight, "Split Right"},
+    {CommandId::kSplitDown, "Split Down"},
+    {CommandId::kNextPane, "Focus Next Pane"},
     {CommandId::kZoomIn, "Zoom In", kTerminalZooms},
     {CommandId::kZoomOut, "Zoom Out", kTerminalZooms},
     {CommandId::kZoomReset, "Reset Zoom", kTerminalZooms},

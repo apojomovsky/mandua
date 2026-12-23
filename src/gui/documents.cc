@@ -504,6 +504,14 @@ void Documents::Step(int delta) {
   }
 }
 
+void Documents::NextPane() {
+  const auto panes = Panes();
+  const auto here = std::find(panes.begin(), panes.end(), active_);
+  if (here == panes.end()) return;
+  auto* next = here + 1 == panes.end() ? panes.front() : *(here + 1);
+  if (auto* document = next->Shown()) ShowTab(*document);
+}
+
 void Documents::Pin(Document& document) {
   if (!document.Preview()) return;
   document.SetPreview(false);
@@ -689,12 +697,13 @@ void Documents::DragDivider(wxMouseEvent& event) {
     Arrange();
   };
   if (HasCapture()) {
-    if (event.LeftUp()) {
-      ReleaseMouse();
-    } else if (event.Dragging() && divider_ != nullptr) {
+    if (event.Dragging()) resized_ = true;
+    // The last movement may only be reported by the release.
+    if (resized_ && divider_ != nullptr) {
       share(divider_->columns ? event.GetX() - divider_->area.x
                               : event.GetY() - divider_->area.y);
     }
+    if (event.LeftUp()) ReleaseMouse();
     return;
   }
   Node* under = event.Leaving() ? nullptr : Find(*root_, [&](const Node& node) {
@@ -712,6 +721,7 @@ void Documents::DragDivider(wxMouseEvent& event) {
     divider_->share = 500;
     Arrange();
   } else if (event.LeftDown()) {
+    resized_ = false;
     CaptureMouse();
   }
 }

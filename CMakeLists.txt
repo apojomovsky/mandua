@@ -70,7 +70,7 @@ target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync
 add_executable(mandua-mcp src/mcp/main.cc)
 target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
-add_library(mandua_tui_lib src/tui/colours.cc src/tui/editor.cc src/tui/preview.cc src/tui/tui.cc)
+add_library(mandua_tui_lib src/tui/colours.cc src/tui/editor.cc src/tui/folder.cc src/tui/panes.cc src/tui/preview.cc src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
 target_link_libraries(mandua_tui_lib PUBLIC mandua_core ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui src/tui/main.cc)

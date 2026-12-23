@@ -7,6 +7,7 @@
 #include <exception>
 #include <filesystem>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -14,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -40,6 +42,8 @@
 #include "mandua/wiki_links.h"
 #include "tui/colours.h"
 #include "tui/editor.h"
+#include "tui/folder.h"
+#include "tui/panes.h"
 #include "tui/preview.h"
 
 namespace mandua {
@@ -69,7 +73,8 @@ enum class Mode {
   kLinks,
   kPalette,
   kAbout,
-  kSettings
+  kSettings,
+  kFiles
 };
 
 // What `Ctrl+T` offers, by the key that picks it.
@@ -134,9 +139,9 @@ constexpr auto kDoubleClick = std::chrono::milliseconds(400);
 
 // A row of the palette.
 struct Offer {
-  enum class Kind { kNote, kCreate, kCommand };
+  enum class Kind { kNote, kCreate, kCommand, kFolder, kFile };
   Kind kind = Kind::kNote;
-  // Note, new name or command title.
+  // Note, new name, command title or file name.
   std::string key;
   std::string label;
   std::string detail;
@@ -144,6 +149,18 @@ struct Offer {
 
 constexpr int kPaletteWidth = 56;
 constexpr int kPaletteRows = 12;
+// Smallest parts of a note shown beside its source.
+constexpr int kBesideColumns = 18;
+constexpr int kBesideRows = 4;
+
+// Where something dragged would go, and the shape it would have there.
+struct Landing {
+  Pane* pane = nullptr;
+  DropZone zone = DropZone::kCenter;
+  // Before which tab.
+  std::size_t index = 0;
+  ftxui::Box box{0, -1, 0, -1};
+};
 
 // What the settings screen offers, and how each is shown and changed.
 struct Option {
@@ -211,7 +228,9 @@ constexpr Option kOptions[] = {
 // Gives everything the colours of the theme, where nothing else was chosen.
 class Canvas : public ftxui::Node {
  public:
-  explicit Canvas(Element child) : Node({std::move(child)}) {}
+  // The shade is an area to tell apart; it may be empty.
+  Canvas(Element child, const ftxui::Box& shade)
+      : Node({std::move(child)}), shade_(shade) {}
 
   void ComputeRequirement() override {
     Node::ComputeRequirement();
@@ -231,6 +250,9 @@ class Canvas : public ftxui::Node {
         if (pixel.background_color == ftxui::Color::Default) {
           pixel.background_color = Colours().surface;
         }
+        if (shade_.Contain(x, y)) {
+          pixel.background_color = Colours().selection;
+        }
         if (pixel.foreground_color == ftxui::Color::Default) {
           // Lines between areas start with these bytes in UTF-8.
           const bool line = pixel.character.starts_with("\xe2\x94") ||
@@ -240,6 +262,9 @@ class Canvas : public ftxui::Node {
       }
     }
   }
+
+ private:
+  ftxui::Box shade_;
 };
 
 // Builds its contents only once it knows its place on the screen.
@@ -256,23 +281,21 @@ class Placed : public ftxui::Node {
 
   void Render(ftxui::Screen& screen) override {
     const auto content = build_(box_);
-    content->ComputeRequirement();
-    content->SetBox(box_);
+    // As FTXUI does for the whole screen: some elements settle in steps.
+    Status status;
+    content->Check(&status);
+    while (status.need_iteration && status.iteration < 20) {
+      content->ComputeRequirement();
+      content->SetBox(box_);
+      status.need_iteration = false;
+      ++status.iteration;
+      content->Check(&status);
+    }
     content->Render(screen);
   }
 
  private:
   std::function<Element(const ftxui::Box&)> build_;
-};
-
-// An open note with its editor. Only the one shown can have unsaved text.
-struct Tab {
-  Tab(Workspace& workspace, std::shared_ptr<Editor> its_editor)
-      : session(workspace), editor(std::move(its_editor)) {}
-  EditSession session;
-  std::shared_ptr<Editor> editor;
-  // Otherwise it is the preview, which the next note takes over.
-  bool kept = false;
 };
 
 class Tui : public ftxui::ComponentBase {
@@ -283,6 +306,8 @@ class Tui : public ftxui::ComponentBase {
         host_(std::move(host)),
         settings_(LoadSettings(workspace.Root())),
         blank_(NewTab()),
+        root_(std::make_unique<Pane>()),
+        pane_(root_.get()),
         tab_(blank_.get()) {
     ApplyTheme(settings_);
     ftxui::InputOption line;
@@ -328,7 +353,9 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kSearch) return query_.empty() ? empty_ : search_;
     if (mode_ == Mode::kName) return name_text_.empty() ? empty_ : name_;
     if (mode_ == Mode::kFind) return needle_.empty() ? empty_ : find_;
-    if (mode_ == Mode::kPalette) return wanted_.empty() ? empty_ : palette_;
+    if (mode_ == Mode::kPalette || mode_ == Mode::kFiles) {
+      return wanted_.empty() ? empty_ : palette_;
+    }
     return nullptr;
   }
 
@@ -349,25 +376,11 @@ class Tui : public ftxui::ComponentBase {
                    size(WIDTH, EQUAL, 30);
     const bool listed = settings_.sidebar_visible || !AtText();
     if (!listed) list_box_ = {0, -1, 0, -1};
-    Element body = text(entries_.empty() ? "Press n to write your first note"
-                                         : "Select a note to read it") |
-                   color(Colours().muted) | center;
     const std::string& open = tab_->session.Id();
-    if (mode_ == Mode::kAbout) {
-      body = AboutView();
-    } else if (!open.empty()) {
-      if (mode_ == Mode::kLinks) {
-        body = LinksView();
-      } else if (preview_ && !Editing()) {
-        body = PreviewView();
-      } else {
-        body = tab_->editor->Render();
-      }
-    }
-    auto main = vbox({std::make_shared<Placed>([this](const Box& box) {
-                        return TabsView(box);
-                      }) | size(HEIGHT, EQUAL, 1),
-                      separator(), body | flex});
+    Undraw(*root_);
+    Element main = std::make_shared<Placed>([this](const Box& box) {
+      return PaneView(*root_, box);
+    });
 
     Element prompt = text(" " + Printable(status_)) | color(Colours().accent);
     Element hints;
@@ -384,8 +397,8 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kEditor) {
       keys =
-          "Esc back  Ctrl+P open  Ctrl+F find  Ctrl+T format  Ctrl+] link  "
-          "Ctrl+Q quit";
+          std::string("Esc back  Ctrl+P open  Ctrl+F find  Ctrl+T format  ") +
+          (root_->tabs.empty() ? "F6 pane" : "Ctrl+] link") + "  Ctrl+Q quit";
       if (!tab_->editor->VimPrompt().empty()) {
         prompt = hbox({text(" " + Printable(tab_->editor->VimPrompt())),
                        text(" ") | inverted});
@@ -416,6 +429,8 @@ class Tui : public ftxui::ComponentBase {
       keys = "↑↓ select  ⏎ open  Esc back";
     } else if (mode_ == Mode::kPalette) {
       keys = "type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close";
+    } else if (mode_ == Mode::kFiles) {
+      keys = "type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close";
     } else if (mode_ == Mode::kSettings) {
       keys = "↑↓ select  ←→ ⏎ change  Esc close";
     } else if (mode_ == Mode::kAbout) {
@@ -458,8 +473,11 @@ class Tui : public ftxui::ComponentBase {
       screen = dbox({std::move(screen), PaletteView()});
     } else if (mode_ == Mode::kSettings) {
       screen = dbox({std::move(screen), SettingsView()});
+    } else if (mode_ == Mode::kFiles) {
+      screen = dbox({std::move(screen), FilesView()});
     }
-    return std::make_shared<Canvas>(std::move(screen));
+    return std::make_shared<Canvas>(
+        std::move(screen), landing_ ? landing_->box : Box{0, -1, 0, -1});
   }
 
   bool OnEvent(Event event) override {
@@ -486,7 +504,8 @@ class Tui : public ftxui::ComponentBase {
   bool Editing() const {
     return mode_ == Mode::kEditor || mode_ == Mode::kFind ||
            mode_ == Mode::kFormat ||
-           ((mode_ == Mode::kPalette || mode_ == Mode::kSettings) &&
+           ((mode_ == Mode::kPalette || mode_ == Mode::kSettings ||
+             mode_ == Mode::kFiles) &&
             back_ == Mode::kEditor);
   }
 
@@ -631,7 +650,9 @@ class Tui : public ftxui::ComponentBase {
 
   void HandleMouse(const ftxui::Mouse& mouse) {
     using ftxui::Mouse;
-    if (mode_ == Mode::kPalette) return PointPalette(mouse);
+    if (mode_ == Mode::kPalette || mode_ == Mode::kFiles) {
+      return PointPalette(mouse);
+    }
     if (mode_ == Mode::kSettings) return PointSettings(mouse);
     if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
       return Wheel(mouse.x, mouse.y,
@@ -639,17 +660,19 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mouse.motion == Mouse::Released) {
       dragging_ = false;
+      sizing_ = nullptr;
       tab_->editor->Release();
       return Drop();
     }
     if (mouse.button == Mouse::Middle && mouse.motion == Mouse::Pressed) {
-      if (auto* tab = TabAt(mouse.x, mouse.y)) CloseTab(*tab);
+      if (auto* tab = TabAt(mouse.x, mouse.y).second) CloseTab(*tab);
       return;
     }
     if (mouse.button != Mouse::Left) return;
     if (mouse.motion == Mouse::Moved) {
       if (dragging_ && mode_ == Mode::kEditor)
         tab_->editor->Drag(mouse.x, mouse.y);
+      if (sizing_ != nullptr) Resize(mouse.x, mouse.y);
       if (grabbed_) DragItem(mouse.x, mouse.y);
       return;
     }
@@ -670,15 +693,34 @@ class Tui : public ftxui::ComponentBase {
         }
       }
     }
-    if (list_box_.Contain(mouse.x, mouse.y)) return ClickList(mouse.y, twice);
-    if (auto* tab = TabAt(mouse.x, mouse.y)) {
-      if (tab == tab_ && mouse.x == close_x_) return CloseTab(*tab);
+    if (list_box_.Contain(mouse.x, mouse.y)) return ClickList(mouse, twice);
+    if (const auto [pane, tab] = TabAt(mouse.x, mouse.y); tab != nullptr) {
+      if (tab == pane->shown && mouse.x == pane->close_x) {
+        return CloseTab(*tab);
+      }
       if (tab == tab_ && twice) tab->kept = true;
-      return SwitchTo(*tab);
+      SwitchTo(*tab);
+      if (tab_ == tab) Grab({tab->session.Id(), false}, mouse, twice, true);
+      return;
+    }
+    if (auto* split = BarAt(*root_, mouse.x, mouse.y)) {
+      if (twice) {
+        split->share = 500;
+      } else {
+        sizing_ = split;
+      }
+      return;
+    }
+    auto* pane = PaneAt(mouse.x, mouse.y);
+    if (pane != nullptr && pane != pane_) {
+      SwitchTo(*pane->shown);
+      if (pane != pane_) return;
     }
     if (tab_->session.Id().empty()) return;
     if (mode_ == Mode::kLinks) return ClickLinks(mouse.x, mouse.y);
-    if (preview_ && !Editing()) return ClickPreview(mouse.x, mouse.y);
+    if (Reading(*tab_) || tab_->view_box.Contain(mouse.x, mouse.y)) {
+      return ClickPreview(mouse.x, mouse.y);
+    }
     ClickNote(mouse, twice);
   }
 
@@ -689,49 +731,73 @@ class Tui : public ftxui::ComponentBase {
       // Drawing limits it to the last page.
       list_top_ =
           rows > 0 ? list_top_ + step : list_top_ - std::min(step, list_top_);
-    } else if (mode_ == Mode::kLinks) {
+      return;
+    }
+    // What is under the pointer scrolls, focused or not.
+    auto* pane = PaneAt(x, y);
+    if (pane == nullptr || pane->shown == nullptr) return;
+    Tab& tab = *pane->shown;
+    if (&tab == tab_ && mode_ == Mode::kLinks) {
       HandleLinks(rows > 0 ? Event::ArrowDown : Event::ArrowUp);
-    } else if (preview_ && !Editing()) {
-      ScrollPreview(rows);
-    } else if (tab_->editor->Contains(x, y)) {
-      tab_->editor->ScrollRows(rows);
+    } else if (Reading(tab)) {
+      ScrollPreview(tab, rows);
+    } else if (tab.editor->Contains(x, y) || tab.view_box.Contain(x, y)) {
+      tab.editor->ScrollRows(rows);
     }
   }
 
-  void ClickList(int y, bool twice) {
-    const auto row = list_top_ + static_cast<std::size_t>(y - list_box_.y_min);
-    if (row >= rows_.size()) return;
-    const Item item{rows_[row].path, rows_[row].folder};
+  void Resize(int x, int y) {
+    Pane& split = *sizing_;
+    const bool columns = split.kind == PaneLayout::Kind::kColumns;
+    const int from = columns ? split.box.x_min : split.box.y_min;
+    const int length = (columns ? split.box.x_max : split.box.y_max) - from;
+    if (length < 1) return;
+    split.share =
+        std::clamp(((columns ? x : y) - from) * 1000 / length, 50, 950);
+  }
+
+  // Starts what may become a drag, or turn out to be a click.
+  void Grab(const Item& item, const ftxui::Mouse& mouse, bool twice, bool tab) {
+    grabbed_ = item;
+    grabbed_x_ = mouse.x;
+    grabbed_y_ = mouse.y;
+    grabbed_twice_ = twice;
+    grabbed_tab_ = tab;
+    moved_ = false;
+  }
+
+  void ClickList(const ftxui::Mouse& mouse, bool twice) {
+    const auto row =
+        list_top_ + static_cast<std::size_t>(mouse.y - list_box_.y_min);
+    if (row >= rows_.size() || !Save()) return;
+    // Notes open and folders fold once the button is up, unless dragged.
+    Grab({rows_[row].path, rows_[row].folder}, mouse, twice, false);
+    if (!grabbed_->folder || !query_.empty() || Editing()) return;
+    mode_ = Mode::kList;
+    status_.clear();
+    chosen_ = *grabbed_;
+    selected_ = row;
+  }
+
+  void ClickItem(const Item& item, bool twice) {
+    if (item.folder) return Fold(item.path);
     if (!Save()) return;
-    if (query_.empty()) {
-      grabbed_ = item;
-      grabbed_y_ = y;
-      moved_ = false;
-    }
-    if (item.folder) {
-      // It folds once the button is up, unless it was dragged.
-      if (query_.empty() && !Editing()) {
-        mode_ = Mode::kList;
-        status_.clear();
-        chosen_ = item;
-        selected_ = row;
-      }
-      return;
-    }
     // Keys keep their meaning, so that typing is not taken for commands.
     const bool edit = Editing() || twice;
     mode_ = Mode::kList;
     status_.clear();
     chosen_ = item;
-    selected_ = row;
     if (item.path != tab_->session.Id()) Open(item.path);
     if (twice) tab_->kept = true;
+    Arrange();
     if (edit) Edit();
   }
 
   // The folder that would receive what is dragged, if that changes anything.
   std::optional<std::string> DropFolder(int x, int y) const {
-    if (!list_box_.Contain(x, y)) return std::nullopt;
+    if (!list_box_.Contain(x, y) || grabbed_tab_ || !query_.empty()) {
+      return std::nullopt;
+    }
     const auto row = list_top_ + static_cast<std::size_t>(y - list_box_.y_min);
     std::string folder;
     if (row < rows_.size()) {
@@ -744,8 +810,13 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void DragItem(int x, int y) {
-    if (y != grabbed_y_) moved_ = true;
+    // The hand may shake a little along a row of the list.
+    if (y != grabbed_y_ || (grabbed_tab_ && x != grabbed_x_) ||
+        !(grabbed_tab_ || list_box_.Contain(x, y))) {
+      moved_ = true;
+    }
     if (!moved_) return;
+    landing_ = grabbed_->folder ? std::nullopt : FindLanding(x, y);
     drop_ = DropFolder(x, y);
     status_ = "";
     if (drop_) {
@@ -754,14 +825,62 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
+  // Where among the panes a note would go, if that changes anything.
+  std::optional<Landing> FindLanding(int x, int y) {
+    auto* pane = PaneAt(x, y);
+    if (pane == nullptr) return std::nullopt;
+    const ftxui::Box& box = pane->box;
+    const auto here = static_cast<std::size_t>(
+        std::find_if(pane->tabs.begin(), pane->tabs.end(),
+                     [this](const auto& tab) {
+                       return tab->session.Id() == grabbed_->path;
+                     }) -
+        pane->tabs.begin());
+    const std::size_t count = pane->tabs.size();
+    const bool inside = here < count;
+    Landing landing{pane, DropZone::kCenter, count, box};
+    if (y == box.y_min) {
+      landing.box.y_max = y;
+      const auto& boxes = pane->tab_boxes;
+      for (std::size_t i = 0; i < boxes.size(); ++i) {
+        if (!boxes[i].Contain(x, y)) continue;
+        landing.index = pane->first_tab + i;
+        landing.box = boxes[i];
+        // Towards the right it goes after the tab under the pointer.
+        if (inside && landing.index > here) ++landing.index;
+      }
+      if (inside && (landing.index == here || landing.index == here + 1)) {
+        return std::nullopt;
+      }
+      return landing;
+    }
+    const int width = box.x_max - box.x_min + 1;
+    const int height = box.y_max - box.y_min + 1;
+    landing.zone = ZoneAt(x - box.x_min, y - box.y_min, width, height);
+    if (landing.zone == DropZone::kCenter) {
+      if (inside) return std::nullopt;
+      return landing;
+    }
+    if (count == (inside ? 1U : 0U) || !CanSplit(*pane, landing.zone)) {
+      return std::nullopt;
+    }
+    if (landing.zone == DropZone::kLeft) landing.box.x_max -= width / 2;
+    if (landing.zone == DropZone::kRight) landing.box.x_min += width / 2;
+    if (landing.zone == DropZone::kTop) landing.box.y_max -= height / 2;
+    if (landing.zone == DropZone::kBottom) landing.box.y_min += height / 2;
+    return landing;
+  }
+
   void Drop() {
+    const auto landing = std::exchange(landing_, std::nullopt);
     const auto item = std::exchange(grabbed_, std::nullopt);
     const auto folder = std::exchange(drop_, std::nullopt);
     if (!item) return;
     if (!moved_) {
-      if (item->folder) Fold(item->path);
+      if (!grabbed_tab_) ClickItem(*item, grabbed_twice_);
       return;
     }
+    if (landing) return Place(item->path, *landing);
     if (!folder) return;
     status_.clear();
     const auto name = item->path.substr(item->path.find_last_of('/') + 1);
@@ -806,6 +925,7 @@ class Tui : public ftxui::ComponentBase {
     } else {
       Reload();
     }
+    RefreshOthers();
     if (path != item.path) status_ = "Moved to " + path + Relinked(relinked);
   }
 
@@ -822,15 +942,16 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void ClickPreview(int x, int y) {
-    if (!view_box_.Contain(x, y)) return;
+    if (!tab_->view_box.Contain(x, y)) return;
     LeavePrompt();
-    for (std::size_t i = 0; i < targets_.tasks.size(); ++i) {
-      if (!targets_.tasks[i].Contain(x, y)) continue;
-      if (tab_->editor->TickTask(i, targets_.tasks.size())) return SaveTick();
+    const PreviewTargets& targets = tab_->targets;
+    for (std::size_t i = 0; i < targets.tasks.size(); ++i) {
+      if (!targets.tasks[i].Contain(x, y)) continue;
+      if (tab_->editor->TickTask(i, targets.tasks.size())) return SaveTick();
       status_ = "This task can only be ticked in the editor";
       return;
     }
-    for (const auto& link : targets_.links) {
+    for (const auto& link : targets.links) {
       // By value, as opening the note draws other links.
       if (link.box.Contain(x, y)) return Follow(std::string(link.target));
     }
@@ -912,6 +1033,8 @@ class Tui : public ftxui::ComponentBase {
     if (drop_) status_.clear();
     grabbed_.reset();
     drop_.reset();
+    landing_.reset();
+    sizing_ = nullptr;
     if (mode_ == Mode::kAbout) {
       mode_ = Mode::kList;
       return;
@@ -922,17 +1045,23 @@ class Tui : public ftxui::ComponentBase {
       return;
     }
     if (mode_ == Mode::kName) return HandleName(std::move(event));
-    if (mode_ == Mode::kPalette) return HandlePalette(std::move(event));
+    if (mode_ == Mode::kPalette || mode_ == Mode::kFiles) {
+      return HandlePalette(std::move(event));
+    }
     if (mode_ == Mode::kSettings) return HandleSettings(event);
     if (event == Event::CtrlP) return QuickOpen();
     if (event == Event::CtrlW) return CloseCurrent();
     if (event == Event::CtrlB) return ToggleSidebar();
     if (code == "\x1b[6;5~" || code == "\x1b[1;3C") return NextTab();
     if (code == "\x1b[5;5~" || code == "\x1b[1;3D") return PreviousTab();
+    if (code == "\x1c") return SplitRight();
+    if (event == Event::F6) return NextPane();
+    if (code == "\x1b[17;2~") return StepPane(-1);
+    if (code == "\x1bv") return SidePreview();
     if (code.size() == 2 && code[0] == '\x1b' && code[1] >= '1' &&
         code[1] <= '9') {
       const auto index = static_cast<std::size_t>(code[1] - '1');
-      if (index < tabs_.size()) SwitchTo(*tabs_[index]);
+      if (index < pane_->tabs.size()) SwitchTo(*pane_->tabs[index]);
       return;
     }
     if (event == Event::CtrlN) return NewNote();
@@ -1068,10 +1197,10 @@ class Tui : public ftxui::ComponentBase {
       Rename();
     } else if (event == Event::Delete) {
       AskTrash();
-    } else if (event == Event::PageDown && preview_) {
-      ScrollPreview(PageStep());
-    } else if (event == Event::PageUp && preview_) {
-      ScrollPreview(-PageStep());
+    } else if (event == Event::PageDown && Reading(*tab_)) {
+      ScrollPreview(*tab_, PageStep());
+    } else if (event == Event::PageUp && Reading(*tab_)) {
+      ScrollPreview(*tab_, -PageStep());
     } else if (event == Event::PageDown || event == Event::PageUp) {
       tab_->editor->Scroll(event == Event::PageDown ? 1 : -1);
     } else if (event == Event::Escape && !query_.empty()) {
@@ -1100,7 +1229,7 @@ class Tui : public ftxui::ComponentBase {
     if (!id.empty() && tab_->session.Id().empty()) {
       mode_ = Mode::kList;
       Drop(*tab_);
-      strayed_ = strayed_ && tabs_.empty();
+      strayed_ = strayed_ && pane_->tabs.empty();
       Reload();
       status_ = "Removed elsewhere: " + id;
     } else if (changed) {
@@ -1170,42 +1299,47 @@ class Tui : public ftxui::ComponentBase {
                        : mode_ == Mode::kName    ? name_
                        : mode_ == Mode::kFind    ? find_
                        : mode_ == Mode::kPalette ? palette_
+                       : mode_ == Mode::kFiles   ? palette_
                                                  : nullptr;
     // In the list the text would be taken for commands.
     if (field == nullptr) return;
     text.resize(std::min(text.find('\n'), text.size()));
     field->OnEvent(Event::Character(std::move(text)));
     if (mode_ == Mode::kSearch) Reload();
-    if (mode_ == Mode::kPalette) FillPalette();
+    if (mode_ == Mode::kPalette || mode_ == Mode::kFiles) FillPalette();
   }
 
   void Autosave() {
     if (Dirty()) Save();
   }
 
-  void ScrollPreview(int rows) {
+  static void ScrollPreview(Tab& tab, int rows) {
     // The end marker is drawn only once the last line is on screen.
-    if (rows > 0 && end_box_.y_min <= end_box_.y_max) return;
-    scroll_ = std::max(0, scroll_ + rows);
+    if (rows > 0 && tab.end_box.y_min <= tab.end_box.y_max) return;
+    tab.scroll = std::max(0, tab.scroll + rows);
   }
 
   int PageStep() const {
-    return std::max(1, view_box_.y_max - view_box_.y_min - 1);
+    return std::max(1, tab_->view_box.y_max - tab_->view_box.y_min - 1);
   }
 
-  Element PreviewView() {
-    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+  static Element RenderedView(Tab& tab) {
     // Reading the note again on every frame would make moving around lag.
-    if (parsed_ != tab_->editor->Text()) {
-      parsed_ = tab_->editor->Text();
-      blocks_ = markdown::Parse(parsed_);
+    if (tab.parsed != tab.editor->Text()) {
+      tab.parsed = tab.editor->Text();
+      tab.blocks = markdown::Parse(tab.parsed);
     }
+    return RenderMarkdown(tab.blocks, tab.targets);
+  }
+
+  static Element PreviewView(Tab& tab) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
     // The frame centres the focused line, so aim half a view further down.
-    const int middle = scroll_ + (view_box_.y_max - view_box_.y_min) / 2;
-    end_box_ = {0, 0, 0, -1};
-    return vbox({RenderMarkdown(blocks_, targets_),
-                 text("") | reflect(end_box_)}) |
-           focusPosition(0, middle) | yframe | reflect(view_box_);
+    const int middle =
+        tab.scroll + (tab.view_box.y_max - tab.view_box.y_min) / 2;
+    tab.end_box = {0, 0, 0, -1};
+    return vbox({RenderedView(tab), text("") | reflect(tab.end_box)}) |
+           focusPosition(0, middle) | yframe | reflect(tab.view_box);
   }
 
   // Draws a field, or what stands for it while it is being typed in and empty.
@@ -1322,12 +1456,14 @@ class Tui : public ftxui::ComponentBase {
     const std::string path = target_.path;
     if (target_.folder) {
       workspace_.TrashFolder(path);
-      for (std::size_t i = tabs_.size(); i-- > 0;) {
-        if (i < tabs_.size() &&
-            tabs_[i]->session.Id().starts_with(path + "/")) {
-          Drop(*tabs_[i]);
+      // Looking again each time, as showing a neighbour may close it too.
+      const auto inside = [&] {
+        for (auto* tab : AllTabs()) {
+          if (tab->session.Id().starts_with(path + "/")) return tab;
         }
-      }
+        return static_cast<Tab*>(nullptr);
+      };
+      while (auto* tab = inside()) Drop(*tab);
     } else {
       if (!workspace_.Trash(path)) return;
       if (auto* tab = TabOf(path)) Drop(*tab);
@@ -1414,9 +1550,16 @@ class Tui : public ftxui::ComponentBase {
 
   void TogglePreview() {
     if (!NoteOpen()) return;
-    preview_ = Editing() || !preview_;
-    scroll_ = 0;
+    preview_ = Editing() || tab_->beside || !preview_;
+    tab_->beside = false;
+    tab_->scroll = 0;
     FocusList();
+  }
+
+  void SidePreview() {
+    if (!NoteOpen()) return;
+    tab_->beside = !tab_->beside;
+    if (!tab_->beside) preview_ = false;
   }
 
   void FocusList() {
@@ -1469,7 +1612,7 @@ class Tui : public ftxui::ComponentBase {
     SaveSettings(workspace_.Root(), settings_);
     ApplyTheme(settings_);
     blank_->editor->Configure(settings_);
-    for (const auto& tab : tabs_) tab->editor->Configure(settings_);
+    for (auto* tab : AllTabs()) tab->editor->Configure(settings_);
     if (host_.mouse && settings_.mouse != mouse) host_.mouse(settings_.mouse);
     if (host_.auto_sync && settings_.auto_sync != auto_sync) {
       host_.auto_sync(settings_.auto_sync);
@@ -1579,6 +1722,11 @@ class Tui : public ftxui::ComponentBase {
         {"t", &Tui::Reopen, CommandId::kReopen, 't'},
         {"Alt+→", &Tui::NextTab, CommandId::kNextTab, 0},
         {"Alt+←", &Tui::PreviousTab, CommandId::kPreviousTab, 0},
+        {"Ctrl+\\", &Tui::SplitRight, CommandId::kSplitRight, 0},
+        {"", &Tui::SplitDown, CommandId::kSplitDown, 0},
+        {"F6", &Tui::NextPane, CommandId::kNextPane, 0},
+        {"Alt+V", &Tui::SidePreview, CommandId::kSidePreview, 'v'},
+        {"", &Tui::InsertFile, CommandId::kInsertFile, 0},
         {"Ctrl+B", &Tui::ToggleSidebar, CommandId::kToggleSidebar, 'b'},
         {"", &Tui::ToggleTheme, CommandId::kTheme, 0},
         {",", &Tui::OpenSettings, CommandId::kSettings, ','},
@@ -1642,7 +1790,113 @@ class Tui : public ftxui::ComponentBase {
     FillPalette();
   }
 
+  void InsertFile() {
+    if (!EditNote()) return;
+    if (tab_->session.ReadOnly()) return;
+    if (folder_.empty()) {
+      for (const char* name : {"MANDUA_FILES", "HOME"}) {
+        const char* value = std::getenv(name);
+        if (value != nullptr && std::filesystem::is_directory(value)) {
+          folder_ = value;
+          break;
+        }
+      }
+      if (folder_.empty()) folder_ = "/";
+    }
+    files_ = ListFolder(folder_);
+    back_ = Mode::kEditor;
+    mode_ = Mode::kFiles;
+    wanted_.clear();
+    status_.clear();
+    FillPalette();
+  }
+
+  void OpenFolder(const std::filesystem::path& folder) {
+    // First, as it fails for folders that cannot be read.
+    files_ = ListFolder(folder);
+    const std::string from = (folder_.filename().string()) + "/";
+    folder_ = folder;
+    wanted_.clear();
+    line_cursor_ = 0;
+    FillPalette();
+    for (std::size_t i = 0; i < offers_.size(); ++i) {
+      if (offers_[i].key == from) offered_ = i;
+    }
+  }
+
+  void FolderAround() {
+    if (folder_.has_relative_path()) OpenFolder(folder_.parent_path());
+  }
+
+  // A typed path goes to its folder, and what follows filters it.
+  void FollowPath() {
+    const auto slash = wanted_.find_last_of('/');
+    if (slash == std::string::npos) return;
+    std::string typed = wanted_.substr(0, slash + 1);
+    const char* home = std::getenv("HOME");
+    if (typed.starts_with("~/") && home != nullptr) {
+      typed = home + typed.substr(1);
+    }
+    auto folder = (folder_ / typed).lexically_normal();
+    if (!folder.has_filename() && folder.has_relative_path()) {
+      folder = folder.parent_path();
+    }
+    std::error_code ignored;
+    if (!std::filesystem::is_directory(folder, ignored)) return;
+    const std::string rest = wanted_.substr(slash + 1);
+    OpenFolder(folder);
+    wanted_ = rest;
+    line_cursor_ = static_cast<int>(rest.size());
+  }
+
+  void FillFiles() {
+    FollowPath();
+    offers_.clear();
+    offered_ = 0;
+    std::vector<std::string> names;
+    std::map<std::string, std::string> details;
+    for (const auto& file : files_) {
+      if (file.name.starts_with('.') && !wanted_.starts_with('.')) continue;
+      names.push_back(file.name + (file.folder ? "/" : ""));
+      if (!file.folder) details[names.back()] = SizeText(file.size);
+    }
+    if (wanted_.empty() && folder_.has_relative_path()) {
+      offers_.push_back({Offer::Kind::kFolder, "..", "..", ""});
+    }
+    for (const auto& name : FuzzyFilter(names, wanted_)) {
+      const auto kind =
+          name.ends_with('/') ? Offer::Kind::kFolder : Offer::Kind::kFile;
+      offers_.push_back({kind, name, name, details[name]});
+    }
+  }
+
+  void AcceptFile(const Offer& offer) {
+    status_.clear();
+    if (offer.key == "..") return FolderAround();
+    if (offer.kind == Offer::Kind::kFolder) {
+      return OpenFolder(folder_ / offer.key.substr(0, offer.key.size() - 1));
+    }
+    const auto added = workspace_.Attach(tab_->session.Id(), offer.key,
+                                         ReadForNote(folder_ / offer.key));
+    mode_ = back_;
+    tab_->editor->Paste(added.markdown);
+    status_ = "Added " + added.path;
+  }
+
+  Element FilesView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    std::string place = folder_.string();
+    if (string_width(place) > kPaletteWidth / 2) {
+      place = "…/" + folder_.filename().string();
+    }
+    if (!place.ends_with('/')) place += "/";
+    return Overlay(hbox({text(Printable(place)) | color(Colours().muted),
+                         Field(palette_) | flex}),
+                   offers_, offered_);
+  }
+
   void FillPalette() {
+    if (mode_ == Mode::kFiles) return FillFiles();
     offers_.clear();
     offered_ = 0;
     if (wanted_.starts_with('>')) {
@@ -1688,6 +1942,9 @@ class Tui : public ftxui::ComponentBase {
       if (offered_ + 1 < offers_.size()) ++offered_;
     } else if (event == Event::Return) {
       Accept(offered_);
+    } else if (mode_ == Mode::kFiles && event == Event::Backspace &&
+               wanted_.empty()) {
+      FolderAround();
     } else {
       const std::string before = wanted_;
       palette_->OnEvent(std::move(event));
@@ -1713,6 +1970,7 @@ class Tui : public ftxui::ComponentBase {
     if (index >= offers_.size()) return;
     // By value, as the command may open the palette again.
     const Offer offer = offers_[index];
+    if (mode_ == Mode::kFiles) return AcceptFile(offer);
     mode_ = back_;
     if (offer.kind == Offer::Kind::kCommand) {
       (this->*Named(offer.key)->run)();
@@ -1792,22 +2050,24 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
-  // Shows a note, in the preview tab unless it has a tab already. The note
-  // shown before is taken to be saved.
+  // Shows a note, in the preview tab of the focused pane unless it has a tab
+  // already. The note shown before is taken to be saved.
   void Open(const std::string& id) {
     if (auto* tab = TabOf(id)) return Activate(*tab);
     auto tab = NewTab();
     if (!tab->session.Open(id)) return;
     LoadAgain(*tab);
+    auto& tabs = pane_->tabs;
     const auto preview =
-        std::find_if(tabs_.begin(), tabs_.end(), [](const auto& candidate) {
+        std::find_if(tabs.begin(), tabs.end(), [](const auto& candidate) {
           return !candidate->kept;
         });
     Tab& opened = *tab;
-    if (preview == tabs_.end()) {
-      tabs_.push_back(std::move(tab));
+    if (preview == tabs.end()) {
+      tabs.push_back(std::move(tab));
     } else {
       opened.editor->Inherit(*(*preview)->editor);
+      opened.beside = (*preview)->beside;
       const bool shown = preview->get() == tab_;
       (*preview)->editor->Detach();
       *preview = std::move(tab);
@@ -1838,20 +2098,40 @@ class Tui : public ftxui::ComponentBase {
     return tab;
   }
 
+  std::vector<Tab*> AllTabs() {
+    std::vector<Tab*> tabs;
+    for (auto* pane : Leaves(*root_)) {
+      for (const auto& tab : pane->tabs) tabs.push_back(tab.get());
+    }
+    return tabs;
+  }
+
   Tab* TabOf(const std::string& id) {
-    for (const auto& tab : tabs_) {
-      if (tab->session.Id() == id) return tab.get();
+    for (auto* tab : AllTabs()) {
+      if (tab->session.Id() == id) return tab;
+    }
+    return nullptr;
+  }
+
+  Pane* PaneOf(const Tab& tab) {
+    for (auto* pane : Leaves(*root_)) {
+      for (const auto& candidate : pane->tabs) {
+        if (candidate.get() == &tab) return pane;
+      }
     }
     return nullptr;
   }
 
   void Activate(Tab& tab) {
+    if (auto* pane = PaneOf(tab)) {
+      pane_ = pane;
+      pane_->shown = &tab;
+    }
     if (&tab != tab_) {
       tab_->editor->SetEditing(false);
       tab.editor->Inherit(*tab_->editor);
       tab_ = &tab;
     }
-    scroll_ = 0;
     list_follow_ = true;
     strayed_ = false;
     if (tab.session.Refresh()) {
@@ -1861,34 +2141,36 @@ class Tui : public ftxui::ComponentBase {
     tab.editor->SetEditing(Editing());
   }
 
+  // Closes a pane that has no tabs left, unless it is the only one.
+  void Tidy(Pane& pane) {
+    sizing_ = nullptr;
+    if (!pane.tabs.empty() || pane.parent == nullptr) return;
+    const bool focused = &pane == pane_;
+    Pane& neighbour = ClosePane(root_, pane);
+    if (focused) pane_ = &neighbour;
+  }
+
   // Takes a tab away, and shows its neighbour if it was the one shown.
   void Drop(Tab& tab) {
-    const auto at =
-        std::find_if(tabs_.begin(), tabs_.end(), [&](const auto& candidate) {
-          return candidate.get() == &tab;
-        });
-    if (at == tabs_.end()) return;
-    const auto index = static_cast<std::size_t>(at - tabs_.begin());
+    Pane* pane = PaneOf(tab);
+    if (pane == nullptr) return;
     // Kept until its successor has taken over the registers.
-    const auto gone = std::move(*at);
-    tabs_.erase(at);
+    const auto gone = TakeTab(*pane, tab);
+    Tidy(*pane);
     if (tab_ == gone.get()) {
-      Tab& next =
-          tabs_.empty() ? *blank_ : *tabs_[std::min(index, tabs_.size() - 1)];
-      Activate(next);
+      Activate(pane_->shown != nullptr ? *pane_->shown : *blank_);
     }
     gone->editor->Detach();
   }
 
-  // Follows changes to the notes that are not shown.
+  // Follows changes to the notes that are not being edited.
   void RefreshOthers() {
-    for (std::size_t i = tabs_.size(); i-- > 0;) {
-      Tab& tab = *tabs_[i];
-      if (&tab == tab_ || !tab.session.Refresh()) continue;
-      if (tab.session.Id().empty()) {
-        Drop(tab);
+    for (auto* tab : AllTabs()) {
+      if (tab == tab_ || !tab->session.Refresh()) continue;
+      if (tab->session.Id().empty()) {
+        Drop(*tab);
       } else {
-        LoadAgain(tab);
+        LoadAgain(*tab);
       }
     }
   }
@@ -1913,11 +2195,12 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void StepTab(std::ptrdiff_t step) {
-    const auto count = std::ssize(tabs_);
+    const auto& tabs = pane_->tabs;
+    const auto count = std::ssize(tabs);
     for (std::ptrdiff_t i = 0; i < count; ++i) {
-      if (tabs_[static_cast<std::size_t>(i)].get() != tab_) continue;
+      if (tabs[static_cast<std::size_t>(i)].get() != tab_) continue;
       return SwitchTo(
-          *tabs_[static_cast<std::size_t>((i + step + count) % count)]);
+          *tabs[static_cast<std::size_t>((i + step + count) % count)]);
     }
   }
   void NextTab() { StepTab(1); }
@@ -1935,26 +2218,104 @@ class Tui : public ftxui::ComponentBase {
     if (NoteOpen()) CloseTab(*tab_);
   }
 
-  // Closes the tabs from an index on, except the one shown.
-  void CloseFrom(std::size_t first) {
-    if (!NoteOpen() || !Save()) return;
-    for (std::size_t i = tabs_.size(); i-- > first;) {
-      if (tabs_[i].get() == tab_) continue;
-      closed_.push_back(tabs_[i]->session.Id());
-      Drop(*tabs_[i]);
+  // Closes tabs of which none is shown in the focused pane.
+  void CloseTabs(const std::vector<Tab*>& tabs) {
+    for (auto* tab : tabs) {
+      closed_.push_back(tab->session.Id());
+      Drop(*tab);
     }
   }
-  void CloseOthers() { CloseFrom(0); }
+
+  void CloseOthers() {
+    if (!NoteOpen() || !Save()) return;
+    std::vector<Tab*> others;
+    for (const auto& tab : pane_->tabs) {
+      if (tab.get() != tab_) others.push_back(tab.get());
+    }
+    CloseTabs(others);
+  }
 
   void CloseRight() {
-    std::size_t first = 0;
-    while (first < tabs_.size() && tabs_[first].get() != tab_) ++first;
-    CloseFrom(first);
+    if (!NoteOpen() || !Save()) return;
+    std::vector<Tab*> after;
+    bool right = false;
+    for (const auto& tab : pane_->tabs) {
+      if (right) after.push_back(tab.get());
+      right = right || tab.get() == tab_;
+    }
+    CloseTabs(after);
   }
 
   void CloseAll() {
-    CloseOthers();
-    if (tabs_.size() == 1) CloseCurrent();
+    if (!NoteOpen() || !Save()) return;
+    auto others = AllTabs();
+    std::erase(others, tab_);
+    CloseTabs(others);
+    CloseCurrent();
+  }
+
+  void StepPane(std::ptrdiff_t step) {
+    const auto panes = Leaves(*root_);
+    if (panes.size() < 2) {
+      status_ = "There is only one pane";
+      return;
+    }
+    const auto here = std::find(panes.begin(), panes.end(), pane_);
+    const auto count = std::ssize(panes);
+    const auto next = (here - panes.begin() + step + count) % count;
+    SwitchTo(*panes[static_cast<std::size_t>(next)]->shown);
+  }
+  void NextPane() { StepPane(1); }
+
+  void Split(DropZone side) {
+    if (!NoteOpen()) return;
+    if (pane_->tabs.size() < 2) {
+      status_ = "Open another note first: splitting moves the tab shown";
+    } else if (!CanSplit(*pane_, side)) {
+      status_ = "There is no room for another pane";
+    } else {
+      Place(tab_->session.Id(), {pane_, side, 0, {}});
+    }
+  }
+  void SplitRight() { Split(DropZone::kRight); }
+  void SplitDown() { Split(DropZone::kBottom); }
+
+  // Puts a note somewhere among the panes, opening it if it is not open.
+  void Place(const std::string& id, const Landing& at) {
+    if (!Save()) return;
+    Tab* tab = TabOf(id);
+    Pane* from = tab != nullptr ? PaneOf(*tab) : nullptr;
+    std::unique_ptr<Tab> moved;
+    std::size_t index = at.index;
+    if (tab == nullptr) {
+      moved = NewTab();
+      if (!moved->session.Open(id)) return;
+      LoadAgain(*moved);
+      tab = moved.get();
+    } else {
+      if (from == at.pane) {
+        const auto here = std::find_if(from->tabs.begin(), from->tabs.end(),
+                                       [tab](const auto& candidate) {
+                                         return candidate.get() == tab;
+                                       }) -
+                          from->tabs.begin();
+        if (static_cast<std::size_t>(here) < index) --index;
+      }
+      moved = TakeTab(*from, *tab);
+    }
+    Pane& to = at.zone == DropZone::kCenter
+                   ? *at.pane
+                   : SplitPane(root_, *at.pane, at.zone);
+    if (&to != at.pane) index = 0;
+    index = std::min(index, to.tabs.size());
+    to.tabs.insert(to.tabs.begin() + static_cast<std::ptrdiff_t>(index),
+                   std::move(moved));
+    to.shown = tab;
+    tab->kept = true;
+    if (from != nullptr) Tidy(*from);
+    if (mode_ == Mode::kFind || mode_ == Mode::kFormat) mode_ = Mode::kEditor;
+    Activate(*tab);
+    ShowTab();
   }
 
   void Reopen() {
@@ -1970,100 +2331,227 @@ class Tui : public ftxui::ComponentBase {
     status_ = "No closed tab to reopen";
   }
 
-  void Restore() {
-    const Session session = LoadSession(workspace_.Root());
-    const auto notes = OpenNotes(session.layout);
-    for (const auto& id : notes) {
+  // Makes the panes of an arrangement and opens their notes.
+  void Build(Pane& pane, const PaneLayout& layout, bool keep) {
+    pane.kind = layout.kind;
+    pane.share = layout.share;
+    if (layout.kind != PaneLayout::Kind::kTabs) {
+      pane.first = std::make_unique<Pane>();
+      pane.second = std::make_unique<Pane>();
+      pane.first->parent = pane.second->parent = &pane;
+      Build(*pane.first, layout.parts.at(0), keep);
+      Build(*pane.second, layout.parts.at(1), keep);
+      return;
+    }
+    for (const auto& id : layout.notes) {
       // One that cannot be read must not keep the others closed.
       Guard([&] {
         if (TabOf(id) != nullptr) return;
+        pane_ = &pane;
         Open(id);
-        if (auto* tab = TabOf(id)) tab->kept = notes.size() > 1;
+        if (auto* tab = TabOf(id)) tab->kept = keep;
       });
     }
-    if (auto* tab = TabOf(session.focused)) Activate(*tab);
+    for (const auto& tab : pane.tabs) {
+      if (tab->session.Id() == layout.shown) pane.shown = tab.get();
+    }
+  }
+
+  void Restore() {
+    const Session session = LoadSession(workspace_.Root());
+    Build(*root_, session.layout, OpenNotes(session.layout).size() > 1);
+    // Notes may be gone.
+    pane_ = Leaves(*root_).front();
+    for (auto* pane : Leaves(*root_)) Tidy(*pane);
+    auto* tab = TabOf(session.focused);
+    if (tab == nullptr) tab = Leaves(*root_).front()->shown;
+    if (tab != nullptr) Activate(*tab);
     if (!tab_->session.Id().empty()) chosen_ = {tab_->session.Id(), false};
   }
 
   // Stores the open notes, if they are not what is stored already.
   void Remember() {
-    std::vector<std::string> notes;
-    for (const auto& tab : tabs_) {
-      if (tab->kept || tabs_.size() == 1) notes.push_back(tab->session.Id());
+    Session after;
+    after.layout =
+        Describe(*root_, AllTabs().size() == 1).value_or(PaneLayout());
+    const auto notes = OpenNotes(after.layout);
+    after.focused = tab_->session.Id();
+    if (std::find(notes.begin(), notes.end(), after.focused) == notes.end()) {
+      // The focus was on a preview, which is not remembered.
+      const auto near = Describe(*pane_, /*previews=*/false);
+      const PaneLayout* pane = near ? &*near : &after.layout;
+      while (!pane->parts.empty()) pane = &pane->parts.front();
+      after.focused = pane->shown;
     }
-    std::string shown = tab_->session.Id();
-    if (std::find(notes.begin(), notes.end(), shown) == notes.end()) {
-      shown = notes.empty() ? "" : notes.back();
+    if (after != LoadSession(workspace_.Root())) {
+      SaveSession(workspace_.Root(), after);
     }
-    const Session before = LoadSession(workspace_.Root());
-    const Session after = WithNotes(before, notes, shown);
-    if (after != before) SaveSession(workspace_.Root(), after);
   }
 
-  std::string TabLabel(const Tab& tab) const {
+  std::string TabLabel(const Tab& tab, bool shown) const {
     const std::string& id = tab.session.Id();
     const bool dirty = &tab == tab_ && Dirty();
     return " " + Printable(id.substr(id.find_last_of('/') + 1)) +
-           (dirty ? " ●" : "") + (&tab == tab_ ? " × " : " ");
+           (dirty ? " ●" : "") + (shown ? " × " : " ");
   }
 
-  Element TabsView(const ftxui::Box& box) {
+  Element TabsView(Pane& pane, const ftxui::Box& box) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
-    tab_boxes_.clear();
-    close_x_ = -1;
-    if (tabs_.empty()) return text("");
+    const auto& tabs = pane.tabs;
+    if (tabs.empty()) return text("");
     // The ends are left for the signs that there are more.
     const int room = box.x_max - box.x_min - 1;
     std::size_t shown = 0;
-    while (tabs_[shown].get() != tab_) ++shown;
+    while (tabs[shown].get() != pane.shown) ++shown;
     std::vector<int> widths;
-    for (const auto& tab : tabs_) {
-      widths.push_back(string_width(TabLabel(*tab)));
+    for (const auto& tab : tabs) {
+      widths.push_back(string_width(TabLabel(*tab, tab.get() == pane.shown)));
     }
-    first_tab_ = std::min(first_tab_, shown);
+    std::size_t& first = pane.first_tab;
+    first = std::min(first, shown);
     const auto width = [&](std::size_t from, std::size_t to) {
       return std::accumulate(widths.begin() + static_cast<std::ptrdiff_t>(from),
                              widths.begin() + static_cast<std::ptrdiff_t>(to),
                              0);
     };
-    while (first_tab_ < shown && width(first_tab_, shown + 1) > room) {
-      ++first_tab_;
-    }
-    while (first_tab_ > 0 && width(first_tab_ - 1, tabs_.size()) <= room) {
-      --first_tab_;
-    }
-    Elements row{text(first_tab_ > 0 ? "‹" : " ") | color(Colours().muted)};
+    while (first < shown && width(first, shown + 1) > room) ++first;
+    while (first > 0 && width(first - 1, tabs.size()) <= room) --first;
+    Elements row{text(first > 0 ? "‹" : " ") | color(Colours().muted)};
     int x = box.x_min + 1;
-    for (std::size_t i = first_tab_; i < tabs_.size(); ++i) {
+    for (std::size_t i = first; i < tabs.size(); ++i) {
       const int end = std::min(x + widths[i] - 1, box.x_max - 1);
       if (end - x < std::min(widths[i] - 1, 3)) break;
-      auto label = text(TabLabel(*tabs_[i])) | size(WIDTH, EQUAL, end - x + 1);
-      if (!tabs_[i]->kept) label = label | italic;
-      if (tabs_[i].get() == tab_) {
-        label =
-            label | bold | color(Colours().accent) | bgcolor(Colours().raised);
-        close_x_ = x + widths[i] - 2;
-      } else {
-        label = label | color(Colours().muted);
+      const bool visible = i == shown;
+      auto label =
+          text(TabLabel(*tabs[i], visible)) | size(WIDTH, EQUAL, end - x + 1);
+      if (!tabs[i]->kept) label = label | italic;
+      if (visible) {
+        label = label | bold | bgcolor(Colours().raised);
+        pane.close_x = x + widths[i] - 2;
       }
+      label = label | color(tabs[i].get() == tab_ ? Colours().accent
+                            : visible             ? Colours().text
+                                                  : Colours().muted);
       row.push_back(std::move(label));
-      tab_boxes_.push_back({x, end, box.y_min, box.y_min});
+      pane.tab_boxes.push_back({x, end, box.y_min, box.y_min});
       x = end + 1;
     }
-    if (first_tab_ + tab_boxes_.size() < tabs_.size()) {
+    if (first + pane.tab_boxes.size() < tabs.size()) {
       row.push_back(filler());
       row.push_back(text("›") | color(Colours().muted));
     }
     return hbox(std::move(row));
   }
 
-  Tab* TabAt(int x, int y) {
-    for (std::size_t i = 0; i < tab_boxes_.size(); ++i) {
-      if (tab_boxes_[i].Contain(x, y) && first_tab_ + i < tabs_.size()) {
-        return tabs_[first_tab_ + i].get();
+  // The tab drawn at a point, and its pane.
+  std::pair<Pane*, Tab*> TabAt(int x, int y) {
+    for (auto* pane : Leaves(*root_)) {
+      for (std::size_t i = 0; i < pane->tab_boxes.size(); ++i) {
+        if (pane->tab_boxes[i].Contain(x, y) &&
+            pane->first_tab + i < pane->tabs.size()) {
+          return {pane, pane->tabs[pane->first_tab + i].get()};
+        }
       }
     }
+    return {nullptr, nullptr};
+  }
+
+  Pane* PaneAt(int x, int y) {
+    for (auto* pane : Leaves(*root_)) {
+      if (pane->box.Contain(x, y)) return pane;
+    }
     return nullptr;
+  }
+
+  // The split whose line is at a point.
+  static Pane* BarAt(Pane& pane, int x, int y) {
+    if (pane.kind == PaneLayout::Kind::kTabs) return nullptr;
+    if (pane.bar.Contain(x, y)) return &pane;
+    auto* found = BarAt(*pane.first, x, y);
+    return found != nullptr ? found : BarAt(*pane.second, x, y);
+  }
+
+  // Forgets where things were drawn, as not all of them may be again.
+  static void Undraw(Pane& pane) {
+    pane.box = pane.bar = {0, -1, 0, -1};
+    pane.tab_boxes.clear();
+    pane.close_x = -1;
+    for (const auto& tab : pane.tabs) tab->view_box = {0, -1, 0, -1};
+    if (pane.first) Undraw(*pane.first);
+    if (pane.second) Undraw(*pane.second);
+  }
+
+  Element PaneView(Pane& pane, const ftxui::Box& box) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const auto part = [this](Pane& of) {
+      return std::make_shared<Placed>([this, &of](const Box& its) {
+        return PaneView(of, its);
+      });
+    };
+    pane.box = box;
+    if (pane.kind == PaneLayout::Kind::kTabs) {
+      return vbox({std::make_shared<Placed>([this, &pane](const Box& row) {
+                     return TabsView(pane, row);
+                   }) | size(HEIGHT, EQUAL, 1),
+                   separator(), BodyView(pane) | flex});
+    }
+    const bool columns = pane.kind == PaneLayout::Kind::kColumns;
+    const int length = columns ? box.x_max - box.x_min : box.y_max - box.y_min;
+    const auto first = FirstPart(pane, length);
+    if (!first)
+      return part(Holds(*pane.second, *pane_) ? *pane.second : *pane.first);
+    pane.bar = box;
+    if (columns) {
+      pane.bar.x_min = pane.bar.x_max = box.x_min + *first;
+      return hbox({part(*pane.first) | size(WIDTH, EQUAL, *first), separator(),
+                   part(*pane.second) | flex});
+    }
+    pane.bar.y_min = pane.bar.y_max = box.y_min + *first;
+    return vbox({part(*pane.first) | size(HEIGHT, EQUAL, *first), separator(),
+                 part(*pane.second) | flex});
+  }
+
+  Element BodyView(Pane& pane) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const bool focused = &pane == pane_;
+    if (focused && mode_ == Mode::kAbout) return AboutView();
+    if (pane.shown == nullptr) {
+      return text(entries_.empty() ? "Press n to write your first note"
+                                   : "Select a note to read it") |
+             color(Colours().muted) | center;
+    }
+    Tab& tab = *pane.shown;
+    if (focused && mode_ == Mode::kLinks) return LinksView();
+    if (Reading(tab)) return PreviewView(tab);
+    if (!tab.beside) return tab.editor->Render();
+    return std::make_shared<Placed>([this, &tab](const Box& box) {
+      return BesideView(tab, box);
+    });
+  }
+
+  // Whether a tab shows only its rendered note.
+  bool Reading(const Tab& tab) const {
+    return preview_ && !tab.beside && !(&tab == tab_ && Editing());
+  }
+
+  // The source and the rendered note, side by side if that fits.
+  Element BesideView(Tab& tab, const ftxui::Box& box) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const int columns = box.x_max - box.x_min;
+    const int rows = box.y_max - box.y_min;
+    // Drawn after the source, whose place it follows.
+    auto side = std::make_shared<Placed>([this, &tab](const Box&) {
+      return RenderedView(tab) |
+             focusPositionRelative(0, tab.editor->Progress()) | yframe |
+             reflect(tab.view_box);
+    });
+    if (columns >= 2 * kBesideColumns) {
+      return hbox({tab.editor->Render() | size(WIDTH, EQUAL, columns / 2),
+                   separator(), std::move(side) | flex});
+    }
+    if (rows < 2 * kBesideRows) return tab.editor->Render();
+    return vbox({tab.editor->Render() | size(HEIGHT, EQUAL, rows / 2),
+                 separator(), std::move(side) | flex});
   }
 
   void Relist() {
@@ -2114,13 +2602,16 @@ class Tui : public ftxui::ComponentBase {
   Settings settings_;
   // Stands in when no note is open.
   std::unique_ptr<Tab> blank_;
-  std::vector<std::unique_ptr<Tab>> tabs_;
+  // All panes, the focused one and the tab it shows.
+  std::unique_ptr<Pane> root_;
+  Pane* pane_;
   Tab* tab_;
   std::vector<std::string> closed_;
-  // Where the tabs were last drawn, from the first that fitted.
-  std::vector<ftxui::Box> tab_boxes_;
-  std::size_t first_tab_ = 0;
-  int close_x_ = -1;
+  // The split being resized.
+  Pane* sizing_ = nullptr;
+  // What is listed to insert, and the folder it is in.
+  std::filesystem::path folder_;
+  std::vector<FolderEntry> files_;
   bool closing_ = false;
   bool quit_done_ = false;
   // Whether the selection moved by itself, away from the note shown.
@@ -2152,7 +2643,12 @@ class Tui : public ftxui::ComponentBase {
   // What is dragged in the list, and the folder that would receive it.
   std::optional<Item> grabbed_;
   std::optional<std::string> drop_;
+  std::optional<Landing> landing_;
+  int grabbed_x_ = 0;
   int grabbed_y_ = 0;
+  bool grabbed_twice_ = false;
+  // Whether it is a tab, which cannot go to a folder.
+  bool grabbed_tab_ = false;
   bool moved_ = false;
   std::size_t list_top_ = 0;
   // Whether the list shows the selected note, until the wheel is turned.
@@ -2161,7 +2657,6 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Box list_box_{0, -1, 0, -1};
   std::deque<ftxui::Box> link_boxes_;
   ftxui::Box format_boxes_[std::size(kFormats) + 1];
-  PreviewTargets targets_;
   std::chrono::steady_clock::time_point clicked_;
   int clicked_x_ = 0;
   int clicked_y_ = 0;
@@ -2181,11 +2676,6 @@ class Tui : public ftxui::ComponentBase {
   std::string counted_;
   std::size_t words_ = 0;
   bool preview_ = false;
-  int scroll_ = 0;
-  std::vector<markdown::Block> blocks_;
-  std::string parsed_;
-  ftxui::Box view_box_;
-  ftxui::Box end_box_;
 };
 
 }  // namespace

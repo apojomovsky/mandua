@@ -36,41 +36,8 @@ bool HasNote(const PaneLayout& layout, const std::string& id) {
                      });
 }
 
-PaneLayout* PaneWith(PaneLayout& layout, const std::string& id) {
-  if (Contains(layout.notes, id)) return &layout;
-  for (auto& part : layout.parts) {
-    if (auto* pane = PaneWith(part, id)) return pane;
-  }
-  return nullptr;
-}
-
-PaneLayout& FirstPane(PaneLayout& layout) {
+const PaneLayout& FirstPane(const PaneLayout& layout) {
   return layout.parts.empty() ? layout : FirstPane(layout.parts.front());
-}
-
-// Leaves out notes, and panes without any; false if nothing remains.
-bool Keep(PaneLayout& layout, const std::vector<std::string>& notes) {
-  if (layout.kind == PaneLayout::Kind::kTabs) {
-    std::erase_if(layout.notes, [&](const std::string& id) {
-      return !Contains(notes, id);
-    });
-    if (!Contains(layout.notes, layout.shown)) {
-      layout.shown = layout.notes.empty() ? "" : layout.notes.back();
-    }
-    return !layout.notes.empty();
-  }
-  std::erase_if(layout.parts, [&](PaneLayout& part) {
-    return !Keep(part, notes);
-  });
-  if (layout.parts.empty()) {
-    layout = {};
-    return false;
-  }
-  if (layout.parts.size() == 1) {
-    PaneLayout only = std::move(layout.parts.front());
-    layout = std::move(only);
-  }
-  return true;
 }
 
 class Parser {
@@ -173,22 +140,6 @@ std::vector<std::string> OpenNotes(const PaneLayout& layout) {
     notes.insert(notes.end(), more.begin(), more.end());
   }
   return notes;
-}
-
-Session WithNotes(Session session, const std::vector<std::string>& notes,
-                  const std::string& focused) {
-  Keep(session.layout, notes);
-  auto* pane = PaneWith(session.layout, session.focused);
-  if (pane == nullptr) pane = &FirstPane(session.layout);
-  for (const auto& id : notes) {
-    if (!HasNote(session.layout, id)) pane->notes.push_back(id);
-  }
-  if (auto* shows = PaneWith(session.layout, focused)) shows->shown = focused;
-  if (!Contains(pane->notes, pane->shown) && !pane->notes.empty()) {
-    pane->shown = pane->notes.back();
-  }
-  session.focused = focused;
-  return session;
 }
 
 Session LoadSession(const std::filesystem::path& root) {

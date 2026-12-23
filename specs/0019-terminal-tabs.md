@@ -23,15 +23,13 @@ Tabs follow the desktop ([spec 0009](0009-desktop-workbench.md)):
 
 - When not all tabs fit, those around the shown one do; `‹` and `›` tell that
   there are more.
-- Tabs cannot be reordered by dragging so far.
+- Dragging moves tabs; see [terminal splits](0020-terminal-splits.md).
 
 ## Session
 
 - Kept tabs open again at the next start, in the list, with the last note shown.
   A preview is only remembered when it is the only tab, and is a preview again.
-- The desktop uses the same file. The terminal app shows the notes of all panes
-  as one row of tabs, and leaves the arrangement of the panes as it was: notes
-  closed here leave their pane, new ones join the focused one.
+- The desktop uses the same file, panes included.
 
 ## Theme
 
@@ -53,5 +51,5 @@ stored stays.
 
 ## Acceptance criteria
 
-Tests open, switch, close and restore tabs, compare the session file with the
-arrangement of the desktop, and change every setting.
+Tests open, switch, close and restore tabs, read the session file of the
+desktop, and change every setting.

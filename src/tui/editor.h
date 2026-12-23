@@ -95,6 +95,12 @@ class Editor : public ftxui::ComponentBase {
    */
   void ScrollRows(int rows);
 
+  /** @brief Tells which part of the note is being looked at.
+   * @return How far down the note it is, from 0 to 1: the cursor while editing,
+   * unless the view was scrolled away, or else the middle of the view.
+   */
+  [[nodiscard]] float Progress();
+
   /** @brief Tells whether the note is drawn at a place.
    * @param x Column of the screen.
    * @param y Row of the screen.
