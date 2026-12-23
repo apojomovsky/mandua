@@ -33,7 +33,7 @@ add_custom_target(mandua_build_info
   BYPRODUCTS ${build_info} VERBATIM)
 
 add_library(mandua_core src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
-            src/merge.cc src/note_tree.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/text.cc src/theme.cc src/vim.cc
+            src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/text.cc src/theme.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
 target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_BINARY_DIR}/generated")
@@ -111,7 +111,7 @@ if(BUILD_TESTING)
   find_package(Catch2 3 CONFIG REQUIRED)
   add_executable(mandua_core_tests tests/markdown_store_test.cc tests/search_index_test.cc
                  tests/workspace_test.cc tests/tui_test.cc tests/edit_session_test.cc
-                 tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
+                 tests/note_tree_test.cc tests/finder_test.cc tests/mcp_test.cc tests/vim_test.cc
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
                  tests/wiki_links_test.cc tests/pane_layout_test.cc tests/scroll_motion_test.cc

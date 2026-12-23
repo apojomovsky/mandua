@@ -43,12 +43,4 @@ void RevealPath(std::set<std::string>& collapsed, std::string_view path);
 void MoveCollapsed(std::set<std::string>& collapsed, std::string_view from,
                    std::string_view to);
 
-/** @brief Ranks identifiers that contain the query's characters in order.
- * @param ids Candidate identifiers.
- * @param query Characters to find; ASCII case and spaces are ignored.
- * @return Matches, best first; all identifiers for an empty query.
- */
-[[nodiscard]] std::vector<std::string> FuzzyFilter(
-    const std::vector<std::string>& ids, std::string_view query);
-
 }  // namespace mandua

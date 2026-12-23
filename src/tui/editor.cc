@@ -10,7 +10,7 @@
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/string.hpp>
 
-#include "mandua/note_tree.h"
+#include "mandua/fuzzy.h"
 #include "mandua/text.h"
 #include "tui/colours.h"
 

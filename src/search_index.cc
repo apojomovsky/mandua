@@ -2,6 +2,7 @@
 
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <chrono>
 #include <exception>
 #include <memory>
@@ -11,6 +12,7 @@
 #include <utility>
 
 #include "mandua/markdown_store.h"
+#include "mandua/text.h"
 #include "mandua/wiki_links.h"
 
 #include "sqlite.h"
@@ -211,6 +213,32 @@ std::vector<std::string> SearchIndex::Search(std::string_view phrase) const {
   }
   if (result != SQLITE_DONE) Fail(database, "Cannot search index");
   return results;
+}
+
+std::vector<TextMatch> SearchIndex::Find(
+    std::string_view query, std::size_t limit,
+    const std::function<bool(const std::string&)>& skip) const {
+  std::string all;
+  for (std::size_t at = 0; at < query.size();) {
+    const auto end = std::min(query.find(' ', at), query.size());
+    const auto word = query.substr(at, end - at);
+    at = end + 1;
+    // Punctuation alone is not indexed, and nothing would match.
+    if (CountWords(word) > 0) all += LiteralPhrase(word) + " ";
+  }
+  if (all.empty()) return {};
+  sqlite3* database = impl_->database.get();
+  auto found =
+      Prepare(database,
+              "SELECT id, body FROM bodies WHERE bodies MATCH ? ORDER BY rank");
+  Bind(database, found.get(), 1, all);
+  std::vector<TextMatch> matches;
+  while (matches.size() < limit && sql::Step(database, found.get())) {
+    auto id = sql::Column(found.get(), 0);
+    if (skip && skip(id)) continue;
+    matches.push_back({std::move(id), sql::Column(found.get(), 1)});
+  }
+  return matches;
 }
 
 std::vector<IndexedLink> SearchIndex::Links() const {

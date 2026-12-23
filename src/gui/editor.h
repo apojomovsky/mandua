@@ -50,6 +50,11 @@ class Editor : public wxStyledTextCtrl {
    */
   void Load(const std::string& contents, bool read_only);
 
+  /** @brief Puts the cursor somewhere, in the middle of the view.
+   * @param position Byte of the note.
+   */
+  void Uncover(std::size_t position);
+
   /** @brief Gets the document.
    * @return Exact bytes of the edited note.
    */

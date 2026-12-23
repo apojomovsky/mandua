@@ -22,6 +22,7 @@
 #include "gui/file_manager.h"
 #include "gui/note_list.h"
 #include "mandua/commands.h"
+#include "mandua/recent_notes.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
@@ -63,6 +64,7 @@ class MainFrame : public wxFrame {
   static const Command* CommandNamed(const wxString& title);
   static std::vector<ListItem> CommandItems(const std::string& query);
   void OpenPalette(const wxString& initial);
+  void Peek(MarkdownView& view, const ListItem& item);
   void BuildMenus();
   void Run(const Command& command);
   wxWindow* BuildSidebar(wxWindow* parent);
@@ -232,6 +234,7 @@ class MainFrame : public wxFrame {
   // Address of the server; empty if there is none.
   wxString server_;
   sync::SyncNews news_;
+  NoteVisits visits_;
   // The message that goes away by itself.
   wxString passing_;
   // Last, so that it stops before what it reports to goes away.

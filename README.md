@@ -41,7 +41,7 @@ Code:
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+P` | Quick open or create a note; `>` lists commands |
+| `Ctrl+P` | Find a note by name or text, or create it; `>` lists commands |
 | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |

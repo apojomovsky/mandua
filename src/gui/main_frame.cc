@@ -115,7 +115,8 @@ MainFrame::MainFrame(const std::filesystem::path& root)
       settings_(LoadSettings(root)),
       autosave_(this),
       recount_(this),
-      clock_(this) {
+      clock_(this),
+      visits_(root) {
   ApplyTheme(settings_);
   SetMinSize(FromDIP(wxSize(640, 400)));
   SetSize(FromDIP(wxSize(1200, 780)));
@@ -686,6 +687,7 @@ void MainFrame::ShowCurrent() {
   OfferSetup();
   content_->Layout();
   message_.clear();
+  visits_.Show(document != nullptr ? document->Id() : std::string());
   if (document != nullptr) {
     tree_->Select(Utf(document->Id()));
     if (document->Session().ReadOnly()) {

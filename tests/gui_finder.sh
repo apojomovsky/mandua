@@ -1,0 +1,113 @@
+#!/bin/sh
+# Finds notes with Ctrl+P in the real application under a virtual X server.
+# Usage: xvfb-run gui_finder.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+work=$(mktemp -d)
+notes=$work/notes
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui finder test: $1" >&2
+  import -window root "$shots/failure-finder.png" || true
+  exit 1
+}
+
+# Waits up to five seconds for a command to succeed.
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.4
+}
+
+text() {
+  xdotool type --delay 30 "$1"
+  sleep 0.4
+}
+
+shot() {
+  import -window root "$shots/$1.png"
+}
+
+mkdir -p "$shots" "$notes/projects" "$notes/música"
+printf '# Road map\n\n- [x] Sync\n- [ ] Finder\n' >"$notes/projects/Road map.md"
+printf 'nana\n' >"$notes/música/Canción.md"
+{
+  printf '# Trip\n\n'
+  seq -f 'Day %g' 1 200
+  printf 'On the old map, a road.\n'
+  seq -f 'Later %g' 1 100
+} >"$notes/Trip.md"
+openbox >/dev/null 2>&1 &
+wm=$!
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+sleep 1
+
+# Accents do not matter.
+key ctrl+p
+text "cancion"
+key Return
+text "A"
+key ctrl+s
+eventually grep -q '^Anana$' "$notes/música/Canción.md"
+
+# The best name is chosen, whatever follows it.
+key ctrl+p
+text "map road"
+shot 1-names
+key Return
+text "B"
+key ctrl+s
+eventually grep -q '^B# Road map$' "$notes/projects/Road map.md"
+
+# Back and forth between two notes.
+key ctrl+p
+shot 2-recent
+key Return
+text "C"
+key ctrl+s
+eventually grep -q 'C' "$notes/música/Canción.md"
+
+# Text opens where it was found.
+key ctrl+p
+text "map road"
+key Down
+shot 3-text
+key Return
+shot 4-opened
+text "D"
+key ctrl+s
+eventually grep -q '^On the old Dmap, a road.$' "$notes/Trip.md"
+[ ! -e "$notes/map road.md" ] || fail "a note was created"
+
+# Up from the first row reaches the last, which creates.
+key ctrl+p
+text "new idea"
+key Up Return
+eventually test -f "$notes/new idea.md"
+
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+[ "$(head -n 1 "$notes/.mandua/recent")" = "new idea" ] ||
+  fail "recent notes were not kept"
+echo "gui finder test passed"

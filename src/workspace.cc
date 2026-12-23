@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "mandua/files.h"
+#include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
 #include "mandua/wiki_links.h"
 
@@ -82,6 +83,13 @@ std::vector<std::string> Workspace::Notes(std::string_view query) {
                         Lowercase(id).find(needle) != std::string::npos;
                });
   return result;
+}
+
+std::vector<TextMatch> Workspace::FindText(
+    std::string_view query, std::size_t limit,
+    const std::function<bool(const std::string&)>& skip) {
+  RefreshIndex();
+  return index_->Find(query, limit, skip);
 }
 
 std::vector<std::string> Workspace::Tree() const {
@@ -245,9 +253,11 @@ std::string Workspace::Rename(std::string_view id, std::string_view name,
       const std::lock_guard lock(FilesMutex());
       const auto before = store_.List();
       store_.Rename(id, renamed);
-      auto changed = Relink(before, [&](const std::string& note) {
+      const auto renames = [&](const std::string& note) {
         return note == id ? renamed : note;
-      });
+      };
+      auto changed = Relink(before, renames);
+      RenameRecentNotes(root_, renames);
       if (relinked != nullptr) *relinked = std::move(changed);
     }
     Announce();
@@ -291,6 +301,7 @@ FolderMove Workspace::RenameFolder(std::string_view path,
                  : note;
     };
     move.relinked = Relink(before, renames);
+    RenameRecentNotes(root_, renames);
     for (const auto& note : before) {
       if (note.starts_with(inside))
         move.notes.emplace_back(note, renames(note));

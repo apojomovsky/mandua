@@ -9,13 +9,14 @@
 
 #include "gui/scroll.h"
 #include "gui/theme.h"
+#include "mandua/text.h"
 
 namespace mandua::gui {
 
 /** @brief One row of a note list. */
 struct ListItem {
   /** @brief What a row stands for. */
-  enum class Kind { kNote, kFolder, kCreate };
+  enum class Kind { kNote, kFolder, kCreate, kHeading };
 
   /** @brief Kind of row. */
   Kind kind = Kind::kNote;
@@ -29,6 +30,14 @@ struct ListItem {
   int depth = 0;
   /** @brief For folders, whether the contents are shown. */
   bool expanded = true;
+  /** @brief Characters of the label to highlight. */
+  std::vector<Span> marks = {};
+  /** @brief Text drawn after the label, dimmed. */
+  wxString line = {};
+  /** @brief Characters of that text to highlight. */
+  std::vector<Span> line_marks = {};
+  /** @brief Byte of the note to open it at, if not at its beginning. */
+  std::optional<std::size_t> at = {};
 };
 
 /** @brief Flat, keyboard and mouse driven list of notes and folders. */
@@ -102,6 +111,11 @@ class NoteList : public wxScrolledCanvas {
    */
   void Move(int delta);
 
+  /** @brief Moves the selection past headings and around the ends.
+   * @param delta 1 for the next row, -1 for the one before.
+   */
+  void Step(int delta);
+
   /** @brief Activates the selected row, if any. */
   void Activate();
 
@@ -119,6 +133,7 @@ class NoteList : public wxScrolledCanvas {
   void Interrupt();
   int RowAt(const wxMouseEvent& event) const { return RowAt(event.GetY()); }
   bool Selected() const;
+  bool IsHeading(int row) const;
   bool Marked(const ListItem& item) const;
 
   wxColour Theme::* background_;

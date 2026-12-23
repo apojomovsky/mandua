@@ -37,11 +37,23 @@ void ToggleVim(const ftxui::Component& tui) {
   tui->OnEvent(Event::Escape);
 }
 
+// What is on the screen without colours, which would split words.
+std::string Plain(const ftxui::Screen& screen) {
+  std::string text;
+  for (int y = 0; y < screen.dimy(); ++y) {
+    for (int x = 0; x < screen.dimx(); ++x) {
+      text += screen.PixelAt(x, y).character;
+    }
+    text += '\n';
+  }
+  return text;
+}
+
 std::string Draw(const ftxui::Component& tui) {
   auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(100),
                                       ftxui::Dimension::Fixed(20));
   ftxui::Render(screen, tui->Render());
-  return screen.ToString();
+  return Plain(screen);
 }
 
 std::string Bytes(const std::filesystem::path& path) {
@@ -1131,7 +1143,7 @@ void Name(Bench& bench, const std::string& name) {
 }
 
 bool Says(const Bench& bench, const std::string& text) {
-  return bench.Frame().ToString().find(text) != std::string::npos;
+  return Plain(bench.Frame()).find(text) != std::string::npos;
 }
 
 }  // namespace
@@ -1477,6 +1489,52 @@ TEST_CASE("palette: commands manage notes and settings") {
   CHECK_FALSE(Says(bench, "Compiler"));
   Command(bench, "Quit");
   CHECK(bench.quits == 1);
+}
+
+TEST_CASE("palette: text is found, shown and opened where it is") {
+  Bench bench("n\n");
+  Write(bench, "work/Road map.md", "# Road map\n");
+  Write(bench, "Trip.md", "# Trip\n\none\ntwo\nthree\nfour\nthe map, a road\n");
+  bench.Press(Event::CtrlP);
+  Type(bench.tui, "road map");
+  CHECK(Says(bench, "In the text"));
+  // The first is chosen, and the heading cannot be.
+  const auto wide = [&] {
+    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(120),
+                                        ftxui::Dimension::Fixed(20));
+    ftxui::Render(screen, bench.tui->Render());
+    return Plain(screen);
+  };
+  CHECK(wide().find("four") == std::string::npos);
+  bench.Press(Event::ArrowDown);
+  CHECK(wide().find("four") != std::string::npos);
+  Click(bench, "In the text");
+  CHECK(Says(bench, "In the text"));
+  bench.Press(Event::Return);
+  Type(bench.tui, "X");
+  CHECK(bench.Press(Event::CtrlS).Saved() == "n\n");
+  CHECK(Disk(bench, "Trip.md") ==
+        "# Trip\n\none\ntwo\nthree\nfour\nthe Xmap, a road\n");
+  // Up from the first goes to the last.
+  bench.Press(Event::CtrlP);
+  Type(bench.tui, "road map");
+  bench.Press(Event::ArrowUp).Press(Event::Return);
+  CHECK(Disk(bench, "road map.md") == "# road map\n\n");
+}
+
+TEST_CASE("palette: going back to the previous note takes two keys") {
+  Bench bench("n\n");
+  Write(bench, "a.md", "a\n");
+  Write(bench, "b.md", "b\n");
+  for (const char* name : {"a", "b"}) {
+    bench.Press(Event::CtrlP);
+    Type(bench.tui, name);
+    bench.Press(Event::Return);
+  }
+  for (const char* expected : {"a", "b", "a"}) {
+    bench.Press(Event::CtrlP).Press(Event::Return);
+    CHECK(bench.Screen()[0] == expected);
+  }
 }
 
 TEST_CASE("palette: the mouse picks, scrolls and closes it") {

@@ -18,8 +18,7 @@ terminal, or it is still to be done, which the reason says with *so far*.
 
 ## Quick open
 
-- `Ctrl+P` finds notes by some letters of their path and opens the chosen one for
-  editing. A name that no note has can be created.
+- `Ctrl+P` [finds notes](0022-finder.md) and opens the chosen one for editing. A name that no note has can be created.
 - `>` as the first letter lists commands instead, with their keys. On the desktop
   `Ctrl+Shift+P` goes there directly; in the terminal, which cannot tell that
   from `Ctrl+P`, `>` in the note list does.
