@@ -65,6 +65,7 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
   tui->OnEvent(Event::CtrlS);
   REQUIRE(workspace.Read("work/Ideas") == "# Ideas\n\nhello");
   tui->OnEvent(Event::Escape);
+  tui->OnEvent(Event::Escape);
   REQUIRE(Draw(tui).find("▾ work") != std::string::npos);
 
   Type(tui, "/zzz");
@@ -267,6 +268,7 @@ TEST_CASE("wiki links are followed and listed") {
   REQUIRE(workspace.Read("b") == "# b\n\n");
 
   tui->OnEvent(Event::Escape);
+  tui->OnEvent(Event::Escape);
   Type(tui, "l");
   REQUIRE(Draw(tui).find("a: [[b]]") != std::string::npos);
   tui->OnEvent(Event::Return);
@@ -301,6 +303,7 @@ TEST_CASE("the cursor is always visible while text is edited") {
   tui->OnEvent(Event::ArrowRight);
   REQUIRE(cursor().x == home.x + 1);
   REQUIRE(cursor().y == home.y);
+  tui->OnEvent(Event::Escape);
   tui->OnEvent(Event::Escape);
 
   // The search and the name of a new note have one too.
@@ -512,7 +515,7 @@ TEST_CASE("terminal: symbols show only on the line being edited") {
   CHECK(bench.Screen()[1] == "Big");
   CHECK(bench.Screen()[2].starts_with("some **bold**"));
   // Leaving the note formats every line.
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   CHECK(bench.Screen()[2] == "some bold and text");
 
   Bench plain("\n# Big\n", "live_preview=off\n");
@@ -568,7 +571,7 @@ TEST_CASE("terminal: text is selected, replaced, copied and moved") {
   CHECK(bench.Saved().empty());
   bench.Press(Event::CtrlC);
   CHECK(bench.quits == 0);
-  bench.Press(Event::Escape).Press(Event::CtrlC);
+  bench.Press(Event::Escape, 2).Press(Event::CtrlC);
   CHECK(bench.quits == 1);
 }
 
@@ -655,7 +658,7 @@ TEST_CASE("terminal: notes save themselves after a pause") {
   CHECK(bench.scheduled == 0);
   Type(bench.tui, "b");
   CHECK(bench.scheduled == 500);
-  CHECK(Draw(bench.tui).find("Editing") != std::string::npos);
+  CHECK(Draw(bench.tui).find("Unsaved") != std::string::npos);
   bench.Press(mandua::AutosaveEvent());
   CHECK(Bytes(bench.temporary.Path() / "n.md") == "ba");
   CHECK(Draw(bench.tui).find("Saved") != std::string::npos);
@@ -692,7 +695,7 @@ TEST_CASE("terminal: long notes scroll with the cursor and beside the list") {
   CHECK(std::find(rows.begin(), rows.end(), "end") != rows.end());
   bench.Press(kCtrlHome);
   CHECK(bench.Screen()[0] == "l1");
-  bench.Press(Event::Escape).Press(Event::PageDown);
+  bench.Press(Event::Escape, 2).Press(Event::PageDown);
   CHECK(bench.Screen()[0] != "l1");
   bench.Press(Event::PageUp);
   CHECK(bench.Screen()[0] == "l1");
@@ -841,7 +844,7 @@ TEST_CASE("mouse: checkboxes are ticked without moving the cursor") {
   CHECK(bench.Saved() == "Afirst\n- [ ] one\n- [x] two\n");
 
   // Beside the list, and in the formatted view, a tick is saved at once.
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   Click(bench, "☐");
   CHECK(Disk(bench) == "Afirst\n- [x] one\n- [x] two\n");
   CHECK(bench.Frame().ToString().find("⏎ edit") != std::string::npos);
@@ -873,7 +876,7 @@ TEST_CASE("mouse: notes are opened from the list") {
   Click(bench, "other");
   CHECK(Disk(bench) == "xbody of n\n");
   Type(bench.tui, "y");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   CHECK(Disk(bench, "f/other.md") == "ybody of other\n");
 
   // From the list a click only shows the note, and a second one edits it.
@@ -893,7 +896,7 @@ TEST_CASE("mouse: notes are opened from the list") {
 
 TEST_CASE("mouse: a click in the note edits there") {
   Bench bench("one **two** three\nshort\n\nlast\n");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   Click(bench, "three");
   Type(bench.tui, "X");
   auto past = Where(bench, "short");
@@ -949,7 +952,7 @@ TEST_CASE("mouse: links are followed") {
   CHECK(bench.Screen()[0] == "see [[other]] now");
   Click(bench, "other]]", true);
   CHECK(bench.Screen()[0].ends_with("[[n]] back"));
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   // Reading goes on in the formatted view.
   Type(bench.tui, "p");
   const auto bullet = Where(bench, "• ");
@@ -998,7 +1001,7 @@ TEST_CASE("mouse: the wheel scrolls without moving the cursor") {
   Click(bench, "z179");
   CHECK(bench.Screen()[0] == "note");
   CHECK(Disk(bench).starts_with("Xl0"));
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   for (int i = 0; i < 100; ++i) {
     Point(bench.tui, {5, 8}, Mouse::WheelUp, Mouse::Pressed);
   }
@@ -1097,7 +1100,7 @@ TEST_CASE("folders: they fold by key and by click") {
   Bench bench("n\n");
   Write(bench, "a/b/deep.md", "deep\n");
   Write(bench, "a/top.md", "top\n");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   const Rows open{" ▾ a", "   ▾ b", "     deep", "   top", " n"};
   CHECK(Sidebar(bench) == open);
   bench.Press(Event::ArrowUp, 2);
@@ -1134,14 +1137,14 @@ TEST_CASE("folders: they fold by key and by click") {
 
 TEST_CASE("folders: they are created, filled and removed") {
   Bench bench("n\n");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   Type(bench.tui, "f");
   Name(bench, "work/plans");
   CHECK(Sidebar(bench) == Rows{" ▾ work", "   ▾ plans", " n"});
   // A new note starts in the selected folder.
   Type(bench.tui, "n");
   Type(bench.tui, "first");
-  bench.Press(Event::Return).Press(Event::Escape);
+  bench.Press(Event::Return).Press(Event::Escape, 2);
   CHECK(Disk(bench, "work/plans/first.md") == "# first\n\n");
   Type(bench.tui, "f");
   Name(bench, "work/plans");
@@ -1166,7 +1169,7 @@ TEST_CASE("folders: notes and folders are renamed and links follow") {
   CHECK(Disk(bench, "g/main.md") == "Xsee [[other]]\n");
   CHECK(Disk(bench, "f/other.md") == "back to [[main]]\n");
   Type(bench.tui, "Y");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   CHECK(Disk(bench, "g/main.md") == "XYsee [[other]]\n");
   CHECK(Sidebar(bench) == Rows{" ▾ f", "   other", " ▾ g", "   main"});
 
@@ -1190,7 +1193,7 @@ TEST_CASE("folders: trash asks, and tells what a folder holds") {
   Bench bench("n\n");
   Write(bench, "f/a.md", "a\n");
   Write(bench, "f/b.md", "b\n");
-  bench.Press(Event::Escape).Press(Event::ArrowUp);
+  bench.Press(Event::Escape, 2).Press(Event::ArrowUp);
   Type(bench.tui, "c");
   CHECK(Disk(bench, "f/b copy.md") == "b\n");
   CHECK(Says(bench, "Created f/b copy"));
@@ -1218,7 +1221,7 @@ TEST_CASE("folders: notes and folders are moved by dragging") {
   Bench bench("n\n");
   Write(bench, "a/x.md", "x\n");
   Write(bench, "b/y.md", "y\n");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   // Rows: a, x, b, y, n.
   const auto at = [](int row) {
     return Pointer{4, 5 + row};
@@ -1279,7 +1282,7 @@ TEST_CASE("folders: any keys and clicks in the list keep every note") {
     Write(bench, "a/x.md", body("unique-x"));
     Write(bench, "a/b/y.md", body("unique-y"));
     Write(bench, "c/z.md", body("unique-z"));
-    bench.Press(Event::Escape);
+    bench.Press(Event::Escape, 2);
     for (int i = 0; i < 150; ++i) {
       if (random() % 3) {
         bench.Press(keys[random() % std::size(keys)]);
@@ -1354,7 +1357,7 @@ TEST_CASE("palette: notes are found, opened and created") {
 
 TEST_CASE("palette: every command of the terminal app is listed") {
   Bench bench("n\n");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   for (const auto& command : mandua::kCommands) {
     if (command.id == mandua::CommandId::kPalette) continue;
     const std::string title(command.title);
@@ -1386,7 +1389,7 @@ TEST_CASE("palette: commands work on the text and keep what is selected") {
   Command(bench, "Tick or Untick");
   CHECK(bench.Saved() == "- [x] **one** two\n");
   // From the list too, where editing starts.
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   Command(bench, "Untick");
   CHECK(bench.Saved() == "- [ ] **one** two\n");
 
@@ -1447,7 +1450,7 @@ TEST_CASE("palette: the mouse picks, scrolls and closes it") {
   Type(bench.tui, "X");
   CHECK(bench.Screen()[0] == "Xo");
   // Without notes, commands say so instead of failing.
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   Type(bench.tui, "dydy");
   for (const auto& command : mandua::kCommands) {
     if (!command.not_in_terminal.empty()) continue;
@@ -1494,7 +1497,7 @@ TEST_CASE("tabs: browsing reuses one tab, and working on notes keeps them") {
   Write(bench, "b.md", "b\n");
   Write(bench, "c.md", "c\n");
   CHECK(Tabs(bench) == "  n ×");
-  bench.Press(Event::Escape).Press(Event::ArrowUp);
+  bench.Press(Event::Escape, 2).Press(Event::ArrowUp);
   CHECK(Tabs(bench) == "  n  c ×");
   CHECK(bench.Frame().PixelAt(OnTabs(bench, "c").x, 3).italic);
   bench.Press(Event::ArrowUp);
@@ -1508,7 +1511,7 @@ TEST_CASE("tabs: browsing reuses one tab, and working on notes keeps them") {
   CHECK(Tabs(bench) == "  n  b  c ×");
   CHECK(Disk(bench, "b.md").find('X') != std::string::npos);
   // Showing one again adds nothing, and undo is still there.
-  bench.Press(Event::Escape).Press(Event::ArrowUp);
+  bench.Press(Event::Escape, 2).Press(Event::ArrowUp);
   CHECK(Tabs(bench) == "  n  b ×  c");
   bench.Press(Event::Return).Press(Event::CtrlZ);
   CHECK(bench.Screen()[0] == "b");
@@ -1536,7 +1539,7 @@ TEST_CASE("tabs: keys and clicks switch, close and reopen them") {
       Event::Special("\x1b"
                      "9"));
   Type(bench.tui, "Y");
-  bench.Press(Event::Escape).Press(Event::Tab);
+  bench.Press(Event::Escape, 2).Press(Event::Tab);
   CHECK(bench.Screen()[0] == "c");
   bench.Press(Event::TabReverse);
   CHECK(bench.Screen()[0] == "Yb");
@@ -1592,7 +1595,7 @@ TEST_CASE("tabs: they follow renames, trash and changes from elsewhere") {
   OpenNote(bench, "f/a");
   OpenNote(bench, "f/b");
   bench.Press(Event::CtrlW);
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   bench.Press(Event::ArrowLeft);
   Type(bench.tui, "r");
   Name(bench, "g");
@@ -1684,7 +1687,7 @@ TEST_CASE("tabs: they are open again next time, in the panes they had") {
 
 TEST_CASE("settings: each one changes at once and is stored") {
   Bench bench("- one\n\n**b**\n");
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   // What the desktop stores meanwhile stays.
   auto stored = mandua::LoadSettings(bench.temporary.Path());
   stored.zoom = 5;
@@ -1718,7 +1721,7 @@ TEST_CASE("settings: each one changes at once and is stored") {
   // The list only shows for choosing notes.
   bench.Press(Event::Return);
   CHECK_FALSE(Says(bench, " Notes"));
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   CHECK(Says(bench, " Notes"));
   bench.Press(Event::CtrlB).Press(Event::Return);
   CHECK(Says(bench, " Notes"));
@@ -1873,7 +1876,7 @@ TEST_CASE("splits: a click goes to the pane and acts there") {
 TEST_CASE("splits: tabs and notes are dragged to where they are shaded") {
   Bench bench("note\n");
   OpenThree(bench);
-  bench.Press(Event::Escape);
+  bench.Press(Event::Escape, 2);
   const auto shaded = [&](Pointer at) {
     return bench.Frame().PixelAt(at.x, at.y).background_color ==
            mandua::Colours().selection;
@@ -1928,7 +1931,7 @@ TEST_CASE("splits: a folder is trashed with the notes of several panes") {
   Write(bench, "f/c.md", "gamma\n");
   OpenNote(bench, "b");
   OpenNote(bench, "c");
-  bench.Press(kSplit).Press(Event::Escape).Press(Event::ArrowLeft);
+  bench.Press(kSplit).Press(Event::Escape, 2).Press(Event::ArrowLeft);
   Type(bench.tui, "dy");
   CHECK(Tabs(bench) == "  n ×");
   CHECK(bench.Screen()[0] == "note");
@@ -2023,4 +2026,65 @@ TEST_CASE("files are picked from folders and inserted") {
   bench.Press(Event::Escape);
   CHECK(bench.Saved() == before);
   unsetenv("MANDUA_FILES");
+}
+
+TEST_CASE("terminal: Esc first stops editing and then leaves the note") {
+  using Shape = ftxui::Screen::Cursor::Shape;
+  Bench bench("one\ntwo\n");
+  CHECK(Draw(bench.tui).find("EDIT") != std::string::npos);
+  Type(bench.tui, "X");
+  bench.Press(Event::Escape);
+  CHECK(Bytes(bench.temporary.Path() / "n.md") == "Xone\ntwo\n");
+  CHECK(Draw(bench.tui).find("NAVIGATE") != std::string::npos);
+  auto cursor = bench.Frame().cursor();
+  CHECK(cursor.shape == Shape::BlockBlinking);
+
+  // The cursor moves and selects, and plain keys change nothing.
+  bench.Press(Event::ArrowDown);
+  CHECK(bench.Frame().cursor().y == cursor.y + 1);
+  Type(bench.tui, "dq ");
+  bench.Press(Event::Backspace).Press(Event::Delete).Press(Event::Tab);
+  CHECK(Draw(bench.tui).find("Press i to edit") != std::string::npos);
+  CHECK(bench.Saved() == "Xone\ntwo\n");
+  bench.Press(Event::Home).Press(kShiftRight, 2).Press(Event::CtrlC);
+  CHECK(bench.copied == "tw");
+  // The first Esc drops the selection.
+  bench.Press(Event::Escape);
+  CHECK(Draw(bench.tui).find("NAVIGATE") != std::string::npos);
+
+  Type(bench.tui, "iY");
+  CHECK(bench.Saved() == "Xone\ntwYo\n");
+  bench.Press(Event::Escape).Press(Event::Return);
+  Type(bench.tui, "Z");
+  CHECK(bench.Saved() == "Xone\ntwYZo\n");
+  // Finding returns to the mode it started in.
+  bench.Press(Event::Escape).Press(Event::CtrlF);
+  Type(bench.tui, "one");
+  bench.Press(Event::Escape);
+  Type(bench.tui, "x");
+  CHECK(bench.Saved() == "Xone\ntwYZo\n");
+
+  bench.Press(Event::Escape, 2);
+  CHECK(bench.Frame().cursor().shape == Shape::Hidden);
+  // The next time starts editing.
+  bench.Press(Event::Return);
+  CHECK(bench.Frame().cursor().shape == Shape::BarBlinking);
+}
+
+TEST_CASE("terminal: a click while navigating only moves the cursor") {
+  Bench bench("one two\n");
+  bench.Press(Event::Escape);
+  Click(bench, "two");
+  Type(bench.tui, "x");
+  CHECK(bench.Saved() == "one two\n");
+  Type(bench.tui, "iX");
+  CHECK(bench.Saved() == "one Xtwo\n");
+}
+
+TEST_CASE("terminal: a read-only note is left with one Esc") {
+  Bench bench("\xff\n");
+  Type(bench.tui, "i");
+  CHECK(Draw(bench.tui).find("not a text note") != std::string::npos);
+  bench.Press(Event::Escape);
+  CHECK(bench.Frame().cursor().shape == ftxui::Screen::Cursor::Shape::Hidden);
 }

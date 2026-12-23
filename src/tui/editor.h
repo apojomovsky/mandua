@@ -176,8 +176,13 @@ class Editor : public ftxui::ComponentBase {
    */
   bool Find(std::string_view needle, bool forward, bool stay);
 
-  /** @brief Gets the Vim mode to show.
-   * @return Mode name, empty when Vim keys are off.
+  /** @brief Tells whether plain keys type.
+   * @return False in Vim's other modes, and while only moving around.
+   */
+  [[nodiscard]] bool Typing() const { return Inserting() && !Navigating(); }
+
+  /** @brief Gets the mode to show.
+   * @return Mode name.
    */
   [[nodiscard]] std::string_view ModeName() const;
 
@@ -297,6 +302,12 @@ class Editor : public ftxui::ComponentBase {
   [[nodiscard]] std::size_t WordFrom(std::size_t position, bool forward) const;
   [[nodiscard]] bool Selected() const { return select_begin_ != select_end_; }
   [[nodiscard]] bool Inserting() const;
+  // Moving around without Vim keys, which a note that may not change allows
+  // only.
+  [[nodiscard]] bool Navigating() const {
+    return !settings_.vim_mode && (navigating_ || read_only_);
+  }
+  bool HandleNavigation(const ftxui::Event& event);
   [[nodiscard]] int Gutter() const;
   [[nodiscard]] int TextWidth() const;
 
@@ -349,6 +360,7 @@ class Editor : public ftxui::ComponentBase {
   std::size_t select_begin_ = 0;
   std::size_t select_end_ = 0;
   bool editing_ = false;
+  bool navigating_ = false;
   std::string message_;
 
   // Worked out from the text when it is next needed.
