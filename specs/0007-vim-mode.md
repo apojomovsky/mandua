@@ -8,7 +8,7 @@ core engine gives both the same behaviour.
 ## Settings
 
 - `Ctrl+,` opens the settings in the desktop app, where Vim mode is turned on or
-  off; `,` in the note list toggles it in the terminal app.
+  off; `,` in the note list does in the terminal app.
 - The choice is stored in `.mandua/settings` inside the notes directory, so it
   survives restarts and applies to both interfaces. It is read at startup.
 

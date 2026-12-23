@@ -124,7 +124,11 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `p` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
-| `,` | Turn Vim mode on or off |
+| `,` | Settings: Vim mode, theme, accent colour and more |
+| `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
+| `w`, `Ctrl+W` | Close the tab |
+| `t` | Reopen the last closed tab |
+| `b`, `Ctrl+B` | Hide the list while editing, or show it |
 | `m` | Give the mouse to the terminal, or take it back |
 | `s` | Sync now |
 | `Ctrl+S` | Save |

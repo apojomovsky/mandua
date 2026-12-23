@@ -85,8 +85,8 @@ struct CommandInfo {
   std::string_view not_on_desktop = {};
 };
 
-/** @brief Reason of commands that wait for tabs in the terminal app. */
-inline constexpr std::string_view kNoTabsYet =
+/** @brief Reason of commands that wait for splits in the terminal app. */
+inline constexpr std::string_view kNoSplitsYet =
     "The terminal app shows one note at a time so far";
 /** @brief Reason of commands about the size of text. */
 inline constexpr std::string_view kTerminalZooms =
@@ -105,11 +105,11 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kSync, "Sync Now"},
     {CommandId::kSetUpSync, "Set Up Sync...",
      "The sync command asks for the address and passphrase"},
-    {CommandId::kCloseTab, "Close Tab", kNoTabsYet},
-    {CommandId::kCloseOthers, "Close Other Tabs", kNoTabsYet},
-    {CommandId::kCloseRight, "Close Tabs to the Right", kNoTabsYet},
-    {CommandId::kCloseAll, "Close All Tabs", kNoTabsYet},
-    {CommandId::kReopen, "Reopen Closed Tab", kNoTabsYet},
+    {CommandId::kCloseTab, "Close Tab"},
+    {CommandId::kCloseOthers, "Close Other Tabs"},
+    {CommandId::kCloseRight, "Close Tabs to the Right"},
+    {CommandId::kCloseAll, "Close All Tabs"},
+    {CommandId::kReopen, "Reopen Closed Tab"},
     {CommandId::kQuit, "Quit"},
     {CommandId::kUndo, "Undo"},
     {CommandId::kRedo, "Redo"},
@@ -138,13 +138,12 @@ inline constexpr CommandInfo kCommands[] = {
      "Checkboxes are clicked on the desktop"},
     {CommandId::kPalette, "Command Palette"},
     {CommandId::kPreview, "Toggle Preview"},
-    {CommandId::kSidePreview, "Preview to the Side", kNoTabsYet},
-    {CommandId::kToggleSidebar, "Toggle Sidebar",
-     "The list of the terminal app cannot be hidden so far"},
+    {CommandId::kSidePreview, "Preview to the Side", kNoSplitsYet},
+    {CommandId::kToggleSidebar, "Toggle Sidebar"},
     {CommandId::kFocusSidebar, "Focus Sidebar"},
     {CommandId::kBacklinks, "Toggle Backlinks"},
-    {CommandId::kSplitRight, "Split Right", kNoTabsYet},
-    {CommandId::kSplitDown, "Split Down", kNoTabsYet},
+    {CommandId::kSplitRight, "Split Right", kNoSplitsYet},
+    {CommandId::kSplitDown, "Split Down", kNoSplitsYet},
     {CommandId::kZoomIn, "Zoom In", kTerminalZooms},
     {CommandId::kZoomOut, "Zoom Out", kTerminalZooms},
     {CommandId::kZoomReset, "Reset Zoom", kTerminalZooms},
@@ -154,14 +153,12 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kVim, "Toggle Vim Mode"},
     {CommandId::kMouse, "Toggle Mouse", "",
      "Only a terminal has another use for the mouse"},
-    {CommandId::kTheme, "Toggle Light Theme",
-     "The terminal app has one set of colours so far"},
-    {CommandId::kSettings, "Settings",
-     "The terminal app has no settings screen so far"},
+    {CommandId::kTheme, "Toggle Light Theme"},
+    {CommandId::kSettings, "Settings"},
     {CommandId::kQuickOpen, "Quick Open"},
     {CommandId::kFollowLink, "Follow Link"},
-    {CommandId::kNextTab, "Next Tab", kNoTabsYet},
-    {CommandId::kPreviousTab, "Previous Tab", kNoTabsYet},
+    {CommandId::kNextTab, "Next Tab"},
+    {CommandId::kPreviousTab, "Previous Tab"},
     {CommandId::kReveal, "Reveal Note in Sidebar"},
     {CommandId::kAbout, "About Mandu'a"},
 };

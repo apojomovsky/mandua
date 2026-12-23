@@ -227,7 +227,7 @@ Editor::Paint Editor::PaintOf(std::size_t position, bool revealed) const {
   switch (style.look) {
     case Look::kHeading1:
     case Look::kHeading2:
-      paint.colour = kAccent;
+      paint.colour = Colours().accent;
       paint.bold = true;
       break;
     case Look::kHeading3:
@@ -235,20 +235,20 @@ Editor::Paint Editor::PaintOf(std::size_t position, bool revealed) const {
       break;
     case Look::kCode:
     case Look::kCodeBlock:
-      paint.colour = kCode;
+      paint.colour = Colours().code;
       break;
     case Look::kMuted:
     case Look::kSyntax:
-      paint.colour = kMuted;
+      paint.colour = Colours().muted;
       break;
     case Look::kHidden:
-      if (revealed) paint.colour = kMuted;
+      if (revealed) paint.colour = Colours().muted;
       break;
     default:
       break;
   }
   if (style.link && style.look != Look::kHidden) {
-    paint.colour = kAccent;
+    paint.colour = Colours().accent;
     paint.underline = true;
   }
   return paint;
@@ -272,14 +272,14 @@ void Editor::AddCells(Line& line, bool revealed) const {
                ? revealed
                : shown.cursor > glyph->lead && shown.cursor < glyph->end));
     if (drawn) {
-      Cell cell{"•", 1, at, glyph->end, {.colour = kAccent}};
+      Cell cell{"•", 1, at, glyph->end, {.colour = Colours().accent}};
       if (glyph->kind == Glyph::Kind::kTask)
         cell.glyph = glyph->done ? "☑" : "☐";
       if (glyph->kind == Glyph::Kind::kQuote) cell.glyph = "▎";
       int count = 1;
       if (glyph->kind == Glyph::Kind::kRule) {
         cell.glyph = "─";
-        cell.paint.colour = kMuted;
+        cell.paint.colour = Colours().muted;
         count = TextWidth();
       }
       line.cells.insert(line.cells.end(), static_cast<std::size_t>(count),
@@ -312,7 +312,7 @@ void Editor::AddCells(Line& line, bool revealed) const {
                           static_cast<unsigned char>(text_[at + 1]) < 0xa0);
     if (control || !IsValidUtf8(cell.glyph)) {
       cell.glyph = "·";
-      cell.paint.colour = kMuted;
+      cell.paint.colour = Colours().muted;
     } else if (byte >= 0x80) {
       cell.width = ftxui::string_width(cell.glyph);
     }
@@ -531,7 +531,9 @@ void Editor::DrawRow(ftxui::Screen& screen, const Line& line, const Row& row,
     if (column < x || at > right + 1) continue;
     auto& pixel = screen.PixelAt(column, y);
     pixel.character = cell.glyph;
-    pixel.foreground_color = cell.paint.colour;
+    pixel.foreground_color = cell.paint.colour == ftxui::Color::Default
+                                 ? Colours().text
+                                 : cell.paint.colour;
     pixel.bold = cell.paint.bold;
     pixel.italic = cell.paint.italic;
     pixel.strikethrough = cell.paint.strike;
@@ -576,7 +578,7 @@ void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
       for (const char digit : number) {
         auto& pixel = screen.PixelAt(column++, y);
         pixel.character = digit;
-        pixel.foreground_color = kMuted;
+        pixel.foreground_color = Colours().muted;
       }
     }
     DrawRow(screen, line, line.rows[row], x, y);
@@ -616,8 +618,10 @@ void Editor::DrawNames(ftxui::Screen& screen, int x, int y) {
       const bool control = at < glyphs.size() && glyphs[at].size() == 1 &&
                            static_cast<unsigned char>(glyphs[at][0]) < 0x20;
       pixel.character = at < glyphs.size() && !control ? glyphs[at] : " ";
-      pixel.background_color = entry == offer_ ? kAccent : kRaised;
-      pixel.foreground_color = entry == offer_ ? kRaised : kBright;
+      pixel.background_color =
+          entry == offer_ ? Colours().accent : Colours().raised;
+      pixel.foreground_color =
+          entry == offer_ ? Colours().raised : Colours().bright;
     }
   }
 }

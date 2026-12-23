@@ -3,11 +3,14 @@
 #include <wx/string.h>
 
 #include <cmath>
+#include <cstdint>
 #include <string>
 
 #ifdef __WXGTK__
 #include <gtk/gtk.h>
 #endif
+
+#include "mandua/theme.h"
 
 namespace mandua::gui {
 namespace {
@@ -15,22 +18,7 @@ namespace {
 Theme theme;
 double scale = 1.0;
 
-struct Accent {
-  const char* name;
-  unsigned long dark;
-  unsigned long light;
-  unsigned long dark_selection;
-  unsigned long light_selection;
-};
-
-constexpr Accent kAccents[] = {
-    {"violet", 0xa78bfa, 0x7048d8, 0x3a3357, 0xe4dcfb},
-    {"blue", 0x6cb2ff, 0x1d6fd1, 0x26405c, 0xd6e8fc},
-    {"green", 0x6fd39a, 0x1f8a55, 0x254736, 0xd5f0e0},
-    {"orange", 0xf0a36b, 0xb95a14, 0x52382a, 0xfae2d0},
-};
-
-wxColour Rgb(unsigned long value) {
+wxColour Rgb(std::uint32_t value) {
   return wxColour(static_cast<unsigned char>(value >> 16),
                   static_cast<unsigned char>(value >> 8),
                   static_cast<unsigned char>(value));
@@ -110,21 +98,11 @@ const Theme& Colours() {
 
 void ApplyTheme(const Settings& settings) {
   const bool light = settings.light_theme;
-  const Accent* accent = &kAccents[0];
-  for (const auto& candidate : kAccents) {
-    if (settings.accent == candidate.name) accent = &candidate;
-  }
-  if (light) {
-    theme = {Rgb(0xf3f3f5), Rgb(0xffffff),      Rgb(0xe9e9ee),
-             Rgb(0xdcdce3), Rgb(0x2e2e36),      Rgb(0x111116),
-             Rgb(0x71717f), Rgb(accent->light), Rgb(accent->light_selection),
-             Rgb(0xa45a00), Rgb(0x1f8a55),      Rgb(0x1d7a4f)};
-  } else {
-    theme = {Rgb(0x17171c), Rgb(0x1e1e24),     Rgb(0x25252e),
-             Rgb(0x2c2c36), Rgb(0xd6d6de),     Rgb(0xf2f2f7),
-             Rgb(0x808090), Rgb(accent->dark), Rgb(accent->dark_selection),
-             Rgb(0xf5b869), Rgb(0x6fd39a),     Rgb(0x94d3a2)};
-  }
+  const auto from = ColoursOf(settings);
+  theme = {Rgb(from.sidebar), Rgb(from.surface), Rgb(from.raised),
+           Rgb(from.border),  Rgb(from.text),    Rgb(from.bright),
+           Rgb(from.muted),   Rgb(from.accent),  Rgb(from.selection),
+           Rgb(from.warning), Rgb(from.good),    Rgb(from.code)};
   scale = std::pow(1.1, settings.zoom);
 #ifdef __WXGTK__
   ApplyGtkStyle(light);

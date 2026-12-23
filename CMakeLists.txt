@@ -32,7 +32,7 @@ add_custom_target(mandua_build_info
   BYPRODUCTS ${build_info} VERBATIM)
 
 add_library(mandua_core src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
-            src/merge.cc src/note_tree.cc src/pane_layout.cc src/search_index.cc src/settings.cc src/text.cc src/vim.cc
+            src/merge.cc src/note_tree.cc src/pane_layout.cc src/search_index.cc src/settings.cc src/text.cc src/theme.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
 target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_BINARY_DIR}/generated")
@@ -70,7 +70,7 @@ target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync
 add_executable(mandua-mcp src/mcp/main.cc)
 target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
-add_library(mandua_tui_lib src/tui/editor.cc src/tui/preview.cc src/tui/tui.cc)
+add_library(mandua_tui_lib src/tui/colours.cc src/tui/editor.cc src/tui/preview.cc src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
 target_link_libraries(mandua_tui_lib PUBLIC mandua_core ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui src/tui/main.cc)

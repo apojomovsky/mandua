@@ -58,7 +58,7 @@ struct PaneLayout {
   bool operator==(const PaneLayout&) const = default;
 };
 
-/** @brief The notes open in the desktop app and how they are arranged. */
+/** @brief The notes that are open and how they are arranged. */
 struct Session {
   /** @brief Panes and their notes. */
   PaneLayout layout;
@@ -76,6 +76,23 @@ struct Session {
  * @return Open notes; a damaged arrangement becomes a single pane.
  */
 [[nodiscard]] Session LoadSession(const std::filesystem::path& root);
+
+/** @brief Lists the notes of all panes.
+ * @param layout Arrangement.
+ * @return Identifiers in tab order, pane after pane.
+ */
+[[nodiscard]] std::vector<std::string> OpenNotes(const PaneLayout& layout);
+
+/** @brief Updates an arrangement for an interface that shows no panes.
+ * @param session Arrangement before. Notes stay in their pane, and a pane left
+ * empty gives its space to its neighbour.
+ * @param notes Notes that are open now; new ones join the focused pane.
+ * @param focused Note shown, one of `notes`, or empty if there are none.
+ * @return Arrangement holding exactly those notes.
+ */
+[[nodiscard]] Session WithNotes(Session session,
+                                const std::vector<std::string>& notes,
+                                const std::string& focused);
 
 /** @brief Remembers the open notes and their arrangement.
  * @param root Notes directory.

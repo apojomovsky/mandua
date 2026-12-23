@@ -15,6 +15,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "mandua/commands.h"
+#include "mandua/pane_layout.h"
 #include "mandua/settings.h"
 
 #include "test_directory.h"
@@ -25,6 +26,13 @@ namespace {
 
 void Type(const ftxui::Component& tui, const std::string& text) {
   for (const char c : text) tui->OnEvent(Event::Character(c));
+}
+
+// Changes the first of the settings.
+void ToggleVim(const ftxui::Component& tui) {
+  Type(tui, ",");
+  tui->OnEvent(Event::Return);
+  tui->OnEvent(Event::Escape);
 }
 
 std::string Draw(const ftxui::Component& tui) {
@@ -158,7 +166,7 @@ TEST_CASE("Vim mode is toggled from the list, kept, and edits the file") {
       << "ñandú uno\r\ndos\r\n";
   mandua::Workspace workspace(temporary.Path());
   auto tui = mandua::MakeTui(workspace, [] {});
-  Type(tui, ",");
+  ToggleVim(tui);
   tui->OnEvent(Event::Return);
   REQUIRE(Draw(tui).find("NORMAL") != std::string::npos);
 
@@ -305,7 +313,7 @@ TEST_CASE("the cursor is always visible while text is edited") {
   REQUIRE(cursor().shape == Shape::Hidden);
 
   // Vim: a block, or a bar while inserting.
-  Type(tui, ",");
+  ToggleVim(tui);
   tui->OnEvent(Event::Return);
   REQUIRE(cursor().shape == Shape::BlockBlinking);
   // The place in the note is kept.
@@ -352,7 +360,7 @@ TEST_CASE("Vim searches, commands and the clipboard work in the terminal") {
     copied = text;
   };
   auto tui = mandua::MakeTui(workspace, [] {}, host);
-  Type(tui, ",");
+  ToggleVim(tui);
   tui->OnEvent(Event::Return);
   Type(tui, "/tw");
   REQUIRE(Draw(tui).find("/tw") != std::string::npos);
@@ -873,12 +881,13 @@ TEST_CASE("mouse: notes are opened from the list") {
   Type(bench.tui, "p");
   Type(bench.tui, "p");
   CHECK(Disk(bench) == "xbody of n\n");
-  const auto row = Where(bench, "other");
+  // Not its tab, which has the same name.
+  const Pointer row{5, 6};
   Click(bench, row);
   Click(bench, row);
   Type(bench.tui, "z");
   bench.Press(Event::CtrlS);
-  CHECK(Disk(bench, "f/other.md") == "zybody of other\n");
+  CHECK(Disk(bench, "f/other.md") == "yzbody of other\n");
 }
 
 TEST_CASE("mouse: a click in the note edits there") {
@@ -1446,4 +1455,281 @@ TEST_CASE("palette: the mouse picks, scrolls and closes it") {
     bench.Press(Event::Escape, 2);
   }
   CHECK(Says(bench, "No notes yet"));
+}
+
+namespace {
+
+const Event kNextTab = Event::Special("\x1b[6;5~");
+const Event kAltLeft = Event::Special("\x1b[1;3D");
+
+// The names on the row of tabs.
+std::string Tabs(const Bench& bench) {
+  const auto screen = bench.Frame();
+  std::string row;
+  for (int x = 32; x < 59; ++x) row += screen.PixelAt(x, 3).character;
+  row.erase(row.find_last_not_of(' ') + 1);
+  return row;
+}
+
+Pointer OnTabs(const Bench& bench, const std::string& glyph) {
+  const auto screen = bench.Frame();
+  for (int x = 32; x < 59; ++x) {
+    if (screen.PixelAt(x, 3).character == glyph) return {x, 3};
+  }
+  FAIL("Not on the tabs: " << glyph);
+  return {};
+}
+
+void OpenNote(Bench& bench, const std::string& name) {
+  bench.Press(Event::CtrlP);
+  Type(bench.tui, name);
+  bench.Press(Event::Return);
+}
+
+}  // namespace
+
+TEST_CASE("tabs: browsing reuses one tab, and working on notes keeps them") {
+  Bench bench("n\n");
+  Write(bench, "b.md", "b\n");
+  Write(bench, "c.md", "c\n");
+  CHECK(Tabs(bench) == "  n ×");
+  bench.Press(Event::Escape).Press(Event::ArrowUp);
+  CHECK(Tabs(bench) == "  n  c ×");
+  CHECK(bench.Frame().PixelAt(OnTabs(bench, "c").x, 3).italic);
+  bench.Press(Event::ArrowUp);
+  CHECK(Tabs(bench) == "  n  b ×");
+  // One click and typing keeps it too.
+  Click(bench, Pointer{40, 5});
+  CHECK(bench.Frame().PixelAt(OnTabs(bench, "b").x, 3).italic);
+  Type(bench.tui, "X");
+  CHECK_FALSE(bench.Frame().PixelAt(OnTabs(bench, "b").x, 3).italic);
+  OpenNote(bench, "c");
+  CHECK(Tabs(bench) == "  n  b  c ×");
+  CHECK(Disk(bench, "b.md").find('X') != std::string::npos);
+  // Showing one again adds nothing, and undo is still there.
+  bench.Press(Event::Escape).Press(Event::ArrowUp);
+  CHECK(Tabs(bench) == "  n  b ×  c");
+  bench.Press(Event::Return).Press(Event::CtrlZ);
+  CHECK(bench.Screen()[0] == "b");
+  bench.Press(Event::CtrlS);
+  CHECK(Disk(bench, "b.md") == "b\n");
+}
+
+TEST_CASE("tabs: keys and clicks switch, close and reopen them") {
+  Bench bench("n\n");
+  Write(bench, "f/b.md", "b\n");
+  Write(bench, "c.md", "c\n");
+  OpenNote(bench, "f/b");
+  OpenNote(bench, "c");
+  bench.Press(kNextTab);
+  CHECK(bench.Screen()[0] == "n");
+  Type(bench.tui, "X");
+  bench.Press(kAltLeft);
+  CHECK(Disk(bench) == "Xn\n");
+  CHECK(bench.Screen()[0] == "c");
+  bench.Press(
+      Event::Special("\x1b"
+                     "2"));
+  CHECK(bench.Screen()[0] == "b");
+  bench.Press(
+      Event::Special("\x1b"
+                     "9"));
+  Type(bench.tui, "Y");
+  bench.Press(Event::Escape).Press(Event::Tab);
+  CHECK(bench.Screen()[0] == "c");
+  bench.Press(Event::TabReverse);
+  CHECK(bench.Screen()[0] == "Yb");
+  // Folding hides the note of a tab, which can still be shown.
+  Click(bench, "▾ f");
+  Click(bench, OnTabs(bench, "c"));
+  Click(bench, OnTabs(bench, "b"));
+  CHECK(bench.Screen()[0] == "Yb");
+  CHECK(Sidebar(bench)[0] == " ▸ f");
+
+  Click(bench, OnTabs(bench, "×"));
+  CHECK(Tabs(bench) == "  n  c ×");
+  Point(bench.tui, OnTabs(bench, "n"), Mouse::Middle, Mouse::Pressed);
+  CHECK(Tabs(bench) == "  c ×");
+  Type(bench.tui, "t");
+  CHECK(Tabs(bench) == "  c  n ×");
+  Type(bench.tui, "tt");
+  CHECK(Tabs(bench) == "  c  n  b ×");
+  CHECK(Says(bench, "No closed tab"));
+  Command(bench, "Close Other Tabs");
+  CHECK(Tabs(bench) == "  b ×");
+  bench.Press(Event::CtrlW);
+  CHECK(Tabs(bench).empty());
+  CHECK(Says(bench, "Select a note"));
+  bench.Press(Event::CtrlW);
+  // A change from elsewhere does not open anything, but Enter does.
+  bench.tui->OnEvent(mandua::NotesChangedEvent());
+  CHECK(Tabs(bench).empty());
+  bench.Press(Event::ArrowDown).Press(Event::Return);
+  Type(bench.tui, "Z");
+  CHECK_FALSE(Tabs(bench).empty());
+}
+
+TEST_CASE("tabs: Vim closes them, and what it copied goes along") {
+  Bench bench("one\n", "vim=on\n");
+  Write(bench, "b.md", "b\n");
+  Type(bench.tui, "yy");
+  OpenNote(bench, "b");
+  Type(bench.tui, "p:q");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "b.md") == "b\none\n");
+  CHECK(Tabs(bench) == "  n ×");
+  Type(bench.tui, "x:wq");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench) == "ne\n");
+  CHECK(Tabs(bench).empty());
+}
+
+TEST_CASE("tabs: they follow renames, trash and changes from elsewhere") {
+  Bench bench("n\n");
+  Write(bench, "f/a.md", "a [[n]]\n");
+  Write(bench, "f/b.md", "b\n");
+  OpenNote(bench, "f/a");
+  OpenNote(bench, "f/b");
+  bench.Press(Event::CtrlW);
+  bench.Press(Event::Escape);
+  bench.Press(Event::ArrowLeft);
+  Type(bench.tui, "r");
+  Name(bench, "g");
+  Type(bench.tui, "t");
+  CHECK(Tabs(bench) == "  n  a  b ×");
+  CHECK(Says(bench, "g/b"));
+  // Renaming one note rewrites the link in the tab of another.
+  bench
+      .Press(Event::Special("\x1b"
+                            "1"))
+      .Press(Event::F2);
+  Name(bench, "main");
+  bench.Press(
+      Event::Special("\x1b"
+                     "2"));
+  CHECK(bench.Screen()[0] == "a main");
+  std::filesystem::remove(bench.temporary.Path() / "main.md");
+  bench.tui->OnEvent(mandua::NotesChangedEvent());
+  CHECK(Tabs(bench) == "  a ×  b");
+  Click(bench, "▾ g");
+  Type(bench.tui, "dy");
+  CHECK(Tabs(bench).empty());
+}
+
+TEST_CASE("tabs: many of them stay reachable around the one shown") {
+  Bench bench("n\n");
+  for (int i = 10; i < 30; ++i) {
+    Write(bench, "note" + std::to_string(i) + ".md", "x\n");
+    OpenNote(bench, "note" + std::to_string(i));
+  }
+  CHECK(Tabs(bench).starts_with("‹"));
+  CHECK(Tabs(bench).find("note29 ×") != std::string::npos);
+  bench.Press(kNextTab);
+  CHECK(Tabs(bench).starts_with("  n × "));
+  CHECK(Tabs(bench).ends_with("›"));
+  for (int i = 10; i < 30; ++i) {
+    bench.Press(kNextTab);
+    CHECK(Tabs(bench).find("note" + std::to_string(i) + " ×") !=
+          std::string::npos);
+  }
+}
+
+TEST_CASE("tabs: they are open again next time, in the panes they had") {
+  Bench bench("n\n");
+  Write(bench, "b.md", "b\n");
+  Write(bench, "c.md", "c\n");
+  const auto root = bench.temporary.Path();
+  const auto again = [&] {
+    bench.tui.reset();
+    bench.tui = mandua::MakeTui(*bench.workspace, [] {});
+    bench.Frame();
+  };
+  OpenNote(bench, "b");
+  Type(bench.tui, "unsaved ");
+  // The terminal went away: nothing is lost.
+  again();
+  CHECK(Disk(bench, "b.md") == "unsaved b\n");
+  CHECK(Tabs(bench) == "  n  b ×");
+  CHECK_FALSE(bench.Frame().PixelAt(OnTabs(bench, "n").x, 3).italic);
+  // A preview is not kept beside others, but alone it is.
+  bench.Press(Event::ArrowDown);
+  CHECK(Tabs(bench) == "  n  b  c ×");
+  again();
+  CHECK(Tabs(bench) == "  n  b ×");
+  Type(bench.tui, "ww");
+  bench.Press(Event::ArrowDown);
+  again();
+  CHECK(bench.Frame().PixelAt(34, 3).italic);
+
+  using mandua::PaneLayout;
+  mandua::Session split;
+  split.layout.kind = PaneLayout::Kind::kColumns;
+  split.layout.share = 300;
+  split.layout.parts = {{PaneLayout::Kind::kTabs, 500, {}, {"n"}, "n"},
+                        {PaneLayout::Kind::kTabs, 500, {}, {"b"}, "b"}};
+  split.focused = "b";
+  bench.tui.reset();
+  mandua::SaveSession(root, split);
+  again();
+  CHECK(Tabs(bench) == "  n  b ×");
+  again();
+  CHECK(mandua::LoadSession(root) == split);
+  OpenNote(bench, "c");
+  again();
+  split.layout.parts[1].notes = {"b", "c"};
+  split.layout.parts[1].shown = split.focused = "c";
+  CHECK(mandua::LoadSession(root) == split);
+}
+
+TEST_CASE("settings: each one changes at once and is stored") {
+  Bench bench("- one\n\n**b**\n");
+  bench.Press(Event::Escape);
+  // What the desktop stores meanwhile stays.
+  auto stored = mandua::LoadSettings(bench.temporary.Path());
+  stored.zoom = 5;
+  mandua::SaveSettings(bench.temporary.Path(), stored);
+  const auto background = [&] {
+    return bench.Frame().PixelAt(40, 12).background_color;
+  };
+  const auto dark = background();
+  Type(bench.tui, ",");
+  CHECK(Says(bench, "Accent colour"));
+  for (int i = 0; i < 11; ++i) {
+    bench.Press(Event::Return);
+    bench.Press(Event::ArrowDown);
+  }
+  bench.Press(Event::Escape);
+  stored = mandua::LoadSettings(bench.temporary.Path());
+  CHECK(stored.zoom == 5);
+  CHECK(stored.vim_mode);
+  CHECK(stored.light_theme);
+  CHECK(stored.accent == "blue");
+  CHECK_FALSE(stored.live_preview);
+  CHECK(stored.line_numbers);
+  CHECK_FALSE(stored.word_wrap);
+  CHECK(stored.tab_width == 8);
+  CHECK(stored.autosave_ms == 900);
+  CHECK_FALSE(stored.sidebar_visible);
+  CHECK_FALSE(stored.mouse);
+  CHECK_FALSE(stored.auto_sync);
+  CHECK(background() != dark);
+  CHECK(bench.Screen()[0] == "1 - one");
+  // The list only shows for choosing notes.
+  bench.Press(Event::Return);
+  CHECK_FALSE(Says(bench, " Notes"));
+  bench.Press(Event::Escape);
+  CHECK(Says(bench, " Notes"));
+  bench.Press(Event::CtrlB).Press(Event::Return);
+  CHECK(Says(bench, " Notes"));
+
+  // Backwards, by click, and closed by a click outside.
+  Command(bench, "Settings");
+  bench.Press(Event::ArrowDown, 2).Press(Event::ArrowLeft, 2);
+  CHECK(mandua::LoadSettings(bench.temporary.Path()).accent == "orange");
+  Click(bench, "Tab width");
+  CHECK(mandua::LoadSettings(bench.temporary.Path()).tab_width == 2);
+  Click(bench, Pointer{58, 18});
+  CHECK_FALSE(Says(bench, "Tab width"));
+  Command(bench, "Toggle Light Theme");
+  CHECK(background() == dark);
 }
