@@ -43,6 +43,12 @@ pictures belong to the terminal, and are left out.
   text as it is, and in the list it does nothing.
 - With Vim keys on, its modes decide what plain keys do. `Ctrl+A` and selecting
   with `Shift` are left out there.
+- `Esc` drops the selection if there is one. Otherwise it saves and stops
+  editing, with the cursor still in the note to move, select, find and copy.
+  There plain keys type nothing, and `i` or `Enter` goes on editing. A second
+  `Esc` returns to the list. The status line names the mode, `EDIT` or
+  `NAVIGATE`, and the cursor is a bar or a block.
+- A read-only note is only navigated, so one `Esc` leaves it.
 - `Ctrl+C` quits from the list, but not while editing.
 
 ## Mouse
@@ -52,7 +58,7 @@ pictures belong to the terminal, and are left out.
 | Click a note in the list | Opens it; while editing, the new note is edited too |
 | Double-click it | Edits it |
 | Click a checkbox | Ticks or unticks it, without moving the cursor |
-| Click in the note | Edits it there |
+| Click in the note | Edits it there, or moves the cursor while navigating |
 | Drag, double-click in the note | Selects the text, or a word |
 | `Ctrl` + click a link | Follows it |
 | Click a link or a row in the formatted view or the links | Follows it |

@@ -96,6 +96,7 @@ void Editor::Configure(const Settings& settings) {
   if (settings.vim_mode != settings_.vim_mode) {
     CloseStep();
     vim_.Reset();
+    navigating_ = false;
   }
   settings_ = settings;
 }
@@ -126,6 +127,7 @@ void Editor::SetCursor(std::size_t cursor) {
 void Editor::SetEditing(bool editing) {
   if (editing == editing_) return;
   editing_ = editing;
+  navigating_ = false;
   offered_.clear();
   message_.clear();
   CloseStep();
@@ -612,8 +614,8 @@ void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
     ++row;
   }
   if (!focused || !shown) return;
-  cursor.shape = Inserting() ? ftxui::Screen::Cursor::BarBlinking
-                             : ftxui::Screen::Cursor::BlockBlinking;
+  cursor.shape = Typing() ? ftxui::Screen::Cursor::BarBlinking
+                          : ftxui::Screen::Cursor::BlockBlinking;
   screen.SetCursor(cursor);
   if (!offered_.empty()) DrawNames(screen, cursor.x, cursor.y);
 }
@@ -1135,10 +1137,16 @@ bool Editor::OnEvent(Event event) {
   }
   if (settings_.vim_mode && HandleVim(event)) return true;
   if (event == Event::Escape) {
-    if (!Selected()) return false;
+    if (!Selected()) {
+      if (settings_.vim_mode || Navigating()) return false;
+      CloseStep();
+      navigating_ = true;
+      return true;
+    }
     Select(cursor_, false);
     return true;
   }
+  if (Navigating() && HandleNavigation(event)) return true;
   if (const auto move = ParseMove(event); move.key != 0) {
     Go(move);
     if (!Inserting()) Select(Vim::Rest(text_, cursor_), false);
@@ -1165,6 +1173,24 @@ bool Editor::OnEvent(Event event) {
     if (event.character() == "[") OfferNames();
   }
   FilterNames();
+  return true;
+}
+
+// Takes the keys that would otherwise change the note.
+bool Editor::HandleNavigation(const Event& event) {
+  const bool edits = event == Event::Return || event == Event::Character('i');
+  if (!edits && !event.is_character() && event != Event::Backspace &&
+      event != Event::Delete && event != Event::Tab &&
+      event != Event::TabReverse) {
+    return false;
+  }
+  if (read_only_) {
+    message_ = "Read-only: not a text note";
+  } else if (edits) {
+    navigating_ = false;
+  } else {
+    message_ = "Press i to edit";
+  }
   return true;
 }
 
@@ -1229,7 +1255,7 @@ bool Editor::FeedVim(std::string_view key) {
 }
 
 std::string_view Editor::ModeName() const {
-  if (!settings_.vim_mode) return "";
+  if (!settings_.vim_mode) return Navigating() ? "NAVIGATE" : "EDIT";
   switch (vim_.Mode()) {
     case VimMode::kInsert:
       return "INSERT";

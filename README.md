@@ -135,7 +135,8 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `m` | Give the mouse to the terminal, or take it back |
 | `s` | Sync now |
 | `Ctrl+S` | Save |
-| `Esc` | Save and return to the list |
+| `Esc` | Save and stop editing, keeping the cursor; again, return to the list |
+| `i`, `Enter` | Edit again after `Esc` |
 | `q`, `Ctrl+Q` | Save and quit; `Ctrl+C` too, from the list |
 
 While editing, notes look formatted as on the desktop: symbols show only on the

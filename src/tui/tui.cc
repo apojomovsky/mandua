@@ -396,9 +396,14 @@ class Tui : public ftxui::ComponentBase {
                color(Colours().muted);
     }
     if (mode_ == Mode::kEditor) {
-      keys =
-          std::string("Esc back  Ctrl+P open  Ctrl+F find  Ctrl+T format  ") +
-          (root_->tabs.empty() ? "F6 pane" : "Ctrl+] link") + "  Ctrl+Q quit";
+      const bool typing = tab_->editor->Typing();
+      const bool plain = !settings_.vim_mode && !tab_->session.ReadOnly();
+      keys = std::string(typing  ? "Esc stop editing"
+                         : plain ? "i edit  Esc back"
+                                 : "Esc back") +
+             "  Ctrl+P open  Ctrl+F find  Ctrl+T format  " +
+             (root_->tabs.empty() ? "F6 pane" : "Ctrl+] link") +
+             "  Ctrl+Q quit";
       if (!tab_->editor->VimPrompt().empty()) {
         prompt = hbox({text(" " + Printable(tab_->editor->VimPrompt())),
                        text(" ") | inverted});
@@ -1001,7 +1006,7 @@ class Tui : public ftxui::ComponentBase {
       state += std::string(tab_->editor->ModeName()) + "  ";
     }
     state += tab_->session.ReadOnly() ? "Read-only"
-             : Dirty()                ? "Editing"
+             : Dirty()                ? "Unsaved"
                                       : "Saved";
     state += "  " + std::to_string(words_) + (words_ == 1 ? " word" : " words");
     return ftxui::text(state + "  " + tab_->editor->Place() + " ") |
@@ -1246,8 +1251,13 @@ class Tui : public ftxui::ComponentBase {
       SaveNote();
     } else if (event == Event::CtrlT) {
       if (!tab_->session.ReadOnly()) mode_ = Mode::kFormat;
-    } else if (!tab_->editor->OnEvent(event) && event == Event::Escape) {
-      if (Save()) Leave();
+    } else {
+      const bool typed = tab_->editor->Typing();
+      if (!tab_->editor->OnEvent(event) && event == Event::Escape) {
+        if (Save()) Leave();
+      } else if (typed && !tab_->editor->Typing()) {
+        Save();
+      }
     }
     // Only now, as the editor that asked goes away with its tab.
     if (std::exchange(closing_, false)) CloseCurrent();
