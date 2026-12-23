@@ -200,6 +200,8 @@ On the server, from a clone of this repository:
 ```sh
 make server-image
 export MANDUA_TOKEN=$(openssl rand -hex 24)   # Keep it; devices need it
+export MANDUA_DATA=$HOME/mandua-server MANDUA_USER=$(id -u):$(id -g)
+mkdir -p "$MANDUA_DATA"
 docker compose -f deploy/compose.yaml up -d
 ```
 
@@ -238,8 +240,21 @@ overlapping ones keep both as `<name>-conflict`; files deleted on another device
 go to `.trash/`. The device keeps the token and vault key in
 `.mandua/sync.sqlite`, readable only by you.
 
-The server stores only the latest versions, so it is **not a backup**. To back up
-its data, stop it first. Current limits: the server image has only been built for
+Everything the server keeps is in `MANDUA_DATA`; it refuses to start on a Docker
+volume, which a clean-up could erase. To back it up while it runs:
+
+```sh
+docker compose -f deploy/compose.yaml exec mandua mandua-server /data backup
+```
+
+This writes `backup.sqlite` there, the file to copy elsewhere: a live
+`server.sqlite` may be copied halfway through a change. To go back to it, stop
+the server and run it once with `restore /data/backup.sqlite` in place of its
+usual arguments; the data it replaces is kept beside it. Then synchronize the
+most up-to-date device first.
+
+The server stores only the latest versions, so it does not protect against a
+note deleted or changed by mistake. Current limits: the server image has only been built for
 x86_64, certificates from a private CA are not trusted, `.local` host names may
 not resolve from inside Docker, and the design has had no security audit. See the
 [sync specification](specs/0008-sync.md).

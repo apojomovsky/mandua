@@ -13,6 +13,11 @@ struct ServerStore::Impl {
 
 ServerStore::ServerStore(const std::filesystem::path& database)
     : impl_(new Impl{{}, sql::Open(database)}) {
+  std::filesystem::permissions(
+      database,
+      std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+  // A backup may be reading it.
+  sqlite3_busy_timeout(impl_->database.get(), 5000);
   // An acknowledged upload must survive a power cut.
   sql::Execute(impl_->database.get(),
                "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;"
@@ -98,9 +103,12 @@ std::optional<std::int64_t> ServerStore::Put(std::string_view id,
                                    ? sqlite3_column_int64(current.get(), 0)
                                    : 0;
     if (found != base) return;
-    // Objects are never removed, so the highest revision only grows.
+    // Objects are never removed, so the highest revision only grows. The user
+    // version is the revision a restored backup continues from.
     const auto last = sql::Prepare(
-        database, "SELECT COALESCE(MAX(revision), 0) + 1 FROM objects");
+        database,
+        "SELECT MAX(COALESCE(MAX(revision), 0), "
+        "(SELECT user_version FROM pragma_user_version)) + 1 FROM objects");
     sql::Step(database, last.get());
     revision = sqlite3_column_int64(last.get(), 0);
     const auto write = sql::Prepare(
