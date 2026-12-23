@@ -1,0 +1,170 @@
+# 0021: Easy server and device setup
+
+Status: accepted
+
+Changes how a [sync](0008-sync.md) server is deployed and how devices join it.
+Replaces the first step of the [desktop setup](0012-desktop-sync-setup.md) and
+gives the terminal app the same steps. Encryption of notes, conflicts and the
+synchronization itself do not change.
+
+## Goals
+
+- One command puts a server on another computer. No file to edit, no secret to
+  invent, no proxy or tunnel.
+- A device joins by pasting one code, in either app.
+- The server's data is in a directory the user chose, can see and can back up.
+
+Not included: finding servers on the network, QR codes, revoking a single device,
+disconnecting a folder, changing a passphrase, servers that are not x86_64 or
+have no Docker, rootless Docker.
+
+## Approaches considered
+
+| | For | Against |
+| --- | --- | --- |
+| **Built-in TLS, pinned by the code** (chosen) | Nothing else to set up; works with a bare address | The port is open to the network |
+| Own HTTPS proxy or VPN | Standard, no open port of ours | Every user has to build it. Kept as the advanced way |
+| SSH tunnel | Exposes nothing | Must stay open on each device |
+
+## Data directory
+
+- Everything the server needs is in one directory, in `server.sqlite`: sealed
+  notes, wrapped vault key, token and certificate. It belongs to the user who
+  installed the server and only they can read it.
+- In a container the server refuses to start if `/data` is not mounted, or is a
+  Docker volume, and says how to mount a directory. The image declares no volume,
+  so Docker cannot create one silently. `deploy/compose.yaml` requires a directory
+  as well. Only one server can use a directory at a time.
+- Nothing we provide ever deletes the directory.
+
+### Backup
+
+- `mandua-server <directory> backup` writes `backup.sqlite` in the same
+  directory, replacing the previous one only once complete. It works while the
+  server runs. It needs as much space again as the data.
+- `make server-backup [HOST=...] [FILE=...]` does that and brings the copy to this
+  computer. Backing up the directory with any other tool is fine too, using
+  `backup.sqlite`: a live `server.sqlite` may be copied halfway through a change.
+- `mandua-server <directory> restore <file>` checks the file, sets the current
+  database aside in the directory and puts the copy in its place. It refuses while
+  a server uses the directory. New revisions start far above the old ones, so a
+  device never mistakes one for a version it already has.
+- `make server-restore FILE=... [HOST=...]` stops the server, does that and starts it
+  again. Connection codes keep working.
+- The copy has the server's token and certificate key: whoever holds it could pose
+  as the server, but not read the notes.
+
+## Identity and connection code
+
+On its first start the server creates a random 128-bit token and a certificate,
+and keeps both. It then serves only HTTPS (TLS 1.3).
+
+    mandua://192.168.4.50:8787/#<64 characters>
+
+- The 64 characters are the SHA-256 of the certificate's public key and the token.
+- The app accepts exactly that key, whatever the name or date in the certificate,
+  and checks it before sending the token. Another server at that address is
+  refused with an explanation, never with an option to continue.
+- A code that is cut short or altered in form is refused before any contact.
+- The code gives access to the encrypted data: it can be used to download, replace
+  or fill the server, not to read notes. It is treated like a password: hidden on
+  screen until asked for, and not written to logs by the server.
+- `mandua-server <directory> code --address <host[:port]>` prints it.
+- If the server's address changes, pasting the code with the new address into *Set
+  Up Sync* is enough; nothing is uploaded again.
+
+Advanced: with `--http` the server speaks plain HTTP, for use behind a proxy. The
+address, token and *Allow unencrypted HTTP* fields stay available under
+*Advanced*, and so does `MANDUA_TOKEN`, which replaces the stored token. Devices
+already set up keep working against a server started with `--http`.
+
+## Installing the server
+
+    make server-install HOST=you@host [DIR=...] [ADDRESS=...] [PORT=8787]
+
+Without `HOST`, it installs on this computer. `DIR` is a path there and defaults
+to `mandua-server` in the home directory.
+
+1. Checks the other computer first and changes nothing if something is missing:
+   Docker usable without `sudo`, x86_64, a writable `DIR`, a free port. Each
+   failure says what to do.
+2. Copies the image over SSH and starts it. The container runs as the user, with a
+   read-only system, at most 512 MB of memory, and starts again after a reboot.
+3. Waits until the server answers from this computer, using the code.
+4. Prints the directory and the connection code. `ADDRESS` defaults to the one SSH
+   reached. If step 3 fails, it says so and names the likely causes, a firewall
+   or an address other devices cannot reach.
+
+- Running it again updates the server and keeps the directory and code. If the new
+  version does not start, the previous one is put back.
+- `make server-code` prints the code again; `make server-uninstall` removes the
+  container and image and prints where the data remains. Both take `HOST`.
+- They touch only the container `mandua-server` and its image.
+- The port is open on every network of that computer, and Docker bypasses
+  firewalls such as `ufw`. `LISTEN=<address>` limits it to one interface, such as
+  a VPN. The documentation advises against exposing it to the internet, as the
+  design has had no security audit.
+
+## Joining from the apps
+
+*Set Up Sync* is the same in both apps, from the command list, the settings, or
+*Sync Now* before being set up. The terminal app shows it as a panel, and works
+with keyboard and mouse.
+
+1. **Connection code.** A code already on the clipboard is not read without
+   asking; the user pastes it. *Advanced* offers address and token.
+2. **Passphrase.** New server: choose one, typed twice. Otherwise: enter it, or the
+   recovery key. If this folder and the server both have notes, it says that they
+   will be combined and that nothing is deleted.
+3. **Recovery key.** New servers only. It can be copied, and finishing needs a
+   confirmation that it was saved.
+4. **First synchronization.** Shows how many files are done, then the result. It
+   can be left running in the background.
+
+*Add Another Device* shows this folder's code, hidden until asked, with a *Copy*
+button and what to do with it. It is available once a folder is set up with a code.
+
+Errors say what happened and what to try. At least these are told apart: no answer,
+a different server at that address, a refused token, a wrong passphrase.
+
+### First launch
+
+An empty folder that is not set up opens with two choices: *Start Fresh* and
+*Connect to My Server*. The choice disappears once there is a note, and starting
+fresh is remembered.
+
+### Elsewhere
+
+- `mandua <notes> sync setup` asks for the code, so that it does not end up in the
+  shell history. `sync setup <url>` keeps working for the advanced way.
+- The terminal app's container uses the host network, as the desktop's does, since
+  a server can be chosen at any time. The app still contacts nothing until set up.
+- MCP has no setup tool on purpose: codes, passphrases and recovery keys should not
+  pass through an AI model. This is an exception to its parity with the apps.
+- The steps live in the core library, not in the apps, for other front ends.
+
+## Order of work
+
+Each step is a commit that works by itself.
+
+1. Data directory, refusing volumes, backup.
+2. Certificate, token, connection code; `sync setup` with a code.
+3. Install, update, code, backup, restore and uninstall commands.
+4. Setup in both apps, *Add Another Device*, first launch.
+
+## Acceptance criteria
+
+- Tests against the real server: a code joins two devices; a server with another
+  certificate never receives the token; cut and malformed codes are refused.
+- A backup taken during writes opens, passes SQLite's integrity check and, once
+  restored, lets devices synchronize with their old code.
+- The server refuses a Docker volume and an unmounted `/data`, and accepts a
+  directory.
+- Installing, updating, restoring and uninstalling are run against a throwaway
+  directory on this computer, and leave the directory in place. A failed update
+  leaves the previous server running.
+- Every step of the setup is driven in both apps, including a wrong passphrase and
+  an unreachable server.
+- Devices set up before this change still synchronize with a `--http` server.
+
+Installing over SSH to a different computer can only be verified with the user.
