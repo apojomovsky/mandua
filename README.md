@@ -119,6 +119,7 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
 | `,` | Turn Vim mode on or off |
+| `m` | Give the mouse to the terminal, or take it back |
 | `s` | Sync now |
 | `Ctrl+S` | Save |
 | `Esc` | Save and return to the list |
@@ -136,6 +137,11 @@ line you are on, and long lines wrap.
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
 | `Tab`, `Shift+Tab` | Indent, unindent |
 | `[[` | Pick a note to link to |
+
+With the mouse, click a note to open it, a checkbox to tick it, and the text to
+edit there. Drag or double-click to select, `Ctrl`+click a link to follow it, and
+scroll with the wheel. Hold `Shift` to select with the terminal instead, or press
+`m` in the list to turn the mouse off. Inside tmux this needs `set -g mouse on`.
 
 Paste from other programs with your terminal's own shortcut. Notes are saved
 after a pause in typing, and when you leave them or quit. See the

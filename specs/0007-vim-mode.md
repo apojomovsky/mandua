@@ -19,6 +19,7 @@ core engine gives both the same behaviour.
   methods. `Esc` returns to Normal mode.
 - In the terminal, `Esc` in Normal mode saves and returns to the note list.
 - Application shortcuts keep working in every mode.
+- In the terminal, dragging the mouse selects as `v` does.
 
 | Group | Keys |
 | --- | --- |

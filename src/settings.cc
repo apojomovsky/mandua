@@ -36,6 +36,7 @@ constexpr Flag kFlags[] = {
     {"live_preview", &Settings::live_preview},
     {"format_bar", &Settings::format_bar},
     {"backlinks", &Settings::backlinks},
+    {"mouse", &Settings::mouse},
 };
 
 constexpr Number kNumbers[] = {

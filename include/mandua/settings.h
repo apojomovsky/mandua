@@ -8,8 +8,7 @@ namespace mandua {
 
 /** @brief User preferences shared by the interfaces.
  *
- * Only `vim_mode` applies to the terminal interface; the rest shape the
- * desktop.
+ * Those about fonts, pixels and panels apply to the desktop only.
  */
 struct Settings {
   /** @brief Whether editors use modal Vim keys. */
@@ -46,6 +45,8 @@ struct Settings {
   bool backlinks = false;
   /** @brief Whether a set up folder is synchronized without asking. */
   bool auto_sync = true;
+  /** @brief Whether the terminal interface takes the mouse. */
+  bool mouse = true;
 };
 
 /** @brief Smallest zoom step. */

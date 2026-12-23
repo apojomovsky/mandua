@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <memory>
 #include <utility>
 
@@ -103,6 +104,7 @@ void Editor::Load(std::string text, bool read_only, std::size_t cursor) {
   text_ = std::move(text);
   read_only_ = read_only;
   stale_ = true;
+  held_.reset();
   undo_.clear();
   redo_.clear();
   CloseStep();
@@ -259,14 +261,16 @@ void Editor::AddCells(Line& line, bool revealed) const {
                                     [&](const Glyph& candidate) {
                                       return candidate.end <= line.begin;
                                     });
+  const auto shown = Shown();
   int column = 0;
   for (auto at = line.begin; at < line.end;) {
     while (glyph != glyphs.end() && glyph->end <= at) ++glyph;
     const bool drawn =
         settings_.live_preview && glyph != glyphs.end() && at >= glyph->lead &&
-        !(editing_ && (glyph->kind == Glyph::Kind::kRule
-                           ? revealed
-                           : cursor_ > glyph->lead && cursor_ < glyph->end));
+        !(shown.editing &&
+          (glyph->kind == Glyph::Kind::kRule
+               ? revealed
+               : shown.cursor > glyph->lead && shown.cursor < glyph->end));
     if (drawn) {
       Cell cell{"•", 1, at, glyph->end, {.colour = kAccent}};
       if (glyph->kind == Glyph::Kind::kTask)
@@ -362,14 +366,20 @@ void Editor::Wrap(Line& line) const {
   line.rows.push_back(row);
 }
 
+Editor::Reveal Editor::Shown() const {
+  if (held_) return *held_;
+  if (Selected()) return {select_begin_, select_end_, cursor_, editing_};
+  return {cursor_, cursor_, cursor_, editing_};
+}
+
 Editor::Line Editor::Lay(std::size_t index) const {
   Line line;
   line.begin = lines_[index];
   line.end = LineEnd(index);
-  const auto from = Selected() ? select_begin_ : cursor_;
-  const auto to = Selected() ? select_end_ : cursor_;
-  const bool revealed = !settings_.live_preview ||
-                        (editing_ && from <= line.end && to >= line.begin);
+  const auto shown = Shown();
+  const bool revealed =
+      !settings_.live_preview ||
+      (shown.editing && shown.begin <= line.end && shown.end >= line.begin);
   AddCells(line, revealed);
   Wrap(line);
   return line;
@@ -397,17 +407,18 @@ Editor::Spot Editor::Locate(const Line& line, std::size_t index,
   return spot;
 }
 
-std::size_t Editor::PositionAt(const Line& line, std::size_t index, int x) {
+Editor::Hit Editor::HitIn(const Line& line, std::size_t index, int x) {
   const auto& row = line.rows[index];
   int at = row.indent;
   for (auto i = row.first; i < row.last; ++i) {
     at += line.cells[i].width;
-    if (at > x) return line.cells[i].begin;
+    if (at > x) return {line.cells[i].begin, line.cells[i].end};
   }
   // The end of a wrapped row is where the next one starts.
   const bool wrapped = index + 1 < line.rows.size();
-  return wrapped && row.last > row.first ? line.cells[row.last - 1].begin
-                                         : line.end;
+  if (!wrapped || row.last == row.first) return {line.end, line.end};
+  const auto& cell = line.cells[row.last - 1];
+  return {cell.begin, cell.end};
 }
 
 int Editor::Gutter() const {
@@ -468,8 +479,12 @@ void Editor::KeepVisible() {
 }
 
 void Editor::Scroll(int pages) {
+  ScrollRows(pages * std::max(height_ - 1, 1));
+}
+
+void Editor::ScrollRows(int rows) {
   Sync();
-  const int rows = pages * std::max(height_ - 1, 1);
+  follow_ = false;
   if (rows < 0) {
     const auto top =
         Back({top_line_, top_row_, 0}, static_cast<std::size_t>(-rows));
@@ -534,11 +549,12 @@ void Editor::DrawRow(ftxui::Screen& screen, const Line& line, const Row& row,
 
 void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
   Sync();
+  box_ = box;
   width_ = box.x_max - box.x_min + 1;
   height_ = box.y_max - box.y_min + 1;
   if (width_ < 1 || height_ < 1) return;
   top_line_ = std::min(top_line_, lines_.size() - 1);
-  if (editing_) KeepVisible();
+  if (editing_ && follow_ && !held_) KeepVisible();
   if (!editing_) left_ = 0;
   const int gutter = Gutter();
   const int x = box.x_min + gutter;
@@ -581,13 +597,15 @@ void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
   if (!offered_.empty()) DrawNames(screen, cursor.x, cursor.y);
 }
 
-void Editor::DrawNames(ftxui::Screen& screen, int x, int y) const {
+void Editor::DrawNames(ftxui::Screen& screen, int x, int y) {
   const auto first = offer_ < kNamesShown ? 0 : offer_ - kNamesShown + 1;
   const auto count = std::min(offered_.size(), kNamesShown);
   // Above the line when there is no room below it.
   const auto rows = static_cast<int>(count);
   const int top = y + rows < screen.dimy() - 4 ? y + 1 : y - rows;
   const int left = std::max(0, std::min(x, screen.dimx() - kNamesWidth - 1));
+  names_first_ = first;
+  names_box_ = {left, left + kNamesWidth - 1, top, top + rows - 1};
   for (int i = 0; i < rows; ++i) {
     const auto entry = first + static_cast<std::size_t>(i);
     const auto glyphs = ftxui::Utf8ToGlyphs(" " + offered_[entry]);
@@ -609,6 +627,8 @@ void Editor::DrawNames(ftxui::Screen& screen, int x, int y) const {
 void Editor::Splice(std::size_t begin, std::size_t end, std::string_view with) {
   text_.replace(begin, end - begin, with);
   stale_ = true;
+  // What was pressed may have moved.
+  held_.reset();
 }
 
 void Editor::Replace(std::size_t begin, std::size_t end, std::string_view with,
@@ -820,6 +840,7 @@ void Editor::ToggleTask() {
 void Editor::Select(std::size_t cursor, bool extend) {
   if (!extend) anchor_ = cursor;
   cursor_ = cursor;
+  follow_ = true;
   select_begin_ = std::min(anchor_, cursor_);
   select_end_ = std::max(anchor_, cursor_);
 }
@@ -841,7 +862,7 @@ void Editor::GoRows(int rows, bool extend) {
     line = Lay(index);
     spot.row = step < 0 ? line.rows.size() - 1 : 0;
   }
-  Select(PositionAt(line, spot.row, column_), extend);
+  Select(HitIn(line, spot.row, column_).begin, extend);
   column_at_ = cursor_;
 }
 
@@ -927,11 +948,138 @@ bool Editor::Find(std::string_view needle, bool forward, bool stay) {
   return true;
 }
 
+// Pointer -------------------------------------------------------------------
+
+Editor::Hit Editor::HitAt(int x, int y) const {
+  const int column = x - box_.x_min - Gutter() + left_;
+  auto index = std::min(top_line_, lines_.size() - 1);
+  auto line = Lay(index);
+  auto row = std::min(top_row_, line.rows.size() - 1);
+  for (int below = y - box_.y_min; below > 0; --below) {
+    if (++row < line.rows.size()) continue;
+    if (index + 1 >= lines_.size()) return {text_.size(), text_.size()};
+    line = Lay(++index);
+    row = 0;
+  }
+  return HitIn(line, row, column);
+}
+
+std::size_t Editor::PositionAt(int x, int y) {
+  Sync();
+  return HitAt(x, y).begin;
+}
+
+bool Editor::PickName(int x, int y) {
+  if (offered_.empty() || !names_box_.Contain(x, y)) return false;
+  offer_ = names_first_ + static_cast<std::size_t>(y - names_box_.y_min);
+  if (offer_ < offered_.size()) AcceptName();
+  return true;
+}
+
+// Only one letter changes, so the cursor, selection and view stay.
+void Editor::Tick(const Glyph& glyph) {
+  const auto anchor = anchor_;
+  const auto begin = select_begin_;
+  const auto end = select_end_;
+  const bool follow = follow_;
+  Replace(glyph.begin + 1, glyph.begin + 2, glyph.done ? " " : "x", cursor_,
+          Kind::kOther);
+  anchor_ = anchor;
+  select_begin_ = begin;
+  select_end_ = end;
+  follow_ = follow;
+}
+
+bool Editor::TickAt(int x, int y) {
+  Sync();
+  if (read_only_ || !settings_.live_preview || !Contains(x, y)) return false;
+  const auto hit = HitAt(x, y);
+  for (const auto& glyph : live_.glyphs) {
+    // The blank after the box counts too, as one cell is a small target.
+    if (glyph.kind == Glyph::Kind::kTask && hit.end > glyph.begin &&
+        hit.begin <= glyph.end && hit.end > hit.begin) {
+      offered_.clear();
+      Tick(glyph);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Editor::TickTask(std::size_t index, std::size_t count) {
+  Sync();
+  std::vector<Glyph> tasks;
+  std::copy_if(live_.glyphs.begin(), live_.glyphs.end(),
+               std::back_inserter(tasks), [](const Glyph& glyph) {
+                 return glyph.kind == Glyph::Kind::kTask;
+               });
+  if (read_only_ || tasks.size() != count || index >= count) return false;
+  Tick(tasks[index]);
+  return true;
+}
+
+void Editor::Press(int x, int y, bool word) {
+  Sync();
+  const auto shown = Shown();
+  pressed_ = HitAt(x, y);
+  SetEditing(true);
+  offered_.clear();
+  message_.clear();
+  held_ = shown;
+  if (word && pressed_.end > pressed_.begin) {
+    const int kind = Class(text_[pressed_.begin]);
+    while (pressed_.begin > 0 && Class(text_[pressed_.begin - 1]) == kind) {
+      --pressed_.begin;
+    }
+    while (pressed_.end < text_.size() && Class(text_[pressed_.end]) == kind) {
+      ++pressed_.end;
+    }
+    return Drag(x, y);
+  }
+  if (!Inserting()) vim_.Reset();
+  Select(Inserting() ? pressed_.begin : Vim::Rest(text_, pressed_.begin),
+         false);
+}
+
+void Editor::Drag(int x, int y) {
+  if (!held_) return;
+  Sync();
+  if (y < box_.y_min || y > box_.y_max) {
+    ScrollRows(y < box_.y_min ? -1 : 1);
+    y = std::clamp(y, box_.y_min, box_.y_max);
+  }
+  // The characters at both ends are included, as terminals do.
+  const auto hit = HitAt(x, y);
+  const auto begin = std::min(hit.begin, pressed_.begin);
+  const auto end = std::max(hit.end, pressed_.end);
+  const bool back = hit.begin < pressed_.begin;
+  if (begin == end) return Select(begin, false);
+  if (settings_.vim_mode) {
+    if (vim_.Mode() == VimMode::kInsert) FeedVim("<Esc>");
+    const auto last = Previous(end);
+    const auto result =
+        vim_.Select(text_, back ? last : begin, back ? begin : last);
+    Select(result.cursor, false);
+    select_begin_ = result.selection_begin;
+    select_end_ = result.selection_end;
+    return;
+  }
+  anchor_ = back ? end : begin;
+  Select(back ? begin : end, true);
+}
+
+void Editor::Release() {
+  held_.reset();
+}
+
 // Keys ----------------------------------------------------------------------
 
 bool Editor::OnEvent(Event event) {
   Sync();
   message_.clear();
+  // Also when the end of a click never arrived.
+  held_.reset();
+  follow_ = true;
   if (HandleNames(event)) return true;
   if (event == Event::CtrlZ || event == Event::CtrlY) {
     event == Event::CtrlZ ? Undo() : Redo();
@@ -1080,6 +1228,14 @@ void Editor::FilterNames() {
   offer_ = 0;
 }
 
+void Editor::AcceptName() {
+  const auto name = offered_[offer_] + "]]";
+  offered_.clear();
+  const bool closed = std::string_view(text_).substr(cursor_).starts_with("]]");
+  Replace(names_from_, closed ? cursor_ + 2 : cursor_, name,
+          names_from_ + name.size(), Kind::kOther);
+}
+
 bool Editor::HandleNames(const Event& event) {
   if (offered_.empty()) return false;
   if (event == Event::Escape) {
@@ -1089,12 +1245,7 @@ bool Editor::HandleNames(const Event& event) {
   } else if (event == Event::ArrowUp) {
     offer_ = (offer_ + offered_.size() - 1) % offered_.size();
   } else if (event == Event::Return || event == Event::Tab) {
-    const auto name = offered_[offer_] + "]]";
-    offered_.clear();
-    const bool closed =
-        std::string_view(text_).substr(cursor_).starts_with("]]");
-    Replace(names_from_, closed ? cursor_ + 2 : cursor_, name,
-            names_from_ + name.size(), Kind::kOther);
+    AcceptName();
   } else {
     // Anything but typing leaves the list.
     if (!event.is_character() && event != Event::Backspace) offered_.clear();

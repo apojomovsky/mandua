@@ -136,6 +136,26 @@ class BracketedPaste {
   BracketedPaste& operator=(const BracketedPaste&) = delete;
 };
 
+// Asks the terminal for clicks, drags and the wheel. Moving without a button
+// is left out, as every event draws the screen again.
+class MouseTracking {
+ public:
+  MouseTracking() = default;
+  ~MouseTracking() { Set(false); }
+  MouseTracking(const MouseTracking&) = delete;
+  MouseTracking& operator=(const MouseTracking&) = delete;
+
+  void Set(bool on) {
+    if (on == on_) return;
+    on_ = on;
+    std::cout << (on ? "\x1b[?1002h\x1b[?1006h" : "\x1b[?1006l\x1b[?1002l")
+              << std::flush;
+  }
+
+ private:
+  bool on_ = false;
+};
+
 // Lets Ctrl+S and Ctrl+Q reach the application instead of pausing output.
 class NoFlowControl {
  public:
@@ -175,6 +195,7 @@ int main(int argc, char** argv) {
     screen.ForceHandleCtrlC(false);
     screen.ForceHandleCtrlZ(false);
     const BracketedPaste bracketed_paste;
+    MouseTracking mouse;
     SyncLabel label;
     // Destroyed before the screen it posts to, as is the synchronization.
     Later autosave([&screen] {
@@ -204,6 +225,9 @@ int main(int argc, char** argv) {
     host.copy = Copy;
     host.schedule = [&autosave](int milliseconds) {
       autosave.Start(milliseconds);
+    };
+    host.mouse = [&mouse](bool taken) {
+      mouse.Set(taken);
     };
     screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(), host));
     workspace.OnChange({});

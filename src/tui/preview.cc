@@ -40,7 +40,8 @@ std::string Clean(const std::string& text) {
   return out;
 }
 
-Element Styled(const std::string& text, const Span& span) {
+Element Styled(const std::string& text, const Span& span,
+               PreviewTargets& targets) {
   auto element = ftxui::text(text);
   if (span.bold) element = element | ftxui::bold;
   if (span.italic) element = element | ftxui::italic;
@@ -51,12 +52,16 @@ Element Styled(const std::string& text, const Span& span) {
     if (span.link.starts_with("https://") || span.link.starts_with("http://")) {
       element = ftxui::hyperlink(Clean(span.link), element);
     }
+    if (span.wiki) {
+      targets.links.push_back({{0, -1, 0, -1}, span.link});
+      element = element | ftxui::reflect(targets.links.back().box);
+    }
   }
   return element;
 }
 
 // Spans joined into words, which wrap without splitting across styles.
-Element Flow(const std::vector<Span>& spans) {
+Element Flow(const std::vector<Span>& spans, PreviewTargets& targets) {
   Elements lines;
   Elements words;
   Elements word;
@@ -89,7 +94,7 @@ Element Flow(const std::vector<Span>& spans) {
           i + 1 != text.size()) {
         continue;
       }
-      word.push_back(Styled(text.substr(start, i + 1 - start), span));
+      word.push_back(Styled(text.substr(start, i + 1 - start), span, targets));
       if (space || length >= kLongestPiece) end_word();
       start = i + 1;
       length = 0;
@@ -99,26 +104,31 @@ Element Flow(const std::vector<Span>& spans) {
   return ftxui::vbox(std::move(lines));
 }
 
-Elements Lay(const std::vector<Block>& blocks, bool spaced);
+Elements Lay(const std::vector<Block>& blocks, bool spaced,
+             PreviewTargets& targets);
 
-Element Body(const Block& block) {
+Element Body(const Block& block, PreviewTargets& targets) {
   Elements parts;
-  if (!block.spans.empty()) parts.push_back(Flow(block.spans));
-  for (auto& child : Lay(block.children, /*spaced=*/false)) {
+  if (!block.spans.empty()) parts.push_back(Flow(block.spans, targets));
+  for (auto& child : Lay(block.children, /*spaced=*/false, targets)) {
     parts.push_back(std::move(child));
   }
   return ftxui::vbox(std::move(parts));
 }
 
-Element List(const Block& list) {
+Element List(const Block& list, PreviewTargets& targets) {
   Elements rows;
   int number = list.level;
   for (const Block& item : list.children) {
     std::string marker = list.ordered ? std::to_string(number++) + "." : "•";
     if (item.task) marker = *item.task ? "☑" : "☐";
+    auto mark = ftxui::text(" " + marker + " ") | ftxui::color(kAccent);
+    if (item.task) {
+      targets.tasks.push_back({0, -1, 0, -1});
+      mark = mark | ftxui::reflect(targets.tasks.back());
+    }
     rows.push_back(
-        ftxui::hbox({ftxui::text(" " + marker + " ") | ftxui::color(kAccent),
-                     Body(item) | ftxui::flex}));
+        ftxui::hbox({std::move(mark), Body(item, targets) | ftxui::flex}));
   }
   return ftxui::vbox(std::move(rows));
 }
@@ -153,42 +163,45 @@ Element Table(const Block& table) {
   return ftxui::hbox({ftxui::gridbox(std::move(grid)), ftxui::filler()});
 }
 
-Element One(const Block& block) {
+Element One(const Block& block, PreviewTargets& targets) {
   switch (block.kind) {
     case Kind::kHeading: {
-      auto heading = Flow(block.spans) | ftxui::bold;
+      auto heading = Flow(block.spans, targets) | ftxui::bold;
       return block.level <= 2 ? heading | ftxui::color(kAccent) : heading;
     }
     case Kind::kCode:
       return Code(block);
     case Kind::kQuote:
-      return ftxui::hbox({ftxui::separatorHeavy() | ftxui::color(kAccent),
-                          ftxui::text(" "),
-                          Body(block) | ftxui::color(kMuted) | ftxui::flex});
+      return ftxui::hbox(
+          {ftxui::separatorHeavy() | ftxui::color(kAccent), ftxui::text(" "),
+           Body(block, targets) | ftxui::color(kMuted) | ftxui::flex});
     case Kind::kList:
-      return List(block);
+      return List(block, targets);
     case Kind::kRule:
       return ftxui::separator() | ftxui::color(kMuted);
     case Kind::kTable:
       return Table(block);
     default:
-      return Body(block);
+      return Body(block, targets);
   }
 }
 
-Elements Lay(const std::vector<Block>& blocks, bool spaced) {
+Elements Lay(const std::vector<Block>& blocks, bool spaced,
+             PreviewTargets& targets) {
   Elements out;
   for (const Block& block : blocks) {
     if (spaced && !out.empty()) out.push_back(ftxui::text(""));
-    out.push_back(One(block));
+    out.push_back(One(block, targets));
   }
   return out;
 }
 
 }  // namespace
 
-ftxui::Element RenderMarkdown(const std::vector<Block>& blocks) {
-  return ftxui::vbox(Lay(blocks, /*spaced=*/true));
+ftxui::Element RenderMarkdown(const std::vector<Block>& blocks,
+                              PreviewTargets& targets) {
+  targets = {};
+  return ftxui::vbox(Lay(blocks, /*spaced=*/true, targets));
 }
 
 }  // namespace mandua
