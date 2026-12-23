@@ -474,6 +474,9 @@ class Tui : public ftxui::ComponentBase {
                bold;
       keys = "y confirm  any other key cancels";
     }
+    if (ShowsNotice()) {
+      prompt = text(" " + Printable(notice_)) | color(Colours().accent) | bold;
+    }
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
     auto screen =
         vbox({hbox({text(" Mandu'a ") | bold | color(Colours().accent),
@@ -1061,8 +1064,11 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::CtrlQ || (event == Event::CtrlC && !Editing())) {
       return Quit();
     }
-    if (event == Event::Custom) return;
-    if (event == NotesChangedEvent()) return ShowChanges();
+    if (event == Event::Custom) return ShowNews();
+    if (event == NotesChangedEvent()) {
+      ShowChanges();
+      return ShowNews();
+    }
     const std::string code = event.input();
     quit_armed_ = false;
     if (drop_) status_.clear();
@@ -1070,6 +1076,12 @@ class Tui : public ftxui::ComponentBase {
     drop_.reset();
     landing_.reset();
     sizing_ = nullptr;
+    // While typing, it leaves insert mode first.
+    if (event == Event::Escape && ShowsNotice() &&
+        (mode_ == Mode::kList || !tab_->editor->Typing())) {
+      notice_.clear();
+      return;
+    }
     if (mode_ == Mode::kAbout) {
       mode_ = Mode::kList;
       return;
@@ -1258,6 +1270,27 @@ class Tui : public ftxui::ComponentBase {
           return (this->*action.run)();
         }
       }
+    }
+  }
+
+  // Whether the notice has the row above the keys.
+  bool ShowsNotice() const {
+    return !notice_.empty() && status_.empty() &&
+           (mode_ == Mode::kList ||
+            (mode_ == Mode::kEditor && tab_->editor->VimPrompt().empty()));
+  }
+
+  void ShowNews() {
+    if (!host_.news) return;
+    auto news = host_.news();
+    if (!news.notice.empty()) {
+      notice_ = std::move(news.notice);
+      status_.clear();
+    }
+    // Elsewhere it would get in the way of what is being asked.
+    if (!news.text.empty() && notice_.empty() &&
+        (mode_ == Mode::kList || mode_ == Mode::kEditor)) {
+      status_ = std::move(news.text);
     }
   }
 
@@ -2151,7 +2184,8 @@ class Tui : public ftxui::ComponentBase {
       if (result && result->conflict) {
         if (!chosen_.folder) chosen_.path = result->id;
         Relist();
-        status_ = "Changed on disk! Your version is in " + result->id;
+        notice_ = "Changed on disk! Your version is in " + result->id +
+                  " (Esc to dismiss)";
       }
       return true;
     } catch (const std::exception& error) {
@@ -2792,6 +2826,8 @@ class Tui : public ftxui::ComponentBase {
   std::string query_;
   std::string name_text_;
   std::string status_;
+  // Stays until dismissed, unlike the status.
+  std::string notice_;
   int line_cursor_ = 0;
   bool quit_armed_ = false;
   // Text being pasted, while it arrives.

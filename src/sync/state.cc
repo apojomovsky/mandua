@@ -35,6 +35,13 @@ State::State(const fs::path& root) : database_(OpenPrivately(root)) {
                "path TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
                "deleted INTEGER NOT NULL, hash BLOB NOT NULL, "
                "content BLOB NOT NULL)");
+  const auto column = sql::Prepare(
+      database_.get(),
+      "SELECT 1 FROM pragma_table_info('files') WHERE name = 'stamp'");
+  if (!sql::Step(database_.get(), column.get())) {
+    sql::Execute(database_.get(),
+                 "ALTER TABLE files ADD COLUMN stamp TEXT NOT NULL DEFAULT ''");
+  }
 }
 
 std::vector<std::string> State::Paths() const {
@@ -45,6 +52,28 @@ std::vector<std::string> State::Paths() const {
     paths.push_back(sql::Column(query.get(), 0));
   }
   return paths;
+}
+
+std::map<std::string, Mark> State::Marks() const {
+  auto* database = database_.get();
+  const auto query =
+      sql::Prepare(database, "SELECT path, revision, stamp FROM files");
+  std::map<std::string, Mark> marks;
+  while (sql::Step(database, query.get())) {
+    marks.emplace(sql::Column(query.get(), 0),
+                  Mark{sqlite3_column_int64(query.get(), 1),
+                       sql::Column(query.get(), 2)});
+  }
+  return marks;
+}
+
+void State::SetStamp(std::string_view path, std::string_view stamp) {
+  auto* database = database_.get();
+  const auto write =
+      sql::Prepare(database, "UPDATE files SET stamp = ? WHERE path = ?");
+  sql::Bind(database, write.get(), 1, stamp);
+  sql::Bind(database, write.get(), 2, path);
+  sql::Run(database, write.get());
 }
 
 std::optional<Entry> State::Find(std::string_view path) const {
@@ -63,7 +92,9 @@ void State::Record(std::string_view path, std::int64_t revision,
                    const std::optional<std::string>& content) {
   auto* database = database_.get();
   const auto write = sql::Prepare(
-      database, "INSERT OR REPLACE INTO files VALUES(?, ?, ?, ?, ?)");
+      database,
+      "INSERT OR REPLACE INTO files(path, revision, deleted, hash, content) "
+      "VALUES(?, ?, ?, ?, ?)");
   sql::Bind(database, write.get(), 1, path);
   sql::Bind(database, write.get(), 2, static_cast<sqlite3_int64>(revision));
   sql::Bind(database, write.get(), 3,

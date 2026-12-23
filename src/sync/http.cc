@@ -3,14 +3,19 @@
 //   GET     /v1/objects           JSON [[id, revision], ...]
 //   GET     /v1/objects/<id>      sealed bytes, revision in a header
 //   PUT     /v1/objects/<id>?base=<revision>
+//   GET     /v1/changes?since=<revision>  latest revision, once later
 #include "mandua/sync/http.h"
 
 #include <httplib.h>
 #include <sodium.h>
 
+#include <algorithm>
 #include <atomic>
 #include <charconv>
+#include <chrono>
+#include <condition_variable>
 #include <filesystem>
+#include <mutex>
 #include <stdexcept>
 
 #include <nlohmann/json.hpp>
@@ -27,6 +32,12 @@ constexpr const char* kRevisionHeader = "X-Mandua-Revision";
 constexpr const char* kObjectPath = "/v1/objects/([0-9a-f]{64})";
 constexpr const char* kBinary = "application/octet-stream";
 constexpr const char* kJson = "application/json";
+
+// Less than the minute after which many proxies give up.
+constexpr auto kLongestWait = std::chrono::seconds(25);
+constexpr int kWaitingDevices = 64;
+// Each connection takes a thread, waiting or not.
+constexpr std::size_t kThreads = kWaitingDevices + 32;
 
 std::string Encode(const VaultRecord& vault) {
   return Json{{"id", vault.id},
@@ -135,6 +146,17 @@ class HttpRemote : public Remote {
     return Number(response.get_header_value(kRevisionHeader));
   }
 
+  std::optional<std::int64_t> WaitForChange(std::int64_t since) override {
+    // Closing an app waits for a connection being made.
+    client_.set_connection_timeout(3);
+    client_.set_read_timeout(kLongestWait + std::chrono::seconds(15));
+    const auto response = Check(
+        Ready().Get(prefix_ + "/v1/changes?since=" + std::to_string(since)),
+        {200, 404, 503});
+    if (response.status != 200) return std::nullopt;
+    return Number(response.body);
+  }
+
  private:
   httplib::Client& Ready() {
     if (cancelled_) throw std::runtime_error("Synchronization was cancelled");
@@ -184,6 +206,12 @@ bool IsLoopback(std::string_view host) {
 
 struct HttpServer::Impl {
   std::unique_ptr<httplib::Server> server;
+  std::mutex mutex;
+  std::condition_variable changed;
+  // Latest revision; every change goes through this server.
+  std::int64_t latest = 0;
+  int waiting = 0;
+  bool stopping = false;
 };
 
 HttpServer::HttpServer(Remote& storage, const Identity& identity)
@@ -215,6 +243,12 @@ void HttpServer::Prepare(Remote& storage, const std::string& token) {
   server.set_payload_max_length(kMaxObjectBytes);
   server.set_tcp_nodelay(true);
   server.set_keep_alive_max_count(100000);
+  server.new_task_queue = [] {
+    return new httplib::ThreadPool(kThreads);
+  };
+  for (const auto& object : storage.List()) {
+    impl_->latest = std::max(impl_->latest, object.revision);
+  }
   // Runs before the body of a request is read.
   const std::string expected = Hash("Bearer " + token, {});
   server.set_pre_routing_handler([expected](const httplib::Request& request,
@@ -255,13 +289,34 @@ void HttpServer::Prepare(Remote& storage, const std::string& token) {
       response.status = 404;
     }
   });
-  server.Put(kObjectPath, [&storage](const httplib::Request& request,
-                                     httplib::Response& response) {
+  server.Get(
+      "/v1/changes", [impl = impl_.get()](const httplib::Request& request,
+                                          httplib::Response& response) {
+        const std::int64_t since = Number(request.get_param_value("since"));
+        std::unique_lock lock(impl->mutex);
+        if (impl->waiting >= kWaitingDevices) {
+          response.status = 503;
+          return;
+        }
+        ++impl->waiting;
+        impl->changed.wait_for(lock, kLongestWait, [&] {
+          return impl->stopping || impl->latest > since;
+        });
+        --impl->waiting;
+        response.set_header("Cache-Control", "no-store");
+        response.set_content(std::to_string(impl->latest), "text/plain");
+      });
+  server.Put(kObjectPath, [&storage, impl = impl_.get()](
+                              const httplib::Request& request,
+                              httplib::Response& response) {
     const auto revision =
         storage.Put(request.matches[1].str(),
                     Number(request.get_param_value("base")), request.body);
     if (revision) {
       response.set_header(kRevisionHeader, std::to_string(*revision));
+      const std::lock_guard lock(impl->mutex);
+      impl->latest = std::max(impl->latest, *revision);
+      impl->changed.notify_all();
     } else {
       response.status = 409;
     }
@@ -287,6 +342,11 @@ void HttpServer::Serve() {
 }
 
 void HttpServer::Stop() {
+  {
+    const std::lock_guard lock(impl_->mutex);
+    impl_->stopping = true;
+  }
+  impl_->changed.notify_all();
   impl_->server->stop();
 }
 

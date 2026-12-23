@@ -1,6 +1,5 @@
 #pragma once
 
-#include <wx/datetime.h>
 #include <wx/eventfilter.h>
 #include <wx/frame.h>
 #include <wx/splitter.h>
@@ -25,6 +24,7 @@
 #include "mandua/commands.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/status.h"
 #include "mandua/workspace.h"
 
 namespace mandua::gui {
@@ -220,6 +220,7 @@ class MainFrame : public wxFrame {
   wxTextCtrl* find_ = nullptr;
   wxTimer autosave_;
   wxTimer recount_;
+  wxTimer clock_;
   std::size_t words_ = 0;
   wxString message_;
   bool warning_ = false;
@@ -230,9 +231,9 @@ class MainFrame : public wxFrame {
   sync::AutoStatus connection_;
   // Address of the server; empty if there is none.
   wxString server_;
-  wxDateTime synced_at_;
-  bool sync_asked_ = false;
-  bool sync_failed_ = false;
+  sync::SyncNews news_;
+  // The message that goes away by itself.
+  wxString passing_;
   // Last, so that it stops before what it reports to goes away.
   std::unique_ptr<sync::AutoSync> sync_;
 };
