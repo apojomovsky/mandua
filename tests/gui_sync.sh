@@ -99,10 +99,13 @@ received "from the desktop"
 
 printf '# Shared\nfrom elsewhere\n' | "$cli" "$other" put shared
 "$cli" "$other" sync >/dev/null
+# Arrives without asking, long before the next look at the server.
+eventually grep -q "from elsewhere" "$notes/shared.md"
+sleep 1
+shot 22-received
 key ctrl+shift+p
 text "sync now"
 key Return
-eventually grep -q "from elsewhere" "$notes/shared.md"
 sleep 1
 shot 22-synced
 # Typing into the reloaded tab must build on what arrived.

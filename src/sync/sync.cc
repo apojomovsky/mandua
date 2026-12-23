@@ -1,5 +1,10 @@
 #include "mandua/sync/sync.h"
 
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <time.h>
+#endif
+
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -42,6 +47,29 @@ Kind Inspect(const fs::path& root, std::string_view path) {
     return Kind::kSkipped;
   }
   return Kind::kFile;
+}
+
+// Tells whether a file is the one seen before without reading it. Empty if it
+// was written so recently that another write could leave the same times.
+std::string Stamp(const fs::path& file) {
+#ifdef _WIN32
+  static_cast<void>(file);
+  return {};
+#else
+  struct stat status{};
+  if (lstat(file.c_str(), &status) != 0) return {};
+  constexpr std::int64_t second = 1000000000;
+  const auto nanoseconds = [](const timespec& time) {
+    return static_cast<std::int64_t>(time.tv_sec) * second + time.tv_nsec;
+  };
+  timespec now{};
+  clock_gettime(CLOCK_REALTIME, &now);
+  const auto written = nanoseconds(status.st_mtim);
+  const auto changed = nanoseconds(status.st_ctim);
+  if (std::max(written, changed) > nanoseconds(now) - 2 * second) return {};
+  return std::to_string(status.st_ino) + ":" + std::to_string(status.st_size) +
+         ":" + std::to_string(written) + ":" + std::to_string(changed);
+#endif
 }
 
 Content ReadFile(const fs::path& root, std::string_view path) {
@@ -136,6 +164,7 @@ class Run {
     RefuseEmptied();
     for (const auto& object : remote_.List()) {
       listed_.emplace(object.id, object.revision);
+      report_.cursor = std::max(report_.cursor, object.revision);
     }
     ReceiveChanges();
     SendChanges();
@@ -201,16 +230,25 @@ class Run {
     for (auto& path : LocalFiles(root_)) paths.insert(std::move(path));
     for (auto& path : state_.Paths()) paths.insert(std::move(path));
     for (const auto& path : handled_) paths.erase(path);
+    const auto marks = state_.Marks();
     std::size_t done = 0;
     for (const auto& path : paths) {
       Tell({true, done++, paths.size()});
       const Kind kind = Inspect(root_, path);
       if (kind == Kind::kSkipped) continue;
-      const Content local = ReadFile(root_, path);
-      const auto entry = state_.Find(path);
       const auto at = listed_.find(ObjectId(key_, path));
       const std::int64_t revision = at == listed_.end() ? 0 : at->second;
+      // Taken before reading, so that a later change is never missed.
+      const std::string stamp = Stamp(root_ / PathFromUtf8(path));
+      const auto mark = marks.find(path);
+      if (mark != marks.end() && !stamp.empty() &&
+          mark->second.stamp == stamp && mark->second.revision == revision) {
+        continue;
+      }
+      const Content local = ReadFile(root_, path);
+      const auto entry = state_.Find(path);
       if (entry && revision == entry->revision && !Changed(local, entry)) {
+        if (local && !stamp.empty()) state_.SetStamp(path, stamp);
         continue;
       }
       if (!entry && !local) continue;
@@ -333,6 +371,8 @@ class Run {
       report_.pending.push_back(path + ": changed on the server meanwhile");
       return;
     }
+    // Otherwise somebody else sent something in between.
+    if (*revision == report_.cursor + 1) report_.cursor = *revision;
     state_.Record(path, *revision, content);
     report_.uploaded.push_back(path);
   }

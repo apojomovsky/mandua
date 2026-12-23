@@ -1,5 +1,6 @@
 #include "gui/main_frame.h"
 
+#include <wx/datetime.h>
 #include <wx/dcbuffer.h>
 #include <wx/eventfilter.h>
 #include <wx/menu.h>
@@ -9,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -100,6 +102,10 @@ class Splitter : public wxSplitterWindow {
   }
 };
 
+// How long news stay, and between updates of how long ago the last
+// synchronization was.
+constexpr int kClockPause = 10000;
+
 }  // namespace
 
 MainFrame::MainFrame(const std::filesystem::path& root)
@@ -108,7 +114,8 @@ MainFrame::MainFrame(const std::filesystem::path& root)
       workspace_(root),
       settings_(LoadSettings(root)),
       autosave_(this),
-      recount_(this) {
+      recount_(this),
+      clock_(this) {
   ApplyTheme(settings_);
   SetMinSize(FromDIP(wxSize(640, 400)));
   SetSize(FromDIP(wxSize(1200, 780)));
@@ -143,6 +150,17 @@ MainFrame::MainFrame(const std::filesystem::path& root)
         Recount();
       },
       recount_.GetId());
+  Bind(
+      wxEVT_TIMER,
+      [this](wxTimerEvent&) {
+        if (!passing_.empty() && message_ == passing_) {
+          message_.clear();
+          UpdateState();
+        }
+        passing_.clear();
+        ShowConnection();
+      },
+      clock_.GetId());
   Bind(wxEVT_ACTIVATE, [this](wxActivateEvent& event) {
     if (!IsBeingDeleted()) {
       if (event.GetActive()) {
@@ -244,38 +262,17 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
   if (sync_dialog_ != nullptr) sync_dialog_->ShowProgress(status);
   // Only more of the run already shown.
   if (status.progress) return;
-  // While running, the reason of the last failure is still worth knowing.
-  if (status.state == sync::AutoState::kSyncing) {
-    connection_.state = status.state;
-  } else {
-    connection_ = status;
-  }
-  if (status.state == sync::AutoState::kIdle) synced_at_ = wxDateTime::Now();
+  connection_ = status;
   ReadServer();
-  const sync::Report& report = status.report;
-  if (sync::ChangedLocalFiles(report)) ReloadExternalChanges();
-  if (!report.conflicts.empty()) {
-    notice_ = wxString::Format(
-        "Sync kept both versions of %zu notes, see the conflict copies "
-        "(Esc to dismiss)",
-        report.conflicts.size());
+  if (sync::ChangedLocalFiles(status.report)) ReloadExternalChanges();
+  const auto news = news_.Read(status);
+  if (!news.notice.empty()) notice_ = Utf(news.notice);
+  if (!news.text.empty() || !news.notice.empty()) {
+    Report(Utf(news.text), news.warning);
+    passing_ = news.warning ? wxString() : message_;
   }
-  if (status.state == sync::AutoState::kFailed) {
-    // Retries stay quiet unless somebody is waiting for the answer.
-    if (!sync_failed_ || sync_asked_) {
-      Report("Sync failed: " + Utf(status.error), /*warning=*/true);
-    }
-    sync_failed_ = true;
-    sync_asked_ = false;
-  } else if (status.state == sync::AutoState::kIdle) {
-    sync_failed_ = false;
-    if (sync_asked_) {
-      Report(wxString::Format("Synced: %zu received, %zu sent",
-                              report.downloaded.size(),
-                              report.uploaded.size()));
-    }
-    sync_asked_ = false;
-  }
+  // From now, so that the message stays as long as it should.
+  clock_.Start(kClockPause);
   ShowConnection();
   UpdateState();
 }
@@ -295,32 +292,34 @@ void MainFrame::ShowConnection() {
   const Theme& colours = Colours();
   Bar::Item item;
   item.colour = colours.muted;
+  item.text = Utf(sync::StatusLabel(connection_, settings_.auto_sync,
+                                    std::chrono::system_clock::now()));
+  item.hint = server_;
   switch (connection_.state) {
     case sync::AutoState::kSyncing:
-      item.text = wxString::FromUTF8("Syncing\xe2\x80\xa6");
       item.hint = "Synchronizing with " + server_;
       item.colour = colours.accent;
       break;
     case sync::AutoState::kFailed:
-      item.text = connection_.unreachable ? "Offline" : "Sync error";
-      item.hint = server_ + "\n" + Utf(connection_.error);
+      item.hint += "\n" + Utf(connection_.error);
       item.colour = colours.warning;
       break;
     case sync::AutoState::kIdle:
-      if (settings_.auto_sync) {
-        item.text = "Connected";
+      if (connection_.unsent) {
+        item.colour = colours.accent;
+      } else if (settings_.auto_sync) {
         item.hint = "Connected to " + server_;
         item.colour = colours.good;
-        break;
       }
-      [[fallthrough]];
+      break;
     case sync::AutoState::kOff:
       item.text = settings_.auto_sync ? "Connecting" : "Auto sync off";
-      item.hint = server_;
       break;
   }
-  if (synced_at_.IsValid()) {
-    item.hint += "\nLast synchronized at " + synced_at_.FormatISOTime();
+  if (connection_.synced_at) {
+    const wxDateTime at(
+        std::chrono::system_clock::to_time_t(*connection_.synced_at));
+    item.hint += "\nLast synchronized at " + at.FormatISOTime();
   }
   if (connection_.state != sync::AutoState::kSyncing) {
     item.hint += "\nClick to synchronize now";
@@ -367,7 +366,7 @@ void MainFrame::OfferSetup() {
 }
 
 void MainFrame::RequestSync() {
-  sync_asked_ = true;
+  news_.Ask();
   Report(wxString::FromUTF8("Syncing\xe2\x80\xa6"));
   sync_->Request();
 }

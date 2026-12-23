@@ -13,9 +13,14 @@ or [either app](0021-easy-sync-setup.md).
 ## When it runs
 
 - When the interface starts.
-- A few seconds after the last local change. Continuous changes cannot postpone
-  it indefinitely.
-- Every minute, to receive changes made elsewhere.
+- One second after the last local change is saved. Continuous changes cannot
+  postpone it beyond ten seconds.
+- As soon as the server announces a change made elsewhere: each open interface keeps
+  a request waiting there. What the device sent itself does not count.
+- Every minute as well, for servers that cannot announce changes and for files
+  changed here by other programs.
+- When the server stops answering, and when it is back. It is tried after 5 seconds,
+  then less and less often, down to once a minute.
 - When asked: *Sync Now* on the desktop, `s` in the terminal list, `sync_notes`
   over MCP.
 - On exit, if a change has not been sent yet. Exit waits at most five seconds.
@@ -33,29 +38,34 @@ Turning *Automatic sync* off in the settings leaves only the explicit requests.
 - `sync_notes` reports what its own run moved, not what earlier background runs
   already did.
 - A folder that was never set up shows nothing and uses no network.
-- The terminal app saves on leaving a note, so that is when an edit is sent.
+- The announcement only says that something changed. What changed stays encrypted.
 
 ## Connection status
 
-The desktop status bar tells how the last contact with the server went:
+Both apps tell how things are, the desktop in its status bar and the terminal app
+in its top row:
 
 | Shown | Meaning |
 | --- | --- |
-| Connected | The last synchronization succeeded |
+| Synced just now, Synced 20 s ago | Everything was the same on both sides then |
+| Changes to send | A saved change has not reached the server yet |
 | Syncing | One is running |
 | Offline | The server could not be reached |
 | Sync error | The server was reached, or could be, but it failed |
 | Auto sync off | Contact happens only on request |
 
-- Pointing at it shows the server, the time of the last success and the error.
+- What arrives is named, as in *Received Groceries*, and so is what was removed.
+- When both versions of a note were kept, both apps say where the other one is until
+  `Esc` is pressed.
+- On the desktop, pointing at it shows the server, the time of the last success and the error.
   Clicking it synchronizes now.
-- There is no permanent connection: a server that goes away or comes back is
-  noticed at the next synchronization, within a minute.
 - A folder that was never set up shows nothing.
 
 ## Acceptance criteria
 
 - A change made on one device appears on another with both apps open.
+- It takes about a second from being sent, and does not wait for the minute.
+- A device is not woken by its own changes.
 - Bursts of changes cause one synchronization.
 - A pending change is sent when the interface exits.
 - An unresponsive server cannot keep an interface from closing.

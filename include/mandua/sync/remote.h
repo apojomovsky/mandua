@@ -98,6 +98,17 @@ class Remote {
   virtual std::optional<std::int64_t> Put(std::string_view id,
                                           std::int64_t base,
                                           std::string_view data) = 0;
+
+  /** @brief Waits until something is newer than a revision, or for a while.
+   * @param since Revision up to which everything is known.
+   * @return Latest revision, which may still be that one, or an empty optional
+   * if this remote cannot tell now.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual std::optional<std::int64_t> WaitForChange(std::int64_t since) {
+    static_cast<void>(since);
+    return std::nullopt;
+  }
 };
 
 }  // namespace mandua::sync

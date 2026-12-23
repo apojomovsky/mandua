@@ -7,6 +7,7 @@
 #include <ftxui/component/event.hpp>
 
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/status.h"
 #include "mandua/workspace.h"
 
 namespace mandua {
@@ -15,6 +16,9 @@ namespace mandua {
 struct TuiHost {
   /** @brief Short synchronization state, empty when not set up. */
   std::function<std::string()> status = {};
+  /** @brief Takes what there is to tell about it, once; read upon every
+   * NotesChangedEvent() and custom event. */
+  std::function<sync::SyncMessage()> news = {};
   /** @brief How the synchronization goes. */
   std::function<sync::AutoStatus()> sync = {};
   /** @brief Draws again; called on another thread. */

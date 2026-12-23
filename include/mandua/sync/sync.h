@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -54,6 +55,8 @@ struct Report {
   std::vector<std::string> conflicts;
   /** @brief Explanations of files left for the next run. */
   std::vector<std::string> pending;
+  /** @brief Revision up to which everything on the server is known. */
+  std::int64_t cursor = 0;
 };
 
 /** @brief Another process or interface is synchronizing the same folder. */

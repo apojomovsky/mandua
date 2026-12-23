@@ -18,10 +18,21 @@ struct Connection {
   bool cancelled = false;
 };
 
+// Replaces the connection, unless it was cancelled meanwhile.
+Remote& Use(Connection& connection, std::unique_ptr<Remote> remote) {
+  const std::lock_guard lock(connection.mutex);
+  if (connection.cancelled) {
+    throw std::runtime_error("Synchronization was cancelled");
+  }
+  connection.remote = std::move(remote);
+  return *connection.remote;
+}
+
 }  // namespace
 
 Job DeviceJob(const std::filesystem::path& root) {
   auto connection = std::make_shared<Connection>();
+  auto waiting = std::make_shared<Connection>();
   return {[root] {
             try {
               return LoadConfig(root).has_value();
@@ -34,21 +45,23 @@ Job DeviceJob(const std::filesystem::path& root) {
             const auto config = LoadConfig(root);
             if (!config)
               throw std::runtime_error("Synchronization is not set up");
-            auto remote = Connect(config->server);
-            Remote* using_now = remote.get();
-            {
-              const std::lock_guard lock(connection->mutex);
-              if (connection->cancelled) {
-                throw std::runtime_error("Synchronization was cancelled");
-              }
-              connection->remote = std::move(remote);
-            }
-            return Synchronize(root, *using_now, config->key, progress);
+            return Synchronize(root, Use(*connection, Connect(config->server)),
+                               config->key, progress);
           },
           [connection] {
             const std::lock_guard lock(connection->mutex);
             connection->cancelled = true;
             if (connection->remote) connection->remote->Cancel();
+          },
+          [root, waiting](std::int64_t since) -> std::optional<std::int64_t> {
+            const auto config = LoadConfig(root);
+            if (!config) return std::nullopt;
+            return Use(*waiting, Connect(config->server)).WaitForChange(since);
+          },
+          [waiting] {
+            const std::lock_guard lock(waiting->mutex);
+            waiting->cancelled = true;
+            if (waiting->remote) waiting->remote->Cancel();
           }};
 }
 
@@ -93,13 +106,25 @@ AutoSync::AutoSync(Job job, Listener listener, bool enabled, Timing timing)
       enabled_(enabled),
       worker_([this] {
         Loop();
-      }) {}
+      }) {
+  if (!job_.wait) return;
+  watched_ = false;
+  watcher_ = std::thread([this] {
+    WatchUntilStopped();
+  });
+}
 
 AutoSync::~AutoSync() {
   {
     std::unique_lock lock(mutex_);
     stopping_ = true;
     wake_.notify_all();
+    watch_.notify_all();
+    if (job_.stop_waiting) {
+      lock.unlock();
+      job_.stop_waiting();
+      lock.lock();
+    }
     if (!done_.wait_for(lock, timing_.grace,
                         [this] {
                           return finished_;
@@ -110,6 +135,20 @@ AutoSync::~AutoSync() {
     }
   }
   worker_.join();
+  if (!watcher_.joinable()) return;
+  {
+    std::unique_lock lock(mutex_);
+    // A request that was just about to start would miss being stopped.
+    while (!done_.wait_for(lock, std::chrono::milliseconds(50), [this] {
+      return watched_;
+    })) {
+      if (!job_.stop_waiting) continue;
+      lock.unlock();
+      job_.stop_waiting();
+      lock.lock();
+    }
+  }
+  watcher_.join();
 }
 
 void AutoSync::Changed() {
@@ -146,6 +185,7 @@ void AutoSync::SetEnabled(bool enabled) {
   if (enabled && !enabled_) due_ = Clock::now();
   enabled_ = enabled;
   wake_.notify_all();
+  watch_.notify_all();
 }
 
 void AutoSync::Loop() {
@@ -157,6 +197,18 @@ void AutoSync::Loop() {
       RunOnce(lock);
       // One last attempt is enough.
       if (stopping_) break;
+    } else if (changed_ && !told_) {
+      told_ = true;
+      if (status_.state == AutoState::kOff) continue;
+      status_.unsent = true;
+      status_.finished = false;
+      // Told already.
+      auto left = std::move(status_.report.pending);
+      status_.report = {};
+      status_.report.pending = std::move(left);
+      lock.unlock();
+      if (listener_) listener_(status_);
+      lock.lock();
     } else if (enabled_) {
       // Copied, as waiting releases the lock that protects `due_`.
       const auto until = due_;
@@ -169,30 +221,95 @@ void AutoSync::Loop() {
   done_.notify_all();
 }
 
+void AutoSync::WatchUntilStopped() {
+  Watch();
+  const std::lock_guard lock(mutex_);
+  watched_ = true;
+  done_.notify_all();
+}
+
+void AutoSync::Watch() {
+  std::unique_lock lock(mutex_);
+  auto pause = timing_.retry;
+  while (!stopping_) {
+    if (!enabled_ || !contacted_) {
+      watch_.wait(lock);
+    } else if (WatchOnce(lock)) {
+      pause = timing_.retry;
+    } else {
+      watch_.wait_for(lock, pause, [this] {
+        return stopping_;
+      });
+      pause = std::min(2 * pause, timing_.interval);
+    }
+  }
+}
+
+// Returns whether the server can be asked again right away.
+bool AutoSync::WatchOnce(std::unique_lock<std::mutex>& lock) {
+  const std::int64_t since = cursor_;
+  std::optional<std::int64_t> latest;
+  bool answered = true;
+  lock.unlock();
+  try {
+    latest = job_.wait(since);
+  } catch (const std::exception&) {
+    answered = false;
+  }
+  lock.lock();
+  // What is being sent now would look like news from elsewhere.
+  watch_.wait(lock, [this] {
+    return stopping_ || !running_;
+  });
+  if (stopping_ || !enabled_) return true;
+  // The server cannot tell.
+  if (answered && !latest) return false;
+  const bool failed = failure_ != nullptr;
+  // Also to show that the server went away, or is back.
+  if (answered == failed || (answered && *latest > cursor_)) {
+    const std::uint64_t before = completed_;
+    due_ = Clock::now();
+    wake_.notify_all();
+    watch_.wait(lock, [&] {
+      return stopping_ || !enabled_ || completed_ != before;
+    });
+  }
+  return answered && failure_ == nullptr;
+}
+
 void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
+  const bool sending = changed_ || unsent_;
   requested_ = false;
   changed_ = false;
+  told_ = false;
+  running_ = true;
   const std::uint64_t number = ++started_;
   lock.unlock();
 
   const auto tell = [this](AutoStatus status) {
     if (listener_) listener_(status);
   };
+  AutoStatus syncing;
+  syncing.state = AutoState::kSyncing;
+  syncing.unsent = sending;
+  syncing.synced_at = status_.synced_at;
   AutoStatus status;
   std::optional<Report> report;
   std::exception_ptr failure;
   bool busy = false;
   try {
     if (job_.ready()) {
-      tell({AutoState::kSyncing, {}, {}});
+      tell(syncing);
       auto told = Clock::now();
       report = job_.run([&](const Progress& progress) {
         // Often enough to look alive, whatever the number of files.
         if (Clock::now() - told < kProgressPause) return;
         told = Clock::now();
-        tell({AutoState::kSyncing, {}, {}, false, progress});
+        syncing.progress = progress;
+        tell(syncing);
       });
       status = {AutoState::kIdle, {}, *report};
+      status_.synced_at = std::chrono::system_clock::now();
     }
   } catch (const Busy&) {
     busy = true;
@@ -206,9 +323,17 @@ void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
               {},
               dynamic_cast<const Unreachable*>(&error) != nullptr};
   }
+  status.unsent = failure != nullptr && sending;
+  status.finished = true;
+  status.synced_at = status_.synced_at;
   tell(status);
+  status_ = std::move(status);
 
   lock.lock();
+  running_ = false;
+  unsent_ = failure != nullptr && sending;
+  contacted_ = contacted_ || report || failure;
+  if (report) cursor_ = report->cursor;
   completed_ = number;
   report_ = std::move(report);
   failure_ = failure;
@@ -216,6 +341,7 @@ void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
   due_ = Clock::now() + (changed_ ? timing_.settle : timing_.interval);
   if (busy) latest_ = due_;
   done_.notify_all();
+  watch_.notify_all();
 }
 
 }  // namespace mandua::sync

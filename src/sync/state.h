@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,6 +23,14 @@ struct Entry {
   std::string content;
 };
 
+/** @brief What tells that a file needs no work, without reading it. */
+struct Mark {
+  /** @brief Server revision it corresponds to. */
+  std::int64_t revision = 0;
+  /** @brief Its size and times when it was that version; may be empty. */
+  std::string stamp;
+};
+
 /** @brief The device's database, `.mandua/sync.sqlite`. */
 class State {
  public:
@@ -30,6 +39,10 @@ class State {
 
   /** @brief Returns every path ever synchronized. */
   std::vector<std::string> Paths() const;
+  /** @brief Returns the marks of every path ever synchronized. */
+  std::map<std::string, Mark> Marks() const;
+  /** @brief Remembers that @p path had @p stamp as last synchronized. */
+  void SetStamp(std::string_view path, std::string_view stamp);
   /** @brief Returns what was last synchronized for @p path, if anything. */
   std::optional<Entry> Find(std::string_view path) const;
   /**

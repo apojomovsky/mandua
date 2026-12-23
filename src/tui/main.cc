@@ -18,28 +18,37 @@
 
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/status.h"
 #include "tui/tui.h"
 
 namespace {
+
+constexpr int kClockPause = 10000;
 
 // Written by the synchronization thread and read while drawing.
 class SyncLabel {
  public:
   void Set(const mandua::sync::AutoStatus& status) {
-    using mandua::sync::AutoState;
-    std::string text;
-    if (status.state == AutoState::kSyncing) {
-      text = "Syncing…";
-    } else if (status.state == AutoState::kFailed) {
-      text = "Sync failed: " + status.error;
-    } else if (status.state == AutoState::kIdle) {
-      const auto pending = status.report.pending.size();
-      text = pending ? "Synced, " + std::to_string(pending) + " pending"
-                     : "Synced";
-    }
     const std::lock_guard lock(mutex_);
-    text_ = std::move(text);
+    auto message = news_.Read(status);
+    if (!message.text.empty()) message_.text = std::move(message.text);
+    if (!message.notice.empty()) message_.notice = std::move(message.notice);
     status_ = status;
+  }
+
+  void Ask() {
+    const std::lock_guard lock(mutex_);
+    news_.Ask();
+  }
+
+  void SetAutomatic(bool automatic) {
+    const std::lock_guard lock(mutex_);
+    automatic_ = automatic;
+  }
+
+  mandua::sync::SyncMessage Take() {
+    const std::lock_guard lock(mutex_);
+    return std::exchange(message_, {});
   }
 
   mandua::sync::AutoStatus Status() {
@@ -49,12 +58,14 @@ class SyncLabel {
 
   std::string Get() {
     const std::lock_guard lock(mutex_);
-    return text_;
+    return StatusLabel(status_, automatic_, std::chrono::system_clock::now());
   }
 
  private:
   std::mutex mutex_;
-  std::string text_;
+  bool automatic_ = true;
+  mandua::sync::SyncNews news_;
+  mandua::sync::SyncMessage message_;
   mandua::sync::AutoStatus status_;
 };
 
@@ -208,6 +219,14 @@ int main(int argc, char** argv) {
     Later autosave([&screen] {
       screen.PostEvent(mandua::AutosaveEvent());
     });
+    // Keeps up how long ago the last synchronization was.
+    Later clock([&screen, &clock] {
+      screen.PostEvent(ftxui::Event::Custom);
+      clock.Start(kClockPause);
+    });
+    clock.Start(kClockPause);
+    const bool automatic = mandua::LoadSettings(argv[1]).auto_sync;
+    label.SetAutomatic(automatic);
     mandua::sync::AutoSync sync(
         mandua::sync::DeviceJob(argv[1]),
         [&](const mandua::sync::AutoStatus& status) {
@@ -218,7 +237,7 @@ int main(int argc, char** argv) {
             screen.PostEvent(ftxui::Event::Custom);
           }
         },
-        mandua::LoadSettings(argv[1]).auto_sync);
+        automatic);
     workspace.OnChange([&sync] {
       sync.Changed();
     });
@@ -226,20 +245,25 @@ int main(int argc, char** argv) {
     host.status = [&label] {
       return label.Get();
     };
+    host.news = [&label] {
+      return label.Take();
+    };
     host.sync = [&label] {
       return label.Status();
     };
     host.wake = [&screen] {
       screen.PostEvent(ftxui::Event::Custom);
     };
-    host.request = [&sync] {
+    host.request = [&sync, &label] {
+      label.Ask();
       sync.Request();
     };
     host.copy = Copy;
     host.schedule = [&autosave](int milliseconds) {
       autosave.Start(milliseconds);
     };
-    host.auto_sync = [&sync](bool enabled) {
+    host.auto_sync = [&sync, &label](bool enabled) {
+      label.SetAutomatic(enabled);
       sync.SetEnabled(enabled);
     };
     host.mouse = [&mouse](bool taken) {

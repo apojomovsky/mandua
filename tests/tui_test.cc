@@ -6,6 +6,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -78,6 +79,45 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
   REQUIRE_FALSE(workspace.Read("work/Ideas").has_value());
   Type(tui, "q");
   REQUIRE(quits == 1);
+}
+
+TEST_CASE(
+    "the terminal app tells what arrived and which note has two versions") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  mandua::sync::SyncMessage message;
+  auto tui = mandua::MakeTui(workspace, [] {}, {.news = [&] {
+                               return std::exchange(message, {});
+                             }});
+  const auto shows = [&](const char* text) {
+    return Draw(tui).find(text) != std::string::npos;
+  };
+  message.text = "Received Groceries";
+  tui->OnEvent(ftxui::Event::Custom);
+  CHECK(shows("Received Groceries"));
+  tui->OnEvent(ftxui::Event::ArrowDown);
+  CHECK_FALSE(shows("Received Groceries"));
+
+  message.notice = "Your version is in b-conflict";
+  message.text = "Received Groceries";
+  tui->OnEvent(mandua::NotesChangedEvent());
+  CHECK(shows("b-conflict"));
+  tui->OnEvent(ftxui::Event::Escape);
+  CHECK_FALSE(shows("b-conflict"));
+
+  message.notice = "Your version is in a-conflict";
+  tui->OnEvent(mandua::NotesChangedEvent());
+  tui->OnEvent(ftxui::Event::ArrowDown);
+  CHECK(shows("a-conflict"));
+  // While typing, Esc keeps its meaning.
+  tui->OnEvent(ftxui::Event::Return);
+  Type(tui, "i");
+  CHECK(shows("a-conflict"));
+  tui->OnEvent(ftxui::Event::Escape);
+  CHECK(shows("a-conflict"));
+  tui->OnEvent(ftxui::Event::Escape);
+  CHECK_FALSE(shows("a-conflict"));
 }
 
 TEST_CASE("changes arriving from elsewhere are shown without losing edits") {

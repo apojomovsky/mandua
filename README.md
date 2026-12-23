@@ -244,11 +244,13 @@ make sync-setup   # Once; asks for the connection code
 make sync
 ```
 
-The status bar shows whether the last contact with the server worked: point at it
-for details, click it to synchronize now.
+Both apps show how things are, such as *Synced 20 s ago* or *Changes to send*, and
+name what arrives. On the desktop, point at it for details or click it to synchronize
+now; in the terminal app press `s`. When a note was edited on two devices at once and
+the edits cannot be merged, both versions are kept and you are told where yours is.
 
-After setup, the apps and the MCP server synchronize on start, a few seconds
-after a change, every minute, and before closing. Turn *Automatic sync* off in
+After setup, the apps and the MCP server synchronize on start, a second
+after a change, as soon as another device sends one, and before closing. Turn *Automatic sync* off in
 the settings to synchronize only on request. See the
 [automatic sync specification](specs/0010-automatic-sync.md).
 

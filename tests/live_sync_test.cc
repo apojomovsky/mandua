@@ -1,0 +1,403 @@
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "mandua/files.h"
+#include "mandua/sync/auto_sync.h"
+#include "mandua/sync/http.h"
+#include "mandua/sync/status.h"
+#include "mandua/sync/sync.h"
+
+#include "test_directory.h"
+#include "test_server.h"
+
+namespace {
+
+using mandua::sync::AutoState;
+using mandua::sync::AutoStatus;
+using mandua::sync::AutoSync;
+using mandua::sync::StatusLabel;
+using std::chrono::milliseconds;
+using std::chrono::seconds;
+using std::chrono::steady_clock;
+
+// Only an announcement can wake a device in time.
+constexpr mandua::sync::Timing kPatient{milliseconds(30), milliseconds(600000),
+                                        milliseconds(2000), milliseconds(50)};
+
+template <typename Condition>
+bool Eventually(Condition condition) {
+  for (int i = 0; i < 1000; ++i) {
+    if (condition()) return true;
+    std::this_thread::sleep_for(milliseconds(5));
+  }
+  return false;
+}
+
+void Settle() {
+  std::this_thread::sleep_for(milliseconds(300));
+}
+
+// Folders already set up with one server.
+struct Devices {
+  Devices() {
+    const auto remote = mandua::sync::Connect(server.Access());
+    key =
+        mandua::sync::CreateVault(*remote, "correct horse", {1, 8U << 10U}).key;
+    for (const auto* root : {&first, &second}) {
+      mandua::sync::SaveConfig(root->Path(), {server.Access(), key});
+    }
+  }
+
+  mandua::sync::Report Sync(const TemporaryDirectory& device) const {
+    const auto remote = mandua::sync::Connect(server.Access());
+    return mandua::sync::Synchronize(device.Path(), *remote, key);
+  }
+
+  TestServer server;
+  TemporaryDirectory first;
+  TemporaryDirectory second;
+  mandua::sync::VaultKey key;
+};
+
+// Keeps what a device tells.
+class Heard {
+ public:
+  AutoSync::Listener Listen() {
+    return [this](const AutoStatus& status) {
+      const std::lock_guard lock(mutex_);
+      all_.push_back(status);
+    };
+  }
+  int Finished() const {
+    const std::lock_guard lock(mutex_);
+    int count = 0;
+    for (const auto& status : all_) count += status.finished ? 1 : 0;
+    return count;
+  }
+  AutoStatus Last() const {
+    const std::lock_guard lock(mutex_);
+    return all_.empty() ? AutoStatus() : all_.back();
+  }
+
+ private:
+  mutable std::mutex mutex_;
+  std::vector<AutoStatus> all_;
+};
+
+}  // namespace
+
+TEST_CASE("live: the server answers as soon as something changes") {
+  const Devices devices;
+  mandua::WriteFileAtomically(devices.first.Path() / "a.md", "a");
+  const auto cursor = devices.Sync(devices.first).cursor;
+  CHECK(cursor == 1);
+  const auto remote = mandua::sync::Connect(devices.server.Access());
+  CHECK(remote->WaitForChange(0) == 1);
+
+  std::atomic<bool> answered{false};
+  std::optional<std::int64_t> latest;
+  std::thread waiting([&] {
+    latest = remote->WaitForChange(cursor);
+    answered = true;
+  });
+  Settle();
+  CHECK_FALSE(answered);
+  mandua::WriteFileAtomically(devices.first.Path() / "a.md", "b");
+  devices.Sync(devices.first);
+  CHECK(Eventually([&] {
+    return answered.load();
+  }));
+  waiting.join();
+  CHECK(latest == 2);
+
+  auto wrong = devices.server.Access();
+  wrong.token = std::string(wrong.token.size(), 'x');
+  CHECK_THROWS(mandua::sync::Connect(wrong)->WaitForChange(0));
+}
+
+TEST_CASE("live: a server with devices waiting stops at once") {
+  Devices devices;
+  const auto remote = mandua::sync::Connect(devices.server.Access());
+  std::thread waiting([&] {
+    try {
+      static_cast<void>(remote->WaitForChange(0));
+    } catch (const std::exception&) {
+      // Closed under it, which is fine too.
+    }
+  });
+  Settle();
+  const auto start = steady_clock::now();
+  devices.server.Stop();
+  waiting.join();
+  CHECK(steady_clock::now() - start < seconds(8));
+}
+
+TEST_CASE("live: what somebody sent in between is not taken for known") {
+  const Devices devices;
+  mandua::WriteFileAtomically(devices.first.Path() / "a.md", "a");
+  mandua::WriteFileAtomically(devices.first.Path() / "b.md", "b");
+  mandua::WriteFileAtomically(devices.second.Path() / "c.md", "c");
+  const auto remote = mandua::sync::Connect(devices.server.Access());
+  bool once = false;
+  const auto report = mandua::sync::Synchronize(
+      devices.first.Path(), *remote, devices.key,
+      [&](const mandua::sync::Progress& progress) {
+        // Before the second of two files.
+        if (progress.done == 1 && !std::exchange(once, true)) {
+          devices.Sync(devices.second);
+        }
+      });
+  CHECK(report.uploaded.size() == 2);
+  // The other device sent three: "a" came to it, "c" was sent by it.
+  CHECK(report.cursor == 1);
+  CHECK(devices.Sync(devices.first).cursor == 3);
+}
+
+TEST_CASE("live: a change reaches the other device without polling") {
+  const Devices devices;
+  Heard sending;
+  Heard receiving;
+  AutoSync first(mandua::sync::DeviceJob(devices.first.Path()),
+                 sending.Listen(), true, kPatient);
+  const AutoSync second(mandua::sync::DeviceJob(devices.second.Path()),
+                        receiving.Listen(), true, kPatient);
+  REQUIRE(Eventually([&] {
+    return sending.Finished() == 1 && receiving.Finished() == 1;
+  }));
+  Settle();
+  for (const char* text : {"one", "two"}) {
+    mandua::WriteFileAtomically(devices.first.Path() / "a.md", text);
+    first.Changed();
+    CHECK(Eventually([&] {
+      std::ifstream input(devices.second.Path() / "a.md");
+      return std::string(std::istreambuf_iterator<char>(input), {}) == text;
+    }));
+  }
+  Settle();
+  // Neither wakes up for what it did itself.
+  CHECK(sending.Finished() == 3);
+  CHECK(receiving.Finished() == 3);
+}
+
+TEST_CASE("live: a server that goes away and comes back is noticed") {
+  std::atomic<bool> up{true};
+  std::atomic<bool> stop{false};
+  std::atomic<int> runs{0};
+  const mandua::sync::Job job{[] {
+                                return true;
+                              },
+                              [&](const mandua::sync::ProgressListener&) {
+                                ++runs;
+                                if (!up)
+                                  throw mandua::sync::Unreachable("gone");
+                                return mandua::sync::Report();
+                              },
+                              {},
+                              [&](std::int64_t) -> std::optional<std::int64_t> {
+                                const bool before = up;
+                                for (int i = 0; i < 20 && up == before && !stop;
+                                     ++i) {
+                                  std::this_thread::sleep_for(milliseconds(5));
+                                }
+                                if (!up)
+                                  throw mandua::sync::Unreachable("gone");
+                                return 0;
+                              },
+                              [&] {
+                                stop = true;
+                              }};
+  Heard heard;
+  const AutoSync sync(job, heard.Listen(), true, kPatient);
+  REQUIRE(Eventually([&] {
+    return heard.Last().state == AutoState::kIdle;
+  }));
+  up = false;
+  CHECK(Eventually([&] {
+    return heard.Last().state == AutoState::kFailed;
+  }));
+  CHECK(heard.Last().unreachable);
+  Settle();
+  // Once is enough to know.
+  CHECK(runs == 2);
+  up = true;
+  CHECK(Eventually([&] {
+    return heard.Last().state == AutoState::kIdle;
+  }));
+  Settle();
+  CHECK(runs == 3);
+}
+
+TEST_CASE("live: a server that cannot announce changes is left alone") {
+  std::atomic<int> waits{0};
+  std::atomic<int> runs{0};
+  const mandua::sync::Job job{[] {
+                                return true;
+                              },
+                              [&](const mandua::sync::ProgressListener&) {
+                                ++runs;
+                                return mandua::sync::Report();
+                              },
+                              {},
+                              [&](std::int64_t) -> std::optional<std::int64_t> {
+                                ++waits;
+                                return std::nullopt;
+                              },
+                              {}};
+  const AutoSync sync(job, {}, true, kPatient);
+  REQUIRE(Eventually([&] {
+    return waits >= 1;
+  }));
+  Settle();
+  CHECK(waits <= 4);
+  CHECK(runs == 1);
+}
+
+TEST_CASE("live: changes that were not sent yet are told") {
+  std::atomic<bool> up{true};
+  Heard heard;
+  AutoSync sync({[] {
+                   return true;
+                 },
+                 [&](const mandua::sync::ProgressListener&) {
+                   if (!up) throw mandua::sync::Unreachable("gone");
+                   return mandua::sync::Report();
+                 },
+                 {}},
+                heard.Listen(), true,
+                {milliseconds(200), milliseconds(600000), milliseconds(2000)});
+  REQUIRE(Eventually([&] {
+    return heard.Finished() == 1;
+  }));
+  CHECK_FALSE(heard.Last().unsent);
+  REQUIRE(heard.Last().synced_at);
+  sync.Changed();
+  CHECK(Eventually([&] {
+    return heard.Last().unsent && heard.Last().state == AutoState::kIdle;
+  }));
+  CHECK_FALSE(heard.Last().finished);
+  CHECK(Eventually([&] {
+    return heard.Finished() == 2 && !heard.Last().unsent;
+  }));
+  up = false;
+  sync.Changed();
+  CHECK(Eventually([&] {
+    return heard.Finished() == 3;
+  }));
+  CHECK(heard.Last().unsent);
+  CHECK(heard.Last().synced_at);
+  up = true;
+  sync.Request();
+  CHECK(Eventually([&] {
+    return heard.Finished() == 4 && !heard.Last().unsent;
+  }));
+}
+
+TEST_CASE("live: files that did not change are not read, others always are") {
+  const Devices devices;
+  const auto file = devices.first.Path() / "a.png";
+  mandua::WriteFileAtomically(file, "one");
+  devices.Sync(devices.first);
+  // Written just now, so its times say nothing yet.
+  const auto age = [&] {
+    std::this_thread::sleep_for(milliseconds(2100));
+  };
+  age();
+  devices.Sync(devices.first);
+  devices.Sync(devices.first);
+  CHECK(devices.Sync(devices.first).uploaded.empty());
+
+  // Same size, and a time put back to what it was.
+  const auto time = std::filesystem::last_write_time(file);
+  std::ofstream(file) << "two";
+  std::filesystem::last_write_time(file, time);
+  CHECK(devices.Sync(devices.first).uploaded.size() == 1);
+  std::ofstream(file) << "six";
+  CHECK(devices.Sync(devices.first).uploaded.size() == 1);
+
+  // A change from elsewhere arrives although the file here is as it was.
+  age();
+  devices.Sync(devices.first);
+  devices.Sync(devices.second);
+  mandua::WriteFileAtomically(devices.second.Path() / "a.png", "ten");
+  devices.Sync(devices.second);
+  CHECK(devices.Sync(devices.first).downloaded.size() == 1);
+  age();
+  devices.Sync(devices.first);
+  std::filesystem::remove(file);
+  mandua::WriteFileAtomically(devices.first.Path() / "b.md", "b");
+  CHECK(devices.Sync(devices.first).uploaded.size() == 2);
+}
+
+TEST_CASE("status: a few words tell how the synchronization is") {
+  const auto now = std::chrono::system_clock::now();
+  AutoStatus status;
+  CHECK(StatusLabel(status, true, now).empty());
+  status.state = AutoState::kIdle;
+  status.synced_at = now - seconds(3);
+  CHECK(StatusLabel(status, true, now) == "Synced just now");
+  CHECK(StatusLabel(status, true, now + seconds(26)) == "Synced 20 s ago");
+  CHECK(StatusLabel(status, true, now + seconds(200)) == "Synced 3 min ago");
+  CHECK(StatusLabel(status, false, now) == "Auto sync off");
+  status.report.pending = {"a"};
+  CHECK(StatusLabel(status, true, now) == "Synced just now, 1 left for later");
+  status.unsent = true;
+  CHECK(StatusLabel(status, true, now) == "Changes to send");
+  CHECK(StatusLabel(status, false, now) == "Changes to send");
+  status.state = AutoState::kFailed;
+  CHECK(StatusLabel(status, true, now) == "Sync error, changes to send");
+  status.unreachable = true;
+  status.unsent = false;
+  CHECK(StatusLabel(status, true, now) == "Offline");
+  status.state = AutoState::kSyncing;
+  CHECK(StatusLabel(status, true, now) == "Syncing…");
+}
+
+TEST_CASE("status: what arrived is named, and failures are told once") {
+  mandua::sync::SyncNews news;
+  AutoStatus status;
+  status.state = AutoState::kIdle;
+  status.finished = true;
+  CHECK(news.Read(status).text.empty());
+  status.report.downloaded = {"home/Groceries.md"};
+  CHECK(news.Read(status).text == "Received Groceries");
+  status.report.trashed = {"a.md", "b.png"};
+  CHECK(news.Read(status).text == "Received Groceries, removed 2 files");
+  status.finished = false;
+  CHECK(news.Read(status).text.empty());
+
+  status.finished = true;
+  status.report = {};
+  status.report.conflicts = {"home/Groceries-conflict.md"};
+  CHECK(news.Read(status).notice ==
+        "Edited on two devices: your version is in Groceries-conflict (Esc to "
+        "dismiss)");
+
+  status.report = {};
+  news.Ask();
+  CHECK(news.Read(status).text == "Synced, 0 sent and nothing new");
+  CHECK(news.Read(status).text.empty());
+  status.state = AutoState::kFailed;
+  status.error = "gone";
+  CHECK(news.Read(status).text == "Sync failed: gone");
+  CHECK(news.Read(status).text.empty());
+  news.Ask();
+  CHECK(news.Read(status).warning);
+  status.state = AutoState::kIdle;
+  CHECK(news.Read(status).text == "Synced again");
+  CHECK(news.Read(status).text.empty());
+  // The notice says it; "nothing new" would be wrong.
+  news.Ask();
+  status.report.conflicts = {"a-conflict.md"};
+  CHECK(news.Read(status).text.empty());
+}
