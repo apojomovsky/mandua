@@ -5,7 +5,8 @@
 set -eu
 
 SERVER_NAME=mandua-server-test-$$
-SERVER_IMAGE=mandua-server-test:$$
+# Named alike, as the real ones are: Docker may take one for the other.
+SERVER_IMAGE=$SERVER_NAME:latest
 export SERVER_NAME SERVER_IMAGE
 broken=mandua-server-test-broken:$$
 # On disk: the server refuses to keep data in memory, as /tmp may be.
@@ -71,7 +72,7 @@ grep -q "This computer reaches it" "$work/log" || fail "not reached"
 MANDUA_CODE=$(server code)
 export MANDUA_CODE
 grep -qF "$MANDUA_CODE" "$work/log" || fail "printed another code"
-if docker inspect "$SERVER_NAME" | grep -qF "${MANDUA_CODE#*#}"; then
+if docker container inspect "$SERVER_NAME" | grep -qF "${MANDUA_CODE#*#}"; then
   fail "Docker knows the code"
 fi
 
@@ -86,9 +87,9 @@ echo "# Two" >"$work/a/note.md"
 device "$work/a" sync >/dev/null || fail "did not synchronize"
 
 # Updating keeps the choices, the data and the code.
-first=$(docker inspect -f '{{.Id}}' "$SERVER_NAME")
+first=$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")
 server install >/dev/null || fail "could not update"
-[ "$first" != "$(docker inspect -f '{{.Id}}' "$SERVER_NAME")" ] ||
+[ "$first" != "$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")" ] ||
   fail "did not update"
 [ "$(server code)" = "$MANDUA_CODE" ] || fail "updating changed the code"
 device "$work/a" sync >/dev/null || fail "did not synchronize once updated"
@@ -120,7 +121,7 @@ device "$work/b" sync setup >/dev/null 2>&1 || fail "the code changed"
 [ "$(cat "$work/b/note.md")" = "# One" ] || fail "did not go back"
 
 server uninstall >/dev/null || fail "could not uninstall"
-if docker inspect "$SERVER_NAME" >/dev/null 2>&1; then fail "still there"; fi
+if docker container inspect "$SERVER_NAME" >/dev/null 2>&1; then fail "still there"; fi
 [ -f "$data/server.sqlite" ] || fail "uninstalling removed the data"
 [ ! -e "$data/.incoming.sqlite" ] || fail "left a copy behind"
 

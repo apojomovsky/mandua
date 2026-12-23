@@ -53,10 +53,10 @@ fail() {
 }
 # What was chosen when the server was installed.
 chosen() {
-  docker inspect -f "{{index .Config.Labels \"mandua.$2\"}}" "$1" 2>/dev/null
+  docker container inspect -f "{{index .Config.Labels \"mandua.$2\"}}" "$1" 2>/dev/null
 }
 installed() {
-  docker inspect "$1" >/dev/null 2>&1 || return 1
+  docker container inspect "$1" >/dev/null 2>&1 || return 1
   [ -n "$(chosen "$1" directory)" ] || fail "There is another container called \
 $1, which these commands did not make. Nothing was changed."
 }
@@ -67,7 +67,7 @@ require() {
 running, and may your user run it without sudo (sudo usermod -aG docker \
 \$USER, then log in again)?"
   # An update that was interrupted.
-  if ! docker inspect "$1" >/dev/null 2>&1 && installed "$1-before"; then
+  if ! docker container inspect "$1" >/dev/null 2>&1 && installed "$1-before"; then
     docker rename "$1-before" "$1"
     docker start "$1" >/dev/null
   fi
@@ -205,7 +205,7 @@ running() {
   until docker logs "$1" 2>&1 | grep -q listening; do
     tries=$((tries - 1))
     [ "$tries" -gt 0 ] || return 1
-    [ "$(docker inspect -f '{{.RestartCount}}' "$1")" = 0 ] || return 1
+    [ "$(docker container inspect -f '{{.RestartCount}}' "$1")" = 0 ] || return 1
     sleep 0.2
   done
 }
@@ -219,9 +219,9 @@ if ! running "$@"; then
   fail "The version installed before is running again."
 fi
 if [ -n "$before" ]; then
-  old=$(docker inspect -f '{{.Image}}' "$before")
+  old=$(docker container inspect -f '{{.Image}}' "$before")
   docker rm "$before" >/dev/null
-  [ "$old" = "$(docker inspect -f '{{.Image}}' "$1")" ] ||
+  [ "$old" = "$(docker container inspect -f '{{.Image}}' "$1")" ] ||
     docker rmi "$old" >/dev/null 2>&1 || true
 fi
 EOF
