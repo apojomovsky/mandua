@@ -1,0 +1,149 @@
+#pragma once
+
+#include <deque>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include <ftxui/component/component_base.hpp>
+#include <ftxui/component/event.hpp>
+#include <ftxui/component/mouse.hpp>
+#include <ftxui/dom/elements.hpp>
+#include <ftxui/screen/box.hpp>
+
+#include "mandua/sync/auto_sync.h"
+#include "mandua/sync/setup.h"
+
+namespace mandua {
+
+/** @brief Panel over the terminal app that connects a folder to a server, or
+ * shows the code to connect another device. */
+class SetupPanel : public ftxui::ComponentBase {
+ public:
+  /** @brief What the panel asks of the app; any may be empty. */
+  struct Host {
+    /** @brief Draws again; called on another thread. */
+    std::function<void()> wake;
+    /** @brief The folder was configured, so it can be synchronized. */
+    std::function<void()> configured;
+    /** @brief Puts text on the clipboard. */
+    std::function<void(const std::string&)> copy;
+    /** @brief Gets how the synchronization goes. */
+    std::function<sync::AutoStatus()> status;
+  };
+
+  /** @brief What the panel is for. */
+  enum class Purpose {
+    /** @brief Connecting this folder. */
+    kConnect,
+    /** @brief Connecting another device to the same server. */
+    kShare,
+  };
+
+  /** @brief Creates the panel.
+   * @param root Notes directory.
+   * @param purpose What it is for.
+   * @param host Callbacks into the app.
+   * @throws std::runtime_error if there is no code to share.
+   */
+  SetupPanel(const std::filesystem::path& root, Purpose purpose, Host host);
+
+  /** @brief Tells whether the user is done with it.
+   * @return True once it can be removed.
+   */
+  [[nodiscard]] bool Closed() const { return closed_; }
+
+  /** @brief Tells whether it can be removed without losing anything.
+   * @return False while a vault is created or its recovery key is not saved.
+   */
+  [[nodiscard]] bool MayLeave() const;
+
+  /** @brief Puts pasted text in the focused field.
+   * @param text Text; only its first line is used.
+   */
+  void Paste(std::string text);
+
+  /** @brief Draws the panel.
+   * @param columns Width of the screen.
+   * @return Element to lay over the rest.
+   */
+  ftxui::Element Draw(int columns);
+
+  /** @brief Reacts to a click.
+   * @param mouse Mouse event.
+   */
+  void Point(const ftxui::Mouse& mouse);
+
+  /** @brief Reacts to a key.
+   * @param event Key pressed.
+   * @return True, as nothing behind the panel gets keys.
+   */
+  bool OnEvent(ftxui::Event event) override;
+
+  /** @brief Gets the field being typed in.
+   * @return Field, or `nullptr` while a button is selected.
+   */
+  ftxui::Component ActiveChild() override;
+
+  /** @brief Tells that it can be focused.
+   * @return True.
+   */
+  bool Focusable() const override { return true; }
+
+ private:
+  // Something to fill in or press.
+  struct Control {
+    enum class Kind { kField, kToggle, kButton };
+    Kind kind = Kind::kButton;
+    std::string label;
+    ftxui::Component input;
+    std::string* text = nullptr;
+    bool* value = nullptr;
+    std::function<void()> press;
+  };
+
+  ftxui::Component Input(std::string* text, bool hidden);
+  std::vector<Control> Controls(const sync::SetupState& state);
+  void Refresh();
+  void Move(int step);
+  void Enter();
+  void Submit();
+  void Leave();
+  void Copy(const std::string& text);
+
+  const Purpose purpose_;
+  const Host host_;
+  std::string shared_;
+  // What was typed; first, as the fields refer to it.
+  std::string code_;
+  std::string url_;
+  std::string token_;
+  std::string secret_;
+  std::string passphrase_;
+  std::string repeated_;
+  bool allow_http_ = false;
+  bool advanced_ = false;
+  bool saved_ = false;
+  bool shown_ = false;
+  bool told_ = false;
+  bool closed_ = false;
+  std::string message_;
+  int cursor_ = 0;
+  ftxui::Component code_input_;
+  ftxui::Component url_input_;
+  ftxui::Component token_input_;
+  ftxui::Component secret_input_;
+  ftxui::Component passphrase_input_;
+  ftxui::Component repeated_input_;
+  ftxui::Component empty_;
+  sync::SetupStep step_ = sync::SetupStep::kServer;
+  std::vector<Control> controls_;
+  std::size_t at_ = 0;
+  // Where the controls were last drawn.
+  std::deque<ftxui::Box> boxes_;
+  // Last, so that it stops before what it tells goes away.
+  sync::Setup setup_;
+};
+
+}  // namespace mandua

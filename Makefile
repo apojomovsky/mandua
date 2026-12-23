@@ -29,10 +29,12 @@ BUILD_TYPE ?= RelWithDebInfo
 
 GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore)
 GUI_FOLDERS := $(addprefix gui-folders-,files move)
-GUI_RUN = docker run --rm --init $(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
+# Their notes are in memory, so that a busy disk does not delay the tests.
+GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
+	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) gui-test gui-smoke gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
+.PHONY: help print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) gui-test gui-smoke gui-sync gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
@@ -112,7 +114,7 @@ tui: build
 	@mkdir -p "$(NOTES)"
 	@set --; for dir in $(abspath $(FILES)); do set -- "$$@" -v "$$dir:$$dir:ro"; done; \
 	  docker run --rm --init -it $(DOCKER_OPTIONS) "$$@" -v "$(abspath $(NOTES)):/notes" \
-	  --network "$$(sh scripts/network.sh "$(abspath $(NOTES))")" \
+	  --network host \
 	  -e MANDUA_HOST_NOTES="$(abspath $(NOTES))" \
 	  -e MANDUA_FILES="$(firstword $(abspath $(FILES)))" \
 	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
@@ -180,10 +182,13 @@ tidy: build
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j8 gui-smoke gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j9 gui-smoke gui-sync gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
-	$(GUI_RUN) sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots \
+	$(GUI_RUN) sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots
+
+gui-sync:
+	$(GUI_RUN) sh tests/gui_sync.sh .build/mandua-gui .build/screenshots/sync \
 	  .build/mandua .build/mandua-server
 
 gui-format:

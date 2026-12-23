@@ -1,0 +1,387 @@
+#include "tui/setup_panel.h"
+
+#include <algorithm>
+#include <exception>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include <ftxui/component/component.hpp>
+#include <ftxui/component/component_options.hpp>
+#include <ftxui/screen/string.hpp>
+
+#include "tui/colours.h"
+
+namespace mandua {
+namespace {
+
+using ftxui::Element;
+using ftxui::Event;
+using sync::SetupStep;
+
+constexpr int kWidth = 72;
+// Fits a code, so that a terminal can select it whole.
+constexpr int kWideWidth = 118;
+
+// Breaks text into rows, between words or, failing that, inside them.
+std::vector<std::string> Rows(std::string_view text, int width) {
+  std::vector<std::string> rows(1);
+  int used = 0;
+  std::size_t from = 0;
+  while (from < text.size()) {
+    const auto space = std::min(text.find(' ', from), text.size());
+    std::string word(text.substr(from, space - from));
+    from = space + 1;
+    const int length = ftxui::string_width(word);
+    if (used > 0 && used + 1 + length > width) {
+      rows.emplace_back();
+      used = 0;
+    }
+    if (used > 0) {
+      rows.back() += ' ';
+      ++used;
+    }
+    for (const auto& glyph : ftxui::Utf8ToGlyphs(word)) {
+      if (used >= width) {
+        rows.emplace_back();
+        used = 0;
+      }
+      rows.back() += glyph;
+      used += glyph.empty() ? 0 : ftxui::string_width(glyph);
+    }
+  }
+  return rows;
+}
+
+Element Text(std::string_view text, int width) {
+  ftxui::Elements lines;
+  for (auto& row : Rows(text, width)) {
+    lines.push_back(ftxui::text(std::move(row)));
+  }
+  return ftxui::vbox(std::move(lines));
+}
+
+}  // namespace
+
+SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
+                       Host host)
+    : purpose_(purpose),
+      host_(std::move(host)),
+      shared_(purpose == Purpose::kShare ? sync::DeviceCode(root) : ""),
+      code_input_(Input(&code_, /*hidden=*/true)),
+      url_input_(Input(&url_, /*hidden=*/false)),
+      token_input_(Input(&token_, /*hidden=*/true)),
+      secret_input_(Input(&secret_, /*hidden=*/true)),
+      passphrase_input_(Input(&passphrase_, /*hidden=*/true)),
+      repeated_input_(Input(&repeated_, /*hidden=*/true)),
+      // FTXUI shows no cursor in an empty field, so this takes its place.
+      empty_(ftxui::Renderer([] {
+        auto cursor = ftxui::text(" ") | ftxui::focusCursorBarBlinking;
+        return ftxui::vbox({ftxui::hbox({cursor, ftxui::filler()})});
+      })),
+      setup_(root, host_.wake) {
+  Add(empty_);
+  if (purpose_ == Purpose::kConnect) {
+    try {
+      const auto before = sync::LoadConfig(root);
+      // A server with a code is changed by pasting another.
+      if (before && before->server.fingerprint.empty()) {
+        url_ = before->server.url;
+        token_ = before->server.token;
+        allow_http_ = before->server.allow_http;
+        advanced_ = true;
+      }
+    } catch (const std::exception& error) {
+      message_ = error.what();
+    }
+  }
+  cursor_ = static_cast<int>(url_.size());
+  controls_ = Controls(setup_.State());
+}
+
+ftxui::Component SetupPanel::Input(std::string* text, bool hidden) {
+  ftxui::InputOption option;
+  option.multiline = false;
+  option.password = hidden;
+  option.cursor_position = &cursor_;
+  option.transform = [](ftxui::InputState state) {
+    return state.element;
+  };
+  auto input = ftxui::Input(text, option);
+  Add(input);
+  return input;
+}
+
+std::vector<SetupPanel::Control> SetupPanel::Controls(
+    const sync::SetupState& state) {
+  using Kind = Control::Kind;
+  const auto field = [](std::string label, ftxui::Component input,
+                        std::string* text) {
+    return Control{Kind::kField, std::move(label), std::move(input),
+                   text,         nullptr,          {}};
+  };
+  const auto toggle = [](std::string label, bool* value) {
+    return Control{
+        Kind::kToggle, std::move(label), nullptr, nullptr, value, {}};
+  };
+  const auto button = [](std::string label, std::function<void()> press) {
+    return Control{Kind::kButton, std::move(label), nullptr,
+                   nullptr,       nullptr,          std::move(press)};
+  };
+  const auto submit = [this] {
+    Submit();
+  };
+  const auto leave = [this] {
+    Leave();
+  };
+  if (purpose_ == Purpose::kShare) {
+    return {button("Copy",
+                   [this] {
+                     Copy(shared_);
+                   }),
+            button(shown_ ? "Hide the code" : "Show the code",
+                   [this] {
+                     shown_ = !shown_;
+                   }),
+            button("Close", leave)};
+  }
+  const auto swap = [this] {
+    advanced_ = !advanced_;
+    at_ = 0;
+    message_.clear();
+  };
+  switch (state.step) {
+    case SetupStep::kServer:
+      if (advanced_) {
+        return {field("Server address", url_input_, &url_),
+                field("Server token", token_input_, &token_),
+                toggle("Allow unencrypted HTTP (trusted networks only)",
+                       &allow_http_),
+                button("Continue", submit),
+                button("Use a connection code instead", swap)};
+      }
+      return {field("Connection code", code_input_, &code_),
+              button("Continue", submit),
+              button("Advanced: use an address and token", swap)};
+    case SetupStep::kUnlock:
+      return {field("Passphrase or recovery key", secret_input_, &secret_),
+              button("Connect", submit)};
+    case SetupStep::kCreate:
+      return {field("Passphrase", passphrase_input_, &passphrase_),
+              field("Repeat the passphrase", repeated_input_, &repeated_),
+              button("Create Vault", submit)};
+    case SetupStep::kRecovery:
+      return {button("Copy",
+                     [this] {
+                       Copy(setup_.State().recovery_key);
+                     }),
+              toggle("I saved the recovery key", &saved_),
+              button("Continue", submit)};
+    case SetupStep::kDone:
+      break;
+  }
+  return {button("Close", leave)};
+}
+
+void SetupPanel::Refresh() {
+  const auto state = setup_.State();
+  if (state.step != step_) {
+    step_ = state.step;
+    at_ = 0;
+    cursor_ = 0;
+    message_.clear();
+  }
+  controls_ = Controls(state);
+  at_ = std::min(at_, controls_.size() - 1);
+  if (state.configured && !std::exchange(told_, true) && host_.configured) {
+    host_.configured();
+  }
+}
+
+bool SetupPanel::MayLeave() const {
+  return setup_.State().may_leave;
+}
+
+void SetupPanel::Leave() {
+  if (MayLeave()) {
+    closed_ = true;
+  } else {
+    message_ = setup_.State().busy
+                   ? "The vault is being created, one moment."
+                   : "Save the recovery key first, and say so below.";
+  }
+}
+
+void SetupPanel::Copy(const std::string& text) {
+  if (!host_.copy) return;
+  host_.copy(text);
+  message_ =
+      "Sent to the clipboard. If your terminal does not allow it, " +
+      std::string(purpose_ == Purpose::kShare ? "show the code and " : "") +
+      "select it holding Shift.";
+}
+
+void SetupPanel::Submit() {
+  message_.clear();
+  switch (step_) {
+    case SetupStep::kServer:
+      return advanced_ ? setup_.Connect({url_, token_, allow_http_})
+                       : setup_.Join(code_);
+    case SetupStep::kUnlock:
+      return setup_.Unlock(secret_);
+    case SetupStep::kCreate:
+      return setup_.Create(passphrase_, repeated_);
+    case SetupStep::kRecovery:
+      return saved_ ? setup_.ConfirmSaved() : Leave();
+    case SetupStep::kDone:
+      return;
+  }
+}
+
+void SetupPanel::Move(int step) {
+  const auto count = std::ssize(controls_);
+  at_ = static_cast<std::size_t>(
+      (static_cast<std::ptrdiff_t>(at_) + step + count) % count);
+  if (const auto* text = controls_[at_].text) {
+    cursor_ = static_cast<int>(text->size());
+  }
+}
+
+void SetupPanel::Enter() {
+  // By value, as pressing may change the controls.
+  const Control control = controls_[at_];
+  if (control.kind == Control::Kind::kToggle) {
+    *control.value = !*control.value;
+  } else if (control.kind == Control::Kind::kButton) {
+    control.press();
+  } else if (controls_[at_ + 1].kind == Control::Kind::kField) {
+    Move(1);
+  } else {
+    Submit();
+  }
+}
+
+bool SetupPanel::OnEvent(Event event) {
+  Refresh();
+  if (event == Event::Escape) {
+    Leave();
+    return true;
+  }
+  if (setup_.State().busy) return true;
+  const Control& control = controls_[at_];
+  if (event == Event::Tab || event == Event::ArrowDown) {
+    Move(1);
+  } else if (event == Event::TabReverse || event == Event::ArrowUp) {
+    Move(-1);
+  } else if (event == Event::Return) {
+    Enter();
+  } else if (control.kind == Control::Kind::kField) {
+    control.input->OnEvent(std::move(event));
+  } else if (event == Event::Character(' ')) {
+    Enter();
+  }
+  return true;
+}
+
+void SetupPanel::Paste(std::string text) {
+  Refresh();
+  const Control& control = controls_[at_];
+  if (control.kind != Control::Kind::kField || setup_.State().busy) return;
+  // Copying may bring the blank lines around it.
+  text.erase(0, std::min(text.find_first_not_of(" \n"), text.size()));
+  text.resize(std::min(text.find('\n'), text.size()));
+  if (!text.empty()) control.input->OnEvent(Event::Character(std::move(text)));
+}
+
+void SetupPanel::Point(const ftxui::Mouse& mouse) {
+  if (mouse.button != ftxui::Mouse::Left ||
+      mouse.motion != ftxui::Mouse::Pressed || setup_.State().busy) {
+    return;
+  }
+  Refresh();
+  for (std::size_t i = 0; i < std::min(controls_.size(), boxes_.size()); ++i) {
+    if (!boxes_[i].Contain(mouse.x, mouse.y)) continue;
+    at_ = i;
+    Move(0);
+    if (controls_[i].kind != Control::Kind::kField) Enter();
+    return;
+  }
+}
+
+ftxui::Component SetupPanel::ActiveChild() {
+  const Control& control = controls_[at_];
+  if (control.kind != Control::Kind::kField) return nullptr;
+  return control.text->empty() ? empty_ : control.input;
+}
+
+Element SetupPanel::Draw(int columns) {
+  using namespace ftxui;  // NOLINT(google-build-using-namespace)
+  Refresh();
+  const auto state = setup_.State();
+  const bool share = purpose_ == Purpose::kShare;
+  // Inside the border and a blank on each side.
+  const int room = std::max(columns - 6, 20);
+  const int width = std::min(share && shown_ ? kWideWidth : kWidth, room);
+
+  const auto told = sync::TextOf(state);
+  Elements rows{text(share ? "Add another device" : std::string(told.title)) |
+                    bold | color(Colours().accent),
+                text(""),
+                Text(share ? sync::kDeviceHelp : told.explanation, width),
+                text("")};
+  if (share) {
+    rows.push_back(shown_ ? Text(shared_, width) | bold
+                          : text("mandua://••••••••") | bold);
+    rows.push_back(text(""));
+  } else if (state.step == SetupStep::kRecovery) {
+    rows.push_back(Text(state.recovery_key, width) | bold);
+    rows.push_back(text(""));
+  } else if (state.step == SetupStep::kDone) {
+    rows.push_back(
+        Text(sync::Describe(host_.status ? host_.status() : sync::AutoStatus()),
+             width));
+    rows.push_back(text(""));
+  }
+
+  boxes_.resize(controls_.size());
+  for (std::size_t i = 0; i < controls_.size(); ++i) {
+    const auto& control = controls_[i];
+    const bool here = i == at_ && !state.busy;
+    if (control.kind == Control::Kind::kField) {
+      auto input = here && control.text->empty() ? empty_->Render()
+                                                 : control.input->Render();
+      rows.push_back(
+          vbox({text(control.label) | color(Colours().muted),
+                hbox({text(here ? "› " : "  ") | color(Colours().accent),
+                      input | flex}) |
+                    bgcolor(Colours().raised),
+                text("")}) |
+          reflect(boxes_[i]));
+      continue;
+    }
+    std::string label = control.label;
+    if (control.kind == Control::Kind::kToggle) {
+      label = (*control.value ? "☑ " : "☐ ") + label;
+    }
+    auto row = hbox({text((here ? "› " : "  ") + label + " ")});
+    if (here) row = row | bold | bgcolor(Colours().raised);
+    rows.push_back(hbox({row | reflect(boxes_[i]), filler()}));
+  }
+
+  const std::string& problem = message_.empty() ? state.error : message_;
+  if (state.busy || !problem.empty()) {
+    rows.push_back(text(""));
+    rows.push_back(state.busy
+                       ? text("Contacting the server…") | color(Colours().muted)
+                       : Text(problem, width) | color(Colours().accent));
+  }
+  Elements padded;
+  for (auto& row : rows) {
+    padded.push_back(hbox({text(" "), std::move(row) | flex, text(" ")}));
+  }
+  auto box = vbox(std::move(padded)) | size(WIDTH, EQUAL, width + 2) | border |
+             bgcolor(Colours().sidebar) | clear_under;
+  return vbox({text(""), hbox({filler(), std::move(box), filler()}), filler()});
+}
+
+}  // namespace mandua

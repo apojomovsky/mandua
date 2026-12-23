@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "gui/device_dialog.h"
 #include "gui/logo.h"
 #include "gui/palette.h"
 #include "gui/sync_dialog.h"
@@ -24,7 +25,7 @@
 #include "mandua/files.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
-#include "mandua/sync/vault.h"
+#include "mandua/sync/setup.h"
 #include "mandua/text.h"
 
 namespace mandua::gui {
@@ -240,6 +241,9 @@ void MainFrame::StartSync() {
 void MainFrame::ShowSync(const sync::AutoStatus& status) {
   // The window is closing.
   if (!sync_) return;
+  if (sync_dialog_ != nullptr) sync_dialog_->ShowProgress(status);
+  // Only more of the run already shown.
+  if (status.progress) return;
   // While running, the reason of the last failure is still worth knowing.
   if (status.state == sync::AutoState::kSyncing) {
     connection_.state = status.state;
@@ -335,9 +339,31 @@ void MainFrame::SyncCommand() {
 
 void MainFrame::SetUpSync(wxWindow* parent) {
   documents_->SaveAll();
-  SyncDialog dialog(parent, root_);
+  SyncDialog dialog(parent, root_, [this] {
+    RequestSync();
+  });
+  sync_dialog_ = &dialog;
   dialog.ShowModal();
-  if (dialog.Configured()) RequestSync();
+  sync_dialog_ = nullptr;
+  OfferSetup();
+}
+
+void MainFrame::AddDeviceCommand() {
+  DeviceDialog(this, sync::DeviceCode(root_)).ShowModal();
+}
+
+void MainFrame::StartFresh() {
+  settings_.started_fresh = true;
+  SaveSettings(root_, settings_);
+  OfferSetup();
+}
+
+void MainFrame::OfferSetup() {
+  const bool offer = Current() == nullptr && sync::OffersSetup(root_);
+  if (offer == welcome_->IsShown()) return;
+  welcome_->Show(offer);
+  empty_->Layout();
+  empty_->Refresh();
 }
 
 void MainFrame::RequestSync() {
@@ -525,7 +551,7 @@ void MainFrame::RefreshBacklinks() {
 wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
   panel->SetBackgroundStyle(wxBG_STYLE_PAINT);
-  panel->Bind(wxEVT_PAINT, [panel, logo = Logo(72)](wxPaintEvent&) {
+  panel->Bind(wxEVT_PAINT, [this, panel, logo = Logo(72)](wxPaintEvent&) {
     wxAutoBufferedPaintDC dc(panel);
     const Theme& colours = Colours();
     dc.SetBackground(wxBrush(colours.surface));
@@ -546,6 +572,7 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
     };
     line("Mandu'a", 24, wxFONTWEIGHT_BOLD, colours.bright);
     line("your second brain", 12, wxFONTWEIGHT_NORMAL, colours.muted);
+    if (welcome_->IsShown()) return;
     top += Px(panel, 20);
     for (const char* hint : {"Ctrl+N   new note", "Ctrl+P   quick open",
                              "Ctrl+Shift+P   commands", "Ctrl+,   settings"}) {
@@ -556,6 +583,29 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
     panel->Refresh();
     event.Skip();
   });
+
+  welcome_ = new wxPanel(panel);
+  auto* choices = new wxBoxSizer(wxVERTICAL);
+  const auto choice = [&](const wxString& label, void (MainFrame::*run)()) {
+    auto* button = new wxButton(welcome_, wxID_ANY, label);
+    button->Bind(wxEVT_BUTTON, [this, run](wxCommandEvent&) {
+      Guard([this, run] {
+        (this->*run)();
+      });
+    });
+    choices->Add(button, 0, wxEXPAND | wxBOTTOM, Px(this, 10));
+  };
+  choice("Start Fresh", &MainFrame::StartFresh);
+  choice("Connect to My Server", &MainFrame::SetUpSyncCommand);
+  welcome_->SetSizer(choices);
+  welcome_->Hide();
+  // Below the name, which is drawn from the middle too.
+  auto* column = new wxBoxSizer(wxVERTICAL);
+  column->AddStretchSpacer(1);
+  column->AddSpacer(Px(this, 140));
+  column->Add(welcome_, 0, wxALIGN_CENTRE_HORIZONTAL);
+  column->AddStretchSpacer(1);
+  panel->SetSizer(column);
   return panel;
 }
 
@@ -625,6 +675,7 @@ void MainFrame::RefreshSidebar() {
   }
   tree_->SetItems(std::move(items),
                   Current() ? Utf(Current()->Id()) : wxString());
+  OfferSetup();
   RefreshBacklinks();
 }
 
@@ -633,6 +684,7 @@ void MainFrame::ShowCurrent() {
   documents_->Show(document != nullptr);
   empty_->Show(document == nullptr);
   if (document == nullptr) find_bar_->Hide();
+  OfferSetup();
   content_->Layout();
   message_.clear();
   if (document != nullptr) {

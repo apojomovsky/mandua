@@ -1,0 +1,275 @@
+#include <chrono>
+#include <optional>
+#include <string>
+#include <thread>
+
+#include <catch2/catch_test_macros.hpp>
+#include <ftxui/component/event.hpp>
+#include <ftxui/component/mouse.hpp>
+#include <ftxui/screen/screen.hpp>
+
+#include "mandua/files.h"
+#include "mandua/settings.h"
+#include "mandua/sync/setup.h"
+#include "tui/tui.h"
+
+#include "test_directory.h"
+#include "test_server.h"
+
+namespace {
+
+using ftxui::Event;
+using mandua::sync::AutoState;
+
+constexpr const char* kPassphrase = "correct horse";
+
+// The terminal app on a folder, with a synchronization that only counts.
+struct App {
+  explicit App(const std::filesystem::path& root) : workspace(root) {
+    mandua::TuiHost host;
+    host.sync = [this] {
+      return status;
+    };
+    host.request = [this] {
+      ++requests;
+    };
+    host.copy = [this](const std::string& text) {
+      copied = text;
+    };
+    tui = mandua::MakeTui(
+        workspace,
+        [this] {
+          ++quits;
+        },
+        host);
+  }
+
+  // Rows without styles.
+  std::vector<std::string> Rows() const {
+    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(80),
+                                        ftxui::Dimension::Fixed(24));
+    ftxui::Render(screen, tui->Render());
+    std::vector<std::string> rows;
+    for (int y = 0; y < 24; ++y) {
+      std::string row;
+      for (int x = 0; x < 80; ++x) {
+        const auto& glyph = screen.PixelAt(x, y).character;
+        row += glyph.empty() ? " " : glyph;
+      }
+      rows.push_back(row);
+    }
+    return rows;
+  }
+
+  bool Says(const std::string& text) const {
+    for (const auto& row : Rows()) {
+      if (row.find(text) != std::string::npos) return true;
+    }
+    return false;
+  }
+
+  // The column of the cursor, or -1 if there is none.
+  int Cursor() const {
+    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(80),
+                                        ftxui::Dimension::Fixed(24));
+    ftxui::Render(screen, tui->Render());
+    const auto cursor = screen.cursor();
+    return cursor.shape == ftxui::Screen::Cursor::Hidden ? -1 : cursor.x;
+  }
+
+  // Waits for the server.
+  bool Shows(const std::string& text) const {
+    for (int i = 0; i < 1000; ++i) {
+      if (Says(text)) return true;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+  }
+
+  void Type(const std::string& text) const {
+    for (const char c : text) tui->OnEvent(Event::Character(c));
+  }
+
+  void Press(const Event& event, int times = 1) const {
+    for (int i = 0; i < times; ++i) tui->OnEvent(event);
+  }
+
+  void Paste(const std::string& text) const {
+    tui->OnEvent(Event::Special("\x1b[200~"));
+    tui->OnEvent(Event::Character(text));
+    tui->OnEvent(Event::Special("\x1b[201~"));
+  }
+
+  void Command(const std::string& title) const {
+    Type(">" + title);
+    Press(Event::Return);
+  }
+
+  void Click(const std::string& text) const {
+    const auto rows = Rows();
+    for (int y = 0; y < 24; ++y) {
+      const auto& row = rows[static_cast<std::size_t>(y)];
+      const auto at = row.find(text);
+      if (at == std::string::npos) continue;
+      ftxui::Mouse mouse;
+      mouse.button = ftxui::Mouse::Left;
+      mouse.motion = ftxui::Mouse::Pressed;
+      mouse.x = ftxui::string_width(row.substr(0, at));
+      mouse.y = y;
+      tui->OnEvent(Event::Mouse("", mouse));
+      return;
+    }
+    FAIL("not on screen: " << text);
+  }
+
+  mandua::Workspace workspace;
+  mandua::sync::AutoStatus status;
+  int requests = 0;
+  int quits = 0;
+  std::string copied;
+  ftxui::Component tui;
+};
+
+}  // namespace
+
+TEST_CASE("terminal setup: a vault is created and shared with a second one") {
+  const TestServer server;
+  const TemporaryDirectory first;
+  const TemporaryDirectory second;
+  {
+    App app(first.Path());
+    CHECK(app.Says("Start Fresh"));
+    app.Press(Event::ArrowDown);
+    app.Press(Event::Return);
+    REQUIRE(app.Says("Connect to your server"));
+    app.Paste(server.Code() + "\n");
+    // Hidden, as everything that is secret.
+    CHECK_FALSE(app.Says("mandua://"));
+    app.Press(Event::Return);
+    REQUIRE(app.Shows("Choose a passphrase"));
+    const int empty = app.Cursor();
+    CHECK(empty > 0);
+    app.Type(kPassphrase);
+    CHECK(app.Cursor() == empty + 13);
+    app.Press(Event::Return);
+    app.Type("correct house");
+    app.Press(Event::Return);
+    CHECK(app.Says("The passphrases differ"));
+    CHECK_FALSE(app.Says("correct"));
+    app.Press(Event::Backspace, 4);
+    app.Type("orse");
+    app.Press(Event::Return);
+    REQUIRE(app.Shows("Save your recovery key"));
+    CHECK(app.requests == 1);
+
+    // It cannot be lost by leaving.
+    app.Press(Event::Escape);
+    app.Press(Event::CtrlQ);
+    CHECK(app.quits == 0);
+    CHECK(app.Says("Save the recovery key first"));
+    app.Click("Copy");
+    CHECK(app.copied.size() == 71);
+    app.Click("I saved the recovery key");
+    app.Click("Continue");
+    REQUIRE(app.Says("First synchronization"));
+    app.status = {AutoState::kSyncing,
+                  {},
+                  {},
+                  false,
+                  mandua::sync::Progress{true, 3, 40}};
+    CHECK(app.Says("Sending 3 of 40 files"));
+    app.status = {AutoState::kIdle, {}, {}};
+    app.status.report.uploaded = {"a.md"};
+    CHECK(app.Says("Synchronized: 0 files received, 1 sent."));
+    app.Press(Event::Return);
+    CHECK_FALSE(app.Says("First synchronization"));
+    CHECK_FALSE(app.Says("Start Fresh"));
+
+    app.Command("Add Another");
+    REQUIRE(app.Says("Add another device"));
+    CHECK_FALSE(app.Says(server.Code().substr(0, 30)));
+    app.Press(Event::Return);
+    CHECK(app.copied == server.Code());
+    app.Click("Show the code");
+    CHECK(app.Says(server.Code().substr(0, 60)));
+    app.Press(Event::Escape);
+    CHECK_FALSE(app.Says("Add another device"));
+  }
+
+  App app(second.Path());
+  app.Type("s");
+  REQUIRE(app.Says("Connect to your server"));
+  app.Paste(server.Code());
+  app.Press(Event::Return);
+  REQUIRE(app.Shows("Unlock your notes"));
+  app.Type("wrong horse");
+  app.Press(Event::Return);
+  CHECK(app.Shows("Wrong passphrase"));
+  CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
+  app.Press(Event::Backspace, 11);
+  app.Type(kPassphrase);
+  app.Press(Event::Return);
+  CHECK(app.Shows("First synchronization"));
+  CHECK(app.requests == 1);
+  CHECK(mandua::sync::LoadConfig(second.Path()));
+}
+
+TEST_CASE("terminal setup: a server that does not answer can be corrected") {
+  TestServer server;
+  server.Stop();
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "n.md", "note\n");
+  App app(folder.Path());
+  CHECK_FALSE(app.Says("Start Fresh"));
+  // From the settings, whose last row it is.
+  app.Type(",");
+  app.Press(Event::ArrowUp);
+  app.Press(Event::ArrowDown, 30);
+  app.Press(Event::Return);
+  REQUIRE(app.Says("Connect to your server"));
+  app.Paste("mandua://nothing");
+  app.Press(Event::Return);
+  CHECK(app.Says("The connection code is not complete"));
+  app.Press(Event::Backspace, 20);
+  app.Paste(server.Code());
+  app.Press(Event::Return);
+  CHECK(app.Shows("Is it running"));
+
+  app.Click("Advanced");
+  REQUIRE(app.Says("Server address"));
+  app.Type("http://192.0.2.1:9");
+  app.Press(Event::Tab);
+  app.Type("some-token-long-enough");
+  CHECK(app.Says("http://192.0.2.1:9"));
+  CHECK_FALSE(app.Says("some-token"));
+  app.Press(Event::Return);
+  CHECK(app.Says("Plain HTTP would expose the token"));
+  app.Click("Use a connection code instead");
+  CHECK(app.Says("Connection code"));
+  app.Press(Event::Escape);
+  CHECK_FALSE(app.Says("Connect to your server"));
+  CHECK(app.requests == 0);
+  CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
+
+  app.Command("Add Another");
+  CHECK(app.Says("Set up sync first"));
+}
+
+TEST_CASE("terminal setup: a new folder can start fresh, and remembers it") {
+  const TemporaryDirectory folder;
+  {
+    App app(folder.Path());
+    app.Click("Start Fresh");
+    CHECK_FALSE(app.Says("Connect to My Server"));
+    CHECK(app.Says("Press n to write your first note"));
+  }
+  App app(folder.Path());
+  CHECK_FALSE(app.Says("Start Fresh"));
+
+  const TemporaryDirectory other;
+  App writing(other.Path());
+  writing.Type("nIdea");
+  writing.Press(Event::Return);
+  writing.Press(Event::Escape, 2);
+  CHECK_FALSE(writing.Says("Start Fresh"));
+}

@@ -119,8 +119,13 @@ sql::Database Lock(const fs::path& root) {
 
 class Run {
  public:
-  Run(const fs::path& root, Remote& remote, const VaultKey& key)
-      : root_(root), remote_(remote), key_(key), state_(root) {}
+  Run(const fs::path& root, Remote& remote, const VaultKey& key,
+      const ProgressListener& progress)
+      : root_(root),
+        remote_(remote),
+        key_(key),
+        progress_(progress),
+        state_(root) {}
 
   Report Execute() {
     const auto vault = remote_.Vault();
@@ -143,6 +148,10 @@ class Run {
   }
 
  private:
+  void Tell(const Progress& progress) const {
+    if (progress_) progress_(progress);
+  }
+
   void RefuseEmptied() const {
     int synchronized = 0;
     for (const auto& path : state_.Paths()) {
@@ -162,12 +171,18 @@ class Run {
     for (const auto& path : state_.Paths()) {
       known.emplace(ObjectId(key_, path), path);
     }
+    std::vector<std::string> changed;
     for (const auto& [id, revision] : listed_) {
       if (const auto at = known.find(id); at != known.end()) {
         const auto entry = state_.Find(at->second);
         // An older revision is a server restored from a backup: keep ours.
         if (revision <= entry->revision) continue;
       }
+      changed.push_back(id);
+    }
+    std::size_t done = 0;
+    for (const auto& id : changed) {
+      Tell({false, done++, changed.size()});
       const auto blob = remote_.Get(id);
       if (!blob) continue;
       const Version version = Unpack(Unseal(key_, id, blob->data));
@@ -185,8 +200,10 @@ class Run {
     std::set<std::string> paths;
     for (auto& path : LocalFiles(root_)) paths.insert(std::move(path));
     for (auto& path : state_.Paths()) paths.insert(std::move(path));
+    for (const auto& path : handled_) paths.erase(path);
+    std::size_t done = 0;
     for (const auto& path : paths) {
-      if (handled_.count(path)) continue;
+      Tell({true, done++, paths.size()});
       const Kind kind = Inspect(root_, path);
       if (kind == Kind::kSkipped) continue;
       const Content local = ReadFile(root_, path);
@@ -323,6 +340,7 @@ class Run {
   const fs::path root_;
   Remote& remote_;
   const VaultKey& key_;
+  const ProgressListener& progress_;
   State state_;
   std::map<std::string, std::int64_t> listed_;
   std::set<std::string> handled_;
@@ -331,9 +349,14 @@ class Run {
 
 }  // namespace
 
-Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& key) {
+bool HoldsFiles(const fs::path& root) {
+  return !LocalFiles(root).empty();
+}
+
+Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& key,
+                   const ProgressListener& progress) {
   const auto lock = Lock(root);
-  return Run(root, remote, key).Execute();
+  return Run(root, remote, key, progress).Execute();
 }
 
 }  // namespace mandua::sync

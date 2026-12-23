@@ -9,11 +9,9 @@
 
 #include <filesystem>
 #include <functional>
-#include <memory>
-#include <string>
-#include <thread>
 
-#include "mandua/sync/sync.h"
+#include "mandua/sync/auto_sync.h"
+#include "mandua/sync/setup.h"
 
 namespace mandua::gui {
 
@@ -21,51 +19,45 @@ namespace mandua::gui {
 class SyncDialog : public wxDialog {
  public:
   /** @brief Creates the dialog.
-   * @param parent Window to centre on.
-   * @param root Notes directory.
+   * @param parent Owning window.
+   * @param root Notes directory to configure.
+   * @param configured Called once the directory can be synchronized, which
+   * the dialog then waits to be told about.
    */
-  SyncDialog(wxWindow* parent, std::filesystem::path root);
+  SyncDialog(wxWindow* parent, const std::filesystem::path& root,
+             std::function<void()> configured);
 
-  /** @brief Abandons any request still running. */
-  ~SyncDialog() override;
-
-  /** @brief Tells whether the directory was configured, however it closed.
-   * @return True if synchronization can start.
+  /** @brief Shows how the first synchronization goes.
+   * @param status News of the synchronization.
    */
-  [[nodiscard]] bool Configured() const { return configured_; }
+  void ShowProgress(const sync::AutoStatus& status);
 
  private:
-  /** @brief What the dialog is asking for. */
-  enum class Step { kServer, kUnlock, kCreate, kRecovery };
-
   wxTextCtrl* Field(wxWindow* page, const wxString& label, long style = 0);
-  void Go(Step step);
+  void Follow();
+  void Enter(const sync::SetupState& state);
   void Next();
-  void Connect();
-  void Unlock();
-  void Create();
-  void Save(const sync::VaultKey& key);
-  // Runs `work` off the interface thread, then `done` if it did not throw.
-  void Background(std::function<void()> work, std::function<void()> done,
-                  bool cancellable);
-  void Busy(bool busy, bool cancellable = true);
-  void Fail(const wxString& reason);
-  [[nodiscard]] bool MayClose() const;
+  void Swap();
+  void Leave();
+  void Say(const wxString& text, bool warning);
 
-  const std::filesystem::path root_;
-  sync::DeviceConfig config_;
-  std::unique_ptr<sync::Remote> remote_;
-  std::thread worker_;
-  Step step_ = Step::kServer;
+  const std::function<void()> configured_;
+  sync::SetupStep step_ = sync::SetupStep::kServer;
+  bool advanced_ = false;
+  bool told_ = false;
   bool busy_ = false;
-  bool cancellable_ = true;
-  bool configured_ = false;
   wxWindow* focused_ = nullptr;
+  // It may end while the recovery key is still being saved.
+  sync::AutoStatus progress_;
 
-  wxPanel* server_page_;
+  wxStaticText* title_;
+  wxStaticText* explanation_;
+  wxPanel* code_page_;
+  wxPanel* address_page_;
   wxPanel* unlock_page_;
   wxPanel* create_page_;
   wxPanel* recovery_page_;
+  wxTextCtrl* code_;
   wxTextCtrl* url_;
   wxTextCtrl* token_;
   wxCheckBox* allow_http_;
@@ -75,8 +67,11 @@ class SyncDialog : public wxDialog {
   wxTextCtrl* recovery_;
   wxCheckBox* saved_;
   wxStaticText* status_;
+  wxButton* swap_;
   wxButton* cancel_;
   wxButton* next_;
+  // Last, so that it stops before what it tells goes away.
+  sync::Setup setup_;
 };
 
 }  // namespace mandua::gui

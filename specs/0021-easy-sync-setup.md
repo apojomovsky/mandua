@@ -127,6 +127,11 @@ with keyboard and mouse.
 *Add Another Device* shows this folder's code, hidden until asked, with a *Copy*
 button and what to do with it. It is available once a folder is set up with a code.
 
+Secrets are hidden while typed. The apps keep responding while the server is
+contacted, and waiting can be cancelled, except while a vault is being created.
+Neither app can be left, by its own commands, before the recovery key is confirmed
+as saved. A failure keeps what was typed.
+
 Errors say what happened and what to try. At least these are told apart: no answer,
 a different server at that address, a refused token, a wrong passphrase.
 
@@ -134,7 +139,7 @@ a different server at that address, a refused token, a wrong passphrase.
 
 An empty folder that is not set up opens with two choices: *Start Fresh* and
 *Connect to My Server*. The choice disappears once there is a note, and starting
-fresh is remembered.
+fresh is remembered. Writing a note is always possible meanwhile.
 
 ### Elsewhere
 

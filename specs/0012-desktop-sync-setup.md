@@ -1,6 +1,6 @@
 # 0012: Sync setup in the desktop app
 
-Status: accepted
+Status: replaced by the [setup of both apps](0021-easy-sync-setup.md)
 
 ## Scope
 

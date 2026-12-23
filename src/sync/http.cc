@@ -160,7 +160,8 @@ class HttpRemote : public Remote {
       if (result->status == status) return *result;
     }
     if (result->status == 401) {
-      throw std::runtime_error("The server rejected the token");
+      throw std::runtime_error(
+          "The server rejected the token. Set up sync with its current code");
     }
     throw std::runtime_error("The server answered " +
                              std::to_string(result->status));

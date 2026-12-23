@@ -19,8 +19,8 @@ namespace mandua::sync {
 struct Job {
   /** @brief Tells whether there is anything to synchronize with. */
   std::function<bool()> ready;
-  /** @brief Synchronizes once; throws on failure. */
-  std::function<Report()> run;
+  /** @brief Synchronizes once, telling its progress; throws on failure. */
+  std::function<Report(const ProgressListener&)> run;
   /** @brief Makes a running `run` fail soon; called from another thread. */
   std::function<void()> cancel;
 };
@@ -53,7 +53,15 @@ struct AutoStatus {
   Report report;
   /** @brief Whether it failed because no answer came from the server. */
   bool unreachable = false;
+  /** @brief How far a run is, once it takes a while. */
+  std::optional<Progress> progress = {};
 };
+
+/** @brief Describes a state in a line, for somebody waiting for it.
+ * @param status State to describe.
+ * @return Progress, result or reason of the failure.
+ */
+[[nodiscard]] std::string Describe(const AutoStatus& status);
 
 /** @brief Tells whether a run changed local files.
  * @param report Outcome of a run.
