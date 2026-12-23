@@ -27,10 +27,36 @@ ServerStore::ServerStore(const std::filesystem::path& database)
                "recovery BLOB);"
                "CREATE TABLE IF NOT EXISTS objects("
                "id TEXT PRIMARY KEY, revision INTEGER NOT NULL UNIQUE, "
-               "data BLOB NOT NULL)");
+               "data BLOB NOT NULL);"
+               "CREATE TABLE IF NOT EXISTS identity("
+               "one INTEGER PRIMARY KEY CHECK (one = 1), token TEXT NOT NULL, "
+               "key BLOB NOT NULL, certificate BLOB NOT NULL)");
 }
 
 ServerStore::~ServerStore() = default;
+
+Identity ServerStore::GetIdentity() {
+  const std::lock_guard lock(impl_->mutex);
+  auto* database = impl_->database.get();
+  Identity identity;
+  sql::Transaction(database, [&] {
+    const auto query =
+        sql::Prepare(database, "SELECT token, key, certificate FROM identity");
+    if (sql::Step(database, query.get())) {
+      identity = {sql::Column(query.get(), 0), sql::Column(query.get(), 1),
+                  sql::Column(query.get(), 2)};
+      return;
+    }
+    identity = NewIdentity();
+    const auto insert =
+        sql::Prepare(database, "INSERT INTO identity VALUES(1, ?, ?, ?)");
+    sql::Bind(database, insert.get(), 1, identity.token);
+    sql::BindBlob(database, insert.get(), 2, identity.key);
+    sql::BindBlob(database, insert.get(), 3, identity.certificate);
+    sql::Run(database, insert.get());
+  });
+  return identity;
+}
 
 std::optional<VaultRecord> ServerStore::Vault() {
   const std::lock_guard lock(impl_->mutex);

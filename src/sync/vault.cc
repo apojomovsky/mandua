@@ -121,6 +121,17 @@ std::string Hex(std::string_view bytes) {
   return hex;
 }
 
+std::string Unhex(const std::string& hex) {
+  std::string bytes(hex.size() / 2, '\0');
+  std::size_t length = 0;
+  if (sodium_hex2bin(Bytes(bytes), bytes.size(), hex.data(), hex.size(),
+                     nullptr, &length, nullptr) != 0 ||
+      length * 2 != hex.size()) {
+    throw std::runtime_error("Invalid hexadecimal field");
+  }
+  return bytes;
+}
+
 std::string Hash(std::string_view data, std::string_view key) {
   Initialize();
   std::string hash(crypto_generichash_BYTES, '\0');

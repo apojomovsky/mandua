@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 find_package(unofficial-sodium CONFIG REQUIRED)
 find_package(httplib CONFIG REQUIRED)
+find_package(OpenSSL REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
@@ -45,13 +46,15 @@ else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_library(mandua_sync src/sync/auto_sync.cc src/sync/data_directory.cc src/sync/http.cc src/sync/server_store.cc
+add_library(mandua_sync src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/http.cc
+            src/sync/identity.cc src/sync/server_store.cc
             src/sync/state.cc src/sync/sync.cc src/sync/vault.cc)
 target_include_directories(mandua_sync PRIVATE src)
 find_package(Threads REQUIRED)
 target_link_libraries(mandua_sync PUBLIC mandua_core Threads::Threads
                       PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3
-                              httplib::httplib nlohmann_json::nlohmann_json)
+                              httplib::httplib nlohmann_json::nlohmann_json
+                              OpenSSL::SSL OpenSSL::Crypto)
 if(NOT MSVC)
   target_compile_options(mandua_sync PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
@@ -110,7 +113,7 @@ if(BUILD_TESTING)
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
                  tests/wiki_links_test.cc tests/pane_layout_test.cc tests/scroll_motion_test.cc
-                 tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc)
+                 tests/connection_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

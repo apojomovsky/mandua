@@ -12,20 +12,29 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/sync/connection.h"
 #include "mandua/sync/data_directory.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/server_store.h"
 
 namespace {
 
+constexpr int kPort = 8787;
+
 int Usage() {
-  std::cerr << "Usage: MANDUA_TOKEN=<secret> mandua-server <data-directory> "
-               "[--host <address>] [--port <number>] [--require-mount]\n"
+  std::cerr << "Usage: mandua-server <data-directory> [--host <address>] "
+               "[--port <number>]\n"
+               "                     [--require-mount] [--http]\n"
+               "       mandua-server <data-directory> code --address "
+               "<host>[:<port>]\n"
                "       mandua-server <data-directory> backup\n"
                "       mandua-server <data-directory> restore <file>\n"
                "Listens on 127.0.0.1:8787 unless told otherwise. "
                "--require-mount refuses a directory\nthat would not outlive "
-               "the container the server runs in.\n";
+               "the container the server runs in.\n"
+               "code prints what devices need to connect. --http turns "
+               "encryption off, for use behind\na proxy, and takes the token "
+               "from MANDUA_TOKEN.\n";
   return 2;
 }
 
@@ -49,6 +58,27 @@ int Restore(const std::filesystem::path& directory,
   return 0;
 }
 
+int PrintCode(const std::filesystem::path& directory, std::string address) {
+  const auto database = mandua::sync::ServerDatabase(directory);
+  if (!std::filesystem::exists(database)) {
+    throw std::runtime_error(
+        "Start the server once before asking for its code");
+  }
+  // A colon inside brackets belongs to an IPv6 address.
+  const auto colon = address.rfind(':');
+  const auto bracket = address.rfind(']');
+  if (colon == std::string::npos ||
+      (bracket != std::string::npos && colon < bracket)) {
+    address += ":" + std::to_string(kPort);
+  }
+  const auto identity = mandua::sync::ServerStore(database).GetIdentity();
+  std::cout << mandua::sync::ConnectionCode(
+                   {"https://" + address, identity.token, false,
+                    mandua::sync::Fingerprint(identity)})
+            << '\n';
+  return 0;
+}
+
 int Run(int argc, char** argv) {
   if (argc < 2) return Usage();
   const std::filesystem::path directory(argv[1]);
@@ -60,12 +90,19 @@ int Run(int argc, char** argv) {
   if (arguments.size() == 2 && arguments[0] == "restore") {
     return Restore(directory, arguments[1]);
   }
+  if (arguments.size() == 3 && arguments[0] == "code" &&
+      arguments[1] == "--address") {
+    return PrintCode(directory, std::string(arguments[2]));
+  }
   std::string host = "127.0.0.1";
-  int port = 8787;
+  int port = kPort;
+  bool http = false;
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const bool has_value = i + 1 < arguments.size();
     if (arguments[i] == "--require-mount") {
       RequireMount(directory);
+    } else if (arguments[i] == "--http") {
+      http = true;
     } else if (arguments[i] == "--host" && has_value) {
       host = arguments[++i];
     } else if (arguments[i] == "--port" && has_value) {
@@ -75,10 +112,15 @@ int Run(int argc, char** argv) {
     }
   }
   const char* token = std::getenv("MANDUA_TOKEN");
-  if (token == nullptr) return Usage();
+  if (http && token == nullptr) return Usage();
+  if (!http && token != nullptr) {
+    throw std::invalid_argument(
+        "MANDUA_TOKEN is for --http; otherwise the server makes its own");
+  }
   const mandua::sync::DataLock lock(directory);
   mandua::sync::ServerStore store(mandua::sync::ServerDatabase(directory));
-  mandua::sync::HttpServer server(store, token);
+  auto server = http ? mandua::sync::HttpServer(store, std::string(token))
+                     : mandua::sync::HttpServer(store, store.GetIdentity());
   server.Bind(host, port);
   // Writes are transactions, so stopping at any point is safe.
   for (const int signal : {SIGINT, SIGTERM}) {

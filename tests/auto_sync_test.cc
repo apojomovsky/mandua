@@ -190,11 +190,11 @@ TEST_CASE("devices converge through their automatic sync") {
   });
   http.WaitUntilReady();
   const std::string url = "http://127.0.0.1:" + std::to_string(port);
-  const auto remote = mandua::sync::ConnectHttp(url, token, false);
+  const auto remote = mandua::sync::Connect({url, token});
   const auto vault =
       mandua::sync::CreateVault(*remote, "correct horse", {1, 8U << 10U});
   for (const auto* root : {&first, &second}) {
-    mandua::sync::SaveConfig(root->Path(), {url, token, false, vault.key});
+    mandua::sync::SaveConfig(root->Path(), {{url, token}, vault.key});
   }
 
   {
@@ -233,8 +233,9 @@ TEST_CASE("an unreachable server is told apart from one that refuses") {
   });
   http.WaitUntilReady();
   mandua::sync::SaveConfig(
-      device.Path(), {"http://127.0.0.1:" + std::to_string(port),
-                      "another-long-token", false, mandua::sync::VaultKey{}});
+      device.Path(),
+      {{"http://127.0.0.1:" + std::to_string(port), "another-long-token"},
+       mandua::sync::VaultKey{}});
   mandua::sync::AutoStatus last;
   {
     AutoSync sync(

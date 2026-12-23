@@ -16,6 +16,7 @@
 #include <nlohmann/json.hpp>
 
 #include "sync/crypto.h"
+#include "sync/tls.h"
 
 namespace mandua::sync {
 namespace {
@@ -26,17 +27,6 @@ constexpr const char* kRevisionHeader = "X-Mandua-Revision";
 constexpr const char* kObjectPath = "/v1/objects/([0-9a-f]{64})";
 constexpr const char* kBinary = "application/octet-stream";
 constexpr const char* kJson = "application/json";
-
-std::string Unhex(const std::string& hex) {
-  std::string bytes(hex.size() / 2, '\0');
-  std::size_t length = 0;
-  if (sodium_hex2bin(Bytes(bytes), bytes.size(), hex.data(), hex.size(),
-                     nullptr, &length, nullptr) != 0 ||
-      length * 2 != hex.size()) {
-    throw std::runtime_error("Invalid hexadecimal field");
-  }
-  return bytes;
-}
 
 std::string Encode(const VaultRecord& vault) {
   return Json{{"id", vault.id},
@@ -71,7 +61,7 @@ std::int64_t Number(const std::string& text) {
 class HttpRemote : public Remote {
  public:
   HttpRemote(const std::string& origin, std::string prefix,
-             const std::string& token)
+             const std::string& token, std::string fingerprint)
       : client_(origin), prefix_(std::move(prefix)) {
     if (!client_.is_valid()) throw std::invalid_argument("Invalid server URL");
     client_.set_bearer_token_auth(token);
@@ -81,6 +71,19 @@ class HttpRemote : public Remote {
     client_.set_connection_timeout(10);
     client_.set_read_timeout(120);
     client_.set_write_timeout(120);
+    if (!fingerprint.empty()) {
+      // Runs before anything is sent, the token included.
+      client_.set_server_certificate_verifier(
+          [this, fingerprint = std::move(fingerprint)](SSL* ssl) {
+            const auto* certificate = SSL_get0_peer_certificate(ssl);
+            stranger_ = certificate == nullptr ||
+                        FingerprintOf(certificate) != fingerprint;
+            return stranger_
+                       ? httplib::SSLVerifierResponse::CertificateRejected
+                       : httplib::SSLVerifierResponse::CertificateAccepted;
+          });
+      return;
+    }
     // The bundled OpenSSL does not know where the system keeps certificates.
     const char* system = "/etc/ssl/certs/ca-certificates.crt";
     if (origin.starts_with("https:") && std::filesystem::exists(system)) {
@@ -142,8 +145,13 @@ class HttpRemote : public Remote {
     return prefix_ + "/v1/objects/" + std::string(id);
   }
 
-  static httplib::Response Check(const httplib::Result& result,
-                                 std::initializer_list<int> expected) {
+  httplib::Response Check(const httplib::Result& result,
+                          std::initializer_list<int> expected) const {
+    if (!result && stranger_) {
+      throw std::runtime_error(
+          "Another server answers at this address. If yours was installed "
+          "anew, set up sync again with its new code");
+    }
     if (!result) {
       throw Unreachable("Cannot reach the server: " +
                         httplib::to_string(result.error()));
@@ -161,6 +169,8 @@ class HttpRemote : public Remote {
   httplib::Client client_;
   std::string prefix_;
   std::atomic<bool> cancelled_{false};
+  // Whether the last connection met a key other than the server's.
+  bool stranger_ = false;
 };
 
 bool IsLoopback(std::string_view host) {
@@ -172,15 +182,35 @@ bool IsLoopback(std::string_view host) {
 }  // namespace
 
 struct HttpServer::Impl {
-  httplib::Server server;
+  std::unique_ptr<httplib::Server> server;
 };
 
-HttpServer::HttpServer(Remote& storage, std::string token)
+HttpServer::HttpServer(Remote& storage, const Identity& identity)
     : impl_(std::make_unique<Impl>()) {
+  impl_->server = std::make_unique<httplib::SSLServer>([&identity](
+                                                           SSL_CTX& context) {
+    return SSL_CTX_set_min_proto_version(&context, TLS1_3_VERSION) == 1 &&
+           SSL_CTX_use_certificate(
+               &context, ReadCertificate(identity.certificate).get()) == 1 &&
+           SSL_CTX_use_PrivateKey(&context, ReadKey(identity.key).get()) == 1;
+  });
+  if (!impl_->server->is_valid()) {
+    throw std::runtime_error("The server's certificate cannot be used");
+  }
+  Prepare(storage, identity.token);
+}
+
+HttpServer::HttpServer(Remote& storage, const std::string& token)
+    : impl_(std::make_unique<Impl>()) {
+  impl_->server = std::make_unique<httplib::Server>();
+  Prepare(storage, token);
+}
+
+void HttpServer::Prepare(Remote& storage, const std::string& token) {
   if (token.size() < 16) {
     throw std::invalid_argument("The token needs at least 16 characters");
   }
-  auto& server = impl_->server;
+  auto& server = *impl_->server;
   server.set_payload_max_length(kMaxObjectBytes);
   server.set_tcp_nodelay(true);
   server.set_keep_alive_max_count(100000);
@@ -243,8 +273,8 @@ HttpServer::~HttpServer() {
 
 int HttpServer::Bind(const std::string& host, int port) {
   if (port == 0) {
-    port = impl_->server.bind_to_any_port(host);
-  } else if (!impl_->server.bind_to_port(host, port)) {
+    port = impl_->server->bind_to_any_port(host);
+  } else if (!impl_->server->bind_to_port(host, port)) {
     port = -1;
   }
   if (port < 0) throw std::runtime_error("Cannot listen on " + host);
@@ -252,19 +282,19 @@ int HttpServer::Bind(const std::string& host, int port) {
 }
 
 void HttpServer::Serve() {
-  impl_->server.listen_after_bind();
+  impl_->server->listen_after_bind();
 }
 
 void HttpServer::Stop() {
-  impl_->server.stop();
+  impl_->server->stop();
 }
 
 void HttpServer::WaitUntilReady() {
-  impl_->server.wait_until_ready();
+  impl_->server->wait_until_ready();
 }
 
-std::unique_ptr<Remote> ConnectHttp(const std::string& url,
-                                    const std::string& token, bool allow_http) {
+std::unique_ptr<Remote> Connect(const ServerAccess& access) {
+  const std::string& url = access.url;
   const auto scheme_end = url.find("://");
   const std::string scheme = url.substr(0, scheme_end);
   if (scheme_end == std::string::npos ||
@@ -283,11 +313,12 @@ std::unique_ptr<Remote> ConnectHttp(const std::string& url,
                                ? authority.substr(0, authority.find(']') + 1)
                                : authority.substr(0, authority.find(':'));
   if (host.empty()) throw std::invalid_argument("The server URL has no host");
-  if (scheme == "http" && !allow_http && !IsLoopback(host)) {
+  if (scheme == "http" && !access.allow_http && !IsLoopback(host)) {
     throw std::invalid_argument(
         "Plain HTTP would expose the token; use https:// or --allow-http");
   }
-  return std::make_unique<HttpRemote>(origin, std::move(prefix), token);
+  return std::make_unique<HttpRemote>(origin, std::move(prefix), access.token,
+                                      access.fingerprint);
 }
 
 }  // namespace mandua::sync

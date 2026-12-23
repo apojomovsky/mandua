@@ -512,7 +512,7 @@ pid=
 # Automatic sync: edits reach another device, and theirs appear here.
 export MANDUA_TOKEN=smoke-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"
-"$server" "$work/server" --port 18788 >"$work/server.log" &
+"$server" "$work/server" --port 18788 --http >"$work/server.log" &
 served=$!
 eventually curl -s -o /dev/null http://127.0.0.1:18788
 notes=$work/a
@@ -586,9 +586,9 @@ wait "$pid" || fail "application exited with an error"
 pid=
 
 # Setup in the app: create the vault of a new server.
-"$server" "$work/fresh" --port 18789 >"$work/fresh.log" &
+env -u MANDUA_TOKEN "$server" "$work/fresh" --port 18789 >"$work/fresh.log" &
 fresh=$!
-eventually curl -s -o /dev/null http://127.0.0.1:18789
+eventually curl -sk -o /dev/null https://127.0.0.1:18789
 notes=$work/d
 mkdir "$notes"
 printf '# First\n' >"$notes/first.md"
@@ -596,7 +596,11 @@ start
 key ctrl+shift+p
 text "set up sync"
 key Return
-connect http://127.0.0.1:18789
+MANDUA_CODE=$("$server" "$work/fresh" code --address 127.0.0.1:18789)
+export MANDUA_CODE
+text "$MANDUA_CODE"
+key Return
+sleep 1
 text "$MANDUA_PASSPHRASE"
 key Tab
 text "$MANDUA_PASSPHRASE"
@@ -612,7 +616,7 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 mkdir "$work/e"
-"$cli" "$work/e" sync setup http://127.0.0.1:18789 >/dev/null
+"$cli" "$work/e" sync setup >/dev/null
 "$cli" "$work/e" show first | grep -q "^# First$" ||
   fail "created vault did not receive the notes"
 

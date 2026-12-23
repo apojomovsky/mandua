@@ -174,7 +174,7 @@ quit
 export MANDUA_TOKEN=folders-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"
 serve() {
-  "$server" "$work/server" --port 18790 >"$work/server.log" 2>&1 &
+  "$server" "$work/server" --port 18790 --http >"$work/server.log" 2>&1 &
   served=$!
   eventually curl -s -o /dev/null http://127.0.0.1:18790
 }

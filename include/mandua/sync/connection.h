@@ -1,0 +1,42 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace mandua::sync {
+
+/** @brief What a device needs to use a server, besides unlocking the vault. */
+struct ServerAccess {
+  /** @brief Address: `https://host[:port][/prefix]`, or `http://`. */
+  std::string url;
+  /** @brief Secret of the server. */
+  std::string token;
+  /** @brief Whether unencrypted HTTP to other computers was accepted. */
+  bool allow_http = false;
+  /** @brief SHA-256 of the only public key accepted from the server, as bytes;
+   * empty to require a certificate the system trusts. */
+  std::string fingerprint = {};
+};
+
+/** @brief Writes the code that gives a device access to a server.
+ * @param server Server with its own certificate.
+ * @return Code starting with `mandua://`; as secret as a password.
+ * @throws std::invalid_argument if the server cannot be told in a code: it
+ * needs an `https://` address, a fingerprint and a token of its own making.
+ */
+[[nodiscard]] std::string ConnectionCode(const ServerAccess& server);
+
+/** @brief Reads a connection code.
+ * @param code Code, possibly between blanks.
+ * @return Access to the server.
+ * @throws std::invalid_argument if the code is not whole.
+ */
+[[nodiscard]] ServerAccess ParseConnectionCode(std::string_view code);
+
+/** @brief Tells whether a text is meant as a connection code.
+ * @param text Text to check.
+ * @return True if it starts as one, whole or not.
+ */
+[[nodiscard]] bool LooksLikeCode(std::string_view text);
+
+}  // namespace mandua::sync

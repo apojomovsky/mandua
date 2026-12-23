@@ -101,9 +101,10 @@ void State::ForgetFiles() {
 void SaveConfig(const fs::path& root, const DeviceConfig& config) {
   State state(root);
   if (state.Setting("vault_id") != config.key.vault_id) state.ForgetFiles();
-  state.Set("url", config.url);
-  state.Set("token", config.token);
-  state.Set("allow_http", config.allow_http ? "1" : "0");
+  state.Set("url", config.server.url);
+  state.Set("token", config.server.token);
+  state.Set("allow_http", config.server.allow_http ? "1" : "0");
+  state.Set("fingerprint", config.server.fingerprint);
   state.Set("vault_id", config.key.vault_id);
   state.Set("key", config.key.key);
 }
@@ -116,8 +117,9 @@ std::optional<DeviceConfig> LoadConfig(const fs::path& root) {
   const auto vault = state.Setting("vault_id");
   const auto key = state.Setting("key");
   if (!url || !token || !vault || !key) return std::nullopt;
-  return DeviceConfig{
-      *url, *token, state.Setting("allow_http") == "1", {*vault, *key}};
+  return DeviceConfig{{*url, *token, state.Setting("allow_http") == "1",
+                       state.Setting("fingerprint").value_or("")},
+                      {*vault, *key}};
 }
 
 }  // namespace mandua::sync

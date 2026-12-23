@@ -18,7 +18,7 @@ int Usage() {
   std::cerr << "Usage: mandua <notes-directory> list\n"
                "       mandua <notes-directory> show|put|delete <id>\n"
                "       mandua <notes-directory> search <phrase>\n"
-               "       mandua <notes-directory> sync [setup <url>]\n"
+               "       mandua <notes-directory> sync [setup [<url>]]\n"
                "put reads Markdown from standard input.\n";
   return 2;
 }

@@ -47,9 +47,8 @@ struct Server {
   }
 
   auto Connect(const std::string& token = kToken) const {
-    return mandua::sync::ConnectHttp("http://127.0.0.1:" + std::to_string(port),
-                                     token,
-                                     /*allow_http=*/false);
+    return mandua::sync::Connect(
+        {"http://127.0.0.1:" + std::to_string(port), token});
   }
 };
 
@@ -121,11 +120,9 @@ TEST_CASE("sealed content cannot be altered or moved") {
 TEST_CASE("the server refuses wrong tokens and clients unsafe addresses") {
   Server server;
   REQUIRE_THROWS(server.Connect("not-the-right-token")->List());
-  REQUIRE_THROWS(mandua::sync::ConnectHttp("http://example.com", kToken,
-                                           /*allow_http=*/false));
-  REQUIRE_NOTHROW(mandua::sync::ConnectHttp("http://example.com", kToken,
-                                            /*allow_http=*/true));
-  REQUIRE_THROWS(mandua::sync::ConnectHttp("ftp://host", kToken, true));
+  REQUIRE_THROWS(mandua::sync::Connect({"http://example.com", kToken, false}));
+  REQUIRE_NOTHROW(mandua::sync::Connect({"http://example.com", kToken, true}));
+  REQUIRE_THROWS(mandua::sync::Connect({"ftp://host", kToken, true}));
   REQUIRE_THROWS(mandua::sync::HttpServer(server.store, "short"));
 }
 
@@ -301,11 +298,13 @@ TEST_CASE("a server restored from backup does not revert newer files") {
 TEST_CASE("a device remembers its setup privately") {
   const TemporaryDirectory directory;
   REQUIRE_FALSE(mandua::sync::LoadConfig(directory.Path()));
-  mandua::sync::SaveConfig(directory.Path(),
-                           {"https://host", "token", false, {"vault", "key"}});
+  mandua::sync::SaveConfig(
+      directory.Path(),
+      {{"https://host", "token", false, "print"}, {"vault", "key"}});
   const auto loaded = mandua::sync::LoadConfig(directory.Path());
   REQUIRE(loaded);
-  REQUIRE(loaded->url == "https://host");
+  REQUIRE(loaded->server.url == "https://host");
+  REQUIRE(loaded->server.fingerprint == "print");
   REQUIRE(loaded->key.key == "key");
   const auto permissions =
       fs::status(directory.Path() / ".mandua" / "sync.sqlite").permissions();

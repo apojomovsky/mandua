@@ -21,6 +21,8 @@ void Initialize();
 std::string RandomBytes(std::size_t size);
 /** @brief Encodes @p bytes in lowercase hexadecimal. */
 std::string Hex(std::string_view bytes);
+/** @brief Decodes hexadecimal; throws if it is anything else. */
+std::string Unhex(const std::string& hex);
 /** @brief Returns the BLAKE2b hash of @p data, keyed when @p key is given. */
 std::string Hash(std::string_view data, std::string_view key);
 
