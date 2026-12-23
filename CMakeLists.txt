@@ -86,8 +86,10 @@ if(MANDUA_GUI)
     find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
   endif()
   find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/icon.svg)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/icon.svg assets/logo-light.svg assets/logo-dark.svg)
   file(READ assets/icon.svg ICON)
+  file(READ assets/logo-light.svg LOGO_LIGHT)
+  file(READ assets/logo-dark.svg LOGO_DARK)
   configure_file(cmake/logo.h.in generated/mandua_logo.h @ONLY)
   add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/logo.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc

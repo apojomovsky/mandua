@@ -1,3 +1,7 @@
 #pragma once
 /** @brief The application icon, from assets/icon.svg. */
 inline constexpr const char* kIconSvg = R"svg(@ICON@)svg";
+/** @brief The logo for light backgrounds, from assets/logo-light.svg. */
+inline constexpr const char* kLogoLightSvg = R"svg(@LOGO_LIGHT@)svg";
+/** @brief The logo for dark backgrounds, from assets/logo-dark.svg. */
+inline constexpr const char* kLogoDarkSvg = R"svg(@LOGO_DARK@)svg";

@@ -104,11 +104,11 @@ is unknown.
 
 ## Logo
 
-`assets/icon.svg` is the only source of the logo in the app: the window icon, the
-sidebar header, the empty window and *About*. It is drawn on a light tile, so that
-its dark blue shows on dark themes. Documents use the mark alone, without words or
-background: `assets/logo-light.svg` on light pages, and `assets/logo-dark.svg`, where
-a light blue replaces the dark one, on dark pages. The mark is a single stroke with rounded loops, not a traced picture.
+The logo is the mark alone, without words or background. `assets/logo-light.svg` is for
+light backgrounds; in `assets/logo-dark.svg` a light blue replaces the dark one. The
+sidebar header, the empty window and *About* follow the theme, and the README follows
+the reader's. The window icon, `assets/icon.svg`, is on a light tile, as docks can have
+any colour. The mark is a single stroke with rounded loops, not a traced picture.
 
 ## Not included
 
