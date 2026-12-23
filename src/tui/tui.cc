@@ -11,6 +11,7 @@
 #include <ftxui/component/component_options.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
+#include <ftxui/screen/string.hpp>
 #include <ftxui/screen/terminal.hpp>
 
 #include "mandua/markdown.h"
@@ -123,16 +124,33 @@ class Tui : public ftxui::ComponentBase {
     editor_ = ftxui::Input(&buffer_.text, editor);
     search_ = ftxui::Input(&query_, line);
     name_ = ftxui::Input(&name_text_, line);
-    Add(ftxui::Container::Vertical({editor_, search_, name_}));
+    // Direct children, as FTXUI shows the cursor only in a component that is
+    // the active child of every one above it.
+    selection_ = ftxui::Renderer([this] {
+      return SelectionView();
+    });
+    // FTXUI shows no cursor in an empty field, so this takes its place.
+    empty_ = ftxui::Renderer([this] {
+      const bool block = mode_ == Mode::kEditor && !insert_cursor_;
+      auto cursor = ftxui::text(" ") | (block ? ftxui::focusCursorBlockBlinking
+                                              : ftxui::focusCursorBarBlinking);
+      return ftxui::vbox({ftxui::hbox({cursor, ftxui::filler()})});
+    });
+    for (const auto& part : {editor_, selection_, empty_, search_, name_}) {
+      Add(part);
+    }
     Guard([this] {
       Reload();
     });
   }
 
   ftxui::Component ActiveChild() override {
-    if (mode_ == Mode::kEditor) return editor_;
-    if (mode_ == Mode::kSearch) return search_;
-    if (mode_ == Mode::kNew) return name_;
+    if (mode_ == Mode::kEditor) {
+      if (buffer_.text.empty()) return empty_;
+      return Selecting() ? selection_ : editor_;
+    }
+    if (mode_ == Mode::kSearch) return query_.empty() ? empty_ : search_;
+    if (mode_ == Mode::kNew) return name_text_.empty() ? empty_ : name_;
     return nullptr;
   }
 
@@ -174,7 +192,8 @@ class Tui : public ftxui::ComponentBase {
     }
     Element top = text(" Notes") | bold;
     if (mode_ == Mode::kSearch || !query_.empty()) {
-      top = hbox({text(" / ") | color(kAccent), search_->Render() | flex});
+      auto search = mode_ == Mode::kSearch ? Field(search_) : search_->Render();
+      top = hbox({text(" / ") | color(kAccent), search | flex});
     }
     auto sidebar = vbox({top, separator(), vbox(std::move(rows)) | yframe}) |
                    size(WIDTH, EQUAL, 30);
@@ -184,11 +203,11 @@ class Tui : public ftxui::ComponentBase {
       if (mode_ == Mode::kLinks) {
         body = LinksView();
       } else if (Selecting()) {
-        body = SelectionView();
+        body = selection_->Render();
       } else if (preview_ && mode_ != Mode::kEditor) {
         body = PreviewView();
       } else {
-        body = editor_->Render();
+        body = mode_ == Mode::kEditor ? Field(editor_) : editor_->Render();
       }
     }
     auto main =
@@ -217,7 +236,7 @@ class Tui : public ftxui::ComponentBase {
       keys = "type to filter  ↑↓ select  ⏎ keep  Esc clear";
     } else if (mode_ == Mode::kNew) {
       prompt = hbox({text(" New note (folder/name): ") | color(kAccent),
-                     name_->Render() | flex, text(status_)});
+                     Field(name_) | flex, text(status_)});
       keys = "⏎ create  Esc cancel";
     } else if (mode_ == Mode::kDelete) {
       prompt = text(" Move " + open_ + " to trash? (y/N)") | bold;
@@ -537,6 +556,11 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // The input cannot highlight a range, so selections are drawn here.
+  // Draws a field, or what stands for it while it is being typed in and empty.
+  Element Field(const ftxui::Component& field) {
+    return ActiveChild() == empty_ ? empty_->Render() : field->Render();
+  }
+
   Element SelectionView() const {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const std::string_view all = buffer_.text;
@@ -560,7 +584,14 @@ class Tui : public ftxui::ComponentBase {
       auto line = hbox({text(std::string(all.substr(start, from - start))),
                         text(selected) | inverted,
                         text(std::string(all.substr(to, end - to)))});
-      if (cursor >= start && cursor <= end) line = line | focus;
+      if (cursor >= start && cursor <= end) {
+        // Drawn over the line, after as much room as the text before it takes.
+        const std::string before(all.substr(start, cursor - start));
+        line = dbox({line, hbox({emptyElement() |
+                                     size(WIDTH, EQUAL, string_width(before)),
+                                 emptyElement() | size(WIDTH, EQUAL, 1) |
+                                     focusCursorBlockBlinking})});
+      }
       lines.push_back(std::move(line));
       start = end + 1;
     }
@@ -695,6 +726,8 @@ class Tui : public ftxui::ComponentBase {
   std::function<void()> quit_;
   TuiSync sync_;
   ftxui::Component editor_;
+  ftxui::Component selection_;
+  ftxui::Component empty_;
   ftxui::Component search_;
   ftxui::Component name_;
   std::vector<std::string> notes_;

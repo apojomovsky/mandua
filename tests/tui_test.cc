@@ -250,3 +250,77 @@ TEST_CASE("wiki links are followed and listed") {
   tui->OnEvent(Event::CtrlS);
   REQUIRE(workspace.Read("a") == "seen [[b]]\n");
 }
+
+TEST_CASE("the cursor is always visible while text is edited") {
+  using Shape = ftxui::Screen::Cursor::Shape;
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  std::string body =
+      "alpha\n\nbe\xc3\xb1"
+      "a\n";
+  for (int i = 0; i < 40; ++i) body += "line\n";
+  workspace.Create("a");
+  workspace.Save("a", "# a\n\n", body + "last");
+  auto tui = mandua::MakeTui(workspace, [] {});
+  const auto cursor = [&] {
+    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(100),
+                                        ftxui::Dimension::Fixed(20));
+    ftxui::Render(screen, tui->Render());
+    return screen.cursor();
+  };
+  REQUIRE(cursor().shape == Shape::Hidden);
+
+  // Plain editing: a bar that follows the arrows.
+  tui->OnEvent(Event::Return);
+  const auto home = cursor();
+  REQUIRE(home.shape == Shape::BarBlinking);
+  tui->OnEvent(Event::ArrowRight);
+  REQUIRE(cursor().x == home.x + 1);
+  REQUIRE(cursor().y == home.y);
+  tui->OnEvent(Event::Escape);
+
+  // The search and the name of a new note have one too.
+  Type(tui, "/");
+  REQUIRE(cursor().shape == Shape::BarBlinking);
+  REQUIRE(cursor().x < 10);
+  tui->OnEvent(Event::Escape);
+  Type(tui, "nab");
+  REQUIRE(cursor().shape == Shape::BarBlinking);
+  tui->OnEvent(Event::Escape);
+  REQUIRE(cursor().shape == Shape::Hidden);
+
+  // Vim: a block, or a bar while inserting.
+  Type(tui, ",");
+  tui->OnEvent(Event::Return);
+  REQUIRE(cursor().shape == Shape::BlockBlinking);
+  REQUIRE(cursor().x == home.x);
+  Type(tui, "i");
+  REQUIRE(cursor().shape == Shape::BarBlinking);
+  tui->OnEvent(Event::Escape);
+  // Selecting: on the moving end, past a character of two bytes.
+  Type(tui, "jjve");
+  REQUIRE(cursor().shape == Shape::BlockBlinking);
+  REQUIRE(cursor().x == home.x + 3);
+  REQUIRE(cursor().y == home.y + 2);
+  Type(tui, "o");
+  REQUIRE(cursor().x == home.x);
+  Type(tui, "k");
+  REQUIRE(cursor().y == home.y + 1);
+  REQUIRE(cursor().x == home.x);
+  tui->OnEvent(Event::Escape);
+  // The view follows it.
+  REQUIRE(Draw(tui).find("last") == std::string::npos);
+  Type(tui, "G");
+  REQUIRE(Draw(tui).find("last") != std::string::npos);
+  REQUIRE(cursor().shape == Shape::BlockBlinking);
+  Type(tui, "vk");
+  // The selection ends after the first letter.
+  REQUIRE(Draw(tui).find("ast") != std::string::npos);
+  REQUIRE(cursor().shape == Shape::BlockBlinking);
+  tui->OnEvent(Event::Escape);
+  // An empty note has a place to type as well.
+  Type(tui, "ggVGd");
+  REQUIRE(cursor().shape == Shape::BlockBlinking);
+  REQUIRE(cursor().x == home.x);
+  REQUIRE(cursor().y == home.y);
+}
