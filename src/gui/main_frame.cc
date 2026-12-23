@@ -25,28 +25,13 @@
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
 #include "mandua/sync/vault.h"
+#include "mandua/text.h"
 
 namespace mandua::gui {
 namespace {
 
 wxString Utf(const std::string& text) {
   return wxString::FromUTF8(text.data(), text.size());
-}
-
-// Markdown punctuation such as `#` or `-` on its own is not a word.
-std::size_t CountWords(const std::string& text) {
-  std::size_t words = 0;
-  bool counted = false;
-  for (const char c : text) {
-    const auto byte = static_cast<unsigned char>(c);
-    if (std::isspace(byte)) {
-      counted = false;
-    } else if (!counted && (byte >= 0x80 || std::isalnum(byte))) {
-      counted = true;
-      ++words;
-    }
-  }
-  return words;
 }
 
 // Completes a report with the notes whose links were rewritten.

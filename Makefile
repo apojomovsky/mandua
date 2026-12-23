@@ -96,7 +96,7 @@ gui: build
 
 tui: build
 	@mkdir -p "$(NOTES)"
-	@docker run --rm -it $(DOCKER_OPTIONS) -v "$(abspath $(NOTES)):/notes" \
+	@docker run --rm --init -it $(DOCKER_OPTIONS) -v "$(abspath $(NOTES)):/notes" \
 	  --network "$$(sh scripts/network.sh "$(abspath $(NOTES))")" \
 	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
 
@@ -176,7 +176,9 @@ $(GUI_PANES): gui-panes-%:
 sync-test: build
 	$(DOCKER_RUN) sh tests/sync_smoke.sh .build/mandua .build/mandua-server
 
-check: lint docs test tidy gui-test sync-test
+# The linter goes last: it heats the processor for minutes, which then slows down
+# too much for the desktop tests, as those depend on time.
+check: lint docs test gui-test sync-test tidy
 
 clean:
 	rm -rf -- .build

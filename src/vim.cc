@@ -5,14 +5,14 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/text.h"
+
 namespace mandua {
 namespace {
 
 constexpr auto kNone = std::string_view::npos;
 constexpr std::size_t kMaxCount = 10000;
 constexpr std::size_t kIndent = 4;
-// The terminal editor shows tabs as this glyph.
-constexpr std::string_view kShownTab = "⇥";
 // Each opening bracket comes right before its closing one.
 constexpr std::string_view kBrackets = "()[]{}";
 
@@ -67,7 +67,7 @@ struct Text {
   int Class(std::size_t p) const {
     if (p >= Size()) return 0;
     const auto c = static_cast<unsigned char>(bytes[p]);
-    if (std::isspace(c) || bytes.substr(p).starts_with(kShownTab)) return 0;
+    if (std::isspace(c)) return 0;
     return c >= 0x80 || std::isalnum(c) || c == '_' ? 1 : 2;
   }
 
@@ -143,22 +143,6 @@ struct Text {
     return at < Size() ? RunEnd(at) : p;
   }
 };
-
-// Lower case for ASCII and the accented letters of Latin-1. Sizes stay the
-// same, so that offsets do too.
-std::string Fold(std::string_view text) {
-  std::string folded(text);
-  for (std::size_t i = 0; i < folded.size(); ++i) {
-    const auto byte = static_cast<unsigned char>(folded[i]);
-    if (byte < 0x80) {
-      folded[i] = static_cast<char>(std::tolower(byte));
-    } else if (i > 0 && static_cast<unsigned char>(folded[i - 1]) == 0xc3 &&
-               byte <= 0x9e && byte != 0x97) {
-      folded[i] = static_cast<char>(byte + 0x20);
-    }
-  }
-  return folded;
-}
 
 // A `:` command split into the lines it covers and the rest.
 struct Ex {
@@ -479,8 +463,9 @@ class VimCommand {
     const bool fold = flags.find('i') != kNone;
     const auto end = text_.LineNext(ex.last);
     const auto original = text_.bytes.substr(ex.first, end - ex.first);
-    const std::string haystack = fold ? Fold(original) : std::string(original);
-    const std::string needle = fold ? Fold(old) : old;
+    const std::string haystack =
+        fold ? FoldCase(original) : std::string(original);
+    const std::string needle = fold ? FoldCase(old) : old;
     std::string replaced;
     std::size_t copied = 0;
     std::size_t count = 0;
@@ -627,8 +612,6 @@ class VimCommand {
         if (text_.LineEnd(line) > line) block.append(kIndent, ' ');
       } else if (content.starts_with('\t')) {
         content.remove_prefix(1);
-      } else if (content.starts_with(kShownTab)) {
-        content.remove_prefix(kShownTab.size());
       } else {
         for (std::size_t i = 0; i < kIndent && content.starts_with(' '); ++i) {
           content.remove_prefix(1);
@@ -713,9 +696,9 @@ class VimCommand {
                                    bool same_way) {
     const auto& search = vim_.search_;
     if (search.text.empty()) return std::nullopt;
-    const std::string folded = Fold(search.text);
+    const std::string folded = FoldCase(search.text);
     const bool fold = search.whole_word || folded == search.text;
-    const std::string all = fold ? Fold(text_.bytes) : std::string();
+    const std::string all = fold ? FoldCase(text_.bytes) : std::string();
     const std::string_view text = fold ? std::string_view(all) : text_.bytes;
     const std::string_view wanted = fold ? folded : search.text;
     const auto fits = [&](std::size_t at) {

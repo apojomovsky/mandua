@@ -113,20 +113,33 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `↑` `↓` or `k` `j` | Select a note |
 | `Enter` | Edit the selected note |
 | `n`, `Ctrl+N` | New note |
-| `/`, `Ctrl+F` | Search; `Enter` keeps the filter, `Esc` clears it |
+| `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move to `.trash/` (asks first) |
-| `p` | Show the note formatted; `PageUp`/`PageDown` scroll |
+| `p` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
 | `,` | Turn Vim mode on or off |
 | `s` | Sync now |
 | `Ctrl+S` | Save |
 | `Esc` | Save and return to the list |
-| `q`, `Ctrl+Q`, `Ctrl+C` | Save and quit |
+| `q`, `Ctrl+Q` | Save and quit; `Ctrl+C` too, from the list |
 
-The terminal app saves when you leave a note or quit, but not if the terminal
-window is closed or the process is killed. Tabs appear as `⇥`; notes containing
-other control characters open read-only.
+While editing, notes look formatted as on the desktop: symbols show only on the
+line you are on, and long lines wrap.
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+F` | Find in the note |
+| `Ctrl+T` | Format: titles, bold, lists, checklists, ticking a task and more |
+| `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
+| `Shift` with arrows, `Ctrl+A` | Select, unless Vim mode is on |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
+| `Tab`, `Shift+Tab` | Indent, unindent |
+| `[[` | Pick a note to link to |
+
+Paste from other programs with your terminal's own shortcut. Notes are saved
+after a pause in typing, and when you leave them or quit. See the
+[terminal editor specification](specs/0017-terminal-editor.md).
 
 ## Vim mode
 
