@@ -10,8 +10,8 @@ formatting action or ticking a box changes a file.
 
 What is text and what is a symbol comes from the parser of the formatted view
 (spec 0011), and formatting is worked out in the core, so later interfaces can
-share both. Neither is a note operation, so there is no MCP tool, and the
-terminal app is unchanged.
+share both. Neither is a note operation, so there is no MCP tool. The terminal
+app follows [spec 0017](0017-terminal-editor.md).
 
 ## Live preview
 

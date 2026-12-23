@@ -1,0 +1,293 @@
+#pragma once
+
+#include <cstddef>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <ftxui/component/component_base.hpp>
+#include <ftxui/component/event.hpp>
+#include <ftxui/screen/box.hpp>
+#include <ftxui/screen/color.hpp>
+#include <ftxui/screen/screen.hpp>
+
+#include "mandua/format.h"
+#include "mandua/live_view.h"
+#include "mandua/settings.h"
+#include "mandua/vim.h"
+
+namespace mandua {
+
+/** @brief What the terminal editor asks of the application. */
+struct EditorHost {
+  /** @brief Supplies the targets offered after `[[` is typed. */
+  std::function<std::vector<std::string>()> names;
+  /** @brief Puts text on the system clipboard. */
+  std::function<void(const std::string&)> copy;
+  /** @brief The text changed. */
+  std::function<void()> changed;
+  /** @brief Vim asked to save or close the note. */
+  std::function<void(VimResult::Action)> act;
+};
+
+/** @brief Markdown editor drawn with terminal cells.
+ *
+ * Holds the exact bytes of a note and shows them formatted, as the desktop
+ * editor does.
+ */
+class Editor : public ftxui::ComponentBase {
+ public:
+  /** @brief Creates an empty editor.
+   * @param settings Editing preferences.
+   * @param host Callbacks; all must be set.
+   */
+  Editor(const Settings& settings, EditorHost host);
+
+  /** @brief Applies preferences.
+   * @param settings Editing preferences.
+   */
+  void Configure(const Settings& settings);
+
+  /** @brief Replaces the document and forgets undo history.
+   * @param text Note bytes; kept exactly.
+   * @param read_only Whether changes are refused.
+   * @param cursor Where to put the cursor, as far as the text goes.
+   */
+  void Load(std::string text, bool read_only, std::size_t cursor = 0);
+
+  /** @brief Gets the document.
+   * @return Exact bytes of the edited note.
+   */
+  [[nodiscard]] const std::string& Text() const { return text_; }
+
+  /** @brief Gets the cursor.
+   * @return Byte offset.
+   */
+  [[nodiscard]] std::size_t Cursor() const { return cursor_; }
+
+  /** @brief Moves the cursor, dropping the selection.
+   * @param cursor Byte offset.
+   */
+  void SetCursor(std::size_t cursor);
+
+  /** @brief Tells whether the note is being worked on or only shown.
+   * @param editing Whether to reveal symbols and follow the cursor.
+   */
+  void SetEditing(bool editing);
+
+  /** @brief Scrolls without moving the cursor.
+   * @param pages Pages down, or up if negative.
+   */
+  void Scroll(int pages);
+
+  /** @brief Inserts text as it is, as one undo step.
+   * @param text Text with LF line endings.
+   */
+  void Paste(std::string_view text);
+
+  /** @brief Applies or removes formatting at the selection.
+   * @param format What to apply.
+   */
+  void Apply(markdown::Format format);
+
+  /** @brief Ticks or unticks the task on the line of the cursor. */
+  void ToggleTask();
+
+  /** @brief Selects an occurrence of a text, wrapping around.
+   * @param needle Text to find, ignoring case.
+   * @param forward Whether to search towards the end.
+   * @param stay Whether the current match may be found again.
+   * @return False if the note does not contain it.
+   */
+  bool Find(std::string_view needle, bool forward, bool stay);
+
+  /** @brief Gets the Vim mode to show.
+   * @return Mode name, empty when Vim keys are off.
+   */
+  [[nodiscard]] std::string_view ModeName() const;
+
+  /** @brief Gets what is being typed after `/`, `?` or `:`.
+   * @return The whole prompt, or empty when there is none.
+   */
+  [[nodiscard]] const std::string& VimPrompt() const { return vim_.Prompt(); }
+
+  /** @brief Gets what the last key had to say.
+   * @return Message, usually empty.
+   */
+  [[nodiscard]] const std::string& Message() const { return message_; }
+
+  /** @brief Gets where the cursor is, for people.
+   * @return Line and column, as in `Ln 3, Col 1`.
+   */
+  [[nodiscard]] std::string Place() const;
+
+  /** @brief Handles a key.
+   * @param event Key pressed.
+   * @return False if the key means nothing here.
+   */
+  bool OnEvent(ftxui::Event event) override;
+
+  /** @brief Lays the note out.
+   * @return Element that takes all the room it is given.
+   */
+  ftxui::Element OnRender() override;
+
+  /** @brief Tells the library that the editor takes keys.
+   * @return True.
+   */
+  [[nodiscard]] bool Focusable() const override { return true; }
+
+ private:
+  class View;
+
+  struct Paint {
+    ftxui::Color colour = ftxui::Color::Default;
+    bool bold = false;
+    bool italic = false;
+    bool strike = false;
+    bool underline = false;
+  };
+
+  // One or two columns of the screen, and the source they stand for.
+  struct Cell {
+    std::string glyph;
+    int width = 1;
+    std::size_t begin = 0;
+    std::size_t end = 0;
+    Paint paint;
+  };
+
+  // Cells of a row of the screen, from `first` to before `last`.
+  struct Row {
+    std::size_t first = 0;
+    std::size_t last = 0;
+    int indent = 0;
+  };
+
+  // A line of the note, wrapped.
+  struct Line {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+    std::vector<Cell> cells;
+    std::vector<Row> rows;
+  };
+
+  struct Spot {
+    std::size_t line = 0;
+    std::size_t row = 0;
+    int x = 0;
+  };
+
+  enum class Kind { kTyping, kErasing, kOther };
+
+  struct Change {
+    std::size_t begin = 0;
+    std::string removed;
+    std::string inserted;
+  };
+
+  struct Step {
+    std::vector<Change> changes;
+    std::size_t before = 0;
+    std::size_t after = 0;
+    Kind kind = Kind::kOther;
+  };
+
+  // Everything known about a pressed arrow or similar key.
+  struct Move {
+    char key = 0;
+    bool shift = false;
+    bool ctrl = false;
+  };
+
+  [[nodiscard]] static Move ParseMove(const ftxui::Event& event);
+  [[nodiscard]] std::size_t LineOf(std::size_t position) const;
+  [[nodiscard]] std::size_t LineEnd(std::size_t line) const;
+  [[nodiscard]] std::size_t Next(std::size_t position) const;
+  [[nodiscard]] std::size_t Previous(std::size_t position) const;
+  [[nodiscard]] std::size_t WordFrom(std::size_t position, bool forward) const;
+  [[nodiscard]] bool Selected() const { return select_begin_ != select_end_; }
+  [[nodiscard]] bool Inserting() const;
+  [[nodiscard]] int Gutter() const;
+  [[nodiscard]] int TextWidth() const;
+
+  void Sync();
+  [[nodiscard]] Paint PaintOf(std::size_t position, bool revealed) const;
+  [[nodiscard]] Line Lay(std::size_t index) const;
+  void AddCells(Line& line, bool revealed) const;
+  void Wrap(Line& line) const;
+  [[nodiscard]] static Spot Locate(const Line& line, std::size_t index,
+                                   std::size_t position);
+  [[nodiscard]] static std::size_t PositionAt(const Line& line, std::size_t row,
+                                              int x);
+  [[nodiscard]] Spot Back(Spot from, std::size_t rows) const;
+  void KeepVisible();
+  void Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused);
+  void DrawRow(ftxui::Screen& screen, const Line& line, const Row& row, int x,
+               int y) const;
+  void DrawNames(ftxui::Screen& screen, int x, int y) const;
+
+  void Replace(std::size_t begin, std::size_t end, std::string_view with,
+               std::size_t cursor, Kind kind);
+  void Splice(std::size_t begin, std::size_t end, std::string_view with);
+  void OpenStep();
+  void CloseStep();
+  void Undo();
+  void Redo();
+  void Insert(std::string_view text);
+  void Erase(bool forward);
+  void Indent(bool more);
+  void Break();
+  void Select(std::size_t cursor, bool extend);
+  void Go(const Move& move);
+  void GoRows(int rows, bool extend);
+  void Copy();
+  bool HandleVim(const ftxui::Event& event);
+  bool FeedVim(std::string_view key);
+  void OfferNames();
+  void FilterNames();
+  bool HandleNames(const ftxui::Event& event);
+
+  Settings settings_;
+  EditorHost host_;
+  std::string text_;
+  bool read_only_ = false;
+  std::size_t cursor_ = 0;
+  std::size_t anchor_ = 0;
+  std::size_t select_begin_ = 0;
+  std::size_t select_end_ = 0;
+  bool editing_ = false;
+  std::string message_;
+
+  // Worked out from the text when it is next needed.
+  bool stale_ = true;
+  markdown::LiveView live_;
+  std::vector<std::size_t> lines_;
+
+  std::size_t top_line_ = 0;
+  std::size_t top_row_ = 0;
+  int left_ = 0;
+  int width_ = 80;
+  int height_ = 24;
+  // Column that moving up and down keeps to, while the cursor stays put.
+  int column_ = 0;
+  std::size_t column_at_ = std::string::npos;
+
+  std::vector<Step> undo_;
+  std::vector<Step> redo_;
+  bool grouping_ = false;
+  bool group_open_ = false;
+  bool sealed_ = true;
+
+  Vim vim_;
+  // Terminals do not let the clipboard be read, so this is what was copied.
+  std::string clipboard_;
+
+  std::vector<std::string> names_;
+  std::vector<std::string> offered_;
+  std::size_t offer_ = 0;
+  std::size_t names_from_ = 0;
+};
+
+}  // namespace mandua

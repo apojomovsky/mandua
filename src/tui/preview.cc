@@ -5,6 +5,8 @@
 
 #include <ftxui/screen/color.hpp>
 
+#include "tui/colours.h"
+
 namespace mandua {
 namespace {
 
@@ -14,9 +16,6 @@ using markdown::Block;
 using markdown::Kind;
 using markdown::Span;
 
-const auto kAccent = ftxui::Color::RGB(167, 139, 250);
-const auto kMuted = ftxui::Color::RGB(130, 130, 145);
-const auto kCode = ftxui::Color::RGB(152, 195, 121);
 // Longer words are cut, since only whole pieces wrap.
 constexpr std::size_t kLongestPiece = 40;
 

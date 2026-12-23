@@ -1,12 +1,18 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <utility>
 
 #include <ftxui/component/screen_interactive.hpp>
 
@@ -66,6 +72,70 @@ void Copy(const std::string& text) {
   std::cout << "\x1b]52;c;" << encoded << '\a' << std::flush;
 }
 
+// Runs an action once nothing has asked for it again for a while.
+class Later {
+ public:
+  explicit Later(std::function<void()> action)
+      : action_(std::move(action)), thread_([this] {
+          Run();
+        }) {}
+  ~Later() {
+    {
+      const std::lock_guard lock(mutex_);
+      stopping_ = true;
+    }
+    wake_.notify_one();
+    thread_.join();
+  }
+  Later(const Later&) = delete;
+  Later& operator=(const Later&) = delete;
+
+  void Start(int milliseconds) {
+    {
+      const std::lock_guard lock(mutex_);
+      due_ = Clock::now() + std::chrono::milliseconds(milliseconds);
+    }
+    wake_.notify_one();
+  }
+
+ private:
+  using Clock = std::chrono::steady_clock;
+
+  void Run() {
+    std::unique_lock lock(mutex_);
+    while (!stopping_) {
+      if (!due_) {
+        wake_.wait(lock);
+      } else if (Clock::now() < *due_) {
+        const auto due = *due_;
+        wake_.wait_until(lock, due);
+      } else {
+        due_.reset();
+        lock.unlock();
+        action_();
+        lock.lock();
+      }
+    }
+  }
+
+  std::function<void()> action_;
+  std::mutex mutex_;
+  std::condition_variable wake_;
+  std::optional<Clock::time_point> due_;
+  bool stopping_ = false;
+  // Last, so that it starts once everything it uses exists.
+  std::thread thread_;
+};
+
+// Makes the terminal mark what is pasted, so that it is not taken for keys.
+class BracketedPaste {
+ public:
+  BracketedPaste() { std::cout << "\x1b[?2004h" << std::flush; }
+  ~BracketedPaste() { std::cout << "\x1b[?2004l" << std::flush; }
+  BracketedPaste(const BracketedPaste&) = delete;
+  BracketedPaste& operator=(const BracketedPaste&) = delete;
+};
+
 // Lets Ctrl+S and Ctrl+Q reach the application instead of pausing output.
 class NoFlowControl {
  public:
@@ -104,8 +174,12 @@ int main(int argc, char** argv) {
     screen.TrackMouse(false);
     screen.ForceHandleCtrlC(false);
     screen.ForceHandleCtrlZ(false);
+    const BracketedPaste bracketed_paste;
     SyncLabel label;
-    // Destroyed before the screen it posts to.
+    // Destroyed before the screen it posts to, as is the synchronization.
+    Later autosave([&screen] {
+      screen.PostEvent(mandua::AutosaveEvent());
+    });
     mandua::sync::AutoSync sync(
         mandua::sync::DeviceJob(argv[1]),
         [&](const mandua::sync::AutoStatus& status) {
@@ -120,14 +194,18 @@ int main(int argc, char** argv) {
     workspace.OnChange([&sync] {
       sync.Changed();
     });
-    screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(),
-                                {[&label] {
-                                   return label.Get();
-                                 },
-                                 [&sync] {
-                                   sync.Request();
-                                 }},
-                                Copy));
+    mandua::TuiHost host;
+    host.status = [&label] {
+      return label.Get();
+    };
+    host.request = [&sync] {
+      sync.Request();
+    };
+    host.copy = Copy;
+    host.schedule = [&autosave](int milliseconds) {
+      autosave.Start(milliseconds);
+    };
+    screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(), host));
     workspace.OnChange({});
   } catch (const std::exception& error) {
     std::cerr << "mandua-tui: " << error.what() << '\n';

@@ -1,5 +1,6 @@
 #include "mandua/text.h"
 
+#include <cctype>
 #include <cstddef>
 
 namespace mandua {
@@ -25,6 +26,36 @@ bool IsValidUtf8(std::string_view text) {
     i += length;
   }
   return true;
+}
+
+// Sizes stay the same, so that offsets do too.
+std::string FoldCase(std::string_view text) {
+  std::string folded(text);
+  for (std::size_t i = 0; i < folded.size(); ++i) {
+    const auto byte = static_cast<unsigned char>(folded[i]);
+    if (byte < 0x80) {
+      folded[i] = static_cast<char>(std::tolower(byte));
+    } else if (i > 0 && static_cast<unsigned char>(folded[i - 1]) == 0xc3 &&
+               byte <= 0x9e && byte != 0x97) {
+      folded[i] = static_cast<char>(byte + 0x20);
+    }
+  }
+  return folded;
+}
+
+std::size_t CountWords(std::string_view text) {
+  std::size_t words = 0;
+  bool counted = false;
+  for (const char c : text) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (std::isspace(byte)) {
+      counted = false;
+    } else if (!counted && (byte >= 0x80 || std::isalnum(byte))) {
+      counted = true;
+      ++words;
+    }
+  }
+  return words;
 }
 
 }  // namespace mandua

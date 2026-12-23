@@ -1,0 +1,1106 @@
+#include "tui/editor.h"
+
+#include <algorithm>
+#include <cctype>
+#include <memory>
+#include <utility>
+
+#include <ftxui/dom/elements.hpp>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/string.hpp>
+
+#include "mandua/note_tree.h"
+#include "mandua/text.h"
+#include "tui/colours.h"
+
+namespace mandua {
+namespace {
+
+using ftxui::Event;
+using markdown::Glyph;
+using markdown::Look;
+
+constexpr std::size_t kUndoLimit = 1000;
+constexpr std::size_t kNamesShown = 8;
+constexpr int kNamesWidth = 40;
+
+bool Continuation(char c) {
+  return (static_cast<unsigned char>(c) & 0xc0) == 0x80;
+}
+
+// 0 for blanks, 1 for word characters, 2 for punctuation, 3 for line ends.
+int Class(char c) {
+  const auto byte = static_cast<unsigned char>(c);
+  if (c == '\n' || c == '\r') return 3;
+  if (std::isspace(byte)) return 0;
+  return byte >= 0x80 || std::isalnum(byte) || c == '_' ? 1 : 2;
+}
+
+// Size of a list marker with the blanks around it, tasks included.
+std::size_t MarkerSize(std::string_view line) {
+  std::size_t at = line.find_first_not_of(' ');
+  if (at == std::string_view::npos) return 0;
+  const std::size_t start = at;
+  while (at < line.size() && line[at] >= '0' && line[at] <= '9') ++at;
+  const auto rest = line.substr(at);
+  const bool numbered =
+      at > start && (rest.starts_with(". ") || rest.starts_with(") "));
+  const bool bulleted =
+      at == start && (rest.starts_with("- ") || rest.starts_with("* ") ||
+                      rest.starts_with("+ ") || rest.starts_with("> "));
+  if (!numbered && !bulleted) return 0;
+  at += 2;
+  if (line.size() >= at + 4 && line[at] == '[' && line[at + 2] == ']' &&
+      line[at + 3] == ' ') {
+    at += 4;
+  }
+  return at;
+}
+
+}  // namespace
+
+// Lays the note out only once its size on screen is known.
+class Editor::View : public ftxui::Node {
+ public:
+  View(Editor& editor, bool focused) : editor_(editor), focused_(focused) {}
+
+  void ComputeRequirement() override {
+    requirement_ = {};
+    requirement_.flex_grow_x = requirement_.flex_grow_y = 1;
+    requirement_.flex_shrink_x = requirement_.flex_shrink_y = 1;
+  }
+
+  void Render(ftxui::Screen& screen) override {
+    editor_.Draw(screen, box_, focused_);
+  }
+
+ private:
+  Editor& editor_;
+  bool focused_;
+};
+
+Editor::Editor(const Settings& settings, EditorHost host)
+    : settings_(settings), host_(std::move(host)) {
+  vim_.UseClipboard(
+      [this] {
+        return clipboard_;
+      },
+      [this](const std::string& text) {
+        clipboard_ = text;
+        host_.copy(text);
+      });
+}
+
+void Editor::Configure(const Settings& settings) {
+  if (settings.vim_mode != settings_.vim_mode) {
+    CloseStep();
+    vim_.Reset();
+  }
+  settings_ = settings;
+}
+
+void Editor::Load(std::string text, bool read_only, std::size_t cursor) {
+  text_ = std::move(text);
+  read_only_ = read_only;
+  stale_ = true;
+  undo_.clear();
+  redo_.clear();
+  CloseStep();
+  vim_.Reset();
+  offered_.clear();
+  message_.clear();
+  if (cursor == 0) top_line_ = top_row_ = 0;
+  cursor = std::min(cursor, text_.size());
+  while (cursor > 0 && cursor < text_.size() && Continuation(text_[cursor])) {
+    --cursor;
+  }
+  SetCursor(cursor);
+}
+
+void Editor::SetCursor(std::size_t cursor) {
+  Select(cursor, false);
+}
+
+void Editor::SetEditing(bool editing) {
+  if (editing == editing_) return;
+  editing_ = editing;
+  offered_.clear();
+  message_.clear();
+  CloseStep();
+  vim_.Reset();
+  Select(settings_.vim_mode ? Vim::Rest(text_, cursor_) : cursor_, false);
+}
+
+bool Editor::Inserting() const {
+  return !settings_.vim_mode || vim_.Mode() == VimMode::kInsert;
+}
+
+// Text and lines ------------------------------------------------------------
+
+void Editor::Sync() {
+  if (!stale_) return;
+  stale_ = false;
+  live_ = markdown::ViewLive(text_);
+  lines_.assign(1, 0);
+  for (auto at = text_.find('\n'); at != std::string::npos;
+       at = text_.find('\n', at + 1)) {
+    lines_.push_back(at + 1);
+  }
+}
+
+std::size_t Editor::LineOf(std::size_t position) const {
+  const auto after = std::upper_bound(lines_.begin(), lines_.end(), position);
+  return static_cast<std::size_t>(after - lines_.begin()) - 1;
+}
+
+std::size_t Editor::LineEnd(std::size_t line) const {
+  if (line + 1 >= lines_.size()) return text_.size();
+  const auto end = lines_[line + 1] - 1;
+  return end > lines_[line] && text_[end - 1] == '\r' ? end - 1 : end;
+}
+
+std::size_t Editor::Next(std::size_t position) const {
+  if (position >= text_.size()) return text_.size();
+  if (std::string_view(text_).substr(position).starts_with("\r\n")) {
+    return position + 2;
+  }
+  ++position;
+  while (position < text_.size() && Continuation(text_[position])) ++position;
+  return position;
+}
+
+std::size_t Editor::Previous(std::size_t position) const {
+  if (position == 0) return 0;
+  --position;
+  if (position > 0 && text_[position] == '\n' && text_[position - 1] == '\r') {
+    return position - 1;
+  }
+  while (position > 0 && Continuation(text_[position])) --position;
+  return position;
+}
+
+std::size_t Editor::WordFrom(std::size_t position, bool forward) const {
+  if (forward) {
+    if (position >= text_.size()) return position;
+    const int kind = Class(text_[position]);
+    if (kind == 3) return Next(position);
+    while (position < text_.size() && Class(text_[position]) == kind) {
+      ++position;
+    }
+    while (position < text_.size() && Class(text_[position]) == 0) ++position;
+    return position;
+  }
+  if (position > 0 && Class(text_[position - 1]) == 3) {
+    return Previous(position);
+  }
+  while (position > 0 && Class(text_[position - 1]) == 0) --position;
+  if (position == 0) return 0;
+  const int kind = Class(text_[position - 1]);
+  if (kind == 3) return position;
+  while (position > 0 && Class(text_[position - 1]) == kind) --position;
+  return position;
+}
+
+std::string Editor::Place() const {
+  const auto start = cursor_ == 0 ? 0 : text_.rfind('\n', cursor_ - 1) + 1;
+  const auto line = std::count(
+      text_.begin(), text_.begin() + static_cast<std::ptrdiff_t>(start), '\n');
+  const auto column = std::count_if(
+      text_.begin() + static_cast<std::ptrdiff_t>(start),
+      text_.begin() + static_cast<std::ptrdiff_t>(cursor_), [](char c) {
+        return !Continuation(c);
+      });
+  return "Ln " + std::to_string(line + 1) + ", Col " +
+         std::to_string(column + 1);
+}
+
+// Layout --------------------------------------------------------------------
+
+Editor::Paint Editor::PaintOf(std::size_t position, bool revealed) const {
+  const auto& style = live_.bytes[position];
+  Paint paint;
+  paint.bold = style.bold;
+  paint.italic = style.italic;
+  paint.strike = style.strike;
+  switch (style.look) {
+    case Look::kHeading1:
+    case Look::kHeading2:
+      paint.colour = kAccent;
+      paint.bold = true;
+      break;
+    case Look::kHeading3:
+      paint.bold = true;
+      break;
+    case Look::kCode:
+    case Look::kCodeBlock:
+      paint.colour = kCode;
+      break;
+    case Look::kMuted:
+    case Look::kSyntax:
+      paint.colour = kMuted;
+      break;
+    case Look::kHidden:
+      if (revealed) paint.colour = kMuted;
+      break;
+    default:
+      break;
+  }
+  if (style.link && style.look != Look::kHidden) {
+    paint.colour = kAccent;
+    paint.underline = true;
+  }
+  return paint;
+}
+
+void Editor::AddCells(Line& line, bool revealed) const {
+  const std::string_view text = text_;
+  const auto& glyphs = live_.glyphs;
+  auto glyph = std::partition_point(glyphs.begin(), glyphs.end(),
+                                    [&](const Glyph& candidate) {
+                                      return candidate.end <= line.begin;
+                                    });
+  int column = 0;
+  for (auto at = line.begin; at < line.end;) {
+    while (glyph != glyphs.end() && glyph->end <= at) ++glyph;
+    const bool drawn =
+        settings_.live_preview && glyph != glyphs.end() && at >= glyph->lead &&
+        !(editing_ && (glyph->kind == Glyph::Kind::kRule
+                           ? revealed
+                           : cursor_ > glyph->lead && cursor_ < glyph->end));
+    if (drawn) {
+      Cell cell{"•", 1, at, glyph->end, {.colour = kAccent}};
+      if (glyph->kind == Glyph::Kind::kTask)
+        cell.glyph = glyph->done ? "☑" : "☐";
+      if (glyph->kind == Glyph::Kind::kQuote) cell.glyph = "▎";
+      int count = 1;
+      if (glyph->kind == Glyph::Kind::kRule) {
+        cell.glyph = "─";
+        cell.paint.colour = kMuted;
+        count = TextWidth();
+      }
+      line.cells.insert(line.cells.end(), static_cast<std::size_t>(count),
+                        cell);
+      column += count;
+      at = glyph->end;
+      continue;
+    }
+    auto next = at + 1;
+    while (next < line.end && Continuation(text_[next])) ++next;
+    if (settings_.live_preview && !revealed &&
+        live_.bytes[at].look == Look::kHidden) {
+      at = next;
+      continue;
+    }
+    const auto byte = static_cast<unsigned char>(text_[at]);
+    Cell cell{std::string(text.substr(at, next - at)), 1, at, next,
+              PaintOf(at, revealed)};
+    if (byte == '\t') {
+      const int stop = settings_.tab_width - column % settings_.tab_width;
+      cell.glyph = " ";
+      line.cells.insert(line.cells.end(), static_cast<std::size_t>(stop), cell);
+      column += stop;
+      at = next;
+      continue;
+    }
+    // The terminal would act on control characters, so they never reach it.
+    const bool control = byte < 0x20 || byte == 0x7f ||
+                         (byte == 0xc2 && next - at == 2 &&
+                          static_cast<unsigned char>(text_[at + 1]) < 0xa0);
+    if (control || !IsValidUtf8(cell.glyph)) {
+      cell.glyph = "·";
+      cell.paint.colour = kMuted;
+    } else if (byte >= 0x80) {
+      cell.width = ftxui::string_width(cell.glyph);
+    }
+    if (cell.width <= 0) {
+      // A combining mark belongs to the character before it.
+      if (!line.cells.empty() && line.cells.back().end == at) {
+        line.cells.back().glyph += cell.glyph;
+        line.cells.back().end = next;
+      }
+    } else {
+      column += cell.width;
+      line.cells.push_back(std::move(cell));
+    }
+    at = next;
+  }
+}
+
+void Editor::Wrap(Line& line) const {
+  if (!settings_.word_wrap) {
+    line.rows = {{0, line.cells.size(), 0}};
+    return;
+  }
+  const int limit = TextWidth();
+  const auto text =
+      std::string_view(text_).substr(line.begin, line.end - line.begin);
+  const auto body = line.begin + MarkerSize(text);
+  int hang = 0;
+  for (const auto& cell : line.cells) {
+    if (cell.begin >= body) break;
+    hang += cell.width;
+  }
+  if (hang > limit / 2) hang = 0;
+  Row row;
+  int x = 0;
+  std::size_t after_blank = 0;
+  for (std::size_t i = 0; i < line.cells.size(); ++i) {
+    const auto& cell = line.cells[i];
+    const bool blank = cell.glyph == " ";
+    // Blanks may run past the edge, where they are not drawn.
+    while (!blank && x + cell.width > limit && i > row.first) {
+      row.last = after_blank > row.first ? after_blank : i;
+      line.rows.push_back(row);
+      row = {row.last, 0, hang};
+      x = hang;
+      for (auto k = row.first; k < i; ++k) x += line.cells[k].width;
+    }
+    x += cell.width;
+    if (blank) after_blank = i + 1;
+  }
+  row.last = line.cells.size();
+  line.rows.push_back(row);
+}
+
+Editor::Line Editor::Lay(std::size_t index) const {
+  Line line;
+  line.begin = lines_[index];
+  line.end = LineEnd(index);
+  const auto from = Selected() ? select_begin_ : cursor_;
+  const auto to = Selected() ? select_end_ : cursor_;
+  const bool revealed = !settings_.live_preview ||
+                        (editing_ && from <= line.end && to >= line.begin);
+  AddCells(line, revealed);
+  Wrap(line);
+  return line;
+}
+
+Editor::Spot Editor::Locate(const Line& line, std::size_t index,
+                            std::size_t position) {
+  Spot spot{index, line.rows.size() - 1, 0};
+  std::size_t cell = line.cells.size();
+  for (std::size_t i = 0; i < line.cells.size(); ++i) {
+    if (line.cells[i].end > position) {
+      cell = i;
+      break;
+    }
+  }
+  for (std::size_t row = 0; row < line.rows.size(); ++row) {
+    if (cell < line.rows[row].last) {
+      spot.row = row;
+      break;
+    }
+  }
+  const auto& row = line.rows[spot.row];
+  spot.x = row.indent;
+  for (auto i = row.first; i < cell; ++i) spot.x += line.cells[i].width;
+  return spot;
+}
+
+std::size_t Editor::PositionAt(const Line& line, std::size_t index, int x) {
+  const auto& row = line.rows[index];
+  int at = row.indent;
+  for (auto i = row.first; i < row.last; ++i) {
+    at += line.cells[i].width;
+    if (at > x) return line.cells[i].begin;
+  }
+  // The end of a wrapped row is where the next one starts.
+  const bool wrapped = index + 1 < line.rows.size();
+  return wrapped && row.last > row.first ? line.cells[row.last - 1].begin
+                                         : line.end;
+}
+
+int Editor::Gutter() const {
+  if (!settings_.line_numbers) return 0;
+  return static_cast<int>(std::to_string(lines_.size()).size()) + 1;
+}
+
+// The last column is left for a cursor after the text.
+int Editor::TextWidth() const {
+  return std::max(width_ - Gutter() - 1, 4);
+}
+
+Editor::Spot Editor::Back(Spot from, std::size_t rows) const {
+  while (rows > 0) {
+    if (from.row >= rows) {
+      from.row -= rows;
+      return from;
+    }
+    rows -= from.row;
+    if (from.line == 0) return {0, 0, 0};
+    --from.line;
+    from.row = Lay(from.line).rows.size();
+  }
+  return from;
+}
+
+void Editor::KeepVisible() {
+  const auto index = LineOf(cursor_);
+  const auto spot = Locate(Lay(index), index, cursor_);
+  const auto height = static_cast<std::size_t>(std::max(height_, 1));
+  if (!settings_.word_wrap) {
+    left_ = std::clamp(left_, std::max(0, spot.x - TextWidth()), spot.x);
+  } else {
+    left_ = 0;
+  }
+  const bool above =
+      index < top_line_ || (index == top_line_ && spot.row < top_row_);
+  if (above) {
+    // Far jumps land in the middle, small ones scroll by what is needed.
+    const bool far = top_line_ - index > height;
+    const auto top = Back(spot, far ? height / 2 : 0);
+    top_line_ = top.line;
+    top_row_ = top.row;
+    return;
+  }
+  const bool far = index - top_line_ > 2 * height;
+  std::size_t distance = far ? height : spot.row;
+  if (!far) {
+    for (auto line = top_line_; line < index; ++line) {
+      distance += Lay(line).rows.size();
+    }
+    distance -= top_row_;
+  }
+  if (distance < height) return;
+  const auto top = Back(spot, far ? height / 2 : height - 1);
+  top_line_ = top.line;
+  top_row_ = top.row;
+}
+
+void Editor::Scroll(int pages) {
+  Sync();
+  const int rows = pages * std::max(height_ - 1, 1);
+  if (rows < 0) {
+    const auto top =
+        Back({top_line_, top_row_, 0}, static_cast<std::size_t>(-rows));
+    top_line_ = top.line;
+    top_row_ = top.row;
+    return;
+  }
+  auto left = static_cast<std::size_t>(rows);
+  while (left > 0) {
+    const auto below = Lay(top_line_).rows.size() - top_row_;
+    if (left < below) {
+      top_row_ += left;
+      break;
+    }
+    left -= below;
+    if (top_line_ + 1 >= lines_.size()) break;
+    ++top_line_;
+    top_row_ = 0;
+  }
+  // The end of the note stays at the bottom.
+  const auto last = lines_.size() - 1;
+  const auto limit = Back({last, Lay(last).rows.size() - 1, 0},
+                          static_cast<std::size_t>(std::max(height_ - 1, 0)));
+  if (std::pair(top_line_, top_row_) > std::pair(limit.line, limit.row)) {
+    top_line_ = limit.line;
+    top_row_ = limit.row;
+  }
+}
+
+// Drawing -------------------------------------------------------------------
+
+ftxui::Element Editor::OnRender() {
+  return std::make_shared<View>(*this, Focused());
+}
+
+void Editor::DrawRow(ftxui::Screen& screen, const Line& line, const Row& row,
+                     int x, int y) const {
+  const int right = x + TextWidth();
+  int at = x + row.indent - left_;
+  for (auto i = row.first; i < row.last; ++i) {
+    const auto& cell = line.cells[i];
+    const int column = at;
+    at += cell.width;
+    if (column < x || at > right + 1) continue;
+    auto& pixel = screen.PixelAt(column, y);
+    pixel.character = cell.glyph;
+    pixel.foreground_color = cell.paint.colour;
+    pixel.bold = cell.paint.bold;
+    pixel.italic = cell.paint.italic;
+    pixel.strikethrough = cell.paint.strike;
+    pixel.underlined = cell.paint.underline;
+    pixel.inverted = cell.begin < select_end_ && cell.end > select_begin_;
+    // A wide character takes its second column too.
+    if (cell.width == 2) screen.PixelAt(column + 1, y).character = "";
+  }
+  const bool ends = row.last == line.cells.size();
+  if (ends && editing_ && select_begin_ <= line.end && line.end < select_end_ &&
+      at >= x && at <= right) {
+    screen.PixelAt(at, y).inverted = true;
+  }
+}
+
+void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
+  Sync();
+  width_ = box.x_max - box.x_min + 1;
+  height_ = box.y_max - box.y_min + 1;
+  if (width_ < 1 || height_ < 1) return;
+  top_line_ = std::min(top_line_, lines_.size() - 1);
+  if (editing_) KeepVisible();
+  if (!editing_) left_ = 0;
+  const int gutter = Gutter();
+  const int x = box.x_min + gutter;
+  auto index = top_line_;
+  auto line = Lay(index);
+  auto row = std::min(top_row_, line.rows.size() - 1);
+  ftxui::Screen::Cursor cursor;
+  bool shown = false;
+  const auto cursor_line = LineOf(cursor_);
+  for (int y = box.y_min; y <= box.y_max; ++y) {
+    if (row >= line.rows.size()) {
+      if (++index >= lines_.size()) break;
+      line = Lay(index);
+      row = 0;
+    }
+    if (gutter > 0 && row == 0) {
+      const auto number = std::to_string(index + 1);
+      int column = x - 1 - static_cast<int>(number.size());
+      for (const char digit : number) {
+        auto& pixel = screen.PixelAt(column++, y);
+        pixel.character = digit;
+        pixel.foreground_color = kMuted;
+      }
+    }
+    DrawRow(screen, line, line.rows[row], x, y);
+    if (index == cursor_line) {
+      const auto spot = Locate(line, index, cursor_);
+      if (spot.row == row) {
+        cursor.x = std::min(x + spot.x - left_, x + TextWidth());
+        cursor.y = y;
+        shown = true;
+      }
+    }
+    ++row;
+  }
+  if (!focused || !shown) return;
+  cursor.shape = Inserting() ? ftxui::Screen::Cursor::BarBlinking
+                             : ftxui::Screen::Cursor::BlockBlinking;
+  screen.SetCursor(cursor);
+  if (!offered_.empty()) DrawNames(screen, cursor.x, cursor.y);
+}
+
+void Editor::DrawNames(ftxui::Screen& screen, int x, int y) const {
+  const auto first = offer_ < kNamesShown ? 0 : offer_ - kNamesShown + 1;
+  const auto count = std::min(offered_.size(), kNamesShown);
+  // Above the line when there is no room below it.
+  const auto rows = static_cast<int>(count);
+  const int top = y + rows < screen.dimy() - 4 ? y + 1 : y - rows;
+  const int left = std::max(0, std::min(x, screen.dimx() - kNamesWidth - 1));
+  for (int i = 0; i < rows; ++i) {
+    const auto entry = first + static_cast<std::size_t>(i);
+    const auto glyphs = ftxui::Utf8ToGlyphs(" " + offered_[entry]);
+    for (int column = 0; column < kNamesWidth; ++column) {
+      auto& pixel = screen.PixelAt(left + column, top + i);
+      pixel = {};
+      const auto at = static_cast<std::size_t>(column);
+      const bool control = at < glyphs.size() && glyphs[at].size() == 1 &&
+                           static_cast<unsigned char>(glyphs[at][0]) < 0x20;
+      pixel.character = at < glyphs.size() && !control ? glyphs[at] : " ";
+      pixel.background_color = entry == offer_ ? kAccent : kRaised;
+      pixel.foreground_color = entry == offer_ ? kRaised : kBright;
+    }
+  }
+}
+
+// Changes -------------------------------------------------------------------
+
+void Editor::Splice(std::size_t begin, std::size_t end, std::string_view with) {
+  text_.replace(begin, end - begin, with);
+  stale_ = true;
+}
+
+void Editor::Replace(std::size_t begin, std::size_t end, std::string_view with,
+                     std::size_t cursor, Kind kind) {
+  const auto kept = std::string_view(text_).substr(begin, end - begin);
+  if (kept == with) return Select(cursor, false);
+  bool joins = grouping_ && group_open_;
+  if (!grouping_ && !sealed_ && !undo_.empty() && kind != Kind::kOther) {
+    const auto& last = undo_.back();
+    joins = last.kind == kind && last.after == cursor_;
+    if (joins && kind == Kind::kTyping) {
+      // A word starting after a blank is a step of its own.
+      const auto& typed = last.changes.back().inserted;
+      const bool blank = !typed.empty() && Class(typed.back()) == 0;
+      joins = !with.empty() && !(blank && Class(with.front()) != 0);
+    }
+  }
+  if (!joins) {
+    undo_.push_back({{}, cursor_, 0, kind});
+    if (undo_.size() > kUndoLimit) undo_.erase(undo_.begin());
+  }
+  group_open_ = grouping_;
+  sealed_ = false;
+  redo_.clear();
+  auto& step = undo_.back();
+  auto* last = step.changes.empty() ? nullptr : &step.changes.back();
+  if (last != nullptr && kept.empty() &&
+      begin == last->begin + last->inserted.size()) {
+    last->inserted += with;
+  } else {
+    step.changes.push_back({begin, std::string(kept), std::string(with)});
+  }
+  step.after = cursor;
+  Splice(begin, end, with);
+  Select(cursor, false);
+  host_.changed();
+}
+
+void Editor::OpenStep() {
+  grouping_ = true;
+  group_open_ = false;
+}
+
+void Editor::CloseStep() {
+  grouping_ = group_open_ = false;
+  sealed_ = true;
+}
+
+void Editor::Undo() {
+  if (undo_.empty() || read_only_) return;
+  auto step = std::move(undo_.back());
+  undo_.pop_back();
+  auto first = text_.size();
+  for (auto change = step.changes.rbegin(); change != step.changes.rend();
+       ++change) {
+    Splice(change->begin, change->begin + change->inserted.size(),
+           change->removed);
+    first = std::min(first, change->begin);
+  }
+  // Vim leaves the cursor where the change starts.
+  Select(settings_.vim_mode && !Inserting() ? Vim::Rest(text_, first)
+                                            : step.before,
+         false);
+  redo_.push_back(std::move(step));
+  sealed_ = true;
+  group_open_ = false;
+  host_.changed();
+}
+
+void Editor::Redo() {
+  if (redo_.empty() || read_only_) return;
+  auto step = std::move(redo_.back());
+  redo_.pop_back();
+  auto first = text_.size();
+  for (const auto& change : step.changes) {
+    Splice(change.begin, change.begin + change.removed.size(), change.inserted);
+    first = std::min(first, change.begin);
+  }
+  Select(
+      settings_.vim_mode && !Inserting() ? Vim::Rest(text_, first) : step.after,
+      false);
+  undo_.push_back(std::move(step));
+  sealed_ = true;
+  group_open_ = false;
+  host_.changed();
+}
+
+void Editor::Insert(std::string_view text) {
+  const auto begin = Selected() ? select_begin_ : cursor_;
+  const auto end = Selected() ? select_end_ : cursor_;
+  Replace(begin, end, text, begin + text.size(),
+          begin == end ? Kind::kTyping : Kind::kOther);
+}
+
+void Editor::Erase(bool forward) {
+  if (Selected()) return Insert("");
+  const auto begin = forward ? cursor_ : Previous(cursor_);
+  const auto end = forward ? Next(cursor_) : cursor_;
+  if (begin < end) Replace(begin, end, "", begin, Kind::kErasing);
+}
+
+void Editor::Break() {
+  if (!Selected()) {
+    if (const auto edit = markdown::ContinueLine(text_, cursor_)) {
+      return Replace(edit->begin, edit->end, edit->text, edit->selection_end,
+                     Kind::kOther);
+    }
+  }
+  const auto begin = Selected() ? select_begin_ : cursor_;
+  const auto end = Selected() ? select_end_ : cursor_;
+  const std::string_view eol =
+      text_.find("\r\n") == std::string::npos ? "\n" : "\r\n";
+  Replace(begin, end, eol, begin + eol.size(), Kind::kOther);
+}
+
+void Editor::Paste(std::string_view text) {
+  offered_.clear();
+  if (read_only_) {
+    message_ = "Read-only: not a text note";
+    return;
+  }
+  std::string converted;
+  const bool crlf = text_.find("\r\n") != std::string::npos;
+  for (const char c : text) {
+    if (c == '\n' && crlf) converted += '\r';
+    if (c != '\r') converted += c;
+  }
+  const auto begin = Selected() ? select_begin_ : cursor_;
+  const auto end = Selected() ? select_end_ : cursor_;
+  if (settings_.vim_mode && !Inserting()) vim_.Reset();
+  Replace(begin, end, converted, begin + converted.size(), Kind::kOther);
+  if (!Inserting()) Select(Vim::Rest(text_, cursor_), false);
+}
+
+void Editor::Indent(bool more) {
+  Sync();
+  const auto unit = static_cast<std::size_t>(settings_.tab_width);
+  const auto first = LineOf(Selected() ? select_begin_ : cursor_);
+  // A selection ending where a line starts does not include that line.
+  auto last = LineOf(Selected() ? select_end_ : cursor_);
+  if (Selected() && last > first && select_end_ == lines_[last]) --last;
+  if (more && first == last) {
+    const auto line = lines_[first];
+    std::size_t column = 0;
+    const auto at = Selected() ? select_begin_ : cursor_;
+    for (auto i = line; i < at; ++i) column += Continuation(text_[i]) ? 0 : 1;
+    return Insert(std::string(unit - column % unit, ' '));
+  }
+  std::string block;
+  for (auto line = first; line <= last; ++line) {
+    const auto end = line + 1 < lines_.size() ? lines_[line + 1] : text_.size();
+    auto content =
+        std::string_view(text_).substr(lines_[line], end - lines_[line]);
+    if (more) {
+      if (LineEnd(line) > lines_[line]) block.append(unit, ' ');
+    } else if (content.starts_with('\t')) {
+      content.remove_prefix(1);
+    } else {
+      for (std::size_t i = 0; i < unit && content.starts_with(' '); ++i) {
+        content.remove_prefix(1);
+      }
+    }
+    block += content;
+  }
+  const bool selected = Selected();
+  const auto begin = lines_[first];
+  const auto end = last + 1 < lines_.size() ? lines_[last + 1] : text_.size();
+  const auto after = begin + block.size();
+  // Only unindenting gets here without a selection.
+  const auto place =
+      selected ? after : cursor_ - std::min(end - after, cursor_ - begin);
+  Replace(begin, end, block, place, Kind::kOther);
+  if (selected) {
+    anchor_ = select_begin_ = begin;
+    select_end_ = after;
+  }
+}
+
+void Editor::Apply(markdown::Format format) {
+  if (read_only_) return;
+  const auto begin = Selected() ? select_begin_ : cursor_;
+  const auto end = Selected() ? select_end_ : cursor_;
+  const auto edit = markdown::ApplyFormat(format, text_, begin, end);
+  const bool typing = Inserting();
+  if (!typing) vim_.Reset();
+  if (!edit) return Select(cursor_, false);
+  Replace(edit->begin, edit->end, edit->text, edit->selection_end,
+          Kind::kOther);
+  if (!typing) return Select(Vim::Rest(text_, edit->selection_begin), false);
+  anchor_ = select_begin_ = edit->selection_begin;
+  select_end_ = edit->selection_end;
+}
+
+void Editor::ToggleTask() {
+  if (read_only_) return;
+  Sync();
+  const auto line = LineOf(cursor_);
+  for (const auto& glyph : live_.glyphs) {
+    if (glyph.kind == Glyph::Kind::kTask && LineOf(glyph.begin) == line) {
+      return Replace(glyph.begin + 1, glyph.begin + 2, glyph.done ? " " : "x",
+                     cursor_, Kind::kOther);
+    }
+  }
+  message_ = "No task on this line";
+}
+
+// Moving --------------------------------------------------------------------
+
+void Editor::Select(std::size_t cursor, bool extend) {
+  if (!extend) anchor_ = cursor;
+  cursor_ = cursor;
+  select_begin_ = std::min(anchor_, cursor_);
+  select_end_ = std::max(anchor_, cursor_);
+}
+
+void Editor::GoRows(int rows, bool extend) {
+  Sync();
+  auto index = LineOf(cursor_);
+  auto line = Lay(index);
+  auto spot = Locate(line, index, cursor_);
+  if (cursor_ != column_at_) column_ = spot.x;
+  const int step = rows < 0 ? -1 : 1;
+  for (; rows != 0; rows -= step) {
+    if (step < 0 ? spot.row > 0 : spot.row + 1 < line.rows.size()) {
+      spot.row = step < 0 ? spot.row - 1 : spot.row + 1;
+      continue;
+    }
+    if (step < 0 ? index == 0 : index + 1 >= lines_.size()) break;
+    index = step < 0 ? index - 1 : index + 1;
+    line = Lay(index);
+    spot.row = step < 0 ? line.rows.size() - 1 : 0;
+  }
+  Select(PositionAt(line, spot.row, column_), extend);
+  column_at_ = cursor_;
+}
+
+Editor::Move Editor::ParseMove(const Event& event) {
+  const std::pair<const Event*, char> plain[] = {
+      {&Event::ArrowUp, 'A'},    {&Event::ArrowDown, 'B'},
+      {&Event::ArrowRight, 'C'}, {&Event::ArrowLeft, 'D'},
+      {&Event::Home, 'H'},       {&Event::End, 'F'},
+      {&Event::PageUp, '5'},     {&Event::PageDown, '6'}};
+  for (const auto& [known, key] : plain) {
+    if (event == *known) return {key, false, false};
+  }
+  // With modifiers: ESC [ 1 ; m X, or ESC [ 5 ; m ~ for the page keys.
+  const std::string& input = event.input();
+  if (input.size() != 6 || !input.starts_with("\x1b[") || input[3] != ';') {
+    return {};
+  }
+  const int modifiers = input[4] - '1';
+  if (modifiers < 1 || modifiers > 7 || (modifiers & 2) != 0) return {};
+  const char key = input[5] == '~' ? input[2] : input[5];
+  if (std::string_view("ABCDHF56").find(key) == std::string_view::npos) {
+    return {};
+  }
+  return {key, (modifiers & 1) != 0, (modifiers & 4) != 0};
+}
+
+void Editor::Go(const Move& move) {
+  Sync();
+  const bool extend = move.shift && !settings_.vim_mode;
+  const auto line = LineOf(cursor_);
+  const int page = std::max(height_ - 1, 1);
+  switch (move.key) {
+    case 'A':
+      return GoRows(-1, extend);
+    case 'B':
+      return GoRows(1, extend);
+    case '5':
+    case '6':
+      Scroll(move.key == '6' ? 1 : -1);
+      return GoRows(move.key == '6' ? page : -page, extend);
+    case 'H':
+      return Select(move.ctrl ? 0 : lines_[line], extend);
+    case 'F':
+      return Select(move.ctrl ? text_.size() : LineEnd(line), extend);
+    default:
+      break;
+  }
+  const bool forward = move.key == 'C';
+  // Without Shift, the first arrow only leaves the selection.
+  if (Selected() && !extend && !move.ctrl) {
+    return Select(forward ? select_end_ : select_begin_, false);
+  }
+  if (move.ctrl) return Select(WordFrom(cursor_, forward), extend);
+  Select(forward ? Next(cursor_) : Previous(cursor_), extend);
+}
+
+void Editor::Copy() {
+  if (!Selected()) return;
+  clipboard_ = text_.substr(select_begin_, select_end_ - select_begin_);
+  host_.copy(clipboard_);
+}
+
+bool Editor::Find(std::string_view needle, bool forward, bool stay) {
+  if (needle.empty()) {
+    Select(cursor_, false);
+    return true;
+  }
+  const auto text = FoldCase(text_);
+  const auto wanted = FoldCase(needle);
+  const auto from = select_begin_;
+  std::size_t at = std::string::npos;
+  if (forward) {
+    at = text.find(wanted, stay ? from : from + 1);
+    if (at == std::string::npos) at = text.find(wanted);
+  } else {
+    if (from > 0) at = text.rfind(wanted, from - 1);
+    if (at == std::string::npos) at = text.rfind(wanted);
+  }
+  if (at == std::string::npos) return false;
+  anchor_ = at + wanted.size();
+  // The cursor starts the match, so that Vim commands act on it.
+  Select(at, true);
+  return true;
+}
+
+// Keys ----------------------------------------------------------------------
+
+bool Editor::OnEvent(Event event) {
+  Sync();
+  message_.clear();
+  if (HandleNames(event)) return true;
+  if (event == Event::CtrlZ || event == Event::CtrlY) {
+    event == Event::CtrlZ ? Undo() : Redo();
+    return true;
+  }
+  if (event == Event::CtrlC || event == Event::CtrlX) {
+    Copy();
+    if (event == Event::CtrlX && Selected() && !read_only_) {
+      if (!Inserting()) vim_.Reset();
+      Insert("");
+    }
+    return true;
+  }
+  if (event == Event::CtrlV) {
+    Paste(clipboard_);
+    return true;
+  }
+  if (settings_.vim_mode && HandleVim(event)) return true;
+  if (event == Event::Escape) {
+    if (!Selected()) return false;
+    Select(cursor_, false);
+    return true;
+  }
+  if (const auto move = ParseMove(event); move.key != 0) {
+    Go(move);
+    if (!Inserting()) Select(Vim::Rest(text_, cursor_), false);
+    return true;
+  }
+  if (event == Event::CtrlA && !settings_.vim_mode) {
+    anchor_ = 0;
+    Select(text_.size(), true);
+    return true;
+  }
+  const bool types = event.is_character() || event == Event::Return ||
+                     event == Event::Backspace || event == Event::Delete ||
+                     event == Event::Tab || event == Event::TabReverse;
+  if (!types || !Inserting()) return false;
+  if (read_only_) {
+    message_ = "Read-only: not a text note";
+  } else if (event == Event::Return) {
+    Break();
+  } else if (event == Event::Backspace || event == Event::Delete) {
+    Erase(event == Event::Delete);
+  } else if (event == Event::Tab || event == Event::TabReverse) {
+    Indent(event == Event::Tab);
+  } else {
+    Insert(event.character());
+    if (event.character() == "[") OfferNames();
+  }
+  FilterNames();
+  return true;
+}
+
+bool Editor::HandleVim(const Event& event) {
+  const std::pair<const Event*, std::string_view> named[] = {
+      {&Event::CtrlD, "<C-d>"},        {&Event::CtrlU, "<C-u>"},
+      {&Event::CtrlR, "<C-r>"},        {&Event::Escape, "<Esc>"},
+      {&Event::Return, "<CR>"},        {&Event::Backspace, "<BS>"},
+      {&Event::Delete, "<Del>"},       {&Event::ArrowLeft, "<Left>"},
+      {&Event::ArrowRight, "<Right>"}, {&Event::ArrowUp, "<Up>"},
+      {&Event::ArrowDown, "<Down>"}};
+  std::string key = event.is_character() ? event.character() : "";
+  for (const auto& [known, name] : named) {
+    if (event == *known) key = name;
+  }
+  if (vim_.Mode() == VimMode::kInsert && key != "<Esc>") return false;
+  if (key.empty()) {
+    // Other keys would lose what is selected or typed.
+    return vim_.Mode() != VimMode::kNormal || !vim_.Prompt().empty() ||
+           event == Event::Tab || event == Event::TabReverse;
+  }
+  return FeedVim(key);
+}
+
+bool Editor::FeedVim(std::string_view key) {
+  if (key == "<C-d>" || key == "<C-u>") {
+    // Half of what is on screen, where a long line takes several rows.
+    const auto half = static_cast<std::size_t>(std::max(height_ / 2, 1));
+    const auto from = LineOf(cursor_);
+    auto line = from;
+    for (std::size_t rows = 0; rows < half; rows += Lay(line).rows.size()) {
+      if (key == "<C-d>" ? line + 1 >= lines_.size() : line == 0) break;
+      line = key == "<C-d>" ? line + 1 : line - 1;
+    }
+    vim_.SetHalfPage(
+        std::max<std::size_t>(line > from ? line - from : from - line, 1));
+  }
+  const VimMode before = vim_.Mode();
+  const auto result = vim_.Key(key, text_, cursor_);
+  if (!result.handled) return false;
+  message_ = result.message;
+  const VimMode mode = vim_.Mode();
+  if (read_only_ && (result.edit || mode == VimMode::kInsert)) {
+    vim_.Reset();
+    message_ = "Read-only: not a text note";
+    return true;
+  }
+  // Entering Insert mode and everything typed in it undo as one step.
+  if (before != VimMode::kInsert && mode == VimMode::kInsert) OpenStep();
+  if (result.edit) {
+    Replace(result.edit->begin, result.edit->end, result.edit->text,
+            result.cursor, Kind::kOther);
+  }
+  if (before == VimMode::kInsert && mode != VimMode::kInsert) CloseStep();
+  Select(result.cursor, false);
+  select_begin_ = result.selection_begin;
+  select_end_ = result.selection_end;
+  if (result.history == VimResult::History::kUndo) Undo();
+  if (result.history == VimResult::History::kRedo) Redo();
+  if (result.action != VimResult::Action::kNone) host_.act(result.action);
+  return true;
+}
+
+std::string_view Editor::ModeName() const {
+  if (!settings_.vim_mode) return "";
+  switch (vim_.Mode()) {
+    case VimMode::kInsert:
+      return "INSERT";
+    case VimMode::kVisual:
+      return "VISUAL";
+    case VimMode::kVisualLine:
+      return "VISUAL LINE";
+    default:
+      return "NORMAL";
+  }
+}
+
+// Note names ----------------------------------------------------------------
+
+void Editor::OfferNames() {
+  if (cursor_ < 2 || text_[cursor_ - 2] != '[') return;
+  names_ = host_.names();
+  names_from_ = cursor_;
+  offer_ = 0;
+  offered_ = names_;
+}
+
+void Editor::FilterNames() {
+  if (offered_.empty()) return;
+  offered_.clear();
+  if (cursor_ < names_from_) return;
+  const auto typed =
+      std::string_view(text_).substr(names_from_, cursor_ - names_from_);
+  if (typed.find_first_of("]|\n") != std::string_view::npos) return;
+  offered_ = FuzzyFilter(names_, typed);
+  offer_ = 0;
+}
+
+bool Editor::HandleNames(const Event& event) {
+  if (offered_.empty()) return false;
+  if (event == Event::Escape) {
+    offered_.clear();
+  } else if (event == Event::ArrowDown) {
+    offer_ = (offer_ + 1) % offered_.size();
+  } else if (event == Event::ArrowUp) {
+    offer_ = (offer_ + offered_.size() - 1) % offered_.size();
+  } else if (event == Event::Return || event == Event::Tab) {
+    const auto name = offered_[offer_] + "]]";
+    offered_.clear();
+    const bool closed =
+        std::string_view(text_).substr(cursor_).starts_with("]]");
+    Replace(names_from_, closed ? cursor_ + 2 : cursor_, name,
+            names_from_ + name.size(), Kind::kOther);
+  } else {
+    // Anything but typing leaves the list.
+    if (!event.is_character() && event != Event::Backspace) offered_.clear();
+    return false;
+  }
+  return true;
+}
+
+}  // namespace mandua
