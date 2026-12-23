@@ -106,8 +106,9 @@ is unknown.
 
 `assets/icon.svg` is the only source of the logo in the app: the window icon, the
 sidebar header, the empty window and *About*. It is drawn on a light tile, so that
-its dark blue shows on dark themes. `assets/logo.svg` adds the lettering, for
-documents. The mark is a single stroke with rounded loops, not a traced picture.
+its dark blue shows on dark themes. Documents use the mark alone, without words or
+background: `assets/logo-light.svg` on light pages, and `assets/logo-dark.svg`, where
+a light blue replaces the dark one, on dark pages. The mark is a single stroke with rounded loops, not a traced picture.
 
 ## Not included
 

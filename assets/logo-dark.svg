@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="478" viewBox="84 88 1336 998">
+ <defs>
+  <linearGradient id="tan" gradientUnits="userSpaceOnUse" x1="0" y1="220" x2="0" y2="520">
+   <stop offset="0" stop-color="#b98c5d"/>
+   <stop offset="1" stop-color="#deb47f"/>
+  </linearGradient>
+  <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="430" x2="0" y2="800">
+   <stop offset="0" stop-color="#fb6a4c"/>
+   <stop offset="1" stop-color="#deb47f"/>
+  </linearGradient>
+  <linearGradient id="dusk" gradientUnits="userSpaceOnUse" x1="0" y1="380" x2="0" y2="830">
+   <stop offset="0" stop-color="#a3c0f2"/>
+   <stop offset="0.5" stop-color="#c58aa6"/>
+   <stop offset="0.82" stop-color="#ea6b5c"/>
+   <stop offset="1" stop-color="#fb6a4c"/>
+  </linearGradient>
+  <linearGradient id="under" gradientUnits="userSpaceOnUse" x1="0" y1="250" x2="0" y2="620">
+   <stop offset="0" stop-color="#fb6a4c"/>
+   <stop offset="0.45" stop-color="#dd5a42"/>
+   <stop offset="1" stop-color="#fb6a4c"/>
+  </linearGradient>
+  <linearGradient id="back" gradientUnits="userSpaceOnUse" x1="0" y1="230" x2="0" y2="480">
+   <stop offset="0" stop-color="#7d9fdc"/>
+   <stop offset="1" stop-color="#a3c0f2"/>
+  </linearGradient>
+ </defs>
+ <g fill="none" stroke-width="97">
+  <path stroke="url(#tan)" d="M1179 336C1179 468 1072 670 1072 830C1072 943 1132 1021 1216 1021C1292 1021 1359 958 1359 828C1359 671 1286 383 1151 212"/>
+  <path stroke="url(#under)" d="M610 838C610 586 835 149 1025 149"/>
+  <path stroke="#fb6a4c" d="M879 714C888 758 893 800 893 838C893 944 835 1021 752 1021C668 1021 610 944 610 838C610 808 614 775 620 740"/>
+  <path stroke="#fb6a4c" d="M880 221C928 176 977 149 1025 149C1124 149 1179 212 1179 336C1179 352 1178 369 1175 387"/>
+  <path stroke="url(#fade)" d="M1179 336C1179 468 1072 670 1072 830"/>
+  <path stroke="url(#back)" d="M353 212C218 383 145 671 145 828C145 958 211 1021 288 1021"/>
+  <path stroke="#a3c0f2" d="M145 828C145 958 211 1021 288 1021C371 1021 431 943 431 830C431 670 324 468 324 336C324 212 380 149 479 149C498 149 517 153 537 161"/>
+  <path stroke="url(#dusk)" d="M479 149C669 149 893 586 893 838"/>
+ </g>
+</svg>
