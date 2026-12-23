@@ -1,5 +1,6 @@
 #include "mandua/note_tree.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -47,4 +48,14 @@ TEST_CASE("fuzzy matching prefers filenames and word starts") {
 TEST_CASE("An exact word outranks letters scattered over other entries") {
   const std::vector<std::string> titles = {"Split Right", "Toggle Light Theme"};
   REQUIRE(mandua::FuzzyFilter(titles, "light").front() == "Toggle Light Theme");
+}
+
+TEST_CASE("folded folders are unfolded around a path and follow moves") {
+  std::set<std::string> collapsed{"a", "a/b", "ab", "c"};
+  mandua::MoveCollapsed(collapsed, "a", "x/y");
+  REQUIRE(collapsed == std::set<std::string>{"x/y", "x/y/b", "ab", "c"});
+  mandua::RevealPath(collapsed, "x/y/b/note");
+  REQUIRE(collapsed == std::set<std::string>{"ab", "c"});
+  mandua::RevealPath(collapsed, "c");
+  REQUIRE(collapsed == std::set<std::string>{"ab", "c"});
 }

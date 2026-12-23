@@ -80,6 +80,25 @@ std::vector<TreeRow> BuildTree(const std::vector<std::string>& ids,
   return rows;
 }
 
+void RevealPath(std::set<std::string>& collapsed, std::string_view path) {
+  for (auto slash = path.find('/'); slash != std::string_view::npos;
+       slash = path.find('/', slash + 1)) {
+    collapsed.erase(std::string(path.substr(0, slash)));
+  }
+}
+
+void MoveCollapsed(std::set<std::string>& collapsed, std::string_view from,
+                   std::string_view to) {
+  const auto inside = std::string(from) + "/";
+  std::set<std::string> moved;
+  for (const auto& folder : collapsed) {
+    moved.insert((folder + "/").starts_with(inside)
+                     ? std::string(to) + folder.substr(from.size())
+                     : folder);
+  }
+  collapsed = std::move(moved);
+}
+
 std::vector<std::string> FuzzyFilter(const std::vector<std::string>& ids,
                                      std::string_view query) {
   std::vector<std::pair<int, std::string>> scored;

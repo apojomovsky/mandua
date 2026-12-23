@@ -110,11 +110,15 @@ no folder. Following a link to a file that is not a note copies its path. See th
 
 | Key | Action |
 | --- | --- |
-| `↑` `↓` or `k` `j` | Select a note |
-| `Enter` | Edit the selected note |
+| `↑` `↓` or `k` `j` | Select a note or folder |
+| `Enter` | Edit the selected note, or fold the folder |
+| `←` `→` | Fold and unfold folders |
 | `n`, `Ctrl+N` | New note |
+| `f` | New folder |
+| `r`, `F2` | Rename; `/` in the name moves it to another folder |
+| `c` | Copy the note |
 | `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
-| `d` | Move to `.trash/` (asks first) |
+| `d` | Move a note or folder to `.trash/` (asks first) |
 | `p` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
@@ -139,7 +143,8 @@ line you are on, and long lines wrap.
 | `[[` | Pick a note to link to |
 
 With the mouse, click a note to open it, a checkbox to tick it, and the text to
-edit there. Drag or double-click to select, `Ctrl`+click a link to follow it, and
+edit there. Drag a note or folder onto a folder of the list to move it. In the
+text, drag or double-click to select, `Ctrl`+click a link to follow it, and
 scroll with the wheel. Hold `Shift` to select with the terminal instead, or press
 `m` in the list to turn the mouse off. Inside tmux this needs `set -g mouse on`.
 

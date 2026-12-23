@@ -29,6 +29,20 @@ struct TreeRow {
     const std::vector<std::string>& ids,
     const std::set<std::string>& collapsed = {});
 
+/** @brief Unfolds the folders around a note or folder.
+ * @param collapsed Folder paths whose contents are hidden.
+ * @param path Note identifier or folder path to make visible.
+ */
+void RevealPath(std::set<std::string>& collapsed, std::string_view path);
+
+/** @brief Keeps folders folded after one was moved.
+ * @param collapsed Folder paths whose contents are hidden.
+ * @param from Previous path of the moved folder.
+ * @param to Its new path.
+ */
+void MoveCollapsed(std::set<std::string>& collapsed, std::string_view from,
+                   std::string_view to);
+
 /** @brief Ranks identifiers that contain the query's characters in order.
  * @param ids Candidate identifiers.
  * @param query Characters to find; ASCII case and spaces are ignored.
