@@ -810,14 +810,6 @@ void MainFrame::NewNote(const std::string& folder) {
   }
 }
 
-// Expands the folders around a note or folder.
-void MainFrame::ShowPath(const std::string& path) {
-  for (auto slash = path.find('/'); slash != std::string::npos;
-       slash = path.find('/', slash + 1)) {
-    collapsed_.erase(path.substr(0, slash));
-  }
-}
-
 void MainFrame::NewFolder(const std::string& folder) {
   Palette palette(
       this, "Name the new folder, e.g. projects/2027",
@@ -836,7 +828,7 @@ void MainFrame::NewFolder(const std::string& folder) {
   Guard([&] {
     const auto path = workspace_.CreateFolder(choice->key.utf8_string());
     search_->ChangeValue("");
-    ShowPath(path);
+    RevealPath(collapsed_, path);
     RefreshSidebar();
     tree_->Select(Utf(path), ListItem::Kind::kFolder);
     Report("Created folder " + Utf(path));
@@ -894,14 +886,8 @@ void MainFrame::MoveFolder(const std::string& path, const std::string& name) {
     documents_->Follow(move);
     documents_->Reload();
     // Folders inside stay as open or closed as they were.
-    std::set<std::string> collapsed;
-    for (const auto& folder : collapsed_) {
-      const bool inside = (folder + "/").starts_with(path + "/");
-      collapsed.insert(inside ? move.path + folder.substr(path.size())
-                              : folder);
-    }
-    collapsed_ = std::move(collapsed);
-    ShowPath(move.path);
+    MoveCollapsed(collapsed_, path, move.path);
+    RevealPath(collapsed_, move.path);
     RefreshSidebar();
     tree_->Select(Utf(move.path), ListItem::Kind::kFolder);
     UpdateState();
@@ -963,15 +949,7 @@ void MainFrame::DuplicateNote(const std::string& id) {
     if (auto* document = documents_->FindNote(id)) {
       if (!documents_->Save(*document)) return;
     }
-    const auto contents = workspace_.Read(id);
-    if (!contents) return;
-    std::string name = id + " copy";
-    for (int i = 2; workspace_.Read(name); ++i) {
-      name = id + " copy " + std::to_string(i);
-    }
-    const auto copy = workspace_.Create(name);
-    workspace_.Save(copy, *workspace_.Read(copy), *contents);
-    documents_->Open(copy, /*preview=*/false);
+    documents_->Open(workspace_.Duplicate(id), /*preview=*/false);
     RefreshSidebar();
   });
 }

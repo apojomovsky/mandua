@@ -869,8 +869,6 @@ TEST_CASE("mouse: notes are opened from the list") {
   // From the list a click only shows the note, and a second one edits it.
   Click(bench, Pointer{3, 7});
   CHECK(bench.Screen()[0] == "xbody of n");
-  Click(bench, Where(bench, "▾ f"));
-  CHECK(bench.Screen()[0] == "xbody of n");
   Type(bench.tui, "p");
   Type(bench.tui, "p");
   CHECK(Disk(bench) == "xbody of n\n");
@@ -1051,5 +1049,251 @@ TEST_CASE("mouse: any clicks and keys keep the note whole, and undo") {
     CHECK(bench.Saved() == body);
     bench.Press(Event::CtrlY, 400);
     CHECK(bench.Saved() == last);
+  }
+}
+
+namespace {
+
+// The rows of the sidebar, without trailing blanks.
+std::vector<std::string> Sidebar(const Bench& bench) {
+  const auto screen = bench.Frame();
+  std::vector<std::string> rows;
+  for (int y = 5; y < 15; ++y) {
+    std::string row;
+    for (int x = 1; x < 31; ++x) row += screen.PixelAt(x, y).character;
+    row.erase(row.find_last_not_of(' ') + 1);
+    if (!row.empty()) rows.push_back(row);
+  }
+  return rows;
+}
+
+using Rows = std::vector<std::string>;
+
+// Replaces the name being asked for, and accepts it.
+void Name(Bench& bench, const std::string& name) {
+  bench.Press(Event::Backspace, 60);
+  Type(bench.tui, name);
+  bench.Press(Event::Return);
+}
+
+bool Says(const Bench& bench, const std::string& text) {
+  return bench.Frame().ToString().find(text) != std::string::npos;
+}
+
+}  // namespace
+
+TEST_CASE("folders: they fold by key and by click") {
+  Bench bench("n\n");
+  Write(bench, "a/b/deep.md", "deep\n");
+  Write(bench, "a/top.md", "top\n");
+  bench.Press(Event::Escape);
+  const Rows open{" ▾ a", "   ▾ b", "     deep", "   top", " n"};
+  CHECK(Sidebar(bench) == open);
+  bench.Press(Event::ArrowUp, 2);
+  CHECK(bench.Screen()[0] == "deep");
+  // Out to the folder, fold it, and on to the one around.
+  bench.Press(Event::ArrowLeft, 2);
+  CHECK(Sidebar(bench) == Rows{" ▾ a", "   ▸ b", "   top", " n"});
+  bench.Press(Event::ArrowLeft, 2);
+  CHECK(Sidebar(bench) == Rows{" ▸ a", " n"});
+  // The note stays on the right.
+  CHECK(bench.Screen()[0] == "deep");
+  bench.Press(Event::ArrowRight);
+  CHECK(Sidebar(bench) == Rows{" ▾ a", "   ▸ b", "   top", " n"});
+  bench.Press(Event::ArrowRight).Press(Event::Return);
+  CHECK(Sidebar(bench) == open);
+  Click(bench, "▾ a");
+  CHECK(Sidebar(bench) == Rows{" ▸ a", " n"});
+  // Search looks inside, and nothing folds there.
+  Type(bench.tui, "/deep");
+  CHECK(Sidebar(bench) == Rows{" ▾ a", "   ▾ b", "     deep"});
+  bench.Press(Event::Return);
+  Click(bench, "▾ b");
+  bench.Press(Event::ArrowLeft);
+  CHECK(Sidebar(bench).size() == 3);
+  bench.Press(Event::Escape);
+  CHECK(Sidebar(bench) == Rows{" ▸ a", " n"});
+  // Editing the note shown unfolds what hides it, and goes on after a click.
+  Click(bench, Pointer{32, 5});
+  CHECK(Sidebar(bench) == open);
+  Click(bench, "▾ a");
+  Type(bench.tui, "X");
+  CHECK(bench.Screen()[0] == "Xdeep");
+}
+
+TEST_CASE("folders: they are created, filled and removed") {
+  Bench bench("n\n");
+  bench.Press(Event::Escape);
+  Type(bench.tui, "f");
+  Name(bench, "work/plans");
+  CHECK(Sidebar(bench) == Rows{" ▾ work", "   ▾ plans", " n"});
+  // A new note starts in the selected folder.
+  Type(bench.tui, "n");
+  Type(bench.tui, "first");
+  bench.Press(Event::Return).Press(Event::Escape);
+  CHECK(Disk(bench, "work/plans/first.md") == "# first\n\n");
+  Type(bench.tui, "f");
+  Name(bench, "work/plans");
+  CHECK(Says(bench, "New folder:"));
+  CHECK(Says(bench, "already"));
+  Name(bench, "empty");
+  CHECK(Says(bench, "Created folder empty"));
+  Type(bench.tui, "d");
+  CHECK(Says(bench, "Removed folder empty"));
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "empty"));
+}
+
+TEST_CASE("folders: notes and folders are renamed and links follow") {
+  Bench bench("see [[other]]\n");
+  Write(bench, "f/other.md", "back to [[n]]\n");
+  // While editing, the text not yet saved comes along.
+  Type(bench.tui, "X");
+  bench.Press(Event::F2);
+  Name(bench, "f/other");
+  CHECK(Says(bench, "already"));
+  Name(bench, "g/main");
+  CHECK(Disk(bench, "g/main.md") == "Xsee [[other]]\n");
+  CHECK(Disk(bench, "f/other.md") == "back to [[main]]\n");
+  Type(bench.tui, "Y");
+  bench.Press(Event::Escape);
+  CHECK(Disk(bench, "g/main.md") == "XYsee [[other]]\n");
+  CHECK(Sidebar(bench) == Rows{" ▾ f", "   other", " ▾ g", "   main"});
+
+  bench.Press(Event::ArrowLeft);
+  Type(bench.tui, "r");
+  Name(bench, "f/inside");
+  CHECK(Sidebar(bench) == Rows{" ▾ f", "   ▾ inside", "     main", "   other"});
+  CHECK(bench.Screen()[0] == "XYsee other");
+  Type(bench.tui, "r");
+  Name(bench, "f/inside/itself");
+  CHECK(Says(bench, "New name:"));
+  bench.Press(Event::Escape);
+  // The open note is still the same file.
+  bench.Press(Event::ArrowRight).Press(Event::Return);
+  Type(bench.tui, "Z");
+  bench.Press(Event::Escape);
+  CHECK(Disk(bench, "f/inside/main.md").starts_with("XYZ"));
+}
+
+TEST_CASE("folders: trash asks, and tells what a folder holds") {
+  Bench bench("n\n");
+  Write(bench, "f/a.md", "a\n");
+  Write(bench, "f/b.md", "b\n");
+  bench.Press(Event::Escape).Press(Event::ArrowUp);
+  Type(bench.tui, "c");
+  CHECK(Disk(bench, "f/b copy.md") == "b\n");
+  CHECK(Says(bench, "Created f/b copy"));
+  Type(bench.tui, "dy");
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "f/b copy.md"));
+  CHECK(bench.Screen()[0] == "n");
+  bench.Press(Event::ArrowUp).Press(Event::ArrowLeft);
+  Type(bench.tui, "c");
+  CHECK(Says(bench, "Only notes"));
+  bench.Press(Event::Delete);
+  CHECK(Says(bench, "Move f with 2 notes"));
+  Type(bench.tui, "x");
+  CHECK(Disk(bench, "f/a.md") == "a\n");
+  Type(bench.tui, "dy");
+  CHECK(Sidebar(bench) == Rows{" n"});
+  CHECK(Disk(bench, ".trash/f-2/a.md") == "a\n");
+  // Nothing is left to show.
+  Type(bench.tui, "dy");
+  CHECK(Says(bench, "No notes yet"));
+  Type(bench.tui, "dcrp");
+  bench.Press(Event::Return).Press(Event::ArrowLeft).Press(Event::ArrowDown);
+}
+
+TEST_CASE("folders: notes and folders are moved by dragging") {
+  Bench bench("n\n");
+  Write(bench, "a/x.md", "x\n");
+  Write(bench, "b/y.md", "y\n");
+  bench.Press(Event::Escape);
+  // Rows: a, x, b, y, n.
+  const auto at = [](int row) {
+    return Pointer{4, 5 + row};
+  };
+  DragTo(bench, at(4), at(0));
+  CHECK(Sidebar(bench) == Rows{" ▾ a", "   n", "   x", " ▾ b", "   y"});
+  CHECK(Says(bench, "Moved to a/n"));
+  // Onto a note, the folder of that note; folders do not fold when dragged.
+  DragTo(bench, at(3), at(1));
+  CHECK(Sidebar(bench) == Rows{" ▾ a", "   ▾ b", "     y", "   n", "   x"});
+  // Neither into itself nor where it already is, nor outside the list.
+  DragTo(bench, at(0), at(2));
+  DragTo(bench, at(4), at(0));
+  DragTo(bench, at(4), {40, 8});
+  CHECK(Sidebar(bench) == Rows{" ▾ a", "   ▾ b", "     y", "   n", "   x"});
+  // Below everything means no folder, and a key cancels.
+  Point(bench.tui, at(2), Mouse::Left, Mouse::Pressed);
+  Point(bench.tui, at(8), Mouse::Left, Mouse::Moved);
+  CHECK(Says(bench, "Move a/b/y to the top"));
+  bench.Press(Event::Escape);
+  Point(bench.tui, at(8), Mouse::Left, Mouse::Released);
+  CHECK(Sidebar(bench).size() == 5);
+  DragTo(bench, at(2), at(8));
+  CHECK(Sidebar(bench) == Rows{" ▾ a", "   ▾ b", "   n", "   x", " y"});
+  CHECK(Disk(bench, "y.md") == "y\n");
+}
+
+TEST_CASE("folders: any keys and clicks in the list keep every note") {
+  const Event keys[] = {Event::ArrowUp,
+                        Event::ArrowDown,
+                        Event::ArrowLeft,
+                        Event::ArrowRight,
+                        Event::Return,
+                        Event::Escape,
+                        Event::Escape,
+                        Event::Escape,
+                        Event::Character("r"),
+                        Event::Character("f"),
+                        Event::Character("n"),
+                        Event::Character("d"),
+                        Event::Character("y"),
+                        Event::Character("/"),
+                        Event::Character("a"),
+                        Event::Character("c"),
+                        Event::Character("p"),
+                        Event::Backspace,
+                        Event::F2,
+                        Event::CtrlN};
+  // Long enough that the keys that edit cannot wear a note away.
+  const auto body = [](const std::string& line) {
+    std::string text;
+    for (int i = 0; i < 40; ++i) text += line + "\n";
+    return text;
+  };
+  std::mt19937 random(7);
+  for (int round = 0; round < 12; ++round) {
+    Bench bench(body("unique-n"));
+    Write(bench, "a/x.md", body("unique-x"));
+    Write(bench, "a/b/y.md", body("unique-y"));
+    Write(bench, "c/z.md", body("unique-z"));
+    bench.Press(Event::Escape);
+    for (int i = 0; i < 150; ++i) {
+      if (random() % 3) {
+        bench.Press(keys[random() % std::size(keys)]);
+      } else {
+        const Pointer at{4, 5 + static_cast<int>(random() % 8)};
+        const Pointer to{4, 5 + static_cast<int>(random() % 8)};
+        DragTo(bench, at, random() % 2 ? at : to);
+      }
+      bench.Frame();
+    }
+    bench.Press(Event::CtrlQ);
+    CHECK(bench.quits == 1);
+    // Trashed ones count too.
+    std::string all;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(
+             bench.temporary.Path())) {
+      if (entry.path().extension() == ".md") all += Bytes(entry.path());
+    }
+    for (const std::string line : {"-n", "-x", "-y", "-z"}) {
+      int found = 0;
+      for (auto at = all.find(line); at != std::string::npos;
+           at = all.find(line, at + 1)) {
+        ++found;
+      }
+      CHECK(found >= 20);
+    }
   }
 }

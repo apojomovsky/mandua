@@ -61,6 +61,11 @@ address is an `xdg-dbus-proxy` that lets through two calls, `ShowItems` and
 `ShowFolders`, and nothing else of the desktop session. Without that program on
 the host, only this feature is missing.
 
+## Terminal
+
+The terminal app does the same, except for the file manager; see
+[spec 0004](0004-terminal-ui.md).
+
 ## Agents
 
 `create_folder`, `remove_folder`, `rename_folder` and `trash_folder` do the same

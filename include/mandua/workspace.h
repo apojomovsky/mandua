@@ -121,6 +121,14 @@ class Workspace {
    */
   std::string Create(std::string_view name);
 
+  /** @brief Copies a note beside itself, as `<name> copy`.
+   * @param id Existing note identifier.
+   * @return Identifier of the copy, numbered if there was one already.
+   * @throws std::invalid_argument if the note is absent.
+   * @throws std::runtime_error if the copy cannot be written.
+   */
+  std::string Duplicate(std::string_view id);
+
   /** @brief Saves an edit without overwriting changes made elsewhere.
    * @param id Note identifier.
    * @param original Contents the edit started from.

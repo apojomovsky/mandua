@@ -5,9 +5,11 @@
 #include <cstdlib>
 #include <deque>
 #include <exception>
+#include <filesystem>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,7 +25,9 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "mandua/edit_session.h"
+#include "mandua/files.h"
 #include "mandua/markdown.h"
+#include "mandua/note_tree.h"
 #include "mandua/settings.h"
 #include "mandua/text.h"
 #include "mandua/wiki_links.h"
@@ -53,7 +57,7 @@ enum class Mode {
   kEditor,
   kFind,
   kFormat,
-  kNew,
+  kName,
   kDelete,
   kLinks
 };
@@ -92,11 +96,27 @@ struct LinkRow {
   bool backlink = false;
 };
 
-// One row of the sidebar; folders have no note.
-struct ListRow {
-  std::string label;
-  std::optional<std::size_t> note;
+// A note or folder of the sidebar.
+struct Item {
+  std::string path;
+  bool folder = false;
 };
+
+// What a name is asked for.
+enum class Naming { kNote, kFolder, kRename };
+
+std::string FolderOf(const std::string& path) {
+  const auto slash = path.find_last_of('/');
+  return slash == std::string::npos ? "" : path.substr(0, slash);
+}
+
+std::string Notes(std::size_t count) {
+  return std::to_string(count) + (count == 1 ? " note" : " notes");
+}
+
+std::string Relinked(std::size_t notes) {
+  return notes == 0 ? "" : ", updated links in " + Notes(notes);
+}
 
 // Rows that the wheel moves by.
 constexpr int kWheelRows = 3;
@@ -177,7 +197,7 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component ActiveChild() override {
     if (mode_ == Mode::kEditor || mode_ == Mode::kFormat) return editor_;
     if (mode_ == Mode::kSearch) return query_.empty() ? empty_ : search_;
-    if (mode_ == Mode::kNew) return name_text_.empty() ? empty_ : name_;
+    if (mode_ == Mode::kName) return name_text_.empty() ? empty_ : name_;
     if (mode_ == Mode::kFind) return needle_.empty() ? empty_ : find_;
     return nullptr;
   }
@@ -197,8 +217,9 @@ class Tui : public ftxui::ComponentBase {
                            return ListView(box);
                          })}) |
                    size(WIDTH, EQUAL, 30);
-    Element body =
-        text("Press n to write your first note") | color(kMuted) | center;
+    Element body = text(entries_.empty() ? "Press n to write your first note"
+                                         : "Select a note to read it") |
+                   color(kMuted) | center;
     const std::string& open = session_.Id();
     if (!open.empty()) {
       if (mode_ == Mode::kLinks) {
@@ -214,12 +235,16 @@ class Tui : public ftxui::ComponentBase {
 
     Element prompt = text(" " + Printable(status_)) | color(kAccent);
     Element hints;
-    std::string keys =
-        "↑↓ select  ⏎ edit  n new  / search  d delete  p preview  l links  "
-        ", vim  q quit";
+    std::string keys = preview_ ? "p source  PgUp/PgDn scroll" : "p preview";
+    keys += "  l links  , vim  m mouse  q quit";
     if (host_.status && !host_.status().empty()) keys += "  s sync";
-    if (preview_ && mode_ == Mode::kList) {
-      keys = "p source  PgUp/PgDn scroll  ↑↓ select  ⏎ edit  q quit";
+    // Two rows, unless there is something to say.
+    if (mode_ == Mode::kList && status_.empty()) {
+      prompt = text(chosen_.folder ? " ⏎ ←→ fold  n new note here  f new folder"
+                                     "  r rename or move  d trash  / search"
+                                   : " ⏎ edit  n new  f folder  r rename or "
+                                     "move  c copy  d trash  / search") |
+               color(kMuted);
     }
     if (mode_ == Mode::kEditor) {
       keys =
@@ -254,12 +279,20 @@ class Tui : public ftxui::ComponentBase {
       keys = "↑↓ select  ⏎ open  Esc back";
     } else if (mode_ == Mode::kSearch) {
       keys = "type to filter  ↑↓ select  ⏎ keep  Esc clear";
-    } else if (mode_ == Mode::kNew) {
-      prompt = hbox({text(" New note (folder/name): ") | color(kAccent),
-                     Field(name_) | flex, text(status_)});
-      keys = "⏎ create  Esc cancel";
+    } else if (mode_ == Mode::kName) {
+      const bool rename = naming_ == Naming::kRename;
+      const char* label = rename                       ? " New name: "
+                          : naming_ == Naming::kFolder ? " New folder: "
+                                                       : " New note: ";
+      prompt = hbox({text(label) | color(kAccent), Field(name_) | flex,
+                     text(Printable(status_))});
+      keys = rename ? "⏎ rename  / moves to a folder  Esc cancel"
+                    : "⏎ create  / puts it in a folder  Esc cancel";
     } else if (mode_ == Mode::kDelete) {
-      prompt = text(" Move " + open + " to trash? (y/N)") | bold;
+      prompt = text(" Move " + Printable(target_.path) +
+                    (target_.folder ? " with " + Notes(target_notes_) : "") +
+                    " to trash? (y/N)") |
+               bold;
       keys = "y confirm  any other key cancels";
     }
     if (!hints) hints = text(" " + keys) | color(kMuted);
@@ -312,11 +345,11 @@ class Tui : public ftxui::ComponentBase {
     const auto height =
         static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
     if (list_follow_) {
-      const std::size_t at = NoteRow();
+      const std::size_t at = selected_;
       if (at < list_top_) {
         list_top_ = at;
         // The first note brings the folders above it.
-        while (list_top_ > 0 && !rows_[list_top_ - 1].note) --list_top_;
+        while (list_top_ > 0 && rows_[list_top_ - 1].folder) --list_top_;
       }
       if (at >= list_top_ + height) list_top_ = at - height + 1;
     }
@@ -325,47 +358,98 @@ class Tui : public ftxui::ComponentBase {
     Elements shown;
     const std::size_t last = std::min(rows_.size(), list_top_ + height);
     for (std::size_t i = list_top_; i < last; ++i) {
-      auto row = text(rows_[i].label);
-      if (!rows_[i].note) {
-        row = row | color(kMuted);
-      } else if (rows_[i].note == selected_) {
+      const TreeRow& entry = rows_[i];
+      std::string label(static_cast<std::size_t>(1 + 2 * entry.depth), ' ');
+      if (entry.folder) {
+        const bool folded = query_.empty() && collapsed_.contains(entry.path);
+        label += folded ? "▸ " : "▾ ";
+      }
+      auto row = text(label + entry.name);
+      if (i == selected_) {
         row = row | bold | color(kAccent) | inverted;
+      } else if (entry.folder) {
+        row = row | color(kMuted);
+      } else if (entry.path == session_.Id()) {
+        row = row | color(kAccent);
+      }
+      if (drop_ && i != selected_ &&
+          (drop_->empty() || entry.path == *drop_ ||
+           entry.path.starts_with(*drop_ + "/"))) {
+        row = row | bgcolor(kRaised);
       }
       shown.push_back(std::move(row));
     }
     return vbox(std::move(shown));
   }
 
-  // Row of the sidebar that shows the selected note.
-  std::size_t NoteRow() const {
-    const auto row = std::partition_point(
-        rows_.begin(), rows_.end(), [this](const ListRow& candidate) {
-          return !candidate.note || *candidate.note < selected_;
-        });
-    return static_cast<std::size_t>(row - rows_.begin());
+  bool Chosen(const TreeRow& row) const {
+    return row.path == chosen_.path && row.folder == chosen_.folder;
   }
 
-  void ListNotes() {
-    rows_.clear();
-    std::vector<std::string_view> folders;
-    for (std::size_t i = 0; i < notes_.size(); ++i) {
-      std::string_view name = notes_[i];
-      std::size_t depth = 0;
-      for (auto end = name.find('/'); end != std::string_view::npos;
-           end = name.find('/'), ++depth) {
-        const auto folder = name.substr(0, end);
-        if (depth >= folders.size() || folders[depth] != folder) {
-          folders.resize(depth);
-          folders.push_back(folder);
-          rows_.push_back(
-              {std::string(1 + 2 * depth, ' ') + "▾ " + std::string(folder),
-               std::nullopt});
-        }
-        name.remove_prefix(end + 1);
+  // Works out the rows, keeping the selection where it was if it still exists.
+  void Arrange() {
+    rows_ = BuildTree(entries_,
+                      query_.empty() ? collapsed_ : std::set<std::string>{});
+    if (Editing()) chosen_ = {session_.Id(), false};
+    auto found = Find();
+    if (found == rows_.end() && query_.empty()) {
+      // Hidden notes are stood for by the folder that hides them.
+      const std::string path = chosen_.path;
+      for (auto slash = path.find('/'); slash != std::string::npos;
+           slash = path.find('/', slash + 1)) {
+        if (!collapsed_.contains(path.substr(0, slash))) continue;
+        chosen_ = {path.substr(0, slash), true};
+        found = Find();
+        break;
       }
-      folders.resize(depth);
-      rows_.push_back({std::string(1 + 2 * depth, ' ') + std::string(name), i});
     }
+    if (found == rows_.end() && !rows_.empty()) {
+      const auto is_note = [](const TreeRow& row) {
+        return !row.folder;
+      };
+      const auto near =
+          rows_.begin() + static_cast<std::ptrdiff_t>(std::min(
+                              query_.empty() ? selected_ : 0, rows_.size()));
+      found = std::find_if(near, rows_.end(), is_note);
+      if (found == rows_.end()) {
+        const auto before = std::find_if(std::make_reverse_iterator(near),
+                                         rows_.rend(), is_note);
+        found = before == rows_.rend() ? rows_.begin() : before.base() - 1;
+      }
+      chosen_ = {found->path, found->folder};
+    }
+    selected_ = static_cast<std::size_t>(found - rows_.begin());
+  }
+
+  std::vector<TreeRow>::iterator Find() {
+    return std::find_if(rows_.begin(), rows_.end(), [this](const auto& row) {
+      return Chosen(row);
+    });
+  }
+
+  void Fold(const std::string& folder) {
+    if (!query_.empty()) return;
+    if (!collapsed_.erase(folder)) collapsed_.insert(folder);
+    if (!Editing()) chosen_ = {folder, true};
+    list_follow_ = true;
+    Arrange();
+  }
+
+  // Left folds, or goes to the folder around; right unfolds, or goes inside.
+  void Turn(bool inwards) {
+    if (rows_.empty() || !query_.empty()) return;
+    const TreeRow row = rows_[selected_];
+    const bool open = row.folder && !collapsed_.contains(row.path);
+    if (row.folder && open != inwards) return Fold(row.path);
+    if (inwards) {
+      if (open) Move(1);
+      return;
+    }
+    const auto folder = FolderOf(row.path);
+    if (folder.empty()) return;
+    chosen_ = {folder, true};
+    list_follow_ = true;
+    Arrange();
   }
 
   void HandleMouse(const ftxui::Mouse& mouse) {
@@ -376,11 +460,13 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mouse.motion == Mouse::Released) {
       dragging_ = false;
-      return editor_->Release();
+      editor_->Release();
+      return Drop();
     }
     if (mouse.button != Mouse::Left) return;
     if (mouse.motion == Mouse::Moved) {
       if (dragging_ && mode_ == Mode::kEditor) editor_->Drag(mouse.x, mouse.y);
+      if (grabbed_) DragItem(mouse.x, mouse.y);
       return;
     }
     const auto now = std::chrono::steady_clock::now();
@@ -391,6 +477,7 @@ class Tui : public ftxui::ComponentBase {
     clicked_x_ = mouse.x;
     clicked_y_ = mouse.y;
     quit_armed_ = false;
+    grabbed_.reset();
     if (mode_ == Mode::kFormat) {
       for (std::size_t i = 0; i < std::size(format_boxes_); ++i) {
         if (format_boxes_[i].Contain(mouse.x, mouse.y)) {
@@ -423,15 +510,116 @@ class Tui : public ftxui::ComponentBase {
 
   void ClickList(int y, bool twice) {
     const auto row = list_top_ + static_cast<std::size_t>(y - list_box_.y_min);
-    if (row >= rows_.size() || !rows_[row].note) return;
+    if (row >= rows_.size()) return;
+    const Item item{rows_[row].path, rows_[row].folder};
     if (!Save()) return;
+    if (query_.empty()) {
+      grabbed_ = item;
+      grabbed_y_ = y;
+      moved_ = false;
+    }
+    if (item.folder) {
+      // It folds once the button is up, unless it was dragged.
+      if (query_.empty() && !Editing()) {
+        mode_ = Mode::kList;
+        status_.clear();
+        chosen_ = item;
+        selected_ = row;
+      }
+      return;
+    }
     // Keys keep their meaning, so that typing is not taken for commands.
     const bool edit = Editing() || twice;
     mode_ = Mode::kList;
     status_.clear();
-    selected_ = *rows_[row].note;
-    if (notes_[selected_] != session_.Id()) Open(notes_[selected_]);
+    chosen_ = item;
+    selected_ = row;
+    if (item.path != session_.Id()) Open(item.path);
     if (edit) Edit();
+  }
+
+  // The folder that would receive what is dragged, if that changes anything.
+  std::optional<std::string> DropFolder(int x, int y) const {
+    if (!list_box_.Contain(x, y)) return std::nullopt;
+    const auto row = list_top_ + static_cast<std::size_t>(y - list_box_.y_min);
+    std::string folder;
+    if (row < rows_.size()) {
+      folder = rows_[row].folder ? rows_[row].path : FolderOf(rows_[row].path);
+    }
+    const bool inside =
+        grabbed_->folder && (folder + "/").starts_with(grabbed_->path + "/");
+    if (inside || folder == FolderOf(grabbed_->path)) return std::nullopt;
+    return folder;
+  }
+
+  void DragItem(int x, int y) {
+    if (y != grabbed_y_) moved_ = true;
+    if (!moved_) return;
+    drop_ = DropFolder(x, y);
+    status_ = "";
+    if (drop_) {
+      status_ = "Move " + grabbed_->path + " to " +
+                (drop_->empty() ? "the top" : *drop_ + "/");
+    }
+  }
+
+  void Drop() {
+    const auto item = std::exchange(grabbed_, std::nullopt);
+    const auto folder = std::exchange(drop_, std::nullopt);
+    if (!item) return;
+    if (!moved_) {
+      if (item->folder) Fold(item->path);
+      return;
+    }
+    if (!folder) return;
+    status_.clear();
+    const auto name = item->path.substr(item->path.find_last_of('/') + 1);
+    Relocate(*item, folder->empty() ? name : *folder + "/" + name);
+  }
+
+  // Renames or moves a note or folder, which stays selected.
+  void Relocate(const Item& item, const std::string& name) {
+    // Links are rewritten on disk, so every edit has to be there first.
+    if (!Save()) return;
+    std::string path;
+    std::size_t relinked = 0;
+    if (item.folder) {
+      const FolderMove move = workspace_.RenameFolder(item.path, name);
+      path = move.path;
+      relinked = move.relinked.size();
+      MoveCollapsed(collapsed_, item.path, path);
+      for (const auto& [before, after] : move.notes) {
+        if (before == session_.Id()) {
+          if (session_.Follow(after)) LoadAgain();
+          break;
+        }
+      }
+    } else {
+      std::vector<std::string> changed;
+      if (item.path == session_.Id()) {
+        const std::string before = session_.Contents();
+        path = session_.Rename(name, &changed);
+        if (session_.Contents() != before) LoadAgain();
+      } else {
+        path = workspace_.Rename(item.path, name, &changed);
+      }
+      relinked = changed.size();
+    }
+    RevealPath(collapsed_, path);
+    if (!Editing()) chosen_ = {path, item.folder};
+    list_follow_ = true;
+    if (Editing()) {
+      if (session_.Refresh()) LoadAgain();
+      Relist();
+    } else {
+      Reload();
+    }
+    if (path != item.path) status_ = "Moved to " + path + Relinked(relinked);
+  }
+
+  // Shows the note as it now is on disk, without losing the place.
+  void LoadAgain() {
+    editor_->Load(session_.Contents(), session_.ReadOnly(), editor_->Cursor());
   }
 
   void ClickLinks(int x, int y) {
@@ -525,18 +713,20 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::Custom) return;
     if (event == NotesChangedEvent()) return ShowChanges();
     quit_armed_ = false;
+    if (drop_) status_.clear();
+    grabbed_.reset();
+    drop_.reset();
     if (mode_ == Mode::kDelete) {
       mode_ = Mode::kList;
-      const std::string id = session_.Id();
-      if (event == Event::Character('y') && workspace_.Trash(id)) {
-        status_ = "Moved to .trash: " + id;
-        session_.Close();
-        Reload();
-      }
+      if (event == Event::Character('y')) Trash();
       return;
     }
-    if (mode_ == Mode::kNew) return HandleName(std::move(event));
-    if (event == Event::CtrlN) return StartNew();
+    if (mode_ == Mode::kName) return HandleName(std::move(event));
+    if (event == Event::CtrlN) return AskName(Naming::kNote);
+    if (event == Event::F2 && Editing()) {
+      target_ = {session_.Id(), false};
+      return AskName(Naming::kRename);
+    }
     if (mode_ == Mode::kFind) return HandleFind(std::move(event));
     if (mode_ == Mode::kFormat) return HandleFormat(event);
     if (event == Event::CtrlF && !session_.Id().empty()) return StartFind();
@@ -597,6 +787,8 @@ class Tui : public ftxui::ComponentBase {
   // Selects a note in the list and opens it from its start.
   void Show(const std::string& id) {
     if (id != session_.Id()) Open(id);
+    RevealPath(collapsed_, id);
+    chosen_ = {id, false};
     Reload();
   }
 
@@ -605,6 +797,11 @@ class Tui : public ftxui::ComponentBase {
     // Before any key arrives, as several can come between two frames.
     editor_->SetEditing(true);
     status_ = session_.ReadOnly() ? "Read-only: not a text note" : "";
+    // A folder may have been selected while this note was shown.
+    if (chosen_.folder || chosen_.path != session_.Id()) {
+      RevealPath(collapsed_, session_.Id());
+      Arrange();
+    }
   }
 
   void Leave() {
@@ -641,14 +838,34 @@ class Tui : public ftxui::ComponentBase {
       Move(-1);
     } else if (event == Event::ArrowDown || event == Event::Character('j')) {
       Move(1);
-    } else if (event == Event::Return && !session_.Id().empty()) {
-      Edit();
+    } else if (event == Event::ArrowLeft || event == Event::ArrowRight) {
+      Turn(event == Event::ArrowRight);
+    } else if (event == Event::Return) {
+      if (chosen_.folder && !rows_.empty()) {
+        Fold(chosen_.path);
+      } else if (!session_.Id().empty()) {
+        Edit();
+      }
     } else if (event == Event::Character('n')) {
-      StartNew();
+      AskName(Naming::kNote);
+    } else if (event == Event::Character('f')) {
+      AskName(Naming::kFolder);
+    } else if (event == Event::Character('r') || event == Event::F2) {
+      target_ = chosen_;
+      if (!rows_.empty()) AskName(Naming::kRename);
+    } else if (event == Event::Character('c') && !rows_.empty()) {
+      if (chosen_.folder) {
+        status_ = "Only notes can be copied";
+        return;
+      }
+      const auto copy = workspace_.Duplicate(chosen_.path);
+      query_.clear();
+      Show(copy);
+      status_ = "Created " + copy;
     } else if (event == Event::Character('/')) {
       StartSearch();
-    } else if (event == Event::Character('d') && !session_.Id().empty()) {
-      mode_ = Mode::kDelete;
+    } else if (event == Event::Character('d') || event == Event::Delete) {
+      if (!rows_.empty()) AskTrash();
     } else if (event == Event::Character('p') && !session_.Id().empty()) {
       preview_ = !preview_;
       scroll_ = 0;
@@ -690,7 +907,7 @@ class Tui : public ftxui::ComponentBase {
     const std::string id = session_.Id();
     const bool changed = session_.Refresh();
     Relist();
-    if (session_.Id().empty()) {
+    if (!id.empty() && session_.Id().empty()) {
       status_ = "Removed elsewhere: " + id;
       Leave();
     } else if (changed) {
@@ -756,7 +973,7 @@ class Tui : public ftxui::ComponentBase {
   void Paste(std::string text) {
     if (mode_ == Mode::kEditor) return editor_->Paste(text);
     const auto field = mode_ == Mode::kSearch ? search_
-                       : mode_ == Mode::kNew  ? name_
+                       : mode_ == Mode::kName ? name_
                        : mode_ == Mode::kFind ? find_
                                               : nullptr;
     // In the list the text would be taken for commands.
@@ -819,8 +1036,26 @@ class Tui : public ftxui::ComponentBase {
 
   void HandleName(Event event) {
     if (event == Event::Escape) {
-      mode_ = Mode::kList;
+      mode_ = back_;
       status_.clear();
+    } else if (event == Event::Return && naming_ == Naming::kFolder) {
+      const auto path = workspace_.CreateFolder(name_text_);
+      mode_ = Mode::kList;
+      query_.clear();
+      RevealPath(collapsed_, path);
+      chosen_ = {path, true};
+      list_follow_ = true;
+      Reload();
+      status_ = "Created folder " + path;
+    } else if (event == Event::Return && naming_ == Naming::kRename) {
+      status_.clear();
+      try {
+        mode_ = back_;
+        Relocate(target_, name_text_);
+      } catch (...) {
+        mode_ = Mode::kName;
+        throw;
+      }
     } else if (event == Event::Return) {
       const auto id = workspace_.Create(name_text_);
       query_.clear();
@@ -833,12 +1068,55 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
-  void StartNew() {
+  void AskName(Naming naming) {
     if (!Save()) return;
-    mode_ = Mode::kNew;
+    back_ = Editing() ? Mode::kEditor : Mode::kList;
     name_text_.clear();
+    if (naming == Naming::kRename) {
+      name_text_ = target_.path;
+    } else if (back_ == Mode::kList && chosen_.folder && !rows_.empty()) {
+      name_text_ = chosen_.path + "/";
+    }
+    naming_ = naming;
+    mode_ = Mode::kName;
     status_.clear();
-    line_cursor_ = 0;
+    line_cursor_ = static_cast<int>(name_text_.size());
+  }
+
+  void AskTrash() {
+    target_ = chosen_;
+    if (target_.folder) {
+      std::error_code error;
+      const auto folder = workspace_.Root() / PathFromUtf8(target_.path);
+      if (std::filesystem::is_empty(folder, error) && !error) {
+        // Nothing is lost, so nothing is asked.
+        workspace_.RemoveFolder(target_.path);
+        collapsed_.erase(target_.path);
+        Reload();
+        status_ = "Removed folder " + target_.path;
+        return;
+      }
+      const auto notes = workspace_.Notes();
+      target_notes_ = static_cast<std::size_t>(
+          std::count_if(notes.begin(), notes.end(), [this](const auto& id) {
+            return id.starts_with(target_.path + "/");
+          }));
+    }
+    mode_ = Mode::kDelete;
+  }
+
+  void Trash() {
+    if (!Save()) return;
+    const std::string path = target_.path;
+    if (target_.folder) {
+      workspace_.TrashFolder(path);
+      if (session_.Id().starts_with(path + "/")) session_.Close();
+    } else {
+      if (!workspace_.Trash(path)) return;
+      if (session_.Id() == path) session_.Close();
+    }
+    Reload();
+    status_ = "Moved to .trash: " + path;
   }
 
   void StartSearch() {
@@ -865,6 +1143,7 @@ class Tui : public ftxui::ComponentBase {
     try {
       const auto result = session_.Save(editor_->Text());
       if (result && result->conflict) {
+        if (!chosen_.folder) chosen_.path = result->id;
         Relist();
         status_ = "Changed on disk! Your version is in " + result->id;
       }
@@ -883,34 +1162,36 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Relist() {
-    notes_ = workspace_.Notes(query_);
-    const auto found = std::find(notes_.begin(), notes_.end(), session_.Id());
-    selected_ = found == notes_.end()
-                    ? 0
-                    : static_cast<std::size_t>(found - notes_.begin());
-    ListNotes();
+    entries_ = query_.empty() ? workspace_.Tree() : workspace_.Notes(query_);
+    Arrange();
   }
 
   // Only called while the note is saved, so reopening cannot lose edits.
   void Reload() {
     Relist();
-    if (notes_.empty()) {
-      session_.Close();
+    if (!rows_.empty() && !chosen_.folder && chosen_.path != session_.Id()) {
+      return Open(chosen_.path);
+    }
+    if (rows_.empty()) session_.Close();
+    const bool changed = session_.Refresh();
+    if (session_.Id().empty()) {
       editor_->Load("", false);
-    } else if (notes_[selected_] != session_.Id()) {
-      Open(notes_[selected_]);
-    } else if (session_.Refresh()) {
-      editor_->Load(session_.Contents(), session_.ReadOnly(),
-                    editor_->Cursor());
+    } else if (changed) {
+      LoadAgain();
     }
   }
 
   void Move(int delta) {
-    if (notes_.empty()) return;
-    const auto size = static_cast<int>(notes_.size());
-    selected_ = static_cast<std::size_t>(
-        std::clamp(static_cast<int>(selected_) + delta, 0, size - 1));
-    Open(notes_[selected_]);
+    auto row = static_cast<std::ptrdiff_t>(selected_);
+    do {
+      row += delta;
+      if (row < 0 || row >= std::ssize(rows_)) return;
+      // Folders of search results do nothing.
+    } while (!query_.empty() && rows_[static_cast<std::size_t>(row)].folder);
+    selected_ = static_cast<std::size_t>(row);
+    chosen_ = {rows_[selected_].path, rows_[selected_].folder};
+    list_follow_ = true;
+    if (!chosen_.folder && chosen_.path != session_.Id()) Open(chosen_.path);
   }
 
   template <typename Action>
@@ -932,8 +1213,21 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component name_;
   ftxui::Component find_;
   ftxui::Component empty_;
-  std::vector<std::string> notes_;
-  std::vector<ListRow> rows_;
+  // Notes and empty folders, and the rows made of them.
+  std::vector<std::string> entries_;
+  std::vector<TreeRow> rows_;
+  std::set<std::string> collapsed_;
+  Item chosen_;
+  // What is being renamed or trashed.
+  Item target_;
+  std::size_t target_notes_ = 0;
+  Naming naming_ = Naming::kNote;
+  Mode back_ = Mode::kList;
+  // What is dragged in the list, and the folder that would receive it.
+  std::optional<Item> grabbed_;
+  std::optional<std::string> drop_;
+  int grabbed_y_ = 0;
+  bool moved_ = false;
   std::size_t list_top_ = 0;
   // Whether the list shows the selected note, until the wheel is turned.
   bool list_follow_ = true;

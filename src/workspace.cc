@@ -314,6 +314,21 @@ std::filesystem::path Workspace::TrashPath(std::string_view path,
   return destination;
 }
 
+std::string Workspace::Duplicate(std::string_view id) {
+  const auto contents = store_.Read(id);
+  if (!contents) {
+    throw std::invalid_argument("Note not found: " + std::string(id));
+  }
+  const auto base = std::string(id) + " copy";
+  auto name = base;
+  for (int n = 2; store_.Read(name); ++n) {
+    name = base + " " + std::to_string(n);
+  }
+  const auto copy = Create(name);
+  Save(copy, *store_.Read(copy), *contents);
+  return copy;
+}
+
 bool Workspace::Trash(std::string_view id) {
   if (!store_.Read(id)) return false;
   {

@@ -231,3 +231,14 @@ TEST_CASE("trashed folders keep their structure and never collide") {
   REQUIRE(workspace.Notes().empty());
   REQUIRE(workspace.EmptyFolders() == std::vector<std::string>{"work"});
 }
+
+TEST_CASE("a note is copied beside itself, byte for byte") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("f/a");
+  workspace.Save("f/a", *workspace.Read("f/a"), "x\r\n\xff");
+  CHECK(workspace.Duplicate("f/a") == "f/a copy");
+  CHECK(workspace.Duplicate("f/a") == "f/a copy 2");
+  CHECK(workspace.Read("f/a copy 2") == "x\r\n\xff");
+  CHECK_THROWS_AS(workspace.Duplicate("none"), std::invalid_argument);
+}

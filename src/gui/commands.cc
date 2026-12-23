@@ -488,7 +488,7 @@ void MainFrame::RevealCommand() {
   auto* document = Current();
   if (document == nullptr) return;
   const std::string& id = document->Id();
-  ShowPath(id);
+  RevealPath(collapsed_, id);
   search_->ChangeValue("");
   RefreshSidebar();
   FocusSidebarCommand();

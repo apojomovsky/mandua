@@ -89,7 +89,6 @@ class MainFrame : public wxFrame {
   void TrashNote(const std::string& id);
   void CopyPath(const std::string& id);
   void NewFolder(const std::string& folder = "");
-  void ShowPath(const std::string& path);
   void RemoveFolder(const std::string& path);
   void Reveal(const std::string& path, gui::Reveal how);
   void ShowNote(const std::string& id) {

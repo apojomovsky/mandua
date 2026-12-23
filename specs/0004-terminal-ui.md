@@ -21,3 +21,28 @@
 9. Wherever text can be typed, the terminal cursor is visible at its place, and
    the view scrolls to keep it on screen. It is a bar while typing and a block in
    the other Vim modes.
+
+## Folders and managing notes
+
+The list follows [spec 0016](0016-folders.md), over the same operations.
+
+| Keys in the list | Action |
+| --- | --- |
+| `Enter`, a click | Folds or unfolds a folder |
+| Left, right | Fold, or go to the folder around; unfold, or go inside |
+| `n`, `f` | New note or folder; starts inside the selected folder |
+| `r`, `F2` | Rename; `/` moves. `F2` works while editing too |
+| `c` | Copy the note, as *Duplicate* does on the desktop |
+| `d`, `Delete` | Trash, asking first; an empty folder is just removed |
+
+- Selecting a folder leaves the note on the right as it was. That note is marked
+  in the list.
+- Dragging a note or folder onto a folder moves it there, onto a note into the
+  folder of that note, and below the last row out of all folders. The folder that
+  would receive it is highlighted. Any key cancels.
+- Search results show matching notes with their folders, which do not fold.
+- A note opened by a link, or just created, unfolds the folders around it. What
+  is folded is forgotten on quitting, as on the desktop.
+- After trashing, the next note is selected.
+- Unsaved text is saved before anything is moved, because links are rewritten on
+  disk. A refused name keeps the prompt open and says why.
