@@ -1,6 +1,9 @@
 #include "tui/tui.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <deque>
 #include <exception>
 #include <iterator>
 #include <memory>
@@ -13,8 +16,11 @@
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/component_options.hpp>
 #include <ftxui/component/event.hpp>
+#include <ftxui/component/mouse.hpp>
 #include <ftxui/dom/elements.hpp>
-#include <ftxui/screen/terminal.hpp>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/box.hpp>
+#include <ftxui/screen/screen.hpp>
 
 #include "mandua/edit_session.h"
 #include "mandua/markdown.h"
@@ -86,6 +92,39 @@ struct LinkRow {
   bool backlink = false;
 };
 
+// One row of the sidebar; folders have no note.
+struct ListRow {
+  std::string label;
+  std::optional<std::size_t> note;
+};
+
+// Rows that the wheel moves by.
+constexpr int kWheelRows = 3;
+constexpr auto kDoubleClick = std::chrono::milliseconds(400);
+
+// Builds its contents only once it knows its place on the screen.
+class Placed : public ftxui::Node {
+ public:
+  explicit Placed(std::function<Element(const ftxui::Box&)> build)
+      : build_(std::move(build)) {}
+
+  void ComputeRequirement() override {
+    requirement_ = {};
+    requirement_.flex_grow_x = requirement_.flex_grow_y = 1;
+    requirement_.flex_shrink_x = requirement_.flex_shrink_y = 1;
+  }
+
+  void Render(ftxui::Screen& screen) override {
+    const auto content = build_(box_);
+    content->ComputeRequirement();
+    content->SetBox(box_);
+    content->Render(screen);
+  }
+
+ private:
+  std::function<Element(const ftxui::Box&)> build_;
+};
+
 class Tui : public ftxui::ComponentBase {
  public:
   Tui(Workspace& workspace, std::function<void()> quit, TuiHost host)
@@ -132,6 +171,7 @@ class Tui : public ftxui::ComponentBase {
     Guard([this] {
       Reload();
     });
+    if (host_.mouse) host_.mouse(settings_.mouse);
   }
 
   ftxui::Component ActiveChild() override {
@@ -147,44 +187,15 @@ class Tui : public ftxui::ComponentBase {
   Element OnRender() override {
     editor_->SetEditing(Editing());
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
-    Elements rows;
-    std::vector<std::string_view> folders;
-    // Only rows that can be on screen are built, so that typing stays fast
-    // however many notes there are.
-    const auto height = static_cast<std::size_t>(Terminal::Size().dimy);
-    const std::size_t first = selected_ > height ? selected_ - height : 0;
-    const std::size_t last = std::min(notes_.size(), selected_ + height);
-    for (std::size_t i = first; i < last; ++i) {
-      std::string_view name = notes_[i];
-      std::size_t depth = 0;
-      for (auto end = name.find('/'); end != std::string_view::npos;
-           end = name.find('/'), ++depth) {
-        const auto folder = name.substr(0, end);
-        if (depth >= folders.size() || folders[depth] != folder) {
-          folders.resize(depth);
-          folders.push_back(folder);
-          rows.push_back(text(std::string(1 + 2 * depth, ' ') + "▾ " +
-                              std::string(folder)) |
-                         color(kMuted));
-        }
-        name.remove_prefix(end + 1);
-      }
-      folders.resize(depth);
-      auto row = text(std::string(1 + 2 * depth, ' ') + std::string(name));
-      if (i == selected_) row = row | bold | color(kAccent) | inverted | focus;
-      rows.push_back(std::move(row));
-    }
-    if (rows.empty()) {
-      rows.push_back(text(query_.empty() ? " No notes yet. Press n."
-                                         : " No matching notes") |
-                     color(kMuted));
-    }
     Element top = text(" Notes") | bold;
     if (mode_ == Mode::kSearch || !query_.empty()) {
       auto search = mode_ == Mode::kSearch ? Field(search_) : search_->Render();
       top = hbox({text(" / ") | color(kAccent), search | flex});
     }
-    auto sidebar = vbox({top, separator(), vbox(std::move(rows)) | yframe}) |
+    auto sidebar = vbox({top, separator(),
+                         std::make_shared<Placed>([this](const Box& box) {
+                           return ListView(box);
+                         })}) |
                    size(WIDTH, EQUAL, 30);
     Element body =
         text("Press n to write your first note") | color(kMuted) | center;
@@ -229,12 +240,14 @@ class Tui : public ftxui::ComponentBase {
       Elements rows[2];
       for (const auto& choice : kFormats) {
         auto& row = rows[&choice - kFormats < std::ssize(kFormats) / 2 ? 0 : 1];
-        row.push_back(text(" " + std::string(1, choice.key)) | bold |
-                      color(kAccent));
-        row.push_back(text(" " + std::string(choice.name) + " "));
+        row.push_back(hbox({text(" " + std::string(1, choice.key)) | bold |
+                                color(kAccent),
+                            text(" " + std::string(choice.name) + " ")}) |
+                      reflect(format_boxes_[&choice - kFormats]));
       }
-      rows[1].push_back(text(" x") | bold | color(kAccent));
-      rows[1].push_back(text(" tick"));
+      rows[1].push_back(
+          hbox({text(" x") | bold | color(kAccent), text(" tick")}) |
+          reflect(format_boxes_[std::size(kFormats)]));
       prompt = hbox(std::move(rows[0]));
       hints = hbox(std::move(rows[1]));
     } else if (mode_ == Mode::kLinks) {
@@ -261,7 +274,12 @@ class Tui : public ftxui::ComponentBase {
   }
 
   bool OnEvent(Event event) override {
-    if (event.is_mouse()) return false;
+    if (event.is_mouse()) {
+      Guard([&] {
+        HandleMouse(event.mouse());
+      });
+      return true;
+    }
     // tmux and others have their own codes for these, which FTXUI passes on.
     const std::string& code = event.input();
     if (code == "\x1b[1~" || code == "\x1b[7~" || code == "\x1bOH") {
@@ -279,6 +297,192 @@ class Tui : public ftxui::ComponentBase {
   bool Editing() const {
     return mode_ == Mode::kEditor || mode_ == Mode::kFind ||
            mode_ == Mode::kFormat;
+  }
+
+  // Only rows on screen are drawn, so that typing stays fast however many notes
+  // there are.
+  Element ListView(const ftxui::Box& box) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    list_box_ = box;
+    if (rows_.empty()) {
+      return text(query_.empty() ? " No notes yet. Press n."
+                                 : " No matching notes") |
+             color(kMuted);
+    }
+    const auto height =
+        static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
+    if (list_follow_) {
+      const std::size_t at = NoteRow();
+      if (at < list_top_) {
+        list_top_ = at;
+        // The first note brings the folders above it.
+        while (list_top_ > 0 && !rows_[list_top_ - 1].note) --list_top_;
+      }
+      if (at >= list_top_ + height) list_top_ = at - height + 1;
+    }
+    list_top_ =
+        std::min(list_top_, rows_.size() - std::min(height, rows_.size()));
+    Elements shown;
+    const std::size_t last = std::min(rows_.size(), list_top_ + height);
+    for (std::size_t i = list_top_; i < last; ++i) {
+      auto row = text(rows_[i].label);
+      if (!rows_[i].note) {
+        row = row | color(kMuted);
+      } else if (rows_[i].note == selected_) {
+        row = row | bold | color(kAccent) | inverted;
+      }
+      shown.push_back(std::move(row));
+    }
+    return vbox(std::move(shown));
+  }
+
+  // Row of the sidebar that shows the selected note.
+  std::size_t NoteRow() const {
+    const auto row = std::partition_point(
+        rows_.begin(), rows_.end(), [this](const ListRow& candidate) {
+          return !candidate.note || *candidate.note < selected_;
+        });
+    return static_cast<std::size_t>(row - rows_.begin());
+  }
+
+  void ListNotes() {
+    rows_.clear();
+    std::vector<std::string_view> folders;
+    for (std::size_t i = 0; i < notes_.size(); ++i) {
+      std::string_view name = notes_[i];
+      std::size_t depth = 0;
+      for (auto end = name.find('/'); end != std::string_view::npos;
+           end = name.find('/'), ++depth) {
+        const auto folder = name.substr(0, end);
+        if (depth >= folders.size() || folders[depth] != folder) {
+          folders.resize(depth);
+          folders.push_back(folder);
+          rows_.push_back(
+              {std::string(1 + 2 * depth, ' ') + "▾ " + std::string(folder),
+               std::nullopt});
+        }
+        name.remove_prefix(end + 1);
+      }
+      folders.resize(depth);
+      rows_.push_back({std::string(1 + 2 * depth, ' ') + std::string(name), i});
+    }
+  }
+
+  void HandleMouse(const ftxui::Mouse& mouse) {
+    using ftxui::Mouse;
+    if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
+      return Wheel(mouse.x, mouse.y,
+                   mouse.button == Mouse::WheelDown ? kWheelRows : -kWheelRows);
+    }
+    if (mouse.motion == Mouse::Released) {
+      dragging_ = false;
+      return editor_->Release();
+    }
+    if (mouse.button != Mouse::Left) return;
+    if (mouse.motion == Mouse::Moved) {
+      if (dragging_ && mode_ == Mode::kEditor) editor_->Drag(mouse.x, mouse.y);
+      return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    const bool twice = now - clicked_ < kDoubleClick && clicked_x_ == mouse.x &&
+                       clicked_y_ == mouse.y;
+    // A third click starts again.
+    clicked_ = twice ? std::chrono::steady_clock::time_point() : now;
+    clicked_x_ = mouse.x;
+    clicked_y_ = mouse.y;
+    quit_armed_ = false;
+    if (mode_ == Mode::kFormat) {
+      for (std::size_t i = 0; i < std::size(format_boxes_); ++i) {
+        if (format_boxes_[i].Contain(mouse.x, mouse.y)) {
+          return PickFormat(i < std::size(kFormats) ? kFormats[i].key : 'x');
+        }
+      }
+    }
+    if (list_box_.Contain(mouse.x, mouse.y)) return ClickList(mouse.y, twice);
+    if (session_.Id().empty()) return;
+    if (mode_ == Mode::kLinks) return ClickLinks(mouse.x, mouse.y);
+    if (preview_ && !Editing()) return ClickPreview(mouse.x, mouse.y);
+    ClickNote(mouse, twice);
+  }
+
+  void Wheel(int x, int y, int rows) {
+    if (list_box_.Contain(x, y)) {
+      list_follow_ = false;
+      const auto step = static_cast<std::size_t>(std::abs(rows));
+      // Drawing limits it to the last page.
+      list_top_ =
+          rows > 0 ? list_top_ + step : list_top_ - std::min(step, list_top_);
+    } else if (mode_ == Mode::kLinks) {
+      HandleLinks(rows > 0 ? Event::ArrowDown : Event::ArrowUp);
+    } else if (preview_ && !Editing()) {
+      ScrollPreview(rows);
+    } else if (editor_->Contains(x, y)) {
+      editor_->ScrollRows(rows);
+    }
+  }
+
+  void ClickList(int y, bool twice) {
+    const auto row = list_top_ + static_cast<std::size_t>(y - list_box_.y_min);
+    if (row >= rows_.size() || !rows_[row].note) return;
+    if (!Save()) return;
+    // Keys keep their meaning, so that typing is not taken for commands.
+    const bool edit = Editing() || twice;
+    mode_ = Mode::kList;
+    status_.clear();
+    selected_ = *rows_[row].note;
+    if (notes_[selected_] != session_.Id()) Open(notes_[selected_]);
+    if (edit) Edit();
+  }
+
+  void ClickLinks(int x, int y) {
+    for (std::size_t i = 0; i < link_boxes_.size(); ++i) {
+      if (link_boxes_[i].Contain(x, y)) return Follow(links_[i].target);
+    }
+  }
+
+  void ClickPreview(int x, int y) {
+    if (!view_box_.Contain(x, y)) return;
+    LeavePrompt();
+    for (std::size_t i = 0; i < targets_.tasks.size(); ++i) {
+      if (!targets_.tasks[i].Contain(x, y)) continue;
+      if (editor_->TickTask(i, targets_.tasks.size())) return SaveTick();
+      status_ = "This task can only be ticked in the editor";
+      return;
+    }
+    for (const auto& link : targets_.links) {
+      // By value, as opening the note draws other links.
+      if (link.box.Contain(x, y)) return Follow(std::string(link.target));
+    }
+  }
+
+  void ClickNote(const ftxui::Mouse& mouse, bool twice) {
+    const int x = mouse.x;
+    const int y = mouse.y;
+    if (mode_ == Mode::kEditor && editor_->PickName(x, y)) return;
+    if (!editor_->Contains(x, y)) return;
+    LeavePrompt();
+    if (mouse.control) {
+      const auto at = editor_->PositionAt(x, y);
+      if (FollowAt(at)) return;
+    }
+    if (editor_->TickAt(x, y)) {
+      if (!Editing()) SaveTick();
+      return;
+    }
+    dragging_ = true;
+    editor_->Press(x, y, twice);
+    Edit();
+  }
+
+  // A click elsewhere answers no to a question and closes a field.
+  void LeavePrompt() {
+    status_.clear();
+    mode_ = Editing() ? Mode::kEditor : Mode::kList;
+  }
+
+  // Outside the editor notes are taken to be saved.
+  void SaveTick() {
+    if (!Save()) Edit();
   }
 
   // Mode, saved state, words and position of the note being edited.
@@ -368,22 +572,26 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
-  // Opens the linked note for editing, creating it if there is none.
+  // Opens the linked note, creating it if there is none. Editing goes on, and
+  // so does reading.
   void Follow(const std::string& target) {
     if (!Save()) return;
+    const bool edit = mode_ != Mode::kList;
     const auto id = workspace_.OpenLink(session_.Id(), target);
     query_.clear();
     Show(id);
-    Edit();
+    if (edit) Edit();
     if (status_.empty()) status_ = "Opened " + id;
   }
 
-  void FollowAtCursor() {
-    const auto cursor = editor_->Cursor();
+  bool FollowAt(std::size_t position) {
     for (const auto& link : FindWikiLinks(editor_->Text())) {
-      if (cursor >= link.begin && cursor < link.end) return Follow(link.target);
+      if (position >= link.begin && position < link.end) {
+        Follow(link.target);
+        return true;
+      }
     }
-    status_ = "No link at the cursor";
+    return false;
   }
 
   // Selects a note in the list and opens it from its start.
@@ -405,9 +613,10 @@ class Tui : public ftxui::ComponentBase {
     Reload();
   }
 
-  Element LinksView() const {
+  Element LinksView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Elements rows;
+    link_boxes_.assign(links_.size(), {0, -1, 0, -1});
     for (const bool backlinks : {true, false}) {
       rows.push_back(text(backlinks ? " Linked from" : " Links to") | bold);
       const auto before = rows.size();
@@ -415,7 +624,7 @@ class Tui : public ftxui::ComponentBase {
         if (links_[i].backlink != backlinks) continue;
         auto row = text("   " + Printable(links_[i].label));
         if (i == link_) row = row | color(kAccent) | inverted | focus;
-        rows.push_back(std::move(row));
+        rows.push_back(row | reflect(link_boxes_[i]));
       }
       if (rows.size() == before) {
         rows.push_back(text("   Nothing") | color(kMuted));
@@ -427,6 +636,7 @@ class Tui : public ftxui::ComponentBase {
 
   void HandleList(const Event& event) {
     status_.clear();
+    list_follow_ = true;
     if (event == Event::ArrowUp || event == Event::Character('k')) {
       Move(-1);
     } else if (event == Event::ArrowDown || event == Event::Character('j')) {
@@ -443,10 +653,9 @@ class Tui : public ftxui::ComponentBase {
       preview_ = !preview_;
       scroll_ = 0;
     } else if (event == Event::PageDown && preview_) {
-      // The end marker is drawn only once the last line is on screen.
-      if (end_box_.y_min > end_box_.y_max) scroll_ += PageStep();
+      ScrollPreview(PageStep());
     } else if (event == Event::PageUp && preview_) {
-      scroll_ = std::max(0, scroll_ - PageStep());
+      ScrollPreview(-PageStep());
     } else if (event == Event::PageDown || event == Event::PageUp) {
       editor_->Scroll(event == Event::PageDown ? 1 : -1);
     } else if (event == Event::Character('l') && !session_.Id().empty()) {
@@ -458,6 +667,11 @@ class Tui : public ftxui::ComponentBase {
       SaveSettings(workspace_.Root(), settings_);
       editor_->Configure(settings_);
       status_ = settings_.vim_mode ? "Vim mode on" : "Vim mode off";
+    } else if (event == Event::Character('m')) {
+      settings_.mouse = !settings_.mouse;
+      SaveSettings(workspace_.Root(), settings_);
+      if (host_.mouse) host_.mouse(settings_.mouse);
+      status_ = settings_.mouse ? "Mouse on" : "Mouse off: the terminal has it";
     } else if (event == Event::Character('q')) {
       Quit();
     } else if (event == Event::Escape && !query_.empty()) {
@@ -489,7 +703,7 @@ class Tui : public ftxui::ComponentBase {
   void HandleEditor(const Event& event) {
     status_.clear();
     if (event == kFollow) {
-      FollowAtCursor();
+      if (!FollowAt(editor_->Cursor())) status_ = "No link at the cursor";
     } else if (event == Event::CtrlS) {
       if (Save() && status_.empty()) status_ = "Saved " + session_.Id();
     } else if (event == Event::CtrlT) {
@@ -500,12 +714,15 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void HandleFormat(const Event& event) {
+    const std::string& key = event.input();
+    PickFormat(event.is_character() && key.size() == 1 ? key[0] : '\0');
+  }
+
+  void PickFormat(char key) {
     mode_ = Mode::kEditor;
-    if (event == Event::Character('x')) return editor_->ToggleTask();
+    if (key == 'x') return editor_->ToggleTask();
     for (const auto& choice : kFormats) {
-      if (event == Event::Character(choice.key)) {
-        return editor_->Apply(choice.format);
-      }
+      if (key == choice.key) return editor_->Apply(choice.format);
     }
   }
 
@@ -553,6 +770,12 @@ class Tui : public ftxui::ComponentBase {
     if (Dirty()) Save();
   }
 
+  void ScrollPreview(int rows) {
+    // The end marker is drawn only once the last line is on screen.
+    if (rows > 0 && end_box_.y_min <= end_box_.y_max) return;
+    scroll_ = std::max(0, scroll_ + rows);
+  }
+
   int PageStep() const {
     return std::max(1, view_box_.y_max - view_box_.y_min - 1);
   }
@@ -567,11 +790,11 @@ class Tui : public ftxui::ComponentBase {
     // The frame centres the focused line, so aim half a view further down.
     const int middle = scroll_ + (view_box_.y_max - view_box_.y_min) / 2;
     end_box_ = {0, 0, 0, -1};
-    return vbox({RenderMarkdown(blocks_), text("") | reflect(end_box_)}) |
+    return vbox({RenderMarkdown(blocks_, targets_),
+                 text("") | reflect(end_box_)}) |
            focusPosition(0, middle) | yframe | reflect(view_box_);
   }
 
-  // The input cannot highlight a range, so selections are drawn here.
   // Draws a field, or what stands for it while it is being typed in and empty.
   Element Field(const ftxui::Component& field) {
     return ActiveChild() == empty_ ? empty_->Render() : field->Render();
@@ -654,6 +877,7 @@ class Tui : public ftxui::ComponentBase {
 
   void Open(const std::string& id) {
     scroll_ = 0;
+    list_follow_ = true;
     session_.Open(id);
     editor_->Load(session_.Contents(), session_.ReadOnly());
   }
@@ -664,6 +888,7 @@ class Tui : public ftxui::ComponentBase {
     selected_ = found == notes_.end()
                     ? 0
                     : static_cast<std::size_t>(found - notes_.begin());
+    ListNotes();
   }
 
   // Only called while the note is saved, so reopening cannot lose edits.
@@ -708,6 +933,19 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component find_;
   ftxui::Component empty_;
   std::vector<std::string> notes_;
+  std::vector<ListRow> rows_;
+  std::size_t list_top_ = 0;
+  // Whether the list shows the selected note, until the wheel is turned.
+  bool list_follow_ = true;
+  // Where things were last drawn, to tell what is clicked.
+  ftxui::Box list_box_{0, -1, 0, -1};
+  std::deque<ftxui::Box> link_boxes_;
+  ftxui::Box format_boxes_[std::size(kFormats) + 1];
+  PreviewTargets targets_;
+  std::chrono::steady_clock::time_point clicked_;
+  int clicked_x_ = 0;
+  int clicked_y_ = 0;
+  bool dragging_ = false;
   std::vector<LinkRow> links_;
   std::size_t link_ = 0;
   std::size_t selected_ = 0;

@@ -1316,6 +1316,20 @@ void Vim::RememberInserted(std::string_view text) {
   change_.inserted = text.substr(begin, text.size() - tail - begin);
 }
 
+VimResult Vim::Select(std::string_view text, std::size_t anchor,
+                      std::size_t cursor) {
+  Reset();
+  mode_ = VimMode::kVisual;
+  anchor_ = anchor;
+  cursor_ = cursor;
+  VimResult result;
+  result.handled = true;
+  result.cursor = cursor;
+  result.selection_begin = std::min(anchor, cursor);
+  result.selection_end = Text{text}.Next(std::max(anchor, cursor));
+  return result;
+}
+
 void Vim::Reset() {
   mode_ = VimMode::kNormal;
   prompt_.clear();

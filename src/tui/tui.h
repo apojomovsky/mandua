@@ -21,6 +21,8 @@ struct TuiHost {
   /** @brief Delivers AutosaveEvent() after a pause this long, in milliseconds,
    * starting over each time. */
   std::function<void(int milliseconds)> schedule = {};
+  /** @brief Takes the mouse from the terminal, or gives it back. */
+  std::function<void(bool taken)> mouse = {};
 };
 
 /** @brief Event to deliver when note files changed behind the interface.

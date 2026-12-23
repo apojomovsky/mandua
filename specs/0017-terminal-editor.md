@@ -45,6 +45,30 @@ pictures belong to the terminal, and are left out.
   with `Shift` are left out there.
 - `Ctrl+C` quits from the list, but not while editing.
 
+## Mouse
+
+| Action | Effect |
+| --- | --- |
+| Click a note in the list | Opens it; while editing, the new note is edited too |
+| Double-click it | Edits it |
+| Click a checkbox | Ticks or unticks it, without moving the cursor |
+| Click in the note | Edits it there |
+| Drag, double-click in the note | Selects the text, or a word |
+| `Ctrl` + click a link | Follows it |
+| Click a link or a row in the formatted view or the links | Follows it |
+| Click a format, or an offered note name | Applies it |
+| Wheel | Scrolls what is under the pointer |
+
+- Scrolling moves neither the cursor nor the chosen note; the next key brings
+  them back into view.
+- Lines keep their shape while a button is down, as on the desktop.
+- With Vim keys on, dragging selects as in Visual mode.
+- A tick is one undo step while editing, and is saved at once otherwise.
+- Following a link while reading goes on reading.
+- An app that takes the mouse keeps the terminal from selecting text, except
+  with `Shift` held. `m` in the list gives the mouse back to the terminal; the
+  choice is stored as `mouse` in the settings.
+
 ## Saving
 
 A note is saved after the pause set for the desktop, besides when leaving it.

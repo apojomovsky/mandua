@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -80,6 +81,62 @@ class Editor : public ftxui::ComponentBase {
    * @param pages Pages down, or up if negative.
    */
   void Scroll(int pages);
+
+  /** @brief Scrolls without moving the cursor, even out of view.
+   * @param rows Rows down, or up if negative.
+   */
+  void ScrollRows(int rows);
+
+  /** @brief Tells whether the note is drawn at a place.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   * @return Whether the place belongs to the note.
+   */
+  [[nodiscard]] bool Contains(int x, int y) const { return box_.Contain(x, y); }
+
+  /** @brief Accepts the note name offered at a place, if any.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   * @return Whether there was one.
+   */
+  bool PickName(int x, int y);
+
+  /** @brief Ticks or unticks the checkbox at a place, if any.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   * @return Whether there was one that may be changed.
+   */
+  bool TickAt(int x, int y);
+
+  /** @brief Ticks or unticks a task without moving the cursor.
+   * @param index Which one, counting all in the note.
+   * @param count How many the caller believes there are.
+   * @return False if that is not so, or the note may not change.
+   */
+  bool TickTask(std::size_t index, std::size_t count);
+
+  /** @brief Finds what is drawn at a place.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   * @return Byte offset of the nearest character.
+   */
+  [[nodiscard]] std::size_t PositionAt(int x, int y);
+
+  /** @brief Starts editing where the pointer was pressed.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   * @param word Whether to select the word there.
+   */
+  void Press(int x, int y, bool word);
+
+  /** @brief Selects up to where the pointer was dragged.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   */
+  void Drag(int x, int y);
+
+  /** @brief Ends what Press() started. */
+  void Release();
 
   /** @brief Inserts text as it is, as one undo step.
    * @param text Text with LF line endings.
@@ -173,6 +230,20 @@ class Editor : public ftxui::ComponentBase {
     std::vector<Row> rows;
   };
 
+  // What decides which symbols show.
+  struct Reveal {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+    std::size_t cursor = 0;
+    bool editing = false;
+  };
+
+  // A character, or the empty end of a line.
+  struct Hit {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+  };
+
   struct Spot {
     std::size_t line = 0;
     std::size_t row = 0;
@@ -219,14 +290,16 @@ class Editor : public ftxui::ComponentBase {
   void Wrap(Line& line) const;
   [[nodiscard]] static Spot Locate(const Line& line, std::size_t index,
                                    std::size_t position);
-  [[nodiscard]] static std::size_t PositionAt(const Line& line, std::size_t row,
-                                              int x);
+  [[nodiscard]] static Hit HitIn(const Line& line, std::size_t row, int x);
+  [[nodiscard]] Hit HitAt(int x, int y) const;
+  [[nodiscard]] Reveal Shown() const;
+  void Tick(const markdown::Glyph& glyph);
   [[nodiscard]] Spot Back(Spot from, std::size_t rows) const;
   void KeepVisible();
   void Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused);
   void DrawRow(ftxui::Screen& screen, const Line& line, const Row& row, int x,
                int y) const;
-  void DrawNames(ftxui::Screen& screen, int x, int y) const;
+  void DrawNames(ftxui::Screen& screen, int x, int y);
 
   void Replace(std::size_t begin, std::size_t end, std::string_view with,
                std::size_t cursor, Kind kind);
@@ -248,6 +321,7 @@ class Editor : public ftxui::ComponentBase {
   void OfferNames();
   void FilterNames();
   bool HandleNames(const ftxui::Event& event);
+  void AcceptName();
 
   Settings settings_;
   EditorHost host_;
@@ -270,6 +344,15 @@ class Editor : public ftxui::ComponentBase {
   int left_ = 0;
   int width_ = 80;
   int height_ = 24;
+  // Where the note and the offered names were last drawn.
+  ftxui::Box box_{0, -1, 0, -1};
+  ftxui::Box names_box_{0, -1, 0, -1};
+  std::size_t names_first_ = 0;
+  // Whether the view goes where the cursor does, until the wheel is turned.
+  bool follow_ = true;
+  // While a button is down, lines keep the look they had before.
+  std::optional<Reveal> held_;
+  Hit pressed_;
   // Column that moving up and down keeps to, while the cursor stays put.
   int column_ = 0;
   std::size_t column_at_ = std::string::npos;

@@ -63,6 +63,15 @@ class Vim {
   VimResult Key(std::string_view key, std::string_view text,
                 std::size_t cursor);
 
+  /** @brief Selects in Visual mode, as dragging the pointer does.
+   * @param text Whole buffer.
+   * @param anchor Character where the selection starts.
+   * @param cursor Character where it ends, also included.
+   * @return Selection to show.
+   */
+  VimResult Select(std::string_view text, std::size_t anchor,
+                   std::size_t cursor);
+
   /** @brief Gets the current mode.
    * @return Mode.
    */
