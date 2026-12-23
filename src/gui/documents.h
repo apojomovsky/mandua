@@ -132,8 +132,10 @@ class Document : public wxPanel {
   wxSizer* views_ = nullptr;
   wxSizerItem* gap_ = nullptr;
   FormatBar* formats_;
+  SmoothView* editor_view_;
   Editor* editor_;
   wxWindow* divider_ = nullptr;
+  SmoothView* reader_view_ = nullptr;
   MarkdownView* reader_ = nullptr;
   std::function<void(const std::string&)> follow_;
   std::function<void()> menu_;

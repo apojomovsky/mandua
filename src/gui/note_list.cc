@@ -13,9 +13,16 @@
 namespace mandua::gui {
 
 NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
-    : wxVScrolledWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                        wxBORDER_NONE | wxWANTS_CHARS),
-      background_(background) {
+    : wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                       wxBORDER_NONE | wxWANTS_CHARS),
+      background_(background),
+      glide_(this, ScrolledTarget(this, [this] {
+               // Another row came under the pointer.
+               const auto pointer = ScreenToClient(wxGetMousePosition());
+               hover_ =
+                   GetClientRect().Contains(pointer) ? RowAt(pointer.y) : -1;
+               Refresh();
+             })) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   Restyle();
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
@@ -117,8 +124,7 @@ void NoteList::Interrupt() {
 
 void NoteList::Restyle() {
   SetFont(UiFont(10.5));
-  // Row heights depend on the zoom.
-  SetRowCount(items_.size());
+  Measure();
   Refresh();
 }
 
@@ -134,7 +140,7 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
   items_ = std::move(items);
   selected_ = -1;
   hover_ = -1;
-  SetRowCount(items_.size());
+  Measure();
   if (!Select(selected)) Refresh();
 }
 
@@ -145,7 +151,7 @@ bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
       continue;
     }
     selected_ = static_cast<int>(i);
-    if (!IsVisible(i)) ScrollToRow(i);
+    Reveal(selected_);
     Refresh();
     return true;
   }
@@ -155,8 +161,8 @@ bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
 std::optional<wxString> NoteList::FolderAt(const wxPoint& point) const {
   const wxPoint inside = ScreenToClient(point);
   if (!GetClientRect().Contains(inside)) return std::nullopt;
-  const int row = VirtualHitTest(inside.y);
-  if (row < 0 || row >= static_cast<int>(items_.size())) return wxString();
+  const int row = RowAt(inside.y);
+  if (row < 0) return wxString();
   const ListItem& item = items_[static_cast<std::size_t>(row)];
   if (item.kind == ListItem::Kind::kFolder) return item.key;
   return item.key.Contains("/") ? item.key.BeforeLast('/') : wxString();
@@ -179,11 +185,7 @@ void NoteList::Move(int delta) {
   const int last = static_cast<int>(items_.size()) - 1;
   selected_ = std::clamp(selected_ + delta, 0, last);
   const auto row = static_cast<std::size_t>(selected_);
-  if (row < GetVisibleRowsBegin()) {
-    ScrollToRow(row);
-  } else if (row + 1 >= GetVisibleRowsEnd()) {
-    ScrollRows(delta);
-  }
+  Reveal(selected_);
   Refresh();
   if (handlers_.select) handlers_.select(items_[row]);
 }
@@ -195,17 +197,34 @@ void NoteList::Activate() {
   handlers_.activate(item);
 }
 
-wxCoord NoteList::OnGetRowHeight(std::size_t) const {
+int NoteList::RowHeight() const {
   return Px(this, 30);
+}
+
+void NoteList::Measure() {
+  SetScrollRate(0, 1);
+  SetVirtualSize(1, static_cast<int>(items_.size()) * RowHeight());
+}
+
+void NoteList::Reveal(int row) {
+  glide_.Stop();
+  const int top = row * RowHeight();
+  const int hidden_below = top + RowHeight() - GetClientSize().GetHeight();
+  const int now = GetViewStart().y;
+  if (top < now) {
+    Scroll(0, top);
+  } else if (hidden_below > now) {
+    Scroll(0, hidden_below);
+  }
 }
 
 bool NoteList::Selected() const {
   return selected_ >= 0 && selected_ < static_cast<int>(items_.size());
 }
 
-int NoteList::RowAt(const wxMouseEvent& event) const {
-  const int row = VirtualHitTest(event.GetY());
-  return row >= 0 && row < static_cast<int>(items_.size()) ? row : -1;
+int NoteList::RowAt(int y) const {
+  const int row = (GetViewStart().y + y) / RowHeight();
+  return y >= 0 && row < static_cast<int>(items_.size()) ? row : -1;
 }
 
 void NoteList::HandleKey(wxKeyEvent& event) {
@@ -237,11 +256,14 @@ void NoteList::Paint() {
   buffer.Clear();
   wxGCDC dc(buffer);
   dc.SetFont(GetFont());
-  int top = 0;
-  for (auto row = GetVisibleRowsBegin(); row < GetVisibleRowsEnd(); ++row) {
-    const int height = OnGetRowHeight(row);
-    DrawRow(dc, row, wxRect(0, top, GetClientSize().GetWidth(), height));
-    top += height;
+  const int height = RowHeight();
+  const wxSize area = GetClientSize();
+  const int start = GetViewStart().y;
+  for (int row = start / height; row < static_cast<int>(items_.size()); ++row) {
+    const int top = row * height - start;
+    if (top >= area.GetHeight()) break;
+    DrawRow(dc, static_cast<std::size_t>(row),
+            wxRect(0, top, area.GetWidth(), height));
   }
 }
 

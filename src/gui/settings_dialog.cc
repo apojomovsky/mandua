@@ -23,7 +23,8 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                                std::function<void(wxWindow*)> set_up_sync)
     : wxDialog(parent, wxID_ANY, "Settings"),
       body_(new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition,
-                                 wxDefaultSize, wxVSCROLL | wxBORDER_NONE)) {
+                                 wxDefaultSize, wxVSCROLL | wxBORDER_NONE)),
+      glide_(new Glide(body_, ScrolledTarget(body_))) {
   auto* grid = new wxFlexGridSizer(2, Px(this, 10), Px(this, 24));
   grid->AddGrowableCol(1);
   const auto row = [&](const wxString& label, wxWindow* control) {
@@ -148,7 +149,7 @@ void SettingsDialog::Rescale() {
   const int limit = wxDisplay(this).GetClientArea().height - Px(this, 130);
   const wxSize content = body_->GetSizer()->CalcMin();
   const bool scrolls = content.y > limit;
-  body_->SetScrollRate(0, Px(this, 10));
+  body_->SetScrollRate(0, 1);
   body_->SetVirtualSize(content);
   body_->SetMinSize(
       wxSize(std::max(Px(this, 420), content.x) + (scrolls ? Px(this, 16) : 0),

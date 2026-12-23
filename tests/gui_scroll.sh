@@ -1,0 +1,118 @@
+#!/bin/sh
+# Checks on a virtual X server that the wheel scrolls by pixels, not by lines.
+# Usage: xvfb-run gui_scroll.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+notes=$(mktemp -d)
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "$notes"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui scroll test: $1" >&2
+  exit 1
+}
+
+shot() {
+  import -window root "$shots/$1.png"
+}
+
+# Fails unless an area shows in one picture what is 80 pixels lower in another.
+# Usage: moved <what> <before> <after> <width> <height> <x> <y>
+moved() {
+  convert "$shots/$2.png" -crop "${4}x$5+$6+$(($7 + 80))" +repage "$shots/a.png"
+  convert "$shots/$3.png" -crop "${4}x$5+$6+$7" +repage "$shots/b.png"
+  [ "$(identify -format %k "$shots/a.png")" -gt 8 ] || fail "$1: nothing there"
+  cmp -s "$shots/a.png" "$shots/b.png" ||
+    compare -metric AE "$shots/a.png" "$shots/b.png" null: 2>/dev/null ||
+    fail "$1: a step of the wheel is not 80 pixels"
+}
+
+mkdir -p "$notes/.mandua" "$shots"
+{
+  echo "# Long"
+  for i in $(seq 1 200); do printf '\nLine %s with **bold** text\n' "$i"; done
+} >"$notes/a.md"
+for i in $(seq 10 70); do echo "x" >"$notes/n$i.md"; done
+printf 'a\na\n' >"$notes/.mandua/session"
+
+openbox >/dev/null 2>&1 &
+wm=$!
+"$app" "$notes" &
+pid=$!
+tries=50
+until xdotool search --onlyvisible --class mandua-gui >/dev/null 2>&1; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || fail "the window did not open"
+  sleep 0.1
+done
+sleep 1.5
+
+# The focus stays in the search field, so no cursor shows in the note.
+xdotool mousemove 100 110 click 1
+xdotool mousemove 700 400
+sleep 0.5
+shot 1-start
+xdotool click 5
+sleep 0.6
+shot 2-editor
+moved "editor" 1-start 2-editor 500 400 340 200
+# Steps add up while gliding, and lead back to the same place.
+xdotool click --repeat 4 --delay 20 5
+sleep 0.6
+xdotool click --repeat 4 --delay 20 4
+sleep 0.6
+shot 3-back
+moved "editor, back" 1-start 3-back 500 400 340 200
+
+# A click finds the text where it shows, between lines too.
+xdotool mousemove 700 400 click 1
+sleep 0.3
+xdotool key End
+xdotool type --delay 30 "!"
+xdotool key ctrl+s
+sleep 0.5
+wanted=$(grep -c "" "$notes/a.md")
+line=$(grep -n '!$' "$notes/a.md" | cut -d: -f1)
+[ "$line" = 13 ] || fail "typed on line ${line:-none}, not where the click was"
+[ "$wanted" = 401 ] || fail "lines were lost"
+shot 4-typed
+
+xdotool mousemove 100 400
+sleep 0.3
+xdotool click 5
+sleep 0.6
+xdotool mousemove 700 90
+sleep 0.3
+shot 5-list
+moved "sidebar" 4-typed 5-list 120 400 40 200
+
+xdotool key ctrl+shift+v
+sleep 0.8
+xdotool mousemove 700 400
+sleep 0.2
+shot 6-reader
+xdotool click 5
+sleep 0.6
+shot 7-reader
+moved "formatted text" 6-reader 7-reader 500 400 340 200
+xdotool click 1 key End
+sleep 0.6
+shot 8-end
+xdotool key Home
+sleep 0.6
+shot 9-home
+cmp -s "$shots/8-end.png" "$shots/9-home.png" && fail "End and Home do nothing"
+
+kill "$pid"
+wait "$pid" || fail "the app did not close cleanly"
+pid=
+rm -f "$shots/a.png" "$shots/b.png"
+echo "gui scroll test passed"

@@ -1,12 +1,13 @@
 #pragma once
 
-#include <wx/vscroll.h>
+#include <wx/scrolwin.h>
 
 #include <cstddef>
 #include <functional>
 #include <optional>
 #include <vector>
 
+#include "gui/scroll.h"
 #include "gui/theme.h"
 
 namespace mandua::gui {
@@ -31,7 +32,7 @@ struct ListItem {
 };
 
 /** @brief Flat, keyboard and mouse driven list of notes and folders. */
-class NoteList : public wxVScrolledWindow {
+class NoteList : public wxScrolledCanvas {
  public:
   /** @brief Reactions to user input; unset entries are ignored. */
   struct Handlers {
@@ -105,7 +106,10 @@ class NoteList : public wxVScrolledWindow {
   void Activate();
 
  private:
-  wxCoord OnGetRowHeight(std::size_t row) const override;
+  int RowHeight() const;
+  void Measure();
+  void Reveal(int row);
+  int RowAt(int y) const;
   void Paint();
   void DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const;
   void HandleKey(wxKeyEvent& event);
@@ -113,7 +117,7 @@ class NoteList : public wxVScrolledWindow {
   void Release(const wxMouseEvent& event);
   void Point(const wxMouseEvent& event);
   void Interrupt();
-  int RowAt(const wxMouseEvent& event) const;
+  int RowAt(const wxMouseEvent& event) const { return RowAt(event.GetY()); }
   bool Selected() const;
   bool Marked(const ListItem& item) const;
 
@@ -127,6 +131,7 @@ class NoteList : public wxVScrolledWindow {
   wxPoint pressed_at_;
   bool dragging_ = false;
   std::optional<wxString> marked_;
+  Glide glide_;
 };
 
 }  // namespace mandua::gui

@@ -24,7 +24,7 @@ GUI_FOLDERS := $(addprefix gui-folders-,files move)
 GUI_RUN = docker run --rm --init $(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test gui-smoke gui-format $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
+.PHONY: help image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server gui-test gui-smoke gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
@@ -155,7 +155,7 @@ tidy: build
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j8 gui-smoke gui-format $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j8 gui-smoke gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
 	$(GUI_RUN) sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots \
@@ -163,6 +163,9 @@ gui-smoke:
 
 gui-format:
 	$(GUI_RUN) sh tests/gui_format.sh .build/mandua-gui .build/screenshots/format
+
+gui-scroll:
+	$(GUI_RUN) sh tests/gui_scroll.sh .build/mandua-gui .build/screenshots/scroll
 
 # A message bus only starts for a user with a name.
 $(GUI_FOLDERS): DOCKER_OPTIONS += -v "$(CURDIR)/.build/passwd:/etc/passwd:ro"

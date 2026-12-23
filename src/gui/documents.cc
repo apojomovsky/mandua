@@ -66,9 +66,10 @@ Document::Document(wxWindow* parent, EditSession session,
                                editor_->ApplyFormat(format);
                                editor_->SetFocus();
                              })),
-      editor_(new Editor(this, settings)) {
+      editor_view_(new SmoothView(this)),
+      editor_(new Editor(editor_view_, settings)) {
   views_ = new wxBoxSizer(wxHORIZONTAL);
-  views_->Add(editor_, 1, wxEXPAND);
+  views_->Add(editor_view_, 1, wxEXPAND);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(formats_, 0, wxEXPAND | wxTOP, Px(this, 4));
   gap_ = sizer->AddSpacer(Px(this, 18));
@@ -83,6 +84,10 @@ Document::Document(wxWindow* parent, EditSession session,
 
 void Document::Restyle() {
   SetBackgroundColour(Colours().surface);
+  editor_view_->SetBackgroundColour(Colours().surface);
+  if (reader_view_ != nullptr) {
+    reader_view_->SetBackgroundColour(Colours().surface);
+  }
   editor_->ApplyAppearance(settings_);
   editor_->SetVim(settings_.vim_mode);
   formats_->Restyle();
@@ -122,18 +127,20 @@ void Document::SetView(View view) {
     divider_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(1, -1),
                             wxBORDER_NONE);
     divider_->SetBackgroundColour(Colours().border);
-    reader_ = new MarkdownView(this, root_, settings_);
+    reader_view_ = new SmoothView(this);
+    reader_view_->SetBackgroundColour(Colours().surface);
+    reader_ = new MarkdownView(reader_view_, root_, settings_);
     reader_->OnFollow(follow_);
     reader_->Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent&) {
       if (menu_) menu_();
     });
     views_->Add(divider_, 0, wxEXPAND);
-    views_->Add(reader_, 1, wxEXPAND);
+    views_->Add(reader_view_, 1, wxEXPAND);
   }
-  views_->Show(editor_, view != View::kReading);
+  views_->Show(editor_view_, view != View::kReading);
   if (reader_ != nullptr) {
     views_->Show(divider_, view == View::kSplit);
-    views_->Show(reader_, view != View::kSource);
+    views_->Show(reader_view_, view != View::kSource);
   }
   PlaceFormats();
   Render();
