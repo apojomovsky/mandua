@@ -27,12 +27,14 @@ int Usage() {
                "                     [--require-mount] [--http]\n"
                "       mandua-server <data-directory> code --address "
                "<host>[:<port>]\n"
+               "       MANDUA_CODE=<code> mandua-server check\n"
                "       mandua-server <data-directory> backup\n"
                "       mandua-server <data-directory> restore <file>\n"
                "Listens on 127.0.0.1:8787 unless told otherwise. "
                "--require-mount refuses a directory\nthat would not outlive "
                "the container the server runs in.\n"
-               "code prints what devices need to connect. --http turns "
+               "code prints what devices need to connect, and check tries "
+               "it. --http turns "
                "encryption off, for use behind\na proxy, and takes the token "
                "from MANDUA_TOKEN.\n";
   return 2;
@@ -79,8 +81,19 @@ int PrintCode(const std::filesystem::path& directory, std::string address) {
   return 0;
 }
 
+// Connects as a device would, to tell whether this computer reaches a server.
+int Check() {
+  const char* code = std::getenv("MANDUA_CODE");
+  if (code == nullptr) return Usage();
+  const auto server =
+      mandua::sync::Connect(mandua::sync::ParseConnectionCode(code));
+  static_cast<void>(server->Vault());
+  return 0;
+}
+
 int Run(int argc, char** argv) {
   if (argc < 2) return Usage();
+  if (argc == 2 && std::string_view(argv[1]) == "check") return Check();
   const std::filesystem::path directory(argv[1]);
   const std::vector<std::string_view> arguments(argv + 2, argv + argc);
   if (arguments.size() == 1 && arguments[0] == "backup") {

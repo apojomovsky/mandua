@@ -99,6 +99,9 @@ to `mandua-server` in the home directory.
   version does not start, the previous one is put back.
 - `make server-code` prints the code again; `make server-uninstall` removes the
   container and image and prints where the data remains. Both take `HOST`.
+- An installed server remembers its directory, address and port, so updating needs
+  none of them. Installing over it with another `DIR` is refused, as the data
+  would be left behind.
 - They touch only the container `mandua-server` and its image.
 - The port is open on every network of that computer, and Docker bypasses
   firewalls such as `ufw`. `LISTEN=<address>` limits it to one interface, such as

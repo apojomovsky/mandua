@@ -1,0 +1,127 @@
+#!/bin/sh
+# Installs, updates, restores and removes a throwaway server with Docker here.
+# TARGET may name a computer to do it through SSH instead.
+# Usage: server_install.sh
+set -eu
+
+SERVER_NAME=mandua-server-test-$$
+SERVER_IMAGE=mandua-server-test:$$
+export SERVER_NAME SERVER_IMAGE
+broken=mandua-server-test-broken:$$
+# On disk: the server refuses to keep data in memory, as /tmp may be.
+work=$(mktemp -d "$PWD/.build/server-test-XXXXXX")
+data="$work/the data"
+port=18791
+ADDRESS=${ADDRESS:-127.0.0.1}
+export ADDRESS
+
+cleanup() {
+  docker rm -f "$SERVER_NAME" "$SERVER_NAME-before" "$SERVER_NAME-port" \
+    >/dev/null 2>&1 || true
+  docker rmi "$SERVER_IMAGE" "$broken" >/dev/null 2>&1 || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "server install test: $1" >&2
+  exit 1
+}
+
+server() {
+  sh scripts/server.sh "$@"
+}
+
+# Prepares the image as `make server-image` does, without rebuilding.
+make --no-print-directory -s server-image SERVER_IMAGE="$SERVER_IMAGE" \
+  >/dev/null
+printf 'FROM %s\nENTRYPOINT ["mandua-server", "--broken"]\n' "$SERVER_IMAGE" |
+  docker build -q -t "$broken" - >/dev/null
+
+device() {
+  docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    -e MANDUA_CODE -e MANDUA_PASSPHRASE="correct horse battery" \
+    -v "$PWD:/workspace" -v "$work:$work" -w /workspace \
+    "$(make -s print-image)" .build/mandua "$@"
+}
+
+if server code 2>/dev/null; then fail "found a server before installing"; fi
+
+# Refusals change nothing.
+if DATA=/proc/nowhere PORT=$port server install 2>"$work/log"; then
+  fail "accepted a directory it cannot write to"
+fi
+grep -q "cannot write" "$work/log" || fail "did not explain the directory"
+docker run -d --name "$SERVER_NAME-port" -p "127.0.0.1:$port:8787" \
+  -e MANDUA_TOKEN=0123456789abcdef --entrypoint sleep "$SERVER_IMAGE" 60 \
+  >/dev/null
+if DATA="$data" PORT=$port server install 2>"$work/log"; then
+  fail "accepted a port in use"
+fi
+grep -q "Port $port is in use" "$work/log" || fail "did not explain the port"
+[ ! -e "$data" ] || fail "made the directory before checking everything"
+docker rm -f "$SERVER_NAME-port" >/dev/null
+
+DATA="$data" PORT=$port server install >"$work/log" || {
+  cat "$work/log"
+  fail "could not install"
+}
+grep -q "This computer reaches it" "$work/log" || fail "not reached"
+[ "$(stat -c %a "$data")" = 700 ] || fail "others can look into the directory"
+MANDUA_CODE=$(server code)
+export MANDUA_CODE
+grep -qF "$MANDUA_CODE" "$work/log" || fail "printed another code"
+if docker inspect "$SERVER_NAME" | grep -qF "${MANDUA_CODE#*#}"; then
+  fail "Docker knows the code"
+fi
+
+mkdir "$work/a" "$work/b"
+echo "# One" >"$work/a/note.md"
+device "$work/a" sync setup >/dev/null 2>&1 || fail "a device could not join"
+FILE="$work/copy.sqlite" server backup >/dev/null || fail "no backup"
+if FILE="$work/copy.sqlite" server backup 2>/dev/null; then
+  fail "overwrote a backup"
+fi
+echo "# Two" >"$work/a/note.md"
+device "$work/a" sync >/dev/null || fail "did not synchronize"
+
+# Updating keeps the choices, the data and the code.
+first=$(docker inspect -f '{{.Id}}' "$SERVER_NAME")
+server install >/dev/null || fail "could not update"
+[ "$first" != "$(docker inspect -f '{{.Id}}' "$SERVER_NAME")" ] ||
+  fail "did not update"
+[ "$(server code)" = "$MANDUA_CODE" ] || fail "updating changed the code"
+device "$work/a" sync >/dev/null || fail "did not synchronize once updated"
+if DATA="$work/elsewhere" server install 2>/dev/null; then
+  fail "left the data behind"
+fi
+
+# An update that does not start leaves the version before running.
+if SERVER_IMAGE=$broken server install >/dev/null 2>"$work/log"; then
+  fail "a broken version was installed"
+fi
+grep -q "running again" "$work/log" || fail "did not say what runs now"
+sleep 1
+device "$work/a" sync >/dev/null || fail "a failed update stopped the server"
+
+# So does one that was interrupted.
+docker stop "$SERVER_NAME" >/dev/null
+docker rename "$SERVER_NAME" "$SERVER_NAME-before"
+[ "$(server code)" = "$MANDUA_CODE" ] || fail "did not recover"
+sleep 1
+
+echo "not a backup" >"$work/junk"
+if FILE="$work/junk" server restore 2>/dev/null; then fail "restored junk"; fi
+sleep 1
+device "$work/a" sync >/dev/null || fail "a refused restore stopped the server"
+FILE="$work/copy.sqlite" server restore >/dev/null || fail "could not restore"
+sleep 1
+device "$work/b" sync setup >/dev/null 2>&1 || fail "the code changed"
+[ "$(cat "$work/b/note.md")" = "# One" ] || fail "did not go back"
+
+server uninstall >/dev/null || fail "could not uninstall"
+if docker inspect "$SERVER_NAME" >/dev/null 2>&1; then fail "still there"; fi
+[ -f "$data/server.sqlite" ] || fail "uninstalling removed the data"
+[ ! -e "$data/.incoming.sqlite" ] || fail "left a copy behind"
+
+echo "server install test passed"
