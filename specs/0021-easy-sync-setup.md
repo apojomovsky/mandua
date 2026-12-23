@@ -73,9 +73,9 @@ and keeps both. It then serves only HTTPS (TLS 1.3).
 - If the server's address changes, pasting the code with the new address into *Set
   Up Sync* is enough; nothing is uploaded again.
 
-Advanced: with `--http` the server speaks plain HTTP, for use behind a proxy. The
-address, token and *Allow unencrypted HTTP* fields stay available under
-*Advanced*, and so does `MANDUA_TOKEN`, which replaces the stored token. Devices
+Advanced: with `--http` the server speaks plain HTTP, for use behind a proxy, and
+takes its token from `MANDUA_TOKEN`; such a server has no code. The address,
+token and *Allow unencrypted HTTP* fields stay available under *Advanced*. Devices
 already set up keep working against a server started with `--http`.
 
 ## Installing the server

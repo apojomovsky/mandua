@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "mandua/sync/connection.h"
 #include "mandua/sync/remote.h"
 #include "mandua/sync/vault.h"
 
@@ -13,12 +14,8 @@ namespace mandua::sync {
 
 /** @brief What a device remembers to synchronize without asking again. */
 struct DeviceConfig {
-  /** @brief Server address. */
-  std::string url;
-  /** @brief Server token. */
-  std::string token;
-  /** @brief Whether unencrypted HTTP was accepted. */
-  bool allow_http = false;
+  /** @brief The server. */
+  ServerAccess server;
   /** @brief Unlocked vault. */
   VaultKey key;
 };

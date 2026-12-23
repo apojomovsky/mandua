@@ -280,7 +280,7 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
 void MainFrame::ReadServer() {
   try {
     const auto config = sync::LoadConfig(root_);
-    server_ = config ? Utf(config->url) : wxString();
+    server_ = config ? Utf(config->server.url) : wxString();
   } catch (const std::exception&) {
     server_ = "the server";
   }

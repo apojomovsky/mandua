@@ -65,8 +65,11 @@ std::string Secret(const char* variable, const std::string& prompt) {
   return value;
 }
 
-sync::VaultKey Unlock(sync::Remote& remote) {
-  if (remote.Vault()) {
+sync::VaultKey Unlock(sync::Remote& remote,
+                      const std::optional<sync::DeviceConfig>& before) {
+  if (const auto vault = remote.Vault()) {
+    // Only the address or the code changed.
+    if (before && before->key.vault_id == vault->id) return before->key;
     return sync::UnlockVault(
         remote, Secret("MANDUA_PASSPHRASE", "Passphrase or recovery key"));
   }
@@ -91,32 +94,39 @@ void Print(const char* what, const std::vector<std::string>& paths) {
 int SyncCommand(const std::filesystem::path& root,
                 const std::vector<std::string>& arguments) {
   const bool setup = !arguments.empty();
-  if (setup && (arguments[0] != "setup" || arguments.size() < 2 ||
-                arguments.size() > 3 ||
+  if (setup && (arguments[0] != "setup" || arguments.size() > 3 ||
                 (arguments.size() == 3 && arguments[2] != "--allow-http"))) {
     std::cerr << "Usage: mandua <notes> sync\n"
-                 "       mandua <notes> sync setup <url> [--allow-http]\n";
+                 "       mandua <notes> sync setup\n"
+                 "       mandua <notes> sync setup <url> [--allow-http]\n"
+                 "Setting up asks for the connection code of the server, or "
+                 "for its token if a URL is given.\n";
     return 2;
   }
   std::filesystem::create_directories(root);
   std::unique_ptr<sync::Remote> remote;
   std::optional<sync::DeviceConfig> config;
   if (setup) {
+    const auto before = sync::LoadConfig(root);
     config.emplace();
-    config->url = arguments[1];
-    config->allow_http = arguments.size() == 3;
-    config->token = Secret("MANDUA_TOKEN", "Server token");
-    remote = sync::ConnectHttp(config->url, config->token, config->allow_http);
-    config->key = Unlock(*remote);
+    if (arguments.size() == 1) {
+      config->server =
+          sync::ParseConnectionCode(Secret("MANDUA_CODE", "Connection code"));
+    } else {
+      config->server = {arguments[1], Secret("MANDUA_TOKEN", "Server token"),
+                        arguments.size() == 3};
+    }
+    remote = sync::Connect(config->server);
+    config->key = Unlock(*remote, before);
     sync::SaveConfig(root, *config);
   } else {
     config = sync::LoadConfig(root);
     if (!config) {
-      std::cerr << "Set this directory up first: mandua <notes> sync setup "
-                   "<url>\n";
+      std::cerr << "Set this directory up first: mandua <notes> sync "
+                   "setup\n";
       return 1;
     }
-    remote = sync::ConnectHttp(config->url, config->token, config->allow_http);
+    remote = sync::Connect(config->server);
   }
   const auto report = sync::Synchronize(root, *remote, config->key);
   Print("sent     ", report.uploaded);

@@ -200,26 +200,34 @@ On the server, from a clone of this repository:
 
 ```sh
 make server-image
-export MANDUA_TOKEN=$(openssl rand -hex 24)   # Keep it; devices need it
 export MANDUA_DATA=$HOME/mandua-server MANDUA_USER=$(id -u):$(id -g)
 mkdir -p "$MANDUA_DATA"
 docker compose -f deploy/compose.yaml up -d
+docker compose -f deploy/compose.yaml exec mandua \
+  mandua-server /data code --address 192.168.1.5   # This computer, for devices
 ```
 
+The last command prints the **connection code**. The server makes its own
+certificate and secret; the code carries both, so devices trust that server only
+and need nothing else. Treat it like a password: whoever has it can fetch or
+overwrite the encrypted data, though not read your notes.
+
 To build elsewhere, copy the image with
-`docker save mandua-server | ssh host docker load`. The port is published on
-loopback only. Put a TLS reverse proxy in front of it, or publish it on your VPN
-address by editing `deploy/compose.yaml`.
+`docker save mandua-server | ssh host docker load`. The port is open on every
+network of that computer, even past a firewall such as `ufw`; limit it to one
+address, such as that of a VPN, in `deploy/compose.yaml`. Do not expose it to the
+internet, as the design has had no security audit. The same file tells how to
+use your own TLS reverse proxy instead.
 
 On each device:
 
-On each desktop, choose *Set Up Sync* in the File menu and enter the server
-address and token. From a terminal, for the TUI or MCP only:
-
 ```sh
-make sync-setup URL=https://notes.example.org   # Once
-make sync                                       # Without opening an app
+make sync-setup   # Once; asks for the connection code
+make sync         # Without opening an app
 ```
+
+Or choose *Set Up Sync* in the File menu of the desktop app and paste the code in
+the first field. For a server behind a proxy, enter its address and token there.
 
 The status bar shows whether the last contact with the server worked: point at it
 for details, click it to synchronize now.
@@ -229,11 +237,13 @@ after a change, every minute, and before closing. Turn *Automatic sync* off in
 the settings to synchronize only on request. See the
 [automatic sync specification](specs/0010-automatic-sync.md).
 
-In a terminal, add `NOTES=/path/to/notes` if needed, and `ALLOW_HTTP=1` to accept
-plain HTTP inside a VPN. The first setup asks you to choose a passphrase and
+Add `NOTES=/path/to/notes` if needed, and `URL=https://notes.example.org` for a
+server behind a proxy, with `ALLOW_HTTP=1` to accept plain HTTP inside a VPN. If
+the server moves to another address, set up again with its new code: nothing is
+sent twice. The first setup asks you to choose a passphrase and
 shows a recovery key **once**: losing both means the server copy cannot be read.
-Later devices ask for either one. The CLI uses `MANDUA_TOKEN` and
-`MANDUA_PASSPHRASE` instead of prompts when set.
+Later devices ask for either one. The CLI uses `MANDUA_CODE`,
+`MANDUA_TOKEN` and `MANDUA_PASSPHRASE` instead of prompts when set.
 
 All files are synchronized, attachments included, except hidden ones, symbolic
 links and files over 32 MiB. Separate edits to a Markdown note are merged;

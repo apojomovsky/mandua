@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <memory>
 
+#include "mandua/sync/identity.h"
 #include "mandua/sync/remote.h"
 
 namespace mandua::sync {
@@ -18,6 +19,12 @@ class ServerStore : public Remote {
 
   /** @brief Closes the database. */
   ~ServerStore() override;
+
+  /** @brief Gets the server's identity, making it the first time.
+   * @return Identity, the same from then on.
+   * @throws std::runtime_error if it cannot be made or kept.
+   */
+  [[nodiscard]] Identity GetIdentity();
 
   std::optional<VaultRecord> Vault() override;
   bool CreateVault(const VaultRecord& vault) override;

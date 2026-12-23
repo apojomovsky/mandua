@@ -32,8 +32,7 @@ Job DeviceJob(const std::filesystem::path& root) {
             const auto config = LoadConfig(root);
             if (!config)
               throw std::runtime_error("Synchronization is not set up");
-            auto remote =
-                ConnectHttp(config->url, config->token, config->allow_http);
+            auto remote = Connect(config->server);
             Remote* using_now = remote.get();
             {
               const std::lock_guard lock(connection->mutex);

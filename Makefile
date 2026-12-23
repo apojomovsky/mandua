@@ -15,7 +15,7 @@ SERVER_DATA ?= $(HOME)/mandua-server-data
 # Reaches a server on this machine or the network; prompts need a terminal.
 SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
 	--network host -v "$(abspath $(NOTES)):/notes" \
-	-e MANDUA_TOKEN -e MANDUA_PASSPHRASE $(IMAGE) .build/mandua /notes sync
+	-e MANDUA_CODE -e MANDUA_TOKEN -e MANDUA_PASSPHRASE $(IMAGE) .build/mandua /notes sync
 # Optimised by default: typing latency in a Debug build is very noticeable.
 BUILD_TYPE ?= RelWithDebInfo
 
@@ -29,9 +29,9 @@ help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
 	  'mcp-config Print the MCP client configuration (NOTES=dir)' \
-	  'sync-setup Connect notes to a server (URL=..., NOTES=dir, ALLOW_HTTP=1)' \
+	  'sync-setup Connect notes to a server by its code (NOTES=dir; or URL=..., ALLOW_HTTP=1)' \
 	  'sync       Synchronize notes with their server (NOTES=dir)' \
-	  'server     Run a server here (MANDUA_TOKEN=..., SERVER_DATA=dir)' \
+	  'server     Run a server here for this computer only (SERVER_DATA=dir)' \
 	  'server-image Build the deployable server image' \
 	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker (BUILD_TYPE=Debug to debug)' \
@@ -113,9 +113,8 @@ sync: build
 	@$(SYNC_RUN)
 
 sync-setup: build
-	@test -n "$(URL)" || { echo 'Usage: make sync-setup URL=https://host [NOTES=dir]' >&2; exit 1; }
 	@mkdir -p "$(NOTES)"
-	@$(SYNC_RUN) setup "$(URL)" $(if $(ALLOW_HTTP),--allow-http)
+	@$(SYNC_RUN) setup $(if $(URL),"$(URL)") $(if $(ALLOW_HTTP),--allow-http)
 
 # Replaces the previous image so rebuilding does not fill the disk.
 server-image: build
@@ -127,10 +126,12 @@ server-image: build
 	  { [ -z "$$old" ] || [ "$$old" = "$$new" ] || docker rmi "$$old" >/dev/null 2>&1 || true; }
 
 server: server-image
-	@test -n "$$MANDUA_TOKEN" || { echo 'Set MANDUA_TOKEN to a secret of 16+ characters.' >&2; exit 1; }
 	@mkdir -p "$(SERVER_DATA)"
-	docker run --rm --init --user $(UID_VALUE):$(GID_VALUE) -e MANDUA_TOKEN \
-	  -p 127.0.0.1:8787:8787 -v "$(abspath $(SERVER_DATA)):/data" mandua-server:latest
+	@set -- docker run --rm --init --user $(UID_VALUE):$(GID_VALUE) \
+	    -v "$(abspath $(SERVER_DATA)):/data"; \
+	  { sleep 2; echo "Connection code: $$("$$@" --entrypoint mandua-server \
+	    mandua-server:latest /data code --address 127.0.0.1)"; } & \
+	  "$$@" -p 127.0.0.1:8787:8787 mandua-server:latest
 
 run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)

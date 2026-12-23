@@ -1,18 +1,18 @@
-# Usage: MANDUA_TOKEN=<secret> MANDUA_DATA=/srv/mandua MANDUA_USER=$(id -u):$(id -g) \
-#   docker compose up -d
+# Usage: MANDUA_DATA=/srv/mandua MANDUA_USER=$(id -u):$(id -g) docker compose up -d
 # MANDUA_DATA is an existing directory that MANDUA_USER can write to.
-# The port is published on loopback only: put a TLS reverse proxy in front, or
-# change the address to the one of your VPN interface.
+# The port is open on every network of this computer, even past a firewall such
+# as ufw; put an address before it, as in "192.168.1.5:8787:8787", to limit it.
+# Behind a TLS reverse proxy, publish it on 127.0.0.1 and add
+#   command: ["--http"]
+#   environment: {MANDUA_TOKEN: a secret of 16 characters or more}
 services:
   mandua:
     image: mandua-server:latest
     init: true
     restart: unless-stopped
     user: ${MANDUA_USER:?set it to the owner of the data directory, as uid:gid}
-    environment:
-      MANDUA_TOKEN: ${MANDUA_TOKEN:?set a secret of at least 16 characters}
     ports:
-      - "127.0.0.1:8787:8787"
+      - "8787:8787"
     volumes:
       - type: bind
         source: ${MANDUA_DATA:?set the directory that keeps the data}

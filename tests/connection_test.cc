@@ -1,0 +1,183 @@
+#include "mandua/sync/connection.h"
+
+#include <cstring>
+#include <stdexcept>
+#include <string>
+#include <thread>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include "mandua/files.h"
+#include "mandua/sync/data_directory.h"
+#include "mandua/sync/http.h"
+#include "mandua/sync/server_store.h"
+#include "mandua/sync/sync.h"
+
+#include "test_directory.h"
+
+namespace {
+
+using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::MessageMatches;
+using mandua::sync::ConnectionCode;
+using mandua::sync::HttpServer;
+using mandua::sync::Identity;
+using mandua::sync::ParseConnectionCode;
+using mandua::sync::ServerAccess;
+using mandua::sync::ServerStore;
+
+// A server with its own certificate on a loopback port.
+struct Server {
+  Server(const TemporaryDirectory& directory, const Identity& identity,
+         int wanted = 0)
+      : store(directory.Path() / "server.sqlite"),
+        http(store, identity),
+        port(http.Bind("127.0.0.1", wanted)),
+        thread([this] {
+          http.Serve();
+        }) {
+    http.WaitUntilReady();
+  }
+  ~Server() {
+    http.Stop();
+    thread.join();
+  }
+
+  ServerStore store;
+  HttpServer http;
+  int port;
+  std::thread thread;
+};
+
+ServerAccess Access(const Identity& identity, int port) {
+  return {"https://127.0.0.1:" + std::to_string(port), identity.token, false,
+          mandua::sync::Fingerprint(identity)};
+}
+
+}  // namespace
+
+TEST_CASE("a connection code holds all a device needs") {
+  const auto identity = mandua::sync::NewIdentity();
+  auto access = Access(identity, 8787);
+  for (const char* address :
+       {"https://192.168.4.50:8787", "https://notes.example.org",
+        "https://[fd00::1]:8787", "https://host:1/below/this"}) {
+    access.url = address;
+    const auto code = ConnectionCode(access);
+    CHECK(code.starts_with("mandua://" + std::string(address + 8) + "/#"));
+    CHECK(code.size() == std::strlen(address) + 1 + 2 + 64);
+    CHECK(mandua::sync::LooksLikeCode(code));
+    const auto read = ParseConnectionCode(" " + code + "\n");
+    CHECK(read.url == address);
+    CHECK(read.token == identity.token);
+    CHECK(read.fingerprint == access.fingerprint);
+    CHECK_FALSE(read.allow_http);
+  }
+
+  CHECK(mandua::sync::NewIdentity().token != identity.token);
+  CHECK(Fingerprint(mandua::sync::NewIdentity()) != access.fingerprint);
+}
+
+TEST_CASE("only a whole connection code is accepted") {
+  const auto identity = mandua::sync::NewIdentity();
+  const auto code = ConnectionCode(Access(identity, 8787));
+  for (std::size_t size = 0; size < code.size(); ++size) {
+    CHECK_THROWS_AS(ParseConnectionCode(code.substr(0, size)),
+                    std::invalid_argument);
+    if (size > 0) {
+      CHECK_THROWS_AS(ParseConnectionCode(code.substr(size)),
+                      std::invalid_argument);
+    }
+  }
+  CHECK_THROWS(ParseConnectionCode(code + "x"));
+  CHECK_THROWS(ParseConnectionCode(code.substr(0, code.size() - 1) + "+"));
+  CHECK_THROWS(ParseConnectionCode("mandua:///#" + code.substr(25)));
+  CHECK_THROWS(ParseConnectionCode("mandua://a b/#" + code.substr(25)));
+  CHECK_FALSE(mandua::sync::LooksLikeCode("https://host"));
+
+  auto access = Access(identity, 8787);
+  access.url = "http://host";
+  CHECK_THROWS(ConnectionCode(access));
+  access.url = "https://user@host";
+  CHECK_THROWS(ConnectionCode(access));
+  access = Access(identity, 8787);
+  access.token = "chosen by a person";
+  CHECK_THROWS(ConnectionCode(access));
+  access = Access(identity, 8787);
+  access.fingerprint.clear();
+  CHECK_THROWS(ConnectionCode(access));
+}
+
+TEST_CASE("a server keeps its identity, also in a backup") {
+  const TemporaryDirectory directory;
+  const auto database = mandua::sync::ServerDatabase(directory.Path());
+  const auto identity = ServerStore(database).GetIdentity();
+  const auto again = ServerStore(database).GetIdentity();
+  CHECK(again.token == identity.token);
+  CHECK(Fingerprint(again) == Fingerprint(identity));
+
+  const auto backup = mandua::sync::BackUp(directory.Path());
+  const TemporaryDirectory other;
+  mandua::sync::Restore(other.Path(), backup);
+  const auto restored =
+      ServerStore(mandua::sync::ServerDatabase(other.Path())).GetIdentity();
+  CHECK(restored.token == identity.token);
+  CHECK(Fingerprint(restored) == Fingerprint(identity));
+}
+
+TEST_CASE("two devices join with the same code and synchronize") {
+  const TemporaryDirectory storage;
+  const auto identity = mandua::sync::NewIdentity();
+  const Server server(storage, identity);
+  const auto code = ConnectionCode(Access(identity, server.port));
+
+  const TemporaryDirectory first;
+  const TemporaryDirectory second;
+  const auto remote = mandua::sync::Connect(ParseConnectionCode(code));
+  const auto vault =
+      mandua::sync::CreateVault(*remote, "correct horse", {1, 8U << 10U});
+  mandua::WriteFileAtomically(first.Path() / "a.md", std::string(3000000, 'x'));
+  mandua::sync::Synchronize(first.Path(), *remote, vault.key);
+
+  const auto joined = mandua::sync::Connect(ParseConnectionCode(code));
+  const auto key = mandua::sync::UnlockVault(*joined, "correct horse");
+  mandua::sync::Synchronize(second.Path(), *joined, key);
+  CHECK(std::filesystem::file_size(second.Path() / "a.md") == 3000000);
+}
+
+TEST_CASE("a server with another certificate never gets the token") {
+  const TemporaryDirectory storage;
+  const auto identity = mandua::sync::NewIdentity();
+  auto impostor = mandua::sync::NewIdentity();
+  // Were the token sent, this server would accept it.
+  impostor.token = identity.token;
+  const Server server(storage, impostor);
+
+  const auto remote = mandua::sync::Connect(Access(identity, server.port));
+  CHECK_THROWS_MATCHES(remote->Vault(), std::runtime_error,
+                       MessageMatches(ContainsSubstring("Another server")));
+  // Not taken for being offline, which would be retried in silence.
+  try {
+    static_cast<void>(remote->Vault());
+  } catch (const std::exception& error) {
+    CHECK(dynamic_cast<const mandua::sync::Unreachable*>(&error) == nullptr);
+  }
+  CHECK(mandua::sync::Connect(Access(impostor, server.port))->List().empty());
+}
+
+TEST_CASE("without a code, only certificates the system trusts are accepted") {
+  const TemporaryDirectory storage;
+  const auto identity = mandua::sync::NewIdentity();
+  const Server server(storage, identity);
+  auto access = Access(identity, server.port);
+  access.fingerprint.clear();
+  CHECK_THROWS(mandua::sync::Connect(access)->Vault());
+
+  access = Access(identity, server.port);
+  access.token = "0123456789abcdef0123456789abcdef";
+  CHECK_THROWS_MATCHES(mandua::sync::Connect(access)->Vault(),
+                       std::runtime_error,
+                       MessageMatches(ContainsSubstring("rejected the token")));
+}

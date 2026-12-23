@@ -55,9 +55,10 @@ SyncDialog::SyncDialog(wxWindow* parent, std::filesystem::path root)
   Explain(server_page_,
           "Keep these notes on your own server. They are encrypted before "
           "they leave this computer.");
-  url_ = Field(server_page_, "Server address");
+  url_ = Field(server_page_, "Connection code or server address");
   url_->SetHint("https://notes.example.org");
-  token_ = Field(server_page_, "Server token", wxTE_PASSWORD);
+  token_ =
+      Field(server_page_, "Server token, if there is no code", wxTE_PASSWORD);
   allow_http_ = new wxCheckBox(
       server_page_, wxID_ANY, "Allow unencrypted HTTP (trusted networks only)");
   server_page_->GetSizer()->Add(allow_http_, 0, wxBOTTOM, Px(this, 14));
@@ -127,10 +128,12 @@ SyncDialog::SyncDialog(wxWindow* parent, std::filesystem::path root)
   SetSizer(sizer);
 
   try {
-    if (const auto existing = sync::LoadConfig(root_)) {
-      url_->SetValue(wxString::FromUTF8(existing->url.c_str()));
-      token_->SetValue(wxString::FromUTF8(existing->token.c_str()));
-      allow_http_->SetValue(existing->allow_http);
+    const auto existing = sync::LoadConfig(root_);
+    // The secrets of a code cannot be typed in these fields.
+    if (existing && existing->server.fingerprint.empty()) {
+      url_->SetValue(wxString::FromUTF8(existing->server.url.c_str()));
+      token_->SetValue(wxString::FromUTF8(existing->server.token.c_str()));
+      allow_http_->SetValue(existing->server.allow_http);
     }
   } catch (const std::exception& error) {
     Fail(wxString::FromUTF8(error.what()));
@@ -187,10 +190,13 @@ void SyncDialog::Next() {
 }
 
 void SyncDialog::Connect() {
-  config_.url = Trimmed(*url_);
-  config_.token = Trimmed(*token_);
-  config_.allow_http = allow_http_->GetValue();
-  remote_ = sync::ConnectHttp(config_.url, config_.token, config_.allow_http);
+  const auto address = Trimmed(*url_);
+  if (sync::LooksLikeCode(address)) {
+    config_.server = sync::ParseConnectionCode(address);
+  } else {
+    config_.server = {address, Trimmed(*token_), allow_http_->GetValue()};
+  }
+  remote_ = sync::Connect(config_.server);
   auto exists = std::make_shared<bool>();
   Background(
       [this, exists] {
