@@ -1,5 +1,6 @@
 #include "mandua/vim.h"
 
+#include <random>
 #include <string>
 #include <string_view>
 
@@ -198,7 +199,7 @@ TEST_CASE("Vim registers can be shared between editors") {
   Editor source("|one\ntwo");
   source.Type("yy");
   Editor target("|three");
-  target.vim.TakeRegister(source.vim);
+  target.vim.Inherit(source.vim);
   CHECK(target.Type("p").text == "three\none");
 }
 
@@ -212,4 +213,233 @@ TEST_CASE("Vim hands history to the editor and swallows unknown keys") {
   CHECK(editor.Marked() == "|abc");
   CHECK_FALSE(editor.vim.Key("<F1>", editor.text, 0).handled);
   CHECK(Run("|", "xddp$0wbe") == "|\n");
+}
+
+TEST_CASE("Vim repeats the last change") {
+  CHECK(Run("|one two three", "dw.") == "|three");
+  CHECK(Run("|abcdef", "x3.") == "|ef");
+  CHECK(Run("|abcdefgh", "2x.") == "|efgh");
+  CHECK(Run("|a b c d e f", "d2w1.") == "|d e f");
+  CHECK(Run("|a\nb\nc", "A!<Esc>j.") == "a!\nb|!\nc");
+  CHECK(Run("|a\nb", "ox<Esc>.") == "a\nx\n|x\nb");
+  CHECK(Run("|one two", "cwuno<Esc>w.") == "uno un|o");
+  CHECK(Run("|one two", "ciwñu<Esc>w.") == "ñu ñ|u");
+  CHECK(Run("|a\nb", "yyp.") == "a\na\n|a\nb");
+  CHECK(Run("|abcd", "rxl.") == "x|xcd");
+  CHECK(Run("|a,b,c", "df,.") == "|c");
+  // Selections cover as much again.
+  CHECK(Run("|abcdef", "vld.") == "|ef");
+  CHECK(Run("|a\nb\nc\nd\ne", "Vjd.") == "|e");
+  CHECK(Run("|ab cd", "vlcx<Esc>w.") == "x |x");
+  // Neither motions nor undo count as changes.
+  CHECK(Run("|abcd", "xl.") == "b|d");
+  CHECK(Run("|abc", ".") == "|abc");
+  // Leaving Insert mode without typing repeats as nothing typed.
+  CHECK(Run("|one two", "cw<Esc>.").find("two") != std::string::npos);
+
+  // What the editor itself added while typing is part of the change.
+  Editor editor("|x\ny");
+  editor.Type("A");
+  editor.text.insert(editor.cursor, "\n- ");
+  editor.cursor += 3;
+  editor.Type("<Esc>jj.");
+  CHECK(editor.text == "x\n- \ny\n- ");
+}
+
+TEST_CASE("Vim searches within the note") {
+  CHECK(Run("|one two one", "/two<CR>") == "one |two one");
+  CHECK(Run("|one two one", "/one<CR>") == "one two |one");
+  CHECK(Run("|one two one", "/one<CR>n") == "|one two one");
+  CHECK(Run("a |b a b a", "/a<CR>N") == "|a b a b a");
+  CHECK(Run("a b a |b", "?a<CR>") == "a b |a b");
+  CHECK(Run("a b a |b", "?a<CR>n") == "|a b a b");
+  CHECK(Run("a b |a b", "?a<CR>N") == "a b |a b");
+  CHECK(Run("|x a a a", "2/a<CR>") == "x a |a a");
+  // Case matters once a capital is typed, beyond ASCII as well.
+  CHECK(Run("|x One one", "/one<CR>") == "x |One one");
+  CHECK(Run("|x one One", "/One<CR>") == "x one |One");
+  CHECK(Run("|x ÑANDÚ", "/ñandú<CR>") == "x |ÑANDÚ");
+  // Taken literally.
+  CHECK(Run("|abc a.c", "/a.c<CR>") == "abc |a.c");
+  // As a motion.
+  CHECK(Run("|one two three", "d/th<CR>") == "|three");
+  CHECK(Run("|a x b x c", "/x<CR>dn") == "a |x c");
+  CHECK(Run("|one two", "v/w<CR>d") == "|o");
+  CHECK(Run("|x a1 a2 a3", "/a<CR>dn.") == "x |a3");
+  // Whole words.
+  CHECK(Run("|to toe to", "*") == "to toe |to");
+  CHECK(Run("to toe t|o", "#") == "|to toe to");
+  CHECK(Run("|to toe to x to", "*n") == "to toe to x |to");
+  // Cancelling, correcting and repeating.
+  CHECK(Run("|a b", "/b<Esc>") == "|a b");
+  CHECK(Run("|a b", "/<BS>x") == "| b");
+  CHECK(Run("|a b c", "/bx<BS><CR>") == "a |b c");
+  CHECK(Run("|a b b", "/b<CR>/<CR>") == "a b |b");
+  CHECK(Run("|a ñ", "/ñ<BS>a<CR>") == "|a ñ");
+  // A character asked for by another command opens no prompt.
+  CHECK(Run("|a/b", "f/") == "a|/b");
+  CHECK(Run("|a", "r/") == "|/");
+
+  Editor editor("|abc");
+  editor.Type("/zz");
+  CHECK(editor.vim.Prompt() == "/zz");
+  editor.Type("<CR>");
+  CHECK(editor.vim.Prompt().empty());
+  CHECK(editor.last.message == "Not found: zz");
+  CHECK(editor.Marked() == "|abc");
+  Editor other("|x abc");
+  editor.Type("/b<CR>");
+  other.vim.Inherit(editor.vim);
+  CHECK(other.Type("n").Marked() == "x a|bc");
+}
+
+TEST_CASE("Vim moves between brackets and by half pages") {
+  CHECK(Run("|f(a[1], b)", "%") == "f(a[1], b|)");
+  CHECK(Run("f(a[1], b|)", "%") == "f|(a[1], b)");
+  CHECK(Run("|[a](b)", "d%") == "|(b)");
+  CHECK(Run("|f(a", "%") == "|f(a");
+  Editor editor("|1\n2\n3\n4\n5\n6");
+  editor.vim.SetHalfPage(2);
+  CHECK(editor.Type("<C-d>").Marked() == "1\n2\n|3\n4\n5\n6");
+  CHECK(editor.Type("<C-d><C-d>").Marked() == "1\n2\n3\n4\n5\n|6");
+  CHECK(editor.Type("<C-u>").Marked() == "1\n2\n3\n|4\n5\n6");
+  CHECK(editor.Type("v<C-d>").Selected() == "4\n5\n6");
+}
+
+TEST_CASE("Vim joins the selected lines") {
+  CHECK(Run("|a\n  b\nc\nd", "VjjJ") == "a b| c\nd");
+  CHECK(Run("|a\nb\nc", "vJ") == "a| b\nc");
+}
+
+TEST_CASE("Vim reaches the clipboard only when asked to") {
+  std::string clipboard = "old";
+  Editor editor("|one two\nthree");
+  editor.vim.UseClipboard(
+      [&] {
+        return clipboard;
+      },
+      [&](const std::string& text) {
+        clipboard = text;
+      });
+  editor.Type("yw");
+  CHECK(clipboard == "old");
+  editor.Type("\"+yw");
+  CHECK(clipboard == "one ");
+  editor.Type("\"+yy");
+  CHECK(clipboard == "one two\n");
+  clipboard = "x";
+  editor.Type("\"+P");
+  CHECK(editor.Marked() == "|xone two\nthree");
+  editor.Type("ve\"*d");
+  CHECK(clipboard == "xone");
+  // Whole lines from anywhere are put as lines, with the note's endings.
+  Editor lines("|a\r\nb");
+  clipboard = "x\ny\n";
+  lines.vim.UseClipboard(
+      [&] {
+        return clipboard;
+      },
+      [&](const std::string& text) {
+        clipboard = text;
+      });
+  CHECK(lines.Type("\"+p").text == "a\r\nx\r\ny\r\nb");
+  // Replacing a selection does not disturb the clipboard.
+  Editor over("|abc");
+  clipboard = "z";
+  over.vim.UseClipboard(
+      [&] {
+        return clipboard;
+      },
+      [&](const std::string& text) {
+        clipboard = text;
+      });
+  CHECK(over.Type("v\"+p").text == "zbc");
+  CHECK(clipboard == "z");
+  // An unknown register refuses the command.
+  CHECK(Run("|abc", "\"qx") == "|abc");
+  CHECK(Run("|a\nb", "\"qyyp") == "|a\nb");
+  // Without a clipboard the register serves.
+  CHECK(Run("|ab", "\"+x\"+p") == "b|a");
+}
+
+TEST_CASE("Vim commands save, close and replace text") {
+  using Action = mandua::VimResult::Action;
+  Editor editor("|abc");
+  CHECK(editor.Type(":w<CR>").last.action == Action::kSave);
+  for (const auto* keys : {":q<CR>", ":wq<CR>", ":x<CR>"}) {
+    CHECK(editor.Type(keys).last.action == Action::kClose);
+  }
+  editor.Type(":frob<CR>");
+  CHECK(editor.last.message == "Not a command: frob");
+  CHECK(editor.last.action == Action::kNone);
+  CHECK(editor.Marked() == "|abc");
+
+  CHECK(Run("|a\nb\nc", ":2<CR>") == "a\n|b\nc");
+  CHECK(Run("|a\nb\nc", ":$<CR>") == "a\nb\n|c");
+  CHECK(Run("|a\nb\nc", ":99<CR>") == "a\nb\n|c");
+
+  CHECK(Run("|a a\na a", ":s/a/b/<CR>") == "|b a\na a");
+  CHECK(Run("|a a\na a", ":s/a/b/g<CR>") == "|b b\na a");
+  CHECK(Run("|a a\na a", ":%s/a/b/g<CR>") == "b b\n|b b");
+  CHECK(Run("|a\na\na\na", ":2,3s/a/b<CR>") == "a\nb\n|b\na");
+  CHECK(Run("a\n|a\na", ":.,$s/a/b/<CR>") == "a\nb\n|b");
+  CHECK(Run("|a\na\na", "Vj:s/a/b/<CR>") == "b\n|b\na");
+  CHECK(Run("|A a", ":s/a/b/<CR>") == "|A b");
+  CHECK(Run("|A a", ":s/a/b/gi<CR>") == "|b b");
+  CHECK(Run("|a/b", ":s/\\//-/<CR>") == "|a-b");
+  CHECK(Run("|a/b", ":s#/#-#<CR>") == "|a-b");
+  CHECK(Run("|aa", ":s/a/aa/g<CR>") == "|aaaa");
+  CHECK(Run("|abc", ":s/b//<CR>") == "|ac");
+  CHECK(Run("|a.b", ":s/./x/<CR>") == "|axb");
+  CHECK(Run("|a\r\nb", ":%s/b/c/<CR>") == "a\r\n|c");
+
+  editor.Type(":%s/zz/y/<CR>");
+  CHECK(editor.last.message == "Not found: zz");
+  CHECK_FALSE(editor.last.edit);
+  editor.Type(":s/a/b/c<CR>");
+  CHECK_FALSE(editor.last.edit);
+  CHECK_FALSE(editor.last.message.empty());
+  CHECK(Run("|b b b", ":s/b/xx/g<CR>") == "|xx xx xx");
+  // Cancelling keeps the note; the selection is still there.
+  Editor selected("|abc");
+  selected.Type("vl:s<Esc>");
+  CHECK(selected.Selected() == "ab");
+}
+
+TEST_CASE("Vim stays within the note whatever is typed") {
+  const std::string_view keys[] = {
+      "d", "c",    "y",     "x",     "p",      "P",       ".",     "v",
+      "V", "J",    "o",     "O",     "i",      "a",       "A",     "w",
+      "b", "e",    "j",     "k",     "h",      "l",       "G",     "g",
+      "%", "*",    "#",     "n",     "N",      "/",       "?",     ":",
+      "s", "2",    "3",     "\"",    "+",      "f",       "t",     ";",
+      "r", "~",    "0",     "$",     "{",      "}",       ">",     "<",
+      "(", "ñ",    "<Esc>", "<CR>",  "<BS>",   "<C-d>",   "<C-u>", "<Del>",
+      "u", "<CR>", "<Esc>", "<Esc>", "<Left>", "<Right>", "'",     ","};
+  const std::string starts[] = {"|", "|\n", "|ñandú (uno) [dos]\n\n  tres\n",
+                                "a|\r\n\r\n- b ⇥ c\r\n", "x|y\n/s:%"};
+  std::mt19937 random(7);
+  for (int round = 0; round < 600; ++round) {
+    Editor editor(starts[static_cast<std::size_t>(round) % 5]);
+    std::string typed;
+    for (int i = 0; i < 60 && editor.text.size() < 4000; ++i) {
+      const auto key = keys[random() % std::size(keys)];
+      typed += key;
+      // The harness types names as text while inserting; editors do not.
+      if (editor.vim.Mode() == mandua::VimMode::kInsert && key.size() > 2 &&
+          key != "<Esc>") {
+        continue;
+      }
+      INFO("round " << round << ": " << typed);
+      editor.Press(key);
+      REQUIRE(editor.cursor <= editor.text.size());
+      REQUIRE(editor.last.selection_begin <= editor.last.selection_end);
+      REQUIRE(editor.last.selection_end <= editor.text.size());
+      if (editor.cursor < editor.text.size()) {
+        const auto byte =
+            static_cast<unsigned char>(editor.text[editor.cursor]);
+        REQUIRE((byte & 0xc0) != 0x80);
+      }
+    }
+  }
 }

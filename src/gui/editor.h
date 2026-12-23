@@ -38,10 +38,10 @@ class Editor : public wxStyledTextCtrl {
    */
   bool Find(const wxString& needle, bool forward);
 
-  /** @brief Takes over the Vim register of another editor.
-   * @param other Source of the register.
+  /** @brief Takes over the Vim register, search and change of another editor.
+   * @param other Editor used before.
    */
-  void TakeRegister(const Editor& other) { vim_.TakeRegister(other.vim_); }
+  void InheritVim(const Editor& other) { vim_.Inherit(other.vim_); }
 
   /** @brief Replaces the document and forgets undo history.
    * @param contents Note bytes; kept exactly.
@@ -68,6 +68,23 @@ class Editor : public wxStyledTextCtrl {
    * @return True while inserting or selecting.
    */
   [[nodiscard]] bool Modal() const;
+
+  /** @brief Gets what is being typed after `/`, `?` or `:`.
+   * @return The whole prompt, or empty when there is none.
+   */
+  [[nodiscard]] wxString VimPrompt() const;
+
+  /** @brief Gets what the last Vim command had to say.
+   * @return Message, usually empty.
+   */
+  [[nodiscard]] const wxString& VimMessage() const { return message_; }
+
+  /** @brief Sets what `:w` and `:q` do.
+   * @param act Receives the request; must not destroy the editor at once.
+   */
+  void OnVimAction(std::function<void(VimResult::Action)> act) {
+    act_ = std::move(act);
+  }
 
   /** @brief Sets a callback run whenever the Vim mode changes.
    * @param callback New callback.
@@ -145,6 +162,8 @@ class Editor : public wxStyledTextCtrl {
   bool line_numbers_ = false;
   Vim vim_;
   bool vim_enabled_ = false;
+  wxString message_;
+  std::function<void(VimResult::Action)> act_;
   bool restoring_ = false;
   int restored_at_ = -1;
   std::function<void()> mode_changed_;

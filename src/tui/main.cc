@@ -1,10 +1,12 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include <cstdint>
 #include <exception>
 #include <iostream>
 #include <mutex>
 #include <string>
+#include <string_view>
 
 #include <ftxui/component/screen_interactive.hpp>
 
@@ -42,6 +44,27 @@ class SyncLabel {
   std::mutex mutex_;
   std::string text_;
 };
+
+constexpr std::string_view kBase64 =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+// Asks the terminal to put text on the clipboard (OSC 52), which also works
+// from a container or another machine. A terminal may be set up to refuse.
+void Copy(const std::string& text) {
+  std::string encoded;
+  for (std::size_t i = 0; i < text.size(); i += 3) {
+    std::uint32_t bits = 0;
+    for (std::size_t j = 0; j < 3; ++j) {
+      bits <<= 8;
+      if (i + j < text.size()) bits |= static_cast<unsigned char>(text[i + j]);
+    }
+    for (std::size_t j = 0; j < 4; ++j) {
+      encoded +=
+          i + j > text.size() ? '=' : kBase64[(bits >> (18 - 6 * j)) & 63];
+    }
+  }
+  std::cout << "\x1b]52;c;" << encoded << '\a' << std::flush;
+}
 
 // Lets Ctrl+S and Ctrl+Q reach the application instead of pausing output.
 class NoFlowControl {
@@ -103,7 +126,8 @@ int main(int argc, char** argv) {
                                  },
                                  [&sync] {
                                    sync.Request();
-                                 }}));
+                                 }},
+                                Copy));
     workspace.OnChange({});
   } catch (const std::exception& error) {
     std::cerr << "mandua-tui: " << error.what() << '\n';

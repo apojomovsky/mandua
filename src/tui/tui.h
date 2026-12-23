@@ -27,9 +27,11 @@ ftxui::Event NotesChangedEvent();
  * @param workspace Notes to edit; must outlive the component.
  * @param quit Called once the user quits and no unsaved edit remains.
  * @param sync Synchronization to show and drive; may be empty.
+ * @param copy Puts text on the system clipboard; may be empty.
  * @return Root component of the interface.
  */
 ftxui::Component MakeTui(Workspace& workspace, std::function<void()> quit,
-                         TuiSync sync = {});
+                         TuiSync sync = {},
+                         std::function<void(const std::string&)> copy = {});
 
 }  // namespace mandua

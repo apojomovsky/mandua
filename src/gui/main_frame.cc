@@ -688,6 +688,12 @@ void MainFrame::UpdateState() {
   } else if (editor.GetModify()) {
     state = "Editing";
   }
+  if (!editor.VimPrompt().empty()) {
+    status_->SetLeft(editor.VimPrompt() + wxString::FromUTF8("\xe2\x96\x8f"),
+                     Colours().bright);
+  } else if (!editor.VimMessage().empty()) {
+    status_->SetLeft(editor.VimMessage(), Colours().text);
+  }
   const int position = editor.GetCurrentPos();
   wxString mode = editor.ModeName();
   if (!mode.empty()) mode += "    ";

@@ -277,7 +277,7 @@ void Documents::Switched() {
   auto* current = Current();
   if (current == last_) return;
   if (current != nullptr && last_ != nullptr) {
-    current->Text().TakeRegister(last_->Text());
+    current->Text().InheritVim(last_->Text());
   }
   last_ = current;
   if (current != nullptr) current->UpdateFormats(true);
@@ -384,6 +384,16 @@ void Documents::Watch(Document& document) {
   });
   editor.OnModeChange([this, page] {
     if (page == Current() && handlers_.changed) handlers_.changed();
+  });
+  editor.OnVimAction([this, page](VimResult::Action action) {
+    CallAfter([this, page, action] {
+      if (!Contains(page)) return;
+      if (action == VimResult::Action::kSave) {
+        Save(*page);
+      } else if (handlers_.close) {
+        handlers_.close(*page);
+      }
+    });
   });
   editor.OnLinks(
       [this, page](const std::string& target) {

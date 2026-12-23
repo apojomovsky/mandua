@@ -13,6 +13,8 @@ constexpr std::size_t kMaxCount = 10000;
 constexpr std::size_t kIndent = 4;
 // The terminal editor shows tabs as this glyph.
 constexpr std::string_view kShownTab = "⇥";
+// Each opening bracket comes right before its closing one.
+constexpr std::string_view kBrackets = "()[]{}";
 
 bool Continuation(char c) {
   return (static_cast<unsigned char>(c) & 0xc0) == 0x80;
@@ -142,6 +144,30 @@ struct Text {
   }
 };
 
+// Lower case for ASCII and the accented letters of Latin-1. Sizes stay the
+// same, so that offsets do too.
+std::string Fold(std::string_view text) {
+  std::string folded(text);
+  for (std::size_t i = 0; i < folded.size(); ++i) {
+    const auto byte = static_cast<unsigned char>(folded[i]);
+    if (byte < 0x80) {
+      folded[i] = static_cast<char>(std::tolower(byte));
+    } else if (i > 0 && static_cast<unsigned char>(folded[i - 1]) == 0xc3 &&
+               byte <= 0x9e && byte != 0x97) {
+      folded[i] = static_cast<char>(byte + 0x20);
+    }
+  }
+  return folded;
+}
+
+// A `:` command split into the lines it covers and the rest.
+struct Ex {
+  std::size_t first = 0;
+  std::size_t last = 0;
+  bool ranged = false;
+  std::string_view command;
+};
+
 struct Range {
   std::size_t begin = 0;
   std::size_t end = 0;
@@ -264,6 +290,46 @@ class VimCommand {
   VimResult Run() {
     const Parse parsed = vim_.mode_ == VimMode::kNormal ? Normal() : Visual();
     if (parsed != Parse::kIncomplete) vim_.pending_.clear();
+    if (parsed == Parse::kDone && refused_) {
+      vim_ = *std::move(refused_);
+      vim_.pending_.clear();
+      result_ = {};
+      result_.handled = true;
+      result_.cursor = cursor_;
+      result_.message = "Only the clipboard register, \"+, is available";
+    } else if (parsed == Parse::kDone && !repeated_) {
+      Remember();
+    }
+    Select();
+    return std::move(result_);
+  }
+
+  // Leaves everything as it is.
+  VimResult Finish() {
+    Select();
+    return std::move(result_);
+  }
+
+  // Runs what was typed after `:`.
+  VimResult RunEx(std::string_view typed) {
+    const auto ex = ParseRange(typed);
+    Enter(VimMode::kNormal);
+    if (!ex) {
+      result_.message = "Not a command: " + std::string(typed);
+    } else if (ex->command.empty()) {
+      result_.cursor = text_.Clamp(text_.FirstNonBlank(ex->last));
+    } else if (ex->command.size() > 2 && ex->command.front() == 's' &&
+               std::ispunct(static_cast<unsigned char>(ex->command[1]))) {
+      Substitute(*ex);
+    } else if (ex->command == "w" && !ex->ranged) {
+      result_.action = VimResult::Action::kSave;
+    } else if ((ex->command == "q" || ex->command == "wq" ||
+                ex->command == "x") &&
+               !ex->ranged) {
+      result_.action = VimResult::Action::kClose;
+    } else {
+      result_.message = "Not a command: " + std::string(typed);
+    }
     Select();
     return std::move(result_);
   }
@@ -280,6 +346,173 @@ class VimCommand {
   }
 
  private:
+  // Keeps a change for `.`, and the text for finding out what gets typed.
+  void Remember() {
+    const bool inserting = vim_.mode_ == VimMode::kInsert;
+    if (!result_.edit && !inserting) return;
+    vim_.change_ = shape_;
+    vim_.change_.keys = keys_;
+    vim_.change_.count = shape_.lines > 0 ? 0 : count_;
+    if (!inserting) return;
+    vim_.insert_text_ = text_.bytes;
+    if (const auto& edit = result_.edit) {
+      vim_.insert_text_.replace(edit->begin, edit->end - edit->begin,
+                                edit->text);
+    }
+    vim_.insert_at_ = result_.cursor;
+  }
+
+  // Carries out the last change again, typing included, as a single edit.
+  Parse Repeat(std::size_t count) {
+    auto change = vim_.change_;
+    if (change.keys.empty()) return Parse::kInvalid;
+    if (count > 0) change.count = count;
+    vim_.pending_ = change.keys;
+    if (change.lines > 0) {
+      vim_.mode_ = change.linewise ? VimMode::kVisualLine : VimMode::kVisual;
+      vim_.anchor_ = vim_.cursor_ = text_.Clamp(cursor_);
+      if (change.lines > 1) vim_.cursor_ = Down(cursor_, change.lines - 1);
+      for (std::size_t i = 1; i < change.characters; ++i) {
+        const auto next = text_.Next(vim_.cursor_);
+        if (next >= text_.LineEnd(vim_.cursor_)) break;
+        vim_.cursor_ = next;
+      }
+    } else if (change.count > 0) {
+      vim_.pending_.insert(0, std::to_string(change.count));
+    }
+    VimCommand again(vim_, text_.bytes, cursor_);
+    again.repeated_ = true;
+    result_ = again.Run();
+    repeated_ = true;
+    if (vim_.mode_ == VimMode::kInsert) {
+      if (!result_.edit) {
+        result_.edit = TextEdit{result_.cursor, result_.cursor, ""};
+      }
+      auto& edit = *result_.edit;
+      edit.text.insert(result_.cursor - edit.begin, change.inserted);
+      std::string after(text_.bytes);
+      after.replace(edit.begin, edit.end - edit.begin, edit.text);
+      const Text changed{after};
+      const auto end = result_.cursor + change.inserted.size();
+      result_.cursor = end > changed.LineStart(end) ? changed.Prev(end) : end;
+    }
+    Enter(VimMode::kNormal);
+    vim_.change_ = std::move(change);
+    return Parse::kDone;
+  }
+
+  std::optional<Ex> ParseRange(std::string_view typed) const {
+    Ex ex{text_.LineStart(cursor_), text_.LineStart(cursor_), false, typed};
+    const auto address = [&]() -> std::optional<std::size_t> {
+      auto& rest = ex.command;
+      if (rest.starts_with("'<") || rest.starts_with("'>")) {
+        const auto [low, high] = std::minmax(vim_.anchor_, vim_.cursor_);
+        const auto at = std::min(rest[1] == '<' ? low : high, text_.Size());
+        rest.remove_prefix(2);
+        return text_.LineStart(at);
+      }
+      if (rest.starts_with('.') || rest.starts_with('$')) {
+        const bool here = rest.front() == '.';
+        rest.remove_prefix(1);
+        return here ? text_.LineStart(cursor_) : text_.LastLine();
+      }
+      std::size_t digits = 0;
+      std::size_t line = 0;
+      while (digits < rest.size() && rest[digits] >= '0' &&
+             rest[digits] <= '9') {
+        line =
+            std::min(line * 10 + static_cast<std::size_t>(rest[digits] - '0'),
+                     text_.Size() + 1);
+        ++digits;
+      }
+      if (digits == 0) return std::nullopt;
+      rest.remove_prefix(digits);
+      return Down(0, line > 0 ? line - 1 : 0);
+    };
+    if (typed.starts_with('%')) {
+      ex.command.remove_prefix(1);
+      ex.first = 0;
+      ex.last = text_.LastLine();
+      ex.ranged = true;
+      return ex;
+    }
+    if (const auto first = address()) {
+      ex.first = ex.last = *first;
+      ex.ranged = true;
+      if (ex.command.starts_with(',')) {
+        ex.command.remove_prefix(1);
+        const auto last = address();
+        if (!last) return std::nullopt;
+        ex.last = *last;
+        if (ex.last < ex.first) std::swap(ex.first, ex.last);
+      }
+    }
+    return ex;
+  }
+
+  // `s/old/new/flags`, where any punctuation can stand for the slash.
+  void Substitute(const Ex& ex) {
+    const char separator = ex.command[1];
+    std::string parts[3];
+    std::size_t part = 0;
+    for (std::size_t i = 2; i < ex.command.size(); ++i) {
+      const char c = ex.command[i];
+      if (c == '\\' && i + 1 < ex.command.size() &&
+          (ex.command[i + 1] == separator || ex.command[i + 1] == '\\')) {
+        parts[part] += ex.command[++i];
+      } else if (c == separator && part < 2) {
+        ++part;
+      } else {
+        parts[part] += c;
+      }
+    }
+    const auto& [old, with, flags] = parts;
+    if (const auto at = flags.find_first_not_of("gi"); at != kNone) {
+      result_.message = "Only the flags g and i are available";
+      return;
+    }
+    if (old.empty()) {
+      result_.message = "Nothing to replace";
+      return;
+    }
+    const bool all = flags.find('g') != kNone;
+    const bool fold = flags.find('i') != kNone;
+    const auto end = text_.LineNext(ex.last);
+    const auto original = text_.bytes.substr(ex.first, end - ex.first);
+    const std::string haystack = fold ? Fold(original) : std::string(original);
+    const std::string needle = fold ? Fold(old) : old;
+    std::string replaced;
+    std::size_t copied = 0;
+    std::size_t count = 0;
+    std::size_t last_line = 0;
+    for (auto at = haystack.find(needle); at != kNone;) {
+      replaced += original.substr(copied, at - copied);
+      // Counted in the new text, which the cursor has to fit.
+      last_line = replaced.size();
+      replaced += with;
+      copied = at + needle.size();
+      ++count;
+      auto from = copied;
+      if (!all) {
+        const auto line_end = haystack.find('\n', copied);
+        if (line_end == kNone) break;
+        from = line_end + 1;
+      }
+      at = haystack.find(needle, from);
+    }
+    if (count == 0) {
+      result_.message = "Not found: " + old;
+      return;
+    }
+    replaced += original.substr(copied);
+    std::string after(text_.bytes);
+    after.replace(ex.first, end - ex.first, replaced);
+    const auto cursor = Text{after}.FirstNonBlank(ex.first + last_line);
+    Edit(ex.first, end, std::move(replaced), cursor);
+    result_.message =
+        std::to_string(count) + (count == 1 ? " replacement" : " replacements");
+  }
+
   bool Done() const { return at_ >= vim_.pending_.size(); }
 
   std::string Read() {
@@ -288,7 +521,34 @@ class VimCommand {
     const auto next = pending.Next(at_);
     std::string key(keys.substr(at_, next - at_));
     at_ = next;
+    keys_ += key;
     return key;
+  }
+
+  // Reads `"` and a register name before a command, if there.
+  Parse ReadRegister() {
+    if (Done() || vim_.pending_[at_] != '"') return Parse::kDone;
+    Read();
+    if (Done()) return Parse::kIncomplete;
+    const auto name = Read();
+    clipboard_ = name == "+" || name == "*";
+    if (!clipboard_ && name != "\"") refused_ = vim_;
+    return Parse::kDone;
+  }
+
+  Vim::Register Stored() const {
+    if (!clipboard_ || !vim_.read_clipboard_) return vim_.register_;
+    Vim::Register stored;
+    const auto eol = text_.Eol();
+    for (const char c : vim_.read_clipboard_()) {
+      if (c == '\n') {
+        stored.text += eol;
+      } else if (c != '\r') {
+        stored.text += c;
+      }
+    }
+    stored.linewise = stored.text.ends_with('\n');
+    return stored;
   }
 
   // Returns zero when no count was typed.
@@ -300,6 +560,9 @@ class VimCommand {
       count =
           std::min(count * 10 + static_cast<std::size_t>(c - '0'), kMaxCount);
       ++at_;
+    }
+    if (count > 0) {
+      count_ = std::min(std::max<std::size_t>(count_, 1) * count, kMaxCount);
     }
     return count;
   }
@@ -326,11 +589,12 @@ class VimCommand {
   }
 
   void Yank(const Range& range) {
-    vim_.register_ =
-        std::string(text_.bytes.substr(range.begin, range.end - range.begin));
-    vim_.register_linewise_ = range.linewise;
-    if (range.linewise && !vim_.register_.ends_with('\n')) {
-      vim_.register_ += text_.Eol();
+    auto& kept = vim_.register_;
+    kept.text = text_.bytes.substr(range.begin, range.end - range.begin);
+    kept.linewise = range.linewise;
+    if (range.linewise && !kept.text.ends_with('\n')) kept.text += text_.Eol();
+    if (clipboard_ && !refused_ && vim_.write_clipboard_) {
+      vim_.write_clipboard_(kept.text);
     }
   }
 
@@ -444,6 +708,68 @@ class VimCommand {
     return at;
   }
 
+  // Finds the last search again; the note is searched all around.
+  std::optional<std::size_t> Match(std::size_t p, std::size_t count,
+                                   bool same_way) {
+    const auto& search = vim_.search_;
+    if (search.text.empty()) return std::nullopt;
+    const std::string folded = Fold(search.text);
+    const bool fold = search.whole_word || folded == search.text;
+    const std::string all = fold ? Fold(text_.bytes) : std::string();
+    const std::string_view text = fold ? std::string_view(all) : text_.bytes;
+    const std::string_view wanted = fold ? folded : search.text;
+    const auto fits = [&](std::size_t at) {
+      const auto end = at + wanted.size();
+      return !search.whole_word ||
+             ((at == 0 || text_.Class(text_.Prev(at)) != 1) &&
+              text_.Class(end) != 1);
+    };
+    const bool forward = search.forward == same_way;
+    for (; count > 0; --count) {
+      bool wrapped = false;
+      auto from = p;
+      std::size_t at = kNone;
+      do {
+        if (forward) {
+          at = text.find(wanted, wrapped ? 0 : from + 1);
+        } else if (wrapped || from > 0) {
+          at = text.rfind(wanted, wrapped ? kNone : from - 1);
+        }
+        // Past the end once, the search goes on from the other one.
+        while (at != kNone && !fits(at)) {
+          at = forward  ? text.find(wanted, at + 1)
+               : at > 0 ? text.rfind(wanted, at - 1)
+                        : kNone;
+        }
+        if (at != kNone || wrapped) break;
+        wrapped = true;
+      } while (true);
+      if (at == kNone) {
+        result_.message = "Not found: " + search.text;
+        return std::nullopt;
+      }
+      p = at;
+    }
+    return p;
+  }
+
+  // The bracket paired with the first one at or after p on its line.
+  std::optional<std::size_t> Pair(std::size_t p) const {
+    const auto at = text_.bytes.find_first_of(kBrackets, p);
+    if (at == kNone || at >= text_.LineEnd(p)) return std::nullopt;
+    const auto index = kBrackets.find(text_.bytes[at]);
+    const char same = kBrackets[index];
+    const char other = kBrackets[index ^ 1];
+    const bool forward = index % 2 == 0;
+    std::size_t depth = 0;
+    for (auto i = at; i < text_.Size(); i = forward ? i + 1 : i - 1) {
+      if (text_.bytes[i] == same) ++depth;
+      if (text_.bytes[i] == other && --depth == 0) return i;
+      if (!forward && i == 0) break;
+    }
+    return std::nullopt;
+  }
+
   std::size_t Paragraph(std::size_t p, bool forward) const {
     auto line = text_.LineStart(p);
     bool seen = !text_.EmptyLine(line);
@@ -542,6 +868,30 @@ class VimCommand {
       const bool forward = find.front() == 'f' || find.front() == 't';
       motion = {*found, false, forward};
       return Parse::kDone;
+    } else if (key == "/" || key == "?") {
+      // What was typed so far waits for the search to end.
+      vim_.prompt_ = key;
+      vim_.pending_.pop_back();
+      return Parse::kIncomplete;
+    } else if (key == "n" || key == "N" || key == "*" || key == "#") {
+      if (key == "*" || key == "#") {
+        const auto end = text_.LineEnd(text_.LineStart(p));
+        while (at < end && text_.Class(at) != 1) at = text_.Next(at);
+        const auto word = Word(text_, at, false);
+        if (!word) return Parse::kInvalid;
+        vim_.search_ = {std::string(text_.bytes.substr(
+                            word->begin, word->end - word->begin)),
+                        key == "*", true};
+        at = word->begin;
+      }
+      const auto found = Match(at, times, key != "N");
+      if (!found) return Parse::kInvalid;
+      at = *found;
+    } else if (key == "%") {
+      const auto pair = Pair(p);
+      if (!pair) return Parse::kInvalid;
+      motion = {*pair, false, true};
+      return Parse::kDone;
     } else {
       return Parse::kInvalid;
     }
@@ -549,11 +899,10 @@ class VimCommand {
     return Parse::kDone;
   }
 
-  Parse Operator(char op, std::size_t count) {
-    const auto more = Count();
-    const auto total =
-        std::max<std::size_t>(count, 1) * std::max<std::size_t>(more, 1);
-    const auto typed = count > 0 || more > 0 ? total : 0;
+  Parse Operator(char op) {
+    Count();
+    const auto typed = count_;
+    const auto total = std::max<std::size_t>(typed, 1);
     if (Done()) return Parse::kIncomplete;
     const auto key = Read();
     if (key.size() == 1 && key.front() == op) {
@@ -583,10 +932,11 @@ class VimCommand {
   }
 
   void Put(std::size_t count, bool before) {
-    if (vim_.register_.empty()) return;
+    const auto stored = Stored();
+    if (stored.text.empty()) return;
     std::string content;
-    for (std::size_t i = 0; i < count; ++i) content += vim_.register_;
-    if (vim_.register_linewise_) {
+    for (std::size_t i = 0; i < count; ++i) content += stored.text;
+    if (stored.linewise) {
       auto at = before ? text_.LineStart(cursor_) : text_.LineNext(cursor_);
       auto first = at;
       if (at == text_.Size() && !before && !text_.bytes.empty() &&
@@ -677,7 +1027,10 @@ class VimCommand {
   }
 
   Parse Normal() {
-    const auto count = Count();
+    Count();
+    if (ReadRegister() != Parse::kDone) return Parse::kIncomplete;
+    Count();
+    const auto count = count_;
     if (Done()) return Parse::kIncomplete;
     auto key = Read();
     const auto times = std::max<std::size_t>(count, 1);
@@ -693,7 +1046,7 @@ class VimCommand {
       case 'y':
       case '>':
       case '<':
-        return Operator(c, count);
+        return Operator(c);
       case 'x':
       case 's':
         if (forward > cursor_ || c == 's') {
@@ -746,6 +1099,11 @@ class VimCommand {
       case 'O':
         Open(c == 'O');
         break;
+      case '.':
+        return Repeat(count);
+      case ':':
+        vim_.prompt_ = ":";
+        break;
       case 'u':
         result_.history = VimResult::History::kUndo;
         break;
@@ -765,10 +1123,27 @@ class VimCommand {
     return Parse::kDone;
   }
 
+  void MeasureSelection() {
+    const auto low = std::min(vim_.anchor_, vim_.cursor_);
+    const auto high = std::max(vim_.anchor_, vim_.cursor_);
+    shape_.linewise = vim_.mode_ == VimMode::kVisualLine;
+    shape_.lines =
+        1 + static_cast<std::size_t>(std::count(
+                text_.bytes.begin() + static_cast<long>(low),
+                text_.bytes.begin() + static_cast<long>(high), '\n'));
+    if (shape_.linewise) return;
+    const auto from = std::max(low, text_.LineStart(high));
+    shape_.characters = text_.Column(high) - text_.Column(from) + 1;
+  }
+
   Parse Visual() {
     cursor_ = vim_.cursor_;
     result_.cursor = cursor_;
-    const auto count = Count();
+    MeasureSelection();
+    Count();
+    if (ReadRegister() != Parse::kDone) return Parse::kIncomplete;
+    Count();
+    const auto count = count_;
     if (Done()) return Parse::kIncomplete;
     const auto key = Read();
     const char c = key.size() == 1 ? key.front() : '\0';
@@ -790,12 +1165,22 @@ class VimCommand {
       case 'p':
       case 'P': {
         const auto range = Selection();
-        std::string content = vim_.register_;
+        std::string content = Stored().text;
+        clipboard_ = false;
         Yank(range);
         Enter(VimMode::kNormal);
         Edit(range.begin, range.end, std::move(content), range.begin);
         break;
       }
+      case 'J':
+        cursor_ = Selection().begin;
+        Enter(VimMode::kNormal);
+        result_.cursor = cursor_;
+        Join(shape_.lines);
+        break;
+      case ':':
+        vim_.prompt_ = ":'<,'>";
+        break;
       case 'o':
         std::swap(vim_.anchor_, vim_.cursor_);
         result_.cursor = vim_.cursor_;
@@ -834,6 +1219,14 @@ class VimCommand {
   std::size_t cursor_;
   std::size_t at_ = 0;
   VimResult result_;
+  // The command without its counts, which multiply.
+  std::string keys_;
+  std::size_t count_ = 0;
+  Vim::Change shape_;
+  bool clipboard_ = false;
+  bool repeated_ = false;
+  // State to go back to when the command names a register there is not.
+  std::optional<Vim> refused_;
 };
 
 std::size_t Vim::Rest(std::string_view text, std::size_t cursor) {
@@ -846,9 +1239,11 @@ VimResult Vim::Key(std::string_view key, std::string_view text,
   VimResult result;
   result.cursor = result.selection_begin = result.selection_end = cursor;
   const Text buffer{text};
+  if (!prompt_.empty()) return PromptKey(key, text, cursor);
   if (mode_ == VimMode::kInsert) {
     if (key != "<Esc>") return result;
     mode_ = VimMode::kNormal;
+    RememberInserted(text);
     if (cursor > buffer.LineStart(cursor)) cursor = buffer.Prev(cursor);
     result.handled = true;
     result.cursor = result.selection_begin = result.selection_end = cursor;
@@ -869,6 +1264,11 @@ VimResult Vim::Key(std::string_view key, std::string_view text,
     result.history = VimResult::History::kRedo;
     return result;
   }
+  if (key == "<C-d>" || key == "<C-u>") {
+    pending_ = std::to_string(std::max<std::size_t>(half_page_, 1));
+    key = key == "<C-d>" ? "j" : "k";
+  }
+  if (key == "<Del>") key = "x";
   if (key == "<Left>" || key == "<BS>") key = "h";
   if (key == "<Right>") key = "l";
   if (key == "<Up>") key = "k";
@@ -878,8 +1278,66 @@ VimResult Vim::Key(std::string_view key, std::string_view text,
   return VimCommand(*this, text, cursor).Run();
 }
 
+VimResult Vim::PromptKey(std::string_view key, std::string_view text,
+                         std::size_t cursor) {
+  VimCommand command(*this, text, cursor);
+  if (key == "<Esc>") {
+    prompt_.clear();
+    pending_.clear();
+    return command.Finish();
+  }
+  if (key == "<BS>") {
+    prompt_.resize(Text{prompt_}.Prev(prompt_.size()));
+    if (prompt_.empty()) pending_.clear();
+    return command.Finish();
+  }
+  if (key != "<CR>") {
+    const bool named = key.size() > 1 && key.front() == '<';
+    if (!named) prompt_ += key;
+    return command.Finish();
+  }
+  const std::string typed = std::exchange(prompt_, {});
+  const auto rest = std::string_view(typed).substr(1);
+  if (typed.front() == ':') {
+    pending_.clear();
+    return command.RunEx(rest);
+  }
+  if (!rest.empty()) search_.text = rest;
+  if (!rest.empty()) search_.whole_word = false;
+  search_.forward = typed.front() == '/';
+  // The search is over; what waited for it goes on as if `n` was typed.
+  pending_ += 'n';
+  return command.Run();
+}
+
+void Vim::RememberInserted(std::string_view text) {
+  const auto before = std::exchange(insert_text_, {});
+  const std::string_view old = before;
+  auto begin = insert_at_;
+  auto tail = old.size() - begin;
+  if (text.size() < old.size() || !text.starts_with(old.substr(0, begin)) ||
+      !text.ends_with(old.substr(begin))) {
+    // Typed elsewhere or erased more than was typed: keep what is new.
+    const auto limit = std::min(old.size(), text.size());
+    begin = tail = 0;
+    while (begin < limit && old[begin] == text[begin]) ++begin;
+    while (begin > 0 && begin < text.size() && Continuation(text[begin])) {
+      --begin;
+    }
+    while (tail < limit - begin &&
+           old[old.size() - 1 - tail] == text[text.size() - 1 - tail]) {
+      ++tail;
+    }
+    while (tail > 0 && Continuation(text[text.size() - tail])) --tail;
+  }
+  change_.inserted = text.substr(begin, text.size() - tail - begin);
+}
+
 void Vim::Reset() {
   mode_ = VimMode::kNormal;
+  prompt_.clear();
+  insert_text_.clear();
+  insert_at_ = 0;
   pending_.clear();
   column_at_ = kNone;
 }
