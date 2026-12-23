@@ -23,6 +23,17 @@ namespace mandua {
  */
 [[nodiscard]] std::filesystem::path PathFromUtf8(std::string_view text);
 
+/** @brief Gets the path a file of the notes has outside a container.
+ *
+ * `MANDUA_HOST_NOTES` tells where the notes directory really is, when the app
+ * sees it somewhere else.
+ * @param root Notes directory as the app sees it.
+ * @param relative Path below it; may be empty.
+ * @return Absolute path for the user and other programs.
+ */
+[[nodiscard]] std::filesystem::path HostPath(
+    const std::filesystem::path& root, const std::filesystem::path& relative);
+
 /** @brief Serializes writers of note files within this process.
  *
  * Held while checking a file and then replacing it, so that a save and a

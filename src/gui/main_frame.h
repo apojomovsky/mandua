@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "gui/documents.h"
 #include "gui/file_manager.h"
 #include "gui/note_list.h"
+#include "mandua/commands.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/workspace.h"
@@ -41,8 +43,8 @@ class MainFrame : public wxFrame {
   struct Command {
     /** @brief Menu holding it. */
     const char* menu;
-    /** @brief Name, or `nullptr` for a menu separator. */
-    const char* title;
+    /** @brief Which one, or nothing for a menu separator. */
+    std::optional<CommandId> id;
     /** @brief Shortcut registered by the menu, possibly empty. */
     const char* shortcut;
     /** @brief Shortcut handled elsewhere, only shown, possibly empty. */
@@ -54,7 +56,11 @@ class MainFrame : public wxFrame {
   /** @brief A context menu entry; an empty label is a separator. */
   using Choice = std::pair<wxString, std::function<void()>>;
 
-  static const std::vector<Command>& Commands();
+  static std::span<const Command> Commands();
+  static wxString Title(const Command& command);
+  static const Command* CommandNamed(const wxString& title);
+  static std::vector<ListItem> CommandItems(const std::string& query);
+  void OpenPalette(const wxString& initial);
   void BuildMenus();
   void Run(const Command& command);
   wxWindow* BuildSidebar(wxWindow* parent);

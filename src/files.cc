@@ -1,5 +1,6 @@
 #include "mandua/files.h"
 
+#include <cstdlib>
 #include <fstream>
 #include <random>
 #include <stdexcept>
@@ -78,6 +79,14 @@ bool IsSafeRelativePath(std::string_view path) {
 
 std::filesystem::path PathFromUtf8(std::string_view text) {
   return std::filesystem::path(std::u8string(text.begin(), text.end()));
+}
+
+std::filesystem::path HostPath(const std::filesystem::path& root,
+                               const std::filesystem::path& relative) {
+  const char* host = std::getenv("MANDUA_HOST_NOTES");
+  const auto base = host != nullptr ? std::filesystem::path(host)
+                                    : std::filesystem::absolute(root);
+  return relative.empty() ? base : base / relative;
 }
 
 std::mutex& FilesMutex() {
