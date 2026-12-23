@@ -645,6 +645,15 @@ void Editor::Load(const std::string& contents, bool read_only) {
   ShowMode();
 }
 
+void Editor::Uncover(std::size_t position) {
+  GotoPos(static_cast<int>(
+      std::min(position, static_cast<std::size_t>(GetTextLength()))));
+  // Once a note just opened has its size.
+  CallAfter([this] {
+    VerticalCentreCaret();
+  });
+}
+
 std::string Editor::Bytes() {
   const auto raw = GetTextRaw();
   return std::string(raw.data(), static_cast<std::size_t>(GetTextLength()));

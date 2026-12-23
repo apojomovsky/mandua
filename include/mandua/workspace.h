@@ -15,6 +15,7 @@
 namespace mandua {
 
 class SearchIndex;
+struct TextMatch;
 
 /** @brief Outcome of saving an edited note. */
 struct SaveResult {
@@ -75,6 +76,17 @@ class Workspace {
    * @throws std::runtime_error if notes or the index cannot be read.
    */
   [[nodiscard]] std::vector<std::string> Notes(std::string_view query = {});
+
+  /** @brief Finds notes by their text; see SearchIndex::Find.
+   * @param query Words separated by spaces.
+   * @param limit Most notes to return.
+   * @param skip Tells which notes to leave out; may be empty.
+   * @return Notes and their text, best first.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  [[nodiscard]] std::vector<TextMatch> FindText(
+      std::string_view query, std::size_t limit,
+      const std::function<bool(const std::string&)>& skip);
 
   /** @brief Lists what the sidebar shows: every note and empty folder.
    * @return Entries for BuildTree, where empty folders end in `/`.

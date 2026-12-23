@@ -10,6 +10,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gui/about_dialog.h"
@@ -17,13 +18,26 @@
 #include "gui/palette.h"
 #include "gui/settings_dialog.h"
 #include "mandua/files.h"
+#include "mandua/finder.h"
+#include "mandua/fuzzy.h"
 #include "mandua/note_tree.h"
+#include "mandua/text.h"
 
 namespace mandua::gui {
 namespace {
 
 wxString Utf(const std::string& text) {
   return wxString::FromUTF8(text.data(), text.size());
+}
+
+// What is highlighted, counted in characters instead of bytes.
+std::vector<Span> Characters(const MarkedText& marked) {
+  std::vector<Span> marks;
+  for (const auto& mark : marked.marks) {
+    marks.push_back({Utf(marked.text.substr(0, mark.begin)).size(),
+                     Utf(marked.text.substr(0, mark.end)).size()});
+  }
+  return marks;
 }
 
 }  // namespace
@@ -482,31 +496,53 @@ void MainFrame::QuickOpenCommand() {
 
 void MainFrame::OpenPalette(const wxString& initial) {
   documents_->SaveAll();
-  workspace_.InvalidateIndex();
-  const auto ids = workspace_.Notes();
+  visits_.Keep();
+  std::optional<Finder> finder;
+  Guard([&] {
+    finder.emplace(workspace_, Current() ? Current()->Id() : std::string());
+  });
+  if (!finder) return;
   bool commands = false;
   const auto provide = [&](const wxString& query) {
     commands = query.StartsWith(">");
     if (commands) return CommandItems(query.Mid(1).utf8_string());
     std::vector<ListItem> items;
-    bool exact = false;
-    for (const auto& id : FuzzyFilter(ids, query.utf8_string())) {
-      const auto slash = id.find_last_of('/');
+    std::vector<FoundNote> found;
+    Guard([&] {
+      found = finder->Find(query.utf8_string());
+    });
+    bool by_text = false;
+    for (const auto& note : found) {
+      if (note.by_text && !std::exchange(by_text, true)) {
+        items.push_back({ListItem::Kind::kHeading, "", "In the text", ""});
+      }
       ListItem item;
-      item.key = Utf(id);
-      item.label = Utf(id.substr(slash + 1));
-      if (slash != std::string::npos) item.detail = Utf(id.substr(0, slash));
-      exact = exact || item.key == query;
+      item.key = Utf(note.id);
+      item.label = Utf(note.name.text);
+      item.marks = Characters(note.name);
+      if (note.by_text) {
+        item.line = Utf(note.line.text);
+        item.line.Replace("\t", " ");
+        item.line_marks = Characters(note.line);
+        item.at = note.at;
+      } else {
+        item.detail = Utf(note.folder.text);
+      }
       items.push_back(std::move(item));
     }
-    if (!exact && !query.Strip(wxString::both).empty()) {
+    if (!finder->Exists(query.utf8_string()) &&
+        !query.Strip(wxString::both).empty()) {
       items.push_back({ListItem::Kind::kCreate, query,
                        "Create \"" + query + "\"", "", 0, true});
     }
     return items;
   };
-  Palette palette(this, "Open or create a note, or type > for commands",
-                  provide, initial);
+  Palette palette(
+      this, "Find or create a note, or type > for commands", provide, initial,
+      Palette::Preview{root_, settings_,
+                       [this](MarkdownView& view, const ListItem& item) {
+                         Peek(view, item);
+                       }});
   palette.ContinueTyping();
   const auto choice = palette.Choose();
   if (!choice) return;
@@ -514,9 +550,27 @@ void MainFrame::OpenPalette(const wxString& initial) {
     if (const Command* command = CommandNamed(choice->key)) Run(*command);
   } else if (choice->kind == ListItem::Kind::kCreate) {
     CreateNote(choice->key.utf8_string());
-  } else {
-    OpenNote(choice->key.utf8_string());
+  } else if (auto* document = OpenNote(choice->key.utf8_string());
+             document != nullptr && choice->at) {
+    document->Text().Uncover(*choice->at);
   }
+  // It was chosen, however soon it is left.
+  if (!commands) visits_.Keep();
+}
+
+// Shows the note selected in the finder.
+void MainFrame::Peek(MarkdownView& view, const ListItem& item) {
+  std::string source;
+  if (item.kind == ListItem::Kind::kNote && !item.key.empty()) {
+    Guard([&] {
+      const auto contents =
+          workspace_.Read(item.key.utf8_string()).value_or(std::string());
+      source = IsValidUtf8(contents)
+                   ? PreviewSource(contents, item.at.value_or(0))
+                   : "*This file is not UTF-8 text.*";
+    });
+  }
+  view.Render(item.key.utf8_string(), source);
 }
 
 void MainFrame::NextTabCommand() {

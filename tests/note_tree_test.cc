@@ -36,20 +36,6 @@ TEST_CASE("the tree shows empty folders") {
           std::vector<std::string>{"a/", "d/"});
 }
 
-TEST_CASE("fuzzy matching prefers filenames and word starts") {
-  const std::vector<std::string> ids{"meetings/random", "projects/Road map",
-                                     "broadcast mop"};
-  REQUIRE(mandua::FuzzyFilter(ids, "").size() == 3);
-  REQUIRE(mandua::FuzzyFilter(ids, "rm").front() == "projects/Road map");
-  REQUIRE(mandua::FuzzyFilter(ids, "ROAD MAP").front() == "projects/Road map");
-  REQUIRE(mandua::FuzzyFilter(ids, "zzz").empty());
-}
-
-TEST_CASE("An exact word outranks letters scattered over other entries") {
-  const std::vector<std::string> titles = {"Split Right", "Toggle Light Theme"};
-  REQUIRE(mandua::FuzzyFilter(titles, "light").front() == "Toggle Light Theme");
-}
-
 TEST_CASE("folded folders are unfolded around a path and follow moves") {
   std::set<std::string> collapsed{"a", "a/b", "ab", "c"};
   mandua::MoveCollapsed(collapsed, "a", "x/y");

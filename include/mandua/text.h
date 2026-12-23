@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace mandua {
 
@@ -17,6 +18,47 @@ namespace mandua {
  * @return Text of the same size, so that offsets in it stay valid.
  */
 [[nodiscard]] std::string FoldCase(std::string_view text);
+
+/** @brief A part of a text, in bytes unless said otherwise. */
+struct Span {
+  /** @brief First position. */
+  std::size_t begin = 0;
+  /** @brief Position after the last. */
+  std::size_t end = 0;
+
+  /** @brief Compares two parts.
+   * @param other Part to compare with.
+   * @return True if they are the same.
+   */
+  bool operator==(const Span& other) const = default;
+};
+
+/** @brief A text reduced to what counts when looking for something. */
+struct FoldedText {
+  /** @brief Letters in lower case and without accents. */
+  std::u32string letters;
+  /** @brief Byte where each letter starts, and the size of the text. */
+  std::vector<std::size_t> starts;
+};
+
+/** @brief Drops case and accents, for looking for something.
+ * @param text UTF-8 text; bytes that are not are kept as they are.
+ * @return Its letters and where they are.
+ */
+[[nodiscard]] FoldedText FoldLetters(std::string_view text);
+
+/** @brief Splits what somebody looks for into words, without case or accents.
+ * @param text UTF-8 text.
+ * @return Whatever is between spaces.
+ */
+[[nodiscard]] std::vector<std::u32string> FoldWords(std::string_view text);
+
+/** @brief Tells whether a word starts at a letter.
+ * @param letters Text from FoldLetters.
+ * @param at Place of the letter.
+ * @return True if a letter or digit is there and none before it.
+ */
+[[nodiscard]] bool StartsWord(const std::u32string& letters, std::size_t at);
 
 /** @brief Counts words, leaving out Markdown punctuation on its own.
  * @param text UTF-8 text.

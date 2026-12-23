@@ -33,9 +33,12 @@
 #include "mandua/commands.h"
 #include "mandua/edit_session.h"
 #include "mandua/files.h"
+#include "mandua/finder.h"
+#include "mandua/fuzzy.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
 #include "mandua/pane_layout.h"
+#include "mandua/recent_notes.h"
 #include "mandua/settings.h"
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
@@ -142,16 +145,65 @@ constexpr auto kDoubleClick = std::chrono::milliseconds(400);
 
 // A row of the palette.
 struct Offer {
-  enum class Kind { kNote, kCreate, kCommand, kFolder, kFile };
+  enum class Kind { kNote, kCreate, kCommand, kFolder, kFile, kHeading };
   Kind kind = Kind::kNote;
   // Note, new name, command title or file name.
   std::string key;
   std::string label;
   std::string detail;
+  // What matches in the label.
+  std::vector<Span> marks = {};
+  // The line found in a note, if it was found by its text, and where.
+  MarkedText line = {};
+  std::optional<std::size_t> at = {};
 };
+
+// The first bytes of a text that fit in some columns.
+std::size_t Fitting(std::string_view text, int columns) {
+  std::size_t end = 0;
+  int used = 0;
+  while (end < text.size()) {
+    std::size_t next = end + 1;
+    while (next < text.size() &&
+           (static_cast<unsigned char>(text[next]) & 0xc0U) == 0x80U) {
+      ++next;
+    }
+    used += ftxui::string_width(std::string(text.substr(end, next - end)));
+    if (used > columns) break;
+    end = next;
+  }
+  return end;
+}
+
+// Appends a text cut to some columns, with what matches in the accent colour.
+// Returns the columns left.
+int AddMarked(ftxui::Elements& row, const MarkedText& marked, int columns,
+              const ftxui::Color& colour) {
+  const std::string text = Printable(marked.text);
+  const std::size_t end = Fitting(text, columns);
+  const auto add = [&](std::size_t from, std::size_t to,
+                       const ftxui::Color& its) {
+    to = std::min(to, end);
+    if (from >= to) return;
+    const std::string piece = text.substr(from, to - from);
+    columns -= ftxui::string_width(piece);
+    row.push_back(ftxui::text(piece) | ftxui::color(its));
+  };
+  std::size_t at = 0;
+  for (const auto& mark : marked.marks) {
+    add(at, mark.begin, colour);
+    add(mark.begin, mark.end, Colours().accent);
+    at = mark.end;
+  }
+  add(at, text.size(), colour);
+  return columns;
+}
 
 constexpr int kPaletteWidth = 56;
 constexpr int kPaletteRows = 12;
+// The note selected in the palette shows beside it if it gets this much.
+constexpr int kPeekColumns = 32;
+constexpr int kMostPeekColumns = 64;
 // Smallest parts of a note shown beside its source.
 constexpr int kBesideColumns = 18;
 constexpr int kBesideRows = 4;
@@ -313,6 +365,7 @@ class Tui : public ftxui::ComponentBase {
         quit_(std::move(quit)),
         host_(std::move(host)),
         settings_(LoadSettings(workspace.Root())),
+        visits_(workspace.Root()),
         blank_(NewTab()),
         root_(std::make_unique<Pane>()),
         pane_(root_.get()),
@@ -514,6 +567,7 @@ class Tui : public ftxui::ComponentBase {
       Guard([&] {
         HandleMouse(event.mouse());
       });
+      visits_.Show(tab_->session.Id());
       return true;
     }
     // tmux and others have their own codes for these, which FTXUI passes on.
@@ -526,6 +580,7 @@ class Tui : public ftxui::ComponentBase {
     Guard([&] {
       Handle(std::move(event));
     });
+    visits_.Show(tab_->session.Id());
     return true;
   }
 
@@ -1922,9 +1977,12 @@ class Tui : public ftxui::ComponentBase {
     back_ = Editing() ? Mode::kEditor : Mode::kList;
     mode_ = Mode::kPalette;
     status_.clear();
+    // It may have changed since.
+    peeked_ = {};
     wanted_ = std::move(wanted);
     line_cursor_ = static_cast<int>(wanted_.size());
-    known_ = workspace_.Notes();
+    visits_.Keep();
+    finder_.emplace(workspace_, tab_->session.Id());
     FillPalette();
   }
 
@@ -2051,16 +2109,43 @@ class Tui : public ftxui::ComponentBase {
       }
       return;
     }
-    bool exact = false;
-    for (const auto& id : FuzzyFilter(known_, wanted_)) {
-      exact = exact || id == wanted_;
-      offers_.push_back({Offer::Kind::kNote, id,
-                         id.substr(id.find_last_of('/') + 1), FolderOf(id)});
+    bool by_text = false;
+    for (auto& note : finder_->Find(wanted_)) {
+      if (note.by_text && !std::exchange(by_text, true)) {
+        offers_.push_back({Offer::Kind::kHeading, "", "In the text", ""});
+      }
+      Offer offer{Offer::Kind::kNote, std::move(note.id),
+                  std::move(note.name.text), ""};
+      if (note.by_text) {
+        offer.line = std::move(note.line);
+        offer.at = note.at;
+      } else {
+        offer.marks = std::move(note.name.marks);
+        offer.detail = std::move(note.folder.text);
+      }
+      offers_.push_back(std::move(offer));
     }
-    if (!exact && wanted_.find_first_not_of(' ') != std::string::npos) {
+    if (!finder_->Exists(wanted_) &&
+        wanted_.find_first_not_of(' ') != std::string::npos) {
       offers_.push_back(
           {Offer::Kind::kCreate, wanted_, "Create \"" + wanted_ + "\"", ""});
     }
+    if (!offers_.empty() && IsHeading(0)) StepOffer(1);
+  }
+
+  bool IsHeading(std::size_t index) const {
+    return offers_[index].kind == Offer::Kind::kHeading;
+  }
+
+  // Goes around the ends.
+  void StepOffer(int step) {
+    const auto count = static_cast<int>(offers_.size());
+    if (count == 0) return;
+    auto next = static_cast<int>(offered_);
+    do {
+      next = (next + step + count) % count;
+    } while (IsHeading(static_cast<std::size_t>(next)));
+    offered_ = static_cast<std::size_t>(next);
   }
 
   static const Action* Named(std::string_view title) {
@@ -2075,9 +2160,9 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::Escape || event == Event::CtrlP) {
       mode_ = back_;
     } else if (event == Event::ArrowUp) {
-      if (offered_ > 0) --offered_;
+      StepOffer(-1);
     } else if (event == Event::ArrowDown) {
-      if (offered_ + 1 < offers_.size()) ++offered_;
+      StepOffer(1);
     } else if (event == Event::Return) {
       Accept(offered_);
     } else if (mode_ == Mode::kFiles && event == Event::Backspace &&
@@ -2105,7 +2190,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Accept(std::size_t index) {
-    if (index >= offers_.size()) return;
+    if (index >= offers_.size() || IsHeading(index)) return;
     // By value, as the command may open the palette again.
     const Offer offer = offers_[index];
     if (mode_ == Mode::kFiles) return AcceptFile(offer);
@@ -2119,40 +2204,107 @@ class Tui : public ftxui::ComponentBase {
       Show(offer.key);
       tab_->kept = true;
       Edit();
+      if (offer.at) tab_->editor->SetCursor(*offer.at);
     }
+    if (offer.kind == Offer::Kind::kCommand) return;
+    // It was chosen, however soon it is left.
+    visits_.Show(tab_->session.Id());
+    visits_.Keep();
   }
 
-  Element PaletteView() { return Overlay(Field(palette_), offers_, offered_); }
+  Element PaletteView() {
+    const int columns = screen_box_.x_max - screen_box_.x_min + 1;
+    // Its border, the line before it and a little of what is behind.
+    const int room = std::min(columns - kPaletteWidth - 5, kMostPeekColumns);
+    if (wanted_.starts_with('>') || room < kPeekColumns) {
+      return Overlay(Field(palette_), offers_, offered_);
+    }
+    return Overlay(Field(palette_), offers_, offered_, room);
+  }
+
+  // The note selected in the palette, formatted.
+  Element PeekView() {
+    const Offer* offer =
+        offered_ < offers_.size() ? &offers_[offered_] : nullptr;
+    if (offer == nullptr || offer->kind != Offer::Kind::kNote) {
+      return ftxui::text("");
+    }
+    const auto place = std::pair(offer->key, offer->at);
+    if (peeked_ != place) {
+      peeked_ = place;
+      const auto contents = workspace_.Read(offer->key).value_or("");
+      peek_blocks_ = markdown::Parse(
+          IsValidUtf8(contents)
+              ? Printable(PreviewSource(contents, offer->at.value_or(0)))
+              : "*This file is not UTF-8 text.*");
+    }
+    peek_targets_ = {};
+    return RenderMarkdown(peek_blocks_, peek_targets_) |
+           ftxui::focusPosition(0, 0) | ftxui::yframe;
+  }
+
+  static Element OfferRow(const Offer& offer, int columns) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    if (offer.kind == Offer::Kind::kHeading) {
+      return text(" " + offer.label) | color(Colours().muted) | underlined;
+    }
+    Elements row{text(" ")};
+    int left = columns - 2;
+    if (offer.at) {
+      left = AddMarked(row, {offer.label, {}}, left / 2, Colours().text) +
+             left - left / 2;
+      row.push_back(text("  "));
+      AddMarked(row, offer.line, left - 2, Colours().muted);
+      return hbox(std::move(row));
+    }
+    // The name matters more than the folder.
+    left = AddMarked(row, {offer.label, offer.marks}, left, Colours().text);
+    const std::string detail = Printable(offer.detail);
+    row.push_back(filler());
+    if (left > 4) {
+      row.push_back(text("  " + detail.substr(0, Fitting(detail, left - 2))) |
+                    color(Colours().muted));
+    }
+    row.push_back(text(" "));
+    return hbox(std::move(row));
+  }
 
   // A box over the screen with a heading and rows, one of them selected.
   Element Overlay(Element heading, std::vector<Offer> offers,
-                  std::size_t selected) {
+                  std::size_t selected, int peek_columns = 0) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
-    auto list = std::make_shared<Placed>([this, offers = std::move(offers),
-                                          selected](const Box& box) {
-      offers_box_ = box;
-      const auto height =
-          static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
-      offers_top_ = std::min(offers_top_, selected);
-      if (selected >= offers_top_ + height) offers_top_ = selected - height + 1;
-      Elements rows;
-      if (offers.empty()) {
-        rows.push_back(text(" Nothing matches") | color(Colours().muted));
-      }
-      const auto last = std::min(offers.size(), offers_top_ + height);
-      for (std::size_t i = offers_top_; i < last; ++i) {
-        auto row = hbox({text(" " + Printable(offers[i].label)) | flex_shrink,
-                         filler(),
-                         text("  " + Printable(offers[i].detail) + " ") |
-                             color(Colours().muted)});
-        if (i == selected) row = row | bgcolor(Colours().raised) | bold;
-        rows.push_back(std::move(row));
-      }
-      return vbox(std::move(rows));
-    });
+    auto list = std::make_shared<Placed>(
+        [this, offers = std::move(offers), selected](const Box& box) {
+          offers_box_ = box;
+          const auto height =
+              static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
+          offers_top_ = std::min(offers_top_, selected);
+          if (selected >= offers_top_ + height)
+            offers_top_ = selected - height + 1;
+          Elements rows;
+          if (offers.empty()) {
+            rows.push_back(text(" Nothing matches") | color(Colours().muted));
+          }
+          const auto last = std::min(offers.size(), offers_top_ + height);
+          for (std::size_t i = offers_top_; i < last; ++i) {
+            auto row = OfferRow(offers[i], box.x_max - box.x_min + 1);
+            if (i == selected) row = row | bgcolor(Colours().raised) | bold;
+            rows.push_back(std::move(row));
+          }
+          return vbox(std::move(rows));
+        });
+    Element content = std::move(list);
+    if (peek_columns > 0) {
+      content =
+          hbox({std::move(content) | size(WIDTH, EQUAL, kPaletteWidth - 2),
+                separator(), text(" "),
+                PeekView() | size(WIDTH, EQUAL, peek_columns - 1)}) |
+          flex;
+      peek_columns += 1;
+    }
     auto box = vbox({hbox({text(" "), std::move(heading) | flex}), separator(),
-                     std::move(list)}) |
-               border | size(WIDTH, EQUAL, kPaletteWidth) |
+                     std::move(content)}) |
+               border | size(WIDTH, EQUAL, kPaletteWidth + peek_columns) |
                size(HEIGHT, EQUAL, kPaletteRows + 4) |
                bgcolor(Colours().sidebar) | clear_under | reflect(palette_box_);
     return vbox({text(""), hbox({filler(), std::move(box), filler()})});
@@ -2749,6 +2901,7 @@ class Tui : public ftxui::ComponentBase {
   std::function<void()> quit_;
   TuiHost host_;
   Settings settings_;
+  NoteVisits visits_;
   // Stands in when no note is open.
   std::unique_ptr<Tab> blank_;
   // All panes, the focused one and the tab it shows.
@@ -2781,7 +2934,11 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component empty_;
   // What is typed in the palette, the notes it looks in and what it offers.
   std::string wanted_;
-  std::vector<std::string> known_;
+  std::optional<Finder> finder_;
+  // What the palette shows beside the list.
+  std::pair<std::string, std::optional<std::size_t>> peeked_;
+  std::vector<markdown::Block> peek_blocks_;
+  PreviewTargets peek_targets_;
   std::vector<Offer> offers_;
   std::size_t offered_ = 0;
   std::size_t offers_top_ = 0;

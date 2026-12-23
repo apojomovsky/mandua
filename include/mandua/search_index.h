@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -21,6 +22,14 @@ struct IndexedLink {
   std::size_t line;
   /** @brief That line, possibly shortened. */
   std::string text;
+};
+
+/** @brief A note found by its text. */
+struct TextMatch {
+  /** @brief Note identifier. */
+  std::string id;
+  /** @brief Its contents when it was indexed. */
+  std::string body;
 };
 
 /** @brief Disposable SQLite full-text index of a Markdown store.
@@ -56,6 +65,17 @@ class SearchIndex {
    * @throws std::runtime_error if the query fails.
    */
   [[nodiscard]] std::vector<std::string> Search(std::string_view phrase) const;
+
+  /** @brief Finds the notes containing every word of a query, best first.
+   * @param query Words separated by spaces; each may be only started.
+   * @param limit Most notes to return.
+   * @param skip Tells which notes to leave out; may be empty.
+   * @return Notes and their text.
+   * @throws std::runtime_error if the query fails.
+   */
+  [[nodiscard]] std::vector<TextMatch> Find(
+      std::string_view query, std::size_t limit,
+      const std::function<bool(const std::string&)>& skip) const;
 
   /** @brief Gets the wiki links of all indexed notes.
    * @return Links ordered by source, then position.

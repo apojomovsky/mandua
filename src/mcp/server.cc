@@ -17,7 +17,7 @@
 #include <nlohmann/json.hpp>
 
 #include "mandua/about.h"
-#include "mandua/note_tree.h"
+#include "mandua/fuzzy.h"
 #include "mandua/text.h"
 
 namespace mandua::mcp {

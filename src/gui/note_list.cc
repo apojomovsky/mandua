@@ -12,6 +12,42 @@
 
 namespace mandua::gui {
 
+namespace {
+
+// Draws a text cut to a width, with some of it in the accent colour. Returns
+// the width drawn.
+int DrawMarked(wxDC& dc, const wxString& text, const std::vector<Span>& marks,
+               wxPoint at, int width, const wxColour& colour) {
+  const wxString shown =
+      wxControl::Ellipsize(text, dc, wxELLIPSIZE_END, std::max(width, 0));
+  dc.SetTextForeground(colour);
+  const int whole = dc.GetTextExtent(shown).GetWidth();
+  // The last character stands for what was cut off.
+  const std::size_t end = shown == text ? shown.size() : shown.size() - 1;
+  if (shown.empty() || marks.empty()) {
+    dc.DrawText(shown, at);
+    return whole;
+  }
+  wxArrayInt places;
+  dc.GetPartialTextExtents(shown, places);
+  const auto draw = [&](std::size_t from, std::size_t to, const wxColour& its) {
+    if (from >= to) return;
+    dc.SetTextForeground(its);
+    dc.DrawText(shown.Mid(from, to - from),
+                at.x + (from == 0 ? 0 : places[from - 1]), at.y);
+  };
+  std::size_t done = 0;
+  for (const auto& mark : marks) {
+    draw(done, std::min(mark.begin, end), colour);
+    draw(std::min(mark.begin, end), std::min(mark.end, end), Colours().accent);
+    done = std::min(mark.end, end);
+  }
+  draw(done, shown.size(), colour);
+  return whole;
+}
+
+}  // namespace
+
 NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
     : wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                        wxBORDER_NONE | wxWANTS_CHARS),
@@ -146,6 +182,7 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
 
 bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
   for (std::size_t i = 0; i < items_.size(); ++i) {
+    if (IsHeading(static_cast<int>(i))) continue;
     const bool folder = items_[i].kind == ListItem::Kind::kFolder;
     if (folder != (kind == ListItem::Kind::kFolder) || items_[i].key != key) {
       continue;
@@ -190,6 +227,24 @@ void NoteList::Move(int delta) {
   if (handlers_.select) handlers_.select(items_[row]);
 }
 
+void NoteList::Step(int delta) {
+  const int count = static_cast<int>(items_.size());
+  int row = selected_;
+  for (int i = 0; i < count; ++i) {
+    row = row < 0 ? (delta > 0 ? 0 : count - 1) : (row + delta + count) % count;
+    if (IsHeading(row)) continue;
+    selected_ = row;
+    // With the heading over it, which has no other way to show.
+    if (row > 0 && IsHeading(row - 1)) Reveal(row - 1);
+    Reveal(row);
+    return Refresh();
+  }
+}
+
+bool NoteList::IsHeading(int row) const {
+  return items_[static_cast<std::size_t>(row)].kind == ListItem::Kind::kHeading;
+}
+
 void NoteList::Activate() {
   if (!Selected() || !handlers_.activate) return;
   // The handler may replace the rows.
@@ -224,7 +279,8 @@ bool NoteList::Selected() const {
 
 int NoteList::RowAt(int y) const {
   const int row = (GetViewStart().y + y) / RowHeight();
-  return y >= 0 && row < static_cast<int>(items_.size()) ? row : -1;
+  const bool any = y >= 0 && row < static_cast<int>(items_.size());
+  return any && !IsHeading(row) ? row : -1;
 }
 
 void NoteList::HandleKey(wxKeyEvent& event) {
@@ -312,10 +368,22 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   wxColour colour = selected ? Colours().bright : Colours().text;
   if (item.kind == ListItem::Kind::kFolder) colour = Colours().muted;
   if (item.kind == ListItem::Kind::kCreate) colour = Colours().accent;
-  dc.SetTextForeground(colour);
-  dc.DrawText(wxControl::Ellipsize(item.label, dc, wxELLIPSIZE_END,
-                                   right - left - detail_width),
-              left, text_top);
+  if (item.kind == ListItem::Kind::kHeading) {
+    colour = Colours().muted;
+    dc.SetPen(wxPen(Colours().border));
+    dc.DrawLine(pill.x, area.y, pill.GetRight(), area.y);
+  }
+  const int room = right - left - detail_width;
+  if (item.line.empty()) {
+    DrawMarked(dc, item.label, item.marks, {left, text_top}, room, colour);
+    return;
+  }
+  // A long name leaves half of the row to the line.
+  const int name = DrawMarked(dc, item.label, item.marks, {left, text_top},
+                              room / 2, colour) +
+                   Px(this, 12);
+  DrawMarked(dc, item.line, item.line_marks, {left + name, text_top},
+             room - name, Colours().muted);
 }
 
 }  // namespace mandua::gui
