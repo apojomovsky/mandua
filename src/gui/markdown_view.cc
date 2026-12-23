@@ -39,18 +39,39 @@ std::optional<markdown::Image> FindImage(const fs::path& root,
 
 }  // namespace
 
-MarkdownView::MarkdownView(wxWindow* parent, fs::path root,
+MarkdownView::MarkdownView(SmoothView* parent, fs::path root,
                            const Settings& settings)
     : wxHtmlWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                    wxHW_SCROLLBAR_AUTO | wxBORDER_NONE),
+      scroller_(parent),
       root_(std::move(root)),
       settings_(settings) {
   m_Parser->AddTagHandler(NewStrikeHandler());
+  scroller_->Hold(this,
+                  {[] {
+                     return wxHTML_SCROLL_STEP;
+                   },
+                   [this](int height) {
+                     const auto* page = GetInternalRepresentation();
+                     if (page == nullptr) return 0;
+                     // Whole steps, which is how far the page itself can go.
+                     const int steps = (page->GetHeight() + GetCharHeight()) /
+                                       wxHTML_SCROLL_STEP;
+                     return steps * wxHTML_SCROLL_STEP - height;
+                   },
+                   [this] {
+                     return GetViewStart().y;
+                   },
+                   [this](int step) {
+                     Scroll(0, step);
+                   }},
+                  // Laying a long page out again on every frame would be slow.
+                  /*spare=*/3 * wxHTML_SCROLL_STEP);
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     event.Skip();
     // The column is laid out in pixels, so it follows the window.
     CallAfter([this] {
-      if (IsShown() && Column() != column_) Refill();
+      if (IsShownOnScreen() && Column() != column_) Refill();
     });
   });
 }
@@ -94,9 +115,7 @@ void MarkdownView::Refill() {
   const auto key =
       settings_.editor_font + "\n" + std::to_string(sizes[2]) + "\n" + html;
   if (key == shown_) return;
-  int x = 0;
-  int y = 0;
-  GetViewStart(&x, &y);
+  const int position = scroller_->Position();
   const bool same = !shown_.empty();
   shown_ = key;
   Freeze();
@@ -105,7 +124,7 @@ void MarkdownView::Refill() {
   SetBorders(Px(this, 20));
   SetBackgroundColour(colours.surface);
   SetPage(wxString::FromUTF8(html.data(), html.size()));
-  Scroll(0, same ? y : 0);
+  scroller_->MoveTo(same ? position : 0);
   Thaw();
 }
 

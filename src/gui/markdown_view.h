@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "gui/scroll.h"
 #include "mandua/settings.h"
 
 namespace mandua::gui {
@@ -15,11 +16,11 @@ namespace mandua::gui {
 class MarkdownView : public wxHtmlWindow {
  public:
   /** @brief Creates an empty view.
-   * @param parent Owning window.
+   * @param parent Owning window, which scrolls it.
    * @param root Notes directory, which images must be inside.
    * @param settings Preferences; must outlive the view.
    */
-  MarkdownView(wxWindow* parent, std::filesystem::path root,
+  MarkdownView(SmoothView* parent, std::filesystem::path root,
                const Settings& settings);
 
   /** @brief Shows a note, keeping the scroll position if it is the same one.
@@ -43,6 +44,7 @@ class MarkdownView : public wxHtmlWindow {
   void Refill();
   int Column() const;
 
+  SmoothView* scroller_;
   std::filesystem::path root_;
   const Settings& settings_;
   std::function<void(const std::string&)> follow_;

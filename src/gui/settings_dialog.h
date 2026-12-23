@@ -4,7 +4,9 @@
 #include <wx/scrolwin.h>
 
 #include <functional>
+#include <memory>
 
+#include "gui/scroll.h"
 #include "mandua/settings.h"
 
 namespace mandua::gui {
@@ -26,6 +28,7 @@ class SettingsDialog : public wxDialog {
   void Rescale();
 
   wxScrolledWindow* body_;
+  std::unique_ptr<Glide> glide_;
 };
 
 }  // namespace mandua::gui

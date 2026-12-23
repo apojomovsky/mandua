@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "gui/scroll.h"
 #include "mandua/format.h"
 #include "mandua/live_view.h"
 #include "mandua/settings.h"
@@ -21,10 +22,10 @@ namespace mandua::gui {
 class Editor : public wxStyledTextCtrl {
  public:
   /** @brief Creates an empty editor.
-   * @param parent Owning window.
+   * @param parent Owning window, which scrolls it.
    * @param settings Appearance and editing preferences.
    */
-  Editor(wxWindow* parent, const Settings& settings);
+  Editor(SmoothView* parent, const Settings& settings);
 
   /** @brief Applies preferences and the current theme.
    * @param settings Appearance and editing preferences.
@@ -153,6 +154,9 @@ class Editor : public wxStyledTextCtrl {
   void Restore(VimResult::History history);
   void ShowMode();
 
+  SmoothView* scroller_;
+  // Width the column was centred in.
+  int centred_ = -1;
   markdown::LiveView live_;
   // Styles in use, kept in step with the text; stale while it changes.
   std::string styles_;

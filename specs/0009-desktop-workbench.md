@@ -33,6 +33,18 @@ this one applies. Behaviour and shortcuts follow VS Code.
 - A pane closes with its last tab and its neighbour takes the space. Only the
   focused pane marks its tab with the accent colour, and new tabs open there.
 
+## Scrolling
+
+- The editor, the formatted view, the lists and the settings scroll by pixels, so
+  a line may be cut at the top or bottom.
+- A step of a mouse wheel glides to its place in an eighth of a second, slowing
+  down; more steps meanwhile add up. A touchpad already sends small movements,
+  which are followed directly. So is the scroll bar.
+- `PageUp`, `PageDown`, `Home`, `End` and the arrows glide in the formatted view.
+  In the editor they move the cursor, which is brought into view at once, on a
+  whole line.
+- Nothing glides when the desktop has animations turned off.
+
 ## Session file
 
 `.mandua/session` holds one note identifier per line in tab order, followed by

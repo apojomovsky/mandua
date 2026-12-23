@@ -32,7 +32,7 @@ add_custom_target(mandua_build_info
   BYPRODUCTS ${build_info} VERBATIM)
 
 add_library(mandua_core src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
-            src/merge.cc src/note_tree.cc src/pane_layout.cc src/search_index.cc src/settings.cc src/text.cc src/theme.cc src/vim.cc
+            src/merge.cc src/note_tree.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/text.cc src/theme.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
 target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_BINARY_DIR}/generated")
@@ -88,7 +88,7 @@ if(MANDUA_GUI)
   configure_file(cmake/logo.h.in generated/mandua_logo.h @ONLY)
   add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/logo.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
-                 src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
+                 src/gui/scroll.cc src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
                  src/gui/tab_art.cc src/gui/tab_pane.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src "${CMAKE_BINARY_DIR}/generated")
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
@@ -109,7 +109,7 @@ if(BUILD_TESTING)
                  tests/note_tree_test.cc tests/mcp_test.cc tests/vim_test.cc
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
-                 tests/wiki_links_test.cc tests/pane_layout_test.cc
+                 tests/wiki_links_test.cc tests/pane_layout_test.cc tests/scroll_motion_test.cc
                  tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3

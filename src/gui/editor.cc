@@ -111,13 +111,31 @@ class Editor::Drop : public wxDropTarget {
   wxTextDataObject* text_;
 };
 
-Editor::Editor(wxWindow* parent, const Settings& settings)
+Editor::Editor(SmoothView* parent, const Settings& settings)
     : wxStyledTextCtrl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                       wxBORDER_NONE) {
+                       wxBORDER_NONE),
+      scroller_(parent) {
   SetCodePage(wxSTC_CP_UTF8);
   for (int margin = 0; margin < 5; ++margin) SetMarginWidth(margin, 0);
   SetMarginType(0, wxSTC_MARGIN_NUMBER);
   SetUseHorizontalScrollBar(false);
+  SetUseVerticalScrollBar(false);
+  scroller_->Hold(this,
+                  {[this] {
+                     return TextHeight(0);
+                   },
+                   [this](int) {
+                     // The last line can be scrolled to the top.
+                     return (VisibleFromDocLine(GetLineCount()) - 1) *
+                            TextHeight(0);
+                   },
+                   [this] {
+                     return GetFirstVisibleLine();
+                   },
+                   [this](int line) {
+                     SetFirstVisibleLine(line);
+                   }},
+                  /*spare=*/0);
   SetEndAtLastLine(false);
   SetUseTabs(false);
   // The window offers its own context menu.
@@ -126,7 +144,11 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
   vim_.UseClipboard(ReadClipboard, WriteClipboard);
   ApplyAppearance(settings);
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
-    CentreColumn();
+    // Scrolling changes the height only.
+    if (event.GetSize().GetWidth() != centred_) {
+      centred_ = event.GetSize().GetWidth();
+      CentreColumn();
+    }
     event.Skip();
   });
   Bind(wxEVT_KEY_DOWN, &Editor::HandleKeyDown, this);
@@ -153,7 +175,13 @@ Editor::Editor(wxWindow* parent, const Settings& settings)
   });
   Bind(wxEVT_STC_UPDATEUI, [this](wxStyledTextEvent& event) {
     // Showing symbols moves the text, which must not happen under a drag.
-    if (stale_ || !wxGetMouseState().LeftIsDown()) ShowLive();
+    const bool dragging = wxGetMouseState().LeftIsDown();
+    const bool scrolled = (event.GetUpdated() & ~wxSTC_UPDATE_V_SCROLL) == 0;
+    if (stale_ || !(dragging || scrolled)) ShowLive();
+    scroller_->Follow();
+    if (!dragging && !scrolled) {
+      scroller_->Uncover(PointFromPosition(GetCurrentPos()).y);
+    }
     event.Skip();
   });
   Bind(wxEVT_STC_PAINTED, [this](wxStyledTextEvent&) {
