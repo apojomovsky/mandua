@@ -374,7 +374,6 @@ void MainFrame::RequestSync() {
 wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
   title_ = new Bar(panel, {&Theme::sidebar, 12, wxFONTWEIGHT_BOLD, 44});
-  title_->SetPicture(Logo(22));
   title_->OnRightClick(
       [this] {
         NewNote();
@@ -550,7 +549,7 @@ void MainFrame::RefreshBacklinks() {
 wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
   panel->SetBackgroundStyle(wxBG_STYLE_PAINT);
-  panel->Bind(wxEVT_PAINT, [this, panel, logo = Logo(72)](wxPaintEvent&) {
+  panel->Bind(wxEVT_PAINT, [this, panel](wxPaintEvent&) {
     wxAutoBufferedPaintDC dc(panel);
     const Theme& colours = Colours();
     dc.SetBackground(wxBrush(colours.surface));
@@ -558,7 +557,7 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
     const wxSize size = panel->GetClientSize();
     int top = size.GetHeight() / 2 - Px(panel, 145);
     const int side = Px(panel, 72);
-    dc.DrawBitmap(logo.GetBitmap(wxSize(side, side)),
+    dc.DrawBitmap(Logo(side).GetBitmap(wxSize(side, side)),
                   (size.GetWidth() - side) / 2, top, /*useMask=*/true);
     top += side + Px(panel, 14);
     const auto line = [&](const wxString& text, double points,
@@ -625,6 +624,7 @@ void MainFrame::ApplyAppearance() {
   search_->SetFont(UiFont(10.5));
   find_->SetFont(UiFont(10.5));
   title_->Restyle();
+  title_->SetPicture(Logo(24));
   title_->SetLeft("Mandu'a", colours.bright);
   title_->SetRight("+", colours.accent);
   title_->SetItem(
