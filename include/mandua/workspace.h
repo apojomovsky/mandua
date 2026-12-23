@@ -24,6 +24,16 @@ struct SaveResult {
   bool conflict;
 };
 
+/** @brief Outcome of moving a folder. */
+struct FolderMove {
+  /** @brief New path of the folder. */
+  std::string path;
+  /** @brief Previous and new identifiers of the notes in it. */
+  std::vector<std::pair<std::string, std::string>> notes;
+  /** @brief Other notes whose links were rewritten. */
+  std::vector<std::string> relinked;
+};
+
 /** @brief A line of another note linking to a note. */
 struct Backlink {
   /** @brief Note holding the link. */
@@ -142,6 +152,25 @@ class Workspace {
   std::string Rename(std::string_view id, std::string_view name,
                      std::vector<std::string>* relinked = nullptr);
 
+  /** @brief Gives a folder a new name, possibly inside another folder.
+   *
+   * Everything in it moves along, and links are rewritten as by Rename.
+   * @param path Existing folder.
+   * @param name New name, as accepted by CreateFolder.
+   * @return Where it went and what changed.
+   * @throws std::invalid_argument if the folder is absent or holds the
+   * attachments, or the name is unusable, taken or inside the folder.
+   * @throws std::runtime_error if the folder cannot be moved.
+   */
+  FolderMove RenameFolder(std::string_view path, std::string_view name);
+
+  /** @brief Moves a folder and everything in it to the trash directory.
+   * @param path Existing folder.
+   * @throws std::invalid_argument if it is absent or holds the attachments.
+   * @throws std::runtime_error if the folder cannot be moved.
+   */
+  void TrashFolder(std::string_view path);
+
   /** @brief Follows a wiki link, creating the note if there is none.
    * @param from Note holding the link.
    * @param target Target as written.
@@ -195,6 +224,13 @@ class Workspace {
 
  private:
   void Announce();
+  [[nodiscard]] std::filesystem::path MovableFolder(
+      std::string_view path) const;
+  std::vector<std::string> Relink(
+      const std::vector<std::string>& before,
+      const std::function<std::string(const std::string&)>& renames);
+  std::filesystem::path TrashPath(std::string_view path,
+                                  std::string_view extension) const;
   void RefreshIndex();
 
   std::function<void()> changed_;

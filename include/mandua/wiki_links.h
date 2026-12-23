@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -69,22 +70,21 @@ class LinkResolver {
 [[nodiscard]] std::string NewLinkedNote(std::string_view from,
                                         std::string_view target);
 
-/** @brief Rewrites links so that they survive a rename.
+/** @brief Gives the new identifier of a note, or the same if it stays. */
+using Renames = std::function<std::string(const std::string& id)>;
+
+/** @brief Rewrites links so that they survive notes being renamed.
  * @param source Contents of one note.
- * @param from_before Identifier of that note before the rename.
- * @param from_after Identifier of that note after it.
- * @param before Notes before the rename.
- * @param after Notes after it.
- * @param old_id Identifier that was renamed.
- * @param new_id What it was renamed to.
+ * @param from Identifier of that note before.
+ * @param before Notes before.
+ * @param after Notes after.
+ * @param renames What each note is called after.
  * @return Contents, changed only in targets that would otherwise break.
  */
 [[nodiscard]] std::string Retarget(std::string_view source,
-                                   std::string_view from_before,
-                                   std::string_view from_after,
+                                   const std::string& from,
                                    const LinkResolver& before,
                                    const LinkResolver& after,
-                                   std::string_view old_id,
-                                   std::string_view new_id);
+                                   const Renames& renames);
 
 }  // namespace mandua

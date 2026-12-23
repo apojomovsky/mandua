@@ -42,6 +42,13 @@ class EditSession {
   const std::string& Rename(std::string_view name,
                             std::vector<std::string>* relinked = nullptr);
 
+  /** @brief Keeps the session on a note that was moved with its folder.
+   * @param id New identifier of the open note.
+   * @return True if the contents changed too, as when links were rewritten.
+   * @throws std::runtime_error if the note cannot be read.
+   */
+  bool Follow(std::string_view id);
+
   /** @brief Gets the open note's identifier.
    * @return Identifier, empty when no note is open.
    */

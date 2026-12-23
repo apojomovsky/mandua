@@ -73,7 +73,7 @@ void NoteList::Press(const wxMouseEvent& event) {
 }
 
 void NoteList::Point(const wxMouseEvent& event) {
-  if (pressed_ && handlers_.drag && pressed_->kind == ListItem::Kind::kNote) {
+  if (pressed_ && handlers_.drag) {
     const wxPoint moved = event.GetPosition() - pressed_at_;
     const int threshold = Px(this, 5);
     dragging_ = dragging_ || std::abs(moved.x) > threshold ||
@@ -152,6 +152,28 @@ bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
   return false;
 }
 
+std::optional<wxString> NoteList::FolderAt(const wxPoint& point) const {
+  const wxPoint inside = ScreenToClient(point);
+  if (!GetClientRect().Contains(inside)) return std::nullopt;
+  const int row = VirtualHitTest(inside.y);
+  if (row < 0 || row >= static_cast<int>(items_.size())) return wxString();
+  const ListItem& item = items_[static_cast<std::size_t>(row)];
+  if (item.kind == ListItem::Kind::kFolder) return item.key;
+  return item.key.Contains("/") ? item.key.BeforeLast('/') : wxString();
+}
+
+void NoteList::Mark(std::optional<wxString> folder) {
+  if (marked_ == folder) return;
+  marked_ = std::move(folder);
+  Refresh();
+}
+
+bool NoteList::Marked(const ListItem& item) const {
+  return marked_ &&
+         (item.key.StartsWith(*marked_ + "/") ||
+          (item.kind == ListItem::Kind::kFolder && item.key == *marked_));
+}
+
 void NoteList::Move(int delta) {
   if (items_.empty()) return;
   const int last = static_cast<int>(items_.size()) - 1;
@@ -209,7 +231,9 @@ void NoteList::HandleKey(wxKeyEvent& event) {
 
 void NoteList::Paint() {
   wxAutoBufferedPaintDC buffer(this);
-  buffer.SetBackground(wxBrush(Colours().*background_));
+  const bool all = marked_ && marked_->empty();
+  buffer.SetBackground(
+      wxBrush(all ? Colours().selection : Colours().*background_));
   buffer.Clear();
   wxGCDC dc(buffer);
   dc.SetFont(GetFont());
@@ -224,6 +248,11 @@ void NoteList::Paint() {
 void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   const ListItem& item = items_[row];
   const bool selected = static_cast<int>(row) == selected_;
+  if (Marked(item)) {
+    dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.SetBrush(wxBrush(Colours().selection));
+    dc.DrawRectangle(area);
+  }
   wxRect pill = area;
   pill.Deflate(Px(this, 8), Px(this, 1));
   if (selected || static_cast<int>(row) == hover_) {

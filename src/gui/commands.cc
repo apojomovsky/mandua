@@ -198,6 +198,12 @@ void MainFrame::SaveCommand() {
 }
 
 void MainFrame::RenameCommand() {
+  // In the sidebar, F2 is about the selected folder.
+  const ListItem* row = tree_->Current();
+  if (tree_->HasFocus() && row != nullptr &&
+      row->kind == ListItem::Kind::kFolder) {
+    return RenameFolder(row->key.utf8_string());
+  }
   if (auto* document = Current()) RenameNote(document->Id());
 }
 
@@ -482,10 +488,7 @@ void MainFrame::RevealCommand() {
   auto* document = Current();
   if (document == nullptr) return;
   const std::string& id = document->Id();
-  for (auto slash = id.find('/'); slash != std::string::npos;
-       slash = id.find('/', slash + 1)) {
-    collapsed_.erase(id.substr(0, slash));
-  }
+  ShowPath(id);
   search_->ChangeValue("");
   RefreshSidebar();
   FocusSidebarCommand();

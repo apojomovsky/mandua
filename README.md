@@ -60,7 +60,9 @@ Code:
 
 *New Folder* is the button beside `+`, and is also in the sidebar menus. An empty
 folder can be removed from its menu; it is not synchronized until it holds a
-note. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager;
+note. Drag notes and folders onto a folder to move them, or below the last row to
+take them out; `F2` renames the selected folder. Links follow. *Move to Trash*
+moves a folder with everything in it to `.trash/`. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager;
 as the app runs in Docker, this needs `xdg-dbus-proxy` on the host (installed
 with Flatpak), which lets the app reach the file manager and nothing else. See
 the [folders specification](specs/0016-folders.md). *About Mandu'a* in the Help
@@ -141,7 +143,8 @@ make mcp-config                       # or NOTES=/path/to/notes
 
 This builds the server and prints the configuration to add to your MCP client.
 Agents can list, find, search, read, create, edit, append to, rename and trash
-notes, create folders and remove empty ones, follow their links and backlinks, attach and read files, and synchronize,
+notes, create, rename and
+trash folders, follow their links and backlinks, attach and read files, and synchronize,
 as described in the
 [MCP specification](specs/0006-mcp-server.md). An edit is refused if the note
 changed since the agent read it, and trashed notes stay in `.trash/`. The server

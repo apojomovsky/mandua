@@ -285,6 +285,20 @@ Json RemoveFolder(Workspace& workspace, const Json& arguments) {
   return {{"id", id}, {"removed", true}};
 }
 
+Json RenameFolder(Workspace& workspace, const Json& arguments) {
+  const auto move = workspace.RenameFolder(Argument(arguments, "id"),
+                                           Text(arguments, "name"));
+  return {{"id", move.path},
+          {"moved", move.notes.size()},
+          {"updated", move.relinked}};
+}
+
+Json TrashFolder(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  workspace.TrashFolder(id);
+  return {{"id", id}, {"trashed", true}};
+}
+
 Json NoteLinks(Workspace& workspace, const Json& arguments) {
   const auto id = Argument(arguments, "id");
   Contents(workspace, id);
@@ -341,7 +355,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 15> kTools = {{
+constexpr std::array<Tool, 17> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
@@ -382,6 +396,13 @@ constexpr std::array<Tool, 15> kTools = {{
      "name", false, false, CreateFolder},
     {"remove_folder", "Remove a folder that holds nothing.", "id", false, true,
      RemoveFolder},
+    {"rename_folder",
+     "Rename or move a folder with everything in it, rewriting [[wiki links]]. "
+     "`name` is the full new path, like `archive/2026`.",
+     "id name", false, false, RenameFolder},
+    {"trash_folder",
+     "Move a folder and everything in it to the recoverable trash.", "id",
+     false, true, TrashFolder},
     {"sync_notes",
      "Synchronize with the user's server now. Success means everything is "
      "synchronized; the lists cover this run only, so changes already moved by "

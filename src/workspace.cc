@@ -214,6 +214,26 @@ void Workspace::Announce() {
   if (changed_) changed_();
 }
 
+// Brings links up to date after files moved. Returns the notes that changed
+// without having moved.
+std::vector<std::string> Workspace::Relink(const std::vector<std::string>& ids,
+                                           const Renames& renames) {
+  const LinkResolver before(ids);
+  const LinkResolver after(store_.List());
+  std::vector<std::string> relinked;
+  for (const auto& id : ids) {
+    const std::string now = renames(id);
+    const auto contents = store_.Read(now);
+    if (!contents) continue;
+    const auto edited = Retarget(RelinkAttachments(*contents, id, now), id,
+                                 before, after, renames);
+    if (edited == *contents) continue;
+    store_.Save(now, edited);
+    if (now == id) relinked.push_back(id);
+  }
+  return relinked;
+}
+
 std::string Workspace::Rename(std::string_view id, std::string_view name,
                               std::vector<std::string>* relinked) {
   if (!store_.Read(id)) {
@@ -223,46 +243,95 @@ std::string Workspace::Rename(std::string_view id, std::string_view name,
   if (renamed != id) {
     {
       const std::lock_guard lock(FilesMutex());
-      const LinkResolver before(store_.List());
+      const auto before = store_.List();
       store_.Rename(id, renamed);
-      const auto ids = store_.List();
-      const LinkResolver after(ids);
-      for (const auto& note : ids) {
-        const auto contents = store_.Read(note);
-        if (!contents) continue;
-        const bool moved = note == renamed;
-        auto edited =
-            moved ? RelinkAttachments(*contents, id, renamed) : *contents;
-        edited = Retarget(edited, moved ? id : std::string_view(note), note,
-                          before, after, id, renamed);
-        if (edited == *contents) continue;
-        store_.Save(note, edited);
-        if (!moved && relinked != nullptr) relinked->push_back(note);
-      }
+      auto changed = Relink(before, [&](const std::string& note) {
+        return note == id ? renamed : note;
+      });
+      if (relinked != nullptr) *relinked = std::move(changed);
     }
     Announce();
   }
   return renamed;
 }
 
-bool Workspace::Trash(std::string_view id) {
-  if (!store_.Read(id)) return false;
-  const auto relative = [](const std::string& name) {
-    return std::filesystem::path(std::u8string(name.begin(), name.end()));
-  };
-  const std::string name(id);
-  const auto directory = root_ / ".trash";
-  auto destination = directory / relative(name + ".md");
-  for (int n = 2; std::filesystem::exists(destination); ++n) {
-    destination = directory / relative(name + "-" + std::to_string(n) + ".md");
+std::filesystem::path Workspace::MovableFolder(std::string_view path) const {
+  auto folder = store_.FolderPath(path);
+  if (path == "assets") {
+    throw std::invalid_argument("The assets folder holds the attachments");
   }
-  std::filesystem::create_directories(destination.parent_path());
+  if (!std::filesystem::exists(folder)) {
+    throw std::invalid_argument("Folder not found: " + std::string(path));
+  }
+  return folder;
+}
+
+FolderMove Workspace::RenameFolder(std::string_view path,
+                                   std::string_view name) {
+  const auto source = MovableFolder(path);
+  FolderMove move{TrimParts(name), {}, {}};
+  if (move.path == path) return move;
+  const std::string inside = std::string(path) + "/";
+  if (move.path.starts_with(inside)) {
+    throw std::invalid_argument("A folder cannot go inside itself");
+  }
+  const auto destination = store_.FolderPath(move.path);
+  if (move.path == "assets" || std::filesystem::exists(destination)) {
+    throw std::invalid_argument("A folder named " + move.path +
+                                " already exists");
+  }
   {
     const std::lock_guard lock(FilesMutex());
-    std::filesystem::rename(root_ / relative(name + ".md"), destination);
+    const auto before = store_.List();
+    std::filesystem::create_directories(destination.parent_path());
+    std::filesystem::rename(source, destination);
+    const auto renames = [&](const std::string& note) {
+      return note.starts_with(inside)
+                 ? move.path + note.substr(inside.size() - 1)
+                 : note;
+    };
+    move.relinked = Relink(before, renames);
+    for (const auto& note : before) {
+      if (note.starts_with(inside))
+        move.notes.emplace_back(note, renames(note));
+    }
+  }
+  Announce();
+  return move;
+}
+
+// A free place in the trash, numbered if the name was trashed before.
+std::filesystem::path Workspace::TrashPath(std::string_view path,
+                                           std::string_view extension) const {
+  const std::string name(path);
+  const auto directory = root_ / ".trash";
+  auto destination = directory / PathFromUtf8(name + std::string(extension));
+  for (int n = 2; std::filesystem::exists(destination); ++n) {
+    destination = directory / PathFromUtf8(name + "-" + std::to_string(n) +
+                                           std::string(extension));
+  }
+  std::filesystem::create_directories(destination.parent_path());
+  return destination;
+}
+
+bool Workspace::Trash(std::string_view id) {
+  if (!store_.Read(id)) return false;
+  {
+    const std::lock_guard lock(FilesMutex());
+    std::filesystem::rename(root_ / PathFromUtf8(std::string(id) + ".md"),
+                            TrashPath(id, ".md"));
   }
   Announce();
   return true;
+}
+
+void Workspace::TrashFolder(std::string_view path) {
+  const auto folder = MovableFolder(path);
+  {
+    const std::lock_guard lock(FilesMutex());
+    std::filesystem::rename(folder, TrashPath(path, ""));
+  }
+  Announce();
 }
 
 }  // namespace mandua

@@ -19,7 +19,8 @@ this one applies. Behaviour and shortcuts follow VS Code.
 - Dragging a tab or a sidebar note over a pane highlights where it would land.
   Within 30% of a side it splits the pane there, side by side for left and right
   and stacked for top and bottom; the nearest side wins. In the middle it joins
-  the pane, and over the tabs it goes before the tab under the pointer.
+  the pane, and over the tabs it goes before the tab under the pointer. In the
+  sidebar it moves the file instead; see [folders](0016-folders.md).
 - Panes split freely inside other panes. The new pane takes half of the space.
 - Nothing is highlighted or changed where a drop has no effect: the pane a tab
   is already in, or a side of a pane whose only tab is the dragged one.
