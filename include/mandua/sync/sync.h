@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -60,16 +62,36 @@ class Busy : public std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
+/** @brief How far a synchronization is; receiving comes before sending. */
+struct Progress {
+  /** @brief Whether files here are being looked at and sent. */
+  bool sending = false;
+  /** @brief Files done in this half. */
+  std::size_t done = 0;
+  /** @brief Files of this half. */
+  std::size_t total = 0;
+};
+
+/** @brief Receives the progress of a synchronization. */
+using ProgressListener = std::function<void(const Progress&)>;
+
+/** @brief Tells whether a folder has anything to synchronize.
+ * @param root Notes directory.
+ * @return True if it holds a file that is not hidden.
+ */
+[[nodiscard]] bool HoldsFiles(const std::filesystem::path& root);
+
 /** @brief Brings a notes directory and a server to the same state.
  * @param root Notes directory.
  * @param remote Server to use.
  * @param key Unlocked vault.
+ * @param progress Told before each file; may be empty.
  * @return What changed.
  * @throws std::runtime_error if the server fails, holds another vault or served
  * altered content, if another synchronization is running, or if every
  * synchronized file disappeared.
  */
 Report Synchronize(const std::filesystem::path& root, Remote& remote,
-                   const VaultKey& key);
+                   const VaultKey& key, const ProgressListener& progress = {});
 
 }  // namespace mandua::sync

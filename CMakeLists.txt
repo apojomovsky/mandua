@@ -47,7 +47,7 @@ else()
 endif()
 
 add_library(mandua_sync src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/http.cc
-            src/sync/identity.cc src/sync/server_store.cc
+            src/sync/identity.cc src/sync/server_store.cc src/sync/setup.cc
             src/sync/state.cc src/sync/sync.cc src/sync/vault.cc)
 target_include_directories(mandua_sync PRIVATE src)
 find_package(Threads REQUIRED)
@@ -73,9 +73,9 @@ target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync
 add_executable(mandua-mcp src/mcp/main.cc)
 target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
-add_library(mandua_tui_lib src/tui/colours.cc src/tui/editor.cc src/tui/folder.cc src/tui/panes.cc src/tui/preview.cc src/tui/tui.cc)
+add_library(mandua_tui_lib src/tui/colours.cc src/tui/editor.cc src/tui/folder.cc src/tui/panes.cc src/tui/preview.cc src/tui/setup_panel.cc src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
-target_link_libraries(mandua_tui_lib PUBLIC mandua_core ftxui::component ftxui::dom ftxui::screen)
+target_link_libraries(mandua_tui_lib PUBLIC mandua_sync ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui src/tui/main.cc)
 target_link_libraries(mandua-tui PRIVATE mandua_tui_lib mandua_sync)
 
@@ -91,7 +91,7 @@ if(MANDUA_GUI)
   configure_file(cmake/logo.h.in generated/mandua_logo.h @ONLY)
   add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/logo.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
-                 src/gui/scroll.cc src/gui/settings_dialog.cc src/gui/strike.cc src/gui/sync_dialog.cc
+                 src/gui/scroll.cc src/gui/settings_dialog.cc src/gui/strike.cc src/gui/device_dialog.cc src/gui/sync_dialog.cc
                  src/gui/tab_art.cc src/gui/tab_pane.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src "${CMAKE_BINARY_DIR}/generated")
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
@@ -113,7 +113,7 @@ if(BUILD_TESTING)
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
                  tests/wiki_links_test.cc tests/pane_layout_test.cc tests/scroll_motion_test.cc
-                 tests/connection_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc)
+                 tests/connection_test.cc tests/setup_test.cc tests/tui_setup_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

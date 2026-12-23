@@ -37,6 +37,7 @@
 #include "mandua/note_tree.h"
 #include "mandua/pane_layout.h"
 #include "mandua/settings.h"
+#include "mandua/sync/setup.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
 #include "mandua/wiki_links.h"
@@ -45,6 +46,7 @@
 #include "tui/folder.h"
 #include "tui/panes.h"
 #include "tui/preview.h"
+#include "tui/setup_panel.h"
 
 namespace mandua {
 namespace {
@@ -74,6 +76,7 @@ enum class Mode {
   kPalette,
   kAbout,
   kSettings,
+  kSetup,
   kFiles
 };
 
@@ -224,6 +227,11 @@ constexpr Option kOptions[] = {
     Flag<&Settings::mouse>("Mouse"),
     Flag<&Settings::auto_sync>("Automatic sync"),
 };
+// After those, a row that opens the setup.
+constexpr std::size_t kSetupRow = std::size(kOptions);
+
+// The choices of a new folder.
+constexpr const char* kWelcome[] = {"Start Fresh", "Connect to My Server"};
 
 // Gives everything the colours of the theme, where nothing else was chosen.
 class Canvas : public ftxui::Node {
@@ -356,6 +364,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles) {
       return wanted_.empty() ? empty_ : palette_;
     }
+    if (mode_ == Mode::kSetup) return panel_;
     return nullptr;
   }
 
@@ -394,6 +403,11 @@ class Tui : public ftxui::ComponentBase {
                                    : " ⏎ edit  n new  f folder  r rename or "
                                      "move  c copy  d trash  / search") |
                color(Colours().muted);
+    }
+    if (mode_ == Mode::kList && offers_setup_ && status_.empty()) {
+      prompt = text(" Keep these notes here, or on a server of yours too.") |
+               color(Colours().muted);
+      keys = "↑↓ select  ⏎ accept  n new note  q quit";
     }
     if (mode_ == Mode::kEditor) {
       const bool typing = tab_->editor->Typing();
@@ -438,6 +452,8 @@ class Tui : public ftxui::ComponentBase {
       keys = "type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close";
     } else if (mode_ == Mode::kSettings) {
       keys = "↑↓ select  ←→ ⏎ change  Esc close";
+    } else if (mode_ == Mode::kSetup) {
+      keys = "Tab ↑↓ move  ⏎ accept  Esc close";
     } else if (mode_ == Mode::kAbout) {
       keys = "any key goes back";
     } else if (mode_ == Mode::kSearch) {
@@ -480,9 +496,14 @@ class Tui : public ftxui::ComponentBase {
       screen = dbox({std::move(screen), SettingsView()});
     } else if (mode_ == Mode::kFiles) {
       screen = dbox({std::move(screen), FilesView()});
+    } else if (mode_ == Mode::kSetup) {
+      // Not Placed, which would hide the cursor of its fields.
+      const int columns = screen_box_.x_max - screen_box_.x_min + 1;
+      screen = dbox({std::move(screen), panel_->Draw(columns)});
     }
     return std::make_shared<Canvas>(
-        std::move(screen), landing_ ? landing_->box : Box{0, -1, 0, -1});
+        std::move(screen) | reflect(screen_box_),
+        landing_ ? landing_->box : Box{0, -1, 0, -1});
   }
 
   bool OnEvent(Event event) override {
@@ -510,7 +531,7 @@ class Tui : public ftxui::ComponentBase {
     return mode_ == Mode::kEditor || mode_ == Mode::kFind ||
            mode_ == Mode::kFormat ||
            ((mode_ == Mode::kPalette || mode_ == Mode::kSettings ||
-             mode_ == Mode::kFiles) &&
+             mode_ == Mode::kFiles || mode_ == Mode::kSetup) &&
             back_ == Mode::kEditor);
   }
 
@@ -659,6 +680,10 @@ class Tui : public ftxui::ComponentBase {
       return PointPalette(mouse);
     }
     if (mode_ == Mode::kSettings) return PointSettings(mouse);
+    if (mode_ == Mode::kSetup) {
+      panel_->Point(mouse);
+      return ClosePanel();
+    }
     if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
       return Wheel(mouse.x, mouse.y,
                    mouse.button == Mouse::WheelDown ? kWheelRows : -kWheelRows);
@@ -696,6 +721,11 @@ class Tui : public ftxui::ComponentBase {
         if (format_boxes_[i].Contain(mouse.x, mouse.y)) {
           return PickFormat(i < std::size(kFormats) ? kFormats[i].key : 'x');
         }
+      }
+    }
+    if (offers_setup_ && mode_ == Mode::kList) {
+      for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
+        if (welcome_boxes_[i].Contain(mouse.x, mouse.y)) return Welcome(i);
       }
     }
     if (list_box_.Contain(mouse.x, mouse.y)) return ClickList(mouse, twice);
@@ -1054,6 +1084,10 @@ class Tui : public ftxui::ComponentBase {
       return HandlePalette(std::move(event));
     }
     if (mode_ == Mode::kSettings) return HandleSettings(event);
+    if (mode_ == Mode::kSetup) {
+      panel_->OnEvent(std::move(event));
+      return ClosePanel();
+    }
     if (event == Event::CtrlP) return QuickOpen();
     if (event == Event::CtrlW) return CloseCurrent();
     if (event == Event::CtrlB) return ToggleSidebar();
@@ -1182,6 +1216,13 @@ class Tui : public ftxui::ComponentBase {
   void HandleList(const Event& event) {
     status_.clear();
     list_follow_ = true;
+    if (offers_setup_) {
+      if (event == Event::Return) return Welcome(welcome_);
+      if (event == Event::ArrowUp || event == Event::ArrowDown) {
+        welcome_ = event == Event::ArrowUp ? 0 : 1;
+        return;
+      }
+    }
     if (event == Event::ArrowUp || event == Event::Character('k')) {
       Move(-1);
     } else if (event == Event::ArrowDown || event == Event::Character('j')) {
@@ -1304,6 +1345,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Paste(std::string text) {
+    if (mode_ == Mode::kSetup) return panel_->Paste(std::move(text));
     if (mode_ == Mode::kEditor) return tab_->editor->Paste(text);
     const auto field = mode_ == Mode::kSearch    ? search_
                        : mode_ == Mode::kName    ? name_
@@ -1521,10 +1563,56 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void SyncNow() {
-    if (host_.request) host_.request();
-    if (!host_.status || host_.status().empty()) {
-      status_ = "Sync is not set up for these notes";
+    const bool known = host_.status && !host_.status().empty();
+    if (!known && !sync::DeviceJob(workspace_.Root()).ready()) {
+      return SetUpSync();
     }
+    if (host_.request) host_.request();
+  }
+
+  void SetUpSync() { OpenPanel(SetupPanel::Purpose::kConnect); }
+  void AddDevice() { OpenPanel(SetupPanel::Purpose::kShare); }
+
+  void OpenPanel(SetupPanel::Purpose purpose) {
+    if (!Save()) return;
+    status_.clear();
+    panel_ = std::make_shared<SetupPanel>(
+        workspace_.Root(), purpose,
+        SetupPanel::Host{host_.wake, host_.request, host_.copy, host_.sync});
+    Add(panel_);
+    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    mode_ = Mode::kSetup;
+  }
+
+  // Once the user is done with it.
+  void ClosePanel() {
+    if (!panel_->Closed()) return;
+    panel_->Detach();
+    panel_.reset();
+    mode_ = back_;
+    Relist();
+  }
+
+  void Welcome(std::size_t choice) {
+    if (choice == 1) return SetUpSync();
+    ChangeSettings([](Settings& settings) {
+      settings.started_fresh = true;
+    });
+    offers_setup_ = false;
+  }
+
+  Element WelcomeView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    Elements rows{
+        text("Welcome to Mandu'a") | bold | color(Colours().accent) | hcenter,
+        text("your second brain") | color(Colours().muted) | hcenter, text("")};
+    for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
+      auto row =
+          text(std::string(i == welcome_ ? " › " : "   ") + kWelcome[i] + " ");
+      if (i == welcome_) row = row | bold | bgcolor(Colours().raised);
+      rows.push_back(row | reflect(welcome_boxes_[i]));
+    }
+    return vbox(std::move(rows)) | center;
   }
 
   void CopyPath() {
@@ -1642,7 +1730,7 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::ArrowUp || event == Event::Character('k')) {
       if (option_ > 0) --option_;
     } else if (event == Event::ArrowDown || event == Event::Character('j')) {
-      if (option_ + 1 < std::size(kOptions)) ++option_;
+      if (option_ < kSetupRow) ++option_;
     } else if (event == Event::ArrowRight || event == Event::Return ||
                event == Event::Character(' ')) {
       ChangeOption(1);
@@ -1652,6 +1740,10 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void ChangeOption(int step) {
+    if (option_ == kSetupRow) {
+      mode_ = back_;
+      return SetUpSync();
+    }
     ChangeSettings([&](Settings& settings) {
       kOptions[option_].change(settings, step);
     });
@@ -1663,7 +1755,7 @@ class Tui : public ftxui::ComponentBase {
     if (offers_box_.Contain(mouse.x, mouse.y)) {
       const auto row =
           offers_top_ + static_cast<std::size_t>(mouse.y - offers_box_.y_min);
-      if (row >= std::size(kOptions)) return;
+      if (row > kSetupRow) return;
       option_ = row;
       return ChangeOption(1);
     }
@@ -1676,6 +1768,7 @@ class Tui : public ftxui::ComponentBase {
       rows.push_back({Offer::Kind::kCommand, "", option.name,
                       "‹ " + option.value(settings_) + " ›"});
     }
+    rows.push_back({Offer::Kind::kCommand, "", "Sync server", "set up…"});
     return Overlay(ftxui::text("Settings") | ftxui::bold, std::move(rows),
                    option_);
   }
@@ -1725,6 +1818,8 @@ class Tui : public ftxui::ComponentBase {
         {"c", &Tui::Duplicate, CommandId::kDuplicate, 'c'},
         {"d", &Tui::AskTrash, CommandId::kTrash, 'd'},
         {"s", &Tui::SyncNow, CommandId::kSync, 's'},
+        {"", &Tui::SetUpSync, CommandId::kSetUpSync, 0},
+        {"", &Tui::AddDevice, CommandId::kAddDevice, 0},
         {"Ctrl+W", &Tui::CloseCurrent, CommandId::kCloseTab, 'w'},
         {"", &Tui::CloseOthers, CommandId::kCloseOthers, 0},
         {"", &Tui::CloseRight, CommandId::kCloseRight, 0},
@@ -2031,6 +2126,11 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Quit() {
+    if (mode_ == Mode::kSetup && !panel_->MayLeave()) {
+      // Says why.
+      panel_->OnEvent(Event::Escape);
+      return;
+    }
     if (Save() || quit_armed_) {
       quit_done_ = true;
       return quit_();
@@ -2526,6 +2626,9 @@ class Tui : public ftxui::ComponentBase {
     const bool focused = &pane == pane_;
     if (focused && mode_ == Mode::kAbout) return AboutView();
     if (pane.shown == nullptr) {
+      if (offers_setup_) {
+        return mode_ == Mode::kSetup ? text("") : WelcomeView();
+      }
       return text(entries_.empty() ? "Press n to write your first note"
                                    : "Select a note to read it") |
              color(Colours().muted) | center;
@@ -2566,6 +2669,8 @@ class Tui : public ftxui::ComponentBase {
 
   void Relist() {
     entries_ = query_.empty() ? workspace_.Tree() : workspace_.Notes(query_);
+    offers_setup_ = query_.empty() && entries_.empty() &&
+                    sync::OffersSetup(workspace_.Root());
     Arrange();
   }
 
@@ -2627,6 +2732,14 @@ class Tui : public ftxui::ComponentBase {
   // Whether the selection moved by itself, away from the note shown.
   bool strayed_ = false;
   std::size_t option_ = 0;
+  // Set while a server is being set up or shared.
+  std::shared_ptr<SetupPanel> panel_;
+  // The whole screen, when it was last drawn.
+  ftxui::Box screen_box_{0, 79, 0, 23};
+  // Whether a new folder may be connected, and which choice is selected.
+  bool offers_setup_ = false;
+  std::size_t welcome_ = 0;
+  ftxui::Box welcome_boxes_[std::size(kWelcome)];
   ftxui::Component search_;
   ftxui::Component name_;
   ftxui::Component find_;

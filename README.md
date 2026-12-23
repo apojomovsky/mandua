@@ -227,15 +227,22 @@ the internet, as the design has had no security audit.
 To run it your own way, such as behind a TLS reverse proxy, start from
 [deploy/compose.yaml](deploy/compose.yaml) and `make server-image`.
 
-On each device:
+On each device, open either app and paste the code:
+
+- A new, empty folder offers *Connect to My Server* right away.
+- Otherwise choose *Set Up Sync*, in the commands of both apps, in their settings
+  and in the File menu of the desktop app.
+
+The first device chooses the passphrase that encrypts the notes; the others ask for
+it. *Add Another Device* shows the code again, on any device that has it. For a
+server behind a proxy, *Advanced* takes its address and token instead.
+
+Without opening an app:
 
 ```sh
 make sync-setup   # Once; asks for the connection code
-make sync         # Without opening an app
+make sync
 ```
-
-Or choose *Set Up Sync* in the File menu of the desktop app and paste the code in
-the first field. For a server behind a proxy, enter its address and token there.
 
 The status bar shows whether the last contact with the server worked: point at it
 for details, click it to synchronize now.

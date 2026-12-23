@@ -9,6 +9,8 @@
 namespace mandua::sync {
 namespace {
 
+constexpr auto kProgressPause = std::chrono::milliseconds(100);
+
 // The connection of the run in progress, so that it can be cancelled.
 struct Connection {
   std::mutex mutex;
@@ -28,7 +30,7 @@ Job DeviceJob(const std::filesystem::path& root) {
               return true;
             }
           },
-          [root, connection] {
+          [root, connection](const ProgressListener& progress) {
             const auto config = LoadConfig(root);
             if (!config)
               throw std::runtime_error("Synchronization is not set up");
@@ -41,13 +43,40 @@ Job DeviceJob(const std::filesystem::path& root) {
               }
               connection->remote = std::move(remote);
             }
-            return Synchronize(root, *using_now, config->key);
+            return Synchronize(root, *using_now, config->key, progress);
           },
           [connection] {
             const std::lock_guard lock(connection->mutex);
             connection->cancelled = true;
             if (connection->remote) connection->remote->Cancel();
           }};
+}
+
+std::string Describe(const AutoStatus& status) {
+  const auto count = [](std::size_t files) {
+    return std::to_string(files) + (files == 1 ? " file" : " files");
+  };
+  const Report& report = status.report;
+  if (status.state == AutoState::kFailed) {
+    return "Sync failed: " + status.error + ". It will be tried again.";
+  }
+  if (status.state != AutoState::kIdle) {
+    if (!status.progress) return "Contacting the server…";
+    return std::string(status.progress->sending ? "Sending " : "Receiving ") +
+           std::to_string(status.progress->done) + " of " +
+           count(status.progress->total) + "…";
+  }
+  std::string text = "Synchronized: " + count(report.downloaded.size()) +
+                     " received, " + std::to_string(report.uploaded.size()) +
+                     " sent.";
+  if (!report.conflicts.empty()) {
+    text += " Both versions were kept of " + count(report.conflicts.size()) +
+            " that differed.";
+  }
+  if (!report.pending.empty()) {
+    text += " Left for the next time: " + count(report.pending.size()) + ".";
+  }
+  return text;
 }
 
 bool ChangedLocalFiles(const Report& report) {
@@ -156,7 +185,13 @@ void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
   try {
     if (job_.ready()) {
       tell({AutoState::kSyncing, {}, {}});
-      report = job_.run();
+      auto told = Clock::now();
+      report = job_.run([&](const Progress& progress) {
+        // Often enough to look alive, whatever the number of files.
+        if (Clock::now() - told < kProgressPause) return;
+        told = Clock::now();
+        tell({AutoState::kSyncing, {}, {}, false, progress});
+      });
       status = {AutoState::kIdle, {}, *report};
     }
   } catch (const Busy&) {

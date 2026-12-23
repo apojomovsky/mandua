@@ -1,0 +1,222 @@
+#!/bin/sh
+# Drives sync and its setup in the real application under a virtual X server.
+# Usage: xvfb-run gui_sync.sh <mandua-gui> <screenshot-directory> <mandua>
+#        <mandua-server>
+set -eu
+
+app=$1
+shots=$2
+cli=$3
+server=$4
+work=$(mktemp -d)
+notes=$work/a
+pid=
+wm=
+served=
+fresh=
+cleanup() {
+  [ -z "$fresh" ] || kill "$fresh" 2>/dev/null || true
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  [ -z "$served" ] || kill "$served" 2>/dev/null || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui sync test: $1" >&2
+  import -window root "$shots/failure-sync.png" || true
+  exit 1
+}
+
+# Waits up to five seconds for a command to succeed.
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.4
+}
+
+text() {
+  xdotool type --delay 30 "$1"
+  sleep 0.4
+}
+
+shot() {
+  import -window root "$shots/$1.png"
+}
+
+start() {
+  "$app" "$notes" &
+  pid=$!
+  eventually xdotool search --onlyvisible --class mandua-gui
+  sleep 1
+}
+
+setting() {
+  grep -q "^$1$" "$notes/.mandua/settings"
+}
+
+mkdir -p "$shots"
+openbox >/dev/null 2>&1 &
+wm=$!
+
+# Automatic sync: edits reach another device, and theirs appear here.
+export MANDUA_TOKEN=smoke-test-token-0123456789
+export MANDUA_PASSPHRASE="correct horse battery"
+"$server" "$work/server" --port 18788 --http >"$work/server.log" &
+served=$!
+eventually curl -s -o /dev/null http://127.0.0.1:18788
+notes=$work/a
+other=$work/b
+mkdir "$notes" "$other"
+printf '# Shared\n' >"$notes/shared.md"
+"$cli" "$notes" sync setup http://127.0.0.1:18788 >/dev/null
+"$cli" "$other" sync setup http://127.0.0.1:18788 >/dev/null
+
+# Waits until the other device receives a line containing the given text.
+received() {
+  tries=30
+  until "$cli" "$other" sync >/dev/null &&
+    "$cli" "$other" show shared | grep -q "$1"; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "not synchronized: $1"
+    sleep 0.5
+  done
+}
+
+start
+key ctrl+End
+text "from the desktop"
+received "from the desktop"
+
+printf '# Shared\nfrom elsewhere\n' | "$cli" "$other" put shared
+"$cli" "$other" sync >/dev/null
+key ctrl+shift+p
+text "sync now"
+key Return
+eventually grep -q "from elsewhere" "$notes/shared.md"
+sleep 1
+shot 22-synced
+# Typing into the reloaded tab must build on what arrived.
+key ctrl+End
+text "and back"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+received "and back"
+received "from elsewhere"
+[ ! -e "$notes/shared-conflict.md" ] || fail "reload caused a conflict"
+
+# Setup in the app: join the vault above, after a wrong passphrase.
+connect() {
+  key Tab space
+  text "$1"
+  key Tab
+  text "$MANDUA_TOKEN"
+  key Return
+  sleep 1
+}
+notes=$work/c
+mkdir "$notes"
+start
+shot 23-first-launch
+key ctrl+shift+p
+text "sync now"
+key Return
+shot 23-sync-setup
+text "mandua://127.0.0.1/#cut-short"
+key Return
+shot 23-sync-bad-code
+connect http://127.0.0.1:18789
+shot 23-sync-no-answer
+key shift+Tab
+key ctrl+a
+text http://127.0.0.1:18788
+key Return
+sleep 1
+text "not the passphrase"
+key Return
+sleep 3
+shot 24-sync-refused
+[ ! -e "$notes/.mandua/sync.sqlite" ] || fail "wrong passphrase was accepted"
+key ctrl+a
+text "$MANDUA_PASSPHRASE"
+key Return
+eventually grep -q "from elsewhere" "$notes/shared.md"
+sleep 1
+shot 24-sync-joined
+key Return
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
+# Setup in the app: create the vault of a new server.
+env -u MANDUA_TOKEN "$server" "$work/fresh" --port 18789 >"$work/fresh.log" &
+fresh=$!
+eventually curl -sk -o /dev/null https://127.0.0.1:18789
+notes=$work/d
+mkdir "$notes"
+printf '# First\n' >"$notes/first.md"
+start
+key ctrl+shift+p
+text "set up sync"
+key Return
+MANDUA_CODE=$("$server" "$work/fresh" code --address 127.0.0.1:18789)
+export MANDUA_CODE
+text "$MANDUA_CODE"
+key Return
+sleep 1
+text "$MANDUA_PASSPHRASE"
+key Tab
+text "$MANDUA_PASSPHRASE"
+key Return
+sleep 3
+shot 25-recovery-key
+key Escape
+key space
+key Return
+sleep 1
+shot 26-after-setup
+key Return
+key ctrl+shift+p
+text "add another"
+key Return
+sleep 0.5
+shot 26-device-hidden
+key Return
+[ "$(timeout 5 xclip -selection clipboard -o)" = "$MANDUA_CODE" ] ||
+  fail "the code for another device was not copied"
+key shift+Tab space
+shot 26-device-shown
+key Escape
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+mkdir "$work/e"
+"$cli" "$work/e" sync setup >/dev/null
+"$cli" "$work/e" show first | grep -q "^# First$" ||
+  fail "created vault did not receive the notes"
+
+# A new folder offers both, until told to start fresh.
+notes=$work/f
+mkdir "$notes"
+start
+key Tab
+shot 33-welcome
+xdotool mousemove 735 438 click 1
+sleep 0.5
+eventually setting fresh=on
+shot 34-started-fresh
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
+echo "gui sync test passed"

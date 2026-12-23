@@ -29,6 +29,8 @@
 
 namespace mandua::gui {
 
+class SyncDialog;
+
 /** @brief The application window: note tree on the left, tabs on the right. */
 class MainFrame : public wxFrame {
  public:
@@ -121,6 +123,9 @@ class MainFrame : public wxFrame {
   void SyncCommand();
   void SetUpSync(wxWindow* parent);
   void SetUpSyncCommand() { SetUpSync(this); }
+  void AddDeviceCommand();
+  void StartFresh();
+  void OfferSetup();
   void RequestSync();
   void Insert(Document& document, const std::string& markdown);
   void AttachFiles(Document& document, const wxArrayString& files);
@@ -204,6 +209,10 @@ class MainFrame : public wxFrame {
   Bar* status_ = nullptr;
   Documents* documents_ = nullptr;
   wxWindow* empty_ = nullptr;
+  // The choices of a new folder, over the empty state.
+  wxWindow* welcome_ = nullptr;
+  // Open while a server is being set up.
+  SyncDialog* sync_dialog_ = nullptr;
   wxWindow* backlinks_ = nullptr;
   Bar* backlinks_title_ = nullptr;
   NoteList* backlink_list_ = nullptr;

@@ -39,6 +39,12 @@ class SyncLabel {
     }
     const std::lock_guard lock(mutex_);
     text_ = std::move(text);
+    status_ = status;
+  }
+
+  mandua::sync::AutoStatus Status() {
+    const std::lock_guard lock(mutex_);
+    return status_;
   }
 
   std::string Get() {
@@ -49,6 +55,7 @@ class SyncLabel {
  private:
   std::mutex mutex_;
   std::string text_;
+  mandua::sync::AutoStatus status_;
 };
 
 constexpr std::string_view kBase64 =
@@ -218,6 +225,12 @@ int main(int argc, char** argv) {
     mandua::TuiHost host;
     host.status = [&label] {
       return label.Get();
+    };
+    host.sync = [&label] {
+      return label.Status();
+    };
+    host.wake = [&screen] {
+      screen.PostEvent(ftxui::Event::Custom);
     };
     host.request = [&sync] {
       sync.Request();

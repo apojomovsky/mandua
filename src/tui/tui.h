@@ -6,6 +6,7 @@
 #include <ftxui/component/component_base.hpp>
 #include <ftxui/component/event.hpp>
 
+#include "mandua/sync/auto_sync.h"
 #include "mandua/workspace.h"
 
 namespace mandua {
@@ -14,6 +15,10 @@ namespace mandua {
 struct TuiHost {
   /** @brief Short synchronization state, empty when not set up. */
   std::function<std::string()> status = {};
+  /** @brief How the synchronization goes. */
+  std::function<sync::AutoStatus()> sync = {};
+  /** @brief Draws again; called on another thread. */
+  std::function<void()> wake = {};
   /** @brief Asks for a synchronization. */
   std::function<void()> request = {};
   /** @brief Puts text on the system clipboard. */

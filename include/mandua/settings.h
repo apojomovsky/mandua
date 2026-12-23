@@ -47,6 +47,8 @@ struct Settings {
   bool auto_sync = true;
   /** @brief Whether the terminal interface takes the mouse. */
   bool mouse = true;
+  /** @brief Whether the user chose to start without connecting to a server. */
+  bool started_fresh = false;
 };
 
 /** @brief Smallest zoom step. */

@@ -1,0 +1,241 @@
+#include "mandua/sync/setup.h"
+
+#include <chrono>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include "mandua/files.h"
+#include "mandua/settings.h"
+
+#include "test_directory.h"
+#include "test_server.h"
+
+namespace {
+
+using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::MessageMatches;
+using mandua::sync::Setup;
+using mandua::sync::SetupState;
+using mandua::sync::SetupStep;
+
+constexpr mandua::sync::KdfCost kCheap{1, 8U << 10U};
+constexpr const char* kPassphrase = "correct horse";
+
+SetupState Wait(const Setup& setup) {
+  for (int i = 0; i < 2000 && setup.State().busy; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  REQUIRE_FALSE(setup.State().busy);
+  return setup.State();
+}
+
+// Creates the vault of a server from a folder.
+void Found(const TestServer& server, const std::filesystem::path& root) {
+  Setup setup(root, {}, kCheap);
+  setup.Join(server.Code());
+  REQUIRE(Wait(setup).step == SetupStep::kCreate);
+  setup.Create(kPassphrase, kPassphrase);
+  REQUIRE(Wait(setup).configured);
+  setup.ConfirmSaved();
+  REQUIRE(setup.State().step == SetupStep::kDone);
+}
+
+mandua::sync::Report Synchronize(const std::filesystem::path& root) {
+  const auto config = mandua::sync::LoadConfig(root);
+  REQUIRE(config);
+  const auto remote = mandua::sync::Connect(config->server);
+  return mandua::sync::Synchronize(root, *remote, config->key);
+}
+
+}  // namespace
+
+TEST_CASE("setup: a first device creates the vault and another joins it") {
+  const TestServer server;
+  const TemporaryDirectory first;
+  const TemporaryDirectory second;
+  {
+    Setup setup(first.Path(), {}, kCheap);
+    setup.Join("  " + server.Code() + "\n");
+    REQUIRE(Wait(setup).step == SetupStep::kCreate);
+    setup.Create(kPassphrase, "correct house");
+    CHECK_THAT(setup.State().error, ContainsSubstring("differ"));
+    setup.Create("short", "short");
+    CHECK_THAT(Wait(setup).error, ContainsSubstring("8 characters"));
+    CHECK(setup.State().may_leave);
+    setup.Create(kPassphrase, kPassphrase);
+    CHECK_FALSE(setup.State().may_leave);
+    const auto created = Wait(setup);
+    CHECK(created.step == SetupStep::kRecovery);
+    CHECK_FALSE(created.recovery_key.empty());
+    CHECK_FALSE(created.may_leave);
+    CHECK(created.configured);
+    setup.ConfirmSaved();
+    CHECK(setup.State().step == SetupStep::kDone);
+    CHECK(setup.State().recovery_key.empty());
+    CHECK(setup.State().may_leave);
+  }
+  mandua::WriteFileAtomically(first.Path() / "a.md", "a");
+  Synchronize(first.Path());
+
+  Setup setup(second.Path());
+  setup.Join(server.Code());
+  CHECK(Wait(setup).step == SetupStep::kUnlock);
+  CHECK_FALSE(setup.State().combines);
+  setup.Unlock("wrong horse");
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("Wrong passphrase"));
+  CHECK(setup.State().step == SetupStep::kUnlock);
+  CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
+  setup.Unlock(kPassphrase);
+  CHECK(Wait(setup).step == SetupStep::kDone);
+  CHECK(setup.State().error.empty());
+  CHECK(Synchronize(second.Path()).downloaded.size() == 1);
+
+  CHECK(mandua::sync::DeviceCode(second.Path()) == server.Code());
+}
+
+TEST_CASE("setup: it tells when two sets of notes will be combined") {
+  const TestServer server;
+  const TemporaryDirectory first;
+  const TemporaryDirectory second;
+  mandua::WriteFileAtomically(first.Path() / "a.md", "a");
+  mandua::WriteFileAtomically(second.Path() / "b.md", "b");
+  Found(server, first.Path());
+  Synchronize(first.Path());
+
+  Setup setup(second.Path());
+  setup.Join(server.Code());
+  CHECK(Wait(setup).combines);
+  setup.Unlock(kPassphrase);
+  REQUIRE(Wait(setup).configured);
+  Synchronize(second.Path());
+  CHECK(std::filesystem::exists(second.Path() / "a.md"));
+  CHECK(std::filesystem::exists(second.Path() / "b.md"));
+}
+
+TEST_CASE("setup: a new address of the same server needs no passphrase") {
+  const TestServer server;
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
+  Found(server, folder.Path());
+  Synchronize(folder.Path());
+
+  auto moved = server.Access();
+  moved.url = "https://localhost:" + std::to_string(server.port);
+  Setup setup(folder.Path());
+  setup.Connect(moved);
+  CHECK(Wait(setup).step == SetupStep::kDone);
+  CHECK(mandua::sync::LoadConfig(folder.Path())->server.url == moved.url);
+  CHECK(Synchronize(folder.Path()).uploaded.empty());
+}
+
+TEST_CASE("setup: what goes wrong with the server is told apart") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  Setup setup(folder.Path());
+
+  setup.Join(server.Code().substr(0, 40));
+  CHECK_FALSE(setup.State().busy);
+  CHECK_FALSE(setup.State().error.empty());
+
+  auto access = server.Access();
+  access.token = std::string(access.token.size(), 'x');
+  setup.Connect(access);
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("rejected the token"));
+
+  access = server.Access();
+  access.fingerprint = std::string(32, 'x');
+  setup.Connect(access);
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("Another server"));
+
+  server.Stop();
+  setup.Join(server.Code());
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("Is it running"));
+  CHECK(setup.State().step == SetupStep::kServer);
+  CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
+}
+
+TEST_CASE("setup: the recovery key survives a folder that cannot be written") {
+  const TestServer server;
+  const TemporaryDirectory folder;
+  Setup setup(folder.Path(), {}, kCheap);
+  setup.Join(server.Code());
+  REQUIRE(Wait(setup).step == SetupStep::kCreate);
+  // A file where the directory of the configuration goes.
+  mandua::WriteFileAtomically(folder.Path() / ".mandua", "");
+  setup.Create(kPassphrase, kPassphrase);
+  CHECK(Wait(setup).step == SetupStep::kRecovery);
+  CHECK_FALSE(setup.State().recovery_key.empty());
+  CHECK_FALSE(setup.State().error.empty());
+  CHECK_FALSE(setup.State().configured);
+  setup.ConfirmSaved();
+  CHECK(setup.State().step == SetupStep::kRecovery);
+  CHECK(setup.State().may_leave);
+  std::filesystem::remove(folder.Path() / ".mandua");
+  setup.ConfirmSaved();
+  CHECK(setup.State().step == SetupStep::kDone);
+  CHECK(mandua::sync::LoadConfig(folder.Path()));
+}
+
+TEST_CASE("setup: another device needs a folder set up with a code") {
+  const TemporaryDirectory folder;
+  CHECK_THROWS_MATCHES(mandua::sync::DeviceCode(folder.Path()),
+                       std::runtime_error,
+                       MessageMatches(ContainsSubstring("Set up sync first")));
+  mandua::sync::SaveConfig(folder.Path(),
+                           {{"https://notes.example.org", "0123456789abcdef"},
+                            {"vault", std::string(32, 'k')}});
+  CHECK_THROWS_MATCHES(mandua::sync::DeviceCode(folder.Path()),
+                       std::runtime_error,
+                       MessageMatches(ContainsSubstring("without a code")));
+}
+
+TEST_CASE("setup: it is offered to new folders only") {
+  const TemporaryDirectory folder;
+  CHECK(mandua::sync::OffersSetup(folder.Path()));
+  auto settings = mandua::LoadSettings(folder.Path());
+  mandua::SaveSettings(folder.Path(), settings);
+  CHECK(mandua::sync::OffersSetup(folder.Path()));
+
+  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
+  CHECK_FALSE(mandua::sync::OffersSetup(folder.Path()));
+  std::filesystem::remove(folder.Path() / "a.md");
+  settings.started_fresh = true;
+  mandua::SaveSettings(folder.Path(), settings);
+  CHECK_FALSE(mandua::sync::OffersSetup(folder.Path()));
+
+  const TemporaryDirectory other;
+  mandua::sync::SaveConfig(other.Path(),
+                           {{"https://notes.example.org", "0123456789abcdef"},
+                            {"vault", std::string(32, 'k')}});
+  CHECK_FALSE(mandua::sync::OffersSetup(other.Path()));
+}
+
+TEST_CASE("synchronizing tells how many files are done") {
+  const TestServer server;
+  const TemporaryDirectory first;
+  const TemporaryDirectory second;
+  Found(server, first.Path());
+  for (const char* name : {"a.md", "b.md", "c.md"}) {
+    mandua::WriteFileAtomically(first.Path() / name, name);
+  }
+  const auto remote = mandua::sync::Connect(server.Access());
+  const auto key = mandua::sync::LoadConfig(first.Path())->key;
+  std::vector<std::string> told;
+  const auto listen = [&](const mandua::sync::Progress& progress) {
+    told.push_back((progress.sending ? "send " : "receive ") +
+                   std::to_string(progress.done) + "/" +
+                   std::to_string(progress.total));
+  };
+  mandua::sync::Synchronize(first.Path(), *remote, key, listen);
+  CHECK(told == std::vector<std::string>{"send 0/3", "send 1/3", "send 2/3"});
+  told.clear();
+  mandua::sync::Synchronize(second.Path(), *remote, key, listen);
+  CHECK(told ==
+        std::vector<std::string>{"receive 0/3", "receive 1/3", "receive 2/3"});
+}

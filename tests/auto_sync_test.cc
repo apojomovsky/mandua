@@ -39,7 +39,7 @@ struct Counter {
     return {[this] {
               return ready.load();
             },
-            [this] {
+            [this](const mandua::sync::ProgressListener&) {
               ++runs;
               if (fail) throw std::runtime_error("unreachable");
               Report report;
@@ -156,7 +156,7 @@ TEST_CASE("an unresponsive run is cancelled when closing") {
         {[] {
            return true;
          },
-         [&]() -> Report {
+         [&](const mandua::sync::ProgressListener&) -> Report {
            running = true;
            std::unique_lock lock(mutex);
            wake.wait(lock, [&] {
