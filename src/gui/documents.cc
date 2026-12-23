@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <map>
 
 #include "gui/tab_pane.h"
 #include "gui/theme.h"
@@ -499,6 +500,26 @@ void Documents::Pin(Document& document) {
   RepaintTabs();
 }
 
+void Documents::Follow(const FolderMove& move) {
+  const std::map<std::string, std::string> moved(move.notes.begin(),
+                                                 move.notes.end());
+  for (auto& id : closed_) {
+    if (const auto now = moved.find(id); now != moved.end()) id = now->second;
+  }
+  for (auto* document : All()) {
+    const auto now = moved.find(document->Id());
+    if (now == moved.end()) continue;
+    if (document->Session().Follow(now->second)) document->Load();
+    Retitle(*document);
+  }
+}
+
+void Documents::DiscardFolder(const std::string& folder) {
+  for (auto* document : All()) {
+    if (document->Id().starts_with(folder + "/")) Discard(*document);
+  }
+}
+
 void Documents::Retitle(Document& document) {
   TabPane* pane = PaneOf(document);
   if (pane == nullptr) return;
@@ -711,14 +732,14 @@ std::optional<Documents::Target> Documents::TargetAt(
 }
 
 void Documents::Hover(const wxPoint& point, const Document* dragged) {
+  const auto target = TargetAt(point, dragged);
+  if (!target) {
+    DragElsewhere();
+    return;
+  }
   if (drag_ == Drag::kCancelled) return;
   drag_ = Drag::kActive;
   if (!escape_.IsRunning()) escape_.Start(15);
-  const auto target = TargetAt(point, dragged);
-  if (!target) {
-    ClearHighlight();
-    return;
-  }
   wxRect area = target->highlight;
   area.SetPosition(ScreenToClient(area.GetPosition()));
   if (highlight_ != nullptr && highlight_->GetRect() == area) return;
@@ -747,7 +768,17 @@ void Documents::EndDrag() {
 
 bool Documents::CancelDrag() {
   if (drag_ == Drag::kNone) return false;
+  if (drag_ == Drag::kCancelled) return true;
   drag_ = Drag::kCancelled;
+  ClearHighlight();
+  if (handlers_.drag_cancelled) handlers_.drag_cancelled();
+  return true;
+}
+
+bool Documents::DragElsewhere() {
+  if (drag_ == Drag::kCancelled) return false;
+  drag_ = Drag::kActive;
+  if (!escape_.IsRunning()) escape_.Start(15);
   ClearHighlight();
   return true;
 }

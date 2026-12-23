@@ -174,6 +174,8 @@ class Documents : public wxPanel {
     std::function<bool(Document&)> paste;
     /** @brief Files were dropped on an editor. */
     std::function<void(Document&, const wxArrayString& files)> drop;
+    /** @brief The user cancelled a drag. */
+    std::function<void()> drag_cancelled;
   };
 
   /** @brief Creates an area with no tabs.
@@ -261,6 +263,11 @@ class Documents : public wxPanel {
    */
   void DragNote(const std::string& id, const wxPoint& point);
 
+  /** @brief Keeps a drag going while nothing here is its target.
+   * @return False if the user cancelled it.
+   */
+  bool DragElsewhere();
+
   /** @brief Opens or moves a note where it was dropped.
    * @param id Note identifier.
    * @param point Pointer position on the screen.
@@ -299,6 +306,17 @@ class Documents : public wxPanel {
    * @param document Tab to keep.
    */
   void Pin(Document& document);
+
+  /** @brief Keeps the open notes of a folder that was moved.
+   * @param move What was moved.
+   * @throws std::runtime_error if a note cannot be read.
+   */
+  void Follow(const FolderMove& move);
+
+  /** @brief Closes the notes of a folder without saving.
+   * @param folder Folder path.
+   */
+  void DiscardFolder(const std::string& folder);
 
   /** @brief Updates a tab's title after its note was renamed.
    * @param document Tab to update.

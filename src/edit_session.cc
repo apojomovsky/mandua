@@ -30,6 +30,11 @@ const std::string& EditSession::Rename(std::string_view name,
   return id_;
 }
 
+bool EditSession::Follow(std::string_view id) {
+  id_ = id;
+  return Refresh();
+}
+
 std::optional<SaveResult> EditSession::Save(std::string_view edited) {
   if (id_.empty() || read_only_ || edited == contents_) return std::nullopt;
   auto result = workspace_.Save(id_, contents_, edited);

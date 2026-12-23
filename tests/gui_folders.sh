@@ -2,26 +2,29 @@
 # Creates and removes folders, asks a pretend desktop to show files, opens the
 # About dialog and watches the connection status under a virtual X server.
 # Usage: xvfb-run gui_folders.sh <mandua-gui> <screenshot-directory> <mandua>
-#        <mandua-server>
+#        <mandua-server> <part>
+# The parts are independent: files and move.
 set -eu
 
 app=$1
 shots=$2
 cli=$3
 server=$4
+part=$5
 notes=$(mktemp -d)
 work=$(mktemp -d)
 pids=
 pid=
+served=
 cleanup() {
-  for each in $pid $pids; do kill "$each" 2>/dev/null || true; done
+  for each in $pid $pids $served; do kill "$each" 2>/dev/null || true; done
   rm -rf -- "$notes" "$work"
 }
 trap cleanup EXIT
 
 fail() {
   echo "gui folders test: $1" >&2
-  import -window root "$shots/failure.png" || true
+  import -window root "$shots/failure-$part.png" || true
   exit 1
 }
 
@@ -96,6 +99,8 @@ printf 'work/The plan\nwork/The plan\n' >"$notes/.mandua/session"
 openbox >/dev/null 2>&1 &
 pids=$!
 
+files() {
+
 # A session bus without a file manager: calls are recorded, then fail.
 dbus-daemon --session --nofork --address="unix:path=$work/bus" &
 pids="$pids $!"
@@ -130,16 +135,16 @@ eventually absent "$notes/ideas/later"
 # "work" is not empty.
 click 1 100 177
 key Delete
-sleep 0.3
+shot confirm
+key Escape
 [ -f "$notes/work/The plan.md" ] || fail "a folder with notes was removed"
-shot refused
 click 1 100 177
 
 key alt+shift+r
 asked ShowItems "file:///home/some%20one/notes/work/The%20plan.md"
 shot no-file-manager
 click 3 100 177
-key Up Return
+key Up Up Up Return
 asked ShowFolders "file:///home/some%20one/notes/work"
 command "Copy Note Path"
 [ "$(xclip -selection clipboard -o)" = \
@@ -201,5 +206,98 @@ for other in offline error; do
 done
 quit
 kill "$served"
+}
 
-echo "gui folders test: passed"
+# Presses at a point and moves in steps, as a hand would, to another.
+press() {
+  xdotool mousemove "$1" "$2"
+  sleep 0.1
+  xdotool mousedown 1
+  sleep 0.1
+  for step in 1 2 3 4 5 6; do
+    xdotool mousemove $(($1 + ($3 - $1) * step / 6)) \
+      $(($2 + ($4 - $2) * step / 6))
+    sleep 0.04
+  done
+  sleep 0.2
+}
+
+release() {
+  xdotool mouseup 1
+  sleep 0.5
+}
+
+drag() {
+  press "$@"
+  release
+}
+
+move() {
+  mkdir "$notes/archive"
+  printf 'old\n' >"$notes/archive/Old.md"
+  printf 'see [[work/The plan]]\n' >"$notes/Home.md"
+  start
+  # Rows: archive, Old, work, The plan, Home.
+  key ctrl+End
+  text "unsaved "
+  press 100 207 100 147
+  shot drag-folder
+  xdotool keydown Escape
+  sleep 0.06
+  xdotool keyup Escape
+  sleep 0.2
+  shot drag-cancelled
+  release
+  [ -d "$notes/work" ] || fail "a cancelled drag moved the folder"
+  drag 100 207 100 147
+  eventually test -f "$notes/archive/work/The plan.md"
+  absent "$notes/work" || fail "the folder was copied"
+  # The open note followed, with its edit.
+  key ctrl+Home
+  click 1 700 400
+  key ctrl+End
+  text "typed"
+  key ctrl+s
+  grep -q 'unsaved typed' "$notes/archive/work/The plan.md" ||
+    fail "the open note did not follow its folder"
+  absent "$notes/work" || fail "saving brought the old folder back"
+  shot moved
+
+  # Rows: archive, work, The plan, Old, Home. Below them is the top level.
+  press 100 207 100 500
+  shot drag-top
+  release
+  eventually test -f "$notes/The plan.md"
+  eventually grep -qF 'see [[The plan]]' "$notes/Home.md"
+  # Rows: archive, work, Old, Home, The plan. Notes go into folders too,
+  # and one dropped on a note joins its folder.
+  drag 100 237 100 177
+  eventually test -f "$notes/archive/work/Home.md"
+  # Rows: archive, work, Home, Old, The plan. Without effect: into itself.
+  drag 100 147 100 177
+  [ -d "$notes/archive/work" ] || fail "a folder went inside itself"
+
+  # F2 renames the selected folder.
+  click 1 100 177
+  click 1 100 177
+  key F2
+  text "projects/2027"
+  key Return
+  eventually test -f "$notes/projects/2027/Home.md"
+  # Rows: archive, Old, projects, 2027, Home, The plan.
+  click 3 100 207
+  shot menu
+  key Up Return
+  shot trash
+  key alt+y
+  eventually test -f "$notes/.trash/projects/2027/Home.md"
+  eventually absent "$notes/projects"
+  quit
+  grep -qx 'The plan' "$notes/.mandua/session" || fail "the tab was lost"
+}
+
+case $part in
+  files | move) "$part" ;;
+  *) fail "unknown part $part" ;;
+esac
+echo "gui folders test: $part passed"

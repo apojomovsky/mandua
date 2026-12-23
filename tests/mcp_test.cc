@@ -111,7 +111,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 15);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 17);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -223,4 +223,23 @@ TEST_CASE("agents can create, see and remove empty folders") {
   REQUIRE(Failed(Call(server, "remove_folder", {{"id", "work"}})));
   Data(Call(server, "remove_folder", {{"id", "work/Ideas"}}));
   REQUIRE_FALSE(std::filesystem::exists(temporary.Path() / "work/Ideas"));
+}
+
+TEST_CASE("agents can move and trash folders") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+  workspace.Create("work/Plan");
+  workspace.Create("Home");
+  workspace.Save("Home", "# Home\n\n", "[[work/Plan]]");
+  const auto moved =
+      Data(Call(server, "rename_folder", {{"id", "work"}, {"name", "old/w"}}));
+  REQUIRE(moved["id"] == "old/w");
+  REQUIRE(moved["updated"] == json{"Home"});
+  REQUIRE(workspace.Read("Home") == "[[old/w/Plan]]");
+  REQUIRE(Failed(
+      Call(server, "rename_folder", {{"id", "old"}, {"name", "old/x"}})));
+  Data(Call(server, "trash_folder", {{"id", "old"}}));
+  REQUIRE(std::filesystem::exists(temporary.Path() / ".trash/old/w/Plan.md"));
+  REQUIRE(Failed(Call(server, "trash_folder", {{"id", "old"}})));
 }

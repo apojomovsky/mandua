@@ -177,23 +177,23 @@ std::string NewLinkedNote(std::string_view from, std::string_view target) {
   return std::string(Folder(from)) + std::string(name);
 }
 
-std::string Retarget(std::string_view source, std::string_view from_before,
-                     std::string_view from_after, const LinkResolver& before,
-                     const LinkResolver& after, std::string_view old_id,
-                     std::string_view new_id) {
+std::string Retarget(std::string_view source, const std::string& from,
+                     const LinkResolver& before, const LinkResolver& after,
+                     const Renames& renames) {
   std::string result(source);
   const auto links = FindWikiLinks(source);
+  const std::string from_after = renames(from);
   // Backwards, so that earlier positions stay valid.
   for (auto link = links.rbegin(); link != links.rend(); ++link) {
-    const auto was = before.Resolve(from_before, link->target);
+    const auto was = before.Resolve(from, link->target);
     if (!was) continue;
-    const std::string expected = *was == old_id ? std::string(new_id) : *was;
+    const std::string expected = renames(*was);
     if (after.Resolve(from_after, link->target) == expected) continue;
     // Keep the heading, unless the `#` belonged to the name.
     std::string heading;
     const auto hash = link->target.find('#');
     if (hash != std::string::npos &&
-        before.Resolve(from_before, link->target.substr(0, hash)) == was) {
+        before.Resolve(from, link->target.substr(0, hash)) == was) {
       heading = link->target.substr(hash);
     }
     const bool nested = link->target.find('/') != std::string::npos;

@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -72,14 +73,23 @@ class MainFrame : public wxFrame {
   void Report(const wxString& message, bool warning = false);
   Document* Current() const { return documents_->Current(); }
   Document* OpenNote(const std::string& id, bool preview = false);
-  void DropNote(const std::string& id, const wxPoint& point);
+  std::optional<std::string> DropFolder(const ListItem& item,
+                                        const wxPoint& point) const;
+  void DragRow(const ListItem& item, const wxPoint& point);
+  void DropRow(const ListItem& item, const wxPoint& point);
   void CreateNote(const std::string& name);
   void NewNote(const std::string& folder = "");
+  std::optional<std::string> AskName(const std::string& current);
   void RenameNote(const std::string& id);
+  void MoveNote(const std::string& id, const std::string& name);
+  void RenameFolder(const std::string& path);
+  void MoveFolder(const std::string& path, const std::string& name);
+  void DeleteFolder(const std::string& path);
   void DuplicateNote(const std::string& id);
   void TrashNote(const std::string& id);
   void CopyPath(const std::string& id);
   void NewFolder(const std::string& folder = "");
+  void ShowPath(const std::string& path);
   void RemoveFolder(const std::string& path);
   void Reveal(const std::string& path, gui::Reveal how);
   void ShowNote(const std::string& id) {

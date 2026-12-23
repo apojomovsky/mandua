@@ -7,6 +7,7 @@
 #include <wx/sizer.h>
 #include <wx/weakref.h>
 
+#include <algorithm>
 #include <cctype>
 #include <exception>
 #include <functional>
@@ -46,6 +47,13 @@ std::size_t CountWords(const std::string& text) {
     }
   }
   return words;
+}
+
+// Completes a report with the notes whose links were rewritten.
+wxString Relinked(std::size_t notes) {
+  if (notes == 0) return {};
+  return wxString::Format(", updated links in %zu %s", notes,
+                          notes == 1 ? "note" : "notes");
 }
 
 // Turns Ctrl+scroll anywhere in a window into zoom steps. The editor would
@@ -205,6 +213,9 @@ MainFrame::MainFrame(const std::filesystem::path& root)
        },
        [this](Document& document, const wxArrayString& files) {
          AttachFiles(document, files);
+       },
+       [this] {
+         tree_->Mark(std::nullopt);
        }});
 
   wheel_ = std::make_unique<ZoomWheel>(this, [this](int steps) {
@@ -397,19 +408,20 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                         if (item.kind == ListItem::Kind::kNote) {
                           TrashNote(item.key.utf8_string());
                         } else {
-                          RemoveFolder(item.key.utf8_string());
+                          DeleteFolder(item.key.utf8_string());
                         }
                       },
                       [this](const ListItem* item) {
                         SidebarMenu(item);
                       },
                       [this](const ListItem& item, const wxPoint& point) {
-                        documents_->DragNote(item.key.utf8_string(), point);
+                        DragRow(item, point);
                       },
                       [this](const ListItem& item, const wxPoint& point) {
-                        DropNote(item.key.utf8_string(), point);
+                        DropRow(item, point);
                       },
                       [this] {
+                        tree_->Mark(std::nullopt);
                         documents_->EndDrag();
                       }});
 
@@ -722,14 +734,57 @@ Document* MainFrame::OpenNote(const std::string& id, bool preview) {
   return document;
 }
 
-void MainFrame::DropNote(const std::string& id, const wxPoint& point) {
-  if (Current() == nullptr) {
+// The sidebar folder a dragged row would move to, if that changes anything.
+std::optional<std::string> MainFrame::DropFolder(const ListItem& item,
+                                                 const wxPoint& point) const {
+  const auto folder = tree_->FolderAt(point);
+  if (!folder) return std::nullopt;
+  const wxString parent =
+      item.key.Contains("/") ? item.key.BeforeLast('/') : wxString();
+  if (*folder == parent) return std::nullopt;
+  if (item.kind == ListItem::Kind::kFolder &&
+      (*folder + "/").StartsWith(item.key + "/")) {
+    return std::nullopt;
+  }
+  return folder->utf8_string();
+}
+
+void MainFrame::DragRow(const ListItem& item, const wxPoint& point) {
+  const auto folder = DropFolder(item, point);
+  if (folder || item.kind == ListItem::Kind::kFolder) {
+    const bool going = documents_->DragElsewhere();
+    tree_->Mark(folder && going ? std::optional(Utf(*folder)) : std::nullopt);
+    return;
+  }
+  tree_->Mark(std::nullopt);
+  documents_->DragNote(item.key.utf8_string(), point);
+}
+
+void MainFrame::DropRow(const ListItem& item, const wxPoint& point) {
+  tree_->Mark(std::nullopt);
+  const std::string key = item.key.utf8_string();
+  const auto folder = DropFolder(item, point);
+  if (folder || item.kind == ListItem::Kind::kFolder) {
+    const bool going = documents_->DragElsewhere();
     documents_->EndDrag();
-    if (empty_->GetScreenRect().Contains(point)) OpenNote(id);
+    if (!folder || !going) return;
+    const std::string name = (folder->empty() ? "" : *folder + "/") +
+                             key.substr(key.find_last_of('/') + 1);
+    if (item.kind == ListItem::Kind::kFolder) {
+      MoveFolder(key, name);
+    } else {
+      MoveNote(key, name);
+    }
+    return;
+  }
+  if (Current() == nullptr) {
+    const bool going = documents_->DragElsewhere();
+    documents_->EndDrag();
+    if (going && empty_->GetScreenRect().Contains(point)) OpenNote(key);
     return;
   }
   Guard([&] {
-    documents_->DropNote(id, point);
+    documents_->DropNote(key, point);
   });
 }
 
@@ -764,6 +819,14 @@ void MainFrame::NewNote(const std::string& folder) {
   }
 }
 
+// Expands the folders around a note or folder.
+void MainFrame::ShowPath(const std::string& path) {
+  for (auto slash = path.find('/'); slash != std::string::npos;
+       slash = path.find('/', slash + 1)) {
+    collapsed_.erase(path.substr(0, slash));
+  }
+}
+
 void MainFrame::NewFolder(const std::string& folder) {
   Palette palette(
       this, "Name the new folder, e.g. projects/2027",
@@ -782,10 +845,7 @@ void MainFrame::NewFolder(const std::string& folder) {
   Guard([&] {
     const auto path = workspace_.CreateFolder(choice->key.utf8_string());
     search_->ChangeValue("");
-    for (auto slash = path.find('/'); slash != std::string::npos;
-         slash = path.find('/', slash + 1)) {
-      collapsed_.erase(path.substr(0, slash));
-    }
+    ShowPath(path);
     RefreshSidebar();
     tree_->Select(Utf(path), ListItem::Kind::kFolder);
     Report("Created folder " + Utf(path));
@@ -809,10 +869,10 @@ void MainFrame::Reveal(const std::string& path, gui::Reveal how) {
                     });
 }
 
-void MainFrame::RenameNote(const std::string& id) {
+std::optional<std::string> MainFrame::AskName(const std::string& current) {
   Palette palette(
       this, "New name",
-      [&id](const wxString& query) {
+      [](const wxString& query) {
         std::vector<ListItem> items;
         if (!query.Strip(wxString::both).empty()) {
           items.push_back({ListItem::Kind::kCreate, query,
@@ -820,11 +880,73 @@ void MainFrame::RenameNote(const std::string& id) {
         }
         return items;
       },
-      Utf(id));
+      Utf(current));
   const auto choice = palette.Choose();
-  if (!choice) return;
+  if (!choice) return std::nullopt;
+  return choice->key.utf8_string();
+}
+
+void MainFrame::RenameNote(const std::string& id) {
+  if (const auto name = AskName(id)) MoveNote(id, *name);
+}
+
+void MainFrame::RenameFolder(const std::string& path) {
+  if (const auto name = AskName(path)) MoveFolder(path, *name);
+}
+
+void MainFrame::MoveFolder(const std::string& path, const std::string& name) {
   Guard([&] {
-    const std::string name = choice->key.utf8_string();
+    // Links are rewritten on disk, so every edit has to be there first.
+    if (!documents_->SaveAll()) return;
+    const FolderMove move = workspace_.RenameFolder(path, name);
+    if (move.path == path) return;
+    documents_->Follow(move);
+    documents_->Reload();
+    // Folders inside stay as open or closed as they were.
+    std::set<std::string> collapsed;
+    for (const auto& folder : collapsed_) {
+      const bool inside = (folder + "/").starts_with(path + "/");
+      collapsed.insert(inside ? move.path + folder.substr(path.size())
+                              : folder);
+    }
+    collapsed_ = std::move(collapsed);
+    ShowPath(move.path);
+    RefreshSidebar();
+    tree_->Select(Utf(move.path), ListItem::Kind::kFolder);
+    UpdateState();
+    Report("Moved to " + Utf(move.path) + Relinked(move.relinked.size()));
+  });
+}
+
+void MainFrame::DeleteFolder(const std::string& path) {
+  std::error_code error;
+  if (std::filesystem::is_empty(root_ / PathFromUtf8(path), error) && !error) {
+    return RemoveFolder(path);
+  }
+  Guard([&] {
+    const auto ids = workspace_.Notes();
+    const auto notes =
+        std::count_if(ids.begin(), ids.end(), [&](const auto& id) {
+          return id.starts_with(path + "/");
+        });
+    wxMessageDialog confirm(
+        this, "Move the folder \"" + Utf(path) + "\" to the trash?", "Mandu'a",
+        wxYES_NO | wxNO_DEFAULT);
+    confirm.SetExtendedMessage(wxString::Format(
+        "It holds %d %s. Everything in it is kept in the "
+        ".trash folder.",
+        static_cast<int>(notes), notes == 1 ? "note" : "notes"));
+    if (confirm.ShowModal() != wxID_YES) return;
+    if (!documents_->SaveAll()) return;
+    workspace_.TrashFolder(path);
+    documents_->DiscardFolder(path);
+    RefreshSidebar();
+    Report("Moved to .trash: " + Utf(path));
+  });
+}
+
+void MainFrame::MoveNote(const std::string& id, const std::string& name) {
+  Guard([&] {
     // Links are rewritten on disk, so every edit has to be there first.
     if (!documents_->SaveAll()) return;
     std::string renamed;
@@ -841,12 +963,7 @@ void MainFrame::RenameNote(const std::string& id) {
     documents_->Reload();
     RefreshSidebar();
     UpdateState();
-    wxString message = "Renamed to " + Utf(renamed);
-    if (!relinked.empty()) {
-      message += wxString::Format(", updated links in %zu %s", relinked.size(),
-                                  relinked.size() == 1 ? "note" : "notes");
-    }
-    Report(message);
+    Report("Renamed to " + Utf(renamed) + Relinked(relinked.size()));
   });
 }
 
@@ -950,12 +1067,18 @@ void MainFrame::SidebarMenu(const ListItem* item) {
                                       Reveal(key, gui::Reveal::kFolder);
                                     }}};
     std::error_code gone;
-    if (std::filesystem::is_empty(root_ / PathFromUtf8(key), gone) && !gone) {
-      choices.insert(choices.end(),
-                     {{"", nullptr}, {"Remove Empty Folder", [this, key] {
-                                        RemoveFolder(key);
-                                      }}});
-    }
+    const bool empty =
+        std::filesystem::is_empty(root_ / PathFromUtf8(key), gone) && !gone;
+    choices.insert(
+        choices.end(),
+        {{"", nullptr},
+         {"Rename...",
+          [this, key] {
+            RenameFolder(key);
+          }},
+         {empty ? "Remove Empty Folder" : "Move to Trash", [this, key] {
+            DeleteFolder(key);
+          }}});
     return Popup(choices);
   }
   Popup({{"Open",

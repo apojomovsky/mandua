@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -158,4 +159,75 @@ TEST_CASE("only empty folders are removed") {
   workspace.RemoveFolder("a/b");
   REQUIRE(workspace.EmptyFolders().empty());
   REQUIRE(workspace.Read("a/note"));
+}
+
+TEST_CASE("moving a folder takes everything and keeps links working") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  const auto& root = temporary.Path();
+  const auto write = [&](const std::string& id, const std::string& text) {
+    workspace.Save(id, "", text);
+  };
+  write("a/Plan", "[[a/deep/Other]] [[Home]] ![x](../assets/x.png)");
+  write("a/deep/Other", "[[Plan]] [near](../Plan.md)");
+  write("Home", "[[a/Plan#Top|label]] [[Other]] [[ab/Note]]");
+  write("ab/Note", "[[Plan]]");
+  std::ofstream(root / "a/data.csv") << "1";
+  std::filesystem::create_directories(root / "a/empty");
+  int changes = 0;
+  workspace.OnChange([&] {
+    ++changes;
+  });
+
+  const auto move = workspace.RenameFolder("a", " work / b ");
+  REQUIRE(move.path == "work/b");
+  REQUIRE(move.notes == std::vector<std::pair<std::string, std::string>>{
+                            {"a/Plan", "work/b/Plan"},
+                            {"a/deep/Other", "work/b/deep/Other"}});
+  REQUIRE(move.relinked == std::vector<std::string>{"Home"});
+  REQUIRE(changes == 1);
+  REQUIRE(workspace.Read("work/b/Plan") ==
+          "[[work/b/deep/Other]] [[Home]] ![x](../../assets/x.png)");
+  REQUIRE(workspace.Read("work/b/deep/Other") == "[[Plan]] [near](../Plan.md)");
+  REQUIRE(workspace.Read("Home") ==
+          "[[work/b/Plan#Top|label]] [[Other]] [[ab/Note]]");
+  REQUIRE(workspace.Read("ab/Note") == "[[Plan]]");
+  REQUIRE(std::filesystem::exists(root / "work/b/data.csv"));
+  REQUIRE(std::filesystem::exists(root / "work/b/empty"));
+  REQUIRE_FALSE(std::filesystem::exists(root / "a"));
+
+  REQUIRE(workspace.RenameFolder("work/b", "work/b").notes.empty());
+  REQUIRE(changes == 1);
+}
+
+TEST_CASE("folders are not moved over others, into themselves or away") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a/x");
+  workspace.Create("b/y");
+  workspace.Create("assets/note");
+  workspace.CreateFolder("c");
+  for (const auto* name : {"b", "c", "a/z", "", "../a", ".a", "assets"}) {
+    REQUIRE_THROWS_AS(workspace.RenameFolder("a", name), std::invalid_argument);
+  }
+  for (const auto* id : {"missing", "assets", "", ".trash"}) {
+    REQUIRE_THROWS_AS(workspace.RenameFolder(id, "d"), std::invalid_argument);
+    REQUIRE_THROWS_AS(workspace.TrashFolder(id), std::invalid_argument);
+  }
+  REQUIRE(workspace.Notes() ==
+          std::vector<std::string>{"a/x", "assets/note", "b/y"});
+}
+
+TEST_CASE("trashed folders keep their structure and never collide") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  const auto& root = temporary.Path();
+  workspace.Create("work/a/x");
+  workspace.TrashFolder("work/a");
+  REQUIRE(std::filesystem::exists(root / ".trash/work/a/x.md"));
+  workspace.Create("work/a/x");
+  workspace.TrashFolder("work/a");
+  REQUIRE(std::filesystem::exists(root / ".trash/work/a-2/x.md"));
+  REQUIRE(workspace.Notes().empty());
+  REQUIRE(workspace.EmptyFolders() == std::vector<std::string>{"work"});
 }

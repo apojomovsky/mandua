@@ -66,3 +66,16 @@ TEST_CASE("content that is not text is never rewritten") {
     REQUIRE(workspace.Read("b") == bytes);
   }
 }
+
+TEST_CASE("a session follows its note when the folder moves") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a/x");
+  mandua::EditSession session(workspace);
+  REQUIRE(session.Open("a/x"));
+  workspace.RenameFolder("a", "b");
+  REQUIRE_FALSE(session.Follow("b/x"));
+  REQUIRE(session.Id() == "b/x");
+  REQUIRE_FALSE(session.Save("mine")->conflict);
+  REQUIRE(workspace.Read("b/x") == "mine");
+}

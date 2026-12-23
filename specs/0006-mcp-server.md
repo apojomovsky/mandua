@@ -32,6 +32,8 @@ uses the same core as the desktop and terminal interfaces.
 | `trash_note` | Move to trash |
 | `create_folder` | New folder |
 | `remove_folder` | Remove empty folder |
+| `rename_folder` | Rename or move a folder |
+| `trash_folder` | Move a folder to trash |
 | `sync_notes` | Sync now |
 
 New interface features must add the corresponding tool in the same change.

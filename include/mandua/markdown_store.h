@@ -72,6 +72,14 @@ class MarkdownStore {
    */
   void CreateFolder(std::string_view path) const;
 
+  /** @brief Locates a folder, checking that no link leads to it.
+   * @param path Path of the folder, which need not exist.
+   * @return Its location.
+   * @throws std::invalid_argument if the path is invalid.
+   * @throws std::runtime_error if a part of it is not a folder.
+   */
+  [[nodiscard]] std::filesystem::path FolderPath(std::string_view path) const;
+
   /** @brief Removes a folder that holds nothing, hidden files included.
    * @param path Path of the folder.
    * @throws std::invalid_argument if it is invalid, absent or not empty.
@@ -98,7 +106,6 @@ class MarkdownStore {
  private:
   std::filesystem::path root_;
   [[nodiscard]] std::filesystem::path NotePath(std::string_view id) const;
-  [[nodiscard]] std::filesystem::path FolderPath(std::string_view path) const;
 };
 
 }  // namespace mandua

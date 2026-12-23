@@ -45,9 +45,9 @@ class NoteList : public wxVScrolledWindow {
     /** @brief A context menu was requested for a row, or `nullptr` for the
      * empty area. */
     std::function<void(const ListItem*)> menu;
-    /** @brief A note is being dragged; receives the pointer on the screen. */
+    /** @brief A row is being dragged; receives the pointer on the screen. */
     std::function<void(const ListItem&, const wxPoint&)> drag;
-    /** @brief A dragged note was released there. */
+    /** @brief A dragged row was released there. */
     std::function<void(const ListItem&, const wxPoint&)> drop;
     /** @brief A drag was interrupted. */
     std::function<void()> cancel;
@@ -85,6 +85,17 @@ class NoteList : public wxVScrolledWindow {
    */
   bool Select(const wxString& key, ListItem::Kind kind = ListItem::Kind::kNote);
 
+  /** @brief Finds the folder at a point: the row there, or the one holding it.
+   * @param point Position on the screen.
+   * @return Folder path, empty for the top level; nothing outside the list.
+   */
+  [[nodiscard]] std::optional<wxString> FolderAt(const wxPoint& point) const;
+
+  /** @brief Highlights a folder and its contents as the target of a drag.
+   * @param folder Folder path, empty for the whole list; nothing to stop.
+   */
+  void Mark(std::optional<wxString> folder);
+
   /** @brief Moves the selection and reports it.
    * @param delta Rows to move; clamped to the list.
    */
@@ -104,6 +115,7 @@ class NoteList : public wxVScrolledWindow {
   void Interrupt();
   int RowAt(const wxMouseEvent& event) const;
   bool Selected() const;
+  bool Marked(const ListItem& item) const;
 
   wxColour Theme::* background_;
   std::vector<ListItem> items_;
@@ -114,6 +126,7 @@ class NoteList : public wxVScrolledWindow {
   std::optional<ListItem> pressed_;
   wxPoint pressed_at_;
   bool dragging_ = false;
+  std::optional<wxString> marked_;
 };
 
 }  // namespace mandua::gui

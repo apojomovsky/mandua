@@ -6,8 +6,8 @@ Status: accepted
 
 Folders are directories below the notes directory. They already appear when a
 note is created inside them; here they can also be made and removed by
-themselves, and shown in the system's file manager. Renaming, moving and
-trashing a folder with its notes are not included.
+themselves, moved or trashed with everything in them, and shown in the system's
+file manager.
 
 ## Empty folders
 
@@ -22,6 +22,27 @@ trashing a folder with its notes are not included.
   without asking, as nothing is lost. A folder that holds anything, hidden files
   included, is refused.
 - Synchronization transfers files only, so an empty folder stays on its device.
+
+## Moving and trashing
+
+- *Rename Folder*, in the menu of a folder, and `F2` while one is selected in the
+  sidebar take a new name; `/` moves it into another folder, as for notes.
+- Dragging a note or folder onto a folder of the sidebar moves it there. Dropping
+  on a note means the folder of that note, and below the last row, no folder. The
+  folder that would receive it is highlighted with its contents. `Esc` cancels.
+  Nothing is highlighted where a drop has no effect, such as a folder dropped
+  inside itself.
+- Everything in a folder moves with it, files that are not notes included. Wiki
+  links that would stop meaning the same note and links to `assets` are
+  rewritten, as when renaming a note. Open notes stay open, saved first.
+- A folder never replaces or joins another: a taken name is refused.
+- *Move to Trash*, in the menu of a folder that is not empty, and `Delete` ask
+  first, telling how many notes it holds. The folder goes to `.trash` with its
+  structure, and its open notes are closed.
+- The `assets` folder of the notes directory can be neither moved nor trashed,
+  because links to attachments lead there.
+- Other devices see the notes move one by one, since synchronization knows files
+  only. Emptied folders stay on those devices.
 
 ## File manager
 
@@ -42,11 +63,12 @@ the host, only this feature is missing.
 
 ## Agents
 
-`create_folder` and `remove_folder` do the same over MCP, and `list_notes`
-reports `empty_folders`. Opening windows is not offered to agents.
+`create_folder`, `remove_folder`, `rename_folder` and `trash_folder` do the same
+over MCP, and `list_notes` reports `empty_folders`. Opening windows is not offered to agents.
 
 ## Acceptance criteria
 
-- Core tests cover listing, creating and removing folders, and refusals.
-- The GUI test creates and removes a folder with the mouse, and checks what the
+- Core tests cover listing, creating, removing, moving and trashing folders, the
+  links that change, and refusals.
+- The GUI tests create, remove, rename, drag and trash folders, and check what the
   file manager is asked for, with real and container paths.
