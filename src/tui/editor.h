@@ -151,6 +151,9 @@ class Editor : public ftxui::ComponentBase {
   /** @brief Ticks or unticks the task on the line of the cursor. */
   void ToggleTask();
 
+  /** @brief Selects the whole note. */
+  void SelectAll();
+
   /** @brief Selects an occurrence of a text, wrapping around.
    * @param needle Text to find, ignoring case.
    * @param forward Whether to search towards the end.

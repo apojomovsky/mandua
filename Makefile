@@ -98,6 +98,7 @@ tui: build
 	@mkdir -p "$(NOTES)"
 	@docker run --rm --init -it $(DOCKER_OPTIONS) -v "$(abspath $(NOTES)):/notes" \
 	  --network "$$(sh scripts/network.sh "$(abspath $(NOTES))")" \
+	  -e MANDUA_HOST_NOTES="$(abspath $(NOTES))" \
 	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
 
 mcp-config: build

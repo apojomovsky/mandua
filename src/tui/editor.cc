@@ -925,6 +925,19 @@ void Editor::Copy() {
   host_.copy(clipboard_);
 }
 
+void Editor::SelectAll() {
+  if (settings_.vim_mode && !text_.empty()) {
+    if (vim_.Mode() == VimMode::kInsert) FeedVim("<Esc>");
+    const auto result = vim_.Select(text_, 0, Previous(text_.size()));
+    Select(result.cursor, false);
+    select_begin_ = result.selection_begin;
+    select_end_ = result.selection_end;
+    return;
+  }
+  anchor_ = 0;
+  Select(text_.size(), true);
+}
+
 bool Editor::Find(std::string_view needle, bool forward, bool stay) {
   if (needle.empty()) {
     Select(cursor_, false);
@@ -1109,8 +1122,7 @@ bool Editor::OnEvent(Event event) {
     return true;
   }
   if (event == Event::CtrlA && !settings_.vim_mode) {
-    anchor_ = 0;
-    Select(text_.size(), true);
+    SelectAll();
     return true;
   }
   const bool types = event.is_character() || event == Event::Return ||

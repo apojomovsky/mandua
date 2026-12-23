@@ -45,7 +45,8 @@ restores its notes in one pane.
 ## Commands
 
 Every command appears in the menu bar or the command palette, both built from
-one table. Context menus exist for the editor, sidebar notes, folders, the empty
+one table; the terminal app shares its names, see
+[spec 0018](0018-commands.md). Context menus exist for the editor, sidebar notes, folders, the empty
 sidebar and tabs.
 
 | Keys | Command |

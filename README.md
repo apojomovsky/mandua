@@ -36,7 +36,7 @@ Code:
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+P` | Quick open or create a note |
+| `Ctrl+P` | Quick open or create a note; `>` lists commands |
 | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
@@ -113,6 +113,8 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `↑` `↓` or `k` `j` | Select a note or folder |
 | `Enter` | Edit the selected note, or fold the folder |
 | `←` `→` | Fold and unfold folders |
+| `Ctrl+P` | Open or create a note by some letters of its name |
+| `>` | Find any command, also as the first letter after `Ctrl+P` |
 | `n`, `Ctrl+N` | New note |
 | `f` | New folder |
 | `r`, `F2` | Rename; `/` in the name moves it to another folder |

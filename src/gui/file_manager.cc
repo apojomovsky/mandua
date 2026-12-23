@@ -80,14 +80,6 @@ void Finish(GObject* source, GAsyncResult* result, gpointer data) {
 
 }  // namespace
 
-std::filesystem::path HostPath(const std::filesystem::path& root,
-                               const std::filesystem::path& relative) {
-  const char* host = std::getenv(kHostNotes);
-  const auto base = host != nullptr ? std::filesystem::path(host)
-                                    : std::filesystem::absolute(root);
-  return relative.empty() ? base : base / relative;
-}
-
 void ShowInFileManager(const std::filesystem::path& path, Reveal reveal,
                        std::function<void(const wxString&)> failed) {
 #ifdef __WXGTK__

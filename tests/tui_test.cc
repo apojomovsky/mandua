@@ -14,6 +14,7 @@
 #include <ftxui/component/mouse.hpp>
 #include <ftxui/screen/screen.hpp>
 
+#include "mandua/commands.h"
 #include "mandua/settings.h"
 
 #include "test_directory.h"
@@ -1296,4 +1297,153 @@ TEST_CASE("folders: any keys and clicks in the list keep every note") {
       CHECK(found >= 20);
     }
   }
+}
+
+namespace {
+
+// Runs a command by its whole name.
+void Command(Bench& bench, const std::string& title) {
+  bench.Press(Event::CtrlP);
+  Type(bench.tui, ">" + title);
+  bench.Press(Event::Return);
+}
+
+}  // namespace
+
+TEST_CASE("palette: notes are found, opened and created") {
+  Bench bench("n\n");
+  Write(bench, "work/Road map.md", "map\n");
+  Type(bench.tui, "X");
+  bench.Press(Event::CtrlP);
+  CHECK(Disk(bench) == "Xn\n");
+  CHECK(bench.Frame().cursor().shape != ftxui::Screen::Cursor::Shape::Hidden);
+  Type(bench.tui, "rmap");
+  CHECK(bench.Frame().cursor().shape != ftxui::Screen::Cursor::Shape::Hidden);
+  CHECK(Says(bench, "Road map"));
+  bench.Press(Event::Return);
+  Type(bench.tui, "Y");
+  bench.Press(Event::CtrlP).Press(Event::CtrlP);
+  Type(bench.tui, "Z");
+  CHECK(bench.Saved() == "Xn\n");
+  CHECK(Disk(bench, "work/Road map.md") == "YZmap\n");
+  // The last row creates what no note is called.
+  bench.Press(Event::CtrlP);
+  Type(bench.tui, "new/idea");
+  CHECK(Says(bench, "Create \"new/idea\""));
+  bench.Press(Event::ArrowDown, 9).Press(Event::Return);
+  CHECK(Disk(bench, "new/idea.md") == "# idea\n\n");
+  // Existing names are not offered again.
+  bench.Press(Event::CtrlP);
+  Type(bench.tui, "new/idea");
+  CHECK_FALSE(Says(bench, "Create"));
+  bench.Press(Event::Escape);
+  Type(bench.tui, "still typing");
+  bench.Press(Event::CtrlS);
+  CHECK(Disk(bench, "new/idea.md") == "# idea\n\nstill typing");
+}
+
+TEST_CASE("palette: every command of the terminal app is listed") {
+  Bench bench("n\n");
+  bench.Press(Event::Escape);
+  for (const auto& command : mandua::kCommands) {
+    if (command.id == mandua::CommandId::kPalette) continue;
+    const std::string title(command.title);
+    Type(bench.tui, ">" + title);
+    const auto screen = bench.Frame().ToString();
+    const bool listed = screen.find(" " + title + " ") != std::string::npos;
+    INFO(title);
+    // The query itself has no blank before it.
+    CHECK(listed == command.not_in_terminal.empty());
+    bench.Press(Event::Escape);
+  }
+}
+
+TEST_CASE("palette: commands work on the text and keep what is selected") {
+  Bench bench("one two\n");
+  bench.Press(kShiftRight, 3);
+  Command(bench, "Bold");
+  CHECK(bench.Saved() == "**one** two\n");
+  Command(bench, "Undo");
+  CHECK(bench.Saved() == "one two\n");
+  Command(bench, "Redo");
+  Command(bench, "Select All");
+  Command(bench, "Cut");
+  CHECK(bench.copied == "**one** two\n");
+  CHECK(bench.Saved().empty());
+  Command(bench, "Paste");
+  bench.Press(kCtrlHome);
+  Command(bench, "Checklist");
+  Command(bench, "Tick or Untick");
+  CHECK(bench.Saved() == "- [x] **one** two\n");
+  // From the list too, where editing starts.
+  bench.Press(Event::Escape);
+  Command(bench, "Untick");
+  CHECK(bench.Saved() == "- [ ] **one** two\n");
+
+  Bench vim("one\ntwo\n", "vim=on\n");
+  Command(vim, "Select All");
+  Type(vim.tui, "d");
+  CHECK(vim.Saved().empty());
+}
+
+TEST_CASE("palette: commands manage notes and settings") {
+  Bench bench("n [[other]]\n");
+  Write(bench, "f/other.md", "o\n");
+  Command(bench, "Duplicate Note");
+  Type(bench.tui, "X");
+  CHECK(bench.Saved() == "n [[other]]\n");
+  CHECK(Disk(bench, "n copy.md") == "Xn [[other]]\n");
+  // Asked while editing, a no goes back to the text.
+  Command(bench, "Move to Trash");
+  Type(bench.tui, "nY");
+  bench.Press(Event::CtrlS);
+  CHECK(Disk(bench, "n copy.md") == "XYn [[other]]\n");
+  Command(bench, "Move to Trash");
+  Type(bench.tui, "y");
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "n copy.md"));
+  CHECK(bench.Screen()[0] == "n other");
+  Command(bench, "Toggle Live Preview");
+  CHECK(bench.Screen()[0] == "n [[other]]");
+  Command(bench, "Toggle Live Preview");
+  Command(bench, "Copy Note Path");
+  CHECK(bench.copied ==
+        std::filesystem::absolute(bench.temporary.Path() / "n.md").string());
+  Command(bench, "Follow Link");
+  bench.Press(Event::Return);
+  CHECK(bench.Screen()[0] == "o");
+  Type(bench.tui, "Z");
+  Command(bench, "Toggle Preview");
+  CHECK(Disk(bench, "f/other.md") == "Zo\n");
+  CHECK(Says(bench, "p source"));
+  Click(bench, "▾ f");
+  Command(bench, "Reveal Note");
+  CHECK(Sidebar(bench) == Rows{" ▾ f", "   other", " n"});
+  Command(bench, "About");
+  CHECK(Says(bench, "Compiler"));
+  bench.Press(Event::Escape);
+  CHECK_FALSE(Says(bench, "Compiler"));
+  Command(bench, "Quit");
+  CHECK(bench.quits == 1);
+}
+
+TEST_CASE("palette: the mouse picks, scrolls and closes it") {
+  Bench bench("n\n");
+  Write(bench, "other.md", "o\n");
+  bench.Press(Event::CtrlP);
+  Click(bench, " other  ");
+  CHECK(bench.Screen()[0] == "o");
+  bench.Press(Event::CtrlP);
+  Click(bench, Pointer{58, 18});
+  Type(bench.tui, "X");
+  CHECK(bench.Screen()[0] == "Xo");
+  // Without notes, commands say so instead of failing.
+  bench.Press(Event::Escape);
+  Type(bench.tui, "dydy");
+  for (const auto& command : mandua::kCommands) {
+    if (!command.not_in_terminal.empty()) continue;
+    Command(bench, std::string(command.title));
+    bench.Frame();
+    bench.Press(Event::Escape, 2);
+  }
+  CHECK(Says(bench, "No notes yet"));
 }
