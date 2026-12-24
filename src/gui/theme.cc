@@ -84,8 +84,10 @@ void ApplyGtkStyle(bool light) {
         gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider),
         GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
   }
-  g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
-               light ? FALSE : TRUE, nullptr);
+  // Ours is drawn over this one, so that it looks the same everywhere.
+  g_object_set(gtk_settings_get_default(), "gtk-theme-name", "Adwaita",
+               "gtk-application-prefer-dark-theme", light ? FALSE : TRUE,
+               nullptr);
   gtk_css_provider_load_from_data(provider, style.c_str(), -1, nullptr);
 }
 #endif

@@ -396,7 +396,13 @@ bool HoldsFiles(const fs::path& root) {
 Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& key,
                    const ProgressListener& progress) {
   const auto lock = Lock(root);
-  return Run(root, remote, key, progress).Execute();
+  auto report = Run(root, remote, key, progress).Execute();
+  const auto now = std::chrono::system_clock::now().time_since_epoch();
+  State(root).Set(
+      "synced_at",
+      std::to_string(
+          std::chrono::duration_cast<std::chrono::seconds>(now).count()));
+  return report;
 }
 
 }  // namespace mandua::sync

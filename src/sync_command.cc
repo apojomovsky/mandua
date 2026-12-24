@@ -65,15 +65,37 @@ std::string Secret(const char* variable, const std::string& prompt) {
   return value;
 }
 
+// Whether somebody can answer, rather than variables or a file.
+bool Interactive() {
+#ifdef _WIN32
+  return false;
+#else
+  return std::getenv("MANDUA_PASSPHRASE") == nullptr &&
+         isatty(STDIN_FILENO) != 0;
+#endif
+}
+
 sync::VaultKey Unlock(sync::Remote& remote,
                       const std::optional<sync::DeviceConfig>& before) {
   if (const auto vault = remote.Vault()) {
     // Only the address or the code changed.
     if (before && before->key.vault_id == vault->id) return before->key;
-    return sync::UnlockVault(
-        remote, Secret("MANDUA_PASSPHRASE", "Passphrase or recovery key"));
+    for (int left = Interactive() ? 2 : 0;; --left) {
+      const auto secret =
+          Secret("MANDUA_PASSPHRASE", "Passphrase or recovery key");
+      try {
+        return sync::UnlockVault(remote, secret);
+      } catch (const sync::Unreachable&) {
+        throw;
+      } catch (const std::exception& error) {
+        if (left == 0) throw;
+        std::cerr << error.what() << ". Try again.\n";
+      }
+    }
   }
-  std::cerr << "This server has no vault yet. Choose its passphrase.\n";
+  std::cerr
+      << "This server is new. Choose a passphrase: it encrypts your notes, and "
+         "your other devices will ask for it.\n";
   const auto passphrase = Secret("MANDUA_PASSPHRASE", "Passphrase");
   if (std::getenv("MANDUA_PASSPHRASE") == nullptr &&
       Secret(nullptr, "Passphrase again") != passphrase) {
@@ -81,7 +103,12 @@ sync::VaultKey Unlock(sync::Remote& remote,
   }
   const auto created = sync::CreateVault(remote, passphrase);
   std::cout << "Recovery key, shown only now. Keep it somewhere safe:\n  "
-            << created.recovery_key << '\n';
+            << created.recovery_key << std::endl;
+  if (Interactive()) {
+    std::cerr << "Press Enter once you have saved it. ";
+    std::string line;
+    std::getline(std::cin, line);
+  }
   return created.key;
 }
 
@@ -122,8 +149,8 @@ int SyncCommand(const std::filesystem::path& root,
   } else {
     config = sync::LoadConfig(root);
     if (!config) {
-      std::cerr << "Set this directory up first: mandua <notes> sync "
-                   "setup\n";
+      std::cerr << "These notes are not connected to a server yet. To do it: "
+                   "mandua connect\n";
       return 1;
     }
     remote = sync::Connect(config->server);

@@ -1,5 +1,8 @@
 #include "sync/state.h"
 
+#include <charconv>
+#include <chrono>
+
 #include "mandua/sync/sync.h"
 
 #include "sync/crypto.h"
@@ -138,6 +141,19 @@ void SaveConfig(const fs::path& root, const DeviceConfig& config) {
   state.Set("fingerprint", config.server.fingerprint);
   state.Set("vault_id", config.key.vault_id);
   state.Set("key", config.key.key);
+}
+
+std::optional<std::chrono::system_clock::time_point> LastSynchronized(
+    const fs::path& root) {
+  if (!fs::exists(root / ".mandua" / "sync.sqlite")) return std::nullopt;
+  const auto text = State(root).Setting("synced_at");
+  std::int64_t seconds = 0;
+  if (!text ||
+      std::from_chars(text->data(), text->data() + text->size(), seconds).ec !=
+          std::errc()) {
+    return std::nullopt;
+  }
+  return std::chrono::system_clock::time_point(std::chrono::seconds(seconds));
 }
 
 std::optional<DeviceConfig> LoadConfig(const fs::path& root) {

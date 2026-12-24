@@ -1,0 +1,198 @@
+#!/bin/sh
+# Installs the program into a throwaway home directory with a space in its name,
+# and uses it there without Docker, which only lends a screen and a server.
+# Usage: program.sh
+set -eu
+
+stage=$PWD/.build/stage
+work=$(mktemp -d "$PWD/.build/program test-XXXXXX")
+shots=$PWD/.build/screenshots/program
+dev=$(make -s print-image)
+screen=mandua-program-test-$$
+display=:$((100 + $$ % 800))
+port=18794
+real_path=$PATH
+app=
+server=
+
+cleanup() {
+  [ -z "$app" ] || kill "$app" 2>/dev/null || true
+  [ -z "$server" ] || kill "$server" 2>/dev/null || true
+  PATH=$real_path
+  docker rm -f "$screen" "$screen-server" >/dev/null 2>&1 || true
+  docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$screen-" |
+    xargs -r docker rmi -f >/dev/null 2>&1 || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+fail() {
+  echo "program test: $1" >&2
+  [ ! -s "$work/log" ] || tail -n 20 "$work/log" | cut -c1-200 | sed 's/^/  /' >&2
+  exit 1
+}
+says() {
+  grep -q -- "$1" "$work/log" || fail "$2"
+}
+
+# Docker finds its configuration through the home directory, which changes here.
+DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.docker}
+HOME="$work/a home"
+unset XDG_CONFIG_HOME MANDUA_HOST_NOTES MANDUA_HOST_HOME NOTES DISPLAY WAYLAND_DISPLAY
+mkdir -p "$HOME/.local/bin" "$work/bin"
+export HOME
+prefix=$HOME/.local
+# Neither Docker nor Claude Code are the real ones for the program.
+printf '#!/bin/sh\nexit 1\n' >"$work/bin/docker"
+cat >"$work/bin/claude" <<'END'
+#!/bin/sh
+file=$HOME/.claude.json
+case "$1 $2" in
+  "mcp get")
+    [ -f "$file" ] || exit 1
+    command=$(sed -n 's/.*"command":"\([^"]*\)".*/\1/p' "$file")
+    arguments=$(sed -n 's/.*"args":\[\(.*\)\].*/\1/p' "$file" | tr -d '"' | tr , ' ')
+    printf '  Command: %s\n  Args: %s\n' "$command" "$arguments"
+    ;;
+  "mcp add")
+    shift 6
+    command=$1
+    shift
+    list=
+    for word in "$@"; do list="$list${list:+,}\"$word\""; done
+    echo "{\"mcpServers\":{\"mandua\":{\"command\":\"$command\",\"args\":[$list]}}}" >"$file"
+    ;;
+  "mcp remove") rm "$file" ;;
+esac
+END
+chmod 755 "$work/bin/docker" "$work/bin/claude"
+PATH=$work/bin:$HOME/.local/bin:/usr/bin:/bin
+
+install() {
+  sh scripts/install.sh "$@" >"$work/log" 2>&1
+}
+
+echo mine >"$prefix/bin/mandua"
+if install install "$stage" "$prefix"; then fail "replaced a program of the user"; fi
+[ "$(cat "$prefix/bin/mandua")" = mine ] && [ ! -e "$prefix/lib/mandua" ] ||
+  fail "changed something before checking"
+rm "$prefix/bin/mandua"
+install install "$stage" "$prefix" || fail "could not install"
+says "mandua status" "did not say what to do next"
+install install "$stage" "$prefix" || fail "could not update"
+
+# One folder for everything.
+[ "$(mandua folder)" = "$HOME/mandua-notes" ] || fail "another folder by default"
+mandua folder "$HOME/my notes" >"$work/log"
+says "on this computer only" "did not say that it is not connected"
+[ "$(mandua folder)" = "$HOME/my notes" ] || fail "did not remember the folder"
+echo "# One" | mandua "$HOME/my notes" put one
+if mandua status >"$work/log"; then fail "all fine without a server"; fi
+says "Fix: mandua connect$" "did not say how to connect"
+if mandua sttus >"$work/log" 2>&1; then fail "accepted a mistyped command"; fi
+says "neither a command nor a folder" "did not explain the mistake"
+
+"$prefix/lib/mandua/mandua-server" "$work/server" --port $port >/dev/null 2>&1 &
+server=$!
+tries=50
+until curl -sk -o /dev/null "https://127.0.0.1:$port"; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || fail "no server"
+  sleep 0.1
+done
+MANDUA_CODE=$("$prefix/lib/mandua/mandua-server" "$work/server" code --address 127.0.0.1:$port)
+MANDUA_PASSPHRASE="correct horse"
+export MANDUA_CODE MANDUA_PASSPHRASE
+mandua connect >"$work/log" 2>&1 || fail "could not connect"
+says "Connected. From now on ~/my notes" "did not say what was connected"
+mandua sync >"$work/log" || fail "could not synchronize"
+mandua status >"$work/log" || fail "something is wrong after connecting"
+says "Synced just now" "did not tell when it was synchronized"
+says "Everything is fine" "did not say that all is fine"
+
+# An agent of this computer.
+mandua agent install --yes >"$work/log" 2>&1 </dev/null || fail "no agent"
+says "has Mandu'a" "not added to Claude Code"
+mandua status >"$work/log" || fail "the agent it installed is wrong"
+says "uses ~/my notes, and can change notes" "does not know what the agent uses"
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"create_note","arguments":{"name":"two"}}}' |
+  mandua mcp >"$work/log"
+says "synchronized with the user's server" "the agent does not know where it is"
+[ -f "$HOME/my notes/two.md" ] || fail "the agent could not write"
+MANDUA_CODE=$MANDUA_CODE mandua "$work/elsewhere" sync setup >/dev/null 2>&1
+[ -f "$work/elsewhere/two.md" ] || fail "what the agent wrote did not arrive"
+mandua folder "$HOME/other" >/dev/null
+mandua agent install --yes --dir "$HOME/my notes" --read-only >"$work/log" 2>&1 </dev/null
+if mandua status >"$work/log"; then fail "did not notice an agent elsewhere"; fi
+says "another folder" "did not explain that the agent is elsewhere"
+mandua folder "$HOME/my notes" >/dev/null
+mandua agent uninstall --yes >"$work/log" 2>&1 || fail "could not remove the agent"
+[ ! -f "$HOME/.claude.json" ] || fail "still in Claude Code"
+
+# The apps. Docker lends the screen, but the program runs on this system.
+if mandua gui >"$work/log" 2>&1; then fail "opened without a screen"; fi
+says "graphical session" "did not explain the lack of a screen"
+mkdir -p "$shots"
+PATH=$real_path docker run -d --rm --init --name "$screen" -u "$(id -u):$(id -g)" \
+  -v /tmp/.X11-unix:/tmp/.X11-unix -v "$shots:/shots" "$dev" \
+  Xvfb "$display" -screen 0 1280x800x24 >/dev/null
+tries=50
+until [ -S "/tmp/.X11-unix/X${display#:}" ]; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || fail "no screen"
+  sleep 0.1
+done
+DISPLAY=$display "$prefix/lib/mandua/mandua-gui" >"$work/log" 2>&1 &
+app=$!
+sleep 4
+kill -0 "$app" 2>/dev/null || fail "the desktop app does not run"
+PATH=$real_path docker exec "$screen" import -display "$display" -window root /shots/desktop.png ||
+  fail "no picture"
+kill "$app"
+wait "$app" || fail "the desktop app did not close"
+app=
+timeout 3 script -qec "mandua" /dev/null </dev/null >"$work/log" 2>&1 || true
+says "my notes" "the terminal app does not run"
+
+# Other computers: the installed program makes the images it sends by itself.
+SERVER_NAME=$screen-server
+SERVER_IMAGE=$SERVER_NAME:latest
+AGENT_IMAGE=$screen-agent:latest
+export SERVER_NAME SERVER_IMAGE AGENT_IMAGE DOCKER_CONFIG
+mkdir "$work/far"
+cat >"$work/bin/ssh" <<'END'
+#!/bin/sh
+for line in "$@"; do
+  if [ "$line" = exit ]; then exit 0; fi
+done
+cd "$FAR" && HOME=$FAR exec sh -c "$line"
+END
+chmod 755 "$work/bin/ssh"
+rm "$work/bin/docker"
+FAR=$work/far
+export FAR
+PATH=$PATH:$real_path
+mandua server install me@far --address 127.0.0.1 --port 18795 >"$work/log" 2>&1 </dev/null ||
+  fail "could not install a server"
+says "To see it again: mandua server code me@far" "did not name the command"
+[ -f "$FAR/mandua-server/server.sqlite" ] || fail "the server is not there"
+code=$(mandua server code me@far)
+if printf '%s\n' "$code" "correct horse" "correct horse" |
+  mandua agent install me@far >"$work/log" 2>&1; then
+  fail "did not ask before putting notes beside the server"
+fi
+says "accept with --yes" "did not say how to accept"
+printf '%s\n' "$code" "correct horse" "correct horse" |
+  mandua agent install me@far --yes >"$work/log" 2>&1 || fail "no agent on the other"
+says "Installed on me@far, with the notes in $FAR/mandua-notes" "agent elsewhere"
+mandua agent uninstall me@far --yes >"$work/log" 2>&1 || fail "agent not removed"
+mandua server uninstall me@far >"$work/log" 2>&1 || fail "server not removed"
+
+install uninstall "$prefix" || fail "could not uninstall"
+[ -z "$(find "$prefix" ! -type d)" ] || fail "left files behind"
+[ -f "$HOME/my notes/one.md" ] && [ -f "$HOME/.config/mandua/config" ] ||
+  fail "removed notes or preferences"
+
+echo "program test passed"

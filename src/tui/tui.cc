@@ -282,9 +282,6 @@ constexpr Option kOptions[] = {
 // After those, a row that opens the setup.
 constexpr std::size_t kSetupRow = std::size(kOptions);
 
-// The narrowest terminal that shows the folder of the notes.
-constexpr int kFolderColumns = 90;
-
 // The choices of a new folder.
 constexpr const char* kWelcome[] = {"Start Fresh", "Connect to Server"};
 
@@ -540,7 +537,7 @@ class Tui : public ftxui::ComponentBase {
         vbox({hbox({text(" Mandu'a ") | bold | color(Colours().accent),
                     text(open.empty() ? "your second brain" : Printable(open)) |
                         color(Colours().muted),
-                    filler(), WhereNotesAre()}),
+                    filler(), WhereNotesAre(open)}),
               separator(),
               (listed ? hbox({sidebar | bgcolor(Colours().sidebar), separator(),
                               main | flex})
@@ -1658,14 +1655,18 @@ class Tui : public ftxui::ComponentBase {
     return !host_.sync || host_.sync().state != sync::AutoState::kOff;
   }
 
-  // The folder and how it is; the folder gives way in a narrow terminal.
-  Element WhereNotesAre() const {
+  // The folder and how it is; the folder gives way to the name of the note.
+  Element WhereNotesAre(const std::string& open) const {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const std::string status = host_.status ? Printable(host_.status()) : "";
     const auto folder = Printable(ShortPath(HostPath(workspace_.Root(), {})));
     const int columns = screen_box_.x_max - screen_box_.x_min + 1;
     Elements parts;
-    if (columns >= kFolderColumns) parts.push_back(text(" " + folder + " "));
+    // With the border, the name of the app and the spaces between them.
+    const int needed =
+        string_width(open.empty() ? "your second brain" : Printable(open)) +
+        string_width(folder) + string_width(status) + 16;
+    if (needed <= columns) parts.push_back(text(" " + folder + " "));
     if (!status.empty()) {
       const bool local = host_.sync && !Connected();
       parts.push_back(text(" " + status + " ") |

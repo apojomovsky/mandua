@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <mutex>
@@ -16,6 +17,7 @@
 
 #include <ftxui/component/screen_interactive.hpp>
 
+#include "mandua/notes_folder.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
@@ -197,8 +199,8 @@ class NoFlowControl {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 2) {
-    std::cerr << "Usage: mandua-tui <notes-directory>\n";
+  if (argc > 2) {
+    std::cerr << "Usage: mandua-tui [<notes-directory>]\n";
     return 2;
   }
   if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
@@ -206,7 +208,9 @@ int main(int argc, char** argv) {
     return 2;
   }
   try {
-    mandua::Workspace workspace(argv[1]);
+    const std::filesystem::path root =
+        argc == 2 ? std::filesystem::path(argv[1]) : mandua::NotesFolder();
+    mandua::Workspace workspace(root);
     const NoFlowControl no_flow_control;
     auto screen = ftxui::ScreenInteractive::Fullscreen();
     screen.TrackMouse(false);
@@ -225,15 +229,15 @@ int main(int argc, char** argv) {
       clock.Start(kClockPause);
     });
     clock.Start(kClockPause);
-    const bool automatic = mandua::LoadSettings(argv[1]).auto_sync;
+    const bool automatic = mandua::LoadSettings(root).auto_sync;
     label.SetAutomatic(automatic);
-    if (!mandua::sync::DeviceJob(argv[1]).ready()) {
+    if (!mandua::sync::DeviceJob(root).ready()) {
       mandua::sync::AutoStatus local;
       local.finished = true;
       label.Set(local);
     }
     mandua::sync::AutoSync sync(
-        mandua::sync::DeviceJob(argv[1]),
+        mandua::sync::DeviceJob(root),
         [&](const mandua::sync::AutoStatus& status) {
           label.Set(status);
           if (mandua::sync::ChangedLocalFiles(status.report)) {

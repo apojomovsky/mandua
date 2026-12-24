@@ -8,7 +8,10 @@ DOCKER_OPTIONS = --user $(UID_VALUE):$(GID_VALUE) \
 	-v "$(CURDIR):/workspace" -w /workspace
 DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 
-NOTES ?= $(HOME)/mandua-notes
+# The folder that `mandua folder` chose, as the installed program does.
+REMEMBERED := $(shell sed -n 's/^notes=//p' "$${XDG_CONFIG_HOME:-$$HOME/.config}/mandua/config" 2>/dev/null)
+NOTES ?= $(or $(REMEMBERED),$(HOME)/mandua-notes)
+PREFIX ?= $(HOME)/.local
 # Folders the desktop app may read files from, mounted read-only.
 FILES ?= $(wildcard $(HOME)/Downloads $(HOME)/Pictures)
 SERVER_DATA ?= $(HOME)/mandua-server-data
@@ -40,10 +43,12 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
+.PHONY: help install uninstall program-test print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
 help:
-	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
-	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
+	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
+	  'uninstall  Remove it, keeping notes and preferences' \
+	  'gui        Open the desktop app (NOTES=dir, default the folder of mandua folder; FILES="dirs")' \
+	  'tui        Open the terminal app (NOTES=dir)' \
 	  'mcp-config Print the MCP client configuration (NOTES=dir, READ_ONLY=1)' \
 	  'agent-install    Let agents of a computer use the notes (HOST=you@host, DIR=, READ_ONLY=1, SETUP=1, YES=1)' \
 	  'agent-uninstall  Remove that, keeping the notes (HOST=)' \
@@ -57,6 +62,7 @@ help:
 	  'server-uninstall Remove the server, keeping its data (HOST=)' \
 	  'server-image Build the deployable server image' \
 	  'server-test  Install, update, restore and remove a throwaway server here' \
+	  'program-test Install the program into a throwaway home directory and use it' \
 	  'agent-test   The same with what agents use' \
 	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker (BUILD_TYPE=Debug to debug)' \
@@ -182,6 +188,15 @@ agent-install: agent-image
 agent-uninstall:
 	@$(AGENT_RUN) uninstall
 
+.build/stage: build FORCE
+	$(DOCKER_RUN) sh scripts/stage.sh .build .build/stage
+
+install: .build/stage
+	@sh scripts/install.sh install .build/stage "$(PREFIX)"
+
+uninstall:
+	@sh scripts/install.sh uninstall "$(PREFIX)"
+
 # Both use Docker on this machine, under names of its own.
 server-test: build
 	@sh tests/server_install.sh
@@ -189,8 +204,12 @@ server-test: build
 agent-test: build
 	@sh tests/agent_install.sh
 
-install-test: build
-	@$(MAKE) --no-print-directory -j2 server-test agent-test
+# Installs into a throwaway home directory and runs there, without Docker.
+program-test: .build/stage
+	@sh tests/program.sh
+
+install-test: build .build/stage
+	@$(MAKE) --no-print-directory -j3 server-test agent-test program-test
 
 run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)
