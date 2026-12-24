@@ -184,6 +184,27 @@ PATH=$real_path docker exec "$screen" import -display "$display" -window root /s
 kill "$app"
 wait "$app" || fail "the desktop app did not close"
 app=
+# Diagrams need a library and fonts that are installed with the program.
+mkdir -p "$work/drawings/.mandua"
+printf 'd\nd\n' >"$work/drawings/.mandua/session"
+printf '```mermaid\nflowchart LR\n  A[First] --> B[Second]\n```\n' >"$work/drawings/d.md"
+DISPLAY=$display "$prefix/lib/mandua/mandua-gui" "$work/drawings" >"$work/log" 2>&1 &
+app=$!
+sleep 3
+for keys in "mousemove 700 400 click 1" "key ctrl+shift+v" "mousemove 700 600"; do
+  # shellcheck disable=SC2086
+  PATH=$real_path docker exec -e DISPLAY="$display" "$screen" xdotool $keys
+  sleep 1
+done
+PATH=$real_path docker exec "$screen" import -display "$display" -window root /shots/diagram.png ||
+  fail "no picture"
+kill "$app"
+wait "$app" || fail "the desktop app did not close"
+app=
+(sleep 1; printf p; sleep 1) |
+  timeout 5 script -qec "'$prefix/lib/mandua/mandua-tui' '$work/drawings'" /dev/null >"$work/log" 2>&1 || true
+says "┌" "the terminal app does not draw diagrams"
+says "Second" "the terminal app does not draw diagrams"
 timeout 3 script -qec "mandua" /dev/null </dev/null >"$work/log" 2>&1 || true
 says "my notes" "the terminal app does not run"
 

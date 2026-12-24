@@ -52,6 +52,8 @@ enum class CommandId : std::uint8_t {
   kPalette,
   kPreview,
   kSidePreview,
+  /** @brief Shows the diagrams of the note, one at a time. */
+  kDiagrams,
   kToggleSidebar,
   kFocusSidebar,
   kBacklinks,
@@ -137,6 +139,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kPalette, "Command Palette"},
     {CommandId::kPreview, "Toggle Preview"},
     {CommandId::kSidePreview, "Preview to the Side"},
+    {CommandId::kDiagrams, "Show Diagrams"},
     {CommandId::kToggleSidebar, "Toggle Sidebar"},
     {CommandId::kFocusSidebar, "Focus Sidebar"},
     {CommandId::kBacklinks, "Toggle Backlinks"},

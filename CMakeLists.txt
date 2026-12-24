@@ -23,6 +23,11 @@ foreach(package IN LISTS packages)
     list(APPEND libraries "${CMAKE_MATCH_1}=${CMAKE_MATCH_2}")
   endif()
 endforeach()
+# Compiled into the development image; see the Dockerfile.
+find_library(MERMAN merman_ffi PATHS /opt/merman/lib NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+find_path(MERMAN_INCLUDE merman.h PATHS /opt/merman/include NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+file(STRINGS "${MERMAN_INCLUDE}/../version" merman_version)
+list(APPEND libraries "merman=${merman_version}")
 list(SORT libraries)
 list(JOIN libraries "," libraries)
 set(build_info "${CMAKE_BINARY_DIR}/generated/mandua_build_info.h")
@@ -44,6 +49,16 @@ if(MSVC)
   target_compile_options(mandua_core PRIVATE /W4 /WX)
 else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+# Apart, as only the apps draw: agents and the server do without the engine.
+add_library(merman SHARED IMPORTED)
+set_target_properties(merman PROPERTIES IMPORTED_LOCATION "${MERMAN}")
+add_library(mandua_diagram src/diagram.cc)
+target_include_directories(mandua_diagram SYSTEM PRIVATE "${MERMAN_INCLUDE}")
+target_link_libraries(mandua_diagram PUBLIC mandua_core PRIVATE merman nlohmann_json::nlohmann_json)
+if(NOT MSVC)
+  target_compile_options(mandua_diagram PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
 add_library(mandua_sync src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/http.cc
@@ -78,9 +93,13 @@ target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
 add_library(mandua_tui_lib src/tui/colours.cc src/tui/editor.cc src/tui/folder.cc src/tui/panes.cc src/tui/preview.cc src/tui/setup_panel.cc src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
-target_link_libraries(mandua_tui_lib PUBLIC mandua_sync ftxui::component ftxui::dom ftxui::screen)
+target_link_libraries(mandua_tui_lib PUBLIC mandua_sync mandua_diagram ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui src/tui/main.cc)
 target_link_libraries(mandua-tui PRIVATE mandua_tui_lib mandua_sync)
+if(UNIX AND NOT APPLE)
+  # An installed app brings the library that draws diagrams.
+  target_link_options(mandua-tui PRIVATE "LINKER:-rpath,$ORIGIN/lib")
+endif()
 
 option(MANDUA_GUI "Build the desktop application" ON)
 if(MANDUA_GUI)
@@ -96,13 +115,13 @@ if(MANDUA_GUI)
   configure_file(cmake/logo.h.in generated/mandua_logo.h @ONLY)
   add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/logo.cc src/gui/main.cc
                  src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
-                 src/gui/scroll.cc src/gui/settings_dialog.cc src/gui/strike.cc src/gui/device_dialog.cc src/gui/sync_dialog.cc
+                 src/gui/scroll.cc src/gui/settings_dialog.cc src/gui/strike.cc src/gui/device_dialog.cc src/gui/diagram_view.cc src/gui/sync_dialog.cc
                  src/gui/tab_art.cc src/gui/tab_pane.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src "${CMAKE_BINARY_DIR}/generated")
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
   target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
-  target_link_libraries(mandua-gui PRIVATE mandua_sync ${wxWidgets_LIBRARIES})
+  target_link_libraries(mandua-gui PRIVATE mandua_sync mandua_diagram ${wxWidgets_LIBRARIES})
   if(UNIX AND NOT APPLE)
     # An installed app brings wxWidgets; the old kind of path also serves the
     # libraries that wxWidgets itself needs.
@@ -124,7 +143,7 @@ if(BUILD_TESTING)
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
                  tests/wiki_links_test.cc tests/pane_layout_test.cc tests/scroll_motion_test.cc
-                 tests/connection_test.cc tests/setup_test.cc tests/live_sync_test.cc tests/tui_setup_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc tests/status_test.cc tests/own_home.cc)
+                 tests/connection_test.cc tests/setup_test.cc tests/live_sync_test.cc tests/tui_setup_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc tests/status_test.cc tests/own_home.cc tests/diagram_test.cc)
   target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_status mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)

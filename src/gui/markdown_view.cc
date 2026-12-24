@@ -6,8 +6,11 @@
 #include <wx/log.h>
 
 #include <algorithm>
+#include <charconv>
+#include <functional>
 #include <optional>
 
+#include "gui/diagram_view.h"
 #include "gui/strike.h"
 #include "gui/theme.h"
 #include "mandua/attachments.h"
@@ -17,6 +20,9 @@ namespace mandua::gui {
 namespace {
 
 namespace fs = std::filesystem;
+
+// Where diagrams lead when clicked, before their number.
+constexpr std::string_view kDiagramLink = "diagram:";
 
 std::string Hex(const wxColour& colour) {
   return colour.GetAsString(wxC2S_HTML_SYNTAX).ToStdString();
@@ -47,6 +53,10 @@ MarkdownView::MarkdownView(SmoothView* parent, fs::path root,
       root_(std::move(root)),
       settings_(settings) {
   m_Parser->AddTagHandler(NewStrikeHandler());
+  m_Parser->AddTagHandler(NewDiagramHandler([this](int number) {
+    const auto index = static_cast<std::size_t>(number);
+    return index < pictures_.size() ? pictures_[index] : wxBitmap();
+  }));
   scroller_->Hold(this,
                   {[] {
                      return wxHTML_SCROLL_STEP;
@@ -111,6 +121,24 @@ void MarkdownView::Refill() {
   style.image = [this](std::string_view source) {
     return FindImage(root_, id_, source, column_);
   };
+  diagrams_.clear();
+  pictures_.clear();
+  style.diagram = [this](const std::string& source) {
+    markdown::Figure figure;
+    const auto number = std::to_string(diagrams_.size());
+    const wxBitmap picture =
+        DrawDiagram(this, source, settings_.font_size, column_, figure.problem);
+    diagrams_.push_back(source);
+    pictures_.push_back(picture);
+    if (!picture.IsOk()) return figure;
+    // The rest tells one page from another when only a diagram changed.
+    figure.html = "<div align=\"center\"><a href=\"" +
+                  std::string(kDiagramLink) + number + "\"><diagram number=\"" +
+                  number + "\" of=\"" +
+                  std::to_string(std::hash<std::string>()(source)) + "-" +
+                  std::to_string(picture.GetWidth()) + "\"></a></div>";
+    return figure;
+  };
   const auto html = markdown::ToHtml(markdown::Parse(source_), style);
   const auto key =
       settings_.editor_font + "\n" + std::to_string(sizes[2]) + "\n" + html;
@@ -129,7 +157,15 @@ void MarkdownView::Refill() {
 }
 
 void MarkdownView::OnLinkClicked(const wxHtmlLinkInfo& link) {
-  if (follow_) follow_(link.GetHref().utf8_string());
+  const auto target = link.GetHref().utf8_string();
+  if (target.starts_with(kDiagramLink)) {
+    std::size_t number = 0;
+    std::from_chars(target.data() + kDiagramLink.size(),
+                    target.data() + target.size(), number);
+    if (number < diagrams_.size()) ShowDiagrams(this, diagrams_, number);
+    return;
+  }
+  if (follow_) follow_(target);
 }
 
 }  // namespace mandua::gui

@@ -14,12 +14,14 @@
 #include <vector>
 
 #include "gui/about_dialog.h"
+#include "gui/diagram_view.h"
 #include "gui/main_frame.h"
 #include "gui/palette.h"
 #include "gui/settings_dialog.h"
 #include "mandua/files.h"
 #include "mandua/finder.h"
 #include "mandua/fuzzy.h"
+#include "mandua/markdown.h"
 #include "mandua/note_tree.h"
 #include "mandua/text.h"
 
@@ -121,6 +123,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::PreviewCommand},
       {"&View", CommandId::kSidePreview, "", "Ctrl+K V",
        &MainFrame::SidePreviewCommand},
+      {"&View", CommandId::kDiagrams, "", "", &MainFrame::DiagramsCommand},
       {"&View", std::nullopt, "", "", nullptr},
       {"&View", CommandId::kToggleSidebar, "Ctrl+B", "",
        &MainFrame::ToggleSidebarCommand},
@@ -373,6 +376,16 @@ void MainFrame::SidePreviewCommand() {
     ShowAs(*document,
            document->Showing() == View::kSplit ? View::kSource : View::kSplit);
   }
+}
+
+void MainFrame::DiagramsCommand() {
+  auto* document = Current();
+  if (document == nullptr) return;
+  auto diagrams =
+      markdown::DiagramsIn(markdown::Parse(document->Text().Bytes()));
+  if (diagrams.empty()) return Report("This note has no diagrams");
+  ShowDiagrams(this, std::move(diagrams), 0);
+  document->Focus();
 }
 
 void MainFrame::FollowLinkCommand() {
