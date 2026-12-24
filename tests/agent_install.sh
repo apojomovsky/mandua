@@ -68,7 +68,7 @@ device() {
 ask() {
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
     "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" |
-    "$home/.local/bin/mandua-mcp" $3 | grep '"id":2'
+    HOME="$home" "$home/.local/bin/mandua-mcp" $3 | grep '"id":2'
 }
 
 says() {
