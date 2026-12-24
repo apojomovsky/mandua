@@ -6,6 +6,7 @@
     "catch2",
     {
       "name": "cpp-httplib",
+      "default-features": false,
       "features": ["openssl"]
     },
     "dtl",
@@ -19,7 +20,8 @@
     },
     {
       "name": "sqlite3",
-      "features": ["fts5"]
+      "default-features": false,
+      "features": ["fts5", "omit-load-extension"]
     }
   ]
 }

@@ -43,8 +43,22 @@ lack; `~/.local/bin/mandua` is a link, and the desktop app is in the menu.
 
 The five programs share one library of ours, `lib/libmandua.so`, with the core, sync and
 what they are built on: encryption, networking and SQLite. A copy inside each program
-took 54 MB instead of 14. The images for servers and agents carry it too. It is not for
+took 54 MB instead of 14, before the rest was made smaller too. The images for servers and agents carry it too. It is not for
 other programs: nothing promises that its functions stay the same.
+
+Most of the size is libraries, so those are compiled here, for size, with only the
+parts in use. The `Dockerfile` has how:
+
+- The desktop app contains its own wxWidgets: the one of Debian brings 19 MB to use a
+  third of it. GTK, and what comes with it, is still the one of the system. New versions
+  of wxWidgets are ours to take, as Debian does not do it for us.
+- OpenSSL has what TLS 1.2 and 1.3 need, with the certificates of ordinary web servers.
+  Older algorithms are out. Its recipe is the one of vcpkg with options added, so that
+  updating it stays as simple.
+- The library that draws diagrams keeps all of its kinds. Its pictures are hardly
+  compressed, which makes drawing several times faster.
+- Fonts keep all of their characters, without alternative shapes.
+- Nothing is compressed to be unpacked at the start, as opening would take longer.
 
 | Command | Action |
 | --- | --- |
@@ -90,5 +104,6 @@ One commit for each of the three parts.
   name, and the desktop app looks the same as from the source.
 - `status` finds: no connection, no answer, an agent on another folder, an agent
   whose program is missing.
-- The five programs and their library take less than 20 MB.
+- The five programs and their library take less than 13 MB, wxWidgets included, and
+  everything that is installed less than 38 MB.
 - Uninstalling leaves the notes and preferences.
