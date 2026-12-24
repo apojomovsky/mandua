@@ -32,7 +32,10 @@ constexpr const char* kVersionKey = "io.modelcontextprotocol/protocolVersion";
 constexpr const char* kInstructions =
     "Markdown notes of the user. Note ids are paths without `.md`, such as "
     "`projects/Roadmap`. Link related notes with [[Name]]. Read a note before "
-    "updating it.";
+    "updating it. A `warning` in a result means that notes may be missing or "
+    "old: tell the user if it matters.";
+constexpr const char* kReadOnly =
+    " This connection is read-only: notes cannot be changed.";
 constexpr std::size_t kLimit = 200;
 
 /** @brief A request that cannot be answered with a result. */
@@ -437,7 +440,17 @@ Json Describe(const Tool& tool) {
             {"openWorldHint", false}}}};
 }
 
-Json CallTool(Workspace& workspace, const SyncNotes& sync, const Json& params) {
+// Synchronizing is not a change made by the agent.
+bool Offered(const Tool& tool, const Options& options) {
+  return !options.read_only || tool.read_only || tool.run == nullptr;
+}
+
+std::string Instructions(const Options& options) {
+  return std::string(kInstructions) + (options.read_only ? kReadOnly : "");
+}
+
+Json CallTool(Workspace& workspace, const SyncNotes& sync,
+              const Options& options, const Json& params) {
   const auto name = params.value("name", Json());
   const auto tool =
       std::find_if(kTools.begin(), kTools.end(), [&](const Tool& candidate) {
@@ -449,8 +462,16 @@ Json CallTool(Workspace& workspace, const SyncNotes& sync, const Json& params) {
     throw ProtocolError{-32602, "Arguments must be an object"};
   }
   Json result;
+  std::string warning;
   try {
+    if (!Offered(*tool, options)) {
+      throw std::invalid_argument(
+          "This connection is read-only. The user can allow changes by "
+          "removing `--read-only` from the configuration of this MCP server.");
+    }
+    if (tool->run && options.warning) warning = options.warning();
     auto data = tool->run ? tool->run(workspace, arguments) : SyncNow(sync);
+    if (!warning.empty()) data["warning"] = warning;
     Json block;
     if (const auto blob = data.find("blob"); blob != data.end()) {
       const auto type = data.at("mimeType").get<std::string>();
@@ -470,13 +491,15 @@ Json CallTool(Workspace& workspace, const SyncNotes& sync, const Json& params) {
     result = {{"structuredContent", data}, {"isError", false}};
     result["content"] = Json::array({block});
   } catch (const std::exception& error) {
+    std::string text = error.what();
+    if (!warning.empty()) text += "\n" + warning;
     result["isError"] = true;
-    result["content"] = {{{"type", "text"}, {"text", error.what()}}};
+    result["content"] = {{{"type", "text"}, {"text", text}}};
   }
   return result;
 }
 
-Json Initialize(const Json& params) {
+Json Initialize(const Json& params, const Options& options) {
   const auto requested = params.value("protocolVersion", Json());
   const bool known =
       std::any_of(kLegacy.begin(), kLegacy.end(), [&](const char* version) {
@@ -485,26 +508,29 @@ Json Initialize(const Json& params) {
   return {{"protocolVersion", known ? requested : Json(kLegacy.front())},
           {"capabilities", {{"tools", Json::object()}}},
           {"serverInfo", Info()},
-          {"instructions", kInstructions}};
+          {"instructions", Instructions(options)}};
 }
 
 Json Dispatch(Workspace& workspace, const SyncNotes& sync,
-              const std::string& method, const Json& params, bool modern) {
+              const Options& options, const std::string& method,
+              const Json& params, bool modern) {
   if (method == "server/discover" && modern) {
     return {{"supportedVersions", {kModern}},
             {"capabilities", {{"tools", Json::object()}}},
-            {"instructions", kInstructions},
+            {"instructions", Instructions(options)},
             {"ttlMs", 3600000},
             {"cacheScope", "private"}};
   }
   if (method == "tools/list") {
     Json tools = Json::array();
-    for (const auto& tool : kTools) tools.push_back(Describe(tool));
+    for (const auto& tool : kTools) {
+      if (Offered(tool, options)) tools.push_back(Describe(tool));
+    }
     Json result = {{"tools", tools}};
     if (modern) result.update({{"ttlMs", 3600000}, {"cacheScope", "private"}});
     return result;
   }
-  if (method == "tools/call") return CallTool(workspace, sync, params);
+  if (method == "tools/call") return CallTool(workspace, sync, options, params);
   if (method == "ping" && !modern) return Json::object();
   throw ProtocolError{-32601, "Method not found"};
 }
@@ -531,7 +557,7 @@ std::optional<std::string> Server::Handle(std::string_view message) {
     const bool modern = meta.is_object() && meta.contains(kVersionKey);
     if (method == "initialize") {
       initialized_ = true;
-      result = Initialize(params);
+      result = Initialize(params, options_);
     } else {
       if (modern && meta[kVersionKey] != kModern) {
         throw ProtocolError{
@@ -544,7 +570,7 @@ std::optional<std::string> Server::Handle(std::string_view message) {
                             "Send initialize first, or declare protocol "
                             "version 2026-07-28 in _meta"};
       }
-      result = Dispatch(workspace_, sync_, method, params, modern);
+      result = Dispatch(workspace_, sync_, options_, method, params, modern);
       if (modern) {
         result["resultType"] = "complete";
         result["_meta"] = {{"io.modelcontextprotocol/serverInfo", Info()}};

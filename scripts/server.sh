@@ -6,51 +6,10 @@ set -eu
 
 name=${SERVER_NAME:-mandua-server}
 image=${SERVER_IMAGE:-mandua-server:latest}
-target=${TARGET:-}
-place=${target:-this computer}
-work=$(mktemp -d)
+. "$(dirname "$0")/remote.sh"
 
-cleanup() {
-  [ -z "$target" ] || ssh -o ControlPath="$work/ssh" -O exit "$target" \
-    2>/dev/null || true
-  rm -rf -- "$work"
-}
-trap cleanup EXIT
-trap 'exit 130' INT TERM
-
-fail() {
-  echo "$1" >&2
-  exit 1
-}
-
-quote() {
-  printf "'%s' " "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
-}
-
-# Runs a command there. One connection is shared, so a password is asked once.
-there() {
-  if [ -z "$target" ]; then
-    "$@"
-    return
-  fi
-  line=
-  for word in "$@"; do line="$line$(quote "$word")"; done
-  ssh -C -o ControlMaster=auto -o ControlPath="$work/ssh" \
-    -o ControlPersist=60 "$target" "$line"
-}
-
-# Runs a script given as input there, with functions they share.
-script() {
-  { common; cat; } | there sh -s -- "$@"
-}
-
-common() {
+own() {
   cat <<'EOF'
-set -eu
-fail() {
-  echo "$1" >&2
-  exit 1
-}
 # What was chosen when the server was installed.
 chosen() {
   docker container inspect -f "{{index .Config.Labels \"mandua.$2\"}}" "$1" 2>/dev/null
@@ -61,11 +20,7 @@ installed() {
 $1, which these commands did not make. Nothing was changed."
 }
 require() {
-  command -v docker >/dev/null 2>&1 ||
-    fail "Docker is not installed there: https://docs.docker.com/engine/install"
-  docker info >/dev/null 2>&1 || fail "Docker does not answer there. Is it \
-running, and may your user run it without sudo (sudo usermod -aG docker \
-\$USER, then log in again)?"
+  require_docker
   # An update that was interrupted.
   if ! docker container inspect "$1" >/dev/null 2>&1 && installed "$1-before"; then
     docker rename "$1-before" "$1"
@@ -114,11 +69,7 @@ install_server() {
     >"$work/plan" <<'EOF'
 require "$1"
 data=$2 port=$3 address=$4 listen=$5
-[ "$(uname -m)" = x86_64 ] ||
-  fail "The server only runs on x86_64 for now, and that computer is $(uname -m)."
-case $(docker info -f '{{.SecurityOptions}}') in
-  *rootless*) fail "Docker runs rootless there, which is not supported yet." ;;
-esac
+require_platform "The server"
 if installed "$1"; then
   before=$(chosen "$1" directory)
   # As typed, or as found from the home directory.
@@ -137,20 +88,11 @@ the new DIR."
   listen=${listen:-$(chosen "$1" listen)}
 fi
 data=${data:-mandua-server} port=${port:-8787} listen=${listen:-0.0.0.0}
-case $data in
-  "~/"*) data=$HOME/${data#??} ;;
-  /*) ;;
-  *) data=$HOME/$data ;;
-esac
+data=$(absolute "$data")
 case $data in
   *[,\"]*) fail "The directory name cannot have commas or quotes." ;;
 esac
-near=$data
-while [ ! -e "$near" ]; do near=$(dirname "$near"); done
-if [ ! -d "$near" ] || [ ! -w "$near" ]; then
-  fail "You cannot write to $near there. Choose another DIR, or make it yours \
-first: sudo install -d -o $(id -un) $data"
-fi
+require_writable "$data"
 if [ -z "$address" ]; then
   if [ -n "${SSH_CONNECTION:-}" ]; then
     address=$(echo "$SSH_CONNECTION" | cut -d' ' -f3)

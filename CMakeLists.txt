@@ -66,7 +66,7 @@ add_executable(mandua src/main.cc src/sync_command.cc)
 target_include_directories(mandua PRIVATE src)
 target_link_libraries(mandua PRIVATE mandua_sync)
 
-add_library(mandua_mcp_lib src/mcp/server.cc)
+add_library(mandua_mcp_lib src/mcp/freshness.cc src/mcp/server.cc)
 target_include_directories(mandua_mcp_lib PUBLIC src)
 target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync
                       PRIVATE unofficial-sodium::sodium nlohmann_json::nlohmann_json)

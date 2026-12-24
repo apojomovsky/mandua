@@ -1,10 +1,13 @@
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
+#include "mcp/freshness.h"
 #include "mcp/server.h"
 #include "test_directory.h"
 
@@ -61,6 +64,103 @@ TEST_CASE("agents can synchronize and learn what changed") {
   REQUIRE(data.at("received") == json{"a.md"});
   REQUIRE(data.at("sent").size() == 2);
   REQUIRE(data.at("conflicts").empty());
+}
+
+TEST_CASE("read-only agents cannot change notes") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("plan");
+  mandua::mcp::Server server(workspace, {}, {.read_only = true});
+
+  const auto tools =
+      Send(server, Request("tools/list")).at("result").at("tools");
+  CHECK(tools.size() == 7);
+  for (const auto& tool : tools) {
+    INFO(tool.at("name"));
+    CHECK((tool.at("annotations").at("readOnlyHint") ||
+           tool.at("name") == "sync_notes"));
+  }
+  CHECK(Data(Call(server, "read_note", {{"id", "plan"}})).at("id") == "plan");
+  const auto refused = Call(server, "trash_note", {{"id", "plan"}});
+  CHECK(Failed(refused));
+  CHECK(refused.dump().find("read-only") != std::string::npos);
+  CHECK(workspace.Read("plan"));
+}
+
+TEST_CASE("agents are told when notes may be out of date") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("plan");
+  std::string warning = "Old notes";
+  mandua::mcp::Server server(workspace, {}, {.warning = [&] {
+                               return warning;
+                             }});
+  auto result = Call(server, "read_note", {{"id", "plan"}});
+  CHECK(Data(result).at("warning") == "Old notes");
+  CHECK(result.at("content").dump().find("Old notes") != std::string::npos);
+  result = Call(server, "read_note", {{"id", "other"}});
+  CHECK(Failed(result));
+  CHECK(result.dump().find("Old notes") != std::string::npos);
+  // It says by itself how it went.
+  CHECK(Call(server, "sync_notes").dump().find("Old notes") ==
+        std::string::npos);
+
+  warning.clear();
+  CHECK_FALSE(
+      Data(Call(server, "read_note", {{"id", "plan"}})).contains("warning"));
+}
+
+TEST_CASE("the first answer waits for the notes, but not for long") {
+  using mandua::sync::AutoState;
+  using mandua::sync::AutoStatus;
+  using std::chrono::milliseconds;
+  const auto told = [](AutoState state, bool finished) {
+    AutoStatus status;
+    status.state = state;
+    status.finished = finished;
+    return status;
+  };
+
+  SECTION("until they are here") {
+    mandua::mcp::Freshness freshness(true, std::chrono::seconds(30));
+    freshness.Told(told(AutoState::kSyncing, false));
+    std::thread worker([&] {
+      std::this_thread::sleep_for(milliseconds(30));
+      // Another program was synchronizing; it is tried again.
+      freshness.Told(told(AutoState::kSyncing, true));
+      freshness.Told(told(AutoState::kIdle, true));
+    });
+    CHECK(freshness.Warning().empty());
+    worker.join();
+  }
+  SECTION("or the time is over") {
+    mandua::mcp::Freshness freshness(true, milliseconds(20));
+    auto status = told(AutoState::kSyncing, false);
+    status.progress = {.done = 3, .total = 40};
+    freshness.Told(status);
+    CHECK(freshness.Warning().find("3 of 40") != std::string::npos);
+    freshness.Told(told(AutoState::kIdle, true));
+    CHECK(freshness.Warning().empty());
+  }
+  SECTION("or the server does not answer") {
+    mandua::mcp::Freshness freshness(true, std::chrono::seconds(30));
+    auto status = told(AutoState::kFailed, true);
+    status.error = "No answer";
+    freshness.Told(status);
+    CHECK(freshness.Warning().find("No answer") != std::string::npos);
+    // Trying again does not make them newer.
+    freshness.Told(told(AutoState::kSyncing, false));
+    CHECK_FALSE(freshness.Warning().empty());
+    freshness.Told(told(AutoState::kIdle, true));
+    CHECK(freshness.Warning().empty());
+  }
+  SECTION("and not at all without a server") {
+    mandua::mcp::Freshness freshness(true, std::chrono::seconds(30));
+    freshness.Told(told(AutoState::kOff, true));
+    CHECK(freshness.Warning().empty());
+    mandua::mcp::Freshness off(false, std::chrono::seconds(30));
+    CHECK(off.Warning().empty());
+  }
 }
 
 TEST_CASE("agents can attach files and read them back") {

@@ -1,29 +1,51 @@
+#include <chrono>
 #include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <string_view>
 
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 
+#include "mcp/freshness.h"
 #include "mcp/server.h"
 
+namespace {
+
+// Clients give up on a call after a minute or so.
+constexpr auto kPatience = std::chrono::seconds(10);
+
+}  // namespace
+
 int main(int argc, char** argv) {
-  if (argc != 2) {
-    std::cerr << "Usage: mandua-mcp <notes-directory>\n";
+  const bool read_only =
+      argc == 3 && std::string_view(argv[2]) == "--read-only";
+  if (argc != 2 && !read_only) {
+    std::cerr << "Usage: mandua-mcp <notes-directory> [--read-only]\n";
     return 2;
   }
   try {
     const std::filesystem::path root(argv[1]);
     mandua::Workspace workspace{root};
-    mandua::sync::AutoSync sync(mandua::sync::DeviceJob(root), {},
-                                mandua::LoadSettings(root).auto_sync);
+    const bool automatic = mandua::LoadSettings(root).auto_sync;
+    mandua::mcp::Freshness freshness(automatic, kPatience);
+    mandua::sync::AutoSync sync(
+        mandua::sync::DeviceJob(root),
+        [&freshness](const mandua::sync::AutoStatus& status) {
+          freshness.Told(status);
+        },
+        automatic);
     workspace.OnChange([&sync] {
       sync.Changed();
     });
-    mandua::mcp::Server server(workspace, [&sync] {
-      return sync.Run();
-    });
+    mandua::mcp::Server server(workspace,
+                               [&sync] {
+                                 return sync.Run();
+                               },
+                               {.read_only = read_only, .warning = [&] {
+                                  return freshness.Warning();
+                                }});
     for (std::string line; std::getline(std::cin, line);) {
       if (line.empty()) continue;
       if (const auto response = server.Handle(line)) {
