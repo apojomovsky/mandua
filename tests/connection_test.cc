@@ -185,7 +185,6 @@ TEST_CASE("without a code, only certificates the system trusts are accepted") {
 
 #ifndef _WIN32
 TEST_CASE("a connection closed by the other side does not end the program") {
-  std::signal(SIGPIPE, SIG_DFL);
   const auto remote =
       mandua::sync::Connect({"https://127.0.0.1:1", "token", false, ""});
   CHECK(std::raise(SIGPIPE) == 0);

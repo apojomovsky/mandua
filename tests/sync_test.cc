@@ -1,5 +1,7 @@
 #include "mandua/sync/sync.h"
 
+#include <atomic>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -10,9 +12,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "mandua/files.h"
+#include "mandua/notes_folder.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/server_store.h"
 
+#include "sync/crypto.h"
+#include "sync/state.h"
 #include "test_directory.h"
 
 namespace {
@@ -295,6 +300,50 @@ TEST_CASE("a server restored from backup does not revert newer files") {
   REQUIRE(restored.Get(id)->data != backup->data);
 }
 
+namespace {
+
+const mandua::sync::DeviceConfig kConnection = {
+    {"https://host", "the-token-of-the-server", true, "print"},
+    {"vault", "the-key-to-all-the-notes"}};
+
+std::vector<fs::path> Connections() {
+  std::vector<fs::path> found;
+  std::error_code ignored;
+  for (const auto& entry : fs::directory_iterator(
+           mandua::StateDirectory() / "connections", ignored)) {
+    found.push_back(entry.path());
+  }
+  return found;
+}
+
+// Whether any file in the folder has the text, as it is or in hexadecimal.
+bool Holds(const fs::path& root, const std::string& text) {
+  for (const auto& entry : fs::recursive_directory_iterator(root)) {
+    if (!entry.is_regular_file()) continue;
+    std::ifstream input(entry.path(), std::ios::binary);
+    const std::string bytes{std::istreambuf_iterator<char>(input), {}};
+    if (bytes.find(text) != std::string::npos ||
+        bytes.find(mandua::sync::Hex(text)) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// A folder as earlier versions left it.
+void KeepAsBefore(const fs::path& root) {
+  mandua::sync::State state(root);
+  state.Set("url", kConnection.server.url);
+  state.Set("token", kConnection.server.token);
+  state.Set("allow_http", "1");
+  state.Set("fingerprint", kConnection.server.fingerprint);
+  state.Set("vault_id", kConnection.key.vault_id);
+  state.Set("key", kConnection.key.key);
+  state.Record("a.md", 7, "text");
+}
+
+}  // namespace
+
 TEST_CASE("a device remembers its setup privately") {
   const TemporaryDirectory directory;
   REQUIRE_FALSE(mandua::sync::LoadConfig(directory.Path()));
@@ -310,4 +359,110 @@ TEST_CASE("a device remembers its setup privately") {
       fs::status(directory.Path() / ".mandua" / "sync.sqlite").permissions();
   REQUIRE((permissions & (fs::perms::group_all | fs::perms::others_all)) ==
           fs::perms::none);
+  const auto secrets = Connections();
+  REQUIRE(secrets.size() == 1);
+  for (const auto& place : {secrets.front(), secrets.front().parent_path()}) {
+    REQUIRE((fs::status(place).permissions() &
+             (fs::perms::group_all | fs::perms::others_all)) ==
+            fs::perms::none);
+  }
+}
+
+TEST_CASE("the folder has neither the token nor the key") {
+  const TemporaryDirectory directory;
+  const auto root = directory.Path() / "notes";
+  mandua::sync::SaveConfig(root, kConnection);
+  REQUIRE_FALSE(Holds(root, kConnection.server.token));
+  REQUIRE_FALSE(Holds(root, kConnection.key.key));
+
+  // It is found again after moving the folder.
+  fs::rename(root, directory.Path() / "moved");
+  const auto loaded = mandua::sync::LoadConfig(directory.Path() / "moved");
+  REQUIRE(loaded);
+  REQUIRE(loaded->server.token == kConnection.server.token);
+
+  // Connecting again leaves nothing of the former.
+  auto next = kConnection;
+  next.server.token = "another";
+  mandua::sync::SaveConfig(directory.Path() / "moved", next);
+  REQUIRE(Connections().size() == 1);
+  REQUIRE(mandua::sync::LoadConfig(directory.Path() / "moved")->server.token ==
+          "another");
+}
+
+TEST_CASE("the secrets of an earlier version are moved out of the folder") {
+  const TemporaryDirectory directory;
+  const auto& root = directory.Path();
+  KeepAsBefore(root);
+  REQUIRE(Holds(root, kConnection.key.key));
+
+  SECTION("once") {
+    for (int time = 0; time < 2; ++time) {
+      const auto loaded = mandua::sync::LoadConfig(root);
+      REQUIRE(loaded);
+      REQUIRE(loaded->server.url == kConnection.server.url);
+      REQUIRE(loaded->server.allow_http);
+      REQUIRE(loaded->server.fingerprint == kConnection.server.fingerprint);
+      REQUIRE(loaded->key.key == kConnection.key.key);
+    }
+    REQUIRE(Connections().size() == 1);
+  }
+  SECTION("while another program has the record open") {
+    const mandua::sync::State other(root);
+    REQUIRE(mandua::sync::LoadConfig(root));
+  }
+  SECTION("by two programs at once") {
+    std::vector<std::thread> programs;
+    std::atomic<int> connected = 0;
+    for (int i = 0; i < 4; ++i) {
+      programs.emplace_back([&] {
+        if (mandua::sync::LoadConfig(root)) ++connected;
+      });
+    }
+    for (auto& program : programs) program.join();
+    REQUIRE(connected == 4);
+    REQUIRE(Connections().size() == 1);
+    REQUIRE(mandua::sync::LoadConfig(root));
+  }
+  REQUIRE_FALSE(Holds(root, kConnection.server.token));
+  REQUIRE_FALSE(Holds(root, kConnection.key.key));
+  // What was synchronized is still known.
+  REQUIRE(mandua::sync::State(root).Find("a.md")->revision == 7);
+}
+
+TEST_CASE("a container without a place for secrets moves none") {
+  const TemporaryDirectory directory;
+  KeepAsBefore(directory.Path());
+  setenv("MANDUA_HOST_NOTES", "/home/ana/notes", 1);
+  const auto loaded = mandua::sync::LoadConfig(directory.Path());
+  std::string error;
+  try {
+    mandua::sync::SaveConfig(directory.Path(), kConnection);
+  } catch (const std::exception& problem) {
+    error = problem.what();
+  }
+  unsetenv("MANDUA_HOST_NOTES");
+  REQUIRE(loaded);
+  REQUIRE(error.find("lasting place") != std::string::npos);
+  REQUIRE(Connections().empty());
+  REQUIRE(Holds(directory.Path(), kConnection.key.key));
+}
+
+TEST_CASE("a folder does not choose which secrets are used") {
+  const TemporaryDirectory directory;
+  const auto& root = directory.Path();
+  mandua::sync::SaveConfig(root, kConnection);
+  {
+    mandua::sync::State state(root);
+    SECTION("of other notes") {
+      state.Set("vault_id", "others");
+    }
+    SECTION("outside of their place") {
+      state.Set("connection", "../config");
+    }
+    SECTION("that are gone") {
+      fs::remove(Connections().front());
+    }
+  }
+  REQUIRE_FALSE(mandua::sync::LoadConfig(root));
 }

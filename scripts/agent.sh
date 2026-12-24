@@ -32,8 +32,10 @@ join() {
   terminal=1 there sh -c 'exec docker run --rm -i $3 --init --network host \
     --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --cap-drop ALL \
     --security-opt no-new-privileges --security-opt label=disable \
-    --mount "type=bind,source=$2,target=/notes" --entrypoint mandua \
-    "$1" /notes sync setup' sh "$new" "$notes" "$again"
+    --mount "type=bind,source=$2,target=/notes" \
+    --mount "type=bind,source=$4,target=/state/mandua" \
+    -e XDG_STATE_HOME=/state --entrypoint mandua \
+    "$1" /notes sync setup' sh "$new" "$notes" "$again" "$secrets"
 }
 
 install_agent() {
@@ -55,7 +57,12 @@ case $(readlink -m "$HOME")/ in
   "${real%/}/"*) fail "All of ${notes:-/} would be sent to the server. Choose a \
 folder for the notes only, with $(option DIR)." ;;
 esac
+secrets=${XDG_STATE_HOME:-$HOME/.local/state}/mandua
+case $secrets in
+  *[,\"\']*) fail "$secrets, for the key to the notes, cannot have commas or quotes." ;;
+esac
 require_writable "$notes"
+require_writable "$secrets"
 state=new
 if [ -f "$notes/.mandua/sync.sqlite" ]; then
   state=ready
@@ -64,12 +71,14 @@ elif [ -n "$(ls -A "$notes" 2>/dev/null)" ]; then
 fi
 printf '%s\n' "$notes" "$state" "$launcher" \
   "$(chosen image)" "$(docker container inspect \
-    -f '{{index .Config.Labels "mandua.directory"}}' "$2" 2>/dev/null || true)"
+    -f '{{index .Config.Labels "mandua.directory"}}' "$2" 2>/dev/null || true)" \
+  "$secrets"
 EOF
   notes=$(sed -n 1p "$work/plan")
   state=$(sed -n 2p "$work/plan")
   launcher=$(sed -n 3p "$work/plan")
   old=$(sed -n 4p "$work/plan")
+  secrets=$(sed -n 6p "$work/plan")
   if [ -n "$(sed -n 5p "$work/plan")" ] && [ "$state" != ready ]; then
     echo "Your sync server is on that computer too. Until now it only holds encrypted"
     echo "notes. An agent needs them readable, so whoever gets into that computer could"
@@ -89,7 +98,7 @@ EOF
   there docker tag "$image" "$new" </dev/null
 
   if [ "$state" != ready ] || [ -n "${SETUP:-}" ]; then
-    there mkdir -p "$notes" </dev/null
+    there mkdir -p "$notes" "$secrets" </dev/null
     echo "The notes go in $notes there, which joins your server now."
     echo "The code is the one of your server, which $(target= suggest server code) shows"
     echo "(add the name of the computer it is on), or Add Another Device in the app."
@@ -104,7 +113,7 @@ combined with the notes of the server. Nothing is deleted."
   fi
 
   echo "Trying it as an agent would..."
-  script "$new" "$notes" >"$work/answers" <<'EOF' || { keep_old; exit 1; }
+  script "$new" "$notes" "$secrets" >"$work/answers" <<'EOF' || { keep_old; exit 1; }
 mkdir -p "$(dirname "$launcher")"
 cat >"$launcher.new" <<END
 #!/bin/sh
@@ -113,14 +122,20 @@ cat >"$launcher.new" <<END
 set -eu
 notes='$2'
 image='$1'
+secrets='$3'
 if [ ! -f "\$notes/.mandua/sync.sqlite" ]; then
   echo "mandua: \$notes is not connected to a server; install the agent again" >&2
   exit 1
 fi
+config=\${XDG_CONFIG_HOME:-\$HOME/.config}/mandua
+mkdir -p "\$secrets" "\$config"
 exec docker run --rm -i --init --network host --user "\$(id -u):\$(id -g)" \\
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \\
   --security-opt label=disable --memory 512m --log-driver none \\
   --mount "type=bind,source=\$notes,target=/notes" \\
+  --mount "type=bind,source=\$secrets,target=/state/mandua" \\
+  --mount "type=bind,source=\$config,target=/config/mandua,readonly" \\
+  -e XDG_STATE_HOME=/state -e XDG_CONFIG_HOME=/config \\
   -e MANDUA_HOST_NOTES="\$notes" -e MANDUA_HOST_HOME="\$HOME" \\
   "\$image" /notes "\$@"
 END

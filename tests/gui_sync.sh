@@ -61,7 +61,7 @@ start() {
 }
 
 setting() {
-  grep -q "^$1$" "$notes/.mandua/settings"
+  grep -q "^$1$" "$HOME/.config/mandua/settings"
 }
 
 mkdir -p "$shots"
@@ -216,7 +216,7 @@ key Tab
 shot 33-welcome
 xdotool mousemove 735 438 click 1
 sleep 0.5
-eventually setting fresh=on
+eventually grep -qx fresh=on "$notes/.mandua/settings"
 shot 34-started-fresh
 key ctrl+q
 wait "$pid" || fail "application exited with an error"

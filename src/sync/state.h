@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/sync/sync.h"
+
 #include "sqlite.h"
 
 namespace mandua::sync {
@@ -31,7 +33,7 @@ struct Mark {
   std::string stamp;
 };
 
-/** @brief The device's database, `.mandua/sync.sqlite`. */
+/** @brief The record of a folder, `.mandua/sync.sqlite`. */
 class State {
  public:
   /** @brief Opens or creates the database of @p root. */
@@ -58,6 +60,20 @@ class State {
   std::optional<std::string> Setting(std::string_view name) const;
   /** @brief Stores @p value as the setting @p name. */
   void Set(std::string_view name, std::string_view value);
+  /** @brief Removes the setting @p name, if it is there. */
+  void Drop(std::string_view name);
+  /**
+   * @brief Makes the folder use a connection, and drops what secrets earlier
+   * versions left here, all or nothing.
+   * @param config The connection.
+   * @param name File of its secrets, already written.
+   * @param moving Whether to give way to a connection the folder already has.
+   * @return The file that is of no use now, if any.
+   */
+  std::optional<std::string> Connect(const DeviceConfig& config,
+                                     const std::string& name, bool moving);
+  /** @brief Overwrites the space of dropped secrets, if still pending. */
+  void ClearTraces();
   /** @brief Drops all file records, as when the vault changes. */
   void ForgetFiles();
 

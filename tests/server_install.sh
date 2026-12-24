@@ -41,7 +41,8 @@ printf 'FROM %s\nENTRYPOINT ["mandua-server", "--broken"]\n' "$SERVER_IMAGE" |
   docker build -q -t "$broken" - >/dev/null
 
 device() {
-  docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  mkdir -p "$work/device-home"
+  docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME="$work/device-home" \
     -e MANDUA_CODE -e MANDUA_PASSPHRASE="correct horse battery" \
     -v "$PWD:/workspace" -v "$work:$work" -w /workspace \
     "$(make -s print-image)" .build/mandua "$@"

@@ -34,7 +34,7 @@ if [ "$action" = uninstall ]; then
   [ -e "$program" ] || fail "Mandu'a is not installed in $prefix."
   rm -rf -- "$program"
   rm -f -- "$link" "$entry" "$icon"
-  echo "Removed Mandu'a. Your notes and preferences are still there."
+  echo "Removed Mandu'a. Your notes, preferences and connection are still there."
   echo "If an AI agent used it: claude mcp remove --scope user mandua"
   exit
 fi

@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "mandua/files.h"
+#include "mandua/notes_folder.h"
 
 #include "test_directory.h"
 
@@ -61,7 +62,7 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK(loaded.backlinks);
   CHECK_FALSE(loaded.mouse);
 
-  std::ofstream(root / ".mandua/settings")
+  std::ofstream(mandua::ConfigPath().parent_path() / "settings")
       << "zoom=99\nfont_size=-1\ntab_width=many\nautosave_ms=1e9\n";
   const auto limited = mandua::LoadSettings(root);
   CHECK(limited.zoom == mandua::kMaxZoom);
@@ -77,6 +78,41 @@ TEST_CASE("automatic sync is on unless turned off") {
   settings.auto_sync = false;
   mandua::SaveSettings(directory.Path(), settings);
   CHECK_FALSE(mandua::LoadSettings(directory.Path()).auto_sync);
+}
+
+TEST_CASE("preferences are the same in every folder") {
+  const TemporaryDirectory one;
+  const TemporaryDirectory other;
+  mandua::Settings settings;
+  settings.vim_mode = true;
+  settings.started_fresh = true;
+  mandua::SaveSettings(one.Path(), settings);
+  CHECK(mandua::LoadSettings(one.Path()).started_fresh);
+  const auto loaded = mandua::LoadSettings(other.Path());
+  CHECK(loaded.vim_mode);
+  // This one is about the folder.
+  CHECK_FALSE(loaded.started_fresh);
+}
+
+TEST_CASE("the preferences of an earlier folder become those of the user") {
+  const TemporaryDirectory first;
+  const TemporaryDirectory second;
+  for (const auto* folder : {&first, &second}) {
+    std::filesystem::create_directories(folder->Path() / ".mandua");
+  }
+  std::ofstream(first.Path() / ".mandua/settings")
+      << "vim=on\nzoom=2\nfresh=on\n";
+  std::ofstream(second.Path() / ".mandua/settings") << "vim=off\nzoom=1\n";
+  // Reading them decides nothing.
+  CHECK(mandua::LoadSettings(second.Path()).zoom == 1);
+  CHECK(mandua::LoadSettings(first.Path()).zoom == 2);
+  mandua::AdoptSettings(first.Path());
+  CHECK(mandua::LoadSettings(first.Path()).started_fresh);
+  mandua::AdoptSettings(second.Path());
+  const auto loaded = mandua::LoadSettings(second.Path());
+  CHECK(loaded.vim_mode);
+  CHECK(loaded.zoom == 2);
+  CHECK_FALSE(loaded.started_fresh);
 }
 
 TEST_CASE("Settings ignore lines they do not understand") {

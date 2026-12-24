@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <charconv>
 #include <string_view>
+#include <system_error>
 
 #include "mandua/files.h"
+#include "mandua/notes_folder.h"
 
 namespace mandua {
 namespace {
@@ -37,7 +39,6 @@ constexpr Flag kFlags[] = {
     {"format_bar", &Settings::format_bar},
     {"backlinks", &Settings::backlinks},
     {"mouse", &Settings::mouse},
-    {"fresh", &Settings::started_fresh},
 };
 
 constexpr Number kNumbers[] = {
@@ -74,16 +75,31 @@ void Apply(Settings& settings, std::string_view key, std::string_view value) {
   }
 }
 
+// The only one that is about a folder.
+constexpr std::string_view kFresh = "fresh=on";
+
+std::filesystem::path OfUser() {
+  return ConfigPath().parent_path() / "settings";
+}
+
+std::filesystem::path OfFolder(const std::filesystem::path& root) {
+  return root / ".mandua" / "settings";
+}
+
 }  // namespace
 
 Settings LoadSettings(const std::filesystem::path& root) {
   Settings settings;
-  for (const auto& line : ReadLines(root / ".mandua/settings")) {
+  const auto folder = ReadLines(OfFolder(root));
+  const bool chosen = std::filesystem::exists(OfUser());
+  for (const auto& line : chosen ? ReadLines(OfUser()) : folder) {
     const auto equals = line.find('=');
     if (equals == std::string::npos) continue;
     const std::string_view view = line;
     Apply(settings, view.substr(0, equals), view.substr(equals + 1));
   }
+  settings.started_fresh =
+      std::find(folder.begin(), folder.end(), kFresh) != folder.end();
   return settings;
 }
 
@@ -99,7 +115,21 @@ void SaveSettings(const std::filesystem::path& root, const Settings& settings) {
   for (const auto& name : kNames) {
     text += std::string(name.key) + "=" + settings.*name.field + "\n";
   }
-  WriteFileAtomically(root / ".mandua/settings", text);
+  WriteFileAtomically(OfUser(), text);
+  if (settings.started_fresh) {
+    WriteFileAtomically(OfFolder(root), std::string(kFresh) + "\n");
+  } else {
+    std::error_code ignored;
+    std::filesystem::remove(OfFolder(root), ignored);
+  }
+}
+
+void AdoptSettings(const std::filesystem::path& root) {
+  if (std::filesystem::exists(OfUser()) ||
+      !std::filesystem::exists(OfFolder(root))) {
+    return;
+  }
+  SaveSettings(root, LoadSettings(root));
 }
 
 }  // namespace mandua

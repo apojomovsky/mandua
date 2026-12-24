@@ -229,6 +229,7 @@ int main(int argc, char** argv) {
       clock.Start(kClockPause);
     });
     clock.Start(kClockPause);
+    mandua::AdoptSettings(root);
     const bool automatic = mandua::LoadSettings(root).auto_sync;
     label.SetAutomatic(automatic);
     if (!mandua::sync::DeviceJob(root).ready()) {

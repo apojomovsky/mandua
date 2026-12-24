@@ -9,7 +9,8 @@ core engine gives both the same behaviour.
 
 - `Ctrl+,` opens the settings in the desktop app, where Vim mode is turned on or
   off; `,` in the note list does in the terminal app.
-- The choice is stored in `.mandua/settings` inside the notes directory, so it
+- The choice is stored in the
+  [settings of the user](0025-where-things-are-kept.md), so it
   survives restarts and applies to both interfaces. It is read at startup.
 
 ## Behaviour
