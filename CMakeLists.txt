@@ -5,6 +5,12 @@ include(CTest)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# Programs find our library beside them here, and in lib/ once installed. The build
+# folder is also used from other places than where it was built.
+set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
+if(UNIX AND NOT APPLE)
+  add_link_options($<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:LINKER:-rpath,$ORIGIN/lib>)
+endif()
 
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 find_package(unofficial-sodium CONFIG REQUIRED)
@@ -37,7 +43,7 @@ add_custom_target(mandua_build_info
           -DLIBRARIES=${libraries} -P ${CMAKE_SOURCE_DIR}/cmake/build_info.cmake
   BYPRODUCTS ${build_info} VERBATIM)
 
-add_library(mandua_core src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
+add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
             src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/text.cc src/theme.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
@@ -51,17 +57,7 @@ else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-# Apart, as only the apps draw: agents and the server do without the engine.
-add_library(merman SHARED IMPORTED)
-set_target_properties(merman PROPERTIES IMPORTED_LOCATION "${MERMAN}")
-add_library(mandua_diagram src/diagram.cc)
-target_include_directories(mandua_diagram SYSTEM PRIVATE "${MERMAN_INCLUDE}")
-target_link_libraries(mandua_diagram PUBLIC mandua_core PRIVATE merman nlohmann_json::nlohmann_json)
-if(NOT MSVC)
-  target_compile_options(mandua_diagram PRIVATE -Wall -Wextra -Wpedantic -Werror)
-endif()
-
-add_library(mandua_sync src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/http.cc
+add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/http.cc
             src/sync/identity.cc src/sync/server_store.cc src/sync/setup.cc
             src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc)
 target_include_directories(mandua_sync PRIVATE src)
@@ -74,32 +70,53 @@ if(NOT MSVC)
   target_compile_options(mandua_sync PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
+# What all programs use, once: most of it is encryption, networking and SQLite,
+# which nothing else gets to see.
+set_target_properties(mandua_core mandua_sync PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(mandua_shared SHARED $<TARGET_OBJECTS:mandua_core> $<TARGET_OBJECTS:mandua_sync>)
+set_target_properties(mandua_shared PROPERTIES OUTPUT_NAME mandua)
+target_include_directories(mandua_shared INTERFACE include)
+target_compile_features(mandua_shared INTERFACE cxx_std_20)
+target_link_libraries(mandua_shared PUBLIC Threads::Threads
+                      PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3 md4c::md4c
+                              httplib::httplib OpenSSL::SSL OpenSSL::Crypto)
+if(UNIX AND NOT APPLE)
+  target_link_options(mandua_shared PRIVATE
+                      "LINKER:--gc-sections,--exclude-libs,ALL,-Bsymbolic-functions,--no-undefined")
+endif()
+
+# Apart, as only the apps draw: agents and the server do without the engine.
+add_library(merman SHARED IMPORTED)
+set_target_properties(merman PROPERTIES IMPORTED_LOCATION "${MERMAN}")
+add_library(mandua_diagram src/diagram.cc)
+target_include_directories(mandua_diagram SYSTEM PRIVATE "${MERMAN_INCLUDE}")
+target_link_libraries(mandua_diagram PUBLIC mandua_shared PRIVATE merman nlohmann_json::nlohmann_json)
+if(NOT MSVC)
+  target_compile_options(mandua_diagram PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
 add_executable(mandua-server src/server/main.cc)
-target_link_libraries(mandua-server PRIVATE mandua_sync)
+target_link_libraries(mandua-server PRIVATE mandua_shared)
 
 add_library(mandua_status src/status_command.cc)
 target_include_directories(mandua_status PUBLIC src)
-target_link_libraries(mandua_status PUBLIC mandua_sync PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(mandua_status PUBLIC mandua_shared PRIVATE nlohmann_json::nlohmann_json)
 add_executable(mandua src/main.cc src/sync_command.cc)
 target_include_directories(mandua PRIVATE src)
 target_link_libraries(mandua PRIVATE mandua_status)
 
 add_library(mandua_mcp_lib src/mcp/freshness.cc src/mcp/server.cc)
 target_include_directories(mandua_mcp_lib PUBLIC src)
-target_link_libraries(mandua_mcp_lib PUBLIC mandua_sync
+target_link_libraries(mandua_mcp_lib PUBLIC mandua_shared
                       PRIVATE unofficial-sodium::sodium nlohmann_json::nlohmann_json)
 add_executable(mandua-mcp src/mcp/main.cc)
 target_link_libraries(mandua-mcp PRIVATE mandua_mcp_lib)
 
 add_library(mandua_tui_lib src/tui/colours.cc src/tui/editor.cc src/tui/folder.cc src/tui/panes.cc src/tui/preview.cc src/tui/setup_panel.cc src/tui/tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC src)
-target_link_libraries(mandua_tui_lib PUBLIC mandua_sync mandua_diagram ftxui::component ftxui::dom ftxui::screen)
+target_link_libraries(mandua_tui_lib PUBLIC mandua_shared mandua_diagram ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui src/tui/main.cc)
-target_link_libraries(mandua-tui PRIVATE mandua_tui_lib mandua_sync)
-if(UNIX AND NOT APPLE)
-  # An installed app brings the library that draws diagrams.
-  target_link_options(mandua-tui PRIVATE "LINKER:-rpath,$ORIGIN/lib")
-endif()
+target_link_libraries(mandua-tui PRIVATE mandua_tui_lib)
 
 option(MANDUA_GUI "Build the desktop application" ON)
 if(MANDUA_GUI)
@@ -121,11 +138,11 @@ if(MANDUA_GUI)
   target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
   target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
   target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
-  target_link_libraries(mandua-gui PRIVATE mandua_sync mandua_diagram ${wxWidgets_LIBRARIES})
+  target_link_libraries(mandua-gui PRIVATE mandua_shared mandua_diagram ${wxWidgets_LIBRARIES})
   if(UNIX AND NOT APPLE)
     # An installed app brings wxWidgets; the old kind of path also serves the
     # libraries that wxWidgets itself needs.
-    target_link_options(mandua-gui PRIVATE "LINKER:-rpath,$ORIGIN/lib,--disable-new-dtags")
+    target_link_options(mandua-gui PRIVATE "LINKER:--disable-new-dtags")
   endif()
   if(UNIX AND NOT APPLE)
     find_package(PkgConfig REQUIRED)
@@ -144,7 +161,7 @@ if(BUILD_TESTING)
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
                  tests/wiki_links_test.cc tests/pane_layout_test.cc tests/scroll_motion_test.cc
                  tests/connection_test.cc tests/setup_test.cc tests/live_sync_test.cc tests/tui_setup_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc tests/status_test.cc tests/own_home.cc tests/diagram_test.cc)
-  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_status mandua_sync
+  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_status
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)
   include(Catch)
