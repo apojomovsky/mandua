@@ -14,6 +14,7 @@
 #include <charconv>
 #include <chrono>
 #include <condition_variable>
+#include <csignal>
 #include <filesystem>
 #include <mutex>
 #include <stdexcept>
@@ -69,12 +70,27 @@ std::int64_t Number(const std::string& text) {
   return value;
 }
 
+// Writing to a connection that was just closed must fail, not end the program:
+// the encryption library does not ask for that by itself.
+void SurviveClosedConnections() {
+#ifndef _WIN32
+  static std::once_flag once;
+  std::call_once(once, [] {
+    struct sigaction now = {};
+    if (sigaction(SIGPIPE, nullptr, &now) == 0 && now.sa_handler == SIG_DFL) {
+      std::signal(SIGPIPE, SIG_IGN);
+    }
+  });
+#endif
+}
+
 class HttpRemote : public Remote {
  public:
   HttpRemote(const std::string& origin, std::string prefix,
              const std::string& token, std::string fingerprint)
       : client_(origin), prefix_(std::move(prefix)) {
     if (!client_.is_valid()) throw std::invalid_argument("Invalid server URL");
+    SurviveClosedConnections();
     client_.set_bearer_token_auth(token);
     client_.set_keep_alive(true);
     // Otherwise small requests wait out the peer's delayed acknowledgement.

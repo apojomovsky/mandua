@@ -23,7 +23,8 @@ or [either app](0021-easy-sync-setup.md).
   then less and less often, down to once a minute.
 - When asked: *Sync Now* on the desktop, `s` in the terminal list, `sync_notes`
   over MCP.
-- On exit, if a change has not been sent yet. Exit waits at most five seconds.
+- On exit, if a change has not been sent yet, also when it was made as a
+  synchronization ended. Exit waits at most five seconds.
 
 Turning *Automatic sync* off in the settings leaves only the explicit requests.
 
