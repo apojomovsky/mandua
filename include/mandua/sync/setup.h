@@ -61,7 +61,8 @@ struct StepText {
 
 /** @brief What to do with the code of DeviceCode(). */
 inline constexpr std::string_view kDeviceHelp =
-    "On the other device, open Set Up Sync and paste this code, then enter "
+    "On the other device, open Connect to Server and paste this code, then "
+    "enter "
     "your passphrase. Treat it like a password: send it only through something "
     "you trust.";
 

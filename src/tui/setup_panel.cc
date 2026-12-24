@@ -169,7 +169,7 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
     case SetupStep::kCreate:
       return {field("Passphrase", passphrase_input_, &passphrase_),
               field("Repeat the passphrase", repeated_input_, &repeated_),
-              button("Create Vault", submit)};
+              button("Encrypt and Connect", submit)};
     case SetupStep::kRecovery:
       return {button("Copy",
                      [this] {
@@ -207,7 +207,7 @@ void SetupPanel::Leave() {
     closed_ = true;
   } else {
     message_ = setup_.State().busy
-                   ? "The vault is being created, one moment."
+                   ? "Your notes are being encrypted, one moment."
                    : "Save the recovery key first, and say so below.";
   }
 }

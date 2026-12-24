@@ -70,8 +70,8 @@ and keeps both. It then serves only HTTPS (TLS 1.3).
   or fill the server, not to read notes. It is treated like a password: hidden on
   screen until asked for, and not written to logs by the server.
 - `mandua-server <directory> code --address <host[:port]>` prints it.
-- If the server's address changes, pasting the code with the new address into *Set
-  Up Sync* is enough; nothing is uploaded again.
+- If the server's address changes, pasting the code with the new address into *Connect to
+  Server* is enough; nothing is uploaded again.
 
 Advanced: with `--http` the server speaks plain HTTP, for use behind a proxy, and
 takes its token from `MANDUA_TOKEN`; such a server has no code. The address,
@@ -110,7 +110,7 @@ to `mandua-server` in the home directory.
 
 ## Joining from the apps
 
-*Set Up Sync* is the same in both apps, from the command list, the settings, or
+*Connect to Server* is the same in both apps, from the command list, the settings, or
 *Sync Now* before being set up. The terminal app shows it as a panel, and works
 with keyboard and mouse.
 
@@ -138,7 +138,7 @@ a different server at that address, a refused token, a wrong passphrase.
 ### First launch
 
 An empty folder that is not set up opens with two choices: *Start Fresh* and
-*Connect to My Server*. The choice disappears once there is a note, and starting
+*Connect to Server*. The choice disappears once there is a note, and starting
 fresh is remembered. Writing a note is always possible meanwhile.
 
 ### Elsewhere

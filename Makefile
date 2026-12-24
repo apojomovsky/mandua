@@ -110,7 +110,7 @@ gui: build
 	      $(addsuffix @/org/freedesktop/FileManager1,ShowItems ShowFolders)) & proxy=$$!; \
 	  fi; \
 	  set -- "$$@" -v "$$bus:/run/mandua" -e MANDUA_SESSION_BUS=unix:path=/run/mandua/socket \
-	    -e MANDUA_HOST_NOTES="$(abspath $(NOTES))"; \
+	    -e MANDUA_HOST_NOTES="$(abspath $(NOTES))" -e MANDUA_HOST_HOME="$(HOME)"; \
 	  for dir in $(abspath $(FILES)); do set -- "$$@" -v "$$dir:$$dir:ro"; done; \
 	  docker run --rm --init $(DOCKER_OPTIONS) "$$@" -v "$(abspath $(NOTES)):/notes" \
 	  -e MANDUA_FILES="$(firstword $(abspath $(FILES)))" \
@@ -123,7 +123,7 @@ tui: build
 	@set --; for dir in $(abspath $(FILES)); do set -- "$$@" -v "$$dir:$$dir:ro"; done; \
 	  docker run --rm --init -it $(DOCKER_OPTIONS) "$$@" -v "$(abspath $(NOTES)):/notes" \
 	  --network host \
-	  -e MANDUA_HOST_NOTES="$(abspath $(NOTES))" \
+	  -e MANDUA_HOST_NOTES="$(abspath $(NOTES))" -e MANDUA_HOST_HOME="$(HOME)" \
 	  -e MANDUA_FILES="$(firstword $(abspath $(FILES)))" \
 	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
 

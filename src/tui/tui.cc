@@ -282,8 +282,11 @@ constexpr Option kOptions[] = {
 // After those, a row that opens the setup.
 constexpr std::size_t kSetupRow = std::size(kOptions);
 
+// The narrowest terminal that shows the folder of the notes.
+constexpr int kFolderColumns = 90;
+
 // The choices of a new folder.
-constexpr const char* kWelcome[] = {"Start Fresh", "Connect to My Server"};
+constexpr const char* kWelcome[] = {"Start Fresh", "Connect to Server"};
 
 // Gives everything the colours of the theme, where nothing else was chosen.
 class Canvas : public ftxui::Node {
@@ -448,7 +451,9 @@ class Tui : public ftxui::ComponentBase {
     Element hints;
     std::string keys = preview_ ? "p source  PgUp/PgDn scroll" : "p preview";
     keys += "  l links  Ctrl+P open  > commands  q quit";
-    if (host_.status && !host_.status().empty()) keys += "  s sync";
+    if (host_.status && !host_.status().empty()) {
+      keys += Connected() ? "  s sync" : "  s connect";
+    }
     // Two rows, unless there is something to say.
     if (mode_ == Mode::kList && status_.empty()) {
       prompt = text(chosen_.folder ? " ⏎ ←→ fold  n new note here  f new folder"
@@ -535,10 +540,7 @@ class Tui : public ftxui::ComponentBase {
         vbox({hbox({text(" Mandu'a ") | bold | color(Colours().accent),
                     text(open.empty() ? "your second brain" : Printable(open)) |
                         color(Colours().muted),
-                    filler(),
-                    text(host_.status ? Printable(host_.status()) + " "
-                                      : std::string()) |
-                        color(Colours().muted)}),
+                    filler(), WhereNotesAre()}),
               separator(),
               (listed ? hbox({sidebar | bgcolor(Colours().sidebar), separator(),
                               main | flex})
@@ -1650,9 +1652,30 @@ class Tui : public ftxui::ComponentBase {
     status_ = "Created " + copy;
   }
 
+  // Whether the folder was synchronized, or tried.
+  bool Connected() const {
+    if (!host_.status || host_.status().empty()) return false;
+    return !host_.sync || host_.sync().state != sync::AutoState::kOff;
+  }
+
+  // The folder and how it is; the folder gives way in a narrow terminal.
+  Element WhereNotesAre() const {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const std::string status = host_.status ? Printable(host_.status()) : "";
+    const auto folder = Printable(ShortPath(HostPath(workspace_.Root(), {})));
+    const int columns = screen_box_.x_max - screen_box_.x_min + 1;
+    Elements parts;
+    if (columns >= kFolderColumns) parts.push_back(text(" " + folder + " "));
+    if (!status.empty()) {
+      const bool local = host_.sync && !Connected();
+      parts.push_back(text(" " + status + " ") |
+                      color(local ? Colours().accent : Colours().muted));
+    }
+    return hbox(std::move(parts)) | color(Colours().muted);
+  }
+
   void SyncNow() {
-    const bool known = host_.status && !host_.status().empty();
-    if (!known && !sync::DeviceJob(workspace_.Root()).ready()) {
+    if (!Connected() && !sync::DeviceJob(workspace_.Root()).ready()) {
       return SetUpSync();
     }
     if (host_.request) host_.request();

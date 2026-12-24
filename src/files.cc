@@ -89,6 +89,19 @@ std::filesystem::path HostPath(const std::filesystem::path& root,
   return relative.empty() ? base : base / relative;
 }
 
+std::string ShortPath(const std::filesystem::path& path) {
+  const auto text = path.lexically_normal().generic_u8string();
+  std::string shown(text.begin(), text.end());
+  while (shown.size() > 1 && shown.ends_with('/')) shown.pop_back();
+  const char* home = std::getenv("MANDUA_HOST_HOME");
+  if (home == nullptr) home = std::getenv("HOME");
+  std::string_view base = home == nullptr ? "" : home;
+  while (base.ends_with('/')) base.remove_suffix(1);
+  if (base.empty() || !shown.starts_with(base)) return shown;
+  if (shown.size() > base.size() && shown[base.size()] != '/') return shown;
+  return "~" + shown.substr(base.size());
+}
+
 std::mutex& FilesMutex() {
   static std::mutex mutex;
   return mutex;

@@ -166,7 +166,7 @@ StepText TextOf(const SetupState& state) {
               "Add Another Device."};
     case SetupStep::kUnlock:
       return {"Unlock your notes",
-              std::string("This server already holds a vault. Enter its "
+              std::string("This server already holds notes. Enter their "
                           "passphrase to add this device.") +
                   (state.combines
                        ? " This folder and the server both have files: they "
@@ -191,7 +191,7 @@ StepText TextOf(const SetupState& state) {
 std::string DeviceCode(const std::filesystem::path& root) {
   const auto config = LoadConfig(root);
   if (!config) {
-    throw std::runtime_error("Set up sync first, to have a server to share");
+    throw std::runtime_error("Connect to a server first, to have one to share");
   }
   if (config->server.fingerprint.empty()) {
     throw std::runtime_error(

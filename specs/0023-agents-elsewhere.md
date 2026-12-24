@@ -57,8 +57,8 @@ defaults to `mandua-notes` in the home directory, which the apps use too.
   result has a `warning` saying that notes may be missing or old. Failed calls say
   it too: a note may only seem not to exist.
 - Notes can still be read and changed then. Changes are sent once the server answers.
-- Folders that were never set up, or with *Automatic sync* off, neither wait nor
-  warn.
+- With *Automatic sync* off nothing waits or warns. A folder that was never set up
+  does not wait; what agents are told is in [0024](0024-installed-program.md).
 
 ## Read-only agents
 

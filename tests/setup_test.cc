@@ -184,9 +184,9 @@ TEST_CASE("setup: the recovery key survives a folder that cannot be written") {
 
 TEST_CASE("setup: another device needs a folder set up with a code") {
   const TemporaryDirectory folder;
-  CHECK_THROWS_MATCHES(mandua::sync::DeviceCode(folder.Path()),
-                       std::runtime_error,
-                       MessageMatches(ContainsSubstring("Set up sync first")));
+  CHECK_THROWS_MATCHES(
+      mandua::sync::DeviceCode(folder.Path()), std::runtime_error,
+      MessageMatches(ContainsSubstring("Connect to a server first")));
   mandua::sync::SaveConfig(folder.Path(),
                            {{"https://notes.example.org", "0123456789abcdef"},
                             {"vault", std::string(32, 'k')}});

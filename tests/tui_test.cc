@@ -2186,3 +2186,42 @@ TEST_CASE("terminal: a read-only note is left with one Esc") {
   bench.Press(Event::Escape);
   CHECK(bench.Frame().cursor().shape == ftxui::Screen::Cursor::Shape::Hidden);
 }
+
+TEST_CASE("the top row tells the folder and how it is") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  setenv("MANDUA_HOST_NOTES", "/home/ana/notes", 1);
+  setenv("MANDUA_HOST_HOME", "/home/ana", 1);
+  mandua::sync::AutoStatus status;
+  status.finished = true;
+  std::string label = "On this computer only";
+  int asked = 0;
+  mandua::TuiHost host;
+  host.status = [&] {
+    return label;
+  };
+  host.sync = [&] {
+    return status;
+  };
+  host.request = [&] {
+    ++asked;
+  };
+  const auto tui = mandua::MakeTui(workspace, [] {}, host);
+  Draw(tui);
+  auto shown = Draw(tui);
+  CHECK(shown.find("~/notes") != std::string::npos);
+  CHECK(shown.find("On this computer only") != std::string::npos);
+  tui->OnEvent(ftxui::Event::Character('s'));
+  CHECK(asked == 0);
+  CHECK(Draw(tui).find("connection code") != std::string::npos);
+  tui->OnEvent(ftxui::Event::Escape);
+
+  label = "Synced just now";
+  status.state = mandua::sync::AutoState::kIdle;
+  shown = Draw(tui);
+  CHECK(shown.find("Synced just now") != std::string::npos);
+  tui->OnEvent(ftxui::Event::Character('s'));
+  CHECK(asked == 1);
+  unsetenv("MANDUA_HOST_NOTES");
+  unsetenv("MANDUA_HOST_HOME");
+}

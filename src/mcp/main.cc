@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "mandua/files.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 
@@ -15,6 +16,21 @@ namespace {
 
 // Clients give up on a call after a minute or so.
 constexpr auto kPatience = std::chrono::seconds(10);
+
+bool Connected(const std::filesystem::path& root) {
+  return mandua::sync::DeviceJob(root).ready();
+}
+
+std::string Place(const std::filesystem::path& root) {
+  const auto folder = mandua::ShortPath(mandua::HostPath(root, {}));
+  if (Connected(root)) {
+    return "The notes are in " + folder +
+           ", synchronized with the user's server.";
+  }
+  return "The notes are in " + folder +
+         " on this computer only: no other device will get them unless the "
+         "user connects that folder, with Connect to Server in the app.";
+}
 
 }  // namespace
 
@@ -39,13 +55,24 @@ int main(int argc, char** argv) {
     workspace.OnChange([&sync] {
       sync.Changed();
     });
-    mandua::mcp::Server server(workspace,
-                               [&sync] {
-                                 return sync.Run();
-                               },
-                               {.read_only = read_only, .warning = [&] {
-                                  return freshness.Warning();
-                                }});
+    mandua::mcp::Server server(
+        workspace,
+        [&sync] {
+          return sync.Run();
+        },
+        {.read_only = read_only,
+         .warning =
+             [&] {
+               return freshness.Warning();
+             },
+         .place =
+             [&] {
+               return Place(root);
+             },
+         .after_change =
+             [&] {
+               return Connected(root) ? std::string() : "Saved. " + Place(root);
+             }});
     for (std::string line; std::getline(std::cin, line);) {
       if (line.empty()) continue;
       if (const auto response = server.Handle(line)) {

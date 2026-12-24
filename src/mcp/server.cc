@@ -339,8 +339,9 @@ Json SyncNow(const SyncNotes& sync) {
   const auto report = sync ? sync() : std::nullopt;
   if (!report) {
     throw std::invalid_argument(
-        "This folder is not set up to synchronize. The user can do it with "
-        "`make sync-setup`.");
+        "These notes are on this computer only: their folder is not connected "
+        "to a sync server. The user can do it with Connect to Server in the "
+        "app.");
   }
   return {{"sent", report->uploaded},       {"received", report->downloaded},
           {"merged", report->merged},       {"trashed", report->trashed},
@@ -446,11 +447,14 @@ bool Offered(const Tool& tool, const Options& options) {
 }
 
 std::string Instructions(const Options& options) {
-  return std::string(kInstructions) + (options.read_only ? kReadOnly : "");
+  std::string text(kInstructions);
+  if (options.read_only) text += kReadOnly;
+  if (options.place) text += " " + options.place();
+  return text;
 }
 
-Json CallTool(Workspace& workspace, const SyncNotes& sync,
-              const Options& options, const Json& params) {
+Json CallTool(Workspace& workspace, const SyncNotes& sync, Options& options,
+              const Json& params) {
   const auto name = params.value("name", Json());
   const auto tool =
       std::find_if(kTools.begin(), kTools.end(), [&](const Tool& candidate) {
@@ -471,6 +475,13 @@ Json CallTool(Workspace& workspace, const SyncNotes& sync,
     }
     if (tool->run && options.warning) warning = options.warning();
     auto data = tool->run ? tool->run(workspace, arguments) : SyncNow(sync);
+    if (tool->run && !tool->read_only && options.after_change) {
+      const auto told = options.after_change();
+      if (!told.empty()) {
+        warning += (warning.empty() ? "" : " ") + told;
+        options.after_change = {};
+      }
+    }
     if (!warning.empty()) data["warning"] = warning;
     Json block;
     if (const auto blob = data.find("blob"); blob != data.end()) {
@@ -511,9 +522,8 @@ Json Initialize(const Json& params, const Options& options) {
           {"instructions", Instructions(options)}};
 }
 
-Json Dispatch(Workspace& workspace, const SyncNotes& sync,
-              const Options& options, const std::string& method,
-              const Json& params, bool modern) {
+Json Dispatch(Workspace& workspace, const SyncNotes& sync, Options& options,
+              const std::string& method, const Json& params, bool modern) {
   if (method == "server/discover" && modern) {
     return {{"supportedVersions", {kModern}},
             {"capabilities", {{"tools", Json::object()}}},

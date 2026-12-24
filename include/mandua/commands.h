@@ -102,7 +102,7 @@ inline constexpr CommandInfo kCommands[] = {
      "A terminal may have no file manager to open"},
     {CommandId::kTrash, "Move to Trash"},
     {CommandId::kSync, "Sync Now"},
-    {CommandId::kSetUpSync, "Set Up Sync..."},
+    {CommandId::kSetUpSync, "Connect to Server..."},
     {CommandId::kAddDevice, "Add Another Device..."},
     {CommandId::kCloseTab, "Close Tab"},
     {CommandId::kCloseOthers, "Close Other Tabs"},

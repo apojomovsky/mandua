@@ -172,7 +172,7 @@ class HttpRemote : public Remote {
     if (!result && stranger_) {
       throw std::runtime_error(
           "Another server answers at this address. If yours was installed "
-          "anew, set up sync again with its new code");
+          "anew, connect to it again with its new code");
     }
     if (!result) {
       throw Unreachable("Cannot reach the server: " +
@@ -183,7 +183,7 @@ class HttpRemote : public Remote {
     }
     if (result->status == 401) {
       throw std::runtime_error(
-          "The server rejected the token. Set up sync with its current code");
+          "The server rejected the token. Connect again with its current code");
     }
     throw std::runtime_error("The server answered " +
                              std::to_string(result->status));

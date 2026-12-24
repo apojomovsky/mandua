@@ -47,7 +47,7 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 
 SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
                        std::function<void()> configured)
-    : wxDialog(parent, wxID_ANY, "Set Up Sync"),
+    : wxDialog(parent, wxID_ANY, "Connect to Server"),
       configured_(std::move(configured)),
       setup_(root, [this] {
         // Called on another thread.
@@ -177,7 +177,7 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   swap_->SetLabel(advanced_ ? "Use a Code" : "Advanced");
   cancel_->Show(step_ != SetupStep::kRecovery && !done);
   next_->SetLabel(step_ == SetupStep::kUnlock   ? "Connect"
-                  : step_ == SetupStep::kCreate ? "Create Vault"
+                  : step_ == SetupStep::kCreate ? "Encrypt and Connect"
                   : done                        ? "Close"
                                                 : "Continue");
   next_->Enable(step_ != SetupStep::kRecovery || saved_->GetValue());

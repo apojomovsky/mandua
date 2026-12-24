@@ -259,8 +259,8 @@ To run it your own way, such as behind a TLS reverse proxy, start from
 
 On each device, open either app and paste the code:
 
-- A new, empty folder offers *Connect to My Server* right away.
-- Otherwise choose *Set Up Sync*, in the commands of both apps, in their settings
+- A new, empty folder offers *Connect to Server* right away.
+- Otherwise choose *Connect to Server*, in the commands of both apps, in their settings
   and in the File menu of the desktop app.
 
 The first device chooses the passphrase that encrypts the notes; the others ask for
@@ -274,8 +274,8 @@ make sync-setup   # Once; asks for the connection code
 make sync
 ```
 
-Both apps show how things are, such as *Synced 20 s ago* or *Changes to send*, and
-name what arrives. On the desktop, point at it for details or click it to synchronize
+Both apps show the folder and how it is, such as *Synced 20 s ago*, *Changes to
+send* or *On this computer only*, and name what arrives. On the desktop, point at it for details or click it to synchronize
 now; in the terminal app press `s`. When a note was edited on two devices at once and
 the edits cannot be merged, both versions are kept and you are told where yours is.
 
