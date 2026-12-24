@@ -110,6 +110,32 @@ TEST_CASE("agents are told when notes may be out of date") {
       Data(Call(server, "read_note", {{"id", "plan"}})).contains("warning"));
 }
 
+TEST_CASE("agents learn once that notes stay on this computer") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  std::string told;
+  mandua::mcp::Server server(workspace, {},
+                             {.place =
+                                  [] {
+                                    return "In ~/notes.";
+                                  },
+                              .after_change =
+                                  [&] {
+                                    return told;
+                                  }});
+  CHECK(Send(server, Request("server/discover")).dump().find("In ~/notes.") !=
+        std::string::npos);
+  CHECK_FALSE(
+      Data(Call(server, "create_note", {{"name", "a"}})).contains("warning"));
+  // The user disconnected meanwhile.
+  told = "Only here";
+  CHECK_FALSE(Data(Call(server, "list_notes")).contains("warning"));
+  CHECK(Data(Call(server, "create_note", {{"name", "b"}})).at("warning") ==
+        "Only here");
+  CHECK_FALSE(
+      Data(Call(server, "create_note", {{"name", "c"}})).contains("warning"));
+}
+
 TEST_CASE("the first answer waits for the notes, but not for long") {
   using mandua::sync::AutoState;
   using mandua::sync::AutoStatus;

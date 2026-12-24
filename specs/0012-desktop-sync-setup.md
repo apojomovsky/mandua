@@ -6,7 +6,7 @@ Status: replaced by the [setup of both apps](0021-easy-sync-setup.md)
 
 A notes folder can be connected to a server from the desktop app, with the same
 result as `mandua <notes> sync setup` (see [sync](0008-sync.md)). It is reached
-through *Set Up Sync* in the File menu or command palette, from the settings, or
+through *Connect to Server* in the File menu or command palette, from the settings, or
 by asking to *Sync Now* before being set up.
 
 Disconnecting, changing a passphrase and managing devices are not included.

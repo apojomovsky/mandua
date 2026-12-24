@@ -170,7 +170,7 @@ mkdir "$notes"
 printf '# First\n' >"$notes/first.md"
 start
 key ctrl+shift+p
-text "set up sync"
+text "connect to server"
 key Return
 MANDUA_CODE=$("$server" "$work/fresh" code --address 127.0.0.1:18789)
 export MANDUA_CODE

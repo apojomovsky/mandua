@@ -108,7 +108,9 @@ fi
 exec docker run --rm -i --init --network host --user "\$(id -u):\$(id -g)" \\
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \\
   --security-opt label=disable --memory 512m --log-driver none \\
-  --mount "type=bind,source=\$notes,target=/notes" "\$image" /notes "\$@"
+  --mount "type=bind,source=\$notes,target=/notes" \\
+  -e MANDUA_HOST_NOTES="\$notes" -e MANDUA_HOST_HOME="\$HOME" \\
+  "\$image" /notes "\$@"
 END
 chmod 755 "$launcher.new"
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \

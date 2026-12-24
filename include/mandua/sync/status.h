@@ -12,6 +12,7 @@ namespace mandua::sync {
  * @param automatic Whether it runs without being asked.
  * @param now Current time, to tell how long ago it was.
  * @return Text such as `Synced 20 s ago`; empty if nothing is known yet.
+ * A finished run that found no server means that there is none.
  */
 [[nodiscard]] std::string StatusLabel(
     const AutoStatus& status, bool automatic,

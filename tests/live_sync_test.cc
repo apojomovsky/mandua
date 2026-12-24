@@ -345,6 +345,10 @@ TEST_CASE("status: a few words tell how the synchronization is") {
   CHECK(StatusLabel(status, true, now).empty());
   status.state = AutoState::kIdle;
   status.synced_at = now - seconds(3);
+  CHECK(StatusLabel({}, true, now).empty());
+  mandua::sync::AutoStatus local;
+  local.finished = true;
+  CHECK(StatusLabel(local, true, now) == "On this computer only");
   CHECK(StatusLabel(status, true, now) == "Synced just now");
   CHECK(StatusLabel(status, true, now + seconds(26)) == "Synced 20 s ago");
   CHECK(StatusLabel(status, true, now + seconds(200)) == "Synced 3 min ago");

@@ -252,7 +252,7 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
 
   app.Command("Add Another");
-  CHECK(app.Says("Set up sync first"));
+  CHECK(app.Says("Connect to a server first"));
 }
 
 TEST_CASE("terminal setup: a new folder can start fresh, and remembers it") {
@@ -260,7 +260,7 @@ TEST_CASE("terminal setup: a new folder can start fresh, and remembers it") {
   {
     App app(folder.Path());
     app.Click("Start Fresh");
-    CHECK_FALSE(app.Says("Connect to My Server"));
+    CHECK_FALSE(app.Says("Connect to Server"));
     CHECK(app.Says("Press n to write your first note"));
   }
   App app(folder.Path());

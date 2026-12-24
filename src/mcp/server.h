@@ -21,6 +21,12 @@ struct Options {
   /** @brief Tells why notes may be out of date, or nothing if they are not.
    * Asked at every call, before looking at the notes; may be empty. */
   std::function<std::string()> warning = {};
+  /** @brief Tells where the notes are, when the agent connects; may be empty.
+   */
+  std::function<std::string()> place = {};
+  /** @brief Tells what the agent should know once it has changed notes, or
+   * nothing. It is told once; may be empty. */
+  std::function<std::string()> after_change = {};
 };
 
 /** @brief Model Context Protocol server over one notes directory.

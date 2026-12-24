@@ -42,7 +42,7 @@ std::string StatusLabel(const AutoStatus& status, bool automatic,
                         std::chrono::system_clock::time_point now) {
   switch (status.state) {
     case AutoState::kOff:
-      return "";
+      return status.finished ? "On this computer only" : "";
     case AutoState::kSyncing:
       return "Syncing…";
     case AutoState::kFailed:

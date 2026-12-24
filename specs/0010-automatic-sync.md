@@ -37,7 +37,8 @@ Turning *Automatic sync* off in the settings leaves only the explicit requests.
 - Only one synchronization runs per folder. Others wait for their next turn.
 - `sync_notes` reports what its own run moved, not what earlier background runs
   already did.
-- A folder that was never set up shows nothing and uses no network.
+- A folder that was never set up uses no network, and both apps say that its notes are
+  on this computer only.
 - The announcement only says that something changed. What changed stays encrypted.
 
 ## Connection status
@@ -59,7 +60,7 @@ in its top row:
   `Esc` is pressed.
 - On the desktop, pointing at it shows the server, the time of the last success and the error.
   Clicking it synchronizes now.
-- A folder that was never set up shows nothing.
+- The folder is shown beside it. One that was never set up says *On this computer only*.
 
 ## Acceptance criteria
 

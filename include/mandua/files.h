@@ -34,6 +34,14 @@ namespace mandua {
 [[nodiscard]] std::filesystem::path HostPath(
     const std::filesystem::path& root, const std::filesystem::path& relative);
 
+/** @brief Gets a path as people write it, with `~` for the home directory.
+ *
+ * `MANDUA_HOST_HOME` tells the home directory when the app runs in a container.
+ * @param path Absolute path outside the container.
+ * @return UTF-8 text.
+ */
+[[nodiscard]] std::string ShortPath(const std::filesystem::path& path);
+
 /** @brief Serializes writers of note files within this process.
  *
  * Held while checking a file and then replacing it, so that a save and a

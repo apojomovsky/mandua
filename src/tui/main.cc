@@ -227,6 +227,11 @@ int main(int argc, char** argv) {
     clock.Start(kClockPause);
     const bool automatic = mandua::LoadSettings(argv[1]).auto_sync;
     label.SetAutomatic(automatic);
+    if (!mandua::sync::DeviceJob(argv[1]).ready()) {
+      mandua::sync::AutoStatus local;
+      local.finished = true;
+      label.Set(local);
+    }
     mandua::sync::AutoSync sync(
         mandua::sync::DeviceJob(argv[1]),
         [&](const mandua::sync::AutoStatus& status) {

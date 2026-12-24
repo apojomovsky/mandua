@@ -289,9 +289,16 @@ void MainFrame::ReadServer() {
 }
 
 void MainFrame::ShowConnection() {
-  if (server_.empty()) return status_->SetItem(std::nullopt);
   const Theme& colours = Colours();
   Bar::Item item;
+  const wxString folder = Utf(ShortPath(HostPath(root_, {}))) + "    ";
+  if (server_.empty()) {
+    item.colour = colours.muted;
+    item.text = folder + "On this computer only";
+    item.hint =
+        "These notes are not connected to a server\nClick to connect them";
+    return status_->SetItem(std::move(item));
+  }
   item.colour = colours.muted;
   item.text = Utf(sync::StatusLabel(connection_, settings_.auto_sync,
                                     std::chrono::system_clock::now()));
@@ -325,6 +332,7 @@ void MainFrame::ShowConnection() {
   if (connection_.state != sync::AutoState::kSyncing) {
     item.hint += "\nClick to synchronize now";
   }
+  item.text = folder + item.text;
   status_->SetItem(std::move(item));
 }
 
@@ -595,7 +603,7 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
     choices->Add(button, 0, wxEXPAND | wxBOTTOM, Px(this, 10));
   };
   choice("Start Fresh", &MainFrame::StartFresh);
-  choice("Connect to My Server", &MainFrame::SetUpSyncCommand);
+  choice("Connect to Server", &MainFrame::SetUpSyncCommand);
   welcome_->SetSizer(choices);
   welcome_->Hide();
   // Below the name, which is drawn from the middle too.
