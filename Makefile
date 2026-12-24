@@ -19,11 +19,12 @@ given = $(if $(filter command%,$(origin $1)),$($1))
 SERVER_RUN = SERVER_IMAGE='$(SERVER_IMAGE)' TARGET='$(call given,HOST)' \
 	DATA='$(call given,DIR)' ADDRESS='$(call given,ADDRESS)' \
 	PORT='$(call given,PORT)' LISTEN='$(call given,LISTEN)' \
-	FILE='$(call given,FILE)' sh scripts/server.sh
+	FILE='$(call given,FILE)' NOTES='$(abspath $(NOTES))' \
+	CONNECT='make -s sync-setup NOTES="$(abspath $(NOTES))"' sh scripts/server.sh
 AGENT_IMAGE ?= mandua-agent:latest
 AGENT_RUN = AGENT_IMAGE='$(AGENT_IMAGE)' TARGET='$(call given,HOST)' \
 	DIR='$(call given,DIR)' READ_ONLY='$(call given,READ_ONLY)' \
-	SETUP='$(call given,SETUP)' sh scripts/agent.sh
+	SETUP='$(call given,SETUP)' YES='$(call given,YES)' sh scripts/agent.sh
 SERVER_COMMANDS = $(addprefix server-,install code backup restore uninstall)
 # Reaches a server on this machine or the network; prompts need a terminal.
 SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
@@ -44,7 +45,7 @@ help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
 	  'mcp-config Print the MCP client configuration (NOTES=dir, READ_ONLY=1)' \
-	  'agent-install    Let agents of a computer use the notes (HOST=you@host, DIR=, READ_ONLY=1, SETUP=1)' \
+	  'agent-install    Let agents of a computer use the notes (HOST=you@host, DIR=, READ_ONLY=1, SETUP=1, YES=1)' \
 	  'agent-uninstall  Remove that, keeping the notes (HOST=)' \
 	  'sync-setup Connect notes to a server by its code (NOTES=dir; or URL=..., ALLOW_HTTP=1)' \
 	  'sync       Synchronize notes with their server (NOTES=dir)' \

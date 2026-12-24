@@ -26,6 +26,7 @@ trap cleanup EXIT
 
 fail() {
   echo "server install test: $1" >&2
+  [ ! -s "$work/log" ] || sed 's/^/  /' "$work/log" >&2
   exit 1
 }
 
@@ -88,7 +89,9 @@ device "$work/a" sync >/dev/null || fail "did not synchronize"
 
 # Updating keeps the choices, the data and the code.
 first=$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")
-server install >/dev/null || fail "could not update"
+server install >"$work/log" || fail "could not update"
+grep -q "nothing to do" "$work/log" || fail "did not say that nothing is needed"
+if grep -qF "$MANDUA_CODE" "$work/log"; then fail "showed the code for nothing"; fi
 [ "$first" != "$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")" ] ||
   fail "did not update"
 [ "$(server code)" = "$MANDUA_CODE" ] || fail "updating changed the code"
@@ -121,6 +124,21 @@ device "$work/b" sync setup >/dev/null 2>&1 || fail "the code changed"
 [ "$(cat "$work/b/note.md")" = "# One" ] || fail "did not go back"
 
 server uninstall >/dev/null || fail "could not uninstall"
+
+# A new server offers to connect the notes of this computer, with its code.
+offer() {
+  make --no-print-directory -s server-image SERVER_IMAGE="$SERVER_IMAGE" >/dev/null
+  echo "$1" | NOTES="$work/c" DATA="$work/second" PORT=$port \
+    CONNECT='printf %s "$MANDUA_CODE" >"$NOTES/code"' \
+    script -qec "sh scripts/server.sh install" /dev/null >"$work/log" 2>&1
+}
+mkdir "$work/c"
+offer n || fail "could not install a second one"
+[ ! -e "$work/c/code" ] || fail "connected the notes after a no"
+server uninstall >/dev/null
+offer y || fail "could not install a second one"
+[ "$(cat "$work/c/code")" = "$(server code)" ] || fail "did not connect the notes"
+server uninstall >/dev/null
 if docker container inspect "$SERVER_NAME" >/dev/null 2>&1; then fail "still there"; fi
 [ -f "$data/server.sqlite" ] || fail "uninstalling removed the data"
 [ ! -e "$data/.incoming.sqlite" ] || fail "left a copy behind"
