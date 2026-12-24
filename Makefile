@@ -14,11 +14,16 @@ FILES ?= $(wildcard $(HOME)/Downloads $(HOME)/Pictures)
 SERVER_DATA ?= $(HOME)/mandua-server-data
 SERVER_IMAGE ?= mandua-server:latest
 # Taken from the command line only, as shells may set some of these names.
+comma := ,
 given = $(if $(filter command%,$(origin $1)),$($1))
 SERVER_RUN = SERVER_IMAGE='$(SERVER_IMAGE)' TARGET='$(call given,HOST)' \
 	DATA='$(call given,DIR)' ADDRESS='$(call given,ADDRESS)' \
 	PORT='$(call given,PORT)' LISTEN='$(call given,LISTEN)' \
 	FILE='$(call given,FILE)' sh scripts/server.sh
+AGENT_IMAGE ?= mandua-agent:latest
+AGENT_RUN = AGENT_IMAGE='$(AGENT_IMAGE)' TARGET='$(call given,HOST)' \
+	DIR='$(call given,DIR)' READ_ONLY='$(call given,READ_ONLY)' \
+	SETUP='$(call given,SETUP)' sh scripts/agent.sh
 SERVER_COMMANDS = $(addprefix server-,install code backup restore uninstall)
 # Reaches a server on this machine or the network; prompts need a terminal.
 SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
@@ -34,11 +39,13 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) gui-test gui-smoke gui-finder gui-sync gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
+.PHONY: help print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'gui        Open the desktop app (NOTES=dir, default ~/mandua-notes; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir, default ~/mandua-notes)' \
-	  'mcp-config Print the MCP client configuration (NOTES=dir)' \
+	  'mcp-config Print the MCP client configuration (NOTES=dir, READ_ONLY=1)' \
+	  'agent-install    Let agents of a computer use the notes (HOST=you@host, DIR=, READ_ONLY=1, SETUP=1)' \
+	  'agent-uninstall  Remove that, keeping the notes (HOST=)' \
 	  'sync-setup Connect notes to a server by its code (NOTES=dir; or URL=..., ALLOW_HTTP=1)' \
 	  'sync       Synchronize notes with their server (NOTES=dir)' \
 	  'server     Run a server here for this computer only (SERVER_DATA=dir)' \
@@ -49,6 +56,7 @@ help:
 	  'server-uninstall Remove the server, keeping its data (HOST=)' \
 	  'server-image Build the deployable server image' \
 	  'server-test  Install, update, restore and remove a throwaway server here' \
+	  'agent-test   The same with what agents use' \
 	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker (BUILD_TYPE=Debug to debug)' \
 	  'run        Run the development CLI in Docker (ARGS="...")' \
@@ -121,8 +129,9 @@ tui: build
 
 mcp-config: build
 	@mkdir -p "$(NOTES)"
-	@printf '{\n  "mcpServers": {\n    "mandua": {\n      "command": "%s",\n      "args": ["%s"]\n    }\n  }\n}\n' \
-	  "$(CURDIR)/scripts/mcp.sh" "$(abspath $(NOTES))"
+	@printf '{\n  "mcpServers": {\n    "mandua": {\n      "command": "%s",\n      "args": ["%s"%s]\n    }\n  }\n}\n' \
+	  "$(CURDIR)/scripts/mcp.sh" "$(abspath $(NOTES))" \
+	  '$(if $(call given,READ_ONLY),$(comma) "--read-only")'
 
 sync: build
 	@mkdir -p "$(NOTES)"
@@ -155,9 +164,32 @@ server-install: server-image
 server-code server-backup server-restore server-uninstall: server-%:
 	@$(SERVER_RUN) $*
 
-# Uses Docker on this machine, under names of its own.
+# Keeps the version that agents of this computer use, which has another name.
+agent-image: build
+	@mkdir -p .build/agent
+	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp; do llvm-strip-22 -o .build/agent/$$name .build/$$name; done'
+	@old=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE) 2>/dev/null); \
+	  docker build -q -t $(AGENT_IMAGE) -f deploy/agent.Dockerfile .build/agent && \
+	  new=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE)) && \
+	  { [ -z "$$old" ] || [ "$$old" = "$$new" ] || \
+	    [ "$$(docker image inspect -f '{{len .RepoTags}}' "$$old" 2>/dev/null)" != 0 ] || \
+	    docker rmi "$$old" >/dev/null 2>&1 || true; }
+
+agent-install: agent-image
+	@$(AGENT_RUN) install
+
+agent-uninstall:
+	@$(AGENT_RUN) uninstall
+
+# Both use Docker on this machine, under names of its own.
 server-test: build
 	@sh tests/server_install.sh
+
+agent-test: build
+	@sh tests/agent_install.sh
+
+install-test: build
+	@$(MAKE) --no-print-directory -j2 server-test agent-test
 
 run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)
@@ -217,7 +249,7 @@ sync-test: build
 
 # The linter goes last: it heats the processor for minutes, which then slows down
 # too much for the desktop tests, as those depend on time.
-check: lint docs test gui-test sync-test server-test tidy
+check: lint docs test gui-test sync-test install-test tidy
 
 clean:
 	rm -rf -- .build

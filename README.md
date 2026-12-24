@@ -196,6 +196,31 @@ runs in Docker without network access unless sync is set up for the folder
 (restart your client after setting it up). Your client can send what it reads to
 its model provider: connect only clients you trust with your notes.
 
+For an agent on another computer, one command installs what it needs there, without
+this repository:
+
+```sh
+make agent-install HOST=you@host
+```
+
+It needs the same as the [sync server](#sync) does, which has to be running already.
+It asks for the connection code and the passphrase, once, and prints what to add to
+the agent. That computer then has its own synchronized copy of the notes, readable,
+in `mandua-notes` in the home directory or in `DIR`; the sync server still cannot
+read them. The first answer waits for the latest notes, up to ten seconds, and
+agents are told when notes may be out of date.
+
+| Command | Action |
+| --- | --- |
+| `make agent-install` | Install, or update without asking anything |
+| `make agent-install SETUP=1` | Ask for the code again, if the server moved |
+| `make agent-uninstall` | Remove it, but not the notes |
+
+All take `HOST`; leave it out for this computer. With `READ_ONLY=1`, here and in
+`make mcp-config`, the configuration printed lets the agent look things up but not
+change notes. That does not limit an agent that can also run commands there. See
+[agents on another computer](specs/0023-agents-elsewhere.md).
+
 ## Sync
 
 A server keeps the reference copy; devices work offline and synchronize when they
