@@ -199,18 +199,18 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "insert did not undo"
-grep -q "^vim=on$" "$HOME/.config/mandua/settings" || fail "setting not saved"
+grep -q "^vim=on$" "$notes/.mandua/settings" || fail "setting not saved"
 
 # Workbench: tabs, splits, renaming, zoom, themes and session restore.
 setting() {
-  grep -q "^$1$" "$HOME/.config/mandua/settings"
+  grep -q "^$1$" "$notes/.mandua/settings"
 }
 open() {
   key ctrl+p
   text "$1"
   key Return
 }
-sed -i 's/^vim=on$/vim=off/' "$HOME/.config/mandua/settings"
+sed -i 's/^vim=on$/vim=off/' "$notes/.mandua/settings"
 rm -f "$notes/.mandua/session"
 printf 'alpha\n' >"$notes/alpha.md"
 printf 'beta\n' >"$notes/beta.md"
@@ -306,7 +306,7 @@ pid=
 
 # Preview: formatted text that never changes the note.
 rm -f "$notes/.mandua/session"
-sed -i 's/^light=on$/light=off/' "$HOME/.config/mandua/settings"
+sed -i 's/^light=on$/light=off/' "$notes/.mandua/settings"
 mkdir "$notes/assets"
 convert -size 160x60 gradient:'#4c8dff-#9d6cff' "$notes/assets/banner.png"
 cat >"$notes/preview.md" <<'EOF'

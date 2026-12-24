@@ -117,6 +117,31 @@ mv "$HOME/my notes" "$HOME/moved"
 mandua "$HOME/moved" sync >"$work/log" || fail "not connected after moving the folder"
 mv "$HOME/moved" "$HOME/my notes"
 
+# A copy of the folder is a whole backup: on another computer it brings the
+# preferences, but not the connection, and what is newer is not lost.
+echo "zoom=2" >"$HOME/my notes/.mandua/settings"
+cp -a "$HOME/my notes" "$work/backup"
+echo "# Newer" | mandua "$HOME/my notes" put newer
+echo "changed" >>"$HOME/my notes/one.md"
+mandua sync >"$work/log" || fail "could not synchronize"
+mkdir "$work/new home"
+cp -a "$work/backup" "$work/new home/mandua-notes"
+if HOME="$work/new home" mandua sync >"$work/log" 2>&1; then
+  fail "the backup has the key to the server"
+fi
+says "mandua connect" "did not say how to connect a backup"
+echo "# Restored" >"$work/new home/mandua-notes/restored.md"
+HOME="$work/new home" mandua connect >"$work/log" 2>&1 || fail "backup not connected"
+says "Sent 1, received 2, conflicts 0, pending 0" "restoring moved the wrong notes"
+grep -q changed "$work/new home/mandua-notes/one.md" || fail "kept an old note"
+grep -qx "zoom=2" "$work/new home/mandua-notes/.mandua/settings" || fail "no preferences"
+mandua sync >"$work/log" || fail "could not synchronize"
+[ -f "$HOME/my notes/newer.md" ] && [ -f "$HOME/my notes/restored.md" ] ||
+  fail "restoring a backup lost notes"
+[ ! -e "$HOME/my notes/.trash" ] || fail "restoring a backup deleted notes"
+rm "$HOME/my notes/newer.md" "$HOME/my notes/restored.md"
+mandua sync >"$work/log" || fail "could not synchronize"
+
 # An agent of this computer.
 mandua agent install --yes >"$work/log" 2>&1 </dev/null || fail "no agent"
 says "has Mandu'a" "not added to Claude Code"

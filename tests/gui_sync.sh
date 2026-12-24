@@ -61,7 +61,7 @@ start() {
 }
 
 setting() {
-  grep -q "^$1$" "$HOME/.config/mandua/settings"
+  grep -q "^$1$" "$notes/.mandua/settings"
 }
 
 mkdir -p "$shots"

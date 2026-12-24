@@ -127,15 +127,13 @@ if [ ! -f "\$notes/.mandua/sync.sqlite" ]; then
   echo "mandua: \$notes is not connected to a server; install the agent again" >&2
   exit 1
 fi
-config=\${XDG_CONFIG_HOME:-\$HOME/.config}/mandua
-mkdir -p "\$secrets" "\$config"
+mkdir -p "\$secrets"
 exec docker run --rm -i --init --network host --user "\$(id -u):\$(id -g)" \\
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \\
   --security-opt label=disable --memory 512m --log-driver none \\
   --mount "type=bind,source=\$notes,target=/notes" \\
   --mount "type=bind,source=\$secrets,target=/state/mandua" \\
-  --mount "type=bind,source=\$config,target=/config/mandua,readonly" \\
-  -e XDG_STATE_HOME=/state -e XDG_CONFIG_HOME=/config \\
+  -e XDG_STATE_HOME=/state \\
   -e MANDUA_HOST_NOTES="\$notes" -e MANDUA_HOST_HOME="\$HOME" \\
   "\$image" /notes "\$@"
 END

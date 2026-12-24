@@ -12,11 +12,9 @@ DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 REMEMBERED := $(shell sed -n 's/^notes=//p' "$${XDG_CONFIG_HOME:-$$HOME/.config}/mandua/config" 2>/dev/null)
 NOTES ?= $(or $(REMEMBERED),$(HOME)/mandua-notes)
 PREFIX ?= $(HOME)/.local
-# Preferences and connections of the user, for the programs in containers.
-CONFIG_DIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/mandua
+# Connections of the user, for the programs in containers.
 STATE_DIR := $(or $(XDG_STATE_HOME),$(HOME)/.local/state)/mandua
-USER_FOLDERS = -e XDG_CONFIG_HOME=/config -e XDG_STATE_HOME=/state \
-	-v "$(CONFIG_DIR):/config/mandua" -v "$(STATE_DIR):/state/mandua"
+KEEP_STATE = -e XDG_STATE_HOME=/state -v "$(STATE_DIR):/state/mandua"
 # Folders the desktop app may read files from, mounted read-only.
 FILES ?= $(wildcard $(HOME)/Downloads $(HOME)/Pictures)
 SERVER_DATA ?= $(HOME)/mandua-server-data
@@ -36,7 +34,7 @@ AGENT_RUN = AGENT_IMAGE='$(AGENT_IMAGE)' TARGET='$(call given,HOST)' \
 SERVER_COMMANDS = $(addprefix server-,install code backup restore uninstall)
 # Reaches a server on this machine or the network; prompts need a terminal.
 SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
-	--network host -v "$(abspath $(NOTES)):/notes" $(USER_FOLDERS) \
+	--network host -v "$(abspath $(NOTES)):/notes" $(KEEP_STATE) \
 	-e MANDUA_CODE -e MANDUA_TOKEN -e MANDUA_PASSPHRASE $(IMAGE) .build/mandua /notes sync
 # Optimised by default: typing latency in a Debug build is very noticeable.
 BUILD_TYPE ?= RelWithDebInfo
@@ -112,7 +110,7 @@ build: configure
 # The app asks the file manager through a proxy that forwards nothing else.
 gui: build
 	@test -n "$$DISPLAY" || { echo 'make gui needs an X display (DISPLAY is unset).' >&2; exit 1; }
-	@mkdir -p "$(NOTES)" "$(CONFIG_DIR)" "$(STATE_DIR)"
+	@mkdir -p "$(NOTES)" "$(STATE_DIR)"
 	@auth="$${XAUTHORITY:-$$HOME/.Xauthority}"; \
 	  if [ -f "$$auth" ]; then set -- -v "$$auth:/tmp/xauthority:ro" -e XAUTHORITY=/tmp/xauthority; fi; \
 	  bus=$$(mktemp -d); trap 'rm -rf -- "$$bus"; kill $$proxy 2>/dev/null || true' EXIT; \
@@ -124,33 +122,33 @@ gui: build
 	  set -- "$$@" -v "$$bus:/run/mandua" -e MANDUA_SESSION_BUS=unix:path=/run/mandua/socket \
 	    -e MANDUA_HOST_NOTES="$(abspath $(NOTES))" -e MANDUA_HOST_HOME="$(HOME)"; \
 	  for dir in $(abspath $(FILES)); do set -- "$$@" -v "$$dir:$$dir:ro"; done; \
-	  docker run --rm --init $(DOCKER_OPTIONS) $(USER_FOLDERS) "$$@" -v "$(abspath $(NOTES)):/notes" \
+	  docker run --rm --init $(DOCKER_OPTIONS) $(KEEP_STATE) "$$@" -v "$(abspath $(NOTES)):/notes" \
 	  -e MANDUA_FILES="$(firstword $(abspath $(FILES)))" \
 	  -v /tmp/.X11-unix:/tmp/.X11-unix -e DISPLAY --hostname "$$(uname -n)" \
 	  --network host \
 	  -e LANG=C.UTF-8 -e NO_AT_BRIDGE=1 $(IMAGE) .build/mandua-gui /notes
 
 tui: build
-	@mkdir -p "$(NOTES)" "$(CONFIG_DIR)" "$(STATE_DIR)"
+	@mkdir -p "$(NOTES)" "$(STATE_DIR)"
 	@set --; for dir in $(abspath $(FILES)); do set -- "$$@" -v "$$dir:$$dir:ro"; done; \
-	  docker run --rm --init -it $(DOCKER_OPTIONS) $(USER_FOLDERS) "$$@" -v "$(abspath $(NOTES)):/notes" \
+	  docker run --rm --init -it $(DOCKER_OPTIONS) $(KEEP_STATE) "$$@" -v "$(abspath $(NOTES)):/notes" \
 	  --network host \
 	  -e MANDUA_HOST_NOTES="$(abspath $(NOTES))" -e MANDUA_HOST_HOME="$(HOME)" \
 	  -e MANDUA_FILES="$(firstword $(abspath $(FILES)))" \
 	  -e TERM -e COLORTERM -e LANG=C.UTF-8 $(IMAGE) .build/mandua-tui /notes
 
 mcp-config: build
-	@mkdir -p "$(NOTES)" "$(CONFIG_DIR)" "$(STATE_DIR)"
+	@mkdir -p "$(NOTES)" "$(STATE_DIR)"
 	@printf '{\n  "mcpServers": {\n    "mandua": {\n      "command": "%s",\n      "args": ["%s"%s]\n    }\n  }\n}\n' \
 	  "$(CURDIR)/scripts/mcp.sh" "$(abspath $(NOTES))" \
 	  '$(if $(call given,READ_ONLY),$(comma) "--read-only")'
 
 sync: build
-	@mkdir -p "$(NOTES)" "$(CONFIG_DIR)" "$(STATE_DIR)"
+	@mkdir -p "$(NOTES)" "$(STATE_DIR)"
 	@$(SYNC_RUN)
 
 sync-setup: build
-	@mkdir -p "$(NOTES)" "$(CONFIG_DIR)" "$(STATE_DIR)"
+	@mkdir -p "$(NOTES)" "$(STATE_DIR)"
 	@$(SYNC_RUN) setup $(if $(URL),"$(URL)") $(if $(ALLOW_HTTP),--allow-http)
 
 # Replaces the previous image so rebuilding does not fill the disk.

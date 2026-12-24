@@ -56,24 +56,25 @@ inline constexpr int kMinZoom = -4;
 /** @brief Largest zoom step. */
 inline constexpr int kMaxZoom = 8;
 
-/** @brief Reads the preferences of the user.
+/** @brief Reads the preferences of a notes directory.
  *
- * Until there are any, those that an earlier version kept in the folder.
- * @param root Notes directory, which only tells `started_fresh`.
+ * If it has none, those of the main notes directory, as given by NotesFolder().
+ * @param root Notes directory.
  * @return Stored preferences; absent or unusable values keep their defaults,
  * and numbers are limited to sensible ranges.
  */
 [[nodiscard]] Settings LoadSettings(const std::filesystem::path& root);
 
-/** @brief Stores the preferences of the user, for every notes directory.
- * @param root Notes directory, where only `started_fresh` is kept.
+/** @brief Stores the preferences in a notes directory.
+ * @param root Notes directory.
  * @param settings Preferences to store.
  * @throws std::runtime_error if they cannot be written.
  */
 void SaveSettings(const std::filesystem::path& root, const Settings& settings);
 
-/** @brief Takes the preferences that an earlier version kept in a folder, if
- * the user has none yet. For apps, as the user chose what they open.
+/** @brief Gives a notes directory without preferences a copy of those of the
+ * main one. The main one takes back what an earlier version kept outside. For
+ * apps only: agents and commands just read.
  * @param root Notes directory.
  */
 void AdoptSettings(const std::filesystem::path& root);
