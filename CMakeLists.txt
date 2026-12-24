@@ -10,6 +10,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
 if(UNIX AND NOT APPLE)
   add_link_options($<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:LINKER:-rpath,$ORIGIN/lib>)
+  # Smaller files: shorter relocations, and neither unused code, the same code twice nor
+  # names that no other file needs.
+  add_compile_options(-ffunction-sections -fdata-sections -fvisibility-inlines-hidden)
+  add_link_options(LINKER:--as-needed,--gc-sections,--icf=safe,-z,pack-relative-relocs)
 endif()
 
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
@@ -82,7 +86,7 @@ target_link_libraries(mandua_shared PUBLIC Threads::Threads
                               httplib::httplib OpenSSL::SSL OpenSSL::Crypto)
 if(UNIX AND NOT APPLE)
   target_link_options(mandua_shared PRIVATE
-                      "LINKER:--gc-sections,--exclude-libs,ALL,-Bsymbolic-functions,--no-undefined")
+                      "LINKER:--exclude-libs,ALL,-Bsymbolic-functions,--no-undefined")
 endif()
 
 # Apart, as only the apps draw: agents and the server do without the engine.
@@ -120,9 +124,9 @@ target_link_libraries(mandua-tui PRIVATE mandua_tui_lib)
 
 option(MANDUA_GUI "Build the desktop application" ON)
 if(MANDUA_GUI)
-  # The vcpkg toolchain hides system programs from FindwxWidgets.
+  # Compiled into the development image; see the Dockerfile.
   if(UNIX AND NOT APPLE AND NOT CMAKE_CROSSCOMPILING)
-    find_program(wxWidgets_CONFIG_EXECUTABLE wx-config NO_CMAKE_FIND_ROOT_PATH)
+    set(wxWidgets_CONFIG_EXECUTABLE /opt/wx/bin/wx-config)
   endif()
   find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/icon.svg assets/logo-light.svg assets/logo-dark.svg)
@@ -140,8 +144,7 @@ if(MANDUA_GUI)
   target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
   target_link_libraries(mandua-gui PRIVATE mandua_shared mandua_diagram ${wxWidgets_LIBRARIES})
   if(UNIX AND NOT APPLE)
-    # An installed app brings wxWidgets; the old kind of path also serves the
-    # libraries that wxWidgets itself needs.
+    # The old kind of path also serves the libraries that our libraries need.
     target_link_options(mandua-gui PRIVATE "LINKER:--disable-new-dtags")
   endif()
   if(UNIX AND NOT APPLE)

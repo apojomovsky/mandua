@@ -1,33 +1,63 @@
-# Draws diagrams. Compiled apart, as nothing else needs Rust. Optimised for size,
-# and without the parts whose licence is not permissive (layout-elk).
+# Draws diagrams. Compiled apart, as nothing else needs Rust. Optimised for size, the
+# standard library of Rust included, except for what turns drawings into pictures. Those
+# are hardly compressed, as they stay in memory: that took most of the time. Without
+# the parts whose licence is not permissive (layout-elk).
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS diagrams
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    ca-certificates gcc libc6-dev xz-utils && rm -rf /var/lib/apt/lists/*
+    ca-certificates gcc libc6-dev lld xz-utils && rm -rf /var/lib/apt/lists/*
 ADD --checksum=sha256:98ee6bec240e1cfe944f17e7092412dc5ef6e008484bb668c6936d35a7d15acd \
     https://static.rust-lang.org/dist/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz /rust.tar.xz
+ADD --checksum=sha256:107afa7819b500c573b21a160b08f1a20bc2dfd99550717e1ffbbdb09da7ec6e \
+    https://static.rust-lang.org/dist/rust-src-1.100.0.tar.xz /rust-src.tar.xz
 ADD --checksum=sha256:1d757307a6e99aa4dd66110def278406dfd79c16c06fdfe36d0c2e440b664ec7 \
     https://github.com/Latias94/merman/archive/refs/tags/v0.13.1.tar.gz /merman.tar.gz
-RUN mkdir /rust /merman && tar xf /rust.tar.xz -C /rust --strip-components=1 \
+RUN mkdir /rust /rust-src /merman && tar xf /rust.tar.xz -C /rust --strip-components=1 \
     && /rust/install.sh --prefix=/usr/local --disable-ldconfig \
        --components=rustc,cargo,rust-std-x86_64-unknown-linux-gnu \
-    && tar xf /merman.tar.gz -C /merman --strip-components=1 && rm -rf /rust /rust.tar.xz
+    && tar xf /rust-src.tar.xz -C /rust-src --strip-components=1 \
+    && /rust-src/install.sh --prefix=/usr/local --disable-ldconfig \
+    && tar xf /merman.tar.gz -C /merman --strip-components=1 \
+    && rm -rf /rust /rust-src /rust.tar.xz /rust-src.tar.xz
 WORKDIR /merman
-ENV CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_LTO=fat \
-    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=symbols
+ENV CARGO_PROFILE_RELEASE_OPT_LEVEL=z CARGO_PROFILE_RELEASE_LTO=fat \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=symbols \
+    RUSTC_BOOTSTRAP=1 RUSTFLAGS=-Zlocation-detail=none
+RUN sed -i 's/^\( *\)encoder.set_depth(.*/&\n\1encoder.set_compression(png::Compression::Fastest);/' \
+      crates/merman-export/src/raster.rs \
+    && grep -q Compression::Fastest crates/merman-export/src/raster.rs \
+    && for crate in tiny-skia tiny-skia-path png fdeflate crc32fast simd-adler32 merman-export; do \
+         printf '[profile.release.package.%s]\nopt-level = 3\n' "$crate" >>Cargo.toml; \
+       done
 RUN cargo rustc -p merman-ffi --lib --crate-type cdylib --release --locked --no-default-features \
       --features all-diagrams,svg,parity-svg,layout-dagre,layout-cytoscape,png,ascii,system-fonts \
-      -- -C link-arg=-Wl,-soname,libmerman_ffi.so \
+      --target x86_64-unknown-linux-gnu -Zbuild-std=std,panic_unwind \
+      -Zbuild-std-features=optimize_for_size,panic-unwind \
+      -- -C link-arg=-fuse-ld=lld -C link-arg=-Wl,-soname,libmerman_ffi.so \
+         -C link-arg=-Wl,--icf=all,-z,pack-relative-relocs \
     && mkdir -p /opt/merman/lib /opt/merman/include /opt/merman/licences \
-    && cp target/release/libmerman_ffi.so /opt/merman/lib/ \
+    && cp target/x86_64-unknown-linux-gnu/release/libmerman_ffi.so /opt/merman/lib/ \
     && cp crates/merman-ffi/include/*.h /opt/merman/include/ \
     && cp -R LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES \
        /opt/merman/licences/ \
     && echo 0.13.1 >/opt/merman/version
 
+# The fonts of an installed app: every character, without the other shapes that some
+# have and nothing asks for.
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS fonts
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    fonts-inter fonts-jetbrains-mono fonttools && rm -rf /var/lib/apt/lists/*
+RUN mkdir /opt/fonts && for style in Regular Italic Bold BoldItalic; do \
+      for font in opentype/inter/Inter-$style.otf \
+                  truetype/jetbrains-mono/JetBrainsMono-$style.ttf; do \
+        pyftsubset "/usr/share/fonts/$font" --unicodes='*' \
+          --output-file="/opt/fonts/${font##*/}" || exit 1; \
+      done; \
+    done
+
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 # Everything, dependencies included, is compiled with Clang and linked with lld.
-# g++ stays for libstdc++, which the system wxWidgets is built against.
+# g++ stays for libstdc++.
 ARG LLVM=22
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     autoconf automake build-essential ca-certificates clang-${LLVM} clang-format-${LLVM} \
@@ -39,10 +69,11 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
        done
 ENV CC=clang CXX=clang++ LDFLAGS=-fuse-ld=lld
 
-# Desktop UI: wxWidgets and fonts, plus a virtual X server for its tests.
+# Desktop UI: GTK and fonts, plus a virtual X server for its tests.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     fonts-inter fonts-jetbrains-mono fonts-noto-color-emoji imagemagick \
-    libgtk-3-dev librsvg2-common libwxgtk3.2-dev openbox x11-utils xauth xdotool xvfb \
+    libexpat1-dev libgtk-3-dev libjpeg62-turbo-dev libpng-dev librsvg2-common libsm-dev \
+    openbox x11-utils xauth xdotool xvfb zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Lets the desktop tests put pictures and files on the clipboard.
@@ -50,13 +81,73 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     xclip \
     && rm -rf /var/lib/apt/lists/*
 
+# wxWidgets, to be part of the desktop app: optimised for size, without the parts
+# that the app does not use.
+ADD --checksum=sha256:c74784904109d7229e6894c85cfa068f1106a4a07c144afd78af41f373ee0fe6 \
+    https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.8/wxWidgets-3.2.8.tar.bz2 /wx.tar.bz2
+RUN mkdir -p /wx/build /opt/wx/licences && tar xf /wx.tar.bz2 -C /wx --strip-components=1 \
+    && cd /wx/build \
+    && ../configure --prefix=/opt/wx --with-gtk=3 --disable-shared --disable-debug_flag \
+       --disable-mediactrl --disable-propgrid --disable-ribbon --disable-richtext \
+       --disable-webview --disable-xrc --without-gtkprint --without-libmspack \
+       --without-libnotify --without-libtiff --without-opengl --with-expat=sys \
+       --with-libjpeg=sys --with-libpng=sys --with-regex=builtin --with-zlib=sys \
+       CFLAGS="-Os -ffunction-sections -fdata-sections" \
+       CXXFLAGS="-Os -ffunction-sections -fdata-sections" \
+    && make -j"$(nproc)" && make install \
+    && cp ../docs/licence.txt ../docs/lgpl.txt /opt/wx/licences/ \
+    && cp ../3rdparty/pcre/LICENCE /opt/wx/licences/pcre \
+    && cp ../src/stc/scintilla/License.txt /opt/wx/licences/scintilla \
+    && cd / && rm -rf /wx /wx.tar.bz2
+
 ARG VCPKG_REV=74e6536215718009aae747d86d84b78376bf9e09
 RUN git clone https://github.com/microsoft/vcpkg.git /opt/vcpkg \
     && git -C /opt/vcpkg checkout --detach "${VCPKG_REV}" \
     && /opt/vcpkg/bootstrap-vcpkg.sh -disableMetrics \
     && chmod -R a+rwX /opt/vcpkg
 
+# Libraries are optimised for size, except the one that derives keys and encrypts
+# notes. OpenSSL is there for TLS 1.2 and 1.3, so it goes without old and rare
+# algorithms, and without what only makes AVX-512 processors faster.
+COPY <<'END' /opt/overlay/triplets/x64-linux.cmake
+include(/opt/vcpkg/triplets/x64-linux.cmake)
+if(NOT PORT STREQUAL "libsodium")
+  set(VCPKG_C_FLAGS "-ffunction-sections -fdata-sections")
+  set(VCPKG_CXX_FLAGS "${VCPKG_C_FLAGS}")
+  set(VCPKG_C_FLAGS_RELEASE "-Os")
+  set(VCPKG_CXX_FLAGS_RELEASE "-Os")
+  set(VCPKG_CMAKE_CONFIGURE_OPTIONS_RELEASE "-DCMAKE_C_FLAGS_RELEASE=-Os -DNDEBUG"
+      "-DCMAKE_CXX_FLAGS_RELEASE=-Os -DNDEBUG")
+endif()
+END
+COPY <<'END' /opt/overlay/openssl.cmake
+
+list(REMOVE_ITEM CONFIGURE_OPTIONS enable-static-engine enable-capieng)
+foreach(unused IN ITEMS argon2 aria bf blake2 camellia cast cmp cms comp ct des dsa dtls
+        ec2m engine gost idea legacy lms md4 mdc2 ml-dsa ocb ocsp quic rc2 rc4 rmd160
+        scrypt seed siphash siv slh-dsa sm2 sm3 sm4 srp srtp tls1 tls1_1 ts ui-console
+        whirlpool)
+  vcpkg_list(APPEND CONFIGURE_OPTIONS "no-${unused}")
+endforeach()
+foreach(file IN ITEMS modes/asm/aes-gcm-avx512 aes/asm/aesni-xts-avx512
+        bn/asm/rsaz-2k-avx512 bn/asm/rsaz-3k-avx512 bn/asm/rsaz-4k-avx512)
+  file(READ "${SOURCE_PATH}/crypto/${file}.pl" script)
+  string(REGEX REPLACE "\nif \\(\\$(avx512[a-z]+)(>0)?\\)" "\n$\\1=0;\\0" changed "${script}")
+  if(changed STREQUAL script)
+    message(FATAL_ERROR "${file}.pl is not as expected")
+  endif()
+  file(WRITE "${SOURCE_PATH}/crypto/${file}.pl" "${changed}")
+endforeach()
+END
+RUN mkdir /opt/overlay/ports && cp -R /opt/vcpkg/ports/openssl /opt/overlay/ports/ \
+    && sed -i '/^# https:.*#enable-ec_nistp/e cat /opt/overlay/openssl.cmake' \
+       /opt/overlay/ports/openssl/portfile.cmake \
+    && grep -q 'IN ITEMS argon2' /opt/overlay/ports/openssl/portfile.cmake \
+    && chmod -R a+rX /opt/overlay
+ENV VCPKG_OVERLAY_PORTS=/opt/overlay/ports VCPKG_OVERLAY_TRIPLETS=/opt/overlay/triplets
+
 COPY --from=diagrams /opt/merman /opt/merman
+COPY --from=fonts /opt/fonts /opt/fonts
 
 ENV VCPKG_ROOT=/opt/vcpkg
 WORKDIR /workspace
