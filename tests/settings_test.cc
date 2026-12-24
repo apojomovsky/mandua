@@ -62,7 +62,7 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK(loaded.backlinks);
   CHECK_FALSE(loaded.mouse);
 
-  std::ofstream(mandua::ConfigPath().parent_path() / "settings")
+  std::ofstream(root / ".mandua/settings")
       << "zoom=99\nfont_size=-1\ntab_width=many\nautosave_ms=1e9\n";
   const auto limited = mandua::LoadSettings(root);
   CHECK(limited.zoom == mandua::kMaxZoom);
@@ -80,39 +80,57 @@ TEST_CASE("automatic sync is on unless turned off") {
   CHECK_FALSE(mandua::LoadSettings(directory.Path()).auto_sync);
 }
 
-TEST_CASE("preferences are the same in every folder") {
-  const TemporaryDirectory one;
+TEST_CASE("a new folder starts with the preferences of the main one") {
+  const TemporaryDirectory main;
   const TemporaryDirectory other;
+  mandua::RememberNotesFolder(main.Path());
   mandua::Settings settings;
-  settings.vim_mode = true;
+  settings.zoom = 2;
   settings.started_fresh = true;
-  mandua::SaveSettings(one.Path(), settings);
-  CHECK(mandua::LoadSettings(one.Path()).started_fresh);
+  mandua::SaveSettings(main.Path(), settings);
+  // Reading them writes nothing.
+  CHECK(mandua::LoadSettings(other.Path()).zoom == 2);
+  CHECK_FALSE(std::filesystem::exists(other.Path() / ".mandua"));
+  mandua::AdoptSettings(other.Path());
+
+  // From then on each has its own.
+  settings.zoom = 1;
+  mandua::SaveSettings(main.Path(), settings);
+  mandua::AdoptSettings(other.Path());
   const auto loaded = mandua::LoadSettings(other.Path());
-  CHECK(loaded.vim_mode);
-  // This one is about the folder.
+  CHECK(loaded.zoom == 2);
+  // This one is about the notes.
   CHECK_FALSE(loaded.started_fresh);
+  CHECK(mandua::LoadSettings(main.Path()).started_fresh);
 }
 
-TEST_CASE("the preferences of an earlier folder become those of the user") {
-  const TemporaryDirectory first;
-  const TemporaryDirectory second;
-  for (const auto* folder : {&first, &second}) {
-    std::filesystem::create_directories(folder->Path() / ".mandua");
+TEST_CASE("preferences kept outside go back to the main folder") {
+  const TemporaryDirectory main;
+  const TemporaryDirectory other;
+  mandua::RememberNotesFolder(main.Path());
+  const auto outside = mandua::ConfigPath().parent_path() / "settings";
+  std::ofstream(outside) << "vim=on\nzoom=2\n";
+  std::filesystem::create_directories(main.Path() / ".mandua");
+  SECTION("which has none") {}
+  SECTION("which only tells how it started") {
+    std::ofstream(main.Path() / ".mandua/settings") << "fresh=on\n";
   }
-  std::ofstream(first.Path() / ".mandua/settings")
-      << "vim=on\nzoom=2\nfresh=on\n";
-  std::ofstream(second.Path() / ".mandua/settings") << "vim=off\nzoom=1\n";
-  // Reading them decides nothing.
-  CHECK(mandua::LoadSettings(second.Path()).zoom == 1);
-  CHECK(mandua::LoadSettings(first.Path()).zoom == 2);
-  mandua::AdoptSettings(first.Path());
-  CHECK(mandua::LoadSettings(first.Path()).started_fresh);
-  mandua::AdoptSettings(second.Path());
-  const auto loaded = mandua::LoadSettings(second.Path());
+  SECTION("which has older ones") {
+    std::ofstream(main.Path() / ".mandua/settings") << "zoom=1\nfresh=on\n";
+  }
+  const bool fresh = std::filesystem::exists(main.Path() / ".mandua/settings");
+
+  mandua::AdoptSettings(other.Path());
+  CHECK(mandua::LoadSettings(other.Path()).zoom == 2);
+  // The main one still has to take them.
+  CHECK(std::filesystem::exists(outside));
+  CHECK(mandua::LoadSettings(main.Path()).zoom == 2);
+  mandua::AdoptSettings(main.Path());
+  CHECK_FALSE(std::filesystem::exists(outside));
+  const auto loaded = mandua::LoadSettings(main.Path());
   CHECK(loaded.vim_mode);
   CHECK(loaded.zoom == 2);
-  CHECK_FALSE(loaded.started_fresh);
+  CHECK(loaded.started_fresh == fresh);
 }
 
 TEST_CASE("Settings ignore lines they do not understand") {

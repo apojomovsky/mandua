@@ -2,20 +2,28 @@
 
 Status: accepted
 
-Preferences were kept in each folder of notes, so they did not follow the user to
-another one. The key to the notes and the token of the server were there too, so
-copying, backing up or sharing the folder gave them away.
+A copy of the folder of notes has to be a whole backup. It used to give away the key to
+the notes on the server and its token too, wherever it was copied, uploaded or shared.
 
-| Place | What | Belongs to |
+| Place | What | In a backup of the notes |
 | --- | --- | --- |
-| `~/.config/mandua/config` | Which folder of notes to use | The user |
-| `~/.config/mandua/settings` | Preferences: theme, font, Vim mode, automatic sync... | The user |
-| `~/.local/state/mandua/connections/` | Address, token and key of each connection | The user, on this computer |
-| `<notes>/.mandua/` | Search index, open tabs, recent notes, record of the synchronization | The folder |
+| `<notes>/` | Notes, attachments, trash | Yes |
+| `<notes>/.mandua/` | Preferences, open tabs, recent notes, search index, record of the synchronization | Yes |
+| `~/.local/state/mandua/connections/` | Address, token and key of each connection | No |
+| `~/.config/mandua/config` | Which folder of notes is the main one | No |
 
-`XDG_CONFIG_HOME` and `XDG_STATE_HOME` are respected.
+`XDG_CONFIG_HOME` and `XDG_STATE_HOME` are respected. Nothing in `.mandua/` is
+synchronized.
 
-## Why the record stays in the folder
+## Preferences
+
+- Each folder has its own, in `.mandua/settings`.
+- An app that opens a folder without any gives it a copy of those of the main folder.
+  Agents and commands only read them.
+- One version kept them in `~/.config/mandua/settings`. The main folder takes them back
+  when an app opens it, over older ones it may have.
+
+## The record of the synchronization
 
 It tells which version each file had when it was last synchronized. A file that is in
 the record but not in the folder was deleted by the user, and is moved to the trash on
@@ -33,22 +41,16 @@ from every device. In the folder, both go back together.
 - Connecting again writes a new file and removes the former, so other copies of the
   folder made on this computer have to be connected again too.
 - A connection whose key is not for the notes in the record is not used.
-
-## Coming from earlier versions
-
-- The first program that opens a connected folder moves its secrets out. They are
-  written in the new place before they are removed from the record, whose space is
-  then overwritten. Copies and backups made before still have them.
-- The first app that opens takes the preferences of its folder for the user, if there
-  are none yet. Agents and commands read them, but never decide this.
-- A folder keeps one preference: whether *Start Fresh* was chosen in it.
+- The first program that opens a folder connected by an earlier version moves its
+  secrets out. They are written in the new place before they are removed from the
+  record, whose space is then overwritten. Copies made before still have them.
 - A program in a container that was not given the place for secrets moves nothing and
   refuses to connect, as they would be lost with the container.
 
 ## Acceptance criteria
 
-- Preferences changed with one folder open are there with another.
 - After connecting, or moving an earlier folder, no file in the folder has the token
   or the key, and synchronizing works without asking for anything.
-- A moved folder stays connected; one without its secrets does not, and connecting it
-  again sends and deletes nothing.
+- An old copy of the folder, put on another computer and connected, has the notes and
+  preferences it had, receives what is newer and deletes nothing.
+- A moved folder stays connected.

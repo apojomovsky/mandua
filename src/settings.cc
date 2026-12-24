@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <charconv>
+#include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 #include "mandua/files.h"
 #include "mandua/notes_folder.h"
@@ -39,6 +41,7 @@ constexpr Flag kFlags[] = {
     {"format_bar", &Settings::format_bar},
     {"backlinks", &Settings::backlinks},
     {"mouse", &Settings::mouse},
+    {"fresh", &Settings::started_fresh},
 };
 
 constexpr Number kNumbers[] = {
@@ -75,31 +78,64 @@ void Apply(Settings& settings, std::string_view key, std::string_view value) {
   }
 }
 
-// The only one that is about a folder.
-constexpr std::string_view kFresh = "fresh=on";
+using Lines = std::vector<std::string>;
 
+// The only one that is about the notes, and does not come from other folders.
+constexpr std::string_view kFresh = "fresh=";
+
+std::filesystem::path OfFolder(const std::filesystem::path& root) {
+  return root / ".mandua" / "settings";
+}
+
+// Where one earlier version kept them for all folders.
 std::filesystem::path OfUser() {
   return ConfigPath().parent_path() / "settings";
 }
 
-std::filesystem::path OfFolder(const std::filesystem::path& root) {
-  return root / ".mandua" / "settings";
+bool IsMain(const std::filesystem::path& root) {
+  std::error_code ignored;
+  return std::filesystem::equivalent(root, NotesFolder(), ignored);
+}
+
+bool HasPreferences(const Lines& lines) {
+  return std::any_of(lines.begin(), lines.end(), [](const std::string& line) {
+    return !line.empty() && !line.starts_with(kFresh);
+  });
+}
+
+// What a folder starts with: the preferences in use elsewhere.
+Lines Inherited() {
+  auto lines = ReadLines(OfUser());
+  return HasPreferences(lines) ? lines : ReadLines(OfFolder(NotesFolder()));
+}
+
+// Whether those of the folder are still to be taken from elsewhere.
+bool Inherits(const std::filesystem::path& root, const Lines& own) {
+  return !HasPreferences(own) ||
+         (IsMain(root) && HasPreferences(ReadLines(OfUser())));
+}
+
+void Apply(Settings& settings, const Lines& lines) {
+  for (const auto& line : lines) {
+    const auto equals = line.find('=');
+    if (equals == std::string::npos) continue;
+    const std::string_view view = line;
+    Apply(settings, view.substr(0, equals), view.substr(equals + 1));
+  }
 }
 
 }  // namespace
 
 Settings LoadSettings(const std::filesystem::path& root) {
   Settings settings;
-  const auto folder = ReadLines(OfFolder(root));
-  const bool chosen = std::filesystem::exists(OfUser());
-  for (const auto& line : chosen ? ReadLines(OfUser()) : folder) {
-    const auto equals = line.find('=');
-    if (equals == std::string::npos) continue;
-    const std::string_view view = line;
-    Apply(settings, view.substr(0, equals), view.substr(equals + 1));
+  const auto own = ReadLines(OfFolder(root));
+  if (!Inherits(root, own)) {
+    Apply(settings, own);
+    return settings;
   }
+  Apply(settings, Inherited());
   settings.started_fresh =
-      std::find(folder.begin(), folder.end(), kFresh) != folder.end();
+      std::find(own.begin(), own.end(), "fresh=on") != own.end();
   return settings;
 }
 
@@ -115,21 +151,19 @@ void SaveSettings(const std::filesystem::path& root, const Settings& settings) {
   for (const auto& name : kNames) {
     text += std::string(name.key) + "=" + settings.*name.field + "\n";
   }
-  WriteFileAtomically(OfUser(), text);
-  if (settings.started_fresh) {
-    WriteFileAtomically(OfFolder(root), std::string(kFresh) + "\n");
-  } else {
-    std::error_code ignored;
-    std::filesystem::remove(OfFolder(root), ignored);
-  }
+  WriteFileAtomically(OfFolder(root), text);
 }
 
 void AdoptSettings(const std::filesystem::path& root) {
-  if (std::filesystem::exists(OfUser()) ||
-      !std::filesystem::exists(OfFolder(root))) {
+  if (!Inherits(root, ReadLines(OfFolder(root))) ||
+      !HasPreferences(Inherited())) {
     return;
   }
   SaveSettings(root, LoadSettings(root));
+  if (IsMain(root)) {
+    std::error_code ignored;
+    std::filesystem::remove(OfUser(), ignored);
+  }
 }
 
 }  // namespace mandua
