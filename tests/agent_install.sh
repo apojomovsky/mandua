@@ -17,9 +17,28 @@ dev=$(make -s print-image)
 DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.docker}
 export DOCKER_CONFIG
 
+# Remembers one entry, as Claude Code does.
+claude_entry=$work/claude-entry
+export claude_entry
+mkdir "$work/bin"
+cat >"$work/bin/claude" <<'END'
+#!/bin/sh
+case "$1 $2" in
+  "mcp get")
+    [ -s "$claude_entry" ] || exit 1
+    read -r command arguments <"$claude_entry"
+    printf 'mandua:\n  Scope: User config\n  Command: %s\n  Args: %s\n' "$command" "$arguments"
+    ;;
+  "mcp add") shift 6 && echo "$*" >"$claude_entry" ;;
+  "mcp remove") rm "$claude_entry" ;;
+esac
+END
+chmod 755 "$work/bin/claude"
+PATH=$work/bin:$PATH
+
 cleanup() {
-  docker rm -f "$SERVER_NAME" >/dev/null 2>&1 || true
-  docker images "$SERVER_NAME" --format '{{.Repository}}:{{.Tag}}' |
+  docker rm -f "${real_server:-$SERVER_NAME}" >/dev/null 2>&1 || true
+  docker images "${AGENT_IMAGE%:*}" --format '{{.Repository}}:{{.Tag}}' |
     xargs -r docker rmi -f >/dev/null 2>&1 || true
   docker rmi "$SERVER_IMAGE" >/dev/null 2>&1 || true
   rm -rf -- "$work"
@@ -61,11 +80,21 @@ DATA="$work/server" PORT=$port ADDRESS=127.0.0.1 sh scripts/server.sh install \
   >"$work/log" || fail "no server"
 MANDUA_CODE=$(sh scripts/server.sh code)
 export MANDUA_CODE
-mkdir "$work/laptop" "$work/home" "$work/far home" "$work/bin"
+mkdir "$work/laptop" "$work/home" "$work/far home"
 home=$work/home
 notes=$home/mandua-notes
 echo "# Plan" >"$work/laptop/plan.md"
 device "$work/laptop" sync setup >/dev/null 2>&1 || fail "no device"
+
+# Readable notes on the computer of the server need a yes.
+if agent install >"$work/log" 2>&1 </dev/null; then
+  fail "did not ask before putting notes beside the server"
+fi
+says "sync server is on that computer too" "did not explain what that means"
+[ -z "$(ls -A "$home")" ] || fail "changed something before asking"
+# As if the server was elsewhere, from here on.
+real_server=$SERVER_NAME
+SERVER_NAME=mandua-no-server-$$
 
 # Refusals change nothing.
 for directory in "~" / "$work"; do
@@ -97,6 +126,8 @@ printf '%s\n' "$MANDUA_CODE" "$passphrase" | agent install >"$work/log" 2>&1 ||
   fail "could not install"
 says "has files already" "did not say that files are combined"
 says "\"command\": \"$home/.local/bin/mandua-mcp\"}" "no configuration"
+says "run this ON this computer" "did not say where to run it"
+[ ! -e "$claude_entry" ] || fail "changed Claude Code without asking"
 if grep -q "synchronize just now" "$work/log"; then fail "not synchronized"; fi
 if grep -qF -e "${MANDUA_CODE#*#}" -e "$passphrase" \
   "$home/.local/bin/mandua-mcp" "$work/log"; then
@@ -125,11 +156,24 @@ FROM $AGENT_IMAGE
 ENV NEWER=1
 END
 before=$(grep ^image= "$home/.local/bin/mandua-mcp")
-READ_ONLY=1 agent install >"$work/log" 2>&1 </dev/null || fail "could not update"
+echo n | READ_ONLY=1 HOME=$home script -qec "sh scripts/agent.sh install" /dev/null \
+  >"$work/log" 2>&1 || fail "could not update"
+[ ! -e "$claude_entry" ] || fail "did not take a no"
 says '"args": \["--read-only"\]' "no read-only configuration"
 [ "$before" != "$(grep ^image= "$home/.local/bin/mandua-mcp")" ] || fail "not updated"
 
-[ "$(docker images -q "$SERVER_NAME" | sort -u | wc -l)" = 1 ] || fail "left images"
+[ "$(docker images -q "${AGENT_IMAGE%:*}" | sort -u | wc -l)" = 1 ] || fail "left images"
+
+# Claude Code is told once, and only another entry is replaced.
+YES=1 agent install >"$work/log" 2>&1 </dev/null || fail "could not add it"
+[ "$(cat "$claude_entry")" = "$home/.local/bin/mandua-mcp" ] || fail "not in Claude Code"
+agent install >"$work/log" 2>&1 </dev/null || fail "could not repeat it"
+says "Claude Code on this computer has Mandu'a" "did not see its own entry"
+echo "/elsewhere/mandua-mcp /notes" >"$claude_entry"
+agent install >"$work/log" 2>&1 </dev/null || fail "could not repeat it"
+says "uses another Mandu'a: /elsewhere/mandua-mcp /notes" "did not tell of another"
+grep -q elsewhere "$claude_entry" || fail "replaced an entry without asking"
+echo "$home/.local/bin/mandua-mcp" >"$claude_entry"
 
 # A version that does not start is not kept.
 good=$(docker image inspect -f '{{.Id}}' "$AGENT_IMAGE")
@@ -149,7 +193,7 @@ printf "%s\n" "$MANDUA_CODE" | SETUP=1 agent install >"$work/log" 2>&1 ||
   fail "could not set up again"
 
 # Without the server, answers still come, and say so.
-docker stop "$SERVER_NAME" >/dev/null
+docker stop "$real_server" >/dev/null
 start=$(date +%s)
 ask read_note '{"id":"plan"}' "" >"$work/log"
 [ $(($(date +%s) - start)) -lt 20 ] || fail "waited too long for the server"
@@ -157,12 +201,13 @@ says '"isError":false' "no answer without the server"
 says '"warning":' "did not warn that notes may be old"
 if agent install >"$work/log" 2>&1 </dev/null; then fail "did not tell"; fi
 says "could not synchronize just now" "did not explain what failed"
-docker start "$SERVER_NAME" >/dev/null
+docker start "$real_server" >/dev/null
 
-agent uninstall >"$work/log" || fail "could not uninstall"
+YES=1 agent uninstall >"$work/log" || fail "could not uninstall"
+[ ! -e "$claude_entry" ] || fail "still in Claude Code"
 [ ! -e "$home/.local/bin/mandua-mcp" ] || fail "still there"
 [ -f "$notes/plan.md" ] || fail "uninstalling removed the notes"
-[ -z "$(docker images -q "$SERVER_NAME")" ] || fail "left an image"
+[ -z "$(docker images -q "${AGENT_IMAGE%:*}")" ] || fail "left an image"
 
 # On another computer: the same, through a command line of that computer.
 make --no-print-directory -s agent-image AGENT_IMAGE="$AGENT_IMAGE" >/dev/null

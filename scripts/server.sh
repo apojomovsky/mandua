@@ -42,7 +42,7 @@ EOF
 require_installed() {
   script "$name" <<'EOF'
 require "$1"
-installed "$1" || fail "No server is installed there; use make server-install."
+installed "$1" || fail "No server is installed there."
 EOF
 }
 
@@ -64,13 +64,15 @@ EOF
 }
 
 install_server() {
+  prepare server
   # Everything is checked before anything is changed.
   script "$name" "${DATA:-}" "${PORT:-}" "${ADDRESS:-}" "${LISTEN:-}" \
     >"$work/plan" <<'EOF'
 require "$1"
-data=$2 port=$3 address=$4 listen=$5
+data=$2 port=$3 address=$4 listen=$5 state=new
 require_platform "The server"
 if installed "$1"; then
+  state=update
   before=$(chosen "$1" directory)
   # As typed, or as found from the home directory.
   case $data in
@@ -80,8 +82,8 @@ if installed "$1"; then
     *) [ "$HOME/$data" = "$before" ] || moved=1 ;;
   esac
   [ -z "${moved:-}" ] || fail "That server keeps its data in $before. To move \
-it, run make server-uninstall, move the directory, and install it again with \
-the new DIR."
+it, uninstall the server, move the directory, and install it again with the new \
+$(option DIR)."
   data=$before
   port=${port:-$(chosen "$1" port)}
   address=${address:-$(chosen "$1" address)}
@@ -102,7 +104,7 @@ if [ -z "$address" ]; then
   fi
   case $address in
     "" | 127.* | ::1) fail "Cannot tell the address other devices reach that \
-computer at. Give it as ADDRESS=..." ;;
+computer at. Give it with $(option ADDRESS)" ;;
   esac
 fi
 # Taken by something other than the server being updated?
@@ -111,15 +113,16 @@ if [ "$port" != "$(chosen "$1" port)" ]; then
   if cat /proc/net/tcp /proc/net/tcp6 2>/dev/null |
     awk -v port="$used" '$4 == "0A" && substr($2, length($2) - 4) == port {
       found = 1 } END { exit !found }'; then
-    fail "Port $port is in use there. Choose another with PORT=..."
+    fail "Port $port is in use there. Choose another with $(option PORT)"
   fi
 fi
-printf '%s\n' "$data" "$port" "$address" "$listen"
+printf '%s\n' "$data" "$port" "$address" "$listen" "$state"
 EOF
   data=$(sed -n 1p "$work/plan")
   port=$(sed -n 2p "$work/plan")
   address=$(sed -n 3p "$work/plan")
   listen=$(sed -n 4p "$work/plan")
+  state=$(sed -n 5p "$work/plan")
 
   if [ -n "$target" ]; then
     echo "Copying the server to $place..."
@@ -169,29 +172,51 @@ fi
 EOF
 
   code=$(print_code)
-  echo
-  echo "The server is running on $place, and starts again after a reboot."
-  echo "Its data is in $data there."
-  echo
-  echo "Connection code, for each device. Treat it like a password:"
-  echo "  $code"
-  echo
+  reached=
   if MANDUA_CODE=$code docker run --rm --network host -e MANDUA_CODE \
     --entrypoint mandua-server "$image" check 2>"$work/error"; then
-    echo "This computer reaches it. Now run make sync-setup, or choose Set Up"
-    echo "Sync in the desktop app, and paste the code."
-    return
+    reached=1
   fi
-  cat "$work/error" >&2
-  fail "The server runs, but this computer cannot reach it at $address. A \
+  echo
+  if [ "$state" = update ]; then
+    echo "Updated the server on $place. Its notes and connection code are the same."
+    [ -z "$reached" ] || echo "Your devices keep working: there is nothing to do."
+  else
+    echo "The server is running on $place, and starts again after a reboot."
+    echo "Its data is in $data there."
+    echo
+    echo "Connection code, for each device. Treat it like a password:"
+    echo "  $code"
+    echo
+  fi
+  if [ -z "$reached" ]; then
+    cat "$work/error" >&2
+    fail "The server runs, but this computer cannot reach it at $address. A \
 firewall may block port $port there, or devices may need another address: run \
-this again with ADDRESS=..."
+this again with $(sh -c "$(common); option ADDRESS")"
+  fi
+  [ "$state" = new ] || return 0
+  echo "This computer reaches it."
+  connect_here && return
+  echo "On each device, open Mandu'a, choose Connect to Server and paste the code."
+  echo "To see it again: $(suggest server code)"
+}
+
+# Offers to connect the notes of this computer, which saves pasting the code.
+connect_here() {
+  [ -t 0 ] && [ -n "${CONNECT:-}" ] && [ -n "${NOTES:-}" ] || return 1
+  [ ! -f "$NOTES/.mandua/sync.sqlite" ] || return 1
+  confirm "Connect the notes of this computer, in $NOTES, to it?" y || return 1
+  MANDUA_CODE=$code sh -c "$CONNECT" || return 1
+  echo
+  echo "On other devices, open Mandu'a, choose Connect to Server and paste the code."
+  echo "To see it again: $(suggest server code)"
 }
 
 back_up() {
   require_installed
   file=${FILE:-$HOME/mandua-backup-$(date +%Y%m%d-%H%M%S).sqlite}
-  [ ! -e "$file" ] || fail "$file already exists; choose another FILE."
+  [ ! -e "$file" ] || fail "$file already exists; choose another name."
   umask 077
   script "$name" "$image" <<'EOF'
 tool "$(chosen "$1" directory)" "$2" backup >/dev/null
@@ -204,7 +229,7 @@ EOF
 }
 
 restore() {
-  [ -n "${FILE:-}" ] || fail "Tell which copy to restore with FILE=..."
+  [ -n "${FILE:-}" ] || fail "Tell which copy to restore, with its file name."
   [ -f "$FILE" ] || fail "There is no file $FILE."
   require_installed
   directory=$(script "$name" <<'EOF'

@@ -19,6 +19,39 @@ fail() {
   exit 1
 }
 
+# How the user runs a command of ours on that computer: `suggest server code`.
+suggest() {
+  if [ -n "${MANDUA_COMMAND:-}" ]; then
+    echo "mandua $1 $2${target:+ $target}"
+  else
+    echo "make $1-$2${target:+ HOST=$target}"
+  fi
+}
+
+# Asks, in a terminal only: `confirm <question> <y or n, the default>`. Otherwise
+# only --yes is a yes.
+confirm() {
+  if [ -n "${YES:-}" ]; then return 0; fi
+  [ -t 0 ] || return 1
+  if [ "$2" = y ]; then printf '%s [Y/n] ' "$1"; else printf '%s [y/N] ' "$1"; fi
+  read -r answer || return 1
+  case ${answer:-$2} in [yY]*) return 0 ;; *) return 1 ;; esac
+}
+
+# Builds an image from an installed program; make builds its own.
+prepare() {
+  here=$(cd "$(dirname "$0")/.." && pwd)
+  [ -f "$here/images/$1.Dockerfile" ] || return 0
+  command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 ||
+    fail "Docker is needed on this computer too, to send programs to another."
+  echo "Preparing the program..."
+  before=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null || true)
+  docker build -q -t "$image" -f "$here/images/$1.Dockerfile" "$here" >/dev/null
+  [ -z "$before" ] ||
+    [ "$(docker image inspect -f '{{len .RepoTags}}' "$before" 2>/dev/null)" != 0 ] ||
+    docker rmi "$before" >/dev/null 2>&1 || true
+}
+
 quote() {
   printf "'%s' " "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
@@ -46,8 +79,17 @@ script() {
 own() { :; }
 
 common() {
+  echo "installed_program='${MANDUA_COMMAND:+1}'"
   cat <<'EOF'
 set -eu
+# The name of an option, as the user gives it: `option PORT`.
+option() {
+  if [ -n "$installed_program" ]; then
+    echo "--$(echo "$1" | tr 'A-Z_' 'a-z-')"
+  else
+    echo "$1="
+  fi
+}
 fail() {
   echo "$1" >&2
   exit 1
@@ -80,7 +122,7 @@ require_writable() {
   near=$1
   while [ ! -e "$near" ]; do near=$(dirname "$near"); done
   if [ ! -d "$near" ] || [ ! -w "$near" ]; then
-    fail "You cannot write to $near there. Choose another DIR, or make it yours \
+    fail "You cannot write to $near there. Choose another with $(option DIR), or make it yours \
 first: sudo install -d -o $(id -un) $1"
   fi
 }
