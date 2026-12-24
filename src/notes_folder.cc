@@ -25,6 +25,13 @@ std::filesystem::path ConfigPath() {
          "mandua" / "config";
 }
 
+std::filesystem::path StateDirectory() {
+  const auto base = FromEnvironment("XDG_STATE_HOME");
+  return (base.is_absolute() ? base
+                             : FromEnvironment("HOME") / ".local" / "state") /
+         "mandua";
+}
+
 std::filesystem::path NotesFolder() {
   for (const auto& line : ReadLines(ConfigPath())) {
     if (line.starts_with(kNotes) && line.size() > kNotes.size()) {

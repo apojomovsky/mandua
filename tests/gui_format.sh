@@ -183,11 +183,11 @@ shot source-end
 # The caret itself is a few pixels wide.
 [ "$(changed source source-end 300x26+400+128)" -lt 100 ] ||
   fail "plain source changes with the cursor"
-grep -qx 'live_preview=off' "$notes/.mandua/settings" ||
+grep -qx 'live_preview=off' "$HOME/.config/mandua/settings" ||
   fail "the choice is not kept"
 command "Toggle Live Preview"
 command "Toggle Formatting Bar"
-grep -qx 'format_bar=off' "$notes/.mandua/settings" ||
+grep -qx 'format_bar=off' "$HOME/.config/mandua/settings" ||
   fail "the row stays"
 shot no-row
 command "Toggle Formatting Bar"

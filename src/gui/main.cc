@@ -14,6 +14,7 @@
 
 #include "gui/main_frame.h"
 #include "mandua/notes_folder.h"
+#include "mandua/settings.h"
 
 namespace {
 
@@ -40,9 +41,11 @@ class Application : public wxApp {
     }
     wxInitAllImageHandlers();
     try {
-      frame_ = new mandua::gui::MainFrame(
-          argc == 2 ? std::filesystem::path(argv[1].fn_str().data())
-                    : mandua::NotesFolder());
+      const auto root = argc == 2
+                            ? std::filesystem::path(argv[1].fn_str().data())
+                            : mandua::NotesFolder();
+      mandua::AdoptSettings(root);
+      frame_ = new mandua::gui::MainFrame(root);
     } catch (const std::exception& error) {
       wxMessageBox(wxString::FromUTF8(error.what()), "Mandu'a");
       return false;

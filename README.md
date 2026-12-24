@@ -29,7 +29,7 @@ mandua status    # How everything is, and how to fix what is not
 ```
 
 The first build takes a while and needs network access. Running it does not need
-Docker. `make uninstall` removes the program, but not notes or preferences.
+Docker. `make uninstall` removes the program, but not notes, preferences or the connection.
 
 Your notes are in `~/mandua-notes`. `mandua folder ~/other` chooses another folder,
 which both apps, the commands and agents then use. Most commands also take a folder
@@ -87,9 +87,10 @@ with Flatpak), which lets the app reach the file manager and nothing else. See
 the [folders specification](specs/0016-folders.md). *About Mandu'a* in the Help
 menu shows the build and the library versions.
 
-Settings cover Vim mode, dark or light theme, accent colour, zoom, editor font
-and size, column width, live preview, formatting bar, line numbers, word wrap, tab width, autosave delay and
-automatic sync. *Sync Now* is in the File menu and the command palette.
+Settings are the same for every folder, in `~/.config/mandua`. They cover Vim mode, dark
+or light theme, accent colour, zoom, editor font and size, column width, live preview,
+formatting bar, line numbers, word wrap, tab width, autosave delay and automatic sync.
+*Sync Now* is in the File menu and the command palette.
 Not there yet: replace, custom keybindings and the same note in two panes. See
 the [workbench specification](specs/0009-desktop-workbench.md).
 
@@ -300,7 +301,8 @@ All files are synchronized, attachments included, except hidden ones, symbolic
 links and files over 32 MiB. Separate edits to a Markdown note are merged;
 overlapping ones keep both as `<name>-conflict`; files deleted on another device
 go to `.trash/`. The device keeps the token and vault key in
-`.mandua/sync.sqlite`, readable only by you.
+`~/.local/state/mandua`, readable only by you, and not in the folder of notes: a copy
+of it on another computer has to be connected again.
 
 Everything the server keeps is in one directory. To include it in backups of your
 own, copy its `backup.sqlite`, which `mandua server backup` or `mandua-server /data

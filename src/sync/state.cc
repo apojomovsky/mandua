@@ -1,8 +1,17 @@
 #include "sync/state.h"
 
+#include <array>
 #include <charconv>
 #include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <stdexcept>
+#include <system_error>
 
+#include <nlohmann/json.hpp>
+
+#include "mandua/files.h"
+#include "mandua/notes_folder.h"
 #include "mandua/sync/sync.h"
 
 #include "sync/crypto.h"
@@ -11,8 +20,16 @@ namespace mandua::sync {
 namespace {
 
 namespace fs = std::filesystem;
+using Json = nlohmann::json;
 
-// The database holds the vault key, so it is private before anything is in it.
+constexpr std::size_t kNameBytes = 16;
+// What earlier versions kept in the record.
+constexpr std::array kSecrets = {"url", "token", "allow_http", "fingerprint",
+                                 "key"};
+// Set while the space those had may still hold them.
+constexpr const char* kTraces = "traces";
+
+// The database holds the text of notes, so it is private before it has any.
 sql::Database OpenPrivately(const fs::path& root) {
   const auto path = root / ".mandua" / "sync.sqlite";
   auto database = sql::Open(path);
@@ -20,6 +37,57 @@ sql::Database OpenPrivately(const fs::path& root) {
   // Another interface may be writing to it.
   sqlite3_busy_timeout(database.get(), 5000);
   return database;
+}
+
+// Whether the state directory outlives this process: a container has to be
+// given one.
+bool KeepsSecrets() {
+  return StateDirectory().is_absolute() &&
+         (std::getenv("MANDUA_HOST_NOTES") == nullptr ||
+          std::getenv("XDG_STATE_HOME") != nullptr);
+}
+
+// The name comes from the folder, which may be somebody else's.
+bool IsName(std::string_view name) {
+  return name.size() == 2 * kNameBytes &&
+         name.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+
+fs::path PlaceOf(std::string_view name) {
+  return StateDirectory() / "connections" / std::string(name);
+}
+
+void WriteSecrets(const std::string& name, const DeviceConfig& config) {
+  const auto place = PlaceOf(name);
+  // Private before anything is in it, as is what is written on the way.
+  fs::create_directories(place.parent_path());
+  fs::permissions(place.parent_path(), fs::perms::owner_all);
+  const Json json = {{"url", config.server.url},
+                     {"token", config.server.token},
+                     {"allow_http", config.server.allow_http},
+                     {"fingerprint", Hex(config.server.fingerprint)},
+                     {"vault_id", Hex(config.key.vault_id)},
+                     {"key", Hex(config.key.key)}};
+  WriteFileAtomically(place, json.dump() + "\n");
+  fs::permissions(place, fs::perms::owner_read | fs::perms::owner_write);
+}
+
+std::optional<DeviceConfig> ReadSecrets(const std::string& name) {
+  if (!IsName(name)) return std::nullopt;
+  std::ifstream input(PlaceOf(name), std::ios::binary);
+  const auto json = Json::parse(input, nullptr, false);
+  if (!json.is_object()) return std::nullopt;
+  const auto bytes = [&json](const char* field) {
+    return Unhex(json.at(field).get<std::string>());
+  };
+  try {
+    return DeviceConfig{
+        {json.at("url").get<std::string>(), json.at("token").get<std::string>(),
+         json.at("allow_http").get<bool>(), bytes("fingerprint")},
+        {bytes("vault_id"), bytes("key")}};
+  } catch (const std::exception&) {
+    return std::nullopt;
+  }
 }
 
 bool IsMarkdown(std::string_view path) {
@@ -132,15 +200,76 @@ void State::ForgetFiles() {
   sql::Execute(database_.get(), "DELETE FROM files");
 }
 
-void SaveConfig(const fs::path& root, const DeviceConfig& config) {
+void State::Drop(std::string_view name) {
+  auto* database = database_.get();
+  const auto write =
+      sql::Prepare(database, "DELETE FROM config WHERE name = ?");
+  sql::Bind(database, write.get(), 1, name);
+  sql::Run(database, write.get());
+}
+
+std::optional<std::string> State::Connect(const DeviceConfig& config,
+                                          const std::string& name,
+                                          bool moving) {
+  std::optional<std::string> unused;
+  sql::Transaction(database_.get(), [&] {
+    unused = Setting("connection");
+    if (moving && unused) {
+      // Another program moved it in the meantime.
+      unused = name;
+      return;
+    }
+    if (Setting("vault_id") != config.key.vault_id) ForgetFiles();
+    Set("vault_id", config.key.vault_id);
+    Set("connection", name);
+    if (!Setting("key")) return;
+    for (const char* secret : kSecrets) Drop(secret);
+    Set(kTraces, "1");
+  });
+  return unused;
+}
+
+void State::ClearTraces() {
+  if (!Setting(kTraces)) return;
+  auto* database = database_.get();
+  try {
+    sql::Execute(database, "VACUUM");
+    // Tells whether others were reading, and so whether anything is left.
+    const auto checkpoint =
+        sql::Prepare(database, "PRAGMA wal_checkpoint(TRUNCATE)");
+    if (!sql::Step(database, checkpoint.get()) ||
+        sqlite3_column_int(checkpoint.get(), 0) != 0) {
+      return;
+    }
+  } catch (const std::exception&) {
+    return;  // In use: tried again the next time.
+  }
+  Drop(kTraces);
+}
+
+namespace {
+
+void Keep(const fs::path& root, const DeviceConfig& config, bool moving) {
   State state(root);
-  if (state.Setting("vault_id") != config.key.vault_id) state.ForgetFiles();
-  state.Set("url", config.server.url);
-  state.Set("token", config.server.token);
-  state.Set("allow_http", config.server.allow_http ? "1" : "0");
-  state.Set("fingerprint", config.server.fingerprint);
-  state.Set("vault_id", config.key.vault_id);
-  state.Set("key", config.key.key);
+  const auto name = Hex(RandomBytes(kNameBytes));
+  WriteSecrets(name, config);
+  const auto unused = state.Connect(config, name, moving);
+  if (unused && IsName(*unused)) {
+    std::error_code ignored;
+    fs::remove(PlaceOf(*unused), ignored);
+  }
+  state.ClearTraces();
+}
+
+}  // namespace
+
+void SaveConfig(const fs::path& root, const DeviceConfig& config) {
+  if (!KeepsSecrets()) {
+    throw std::runtime_error(
+        "There is no lasting place here for the key to the notes. Start "
+        "Mandu'a with its own commands");
+  }
+  Keep(root, config, false);
 }
 
 std::optional<std::chrono::system_clock::time_point> LastSynchronized(
@@ -158,15 +287,28 @@ std::optional<std::chrono::system_clock::time_point> LastSynchronized(
 
 std::optional<DeviceConfig> LoadConfig(const fs::path& root) {
   if (!fs::exists(root / ".mandua" / "sync.sqlite")) return std::nullopt;
-  const State state(root);
-  const auto url = state.Setting("url");
-  const auto token = state.Setting("token");
-  const auto vault = state.Setting("vault_id");
-  const auto key = state.Setting("key");
-  if (!url || !token || !vault || !key) return std::nullopt;
-  return DeviceConfig{{*url, *token, state.Setting("allow_http") == "1",
-                       state.Setting("fingerprint").value_or("")},
-                      {*vault, *key}};
+  std::optional<DeviceConfig> before;
+  {
+    State state(root);
+    const auto vault = state.Setting("vault_id");
+    if (!vault) return std::nullopt;
+    if (const auto name = state.Setting("connection")) {
+      state.ClearTraces();
+      auto config = ReadSecrets(*name);
+      if (config && config->key.vault_id != *vault) return std::nullopt;
+      return config;
+    }
+    // As earlier versions kept it.
+    const auto url = state.Setting("url");
+    const auto token = state.Setting("token");
+    const auto key = state.Setting("key");
+    if (!url || !token || !key) return std::nullopt;
+    before = DeviceConfig{{*url, *token, state.Setting("allow_http") == "1",
+                           state.Setting("fingerprint").value_or("")},
+                          {*vault, *key}};
+  }
+  if (KeepsSecrets()) Keep(root, *before, true);
+  return before;
 }
 
 }  // namespace mandua::sync

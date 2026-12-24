@@ -56,18 +56,26 @@ inline constexpr int kMinZoom = -4;
 /** @brief Largest zoom step. */
 inline constexpr int kMaxZoom = 8;
 
-/** @brief Reads the preferences kept in a notes directory.
- * @param root Notes directory.
+/** @brief Reads the preferences of the user.
+ *
+ * Until there are any, those that an earlier version kept in the folder.
+ * @param root Notes directory, which only tells `started_fresh`.
  * @return Stored preferences; absent or unusable values keep their defaults,
  * and numbers are limited to sensible ranges.
  */
 [[nodiscard]] Settings LoadSettings(const std::filesystem::path& root);
 
-/** @brief Stores the preferences in a notes directory.
- * @param root Notes directory.
+/** @brief Stores the preferences of the user, for every notes directory.
+ * @param root Notes directory, where only `started_fresh` is kept.
  * @param settings Preferences to store.
  * @throws std::runtime_error if they cannot be written.
  */
 void SaveSettings(const std::filesystem::path& root, const Settings& settings);
+
+/** @brief Takes the preferences that an earlier version kept in a folder, if
+ * the user has none yet. For apps, as the user chose what they open.
+ * @param root Notes directory.
+ */
+void AdoptSettings(const std::filesystem::path& root);
 
 }  // namespace mandua

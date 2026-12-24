@@ -9,6 +9,11 @@ namespace mandua {
  */
 [[nodiscard]] std::filesystem::path ConfigPath();
 
+/** @brief Gets the directory of what this computer must not share.
+ * @return `mandua` in the state directory of the user.
+ */
+[[nodiscard]] std::filesystem::path StateDirectory();
+
 /** @brief Gets the folder of notes used when none is named.
  * @return The one remembered, or `mandua-notes` in the home directory.
  */

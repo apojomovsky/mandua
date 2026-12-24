@@ -57,7 +57,8 @@ agent() {
 }
 
 device() {
-  docker run --rm -i --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  mkdir -p "$work/device-home"
+  docker run --rm -i --network host --user "$(id -u):$(id -g)" -e HOME="$work/device-home" \
     -e MANDUA_CODE -e MANDUA_PASSPHRASE="$passphrase" \
     -v "$PWD:/workspace" -v "$work:$work" -w /workspace \
     "$dev" .build/mandua "$@"
@@ -138,6 +139,9 @@ fi
 ask create_note '{"name":"from agent","content":"hello"}' "" >"$work/log"
 says '"isError":false' "the agent could not write"
 echo "# Plan for the trip" >"$work/laptop/plan.md"
+# The key is not beside the notes there, and only its owner can read it.
+[ "$(stat -c %a "$home/.local/state/mandua/connections")" = 700 ] ||
+  fail "the key to the notes is not in its place"
 device "$work/laptop" sync >/dev/null || fail "the device did not synchronize"
 [ "$(cat "$work/laptop/from agent.md")" = hello ] || fail "nothing arrived"
 [ -f "$work/laptop/mine.md" ] || fail "the files of the folder were not combined"

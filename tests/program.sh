@@ -111,6 +111,12 @@ mandua status >"$work/log" || fail "something is wrong after connecting"
 says "Synced just now" "did not tell when it was synchronized"
 says "Everything is fine" "did not say that all is fine"
 
+# The secrets are not with the notes, which can be moved.
+[ "$(ls "$HOME/.local/state/mandua/connections" | wc -l)" = 1 ] || fail "no secrets"
+mv "$HOME/my notes" "$HOME/moved"
+mandua "$HOME/moved" sync >"$work/log" || fail "not connected after moving the folder"
+mv "$HOME/moved" "$HOME/my notes"
+
 # An agent of this computer.
 mandua agent install --yes >"$work/log" 2>&1 </dev/null || fail "no agent"
 says "has Mandu'a" "not added to Claude Code"
@@ -191,7 +197,9 @@ mandua agent uninstall me@far --yes >"$work/log" 2>&1 || fail "agent not removed
 mandua server uninstall me@far >"$work/log" 2>&1 || fail "server not removed"
 
 install uninstall "$prefix" || fail "could not uninstall"
-[ -z "$(find "$prefix" ! -type d)" ] || fail "left files behind"
+[ -z "$(find "$prefix" ! -type d ! -path "$prefix/state/mandua/*")" ] ||
+  fail "left files behind"
+[ -n "$(ls "$prefix/state/mandua/connections")" ] || fail "forgot the connection"
 [ -f "$HOME/my notes/one.md" ] && [ -f "$HOME/.config/mandua/config" ] ||
   fail "removed notes or preferences"
 
