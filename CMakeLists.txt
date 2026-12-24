@@ -33,7 +33,7 @@ add_custom_target(mandua_build_info
   BYPRODUCTS ${build_info} VERBATIM)
 
 add_library(mandua_core src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
-            src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/text.cc src/theme.cc src/vim.cc
+            src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/text.cc src/theme.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
 target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_BINARY_DIR}/generated")
@@ -62,9 +62,12 @@ endif()
 add_executable(mandua-server src/server/main.cc)
 target_link_libraries(mandua-server PRIVATE mandua_sync)
 
+add_library(mandua_status src/status_command.cc)
+target_include_directories(mandua_status PUBLIC src)
+target_link_libraries(mandua_status PUBLIC mandua_sync PRIVATE nlohmann_json::nlohmann_json)
 add_executable(mandua src/main.cc src/sync_command.cc)
 target_include_directories(mandua PRIVATE src)
-target_link_libraries(mandua PRIVATE mandua_sync)
+target_link_libraries(mandua PRIVATE mandua_status)
 
 add_library(mandua_mcp_lib src/mcp/freshness.cc src/mcp/server.cc)
 target_include_directories(mandua_mcp_lib PUBLIC src)
@@ -101,9 +104,15 @@ if(MANDUA_GUI)
   target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
   target_link_libraries(mandua-gui PRIVATE mandua_sync ${wxWidgets_LIBRARIES})
   if(UNIX AND NOT APPLE)
+    # An installed app brings wxWidgets; the old kind of path also serves the
+    # libraries that wxWidgets itself needs.
+    target_link_options(mandua-gui PRIVATE "LINKER:-rpath,$ORIGIN/lib,--disable-new-dtags")
+  endif()
+  if(UNIX AND NOT APPLE)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
-    target_link_libraries(mandua-gui PRIVATE PkgConfig::GTK)
+    pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
+    target_link_libraries(mandua-gui PRIVATE PkgConfig::GTK PkgConfig::FONTCONFIG)
   endif()
 endif()
 
@@ -115,8 +124,8 @@ if(BUILD_TESTING)
                  tests/settings_test.cc tests/merge_test.cc tests/sync_test.cc
                  tests/auto_sync_test.cc tests/markdown_test.cc tests/attachments_test.cc
                  tests/wiki_links_test.cc tests/pane_layout_test.cc tests/scroll_motion_test.cc
-                 tests/connection_test.cc tests/setup_test.cc tests/live_sync_test.cc tests/tui_setup_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc)
-  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_sync
+                 tests/connection_test.cc tests/setup_test.cc tests/live_sync_test.cc tests/tui_setup_test.cc tests/data_directory_test.cc tests/format_test.cc tests/live_view_test.cc tests/about_test.cc tests/status_test.cc)
+  target_link_libraries(mandua_core_tests PRIVATE mandua_tui_lib mandua_mcp_lib mandua_status mandua_sync
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
                         Catch2::Catch2WithMain)
   include(Catch)

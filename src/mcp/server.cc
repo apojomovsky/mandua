@@ -341,7 +341,7 @@ Json SyncNow(const SyncNotes& sync) {
     throw std::invalid_argument(
         "These notes are on this computer only: their folder is not connected "
         "to a sync server. The user can do it with Connect to Server in the "
-        "app.");
+        "app, or `mandua connect` in a terminal.");
   }
   return {{"sent", report->uploaded},       {"received", report->downloaded},
           {"merged", report->merged},       {"trashed", report->trashed},

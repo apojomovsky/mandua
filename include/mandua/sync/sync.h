@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -32,6 +33,14 @@ struct DeviceConfig {
  * @throws std::runtime_error if it cannot be written.
  */
 void SaveConfig(const std::filesystem::path& root, const DeviceConfig& config);
+
+/** @brief Gets when a folder was last the same as on its server.
+ * @param root Notes directory.
+ * @return Time, or an empty optional if it never was.
+ * @throws std::runtime_error if it cannot be read.
+ */
+[[nodiscard]] std::optional<std::chrono::system_clock::time_point>
+LastSynchronized(const std::filesystem::path& root);
 
 /** @brief Reads the remembered configuration.
  * @param root Notes directory.

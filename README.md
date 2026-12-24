@@ -17,16 +17,30 @@ implemented yet**.
 
 ## Getting started
 
-Install Docker with a working daemon, Git, and GNU Make. Then run:
+It runs on x86_64 Linux with glibc 2.38 or newer, such as Ubuntu 24.04 or Debian 13,
+and GTK 3 for the desktop app. There are no packages to download yet: building needs
+Docker with a working daemon, Git and GNU Make.
 
 ```sh
-make gui                      # Desktop app; needs an X or Xwayland display
-make tui                      # Terminal app
-make gui NOTES=/path/to/notes # Default directory is ~/mandua-notes
+make install     # Into ~/.local, without sudo; again to update
+mandua           # Terminal app
+mandua gui       # Desktop app, also in the applications menu
+mandua status    # How everything is, and how to fix what is not
 ```
 
-The first run builds the development image and dependencies, which takes a while
-and needs network access. Later runs rebuild only what changed.
+The first build takes a while and needs network access. Running it does not need
+Docker. `make uninstall` removes the program, but not notes or preferences.
+
+Your notes are in `~/mandua-notes`. `mandua folder ~/other` chooses another folder,
+which both apps, the commands and agents then use. Most commands also take a folder
+at the end, for that time only. Both apps always show which one is open, and whether
+it is *On this computer only* or synchronized.
+
+| To | Run |
+| --- | --- |
+| Have a [server](#sync) of your own | `mandua server install you@host` |
+| Synchronize the notes of this computer with it | `mandua connect` |
+| Let [AI agents](#use-from-agents-mcp) use them | `mandua agent install` |
 
 ## Desktop app
 
@@ -105,7 +119,7 @@ the notes directory and a relative Markdown link to it is added; moving the note
 updates the link. Attachments are limited to 32 MiB and synchronize with the
 notes. Nothing removes an attachment once no note links to it.
 
-Because the app runs in Docker, `make gui` can only read files from
+From the source the app runs in Docker, so `make gui` can only read files from
 `~/Downloads` and `~/Pictures`, mounted read-only; choose other folders with
 `make gui FILES="$HOME/Documents $HOME/scans"`. Pasting a copied picture needs
 no folder. Following a link to a file that is not a note copies its path. See the
@@ -182,43 +196,33 @@ clipboard needs a terminal that allows it (OSC 52). See the
 ## Use from agents (MCP)
 
 ```sh
-make mcp-config                       # or NOTES=/path/to/notes
+mandua agent install             # Agents of this computer
+mandua agent install you@host    # Agents of another one
+mandua agent install --read-only # Can look things up, but not change notes
 ```
 
-This builds the server and prints the configuration to add to your MCP client.
-Agents can list, find, search, read, create, edit, append to, rename and trash
-notes, create, rename and
-trash folders, follow their links and backlinks, attach and read files, and synchronize,
-as described in the
-[MCP specification](specs/0006-mcp-server.md). An edit is refused if the note
-changed since the agent read it, and trashed notes stay in `.trash/`. The server
-runs in Docker without network access unless sync is set up for the folder
-(restart your client after setting it up). Your client can send what it reads to
-its model provider: connect only clients you trust with your notes.
+It offers to add Mandu'a to Claude Code where the agent runs, and prints the
+configuration for other clients. Agents can list, find, search, read, create, edit,
+append to, rename and trash notes, create, rename and trash folders, follow their
+links and backlinks, attach and read files, and synchronize, as described in the
+[MCP specification](specs/0006-mcp-server.md). An edit is refused if the note changed
+since the agent read it, and trashed notes stay in `.trash/`. Your client can send what
+it reads to its model provider: connect only clients you trust with your notes.
 
-For an agent on another computer, one command installs what it needs there, without
-this repository:
-
-```sh
-make agent-install HOST=you@host
-```
-
-It needs the same as the [sync server](#sync) does, which has to be running already.
-It asks for the connection code and the passphrase, once, and prints what to add to
-the agent. That computer then has its own synchronized copy of the notes, readable,
-in `mandua-notes` in the home directory or in `DIR`; the sync server still cannot
-read them. The first answer waits for the latest notes, up to ten seconds, and
-agents are told when notes may be out of date.
+On another computer the program is not needed, only what the [server](#sync) needs.
+Installing asks for the connection code and the passphrase, once, and that computer
+then has its own synchronized copy of the notes, readable, in `mandua-notes` in the
+home directory or in `--dir`. The sync server still cannot read them, unless it is on
+that same computer: then you are asked first. Agents wait up to ten seconds for the
+latest notes, and are told when notes may be out of date or stay on this computer.
 
 | Command | Action |
 | --- | --- |
-| `make agent-install` | Install, or update without asking anything |
-| `make agent-install SETUP=1` | Ask for the code again, if the server moved |
-| `make agent-uninstall` | Remove it, but not the notes |
+| `mandua agent install you@host` | Install, or update without asking for the code |
+| `mandua agent install you@host --setup` | Ask for the code again, if the server moved |
+| `mandua agent uninstall [you@host]` | Remove it, but not the notes |
 
-All take `HOST`; leave it out for this computer. With `READ_ONLY=1`, here and in
-`make mcp-config`, the configuration printed lets the agent look things up but not
-change notes. That does not limit an agent that can also run commands there. See
+`--read-only` does not limit an agent that can also run commands there. See
 [agents on another computer](specs/0023-agents-elsewhere.md).
 
 ## Sync
@@ -226,30 +230,30 @@ change notes. That does not limit an agent that can also run commands there. See
 A server keeps the reference copy; devices work offline and synchronize when they
 can reach it. Everything is encrypted before it leaves the device.
 
-Put the server on a computer you reach through SSH, or leave `HOST` out for this
+Put the server on a computer you reach through SSH, or leave its name out for this
 one:
 
 ```sh
-make server-install HOST=you@host
+mandua server install you@host
 ```
 
 It needs Docker there, usable without `sudo`, and an x86_64 processor. It prints
 the **connection code** for your devices. The server makes its own certificate and
 secret; the code carries both, so devices trust that server only and need nothing
-else. Treat it like a password: whoever has it can fetch or overwrite the encrypted
+else. It then offers to connect the notes of this computer. Treat the code like a password: whoever has it can fetch or overwrite the encrypted
 data, though not read your notes.
 
 | Command | Action |
 | --- | --- |
-| `make server-install` | Install, or update keeping the data and the code |
-| `make server-code` | Print the code again, for another device |
-| `make server-backup` | Bring a copy of the data to this computer; `FILE=` names it |
-| `make server-restore FILE=` | Go back to such a copy; what it replaces is kept |
-| `make server-uninstall` | Remove the server, but not its data |
+| `mandua server install` | Install, or update keeping the data and the code |
+| `mandua server code` | Print the code again, for another device |
+| `mandua server backup` | Bring a copy of the data to this computer; `--file` names it |
+| `mandua server restore --file <copy>` | Go back to such a copy; what it replaces is kept |
+| `mandua server uninstall` | Remove the server, but not its data |
 
-All take `HOST`. When installing, `DIR` chooses where the data is kept there
-(`mandua-server` in the home directory by default), `ADDRESS` how devices reach that
-computer if not as SSH does, `PORT` another port than 8787, and `LISTEN` the only
+All take `you@host`. When installing, `--dir` chooses where the data is kept there
+(`mandua-server` in the home directory by default), `--address` how devices reach that
+computer if not as SSH does, `--port` another port than 8787, and `--listen` the only
 address of that computer to listen on, such as that of a VPN. Otherwise the port is
 open on all its networks, even past a firewall such as `ufw`. Do not expose it to
 the internet, as the design has had no security audit.
@@ -270,8 +274,8 @@ server behind a proxy, *Advanced* takes its address and token instead.
 Without opening an app:
 
 ```sh
-make sync-setup   # Once; asks for the connection code
-make sync
+mandua connect   # Once; asks for the connection code
+mandua sync
 ```
 
 Both apps show the folder and how it is, such as *Synced 20 s ago*, *Changes to
@@ -284,9 +288,9 @@ after a change, as soon as another device sends one, and before closing. Turn *A
 the settings to synchronize only on request. See the
 [automatic sync specification](specs/0010-automatic-sync.md).
 
-Add `NOTES=/path/to/notes` if needed, and `URL=https://notes.example.org` for a
-server behind a proxy, with `ALLOW_HTTP=1` to accept plain HTTP inside a VPN. If
-the server moves to another address, set up again with its new code: nothing is
+For a server behind a proxy, use `mandua <folder> sync setup https://notes.example.org`,
+with `--allow-http` to accept plain HTTP inside a VPN. If the server moves to another
+address, connect again with its new code: nothing is
 sent twice. The first setup asks you to choose a passphrase and
 shows a recovery key **once**: losing both means the server copy cannot be read.
 Later devices ask for either one. The CLI uses `MANDUA_CODE`,
@@ -299,7 +303,7 @@ go to `.trash/`. The device keeps the token and vault key in
 `.mandua/sync.sqlite`, readable only by you.
 
 Everything the server keeps is in one directory. To include it in backups of your
-own, copy its `backup.sqlite`, which `make server-backup` or `mandua-server /data
+own, copy its `backup.sqlite`, which `mandua server backup` or `mandua-server /data
 backup` renews: a live `server.sqlite` may be copied halfway through a change. After
 going back to a copy, synchronize the most up-to-date device first.
 
@@ -328,6 +332,10 @@ make bootstrap  # Configure the repository email and hooks.
 make check      # Format check, docs, tests, clang-tidy and the smoke tests.
 make run ARGS=".notes list"
 ```
+
+Everything also runs from the source, in Docker, on the same folder of notes or on
+`NOTES=dir`: `make gui`, `make tui`, `make sync`, `make sync-setup`, `make mcp-config`
+and `make server-install` or `make agent-install` with `HOST=you@host`.
 
 Builds use Clang 22 and lld, for the project and its vcpkg dependencies, and
 are optimised with debug symbols by default; use

@@ -3,24 +3,46 @@
 #include <wx/msgdlg.h>
 
 #include <csignal>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <system_error>
+
+#ifdef __WXGTK__
+#include <fontconfig/fontconfig.h>
+#endif
 
 #include "gui/main_frame.h"
+#include "mandua/notes_folder.h"
 
 namespace {
+
+#ifdef __WXGTK__
+// Fonts installed beside the program, as few computers have them. Done without
+// wxWidgets, whose way to do it crashes with some versions of Pango.
+void UseOwnFonts() {
+  std::error_code ignored;
+  const auto folder =
+      std::filesystem::read_symlink("/proc/self/exe", ignored).parent_path() /
+      "fonts";
+  if (!std::filesystem::is_directory(folder, ignored)) return;
+  FcConfigAppFontAddDir(nullptr,
+                        reinterpret_cast<const FcChar8*>(folder.c_str()));
+}
+#endif
 
 class Application : public wxApp {
  public:
   bool OnInit() override {
-    if (argc != 2) {
-      wxMessageOutput::Get()->Printf("Usage: mandua-gui <notes-directory>\n");
+    if (argc > 2) {
+      wxMessageOutput::Get()->Printf("Usage: mandua-gui [<notes-directory>]\n");
       return false;
     }
     wxInitAllImageHandlers();
     try {
       frame_ = new mandua::gui::MainFrame(
-          std::filesystem::path(argv[1].fn_str().data()));
+          argc == 2 ? std::filesystem::path(argv[1].fn_str().data())
+                    : mandua::NotesFolder());
     } catch (const std::exception& error) {
       wxMessageBox(wxString::FromUTF8(error.what()), "Mandu'a");
       return false;
@@ -41,4 +63,13 @@ class Application : public wxApp {
 
 }  // namespace
 
-wxIMPLEMENT_APP(Application);
+wxIMPLEMENT_APP_NO_MAIN(Application);
+
+int main(int argc, char** argv) {
+#ifdef __WXGTK__
+  // Menus, drags and pop-ups are placed by position, which Wayland refuses.
+  if (std::getenv("DISPLAY") != nullptr) setenv("GDK_BACKEND", "x11", 0);
+  UseOwnFonts();
+#endif
+  return wxEntry(argc, argv);
+}
