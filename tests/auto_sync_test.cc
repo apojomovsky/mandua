@@ -254,3 +254,23 @@ TEST_CASE("an unreachable server is told apart from one that refuses") {
     REQUIRE(last.unreachable);
   }
 }
+
+TEST_CASE("a change made while closing begins is still sent") {
+  Counter job;
+  std::atomic<bool> told{false};
+  {
+    AutoSync sync(
+        job.Make(),
+        [&](const mandua::sync::AutoStatus& status) {
+          if (!status.finished || told.exchange(true)) return;
+          // The first run ends only once the change was made and closing began.
+          std::this_thread::sleep_for(milliseconds(100));
+        },
+        true, kFast);
+    REQUIRE(Eventually([&] {
+      return told.load();
+    }));
+    sync.Changed();
+  }
+  CHECK(job.runs == 2);
+}

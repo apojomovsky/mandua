@@ -194,9 +194,10 @@ void AutoSync::Loop() {
     const bool unsent = enabled_ && changed_;
     if (stopping_ && !unsent && !requested_) break;
     if (stopping_ || requested_ || (enabled_ && Clock::now() >= due_)) {
+      // One that began before may have missed the latest change.
+      const bool last = stopping_;
       RunOnce(lock);
-      // One last attempt is enough.
-      if (stopping_) break;
+      if (last) break;
     } else if (changed_ && !told_) {
       told_ = true;
       if (status_.state == AutoState::kOff) continue;

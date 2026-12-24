@@ -1,5 +1,6 @@
 #include "mandua/sync/connection.h"
 
+#include <csignal>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -181,3 +182,12 @@ TEST_CASE("without a code, only certificates the system trusts are accepted") {
                        std::runtime_error,
                        MessageMatches(ContainsSubstring("rejected the token")));
 }
+
+#ifndef _WIN32
+TEST_CASE("a connection closed by the other side does not end the program") {
+  std::signal(SIGPIPE, SIG_DFL);
+  const auto remote =
+      mandua::sync::Connect({"https://127.0.0.1:1", "token", false, ""});
+  CHECK(std::raise(SIGPIPE) == 0);
+}
+#endif
