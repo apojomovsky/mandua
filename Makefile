@@ -153,8 +153,8 @@ sync-setup: build
 
 # Replaces the previous image so rebuilding does not fill the disk.
 server-image: build
-	@mkdir -p .build/server
-	$(DOCKER_RUN) llvm-strip-22 -o .build/server/mandua-server .build/mandua-server
+	@mkdir -p .build/server/lib
+	$(DOCKER_RUN) sh -c 'for name in mandua-server lib/libmandua.so; do llvm-strip-22 -o .build/server/$$name .build/$${name##*/}; done'
 	@old=$$(docker image inspect -f '{{.Id}}' $(SERVER_IMAGE) 2>/dev/null); \
 	  docker build -q -t $(SERVER_IMAGE) -f deploy/Dockerfile .build/server && \
 	  new=$$(docker image inspect -f '{{.Id}}' $(SERVER_IMAGE)) && \
@@ -176,8 +176,8 @@ server-code server-backup server-restore server-uninstall: server-%:
 
 # Keeps the version that agents of this computer use, which has another name.
 agent-image: build
-	@mkdir -p .build/agent
-	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp; do llvm-strip-22 -o .build/agent/$$name .build/$$name; done'
+	@mkdir -p .build/agent/lib
+	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp lib/libmandua.so; do llvm-strip-22 -o .build/agent/$$name .build/$${name##*/}; done'
 	@old=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE) 2>/dev/null); \
 	  docker build -q -t $(AGENT_IMAGE) -f deploy/agent.Dockerfile .build/agent && \
 	  new=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE)) && \

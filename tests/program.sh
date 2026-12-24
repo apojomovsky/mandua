@@ -162,6 +162,10 @@ mandua folder "$HOME/my notes" >/dev/null
 mandua agent uninstall --yes >"$work/log" 2>&1 || fail "could not remove the agent"
 [ ! -f "$HOME/.claude.json" ] || fail "still in Claude Code"
 
+# Each program carrying its own copy of everything would take several times this.
+size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua.so | wc -c)
+[ "$size" -lt 20000000 ] || fail "the programs take $size bytes"
+
 # The apps. Docker lends the screen, but the program runs on this system.
 if mandua gui >"$work/log" 2>&1; then fail "opened without a screen"; fi
 says "graphical session" "did not explain the lack of a screen"

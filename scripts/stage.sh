@@ -12,6 +12,7 @@ mkdir -p "$stage/lib" "$stage/fonts" "$stage/images" "$stage/scripts" "$stage/li
 for program in mandua mandua-tui mandua-gui mandua-mcp mandua-server; do
   llvm-strip-22 -o "$stage/$program" "$build/$program"
 done
+llvm-strip-22 -o "$stage/lib/libmandua.so" "$build/libmandua.so"
 # What a desktop with GTK may lack. The rest comes with GTK itself.
 for library in wx_gtk3u_html-3.2.so.0 wx_gtk3u_aui-3.2.so.0 wx_gtk3u_stc-3.2.so.0 \
   wx_gtk3u_core-3.2.so.0 wx_baseu-3.2.so.0 jpeg.so.62; do

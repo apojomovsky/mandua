@@ -41,6 +41,11 @@ files are in `~/.local/lib/mandua`, with the libraries and fonts that a computer
 lack; `~/.local/bin/mandua` is a link, and the desktop app is in the menu.
 `make uninstall` removes exactly that, never notes or preferences.
 
+The five programs share one library of ours, `lib/libmandua.so`, with the core, sync and
+what they are built on: encryption, networking and SQLite. A copy inside each program
+took 54 MB instead of 14. The images for servers and agents carry it too. It is not for
+other programs: nothing promises that its functions stay the same.
+
 | Command | Action |
 | --- | --- |
 | `mandua [folder]` | Open the terminal app |
@@ -85,4 +90,5 @@ One commit for each of the three parts.
   name, and the desktop app looks the same as from the source.
 - `status` finds: no connection, no answer, an agent on another folder, an agent
   whose program is missing.
+- The five programs and their library take less than 20 MB.
 - Uninstalling leaves the notes and preferences.
