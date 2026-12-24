@@ -78,6 +78,7 @@ enum class Mode {
   kLinks,
   kPalette,
   kAbout,
+  kDiagram,
   kSettings,
   kSetup,
   kFiles
@@ -446,7 +447,8 @@ class Tui : public ftxui::ComponentBase {
 
     Element prompt = text(" " + Printable(status_)) | color(Colours().accent);
     Element hints;
-    std::string keys = preview_ ? "p source  PgUp/PgDn scroll" : "p preview";
+    std::string keys =
+        preview_ ? "p source  PgUp/PgDn scroll  z diagrams" : "p preview";
     keys += "  l links  Ctrl+P open  > commands  q quit";
     if (host_.status && !host_.status().empty()) {
       keys += Connected() ? "  s sync" : "  s connect";
@@ -511,6 +513,13 @@ class Tui : public ftxui::ComponentBase {
       keys = "Tab ↑↓ move  ⏎ accept  Esc close";
     } else if (mode_ == Mode::kAbout) {
       keys = "any key goes back";
+    } else if (mode_ == Mode::kDiagram) {
+      prompt = text(" Diagram " + std::to_string(diagram_ + 1) + " of " +
+                    std::to_string(diagram_sources_.size())) |
+               color(Colours().muted);
+      keys = diagram_sources_.size() > 1
+                 ? "←↑↓→ move  Tab next diagram  Esc back"
+                 : "←↑↓→ move  Esc back";
     } else if (mode_ == Mode::kSearch) {
       keys = "type to filter  ↑↓ select  ⏎ keep  Esc clear";
     } else if (mode_ == Mode::kName) {
@@ -810,6 +819,7 @@ class Tui : public ftxui::ComponentBase {
     }
     if (tab_->session.Id().empty()) return;
     if (mode_ == Mode::kLinks) return ClickLinks(mouse.x, mouse.y);
+    if (mode_ == Mode::kDiagram) return;
     if (Reading(*tab_) || tab_->view_box.Contain(mouse.x, mouse.y)) {
       return ClickPreview(mouse.x, mouse.y);
     }
@@ -831,6 +841,8 @@ class Tui : public ftxui::ComponentBase {
     Tab& tab = *pane->shown;
     if (&tab == tab_ && mode_ == Mode::kLinks) {
       HandleLinks(rows > 0 ? Event::ArrowDown : Event::ArrowUp);
+    } else if (&tab == tab_ && mode_ == Mode::kDiagram) {
+      diagram_y_ += rows;
     } else if (Reading(tab)) {
       ScrollPreview(tab, rows);
     } else if (tab.editor->Contains(x, y) || tab.view_box.Contain(x, y)) {
@@ -1047,6 +1059,11 @@ class Tui : public ftxui::ComponentBase {
       // By value, as opening the note draws other links.
       if (link.box.Contain(x, y)) return Follow(std::string(link.target));
     }
+    for (std::size_t i = 0; i < targets.diagrams.size(); ++i) {
+      if (!targets.diagrams[i].box.Contain(x, y)) continue;
+      const std::size_t which = targets.diagrams[i].index;
+      return ShowDiagrams(which);
+    }
   }
 
   void ClickNote(const ftxui::Mouse& mouse, bool twice) {
@@ -1177,6 +1194,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kSearch) return HandleSearch(std::move(event));
     if (mode_ == Mode::kEditor) return HandleEditor(std::move(event));
     if (mode_ == Mode::kLinks) return HandleLinks(event);
+    if (mode_ == Mode::kDiagram) return HandleDiagram(event);
     HandleList(event);
   }
 
@@ -1462,22 +1480,22 @@ class Tui : public ftxui::ComponentBase {
     return std::max(1, tab_->view_box.y_max - tab_->view_box.y_min - 1);
   }
 
-  static Element RenderedView(Tab& tab) {
+  Element RenderedView(Tab& tab, int columns) {
     // Reading the note again on every frame would make moving around lag.
     if (tab.parsed != tab.editor->Text()) {
       tab.parsed = tab.editor->Text();
       tab.blocks = markdown::Parse(tab.parsed);
     }
-    return RenderMarkdown(tab.blocks, tab.targets);
+    return RenderMarkdown(tab.blocks, tab.targets, diagrams_, columns);
   }
 
-  static Element PreviewView(Tab& tab) {
+  Element PreviewView(Tab& tab, int columns) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     // The frame centres the focused line, so aim half a view further down.
     const int middle =
         tab.scroll + (tab.view_box.y_max - tab.view_box.y_min) / 2;
     tab.end_box = {0, 0, 0, -1};
-    return vbox({RenderedView(tab), text("") | reflect(tab.end_box)}) |
+    return vbox({RenderedView(tab, columns), text("") | reflect(tab.end_box)}) |
            focusPosition(0, middle) | yframe | reflect(tab.view_box);
   }
 
@@ -1896,6 +1914,69 @@ class Tui : public ftxui::ComponentBase {
     mode_ = Mode::kAbout;
   }
 
+  void ShowDiagrams() { ShowDiagrams(0); }
+
+  void ShowDiagrams(std::size_t first) {
+    if (!NoteOpen() || !Save()) return;
+    diagram_sources_ =
+        markdown::DiagramsIn(markdown::Parse(Printable(tab_->editor->Text())));
+    if (diagram_sources_.empty()) {
+      status_ = "This note has no diagrams";
+      return;
+    }
+    if (Editing()) Leave();
+    ShowDiagram(std::min(first, diagram_sources_.size() - 1));
+  }
+
+  void ShowDiagram(std::size_t which) {
+    diagram_ = which;
+    diagram_x_ = diagram_y_ = 0;
+    mode_ = Mode::kDiagram;
+  }
+
+  void HandleDiagram(const Event& event) {
+    const std::string key = event.is_character() ? event.input() : "";
+    const int page = std::max(1, diagram_rows_ - 1);
+    if (event == Event::ArrowLeft || key == "h") {
+      diagram_x_ -= 4;
+    } else if (event == Event::ArrowRight || key == "l") {
+      diagram_x_ += 4;
+    } else if (event == Event::ArrowUp || key == "k") {
+      --diagram_y_;
+    } else if (event == Event::ArrowDown || key == "j") {
+      ++diagram_y_;
+    } else if (event == Event::PageUp || event == Event::PageDown) {
+      diagram_y_ += event == Event::PageDown ? page : -page;
+    } else if (event == Event::Home) {
+      diagram_x_ = diagram_y_ = 0;
+    } else if (event == Event::Tab) {
+      ShowDiagram((diagram_ + 1) % diagram_sources_.size());
+    } else if (event == Event::TabReverse) {
+      ShowDiagram((diagram_ + diagram_sources_.size() - 1) %
+                  diagram_sources_.size());
+    } else if (event == Event::Escape || key == "q" || key == "z") {
+      mode_ = Mode::kList;
+    }
+  }
+
+  // The part of the diagram that fits, which the arrows move over it.
+  Element DiagramView(const ftxui::Box& box) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const auto drawing = diagrams_.Text(diagram_sources_[diagram_], 0);
+    if (!drawing->problem.empty()) {
+      return text(drawing->problem) | color(Colours().muted) | center;
+    }
+    const int rows = static_cast<int>(
+        std::count(drawing->content.begin(), drawing->content.end(), '\n'));
+    diagram_rows_ = box.y_max - box.y_min + 1;
+    const int columns = box.x_max - box.x_min + 1;
+    diagram_x_ =
+        std::clamp(diagram_x_, 0, std::max(0, drawing->columns - columns));
+    diagram_y_ =
+        std::clamp(diagram_y_, 0, std::max(0, rows + 1 - diagram_rows_));
+    return DiagramLines(drawing->content, diagram_x_, diagram_y_);
+  }
+
   static Element AboutView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const BuildInfo build = AboutBuild();
@@ -1943,6 +2024,7 @@ class Tui : public ftxui::ComponentBase {
         {"", &Tui::SplitDown, CommandId::kSplitDown, 0},
         {"F6", &Tui::NextPane, CommandId::kNextPane, 0},
         {"Alt+V", &Tui::SidePreview, CommandId::kSidePreview, 'v'},
+        {"z", &Tui::ShowDiagrams, CommandId::kDiagrams, 'z'},
         {"", &Tui::InsertFile, CommandId::kInsertFile, 0},
         {"Ctrl+B", &Tui::ToggleSidebar, CommandId::kToggleSidebar, 'b'},
         {"", &Tui::ToggleTheme, CommandId::kTheme, 0},
@@ -2236,10 +2318,15 @@ class Tui : public ftxui::ComponentBase {
     visits_.Keep();
   }
 
-  Element PaletteView() {
+  // Columns for the note selected in the palette.
+  int PeekRoom() const {
     const int columns = screen_box_.x_max - screen_box_.x_min + 1;
     // Its border, the line before it and a little of what is behind.
-    const int room = std::min(columns - kPaletteWidth - 5, kMostPeekColumns);
+    return std::min(columns - kPaletteWidth - 5, kMostPeekColumns);
+  }
+
+  Element PaletteView() {
+    const int room = PeekRoom();
     if (wanted_.starts_with('>') || room < kPeekColumns) {
       return Overlay(Field(palette_), offers_, offered_);
     }
@@ -2263,7 +2350,7 @@ class Tui : public ftxui::ComponentBase {
               : "*This file is not UTF-8 text.*");
     }
     peek_targets_ = {};
-    return RenderMarkdown(peek_blocks_, peek_targets_) |
+    return RenderMarkdown(peek_blocks_, peek_targets_, diagrams_, PeekRoom()) |
            ftxui::focusPosition(0, 0) | ftxui::yframe;
   }
 
@@ -2845,7 +2932,16 @@ class Tui : public ftxui::ComponentBase {
     }
     Tab& tab = *pane.shown;
     if (focused && mode_ == Mode::kLinks) return LinksView();
-    if (Reading(tab)) return PreviewView(tab);
+    if (focused && mode_ == Mode::kDiagram) {
+      return std::make_shared<Placed>([this](const Box& box) {
+        return DiagramView(box);
+      });
+    }
+    if (Reading(tab)) {
+      return std::make_shared<Placed>([this, &tab](const Box& box) {
+        return PreviewView(tab, box.x_max - box.x_min + 1);
+      });
+    }
     if (!tab.beside) return tab.editor->Render();
     return std::make_shared<Placed>([this, &tab](const Box& box) {
       return BesideView(tab, box);
@@ -2863,8 +2959,8 @@ class Tui : public ftxui::ComponentBase {
     const int columns = box.x_max - box.x_min;
     const int rows = box.y_max - box.y_min;
     // Drawn after the source, whose place it follows.
-    auto side = std::make_shared<Placed>([this, &tab](const Box&) {
-      return RenderedView(tab) |
+    auto side = std::make_shared<Placed>([this, &tab](const Box& place) {
+      return RenderedView(tab, place.x_max - place.x_min + 1) |
              focusPositionRelative(0, tab.editor->Progress()) | yframe |
              reflect(tab.view_box);
     });
@@ -2963,6 +3059,13 @@ class Tui : public ftxui::ComponentBase {
   std::pair<std::string, std::optional<std::size_t>> peeked_;
   std::vector<markdown::Block> peek_blocks_;
   PreviewTargets peek_targets_;
+  Diagrams diagrams_;
+  // The diagrams of the note, while shown one at a time.
+  std::vector<std::string> diagram_sources_;
+  std::size_t diagram_ = 0;
+  int diagram_x_ = 0;
+  int diagram_y_ = 0;
+  int diagram_rows_ = 0;
   std::vector<Offer> offers_;
   std::size_t offered_ = 0;
   std::size_t offers_top_ = 0;

@@ -185,6 +185,7 @@ class MainFrame : public wxFrame {
   void FormatBarCommand();
   void PreviewCommand();
   void SidePreviewCommand();
+  void DiagramsCommand();
   void FollowLinkCommand();
   void ToggleBacklinksCommand();
 

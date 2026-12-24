@@ -113,3 +113,25 @@ TEST_CASE("deeply nested input stays bounded") {
   REQUIRE(depth <= mandua::markdown::kMaxDepth);
   REQUIRE(Contains(ToHtml(blocks, {}), "deep"));
 }
+
+TEST_CASE("Diagrams are told from other code") {
+  const auto blocks = Parse(
+      "```mermaid\nA --> B\n```\n\n"
+      "- item\n\n  ~~~ Mermaid title\n  C --> D\n  ~~~\n\n"
+      "```cpp\nint x;\n```\n\n    indented\n");
+  CHECK(mandua::markdown::DiagramsIn(blocks) ==
+        std::vector<std::string>{"A --> B", "C --> D"});
+
+  mandua::markdown::HtmlStyle style;
+  style.diagram = [](const std::string& source) {
+    return source.starts_with("A") ? mandua::markdown::Figure{"<figure>", ""}
+                                   : mandua::markdown::Figure{"", "No <good>"};
+  };
+  const auto html = ToHtml(blocks, style);
+  CHECK(Contains(html, "<figure>"));
+  CHECK_FALSE(Contains(html, "A&nbsp;"));
+  // The source stays, with the reason below.
+  CHECK(Contains(html, "No &lt;good&gt;"));
+  CHECK(html.find("D") < html.find("No &lt;good"));
+  CHECK(Contains(html, "int"));
+}

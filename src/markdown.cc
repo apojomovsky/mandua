@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "mandua/text.h"
+
 namespace mandua::markdown {
 namespace {
 
@@ -152,6 +154,9 @@ int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
     block.ordered = true;
     block.level =
         static_cast<int>(static_cast<MD_BLOCK_OL_DETAIL*>(detail)->start);
+  } else if (type == MD_BLOCK_CODE) {
+    block.language =
+        Attribute(static_cast<MD_BLOCK_CODE_DETAIL*>(detail)->lang);
   } else if (type == MD_BLOCK_LI) {
     const auto& item = *static_cast<MD_BLOCK_LI_DETAIL*>(detail);
     if (item.is_task) block.task = item.task_mark != ' ';
@@ -311,7 +316,15 @@ class Html {
 
   // Unlike `<pre>`, this leaves no empty line above the code.
   void Code(const Block& block) {
+    Figure figure;
+    if (style_.diagram && IsDiagram(block)) {
+      figure = style_.diagram(CodeOf(block));
+    }
     Gap();
+    if (!figure.html.empty()) {
+      out_ += figure.html;
+      return;
+    }
     out_ +=
         "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr>"
         "<td bgcolor=\"" +
@@ -329,7 +342,12 @@ class Html {
         }
       }
     }
-    out_ += "</tt></td></tr></table>";
+    out_ += "</tt>";
+    if (!figure.problem.empty()) {
+      out_ += "<br><font color=\"" + style_.muted + "\">" +
+              Escape(figure.problem) + "</font>";
+    }
+    out_ += "</td></tr></table>";
   }
 
   void One(const Block& block) {
@@ -492,6 +510,27 @@ std::vector<Block> Parse(std::string_view source) {
     throw std::runtime_error("Cannot read this Markdown");
   }
   return std::move(builder.root.children);
+}
+
+std::string CodeOf(const Block& block) {
+  std::string code;
+  for (const Span& span : block.spans) code += span.text;
+  return code;
+}
+
+std::vector<std::string> DiagramsIn(const std::vector<Block>& blocks) {
+  std::vector<std::string> found;
+  for (const Block& block : blocks) {
+    if (IsDiagram(block)) found.push_back(CodeOf(block));
+    for (auto& inner : DiagramsIn(block.children)) {
+      found.push_back(std::move(inner));
+    }
+  }
+  return found;
+}
+
+bool IsDiagram(const Block& block) {
+  return block.kind == Kind::kCode && FoldCase(block.language) == "mermaid";
 }
 
 std::optional<std::string> LinkedPath(std::string_view note_id,

@@ -105,6 +105,22 @@ Format menu and the palette, and *Toggle Formatting Bar* hides the row. `Enter`
 continues a list. Tables and images are drawn only in the formatted note. See
 the [live editing specification](specs/0015-live-editing.md).
 
+## Diagrams
+
+A code block marked `mermaid` is shown as a diagram in the formatted note, as on
+GitHub:
+
+    ```mermaid
+    flowchart LR
+      A[Write] --> B{Connected?}
+      B -->|yes| C[(Server)]
+    ```
+
+The desktop app draws a picture; click it to zoom and move around. The terminal app
+draws it with lines and text; `z` shows it whole when it is wider than the window. A
+diagram with a mistake shows its source and what is wrong. The layout can differ
+slightly from GitHub's. See the [diagrams specification](specs/0026-diagrams.md).
+
 ## Links between notes
 
 Write `[[Name]]` to link to a note in any folder, or `[[Name|label]]` to show
@@ -143,6 +159,7 @@ no folder. Following a link to a file that is not a note copies its path. See th
 | `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move a note or folder to `.trash/` (asks first) |
 | `p` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
+| `z` | Show the diagrams of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
 | `,` | Settings: Vim mode, theme, accent colour and more |

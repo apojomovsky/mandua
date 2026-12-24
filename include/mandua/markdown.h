@@ -60,6 +60,8 @@ struct Block {
   Kind kind = Kind::kParagraph;
   /** @brief Heading level, or first number of an ordered list. */
   int level = 0;
+  /** @brief Language of a code block, if it says so. */
+  std::string language;
   /** @brief Whether a list is numbered. */
   bool ordered = false;
   /** @brief Whether this is a header row. */
@@ -81,6 +83,25 @@ inline constexpr int kMaxDepth = 32;
  */
 [[nodiscard]] std::vector<Block> Parse(std::string_view source);
 
+/** @brief Tells whether an element is a diagram.
+ * @param block Element of a note.
+ * @return Whether it is a code block marked `mermaid`.
+ */
+[[nodiscard]] bool IsDiagram(const Block& block);
+
+/** @brief Lists the diagrams of a note.
+ * @param blocks Parsed note.
+ * @return Their Mermaid sources, in order.
+ */
+[[nodiscard]] std::vector<std::string> DiagramsIn(
+    const std::vector<Block>& blocks);
+
+/** @brief Gets the contents of a code block.
+ * @param block Code block.
+ * @return Text between its fences.
+ */
+[[nodiscard]] std::string CodeOf(const Block& block);
+
 /** @brief Finds the file a relative link or image points at.
  * @param note_id Note holding the link.
  * @param target Link as written, possibly percent-encoded.
@@ -96,6 +117,14 @@ struct Image {
   std::string location;
   /** @brief Width to show it at, or 0 for its own. */
   int width = 0;
+};
+
+/** @brief A diagram that can be shown, or why not. */
+struct Figure {
+  /** @brief HTML that shows it; if empty, its source is shown. */
+  std::string html;
+  /** @brief Said below the source. */
+  std::string problem;
 };
 
 /** @brief Looks of the HTML produced. */
@@ -120,6 +149,8 @@ struct HtmlStyle {
   int width = 800;
   /** @brief Finds images; an empty optional shows the description. */
   std::function<std::optional<Image>(std::string_view source)> image;
+  /** @brief Draws the source of a diagram; if empty, it is only code. */
+  std::function<Figure(const std::string& source)> diagram;
 };
 
 /** @brief Renders blocks as the simple HTML of small embedded viewers.

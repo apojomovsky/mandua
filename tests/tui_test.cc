@@ -2225,3 +2225,71 @@ TEST_CASE("the top row tells the folder and how it is") {
   unsetenv("MANDUA_HOST_NOTES");
   unsetenv("MANDUA_HOST_HOME");
 }
+
+namespace {
+
+// Leaves the editor for the formatted view.
+void Read(Bench& bench) {
+  bench.Press(Event::Escape, 2).Press(Event::Character('p'));
+}
+
+std::string Joined(const std::vector<std::string>& rows) {
+  std::string all;
+  for (const auto& row : rows) all += row + "\n";
+  return all;
+}
+
+}  // namespace
+
+TEST_CASE("diagrams: they are drawn where notes are read") {
+  Bench bench(
+      "# Plan\n\n```mermaid\nflowchart LR\n  A[One] --> B[Two]\n```\n\nend\n");
+  Read(bench);
+  auto shown = Joined(bench.Screen());
+  CHECK(shown.find("One") != std::string::npos);
+  CHECK(shown.find("\u250c") != std::string::npos);
+  CHECK(shown.find("flowchart") == std::string::npos);
+  CHECK(shown.find("end") != std::string::npos);
+}
+
+TEST_CASE("diagrams: broken ones show their source and why") {
+  Bench bench("```mermaid\nflowchart LR\n  A[ --> B\n```\n");
+  Read(bench);
+  const auto shown = Joined(bench.Screen());
+  CHECK(shown.find("flowchart LR") != std::string::npos);
+  CHECK(shown.find("Not a valid diagram") != std::string::npos);
+}
+
+TEST_CASE("diagrams: they open whole, to move around") {
+  std::string wide = "sequenceDiagram\n";
+  for (char c = 'A'; c < 'H'; ++c) {
+    wide += std::string("  Person") + c + "->>Person" +
+            static_cast<char>(c + 1) + ": a long message\n";
+  }
+  Bench bench("```mermaid\n" + wide +
+              "```\n\n```mermaid\npie\n  \"Q\" : 1\n```\n");
+  Read(bench);
+  bench.tui->OnEvent(Event::Character('z'));
+  auto shown = Joined(bench.Screen());
+  CHECK(shown.find("PersonA") != std::string::npos);
+  CHECK(shown.find("PersonH") == std::string::npos);
+  for (int i = 0; i < 200; ++i) bench.tui->OnEvent(Event::ArrowRight);
+  shown = Joined(bench.Screen());
+  CHECK(shown.find("PersonA") == std::string::npos);
+  CHECK(shown.find("PersonH") != std::string::npos);
+  // It stops at the edge, so one step back is seen at once.
+  bench.tui->OnEvent(Event::ArrowLeft);
+  CHECK(Joined(bench.Screen()) != shown);
+
+  bench.tui->OnEvent(Event::Tab);
+  CHECK(Joined(bench.Screen()).find("Q") != std::string::npos);
+  bench.tui->OnEvent(Event::Tab);
+  CHECK(Joined(bench.Screen()).find("PersonA") != std::string::npos);
+  bench.tui->OnEvent(Event::Escape);
+  // It is cut there, not squeezed.
+  shown = Joined(bench.Screen());
+  CHECK(shown.find("Wider than") != std::string::npos);
+  CHECK(shown.find("│ PersonA │") != std::string::npos);
+  bench.tui->OnEvent(Event::Character('p'));
+  CHECK(Joined(bench.Screen()).find("sequenceDiagram") != std::string::npos);
+}

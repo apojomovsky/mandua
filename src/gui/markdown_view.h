@@ -1,11 +1,13 @@
 #pragma once
 
+#include <wx/bitmap.h>
 #include <wx/html/htmlwin.h>
 
 #include <filesystem>
 #include <functional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "gui/scroll.h"
 #include "mandua/settings.h"
@@ -50,6 +52,9 @@ class MarkdownView : public wxHtmlWindow {
   std::function<void(const std::string&)> follow_;
   std::string id_;
   std::string source_;
+  // In the order of the note, with invalid pictures for broken ones.
+  std::vector<std::string> diagrams_;
+  std::vector<wxBitmap> pictures_;
   // Everything that affects the page, to leave it alone when nothing changed.
   std::string shown_;
   int column_ = 0;

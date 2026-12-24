@@ -1,0 +1,383 @@
+#include "mandua/diagram.h"
+
+#include <merman.h>
+
+#include <algorithm>
+#include <chrono>
+#include <ctime>
+#include <fstream>
+#include <iterator>
+#include <list>
+#include <mutex>
+#include <optional>
+#include <regex>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+
+#include <nlohmann/json.hpp>
+
+#include "mandua/text.h"
+
+namespace mandua {
+namespace {
+
+using Json = nlohmann::json;
+
+// As Mermaid does.
+constexpr std::size_t kLongestSource = 50000;
+// Drawing holds up the app, so it gives up early.
+constexpr std::uint64_t kMostMilliseconds = 1500;
+constexpr std::size_t kRemembered = 64;
+// Longer explanations do not help.
+constexpr std::size_t kLongestReason = 200;
+// Where a PNG file has its width.
+constexpr std::size_t kPngWidth = 16;
+
+MermanNativeSlice Slice(std::string_view bytes) {
+  return {MERMAN_NATIVE_STRUCT_SIZE(MermanNativeSlice),
+          bytes.empty() ? nullptr
+                        : reinterpret_cast<const std::uint8_t*>(bytes.data()),
+          bytes.size()};
+}
+
+const MermanNativeApi& Api() {
+  static const MermanNativeApi api = [] {
+    MermanNativeApiRequest request{};
+    request.struct_size = MERMAN_NATIVE_STRUCT_SIZE(MermanNativeApiRequest);
+    request.expected_abi_version = MERMAN_NATIVE_ABI_VERSION;
+    request.expected_minimum_prefix_layout_digest =
+        Slice(MERMAN_NATIVE_ABI_MINIMUM_PREFIX_LAYOUT_DIGEST);
+    MermanNativeApi found{};
+    found.struct_size = MERMAN_NATIVE_STRUCT_SIZE(MermanNativeApi);
+    if (merman_get_native_api(&request, &found) != MERMAN_NATIVE_STATUS_OK) {
+      throw std::runtime_error("Diagrams are not available");
+    }
+    return found;
+  }();
+  return api;
+}
+
+// What a call gave, which has to be given back.
+class Result {
+ public:
+  Result() = default;
+  ~Result() { Api().result_free(&raw_); }
+  Result(const Result&) = delete;
+  Result& operator=(const Result&) = delete;
+
+  MermanNativeResult* Raw() { return &raw_; }
+  std::string Data() const { return Copy(raw_.data); }
+  Json Details() const {
+    return Json::parse(Copy(raw_.metadata_or_error_json), nullptr, false);
+  }
+
+ private:
+  static std::string Copy(const MermanNativeBuffer& buffer) {
+    if (buffer.data == nullptr) return {};
+    return {reinterpret_cast<const char*>(buffer.data), buffer.len};
+  }
+
+  MermanNativeResult raw_ = MERMAN_NATIVE_RESULT_INIT;
+};
+
+// Limits how long a call may take.
+class Deadline {
+ public:
+  Deadline() {
+    Result result;
+    if (Api().operation_control_new(kMostMilliseconds, 1, &token_,
+                                    result.Raw()) != MERMAN_NATIVE_STATUS_OK) {
+      throw std::runtime_error("Diagrams are not available");
+    }
+  }
+  ~Deadline() { Api().operation_control_release(token_); }
+  Deadline(const Deadline&) = delete;
+  Deadline& operator=(const Deadline&) = delete;
+
+  MermanNativeOperationControlToken Token() const { return token_; }
+
+ private:
+  MermanNativeOperationControlToken token_ = 0;
+};
+
+// Some diagrams mark the current day.
+std::string Today() {
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+#ifdef _WIN32
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  char text[16];
+  return {text, std::strftime(text, sizeof(text), "%Y-%m-%d", &local)};
+}
+
+// Says what is wrong in terms of the lines of the note.
+std::string Explain(MermanNativeStatus status, const Json& details,
+                    const std::string& source) {
+  if (status == MERMAN_NATIVE_STATUS_CANCELLED ||
+      status == MERMAN_NATIVE_STATUS_RESOURCE_LIMIT_EXCEEDED) {
+    return "This diagram is too large to draw";
+  }
+  const Json diagnostic =
+      details.is_object()
+          ? details.value("/details/diagnostic"_json_pointer, Json::object())
+          : Json::object();
+  if (status == MERMAN_NATIVE_STATUS_NO_DIAGRAM ||
+      diagnostic.value("code", Json()) == "merman.parse.no_diagram_detected") {
+    return "This is not a kind of diagram that Mermaid has";
+  }
+  if (status != MERMAN_NATIVE_STATUS_PARSE_ERROR) {
+    return "This diagram cannot be drawn";
+  }
+  std::string text = "Not a valid diagram";
+  const auto start = diagnostic.value("/span/start"_json_pointer, Json());
+  if (start.is_number_unsigned()) {
+    const auto at = std::min(start.get<std::size_t>(), source.size());
+    const auto line =
+        std::count(source.begin(),
+                   source.begin() + static_cast<std::ptrdiff_t>(at), '\n') +
+        1;
+    text += ", line " + std::to_string(line);
+  }
+  // What the engine says, without the kind of diagram and the first line only.
+  const Json message =
+      details.is_object() ? details.value("message", Json()) : Json();
+  std::string reason = message.is_string() ? message.get<std::string>() : "";
+  const auto kind = reason.find("): ");
+  if (kind == std::string::npos) return text;
+  reason = reason.substr(kind + 3);
+  reason.resize(std::min(reason.find('\n'), reason.size()));
+  return reason.empty() || reason.size() > kLongestReason ||
+                 !IsValidUtf8(reason)
+             ? text
+             : text + ": " + reason;
+}
+
+std::string ReadBytes(const std::filesystem::path& path) {
+  std::ifstream input(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(input), {}};
+}
+
+// Reads the width from the header of a PNG file.
+int PngWidth(const std::string& png) {
+  if (png.size() < kPngWidth + 4) return 0;
+  int width = 0;
+  for (std::size_t i = kPngWidth; i < kPngWidth + 4; ++i) {
+    width = width << 8 | static_cast<unsigned char>(png[i]);
+  }
+  return width;
+}
+
+// The same diagram from top to bottom, if it goes from side to side.
+std::optional<std::string> Upright(const std::string& source) {
+  static const std::regex sideways(
+      R"(^([ \t]*(?:flowchart|graph|flowchart-elk|direction)[ \t]+)(?:LR|RL)\b)",
+      std::regex::multiline | std::regex::optimize);
+  if (!std::regex_search(source, sideways)) return std::nullopt;
+  return std::regex_replace(source, sideways, "$1TB");
+}
+
+}  // namespace
+
+class Diagrams::Engine {
+ public:
+  // With no fonts, those of the system are used.
+  explicit Engine(const std::vector<std::filesystem::path>& fonts) {
+    const std::string options = Json{
+        {"version", 4},
+        {"compatibility", "mermaid-12"},
+        {"background", "transparent"},
+        {"site_config",
+         {{"look", "classic"},
+          {"fontFamily", "Inter, sans-serif"},
+          {"themeVariables", {{"fontFamily", "Inter, sans-serif"}}}}},
+        {"resources",
+         {{"limits",
+           {{"max_raster_width", 8192},
+            {"max_raster_height", 8192},
+            {"max_raster_pixels",
+             32 << 20}}}}}}.dump();
+    Result result;
+    MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
+    if (fonts.empty()) {
+      MermanNativeEngineConfig config{};
+      config.struct_size = MERMAN_NATIVE_STRUCT_SIZE(MermanNativeEngineConfig);
+      config.options_json = Slice(options);
+      status = Api().engine_new(&config, &token_, result.Raw());
+    } else {
+      std::vector<std::string> files;
+      files.reserve(fonts.size());
+      std::vector<MermanNativeSlice> slices;
+      for (const auto& font : fonts) {
+        files.push_back(ReadBytes(font));
+        slices.push_back(Slice(files.back()));
+      }
+      MermanNativeFontEngineConfig config{};
+      config.struct_size =
+          MERMAN_NATIVE_STRUCT_SIZE(MermanNativeFontEngineConfig);
+      config.options_json = Slice(options);
+      config.fonts = slices.data();
+      config.font_count = slices.size();
+      status = Api().engine_new_with_fonts(&config, &token_, result.Raw());
+    }
+    if (status != MERMAN_NATIVE_STATUS_OK) {
+      throw std::runtime_error("Diagrams are not available");
+    }
+  }
+  ~Engine() { Api().engine_try_close(token_); }
+  Engine(const Engine&) = delete;
+  Engine& operator=(const Engine&) = delete;
+
+  // Draws and tells how it went.
+  Drawing Draw(MermanNativeOperationCode operation, const std::string& source,
+               const Json& options, MermanNativeStatus& status) const {
+    const auto text = options.dump();
+    MermanNativeOperationRequest request{};
+    request.struct_size =
+        MERMAN_NATIVE_STRUCT_SIZE(MermanNativeOperationRequest);
+    request.operation = operation;
+    request.source = Slice(source);
+    request.uri = Slice({});
+    request.options_json = Slice(text);
+    const Deadline deadline;
+    Result result;
+    status = Api().execute_collect_controlled(token_, deadline.Token(),
+                                              &request, result.Raw());
+    const auto details = result.Details();
+    Drawing drawing;
+    if (status != MERMAN_NATIVE_STATUS_OK) {
+      drawing.problem = Explain(status, details, source);
+      return drawing;
+    }
+    drawing.content = result.Data();
+    if (details.is_object()) {
+      drawing.columns =
+          details.value("/output_plan/emitted_width"_json_pointer, 0);
+    }
+    return drawing;
+  }
+
+ private:
+  MermanNativeEngineToken token_ = 0;
+};
+
+// The last drawings, the most recent first.
+struct Diagrams::Memory {
+  std::shared_ptr<const Drawing> Find(const Key& key) {
+    const auto found =
+        std::find_if(drawings.begin(), drawings.end(), [&key](const auto& one) {
+          return one.first == key;
+        });
+    if (found == drawings.end()) return nullptr;
+    drawings.splice(drawings.begin(), drawings, found);
+    return found->second;
+  }
+
+  std::shared_ptr<const Drawing> Keep(const Key& key, Drawing drawing) {
+    drawings.emplace_front(key, std::make_shared<Drawing>(std::move(drawing)));
+    if (drawings.size() > kRemembered) drawings.pop_back();
+    return drawings.front().second;
+  }
+
+  std::list<std::pair<Key, std::shared_ptr<const Drawing>>> drawings;
+};
+
+Diagrams::Diagrams(std::vector<std::filesystem::path> fonts)
+    : fonts_(std::move(fonts)), memory_(std::make_unique<Memory>()) {}
+
+Diagrams::~Diagrams() = default;
+
+std::shared_ptr<const Drawing> Diagrams::Picture(const std::string& source,
+                                                 const PictureLook& look) {
+  return Remember({source, Today(), look.dark, look.scale, look.width}, [&] {
+    return DrawPicture(source, look);
+  });
+}
+
+std::shared_ptr<const Drawing> Diagrams::Text(const std::string& source,
+                                              int columns) {
+  return Remember({source, Today(), false, 0, columns}, [&] {
+    return DrawText(source, columns);
+  });
+}
+
+template <typename Draw>
+std::shared_ptr<const Drawing> Diagrams::Remember(const Key& key, Draw draw) {
+  if (auto known = memory_->Find(key)) return known;
+  if (std::get<0>(key).size() > kLongestSource) {
+    return memory_->Keep(key, {{}, 0, "This diagram is too large to draw"});
+  }
+  Drawing drawing;
+  try {
+    if (!engine_) engine_ = std::make_unique<Engine>(fonts_);
+    drawing = draw();
+  } catch (const std::runtime_error& error) {
+    // Notes can be read all the same.
+    drawing = {{}, 0, error.what()};
+  }
+  return memory_->Keep(key, std::move(drawing));
+}
+
+Drawing Diagrams::DrawPicture(const std::string& source,
+                              const PictureLook& look) {
+  Json options = {
+      {"fixed_today", Today()},
+      {"site_config", {{"theme", look.dark ? "dark" : "default"}}},
+      {"raster", {{"scale", look.scale}, {"matte", "transparent"}}}};
+  MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
+  const Engine* engine = engine_.get();
+  const auto draw = [&] {
+    return engine->Draw(MERMAN_NATIVE_OPERATION_PNG, source, options, status);
+  };
+  auto drawing = draw();
+  if (status == MERMAN_NATIVE_STATUS_RENDER_ERROR && !fonts_.empty()) {
+    // Perhaps other letters, or emoji.
+    if (!system_) {
+      system_ = std::make_unique<Engine>(std::vector<std::filesystem::path>());
+    }
+    engine = system_.get();
+    drawing = draw();
+  }
+  const bool wide =
+      status == MERMAN_NATIVE_STATUS_OK
+          ? PngWidth(drawing.content) > look.width
+          : status == MERMAN_NATIVE_STATUS_RESOURCE_LIMIT_EXCEEDED;
+  if (look.width > 0 && wide) {
+    // Only now, as fitting would also enlarge the narrow ones.
+    options["raster"]["scale"] = 1;
+    options["raster"]["fit_to"] = {{"width", look.width}};
+    drawing = draw();
+  }
+  return drawing;
+}
+
+Drawing Diagrams::DrawText(const std::string& source, int columns) {
+  Json options = {{"fixed_today", Today()}};
+  if (columns > 0) {
+    options["ascii"] = {{"max_width", columns}, {"layout_profile", "auto"}};
+  }
+  MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
+  const auto draw = [&](const std::string& text) {
+    return engine_->Draw(MERMAN_NATIVE_OPERATION_ASCII, text, options, status);
+  };
+  auto drawing = draw(source);
+  if (status == MERMAN_NATIVE_STATUS_INVALID_ARGUMENT && columns > 0) {
+    // Most kinds have a single layout.
+    options["ascii"].erase("layout_profile");
+    drawing = draw(source);
+  }
+  if (drawing.problem.empty() && columns > 0 && drawing.columns > columns) {
+    if (const auto upright = Upright(source)) {
+      auto other = draw(*upright);
+      if (other.problem.empty() && other.columns < drawing.columns) {
+        drawing = std::move(other);
+      }
+    }
+  }
+  return drawing;
+}
+
+}  // namespace mandua
