@@ -3,6 +3,7 @@
 #include <merman.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <ctime>
 #include <fstream>
@@ -31,6 +32,13 @@ constexpr std::uint64_t kMostMilliseconds = 1500;
 constexpr std::size_t kRemembered = 64;
 // Longer explanations do not help.
 constexpr std::size_t kLongestReason = 200;
+// Colours of slices, branches and the like, each clear of its neighbours.
+constexpr std::array kDarkPalette = {"#5f4ba3", "#2c6a87", "#3a7350",
+                                     "#80602b", "#8a465b", "#46599a",
+                                     "#2c716f", "#7f5036"};
+constexpr std::array kLightPalette = {"#cdc3f5", "#b9ddee", "#c0e5cb",
+                                      "#f3dda9", "#f4c4cf", "#c4d1f6",
+                                      "#b8e5e0", "#f2cfb7"};
 // Where a PNG file has its width.
 constexpr std::size_t kPngWidth = 16;
 
@@ -182,7 +190,7 @@ bool ChoosesTheme(const std::string& source) {
 }
 
 // Names of Mermaid for the parts that most kinds have.
-Json Variables(const DiagramColours& colours) {
+Json Variables(const DiagramColours& colours, bool dark) {
   Json variables = {{"fontFamily", "Inter, sans-serif"}};
   for (const char* name :
        {"primaryColor", "mainBkg", "actorBkg", "labelBoxBkgColor", "stateBkg",
@@ -211,6 +219,33 @@ Json Variables(const DiagramColours& colours) {
                            "relationLabelBackground", "labelBackgroundColor"}) {
     variables[name] = colours.surface;
   }
+  // Kinds that tell things apart by colour, with text over most of them.
+  const auto& palette = dark ? kDarkPalette : kLightPalette;
+  std::string bars = colours.outline;
+  for (int i = 0; i < 12; ++i) {
+    const char* colour =
+        palette.at(static_cast<std::size_t>(i) % palette.size());
+    const auto number = std::to_string(i);
+    variables["cScale" + number] = colour;
+    variables["cScaleLabel" + number] = colours.text;
+    variables["cScaleInv" + number] = colours.line;
+    variables["pie" + std::to_string(i + 1)] = colour;
+    if (i < 8) {
+      variables["git" + number] = colour;
+      variables["gitBranchLabel" + number] = colours.text;
+    }
+    bars += std::string(",") + colour;
+  }
+  for (const char* name : {"pieTitleTextColor", "pieSectionTextColor",
+                           "pieLegendTextColor", "commitLabelColor"}) {
+    variables[name] = colours.text;
+  }
+  for (const char* name :
+       {"pieStrokeColor", "pieOuterStrokeColor", "commitLabelBackground"}) {
+    variables[name] = colours.surface;
+  }
+  variables["pieOpacity"] = "1";
+  variables["xyChart"] = {{"plotColorPalette", bars}};
   return variables;
 }
 
@@ -372,7 +407,8 @@ Drawing Diagrams::DrawPicture(const std::string& source,
       {"site_config", {{"theme", look.dark ? "dark" : "default"}}},
       {"raster", {{"scale", look.scale}, {"matte", "transparent"}}}};
   if (look.colours && !ChoosesTheme(source)) {
-    options["site_config"]["themeVariables"] = Variables(*look.colours);
+    options["site_config"]["themeVariables"] =
+        Variables(*look.colours, look.dark);
   }
   MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
   const Engine* engine = engine_.get();

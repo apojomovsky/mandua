@@ -19,6 +19,9 @@ Only `src/diagram.cc` uses it, through its C interface.
 | mermaid-rs-renderer, selkie | No text for terminals |
 | mmdflux, mermaid-ascii, beautiful-mermaid | Few kinds of diagram; the last two need Go or Node |
 
+Two lines are changed when it is built: pictures are compressed faster, and labels may be
+wider than their boxes, which are measured a little too narrow and cut letters.
+
 Left out of the build: the ELK layout, whose licence (EPL-2.0) is not permissive, and
 formulas, PDF and JPEG.
 
@@ -27,7 +30,8 @@ formulas, PDF and JPEG.
 - The language is the first word after the fence, in any case.
 - Diagrams are drawn in the classic look of Mermaid, dark or light like the app.
 - In the desktop app, boxes, lines and text take the colours of the app, unless the
-  diagram chooses a theme. Kinds that tell things apart by colour keep their colours.
+  diagram chooses a theme. Slices, branches, sections and
+  bars have a set of colours for dark and one for light, in which text can be read.
 - What cannot be drawn is shown as the code it is, with one line saying why.
 - A note is not trusted. Drawing reads no files and uses no network, links in diagrams do
   nothing, and size and time are limited, as Mermaid does with 50,000 characters.
