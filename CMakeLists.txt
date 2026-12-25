@@ -135,7 +135,7 @@ if(MANDUA_GUI)
   file(READ assets/logo-dark.svg LOGO_DARK)
   configure_file(cmake/logo.h.in generated/mandua_logo.h @ONLY)
   add_executable(mandua-gui src/gui/about_dialog.cc src/gui/attach.cc src/gui/bar.cc src/gui/commands.cc src/gui/documents.cc src/gui/editor.cc src/gui/file_manager.cc src/gui/format_bar.cc src/gui/logo.cc src/gui/main.cc
-                 src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/note_list.cc src/gui/palette.cc
+                 src/gui/main_frame.cc src/gui/markdown_view.cc src/gui/marks.cc src/gui/page.cc src/gui/note_list.cc src/gui/palette.cc
                  src/gui/scroll.cc src/gui/settings_dialog.cc src/gui/strike.cc src/gui/device_dialog.cc src/gui/diagram_view.cc src/gui/sync_dialog.cc
                  src/gui/tab_art.cc src/gui/tab_pane.cc src/gui/theme.cc)
   target_include_directories(mandua-gui PRIVATE src "${CMAKE_BINARY_DIR}/generated")

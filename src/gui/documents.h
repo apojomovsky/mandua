@@ -125,6 +125,8 @@ class Document : public wxPanel {
 
  private:
   void PlaceFormats();
+  // Room above formatted text.
+  int Above() const;
 
   EditSession session_;
   const Settings& settings_;
@@ -137,6 +139,8 @@ class Document : public wxPanel {
   wxWindow* divider_ = nullptr;
   SmoothView* reader_view_ = nullptr;
   MarkdownView* reader_ = nullptr;
+  // Where the formatted text was when it was shown.
+  int reader_start_ = 0;
   std::function<void(const std::string&)> follow_;
   std::function<void()> menu_;
   View view_ = View::kSource;

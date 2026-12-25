@@ -96,11 +96,45 @@ TEST_CASE("links stay inside the notes") {
 
 TEST_CASE("the preview avoids layouts the viewer draws badly") {
   // A paragraph tag would push the text below its list marker.
-  REQUIRE(Contains(Html("- one\n\n- two\n"), "<li>one</li>"));
+  REQUIRE_FALSE(Contains(Html("- one\n\n- two\n"), "<p>one"));
   REQUIRE_FALSE(Contains(Html("> quoted\n"), "<p>quoted"));
   REQUIRE(Contains(Html("```\na\n\tb c\n```\n"),
                    "a<br>&nbsp;&nbsp;&nbsp;&nbsp;b&nbsp;c"));
   REQUIRE(Contains(Html("~~gone~~\n"), "<del>gone</del>"));
+}
+
+TEST_CASE("the preview has the marks of the editor") {
+  const auto html =
+      Html("- a\n- [x] b\n- [ ] c\n\n4. d\n\n---\n\n### e\n\n##### f\n");
+  CHECK(Contains(html, "<mark kind=\"bullet\">"));
+  CHECK(Contains(html, "<mark kind=\"done\">"));
+  CHECK(Contains(html, "<mark kind=\"task\">"));
+  CHECK(Contains(html, "<mark kind=\"rule\">"));
+  CHECK(Contains(html, "4."));
+  // Headings from the third on have one size, as in the editor.
+  CHECK(Contains(html, "<font size=\"4\" color=\"#000000\"><b>e"));
+  CHECK(Contains(html, "<font size=\"4\" color=\"#000000\"><b>f"));
+}
+
+TEST_CASE("lines of a paragraph stay apart") {
+  const auto blocks = Parse("one\ntwo\n");
+  REQUIRE(blocks.at(0).spans.size() == 3);
+  CHECK(blocks[0].spans[1].line_break);
+  CHECK(Contains(Html("one\ntwo\n"), "one<br>two"));
+}
+
+TEST_CASE("blocks know where they are in the note") {
+  const std::string source =
+      "# Title\n\ntext\n\n- one\n- two\n\n```\ncode\n```\n";
+  const auto blocks = Parse(source);
+  CHECK(blocks.at(0).begin == source.find("Title"));
+  CHECK(blocks.at(1).begin == source.find("text"));
+  CHECK(blocks.at(2).begin == source.find("one"));
+  CHECK(blocks.at(2).children.at(1).begin == source.find("two"));
+  CHECK(blocks.at(3).begin == source.find("code"));
+  // A rule has no text.
+  CHECK_FALSE(Parse("---\n").at(0).begin.has_value());
+  CHECK(Contains(Html(source), "<place at=\"9\">"));
 }
 
 TEST_CASE("deeply nested input stays bounded") {

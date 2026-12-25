@@ -1,7 +1,9 @@
 #pragma once
 
+#include <compare>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -18,6 +20,23 @@ struct Drawing {
   std::string problem;
 };
 
+/** @brief Colours for a diagram, as `#rrggbb`. */
+struct DiagramColours {
+  /** @brief What is behind it. */
+  std::string surface;
+  /** @brief Inside of boxes. */
+  std::string fill;
+  /** @brief Outline of boxes. */
+  std::string outline;
+  /** @brief Arrows and other lines. */
+  std::string line;
+  /** @brief Text. */
+  std::string text;
+
+  /** @brief Compares all colours. */
+  auto operator<=>(const DiagramColours&) const = default;
+};
+
 /** @brief How the picture of a diagram has to look. */
 struct PictureLook {
   /** @brief Whether it goes on a dark background; its own is transparent. */
@@ -26,6 +45,8 @@ struct PictureLook {
   double scale = 1;
   /** @brief Widest it can be, in pixels, or 0 for any width. */
   int width = 0;
+  /** @brief Colours instead of those of Mermaid, unless it chooses a theme. */
+  std::optional<DiagramColours> colours = std::nullopt;
 };
 
 /** @brief Draws Mermaid diagrams, remembering the last ones.
@@ -61,8 +82,9 @@ class Diagrams {
  private:
   class Engine;
   struct Memory;
-  // Source, day, dark, scale and width; the scale of text is 0.
-  using Key = std::tuple<std::string, std::string, bool, double, int>;
+  // Source, day, dark, scale, width and colours; the scale of text is 0.
+  using Key = std::tuple<std::string, std::string, bool, double, int,
+                         std::optional<DiagramColours>>;
 
   template <typename Draw>
   std::shared_ptr<const Drawing> Remember(const Key& key, Draw draw);

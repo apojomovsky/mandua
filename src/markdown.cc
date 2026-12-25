@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <functional>
 #include <stdexcept>
 #include <utility>
 
@@ -69,6 +70,7 @@ std::string Attribute(const MD_ATTRIBUTE& attribute) {
 }
 
 struct Builder {
+  std::string_view source;
   Block root;
   // Open blocks, outermost first. Only the last one grows, so the others
   // stay where they are.
@@ -223,12 +225,21 @@ int LeaveSpan(MD_SPANTYPE type, void*, void* data) {
 int Text(MD_TEXTTYPE type, const MD_CHAR* text, MD_SIZE size, void* data) {
   auto& builder = *static_cast<Builder*>(data);
   const std::string_view piece(text, size);
-  if (type == MD_TEXT_BR) {
+  // Some pieces are not from the note, such as the end of a line of code.
+  const auto& source = builder.source;
+  if (std::less_equal<>()(source.data(), text) &&
+      std::less<>()(text, source.data() + source.size())) {
+    for (Block* block : builder.open) {
+      if (!block->begin) {
+        block->begin = static_cast<std::size_t>(text - source.data());
+      }
+    }
+  }
+  if (type == MD_TEXT_BR || type == MD_TEXT_SOFTBR) {
+    // Strict Markdown joins the lines at some of these.
     Span span;
     span.line_break = true;
     builder.Spans().push_back(std::move(span));
-  } else if (type == MD_TEXT_SOFTBR) {
-    builder.Add(" ");
   } else if (type == MD_TEXT_ENTITY) {
     builder.Add(Decode(piece));
   } else if (type == MD_TEXT_NULLCHAR) {
@@ -279,15 +290,22 @@ class Html {
 
   std::string Page(const std::vector<Block>& blocks) {
     out_ = "<html><body bgcolor=\"" + style_.background + "\" text=\"" +
-           style_.text + "\" link=\"" + style_.accent +
-           "\"><center><table width=\"" + std::to_string(style_.width) +
+           style_.text + "\" link=\"" + style_.accent + "\">" +
+           Room(style_.above) + "<center><table width=\"" +
+           std::to_string(style_.width) +
            "\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>";
     Blocks(blocks);
-    out_ += "</td></tr></table></center></body></html>";
+    out_ +=
+        "</td></tr></table></center>" + Room(style_.below) + "</body></html>";
     return std::move(out_);
   }
 
  private:
+  static std::string Room(int height) {
+    if (height <= 0) return "";
+    return "<room height=\"" + std::to_string(height) + "\">";
+  }
+
   void Blocks(const std::vector<Block>& blocks) {
     for (const Block& block : blocks) One(block);
   }
@@ -309,9 +327,20 @@ class Html {
     for (; child != block.children.end(); ++child) One(*child);
   }
 
-  // Tables are flush with their neighbours unless given room.
+  int Measure(std::string_view text) const {
+    return style_.measure ? style_.measure(text)
+                          : 8 * static_cast<int>(text.size());
+  }
+
+  // Leaves room above, except at the start.
   void Gap() {
-    if (nesting_ == 0) out_ += "<p></p>";
+    if (nesting_ == 0 && !first_) out_ += "<p>";
+    first_ = false;
+  }
+
+  void Place(const Block& block) {
+    if (!block.begin) return;
+    out_ += "<place at=\"" + std::to_string(*block.begin) + "\">";
   }
 
   // Unlike `<pre>`, this leaves no empty line above the code.
@@ -320,7 +349,6 @@ class Html {
     if (style_.diagram && IsDiagram(block)) {
       figure = style_.diagram(CodeOf(block));
     }
-    Gap();
     if (!figure.html.empty()) {
       out_ += figure.html;
       return;
@@ -328,12 +356,23 @@ class Html {
     out_ +=
         "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr>"
         "<td bgcolor=\"" +
-        style_.raised + "\"><tt>";
+        style_.raised + "\"><font size=\"2\" color=\"" + style_.code +
+        "\"><tt>";
+    // Lines without text would not be as high as the others.
+    bool empty = true;
+    const auto fill = [&] {
+      if (empty) out_ += "&nbsp;";
+      empty = true;
+    };
     for (const Span& span : block.spans) {
       for (const char c : span.text) {
         if (c == '\n') {
+          fill();
           out_ += "<br>";
-        } else if (c == ' ') {
+          continue;
+        }
+        empty = false;
+        if (c == ' ') {
           out_ += "&nbsp;";
         } else if (c == '\t') {
           out_ += "&nbsp;&nbsp;&nbsp;&nbsp;";
@@ -342,7 +381,8 @@ class Html {
         }
       }
     }
-    out_ += "</tt>";
+    fill();
+    out_ += "</tt></font>";
     if (!figure.problem.empty()) {
       out_ += "<br><font color=\"" + style_.muted + "\">" +
               Escape(figure.problem) + "</font>";
@@ -351,30 +391,29 @@ class Html {
   }
 
   void One(const Block& block) {
+    // Another paragraph of an item or quote also needs room.
+    if (block.kind == Kind::kParagraph && nesting_ > 0) out_ += "<p>";
+    Gap();
+    if (nesting_ == 0) Place(block);
     switch (block.kind) {
-      case Kind::kParagraph:
-        out_ += "<p>";
-        Contents(block);
-        out_ += "</p>";
-        break;
       case Kind::kHeading: {
-        const std::string tag =
-            "h" + std::to_string(std::clamp(block.level, 1, 6));
-        out_ += "<" + tag + "><font color=\"" + style_.bright + "\">";
+        const int size = std::max(7 - block.level, 4);
+        out_ += "<font size=\"" + std::to_string(size) + "\" color=\"" +
+                style_.bright + "\"><b>";
         Contents(block);
-        out_ += "</font></" + tag + ">";
+        out_ += "</b></font>";
         break;
       }
       case Kind::kCode:
         Code(block);
         break;
       case Kind::kQuote:
-        Gap();
         out_ +=
             "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>"
             "<td width=\"3\" bgcolor=\"" +
-            style_.accent + "\"></td><td width=\"12\"></td><td><font color=\"" +
-            style_.muted + "\">";
+            style_.accent + "\"></td><td width=\"" +
+            std::to_string(std::max(Measure("> ") - 3, 1)) +
+            "\"></td><td><font color=\"" + style_.muted + "\">";
         ++nesting_;
         Tight(block);
         --nesting_;
@@ -384,7 +423,7 @@ class Html {
         List(block);
         break;
       case Kind::kRule:
-        out_ += "<hr>";
+        out_ += "<mark kind=\"rule\">";
         break;
       case Kind::kTable:
         Table(block);
@@ -394,35 +433,25 @@ class Html {
     }
   }
 
-  // The viewer's own lists cannot show tasks or start at another number.
+  // The viewer's own lists have other marks, and none for tasks.
   void List(const Block& list) {
-    const bool custom = (list.ordered && list.level != 1) ||
-                        std::any_of(list.children.begin(), list.children.end(),
-                                    [](const Block& item) {
-                                      return item.task.has_value();
-                                    });
-    if (!custom) {
-      const std::string tag = list.ordered ? "ol" : "ul";
-      out_ += "<" + tag + ">";
-      ++nesting_;
-      for (const Block& item : list.children) {
-        out_ += "<li>";
-        Tight(item);
-        out_ += "</li>";
-      }
-      --nesting_;
-      out_ += "</" + tag + ">";
-      return;
-    }
-    Gap();
-    out_ += "<table cellpadding=\"2\" cellspacing=\"0\">";
-    ++nesting_;
     int number = list.level;
+    out_ += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">";
+    ++nesting_;
     for (const Block& item : list.children) {
-      std::string marker = list.ordered ? std::to_string(number++) + "." : "•";
-      if (item.task) marker = *item.task ? "☑" : "☐";
-      out_ += "<tr><td width=\"16\"></td><td valign=\"top\"><font color=\"" +
-              style_.accent + "\">" + marker + "</font></td><td>";
+      const std::string label = std::to_string(number++) + ".";
+      const bool numbered = list.ordered && !item.task;
+      const int width = Measure(item.task      ? "[ ] "
+                                : list.ordered ? label + " "
+                                               : "- ");
+      const std::string kind = !item.task   ? "bullet"
+                               : *item.task ? "done"
+                                            : "task";
+      out_ += "<tr><td width=\"" + std::to_string(width) +
+              "\" valign=\"top\">" +
+              (numbered ? label : "<mark kind=\"" + kind + "\">") +
+              "</td><td valign=\"top\">";
+      if (nesting_ == 1) Place(item);
       Tight(item);
       out_ += "</td></tr>";
     }
@@ -431,8 +460,7 @@ class Html {
   }
 
   void Table(const Block& table) {
-    Gap();
-    out_ += "<table cellpadding=\"6\" cellspacing=\"1\" bgcolor=\"" +
+    out_ += "<table cellpadding=\"4\" cellspacing=\"1\" bgcolor=\"" +
             style_.border + "\">";
     for (const Block& row : table.children) {
       out_ += "<tr>";
@@ -469,7 +497,9 @@ class Html {
       if (span.italic) wrap("<i>", "</i>");
       if (span.strike) wrap("<del>", "</del>");
       if (span.code) {
-        wrap("<font color=\"" + style_.code + "\"><tt>", "</tt></font>");
+        wrap("<font size=\"2\" color=\"" + style_.code + "\" bgcolor=\"" +
+                 style_.raised + "\"><tt>",
+             "</tt></font>");
       }
       out_ += open + Inline(span) + close;
     }
@@ -490,6 +520,7 @@ class Html {
   std::string out_;
   // Depth of lists and quotes.
   int nesting_ = 0;
+  bool first_ = true;
 };
 
 }  // namespace
@@ -505,6 +536,7 @@ std::vector<Block> Parse(std::string_view source) {
   parser.leave_span = LeaveSpan;
   parser.text = Text;
   Builder builder;
+  builder.source = source;
   if (md_parse(source.data(), static_cast<MD_SIZE>(source.size()), &parser,
                &builder) != 0) {
     throw std::runtime_error("Cannot read this Markdown");

@@ -48,6 +48,13 @@ const Theme& Colours();
  */
 void ApplyTheme(const Settings& settings);
 
+/** @brief How much larger than the text the title of a note is. */
+inline constexpr double kTitleScale = 1.4;
+/** @brief The same for subtitles. */
+inline constexpr double kSubtitleScale = 1.2;
+/** @brief The same for all other headings. */
+inline constexpr double kSectionScale = 1.1;
+
 /** @brief Gets the interface font at the current zoom.
  * @param points Size in points at normal zoom.
  * @param weight Font weight.

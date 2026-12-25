@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <exception>
 #include <map>
+#include <utility>
 
 #include "gui/tab_pane.h"
 #include "gui/theme.h"
@@ -122,7 +123,10 @@ void Document::Load() {
 }
 
 void Document::SetView(View view) {
-  view_ = view;
+  const View before = std::exchange(view_, view);
+  // Without having scrolled, the editor is still where it was.
+  const bool scrolled =
+      before == View::kReading && reader_view_->Position() != reader_start_;
   if (view != View::kSource && reader_ == nullptr) {
     divider_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(1, -1),
                             wxBORDER_NONE);
@@ -144,13 +148,39 @@ void Document::SetView(View view) {
   }
   PlaceFormats();
   Render();
+  if (before == view || (before != View::kReading && view == View::kSource)) {
+    return;
+  }
+  std::vector<std::pair<int, int>> rows;
+  for (const auto& [byte, pixel] : reader_->Places()) {
+    rows.emplace_back(editor_->PixelOf(byte), pixel);
+  }
+  if (before != View::kReading) {
+    // Wrapping at another width may have moved it.
+    editor_view_->Follow();
+    reader_view_->MoveTo(Translate(editor_view_->Position(), rows));
+    reader_start_ = reader_view_->Position();
+  } else if (scrolled) {
+    for (auto& [from, to] : rows) std::swap(from, to);
+    editor_view_->MoveTo(Translate(reader_view_->Position(), rows));
+  }
+}
+
+int Document::Above() const {
+  if (view_ != View::kReading) return 0;
+  // As much as the editor has, so that nothing moves when switching.
+  return settings_.format_bar && !session_.ReadOnly()
+             ? formats_->GetBestSize().GetHeight() + Px(this, 10)
+             : Px(this, 18);
 }
 
 void Document::Render() {
   if (view_ == View::kSource) return;
   // Only files that are not UTF-8 are opened read-only.
-  reader_->Render(Id(), session_.ReadOnly() ? "*This file is not UTF-8 text.*"
-                                            : editor_->Bytes());
+  reader_->Render(
+      Id(),
+      session_.ReadOnly() ? "*This file is not UTF-8 text.*" : editor_->Bytes(),
+      Above());
 }
 
 void Document::Focus() {

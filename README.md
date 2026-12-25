@@ -102,7 +102,8 @@ are editing, and clicking a checkbox ticks it. *Toggle Live Preview* switches to
 plain source. A row of buttons above the note sets the text style and adds bold,
 italic, lists, checklists, quotes, code and links; the same actions are in the
 Format menu and the palette, and *Toggle Formatting Bar* hides the row. `Enter`
-continues a list. Tables and images are drawn only in the formatted note. See
+continues a list. Tables and images are drawn only in the formatted note, which
+looks the same otherwise and opens at the place where you were. See
 the [live editing specification](specs/0015-live-editing.md).
 
 ## Diagrams

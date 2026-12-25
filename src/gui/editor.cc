@@ -10,6 +10,7 @@
 #include <memory>
 #include <utility>
 
+#include "gui/marks.h"
 #include "gui/theme.h"
 #include "mandua/wiki_links.h"
 
@@ -393,38 +394,29 @@ void Editor::DrawGlyphs() {
     const wxRect box = GlyphArea(glyph);
     if (box.y > area.GetHeight()) break;
     if (styles_[glyph.begin] != kRoomStyle) continue;
-    const double middle = box.y + box.height / 2.0;
     if (glyph.kind == Kind::kBullet) {
-      const double radius = Px(this, 5) / 2.0;
-      gc->SetPen(*wxTRANSPARENT_PEN);
-      gc->SetBrush(wxBrush(colours.accent));
-      gc->DrawEllipse(box.x + box.width / 2.0 - radius, middle - radius,
-                      2 * radius, 2 * radius);
+      DrawBullet(*gc, this, box);
     } else if (glyph.kind == Kind::kQuote) {
       gc->SetPen(*wxTRANSPARENT_PEN);
       gc->SetBrush(wxBrush(colours.accent));
       gc->DrawRectangle(box.x, box.y, Px(this, 3), box.height);
     } else if (glyph.kind == Kind::kRule) {
-      gc->SetPen(*wxTRANSPARENT_PEN);
-      gc->SetBrush(wxBrush(colours.border));
-      gc->DrawRectangle(box.x, middle, Px(this, line_width_), Px(this, 1));
+      DrawRule(*gc, this, {box.x, box.y, Px(this, line_width_), box.height});
     } else {
-      const double side = Px(this, 14);
-      const double x = box.x + 0.5;
-      const double y = std::floor(middle - side / 2) + 0.5;
-      gc->SetPen(
-          wxPen(glyph.done ? colours.accent : colours.muted, Px(this, 1)));
-      gc->SetBrush(glyph.done ? wxBrush(colours.accent) : *wxTRANSPARENT_BRUSH);
-      gc->DrawRoundedRectangle(x, y, side, side, Px(this, 3));
-      if (glyph.done) {
-        gc->SetPen(wxPen(colours.surface, Px(this, 2)));
-        const wxPoint2DDouble tick[] = {{x + side * 0.24, y + side * 0.52},
-                                        {x + side * 0.43, y + side * 0.72},
-                                        {x + side * 0.78, y + side * 0.30}};
-        gc->StrokeLines(3, tick);
-      }
+      DrawTask(*gc, this, box, glyph.done);
     }
   }
+}
+
+int Editor::PixelOf(std::size_t position) {
+  // Lines are otherwise wrapped only when there is time.
+  EnsureVisible(GetLineCount() - 1);
+  const int at = static_cast<int>(
+      std::min(position, static_cast<std::size_t>(GetTextLength())));
+  const int line = LineFromPosition(at);
+  const int below =
+      PointFromPosition(at).y - PointFromPosition(PositionFromLine(line)).y;
+  return VisibleFromDocLine(line) * TextHeight(0) + below;
 }
 
 bool Editor::TickAt(const wxPoint& point) {
@@ -713,7 +705,8 @@ void Editor::ApplyStyles(const Settings& settings) {
   StyleSetForeground(wxSTC_STYLE_LINENUMBER, colours.muted);
 
   // Every line is as tall as the largest style, so headings stay moderate.
-  const double live_sizes[kLooks] = {1, 1.4, 1.2, 1.1, 1};
+  const double live_sizes[kLooks] = {1, kTitleScale, kSubtitleScale,
+                                     kSectionScale, 1};
   for (int style = 0; style < 4 * kLooks; ++style) {
     const int look = style / 4;
     const bool heading = look >= 1 && look <= 3;

@@ -15,6 +15,7 @@
 #include "gui/theme.h"
 #include "mandua/attachments.h"
 #include "mandua/markdown.h"
+#include "mandua/scroll_motion.h"
 
 namespace mandua::gui {
 namespace {
@@ -52,6 +53,11 @@ MarkdownView::MarkdownView(SmoothView* parent, fs::path root,
       scroller_(parent),
       root_(std::move(root)),
       settings_(settings) {
+  delete m_Parser;
+  m_Parser = page_ = new PageParser(this);
+  m_Parser->SetFS(m_FS);
+  // Setting fonts reads the last page anew, so there has to be one.
+  SetPage("<html></html>");
   m_Parser->AddTagHandler(NewStrikeHandler());
   m_Parser->AddTagHandler(NewDiagramHandler([this](int number) {
     const auto index = static_cast<std::size_t>(number);
@@ -81,17 +87,18 @@ MarkdownView::MarkdownView(SmoothView* parent, fs::path root,
     event.Skip();
     // The column is laid out in pixels, so it follows the window.
     CallAfter([this] {
-      if (IsShownOnScreen() && Column() != column_) Refill();
+      if (IsShownOnScreen() && Column() != column_) Refill(above_);
     });
   });
 }
 
-void MarkdownView::Render(const std::string& id, const std::string& source) {
+void MarkdownView::Render(const std::string& id, const std::string& source,
+                          int above) {
   const bool same = id == id_;
   id_ = id;
   source_ = source;
   if (!same) shown_.clear();
-  Refill();
+  Refill(above);
 }
 
 int MarkdownView::Column() const {
@@ -99,15 +106,46 @@ int MarkdownView::Column() const {
                     Px(this, settings_.line_width));
 }
 
-void MarkdownView::Refill() {
+std::vector<std::pair<std::size_t, int>> MarkdownView::Places() const {
+  std::vector<std::pair<std::size_t, int>> places{{0, 0}};
+  const auto add = [&places](std::size_t byte, int pixel) {
+    if (byte > places.back().first && pixel > places.back().second) {
+      places.emplace_back(byte, pixel);
+    }
+  };
+  for (const auto& [byte, cell] : page_->Places()) {
+    const auto* block = cell->GetParent();
+    add(byte,
+        block->GetAbsPos().y + block->GetIndent(wxHTML_INDENT_TOP) - above_);
+  }
+  add(source_.size(),
+      GetInternalRepresentation()->GetHeight() - above_ - below_);
+  return places;
+}
+
+void MarkdownView::Refill(int above) {
+  const bool resized = column_ != Column();
+  const auto before = Places();
   column_ = Column();
+  above_ = above;
   const Theme& colours = Colours();
   const double size = UiFont(settings_.font_size).GetFractionalPointSize();
-  const double scales[] = {0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.85};
-  int sizes[7];
-  for (int i = 0; i < 7; ++i) {
-    sizes[i] = static_cast<int>(size * scales[i] + 0.5);
-  }
+  const auto points = [](double exact) {
+    return static_cast<int>(exact + 0.5);
+  };
+  const int code =
+      points(UiFont(settings_.font_size - 1).GetFractionalPointSize());
+  const int title = points(size * kTitleScale);
+  const int sizes[7] = {code,
+                        code,
+                        points(size),
+                        points(size * kSectionScale),
+                        points(size * kSubtitleScale),
+                        title,
+                        title};
+  const Row row = RowOf(this, settings_);
+  wxFont body = UiFont(settings_.font_size);
+  body.SetFaceName(wxString::FromUTF8(settings_.editor_font.c_str()));
   markdown::HtmlStyle style;
   style.background = Hex(colours.surface);
   style.text = Hex(colours.text);
@@ -118,6 +156,15 @@ void MarkdownView::Refill() {
   style.border = Hex(colours.border);
   style.code = Hex(colours.code);
   style.width = column_;
+  style.above = above_;
+  style.below = below_ = 2 * row.Height();
+  style.measure = [&](std::string_view text) {
+    wxCoord width = 0;
+    wxCoord height = 0;
+    GetTextExtent(wxString::FromUTF8(text.data(), text.size()), &width, &height,
+                  nullptr, nullptr, &body);
+    return width;
+  };
   style.image = [this](std::string_view source) {
     return FindImage(root_, id_, source, column_);
   };
@@ -140,19 +187,30 @@ void MarkdownView::Refill() {
     return figure;
   };
   const auto html = markdown::ToHtml(markdown::Parse(source_), style);
-  const auto key =
-      settings_.editor_font + "\n" + std::to_string(sizes[2]) + "\n" + html;
+  const auto key = settings_.editor_font + "\n" + std::to_string(sizes[2]) +
+                   "\n" + std::to_string(row.Height()) + "\n" + html;
   if (key == shown_) return;
   const int position = scroller_->Position();
   const bool same = !shown_.empty();
   shown_ = key;
   Freeze();
+  page_->SetRow(row);
   SetFonts(wxString::FromUTF8(settings_.editor_font.c_str()), "JetBrains Mono",
            sizes);
-  SetBorders(Px(this, 20));
+  SetBorders(0);
   SetBackgroundColour(colours.surface);
   SetPage(wxString::FromUTF8(html.data(), html.size()));
-  scroller_->MoveTo(same ? position : 0);
+  if (same && resized) {
+    // The same blocks, wrapped at another width.
+    std::vector<std::pair<int, int>> moved;
+    const auto after = Places();
+    for (std::size_t i = 0; i < std::min(before.size(), after.size()); ++i) {
+      moved.emplace_back(before[i].second, after[i].second);
+    }
+    scroller_->MoveTo(Translate(position, moved));
+  } else {
+    scroller_->MoveTo(same ? position : 0);
+  }
   Thaw();
 }
 
