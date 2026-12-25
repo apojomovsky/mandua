@@ -203,6 +203,8 @@ int EnterSpan(MD_SPANTYPE type, void* detail, void* data) {
   if (type == MD_SPAN_IMG) {
     builder.style.image =
         Attribute(static_cast<MD_SPAN_IMG_DETAIL*>(detail)->src);
+    // It may have no description.
+    builder.Add("");
   }
   return 0;
 }
@@ -508,7 +510,10 @@ class Html {
   std::string Inline(const Span& span) {
     if (span.image.empty()) return Escape(span.text);
     const auto image = style_.image ? style_.image(span.image) : std::nullopt;
-    if (!image) return "[image: " + Escape(span.text) + "]";
+    if (!image) {
+      return "[image: " + Escape(span.text.empty() ? span.image : span.text) +
+             "]";
+    }
     std::string tag = "<img src=\"" + Escape(image->location) + "\"";
     if (image->width > 0) {
       tag += " width=\"" + std::to_string(image->width) + "\"";

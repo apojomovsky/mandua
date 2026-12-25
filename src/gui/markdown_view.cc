@@ -29,22 +29,18 @@ std::string Hex(const wxColour& colour) {
   return colour.GetAsString(wxC2S_HTML_SYNTAX).ToStdString();
 }
 
-// Only pictures really inside the notes, whatever links lead there.
-std::optional<markdown::Image> FindImage(const fs::path& root,
-                                         const std::string& id,
-                                         std::string_view source, int column) {
+}  // namespace
+
+wxImage LinkedImage(const fs::path& root, const std::string& id,
+                    std::string_view source) {
+  // Only pictures really inside the notes, whatever links lead there.
   const auto path = LinkedFile(root, id, source);
-  if (!path) return std::nullopt;
-  const wxString name = wxString::FromUTF8(path->string().c_str());
+  if (!path) return {};
   const wxLogNull quiet;
   wxImage image;
-  if (!image.LoadFile(name)) return std::nullopt;
-  return markdown::Image{
-      wxFileSystem::FileNameToURL(wxFileName(name)).utf8_string(),
-      std::min(image.GetWidth(), column)};
+  return image.LoadFile(wxString::FromUTF8(path->string().c_str())) ? image
+                                                                    : wxImage();
 }
-
-}  // namespace
 
 MarkdownView::MarkdownView(SmoothView* parent, fs::path root,
                            const Settings& settings)
@@ -165,8 +161,14 @@ void MarkdownView::Refill(int above) {
                   nullptr, nullptr, &body);
     return width;
   };
-  style.image = [this](std::string_view source) {
-    return FindImage(root_, id_, source, column_);
+  style.image =
+      [this](std::string_view source) -> std::optional<markdown::Image> {
+    const wxImage image = LinkedImage(root_, id_, source);
+    if (!image.IsOk()) return std::nullopt;
+    const wxFileName name(
+        wxString::FromUTF8(LinkedFile(root_, id_, source)->string().c_str()));
+    return markdown::Image{wxFileSystem::FileNameToURL(name).utf8_string(),
+                           std::min(image.GetWidth(), column_)};
   };
   diagrams_.clear();
   pictures_.clear();

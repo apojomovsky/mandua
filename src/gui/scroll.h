@@ -45,6 +45,11 @@ class Glide {
    */
   void By(double pixels);
 
+  /** @brief Goes on from another position, as what is shown moved.
+   * @param pixels Distance down, or up if negative.
+   */
+  void Shift(int pixels);
+
   /** @brief Stays where it is. */
   void Stop();
 
@@ -122,6 +127,11 @@ class SmoothView : public wxWindow {
    * @param position Pixels, limited to what there is.
    */
   void MoveTo(int position);
+
+  /** @brief Follows what is shown, which moved, without ending a glide.
+   * @param pixels Distance down, or up if negative.
+   */
+  void Shift(int pixels);
 
   /** @brief Adopts how the window inside scrolled or changed by itself. */
   void Follow();

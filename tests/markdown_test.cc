@@ -169,3 +169,12 @@ TEST_CASE("Diagrams are told from other code") {
   CHECK(html.find("D") < html.find("No &lt;good"));
   CHECK(Contains(html, "int"));
 }
+
+TEST_CASE("Images need no description") {
+  const auto blocks = mandua::markdown::Parse("![](a.png)");
+  REQUIRE(blocks.size() == 1);
+  REQUIRE(blocks[0].spans.size() == 1);
+  CHECK(blocks[0].spans[0].image == "a.png");
+  CHECK(mandua::markdown::ToHtml(blocks, {}).find("[image: a.png]") !=
+        std::string::npos);
+}

@@ -5,7 +5,12 @@
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
+
+#include "mandua/markdown.h"
+#include "mandua/text.h"
 
 namespace mandua::markdown {
 namespace {
@@ -31,6 +36,9 @@ struct Styler {
   // Extent of the text of the current code block.
   std::size_t block_begin = std::string_view::npos;
   std::size_t block_end = 0;
+  // Whether it is a diagram, and its text.
+  bool diagram = false;
+  std::string block;
 
   [[nodiscard]] Look Current() const {
     if (style.look == Look::kCodeBlock || table > 0) {
@@ -73,6 +81,8 @@ struct Styler {
     }
   }
 
+  void AddDiagram();
+  void AddImage(std::size_t begin, std::size_t end);
   void Line(std::size_t begin, std::size_t end);
   std::size_t Prefix(std::size_t begin, std::size_t end);
   void Gap(std::size_t begin, std::size_t end);
@@ -94,6 +104,11 @@ int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
     styler.style.look = Look::kCodeBlock;
     styler.block_begin = std::string_view::npos;
     styler.block_end = 0;
+    const auto& language = static_cast<MD_BLOCK_CODE_DETAIL*>(detail)->lang;
+    styler.block.clear();
+    styler.diagram =
+        styler.quote == 0 && language.text != nullptr &&
+        FoldCase(std::string_view(language.text, language.size)) == "mermaid";
   }
   return 0;
 }
@@ -106,6 +121,7 @@ int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
   if (type == MD_BLOCK_LI) styler.done.pop_back();
   if (type == MD_BLOCK_CODE) {
     styler.FillBlock();
+    if (styler.diagram) styler.AddDiagram();
     styler.style.look = Look::kText;
   }
   return 0;
@@ -133,6 +149,7 @@ int LeaveSpan(MD_SPANTYPE type, void*, void* data) {
 
 int Text(MD_TEXTTYPE, const MD_CHAR* text, MD_SIZE size, void* data) {
   auto& styler = *static_cast<Styler*>(data);
+  if (styler.style.look == Look::kCodeBlock) styler.block.append(text, size);
   // Some text, such as line breaks, is not part of the source.
   const std::less<const char*> before;
   const char* first = styler.source.data();
@@ -141,6 +158,72 @@ int Text(MD_TEXTTYPE, const MD_CHAR* text, MD_SIZE size, void* data) {
   }
   styler.Add(static_cast<std::size_t>(text - first), size);
   return 0;
+}
+
+std::string_view Trimmed(std::string_view line) {
+  const auto start = line.find_first_not_of(kBlank);
+  if (start == std::string_view::npos) return {};
+  return line.substr(start, line.find_last_not_of(kBlank) - start + 1);
+}
+
+// How many symbols of a fence a line starts with.
+std::size_t FenceOf(std::string_view line) {
+  if (line.empty() || (line.front() != '`' && line.front() != '~')) return 0;
+  const auto size = std::min(line.find_first_not_of(line.front()), line.size());
+  return size < 3 ? 0 : size;
+}
+
+// Adds the current code block if both of its fences are there.
+void Styler::AddDiagram() {
+  if (block_begin == std::string_view::npos) return;
+  if (block.ends_with('\n')) block.pop_back();
+  std::size_t begin = block_begin;
+  std::string_view first;
+  do {
+    if (begin == 0) return;
+    const auto stop =
+        begin == block_begin ? source.rfind('\n', begin - 1) : begin - 1;
+    if (stop == std::string_view::npos) return;
+    const auto before =
+        stop == 0 ? std::string_view::npos : source.rfind('\n', stop - 1);
+    begin = before == std::string_view::npos ? 0 : before + 1;
+    first = Trimmed(source.substr(begin, stop - begin));
+    // The first line of a list item has its marker before the fence.
+    first = first.substr(std::min(first.find_first_of("`~"), first.size()));
+  } while (FenceOf(first) == 0);
+  const std::size_t size = FenceOf(first);
+  for (std::size_t at = block_end == 0 ? 0 : block_end - 1;;) {
+    const auto next = source.find('\n', at);
+    if (next == std::string_view::npos) return;
+    at = next + 1;
+    const auto end = std::min(source.find('\n', at), source.size());
+    const auto line = Trimmed(source.substr(at, end - at));
+    if (line.empty()) continue;
+    // The end of the note or of the list closes a block too.
+    if (line.front() != first.front() || FenceOf(line) < size) return;
+    const bool carriage = end > at && source[end - 1] == '\r';
+    view.insets.push_back({Inset::Kind::kDiagram, begin,
+                           carriage ? end - 1 : end, std::move(block)});
+    return;
+  }
+}
+
+void Styler::AddImage(std::size_t begin, std::size_t end) {
+  const auto line = Trimmed(source.substr(begin, end - begin));
+  if (!line.starts_with("![") || !line.ends_with(')')) return;
+  const auto at = static_cast<std::size_t>(line.data() - source.data());
+  if (view.bytes[at].look == Look::kCodeBlock ||
+      view.bytes[at].look == Look::kTable) {
+    return;
+  }
+  auto blocks = Parse(line);
+  if (blocks.size() != 1 || blocks[0].spans.size() != 1 ||
+      blocks[0].spans[0].image.empty()) {
+    return;
+  }
+  const bool carriage = end > begin && source[end - 1] == '\r';
+  view.insets.push_back({Inset::Kind::kImage, begin, carriage ? end - 1 : end,
+                         std::move(blocks[0].spans[0].image)});
 }
 
 bool Digit(char c) {
@@ -305,8 +388,13 @@ LiveView ViewLive(std::string_view source) {
   for (std::size_t begin = 0; begin < source.size();) {
     const auto stop = std::min(source.find('\n', begin), source.size());
     styler.Line(begin, stop);
+    styler.AddImage(begin, stop);
     begin = stop + 1;
   }
+  std::sort(styler.view.insets.begin(), styler.view.insets.end(),
+            [](const Inset& a, const Inset& b) {
+              return a.begin < b.begin;
+            });
   return std::move(styler.view);
 }
 
