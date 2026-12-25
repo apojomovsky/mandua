@@ -2,6 +2,7 @@
 
 #include <wx/bitmap.h>
 #include <wx/html/htmlwin.h>
+#include <wx/image.h>
 
 #include <filesystem>
 #include <functional>
@@ -14,6 +15,15 @@
 #include "mandua/settings.h"
 
 namespace mandua::gui {
+
+/** @brief Loads an image of a note.
+ * @param root Notes directory.
+ * @param id Note that shows it.
+ * @param source Address as written.
+ * @return Image, or an invalid one if it is not a picture inside the notes.
+ */
+wxImage LinkedImage(const std::filesystem::path& root, const std::string& id,
+                    std::string_view source);
 
 /** @brief A note shown as formatted text. */
 class MarkdownView : public wxHtmlWindow {

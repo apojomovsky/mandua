@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "gui/insets.h"
 #include "gui/scroll.h"
 #include "mandua/format.h"
 #include "mandua/live_view.h"
@@ -144,6 +145,14 @@ class Editor : public wxStyledTextCtrl {
     drop_ = std::move(drop);
   }
 
+  /** @brief Sets how images of the note are found.
+   * @param find Gets the image at an address as written in the note, or an
+   *             invalid one.
+   */
+  void OnImage(std::function<wxImage(const std::string&)> find) {
+    find_image_ = std::move(find);
+  }
+
  private:
   class Drop;
 
@@ -153,6 +162,13 @@ class Editor : public wxStyledTextCtrl {
   void Change(const markdown::TextEdit& edit);
   [[nodiscard]] std::string_view Contents();
   void DrawGlyphs();
+  wxBitmap DrawInset(const markdown::Inset& inset, int width,
+                     std::string& problem);
+  // Opens the diagram at a point.
+  bool OpenDiagram(const wxPoint& point);
+  // Goes into a picture beside the cursor instead of what a key does; false if
+  // there is none.
+  bool EnterPicture(int key);
   [[nodiscard]] wxRect GlyphArea(const markdown::Glyph& glyph);
   bool TickAt(const wxPoint& point);
   void CentreColumn();
@@ -166,6 +182,9 @@ class Editor : public wxStyledTextCtrl {
   void ShowMode();
 
   SmoothView* scroller_;
+  Insets insets_;
+  int font_size_ = 0;
+  std::function<wxImage(const std::string&)> find_image_;
   // Width the column was centred in.
   int centred_ = -1;
   markdown::LiveView live_;

@@ -22,14 +22,38 @@ app follows [spec 0017](0017-terminal-editor.md).
   the cursor is inside them, or on the line of a rule.
 - Clicking a checkbox ticks or unticks it, as one undo step.
 - Code blocks have a background. Tables use the code font.
-- Tables, images, link definitions and code fences stay as source. The formatted
-  view shows those.
+- Tables, link definitions and code fences stay as source. The formatted view shows
+  those.
+- Diagrams and images are drawn; see below.
 - All lines have the same height, so headings are at most 1.4 times the text.
 - Text does not move while a mouse button is down.
 - A lone `-` under a paragraph starts a list item here, although Markdown would
   make the paragraph a heading.
 - `Toggle Live Preview` switches to plain source, where every symbol shows and
   headings are as large as the text. On by default.
+
+## Pictures
+
+A code block marked `mermaid`, and an image alone on its line, are shown as a picture in
+place of their lines, unless they are quoted.
+
+- When the cursor or part of a selection is inside, their lines show, with the picture
+  below. They stay so when the app loses the keyboard focus, so nothing jumps.
+- The row with the cursor, or else the first visible one, stays where it is on the
+  screen when a picture appears, changes or goes away.
+- Clicking a picture, or reaching it with a key from either side, puts the cursor inside.
+  `Ctrl`+click on a diagram opens it in its own window.
+- A selection that ends on a picture takes all of its lines. In Vim's visual modes the
+  lines show instead.
+- `Backspace` after a picture and `Delete` before it, where they would join its last or
+  first line with text, only move the cursor inside.
+- While typing, a diagram is drawn 300 ms after the last key. If it cannot be drawn, the
+  last picture stays, dimmed, with the reason below it. Without the cursor inside, what
+  cannot be drawn shows its source and the reason.
+- A missing image, or one from an address, stays as source.
+- Pictures are drawn when they are about two screens away, so opening a note with many
+  takes no longer.
+- Pictures never change the note, nor what undo does.
 
 ## Formatting
 

@@ -10,6 +10,7 @@
 #include <memory>
 #include <utility>
 
+#include "gui/diagram_view.h"
 #include "gui/marks.h"
 #include "gui/theme.h"
 #include "mandua/wiki_links.h"
@@ -115,7 +116,16 @@ class Editor::Drop : public wxDropTarget {
 Editor::Editor(SmoothView* parent, const Settings& settings)
     : wxStyledTextCtrl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                        wxBORDER_NONE),
-      scroller_(parent) {
+      scroller_(parent),
+      insets_(
+          *this, *parent,
+          [this](const markdown::Inset& inset, int width,
+                 std::string& problem) {
+            return DrawInset(inset, width, problem);
+          },
+          [this] {
+            if (!wxGetMouseState().LeftIsDown()) ShowLive();
+          }) {
   SetCodePage(wxSTC_CP_UTF8);
   for (int margin = 0; margin < 5; ++margin) SetMarginWidth(margin, 0);
   SetMarginType(0, wxSTC_MARGIN_NUMBER);
@@ -149,6 +159,9 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
     if (event.GetSize().GetWidth() != centred_) {
       centred_ = event.GetSize().GetWidth();
       CentreColumn();
+      CallAfter([this] {
+        ShowLive();
+      });
     }
     event.Skip();
   });
@@ -218,6 +231,7 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
   });
   Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
     if (TickAt(event.GetPosition())) return;
+    if (event.ControlDown() && OpenDiagram(event.GetPosition())) return;
     if (event.ControlDown() && follow_) {
       const int position = PositionFromPointClose(event.GetX(), event.GetY());
       if (position >= 0) {
@@ -323,6 +337,7 @@ void Editor::ShowLive() {
   const auto length = static_cast<std::size_t>(GetTextLength());
   if (stale_) {
     live_ = markdown::ViewLive({GetCharacterPointer(), length});
+    insets_.Set(live_preview_ ? live_.insets : std::vector<markdown::Inset>());
     stale_ = false;
     MarkLinks();
   }
@@ -372,6 +387,76 @@ void Editor::ShowLive() {
   // Lines are wrapped anew when their text changes, but not when showing
   // symbols makes them longer. Setting any style wraps them all again.
   if (resized) StyleSetVisible(kHiddenStyle, false);
+  const bool visual =
+      vim_.Mode() == VimMode::kVisual || vim_.Mode() == VimMode::kVisualLine;
+  insets_.Arrange(
+      {.focused = HasFocus(),
+       .extend = !visual,
+       .width = std::min(Px(this, line_width_),
+                         GetClientSize().GetWidth() - 2 * Indent())});
+}
+
+wxBitmap Editor::DrawInset(const markdown::Inset& inset, int width,
+                           std::string& problem) {
+  if (inset.kind == markdown::Inset::Kind::kDiagram) {
+    return DrawDiagram(this, inset.source, font_size_, width, problem);
+  }
+  wxImage image = find_image_ ? find_image_(inset.source) : wxImage();
+  if (!image.IsOk()) return {};
+  if (image.GetWidth() > width) {
+    const int height = static_cast<int>(static_cast<double>(image.GetHeight()) *
+                                        width / image.GetWidth());
+    image.Rescale(width, std::max(height, 1), wxIMAGE_QUALITY_HIGH);
+  }
+  return wxBitmap(image);
+}
+
+bool Editor::OpenDiagram(const wxPoint& point) {
+  using Kind = markdown::Inset::Kind;
+  const auto all = insets_.All();
+  const std::size_t at = insets_.At(point);
+  if (at >= all.size() || all[at].kind != Kind::kDiagram) return false;
+  std::vector<std::string> sources;
+  std::size_t first = 0;
+  for (std::size_t i = 0; i < all.size(); ++i) {
+    if (i == at) first = sources.size();
+    if (all[i].kind == Kind::kDiagram) sources.push_back(all[i].source);
+  }
+  ShowDiagrams(this, std::move(sources), first);
+  return true;
+}
+
+bool Editor::EnterPicture(int key) {
+  const int position = GetCurrentPos();
+  const int line = LineFromPosition(position);
+  const int start = PositionFromLine(line);
+  const int end = GetLineEndPosition(line);
+  if (GetSelectionStart() != GetSelectionEnd() || insets_.Over(line)) {
+    return false;
+  }
+  if (key == WXK_UP) {
+    // The first row of the line, below a picture.
+    const auto* above = line > 0 ? insets_.Over(line - 1) : nullptr;
+    if (!above || PointFromPosition(position).y != PointFromPosition(start).y) {
+      return false;
+    }
+    GotoPos(PositionFromLine(line - 1));
+    return true;
+  }
+  if (start == end) return false;
+  if (key == WXK_BACK && position == start && line > 0) {
+    if (const auto* above = insets_.Over(line - 1)) {
+      GotoPos(static_cast<int>(above->end));
+      return true;
+    }
+  }
+  if (key == WXK_DELETE && position == end) {
+    if (const auto* below = insets_.Over(line + 1)) {
+      GotoPos(static_cast<int>(below->begin));
+      return true;
+    }
+  }
+  return false;
 }
 
 wxRect Editor::GlyphArea(const markdown::Glyph& glyph) {
@@ -385,6 +470,7 @@ void Editor::DrawGlyphs() {
   using Kind = markdown::Glyph::Kind;
   wxPaintDC dc(this);
   const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+  insets_.Paint(dc);
   const Theme& colours = Colours();
   const wxSize area = GetClientSize();
   const auto first = static_cast<std::size_t>(
@@ -394,6 +480,9 @@ void Editor::DrawGlyphs() {
     const wxRect box = GlyphArea(glyph);
     if (box.y > area.GetHeight()) break;
     if (styles_[glyph.begin] != kRoomStyle) continue;
+    if (!GetLineVisible(LineFromPosition(static_cast<int>(glyph.begin)))) {
+      continue;
+    }
     if (glyph.kind == Kind::kBullet) {
       DrawBullet(*gc, this, box);
     } else if (glyph.kind == Kind::kQuote) {
@@ -410,7 +499,9 @@ void Editor::DrawGlyphs() {
 
 int Editor::PixelOf(std::size_t position) {
   // Lines are otherwise wrapped only when there is time.
-  EnsureVisible(GetLineCount() - 1);
+  int end = GetLineCount() - 1;
+  while (end > 0 && !GetLineVisible(end)) --end;
+  EnsureVisible(end);
   const int at = static_cast<int>(
       std::min(position, static_cast<std::size_t>(GetTextLength())));
   const int line = LineFromPosition(at);
@@ -566,6 +657,10 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
       return;
     }
   }
+  if (types && event.GetModifiers() == wxMOD_NONE && !AutoCompActive() &&
+      EnterPicture(code)) {
+    return;
+  }
   if (!vim_enabled_) return event.Skip();
   std::string_view key;
   if (event.ControlDown()) {
@@ -629,6 +724,7 @@ void Editor::Load(const std::string& contents, bool read_only) {
   SetReadOnly(false);
   SetEOLMode(contents.find("\r\n") != std::string::npos ? wxSTC_EOL_CRLF
                                                         : wxSTC_EOL_LF);
+  insets_.Clear();
   ClearAll();
   AppendTextRaw(contents.data(), static_cast<int>(contents.size()));
   EmptyUndoBuffer();
@@ -731,6 +827,10 @@ void Editor::ApplyStyles(const Settings& settings) {
   StyleSetVisible(kHiddenStyle, false);
   StyleSetForeground(kRoomStyle, colours.surface);
   styles_.assign(static_cast<std::size_t>(GetTextLength()), kNoStyle);
+  font_size_ = settings.font_size;
+  insets_.SetLook(kHiddenStyle, UiFont(settings.font_size - 1));
+  insets_.Clear();
+  stale_ = true;
   ShowLive();
 }
 

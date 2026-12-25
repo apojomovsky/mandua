@@ -2,7 +2,7 @@
 
 Status: accepted
 
-A code block marked `mermaid` is shown as a diagram where a note is read, as on GitHub:
+A code block marked `mermaid` is shown as a diagram, as on GitHub:
 a picture in the desktop app, and a drawing of lines and text in the terminal app.
 
 ## Engine
@@ -33,7 +33,8 @@ formulas, PDF and JPEG.
   nothing, and size and time are limited, as Mermaid does with 50,000 characters.
 - A drawing is kept until the note, the theme or the width changes, so typing beside a
   preview only draws the diagram that changed.
-- The source stays as it is in the editor, live preview included.
+- The live preview of the desktop app shows them too, as
+  [spec 0015](0015-live-editing.md) says. In the terminal app, editing shows the source.
 
 ## Desktop app
 

@@ -138,8 +138,10 @@ Element Flow(const std::vector<Span>& spans, Page& page) {
       end_line();
       continue;
     }
-    const std::string text =
-        Clean(span.image.empty() ? span.text : "[image: " + span.text + "]");
+    const std::string text = Clean(
+        span.image.empty()
+            ? span.text
+            : "[image: " + (span.text.empty() ? span.image : span.text) + "]");
     std::size_t start = 0;
     std::size_t length = 0;
     for (std::size_t i = 0; i < text.size(); ++i) {

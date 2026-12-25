@@ -102,14 +102,14 @@ are editing, and clicking a checkbox ticks it. *Toggle Live Preview* switches to
 plain source. A row of buttons above the note sets the text style and adds bold,
 italic, lists, checklists, quotes, code and links; the same actions are in the
 Format menu and the palette, and *Toggle Formatting Bar* hides the row. `Enter`
-continues a list. Tables and images are drawn only in the formatted note, which
-looks the same otherwise and opens at the place where you were. See
+continues a list. Images on a line of their own are shown; the cursor brings
+their source back. Tables are drawn only in the formatted note, which looks the
+same otherwise and opens at the place where you were. See
 the [live editing specification](specs/0015-live-editing.md).
 
 ## Diagrams
 
-A code block marked `mermaid` is shown as a diagram in the formatted note, as on
-GitHub:
+A code block marked `mermaid` is shown as a diagram, as on GitHub:
 
     ```mermaid
     flowchart LR
@@ -117,7 +117,9 @@ GitHub:
       B -->|yes| C[(Server)]
     ```
 
-The desktop app draws a picture; click it to zoom and move around. The terminal app
+The desktop app draws a picture, also while you write: click it to edit its source,
+with the picture below. `Ctrl`+click, or a click in the formatted note, opens it to
+zoom and move around. The terminal app
 draws it with lines and text; `z` shows it whole when it is wider than the window. A
 diagram with a mistake shows its source and what is wrong. The layout can differ
 slightly from GitHub's. See the [diagrams specification](specs/0026-diagrams.md).

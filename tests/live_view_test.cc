@@ -1,8 +1,11 @@
 #include "mandua/live_view.h"
 
 #include <string>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+
+#include "mandua/markdown.h"
 
 namespace {
 
@@ -106,5 +109,45 @@ TEST_CASE("Any prefix of a note can be shown") {
       REQUIRE(glyph.begin < glyph.end);
       REQUIRE(glyph.end <= size);
     }
+  }
+}
+
+TEST_CASE("Diagrams and images say which lines they stand for") {
+  using mandua::markdown::Inset;
+  const auto lines = [](const std::string& source) {
+    std::vector<std::string> all;
+    for (const auto& inset : ViewLive(source).insets) {
+      all.push_back(source.substr(inset.begin, inset.end - inset.begin));
+    }
+    return all;
+  };
+  const std::string diagram = "```mermaid\nflowchart LR\n\n  A --> B\n```";
+  const std::string note = "a\n\n" + diagram + "\n\n![x](y%20z.png)\nb\n";
+  CHECK(lines(note) == std::vector<std::string>{diagram, "![x](y%20z.png)"});
+  const auto insets = ViewLive(note).insets;
+  CHECK(insets[0].kind == Inset::Kind::kDiagram);
+  // The same as in the formatted note, so that it is drawn once.
+  CHECK(insets[0].source ==
+        mandua::markdown::DiagramsIn(mandua::markdown::Parse(note)).at(0));
+  CHECK(insets[1].kind == Inset::Kind::kImage);
+  CHECK(insets[1].source == "y%20z.png");
+
+  const std::string longer = "~~~~ Mermaid x\n\n~~~\nb\n~~~~~  ";
+  CHECK(lines(longer) == std::vector<std::string>{longer});
+  CHECK(lines("```mermaid\r\na\r\n```\r\nb") ==
+        std::vector<std::string>{"```mermaid\r\na\r\n```"});
+  CHECK(lines("- a\n\n  ```mermaid\n  b\n  ```\n- c") ==
+        std::vector<std::string>{"  ```mermaid\n  b\n  ```"});
+  CHECK(lines("  ![](a.png) \n![b](c.png)\r\n").size() == 2);
+}
+
+TEST_CASE("Unfinished, quoted and other lines are not pictures") {
+  for (const std::string source :
+       {"```mermaid\na", "```mermaid\n", "```mermaid\n```", "```mermaid",
+        "- ```mermaid\n  a\n\nb\n```", "> ```mermaid\n> a\n> ```",
+        "```cpp\na\n```", "a ![b](c.png)", "![b](c.png) a", "> ![b](c.png)",
+        "```\n![b](c.png)\n```", "    ![b](c.png)", "![b][c]", "![b]()"}) {
+    CAPTURE(source);
+    CHECK(ViewLive(source).insets.empty());
   }
 }

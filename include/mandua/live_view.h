@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -71,12 +72,33 @@ struct Glyph {
   bool done = false;
 };
 
+/** @brief Whole lines that a picture can stand for. */
+struct Inset {
+  /** @brief What the picture shows. */
+  enum class Kind : std::uint8_t {
+    /** @brief A code block marked `mermaid`. */
+    kDiagram,
+    /** @brief An image with nothing else on its line. */
+    kImage,
+  };
+  /** @brief What the picture shows. */
+  Kind kind;
+  /** @brief Start of the first line. */
+  std::size_t begin;
+  /** @brief End of the last line, before its line break. */
+  std::size_t end;
+  /** @brief Mermaid source, or address of the image as written. */
+  std::string source;
+};
+
 /** @brief Appearance of a note while it is edited. */
 struct LiveView {
   /** @brief One entry for every byte of the source. */
   std::vector<ByteStyle> bytes;
   /** @brief Symbols to draw, in order. */
   std::vector<Glyph> glyphs;
+  /** @brief Diagrams and images outside of quotes, in order. */
+  std::vector<Inset> insets;
 };
 
 /** @brief Works out how to show Markdown that stays editable.

@@ -104,6 +104,17 @@ bool Glide::Step(double now) {
   return false;
 }
 
+void Glide::Shift(int pixels) {
+  const double left = tick_ != 0 ? motion_.Target() - target_.position() : 0;
+  target_.move(
+      std::clamp(target_.position() + pixels, 0, std::max(target_.limit(), 0)));
+  if (tick_ == 0 || pixels == 0) return;
+  const double from = target_.position();
+  motion_.Start(
+      from, std::clamp(from + left, 0.0, std::max<double>(target_.limit(), 0)),
+      Now());
+}
+
 void Glide::Stop() {
   rest_ = 0;
   if (tick_ == 0) return;
@@ -173,6 +184,11 @@ int SmoothView::Limit() const {
 void SmoothView::MoveTo(int position) {
   glide_.Stop();
   Place(position);
+}
+
+void SmoothView::Shift(int pixels) {
+  // The window inside may have scrolled by itself too.
+  glide_.Shift(pixels + (steps_.position() - step_) * size_);
 }
 
 void SmoothView::Follow() {

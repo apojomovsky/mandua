@@ -76,6 +76,9 @@ Document::Document(wxWindow* parent, EditSession session,
   gap_ = sizer->AddSpacer(Px(this, 18));
   sizer->Add(views_, 1, wxEXPAND);
   SetSizer(sizer);
+  editor_->OnImage([this](const std::string& address) {
+    return LinkedImage(root_, Id(), address);
+  });
   editor_->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     formats_->SetIndent(editor_->Indent());
     event.Skip();
