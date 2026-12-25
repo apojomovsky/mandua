@@ -105,6 +105,13 @@ TEST_CASE("Diagrams take other colours, unless they choose a theme") {
   const std::string plain = "flowchart LR\n  A --> B";
   CHECK(diagrams.Picture(plain, own)->content !=
         diagrams.Picture(plain, {})->content);
+  for (const std::string source :
+       {"pie\n  \"a\" : 1\n  \"b\" : 2", "mindmap\n  root\n    a\n    b",
+        "xychart-beta\n  bar [1, 2]"}) {
+    CAPTURE(source);
+    CHECK(diagrams.Picture(source, own)->content !=
+          diagrams.Picture(source, {})->content);
+  }
   const std::string named = "---\ntitle: a\n---\nflowchart LR\n  A --> theme";
   CHECK(diagrams.Picture(named, own)->content !=
         diagrams.Picture(named, {})->content);

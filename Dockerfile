@@ -25,6 +25,9 @@ ENV CARGO_PROFILE_RELEASE_OPT_LEVEL=z CARGO_PROFILE_RELEASE_LTO=fat \
 RUN sed -i 's/^\( *\)encoder.set_depth(.*/&\n\1encoder.set_compression(png::Compression::Fastest);/' \
       crates/merman-export/src/raster.rs \
     && grep -q Compression::Fastest crates/merman-export/src/raster.rs \
+    && sed -i 's/map_or("hidden", |(_, value)| value.as_ref())/map_or("visible", |(_, value)| value.as_ref())/' \
+      crates/merman-render-core/src/svg_fallback.rs \
+    && grep -q 'map_or("visible"' crates/merman-render-core/src/svg_fallback.rs \
     && for crate in tiny-skia tiny-skia-path png fdeflate crc32fast simd-adler32 merman-export; do \
          printf '[profile.release.package.%s]\nopt-level = 3\n' "$crate" >>Cargo.toml; \
        done
