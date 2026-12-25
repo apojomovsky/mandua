@@ -94,6 +94,27 @@ TEST_CASE("Every kind of diagram is drawn as a picture") {
   }
 }
 
+TEST_CASE("Diagrams take other colours, unless they choose a theme") {
+  Diagrams diagrams;
+  const mandua::PictureLook own = {
+      .colours = {{"#101010", "#202020", "#ff0000", "#00ff00", "#ffffff"}}};
+  for (const auto& [name, source] : kKinds) {
+    CAPTURE(name);
+    CHECK(diagrams.Picture(source, own)->problem.empty());
+  }
+  const std::string plain = "flowchart LR\n  A --> B";
+  CHECK(diagrams.Picture(plain, own)->content !=
+        diagrams.Picture(plain, {})->content);
+  const std::string named = "---\ntitle: a\n---\nflowchart LR\n  A --> theme";
+  CHECK(diagrams.Picture(named, own)->content !=
+        diagrams.Picture(named, {})->content);
+  for (const std::string settings : {"%%{init: {'theme': 'forest'}}%%\n",
+                                     "---\nconfig:\n  theme: forest\n---\n"}) {
+    CHECK(diagrams.Picture(settings + plain, own)->content ==
+          diagrams.Picture(settings + plain, {})->content);
+  }
+}
+
 TEST_CASE("Every kind of diagram is drawn with characters") {
   Diagrams diagrams;
   for (const auto& [name, source] : kKinds) {

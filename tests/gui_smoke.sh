@@ -376,7 +376,10 @@ eventually grep -q "source and beside it" "$notes/preview.md"
 # The first line of the preview is a link to another note.
 key ctrl+k v
 key ctrl+shift+v
-xdotool mousemove 390 133 click 1
+# It opened at the end, where the editor was.
+xdotool mousemove 700 400 click --repeat 20 --delay 10 4
+sleep 0.5
+xdotool mousemove 390 143 click 1
 sleep 1
 shot 21-followed-link
 key ctrl+q
@@ -491,7 +494,7 @@ open Jump
 shot 31-wiki-link
 key ctrl+shift+v
 shot 32-wiki-preview
-xdotool mousemove 390 133 click 1
+xdotool mousemove 390 143 click 1
 sleep 1
 key ctrl+shift+v
 key ctrl+End

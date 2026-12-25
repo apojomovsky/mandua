@@ -35,3 +35,14 @@ TEST_CASE("a glide can be sent further before it ends") {
   CHECK(motion.At(now) == at);
   CHECK(motion.At(now + ScrollMotion::kDuration) == 160);
 }
+
+TEST_CASE("the same place is found in another layout") {
+  const std::vector<std::pair<int, int>> pairs = {
+      {0, 0}, {100, 100}, {200, 500}};
+  CHECK(mandua::Translate(40, pairs) == 40);
+  CHECK(mandua::Translate(100, pairs) == 100);
+  CHECK(mandua::Translate(150, pairs) == 300);
+  // Past the last one they go on alike.
+  CHECK(mandua::Translate(230, pairs) == 530);
+  CHECK(mandua::Translate(7, {}) == 7);
+}

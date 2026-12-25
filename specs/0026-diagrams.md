@@ -26,6 +26,8 @@ formulas, PDF and JPEG.
 
 - The language is the first word after the fence, in any case.
 - Diagrams are drawn in the classic look of Mermaid, dark or light like the app.
+- In the desktop app, boxes, lines and text take the colours of the app, unless the
+  diagram chooses a theme. Kinds that tell things apart by colour keep their colours.
 - What cannot be drawn is shown as the code it is, with one line saying why.
 - A note is not trusted. Drawing reads no files and uses no network, links in diagrams do
   nothing, and size and time are limited, as Mermaid does with 50,000 characters.

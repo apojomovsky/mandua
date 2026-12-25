@@ -296,6 +296,11 @@ wxBitmap DrawDiagram(const wxWindow* window, const std::string& source,
   look.scale =
       size * kPixelsPerPoint / kUnits * Px(window, 100) / 100 * density;
   look.width = static_cast<int>(width * density);
+  const auto hex = [](const wxColour& colour) {
+    return colour.GetAsString(wxC2S_HTML_SYNTAX).utf8_string();
+  };
+  look.colours = {hex(colours.surface), hex(colours.raised),
+                  hex(colours.accent), hex(colours.muted), hex(colours.text)};
   const auto drawing = SharedDiagrams().Picture(source, look);
   problem = drawing->problem;
   return Decode(drawing->content, density);

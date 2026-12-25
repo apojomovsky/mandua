@@ -55,6 +55,12 @@ class Editor : public wxStyledTextCtrl {
    */
   void Uncover(std::size_t position);
 
+  /** @brief Gets where something is.
+   * @param position Byte of the note.
+   * @return Pixels from the start of the note to its row.
+   */
+  [[nodiscard]] int PixelOf(std::size_t position);
+
   /** @brief Gets the document.
    * @return Exact bytes of the edited note.
    */

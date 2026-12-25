@@ -171,6 +171,49 @@ int PngWidth(const std::string& png) {
   return width;
 }
 
+// In its settings, which come before anything else.
+bool ChoosesTheme(const std::string& source) {
+  const std::size_t start = source.find_first_not_of(" \t\r\n");
+  if (start == std::string::npos) return false;
+  const bool front = source.compare(start, 3, "---") == 0;
+  if (!front && source.compare(start, 3, "%%{") != 0) return false;
+  const std::size_t end = source.find(front ? "\n---" : "}%%", start + 3);
+  return source.substr(start, end - start).find("theme") != std::string::npos;
+}
+
+// Names of Mermaid for the parts that most kinds have.
+Json Variables(const DiagramColours& colours) {
+  Json variables = {{"fontFamily", "Inter, sans-serif"}};
+  for (const char* name :
+       {"primaryColor", "mainBkg", "actorBkg", "labelBoxBkgColor", "stateBkg",
+        "activationBkgColor", "personBkg", "requirementBackground"}) {
+    variables[name] = colours.fill;
+  }
+  for (const char* name :
+       {"primaryBorderColor", "nodeBorder", "actorBorder",
+        "labelBoxBorderColor", "stateBorder", "activationBorderColor",
+        "personBorder", "requirementBorderColor", "clusterBorder"}) {
+    variables[name] = colours.outline;
+  }
+  for (const char* name :
+       {"lineColor", "defaultLinkColor", "signalColor", "actorLineColor",
+        "transitionColor", "arrowheadColor", "relationColor"}) {
+    variables[name] = colours.line;
+  }
+  for (const char* name :
+       {"textColor", "primaryTextColor", "nodeTextColor", "titleColor",
+        "actorTextColor", "signalTextColor", "labelTextColor", "loopTextColor",
+        "classText", "stateLabelColor", "transitionLabelColor",
+        "requirementTextColor", "relationLabelColor"}) {
+    variables[name] = colours.text;
+  }
+  for (const char* name : {"background", "edgeLabelBackground", "clusterBkg",
+                           "relationLabelBackground", "labelBackgroundColor"}) {
+    variables[name] = colours.surface;
+  }
+  return variables;
+}
+
 // The same diagram from top to bottom, if it goes from side to side.
 std::optional<std::string> Upright(const std::string& source) {
   static const std::regex sideways(
@@ -292,14 +335,15 @@ Diagrams::~Diagrams() = default;
 
 std::shared_ptr<const Drawing> Diagrams::Picture(const std::string& source,
                                                  const PictureLook& look) {
-  return Remember({source, Today(), look.dark, look.scale, look.width}, [&] {
-    return DrawPicture(source, look);
-  });
+  return Remember(
+      {source, Today(), look.dark, look.scale, look.width, look.colours}, [&] {
+        return DrawPicture(source, look);
+      });
 }
 
 std::shared_ptr<const Drawing> Diagrams::Text(const std::string& source,
                                               int columns) {
-  return Remember({source, Today(), false, 0, columns}, [&] {
+  return Remember({source, Today(), false, 0, columns, std::nullopt}, [&] {
     return DrawText(source, columns);
   });
 }
@@ -327,6 +371,9 @@ Drawing Diagrams::DrawPicture(const std::string& source,
       {"fixed_today", Today()},
       {"site_config", {{"theme", look.dark ? "dark" : "default"}}},
       {"raster", {{"scale", look.scale}, {"matte", "transparent"}}}};
+  if (look.colours && !ChoosesTheme(source)) {
+    options["site_config"]["themeVariables"] = Variables(*look.colours);
+  }
   MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
   const Engine* engine = engine_.get();
   const auto draw = [&] {

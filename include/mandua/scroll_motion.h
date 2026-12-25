@@ -1,5 +1,8 @@
 #pragma once
 
+#include <utility>
+#include <vector>
+
 namespace mandua {
 
 /** @brief Glides from one scroll position to another, slowing down. */
@@ -43,5 +46,13 @@ class ScrollMotion {
   double to_ = 0;
   double start_ = 0;
 };
+
+/** @brief Finds the same place in something laid out in another way.
+ * @param at Position in the first layout.
+ * @param pairs Positions of the same things in both, rising.
+ * @return Position in the second layout, in proportion between two things.
+ */
+[[nodiscard]] int Translate(int at,
+                            const std::vector<std::pair<int, int>>& pairs);
 
 }  // namespace mandua

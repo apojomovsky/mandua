@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
@@ -26,7 +27,7 @@ struct Span {
   bool wiki = false;
   /** @brief Image source, when an image. */
   std::string image;
-  /** @brief A forced line break, without text. */
+  /** @brief A line break, without text. */
   bool line_break = false;
 };
 
@@ -68,6 +69,8 @@ struct Block {
   bool header = false;
   /** @brief Whether a task item is done; empty for other blocks. */
   std::optional<bool> task;
+  /** @brief Byte of the note where its text begins, if it has any. */
+  std::optional<std::size_t> begin;
   /** @brief Inline content. */
   std::vector<Span> spans;
   /** @brief Nested blocks, which follow `spans`. */
@@ -127,7 +130,14 @@ struct Figure {
   std::string problem;
 };
 
-/** @brief Looks of the HTML produced. */
+/** @brief Looks of the HTML produced.
+ *
+ * Sizes of text are 2 for code, 3 for text and 4 to 6 for headings. The viewer
+ * has to know three more tags: `<mark kind="...">` for a `bullet`, a `task`,
+ * one that is `done` or a `rule`, `<place at="...">` for the byte of the note
+ * shown there, and
+ * `<room height="...">`. It also leaves the space above `<p>`.
+ */
 struct HtmlStyle {
   /** @brief Background, as `#rrggbb`. */
   std::string background = "#ffffff";
@@ -147,6 +157,12 @@ struct HtmlStyle {
   std::string code = "#8a3ffc";
   /** @brief Column width in pixels. */
   int width = 800;
+  /** @brief Room above the note in pixels. */
+  int above = 0;
+  /** @brief Room below the note in pixels. */
+  int below = 0;
+  /** @brief Measures text in pixels, to line up what follows marks. */
+  std::function<int(std::string_view text)> measure;
   /** @brief Finds images; an empty optional shows the description. */
   std::function<std::optional<Image>(std::string_view source)> image;
   /** @brief Draws the source of a diagram; if empty, it is only code. */

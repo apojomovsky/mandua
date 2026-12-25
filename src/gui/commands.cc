@@ -583,7 +583,7 @@ void MainFrame::Peek(MarkdownView& view, const ListItem& item) {
                    : "*This file is not UTF-8 text.*";
     });
   }
-  view.Render(item.key.utf8_string(), source);
+  view.Render(item.key.utf8_string(), source, Px(this, 18));
 }
 
 void MainFrame::NextTabCommand() {

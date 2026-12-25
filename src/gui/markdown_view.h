@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "gui/page.h"
 #include "gui/scroll.h"
 #include "mandua/settings.h"
 
@@ -28,8 +29,15 @@ class MarkdownView : public wxHtmlWindow {
   /** @brief Shows a note, keeping the scroll position if it is the same one.
    * @param id Note identifier.
    * @param source Markdown to show.
+   * @param above Room above it, in pixels.
    */
-  void Render(const std::string& id, const std::string& source);
+  void Render(const std::string& id, const std::string& source, int above);
+
+  /** @brief Gets where the blocks of the note are.
+   * @return Bytes of the note and their pixels from its start, both rising,
+   * with its start and end.
+   */
+  [[nodiscard]] std::vector<std::pair<std::size_t, int>> Places() const;
 
   /** @brief Sets what happens when a link is clicked.
    * @param follow Receives the target as written.
@@ -43,7 +51,7 @@ class MarkdownView : public wxHtmlWindow {
   /** @endcond */
 
  private:
-  void Refill();
+  void Refill(int above);
   int Column() const;
 
   SmoothView* scroller_;
@@ -58,6 +66,10 @@ class MarkdownView : public wxHtmlWindow {
   // Everything that affects the page, to leave it alone when nothing changed.
   std::string shown_;
   int column_ = 0;
+  int above_ = 0;
+  int below_ = 0;
+  // Owned by the viewer.
+  PageParser* page_;
 };
 
 }  // namespace mandua::gui
