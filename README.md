@@ -74,8 +74,8 @@ mandua/install.sh
 On Linux it needs an x86_64 processor and glibc 2.38 or newer, and the desktop app needs
 GTK 3, which most desktops have.
 
-**On Android,** open the APK on the phone and allow the installation when asked. So far the app
-has only been run in an emulator, never on a real phone, so reports are welcome.
+**On Android,** open the APK on the phone and allow the installation when asked. It has been
+tried on very few real phones so far, so reports are welcome.
 
 [SHA256SUMS](https://github.com/apojomovsky/mandua/releases/latest/download/SHA256SUMS) checks
 the downloads. To build it yourself, see [Development](docs/development.md).
@@ -163,7 +163,7 @@ as with any new program that can edit them.
 
 ## Contributing
 
-Bug reports are the most useful help now, above all from real Android phones and from other
+Bug reports are the most useful help now, above all from other Android phones and from other
 Linux distributions. Please [open an issue](https://github.com/apojomovsky/mandua/issues) with
 the output of `mandua version`. To change the code, start with
 [Development](docs/development.md); the reasons behind each part are in [specs/](specs/).

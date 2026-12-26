@@ -4,7 +4,7 @@ The same notes on a phone with Android 11 or newer and a 64-bit ARM processor: f
 search, editing with formats and diagrams drawn in place, the formatted view and
 synchronization.
 
-**It has only been run in an emulator so far, never on a real phone.** Please
+It is tested in an emulator, and has been tried on very few real phones. Please
 [tell us](https://github.com/apojomovsky/mandua/issues) how it goes on yours.
 
 ## Installing

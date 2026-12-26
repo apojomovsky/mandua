@@ -102,8 +102,8 @@ and undo are those of the system.
 | Integration | Kotlin with the real core, in the Java machine; every test of the core on Android |
 | End to end | The app in emulators, used by touch and keyboard, alone and with a real server and a second device |
 
-The emulator is x86-64. The app for ARM is compiled the same way, but has not been run on a
-phone yet.
+The emulator is x86-64. The app for ARM is compiled the same way, and has been tried by hand:
+on a phone with Android 17 it connects to a server and synchronizes.
 
 ## Not included
 

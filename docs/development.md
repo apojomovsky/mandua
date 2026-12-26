@@ -70,8 +70,8 @@ phone and the key that signs the Android app, so do not delete all of it without
 that key. Building a new image removes older ones of the same name, `mandua-dev` or
 `mandua-android`; no volume or worktree pruning is performed.
 
-Only x86_64 Linux is validated, and Android only in an emulator, which is x86-64 too: the
-app for ARM phones is compiled but has not been run. Windows, macOS, Linux on ARM64 and
+Only x86_64 Linux is validated. The Android tests use an emulator, which is x86-64 too: the app
+for ARM phones has been tried by hand on very few of them. Windows, macOS, Linux on ARM64 and
 other packages remain unverified.
 
 Run `make bootstrap` in each clone to configure Git hooks and the requested
