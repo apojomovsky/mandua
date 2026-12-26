@@ -2,7 +2,6 @@ package app.mandua.journeys
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,10 +63,10 @@ class NotesTest : Phone() {
         press("Bold")
         type("strong")
         says("**strong**")
-        see(By.res("formats")).scroll(Direction.RIGHT, 1f)
         press("Undo")
         until("it is undone") { "**strong**" !in editor.text }
-        press("Redo")
+        press("More")
+        tap("Redo")
         says("**strong**")
         press("Preview")
         text("strong")
