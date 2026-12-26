@@ -171,6 +171,11 @@ int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
   } else if (type == MD_BLOCK_CODE) {
     block.language =
         Attribute(static_cast<MD_BLOCK_CODE_DETAIL*>(detail)->lang);
+  } else if (type == MD_BLOCK_TH || type == MD_BLOCK_TD) {
+    const auto align = static_cast<MD_BLOCK_TD_DETAIL*>(detail)->align;
+    block.side = align == MD_ALIGN_RIGHT    ? Side::kRight
+                 : align == MD_ALIGN_CENTER ? Side::kCentre
+                                            : Side::kLeft;
   } else if (type == MD_BLOCK_LI) {
     const auto& item = *static_cast<MD_BLOCK_LI_DETAIL*>(detail);
     if (item.is_task) block.task = item.task_mark != ' ';
@@ -480,7 +485,11 @@ class Html {
       out_ += "<tr>";
       for (const Block& cell : row.children) {
         out_ += "<td bgcolor=\"" +
-                (row.header ? style_.raised : style_.background) + "\">";
+                (row.header ? style_.raised : style_.background) + "\"" +
+                (cell.side == Side::kRight    ? " align=\"right\""
+                 : cell.side == Side::kCentre ? " align=\"center\""
+                                              : "") +
+                ">";
         if (row.header) out_ += "<b>";
         Contents(cell);
         if (row.header) out_ += "</b>";

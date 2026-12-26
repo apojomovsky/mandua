@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,10 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.mandua.Command
 import app.mandua.R
+import app.mandua.core.Exported
 import app.mandua.core.Inset
 import app.mandua.core.Link
 import app.mandua.core.TextEdit
 import app.mandua.core.tr
+import app.mandua.core.trn
 import app.mandua.editor.EditorHost
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.Picture
@@ -225,6 +228,43 @@ fun NoteScreen(actions: Actions) {
             }
         null -> Unit
     }
+    actions.exported?.let { ExportedDialog(it, actions) }
+}
+
+/** The file is ready: asks where to. */
+@Composable
+private fun ExportedDialog(exported: Exported, actions: Actions) {
+    fun close() {
+        actions.exported = null
+    }
+    AlertDialog(
+        onDismissRequest = ::close,
+        title = { Text(exported.file.name) },
+        text = {
+            Column {
+                Text(trn(exported.pages, "{0} page", "{0} pages"))
+                for (problem in exported.problems) {
+                    Text(problem, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({
+                close()
+                actions.share(exported.file)
+            }) {
+                Text(tr("Share"))
+            }
+        },
+        dismissButton = {
+            TextButton({
+                close()
+                actions.store(exported.file)
+            }) {
+                Text(tr("Save"))
+            }
+        },
+    )
 }
 
 @Composable
@@ -262,6 +302,7 @@ private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
                 HorizontalDivider()
                 item(Command.Rename)
                 item(Command.Duplicate)
+                item(Command.ExportPdf)
                 item(Command.Reveal, tr("Show in List"))
                 item(Command.Trash)
                 HorizontalDivider()

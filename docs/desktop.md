@@ -38,6 +38,8 @@ restored on the next start. Shortcuts follow VS Code:
 | `Esc` | Leave search or find, or dismiss a notice |
 | `Ctrl+Q` | Save and quit |
 
+*Export to PDF* in the File menu [makes a file to share](writing.md#exporting-to-pdf).
+
 *New Folder* is the button beside `+`, and is also in the sidebar menus. An empty folder can
 be removed from its menu; it is not synchronized until it holds a note. Drag notes and
 folders onto a folder to move them, or below the last row to take them out; `F2` renames the

@@ -229,6 +229,7 @@ constexpr ExName kExNames[] = {
     {"h", CommandId::kPalette},
     {"help", CommandId::kPalette},
     // What Vim lacks.
+    {"pdf", CommandId::kExportPdf},
     {"preview", CommandId::kPreview},
     {"sync", CommandId::kSync},
     {"settings", CommandId::kSettings},

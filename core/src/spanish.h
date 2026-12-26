@@ -14,6 +14,14 @@ namespace mandua {
  * scripts/texts.py tells what is missing here and what is not used any more.
  */
 inline constexpr Translation kSpanishTexts[] = {
+    {"\"{0}\" has to be a colour such as #7048d8",
+     "\"{0}\" tiene que ser un color, como #7048d8"},
+    {"\"{0}\" has to be a number from {1} to {2}",
+     "\"{0}\" tiene que ser un número de {1} a {2}"},
+    {"\"{0}\" has to be a text", "\"{0}\" tiene que ser un texto"},
+    {"\"{0}\" has to be one of: {1}",
+     "\"{0}\" tiene que ser uno de estos: {1}"},
+    {"\"{0}\" has to be true or false", "\"{0}\" tiene que ser true o false"},
     {"&Cancel", "&Cancelar"},
     {"&Discard", "&Descartar"},
     {"&Edit", "&Edición"},
@@ -22,6 +30,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"&Help", "A&yuda"},
     {"&Keep Editing", "&Seguir editando"},
     {"&Move to Trash", "&Mover a la papelera"},
+    {"&Replace", "&Reemplazar"},
     {"&View", "&Ver"},
     {"(y/N)", "(s/N)"},
     {"*This file is not UTF-8 text.*", "*Este archivo no es texto UTF-8.*"},
@@ -103,12 +112,17 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Cannot start the desktop app",
      "No se puede iniciar la aplicación de escritorio"},
     {"Cannot start {0}: {1}", "No se puede iniciar {0}: {1}"},
+    {"Cannot write standard output", "No se puede escribir la salida estándar"},
     {"Cannot write temporary note", "No se puede escribir la nota temporal"},
+    {"Cannot write the file: {0}", "No se puede escribir el archivo: {0}"},
+    {"Cannot write {0}", "No se puede escribir {0}"},
     {"Change Server", "Cambiar de servidor"},
     {"Changed on disk! Your version is in {0} (Esc to dismiss)",
      "¡Cambió en el disco! Tu versión está en {0} (Esc para cerrar)"},
     {"Changes to send", "Cambios por enviar"},
     {"Checklist", "Lista de tareas"},
+    {"Choose Another Place...", "Elegir otro lugar..."},
+    {"Choose a note first", "Primero elige una nota"},
     {"Choose a passphrase", "Elige una frase de contraseña"},
     {"Clear", "Borrar"},
     {"Click to synchronize now", "Haz clic para sincronizar ahora"},
@@ -148,6 +162,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Contacting the server…", "Contactando al servidor…"},
     {"Content needs a newer version of Mandu'a",
      "El contenido necesita una versión más nueva de Mandu'a"},
+    {"Contents", "Contenido"},
     {"Continue", "Continuar"},
     {"Copied", "Copiado"},
     {"Copy", "Copiar"},
@@ -172,6 +187,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Diagram", "Diagrama"},
     {"Diagram {0} of {1}", "Diagrama {0} de {1}"},
     {"Diagrams are not available", "Los diagramas no están disponibles"},
+    {"Done", "Hecha"},
     {"Duplicate", "Duplicar"},
     {"Duplicate Note", "Duplicar nota"},
     {"EDIT", "EDITAR"},
@@ -192,6 +208,27 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Everything is up to date", "Todo está al día"},
     {"Expand", "Expandir"},
     {"Expanded", "Expandida"},
+    {"Export to PDF", "Exportar a PDF"},
+    {"Export to PDF...", "Exportar a PDF..."},
+    {"Export to {0}", "Exportar a {0}"},
+    {"Export to:", "Exportar a:"},
+    {"Exported to {0}", "Exportado a {0}"},
+    {"Exported to {1}, {0} page", "Exportado a {1}, {0} página"},
+    {"Exported to {1}, {0} pages", "Exportado a {1}, {0} páginas"},
+    {"Exports a note as a PDF file.\n\n  mandua pdf <note> [file]   To that "
+     "file or folder; - is standard output\n      --format <file>        "
+     "Instead of .mandua/pdf.json in the notes\n      --force                "
+     "Replace the file if it exists\n      --notes <folder>       Notes other "
+     "than those of mandua folder\n  mandua pdf --defaults      Print a format "
+     "to start from\n\nThe note is its name or a Markdown file of any "
+     "folder.\n",
+     "Exporta una nota como archivo PDF.\n\n  mandua pdf <nota> [archivo]  A "
+     "ese archivo o carpeta; - es la salida estándar\n      --format <archivo> "
+     "      En vez de .mandua/pdf.json en las notas\n      --force             "
+     "     Reemplazar el archivo si existe\n      --notes <carpeta>        "
+     "Otras notas que las de mandua folder\n  mandua pdf --defaults        "
+     "Mostrar un formato para empezar\n\nLa nota es su nombre o un archivo "
+     "Markdown de cualquier carpeta.\n"},
     {"F&ormat", "F&ormato"},
     {"F6 pane", "F6 panel"},
     {"Failed to read connection", "No se pudo leer de la conexión"},
@@ -231,6 +268,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Invalid server URL", "URL del servidor no válida"},
     {"Invalid vault key", "Clave de la bóveda no válida"},
     {"It cannot be drawn", "No se puede dibujar"},
+    {"It exists: ⏎ again replaces it", "Ya existe: ⏎ otra vez lo reemplaza"},
     {"It holds {0}. Everything in it is kept in the .trash folder.",
      "Contiene {0}. Todo se conserva en la carpeta .trash."},
     {"It unlocks your notes if you forget the passphrase. It is shown only "
@@ -253,6 +291,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Language (after reopening)", "Idioma (al volver a abrir)"},
     {"Last synchronized at {0}", "Última sincronización: {0}"},
     {"Left for the next time: {0}.", "Para la próxima vez: {0}."},
+    {"Legal", "Legal"},
+    {"Letter", "Carta"},
     {"Libraries", "Bibliotecas"},
     {"Licences", "Licencias"},
     {"Light", "Claro"},
@@ -272,7 +312,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "[folder]        Show or choose the folder of your notes\n  mandua "
      "connect [folder]       Connect it to your server\n  mandua sync [folder] "
      "         Synchronize now\n  mandua status [folder]        Tell how "
-     "everything is\n\n  mandua agent install          Let AI agents of this "
+     "everything is\n  mandua pdf <note> [file]      Export a note; see mandua "
+     "pdf help\n\n  mandua agent install          Let AI agents of this "
      "computer use the notes\n  mandua agent install you@host    or those of "
      "another\n      --read-only  --dir <folder there>  --setup  --yes\n  "
      "mandua agent uninstall [you@host]\n\n  mandua server install you@host   "
@@ -289,7 +330,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "aplicación de escritorio\n  mandua folder [carpeta]       Mostrar o "
      "elegir la carpeta de tus notas\n  mandua connect [carpeta]      "
      "Conectarla a tu servidor\n  mandua sync [carpeta]         Sincronizar "
-     "ahora\n  mandua status [carpeta]       Mostrar cómo está todo\n\n  "
+     "ahora\n  mandua status [carpeta]       Mostrar cómo está todo\n  mandua "
+     "pdf <nota> [archivo]   Exportar una nota; ver mandua pdf help\n\n  "
      "mandua agent install          Permitir que los agentes de IA de esta\n   "
      "                             computadora usen las notas\n  mandua agent "
      "install usuario@equipo   o los de otra\n      --read-only  --dir "
@@ -302,6 +344,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "inician\n  mandua version\n\nPara scripts:\n  mandua <carpeta> "
      "list|show|put|delete|search [<nota o frase>]\n  mandua <carpeta> sync "
      "[setup [<url> [--allow-http]]]\n"},
+    {"Margin (mm)", "Margen (mm)"},
     {"Merged {0}", "Combinado: {0}"},
     {"More", "Más"},
     {"Mouse", "Mouse"},
@@ -335,9 +378,12 @@ inline constexpr Translation kSpanishTexts[] = {
     {"New note:", "Nueva nota:"},
     {"Next", "Siguiente"},
     {"Next Tab", "Pestaña siguiente"},
+    {"No app could open {0}", "Ninguna aplicación pudo abrir {0}"},
     {"No closed tab to reopen", "No hay pestañas cerradas para reabrir"},
     {"No file manager could be reached",
      "No se encontró ningún administrador de archivos"},
+    {"No font has these letters: {0}",
+     "Ninguna fuente tiene estas letras: {0}"},
     {"No link at the cursor", "No hay ningún enlace en el cursor"},
     {"No links to this note", "Ninguna nota enlaza a esta"},
     {"No matches", "Sin resultados"},
@@ -415,12 +461,16 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Open to the Side", "Abrir al lado"},
     {"Open {0}", "Abrir {0}"},
     {"Opened {0}", "Se abrió {0}"},
+    {"PDF files", "Archivos PDF"},
+    {"Page numbers", "Números de página"},
+    {"Paper", "Papel"},
     {"Passphrase", "Frase de contraseña"},
     {"Passphrase again", "Repite la frase de contraseña"},
     {"Passphrase or recovery key",
      "Frase de contraseña o clave de recuperación"},
     {"Paste", "Pegar"},
     {"Path copied", "Se copió la ruta"},
+    {"Picture", "Imagen"},
     {"Plain HTTP would expose the token; use https:// or --allow-http",
      "HTTP sin cifrar expondría el token; usa https:// o --allow-http"},
     {"Press Enter once you have saved it.",
@@ -462,6 +512,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Renamed to {0}", "Ahora se llama {0}"},
     {"Reopen Closed Tab", "Reabrir pestaña cerrada"},
     {"Repeat the passphrase", "Repite la frase de contraseña"},
+    {"Replace {0}", "Reemplazar {0}"},
+    {"Replace {0}?", "¿Reemplazar {0}?"},
     {"Reset Zoom", "Restablecer zoom"},
     {"Reveal Note in Sidebar", "Mostrar nota en la barra lateral"},
     {"Reveal in Sidebar", "Mostrar en la barra lateral"},
@@ -504,6 +556,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Al configurar se pide el código de conexión del servidor, o su token si "
      "se indica una URL."},
     {"Settings", "Configuración"},
+    {"Share", "Compartir"},
     {"Show", "Mostrar"},
     {"Show Backlinks", "Mostrar enlaces entrantes"},
     {"Show Diagrams", "Mostrar diagramas"},
@@ -539,9 +592,12 @@ inline constexpr Translation kSpanishTexts[] = {
     {"System", "Sistema"},
     {"Tab width", "Ancho de tabulación"},
     {"Tab ↑↓ move  ⏎ accept  Esc close", "Tab ↑↓ mover  ⏎ aceptar  Esc cerrar"},
+    {"Table of contents", "Índice"},
     {"Text", "Texto"},
+    {"Text size", "Tamaño del texto"},
     {"Text style", "Estilo de texto"},
     {"That is another folder", "Esa es otra carpeta"},
+    {"The PDF could not be made: {0}", "No se pudo hacer el PDF: {0}"},
     {"The assets folder holds the attachments",
      "La carpeta assets contiene los adjuntos"},
     {"The connection code is not complete; copy all of it",
@@ -555,7 +611,13 @@ inline constexpr Translation kSpanishTexts[] = {
     {"The file cannot be read", "No se puede leer el archivo"},
     {"The file is kept in the .trash folder.",
      "El archivo se conserva en la carpeta .trash."},
+    {"The file that is there will be lost.",
+     "Se perderá el archivo que está ahí."},
     {"The folder {0} is not empty", "La carpeta {0} no está vacía"},
+    {"The font {0} is not installed", "La fuente {0} no está instalada"},
+    {"The fonts of the app are missing", "Faltan las fuentes de la aplicación"},
+    {"The format has no \"{0}\"", "El formato no tiene \"{0}\""},
+    {"The format is not valid JSON", "El formato no es JSON válido"},
     {"The name is incomplete", "El nombre está incompleto"},
     {"The name of the folder has a line break",
      "El nombre de la carpeta tiene un salto de línea"},
@@ -582,6 +644,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Theme", "Tema"},
     {"There are no diagrams in this note", "Esta nota no tiene diagramas"},
     {"There are no notes yet.", "Aún no hay notas."},
+    {"There is no folder {0}", "No existe la carpeta {0}"},
     {"There is no lasting place here for the key to the notes. Start Mandu'a "
      "with its own commands",
      "Aquí no hay un lugar permanente para la clave de las notas. Inicia "
@@ -604,6 +667,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"This diagram cannot be drawn", "No se puede dibujar este diagrama"},
     {"This diagram is too large to draw",
      "Este diagrama es demasiado grande para dibujarlo"},
+    {"This file is not UTF-8 text", "Este archivo no es texto UTF-8"},
     {"This folder and the server both have files: they will be combined, and "
      "nothing is deleted.",
      "Tanto esta carpeta como el servidor tienen archivos: se combinarán y no "
@@ -618,6 +682,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Esta nota cambió en el disco. Tu versión está en \"{0}\" (Esc para "
      "cerrar)"},
     {"This note has no diagrams", "Esta nota no tiene diagramas"},
+    {"This note is no longer there", "Esta nota ya no está"},
     {"This note is read-only", "Esta nota es de solo lectura"},
     {"This server already holds notes. Enter their passphrase to add this "
      "device.",
@@ -637,6 +702,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Esta tarea solo se puede marcar en el editor"},
     {"Tick or Untick Task", "Marcar o desmarcar tarea"},
     {"Title", "Título"},
+    {"To do", "Pendiente"},
     {"Toggle Backlinks", "Mostrar u ocultar enlaces entrantes"},
     {"Toggle Formatting Bar", "Mostrar u ocultar barra de formato"},
     {"Toggle Light Theme", "Activar o desactivar tema claro"},
@@ -666,6 +732,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Wheel or + - to zoom, drag to move, 0 to fit, Tab for the next",
      "Rueda o + - para acercar o alejar, arrastra para mover, 0 para ajustar, "
      "Tab para el siguiente"},
+    {"Where to export", "Dónde exportar"},
     {"While the app is open, and every now and then when it is not",
      "Con la aplicación abierta, y de vez en cuando si no lo está"},
     {"Wider than this window: z shows it whole",
@@ -685,6 +752,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Zoom In", "Acercar"},
     {"Zoom Out", "Alejar"},
     {"Zoom {0}", "Zoom {0}"},
+    {"[image: {0}]", "[imagen: {0}]"},
     {"`{0}` is neither a command nor a folder",
      "`{0}` no es un comando ni una carpeta"},
     {"any key goes back", "cualquier tecla vuelve"},
@@ -772,9 +840,11 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0} changed somewhere else. What you wrote is in {1}",
      "{0} cambió en otro lugar. Lo que escribiste está en {1}"},
     {"{0} copy", "{0} copia"},
+    {"{0} could not be shown", "No se pudo mostrar {0}"},
     {"{0} does not answer. Changes wait here until it does",
      "{0} no responde. Los cambios esperan aquí hasta que responda"},
     {"{0} does not exist", "{0} no existe"},
+    {"{0} exists; --force replaces it", "{0} ya existe; --force lo reemplaza"},
     {"{0} file", "{0} archivo"},
     {"{0} files", "{0} archivos"},
     {"{0} files were edited on two devices: your versions end in -conflict "
@@ -788,6 +858,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0} of {1}", "{0} de {1}"},
     {"{0} off", "{0}: no"},
     {"{0} on", "{0}: sí"},
+    {"{0} page", "{0} página"},
+    {"{0} pages", "{0} páginas"},
     {"{0} replacement", "{0} reemplazo"},
     {"{0} replacements", "{0} reemplazos"},
     {"{0} was deleted or renamed somewhere else",
@@ -802,6 +874,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0}: changed while synchronizing",
      "{0}: cambió durante la sincronización"},
     {"{0}: something else is in its place", "{0}: hay otra cosa en su lugar"},
+    {"{1}, 1 page", "{1}, 1 página"},
+    {"{1}, {0} pages", "{1}, {0} páginas"},
     {"←↑↓→ move  Esc back", "←↑↓→ mover  Esc volver"},
     {"←↑↓→ move  Tab next diagram  Esc back",
      "←↑↓→ mover  Tab diagrama siguiente  Esc volver"},
@@ -815,6 +889,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"⏎ edit  n new  f folder  r rename or move  c copy  d trash  / search",
      "⏎ editar  n nueva  f carpeta  r renombrar  c copiar  d papelera  / "
      "buscar"},
+    {"⏎ export  Esc cancel", "⏎ exportar  Esc cancelar"},
     {"⏎ next  ↑↓ previous, next  Esc back to the note",
      "⏎ siguiente  ↑↓ anterior, siguiente  Esc volver a la nota"},
     {"⏎ rename  / moves to a folder  Esc cancel",

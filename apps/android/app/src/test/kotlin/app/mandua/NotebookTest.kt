@@ -91,6 +91,34 @@ class NotebookTest : RealCore() {
     }
 
     @Test
+    fun `a note becomes a PDF file`() {
+        val folder = File(home, "exports").apply { mkdirs() }
+        notebook().use {
+            val usual = it.pdfFormat()
+            assertEquals("a4", usual.paper)
+            val text = "# Ñandú\n\n```mermaid\nflowchart LR\n  A --> B\n```\n"
+            val one = it.exportPdf("work/Ñandú", text, folder)
+            assertEquals("Ñandú.pdf", one.file.name)
+            assertEquals(1, one.pages)
+            assertEquals(emptyList<String>(), one.problems)
+            assertEquals("%PDF-", one.file.readText(Charsets.ISO_8859_1).take(5))
+
+            val wide = usual.copy(paper = "letter", margin = 30.0, contents = true)
+            assertEquals(wide, it.changePdfFormat(wide))
+            assertEquals(wide, it.pdfFormat())
+
+            val wrong = it.exportPdf("a", "```mermaid\nnothing\n```\n", folder)
+            assertEquals(1, wrong.problems.size)
+
+            File(root, ".mandua/pdf.json").writeText("{\"paper\": \"a9\"}")
+            val error = assertThrows(CoreException::class.java) { it.pdfFormat() }
+            assertTrue("paper" in error.message!!)
+            assertThrows(CoreException::class.java) { it.exportPdf("b", "x", folder) }
+            assertFalse(File(folder, "b.pdf").exists())
+        }
+    }
+
+    @Test
     fun `text is changed by formats`() {
         notebook().use {
             val bold = it.format("Bold", "\ud83d\ude00 word", 3, 7)!!

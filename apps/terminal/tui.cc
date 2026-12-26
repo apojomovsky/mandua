@@ -38,7 +38,9 @@
 #include "mandua/language.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/notes_folder.h"
 #include "mandua/pane_layout.h"
+#include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
 #include "mandua/settings.h"
 #include "mandua/sync/setup.h"
@@ -127,7 +129,7 @@ struct Item {
 };
 
 // What a name is asked for.
-enum class Naming { kNote, kFolder, kRename, kCommand };
+enum class Naming { kNote, kFolder, kRename, kCommand, kExport };
 
 std::string FolderOf(const std::string& path) {
   const auto slash = path.find_last_of('/');
@@ -581,8 +583,10 @@ class Tui : public ftxui::ComponentBase {
       keys = Tr("type to filter  ↑↓ select  ⏎ keep  Esc clear");
     } else if (mode_ == Mode::kName) {
       const bool rename = naming_ == Naming::kRename;
+      const bool exports = naming_ == Naming::kExport;
       const auto label = rename ? " " + Tr("New name:") + " "
                          : naming_ == Naming::kCommand ? std::string(" :")
+                         : exports ? " " + Tr("Export to:") + " "
                          : naming_ == Naming::kFolder
                              ? " " + Tr("New folder:") + " "
                              : " " + Tr("New note:") + " ";
@@ -590,8 +594,9 @@ class Tui : public ftxui::ComponentBase {
                      text(Printable(status_))});
       keys = naming_ == Naming::kCommand
                  ? Tr("⏎ run  e name  vs split  preview  qa quit  Esc cancel")
-             : rename ? Tr("⏎ rename  / moves to a folder  Esc cancel")
-                      : Tr("⏎ create  / puts it in a folder  Esc cancel");
+             : exports ? Tr("⏎ export  Esc cancel")
+             : rename  ? Tr("⏎ rename  / moves to a folder  Esc cancel")
+                       : Tr("⏎ create  / puts it in a folder  Esc cancel");
     } else if (mode_ == Mode::kDelete) {
       prompt =
           text(" " +
@@ -1622,6 +1627,8 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::Return && naming_ == Naming::kCommand) {
       mode_ = back_;
       RunFromList(name_text_);
+    } else if (event == Event::Return && naming_ == Naming::kExport) {
+      ExportPdf();
     } else if (event == Event::Return) {
       CreateNote(name_text_);
     } else {
@@ -1672,6 +1679,46 @@ class Tui : public ftxui::ComponentBase {
     // There is no note to close here, only the app.
     if (command->id == CommandId::kCloseTab) command->id = CommandId::kQuit;
     Run(*command);
+  }
+
+  void AskExport() {
+    if (!Target()) return;
+    if (target_.folder) {
+      status_ = Tr("Choose a note first");
+      return;
+    }
+    AskName(Naming::kExport);
+    if (mode_ != Mode::kName) return;
+    name_text_ = ShortPath(pdf::UsualPath(target_.path));
+    line_cursor_ = static_cast<int>(name_text_.size());
+    replaced_.clear();
+  }
+
+  void ExportPdf() {
+    const auto path = pdf::PathOf(name_text_, target_.path);
+    std::error_code ignored;
+    if (path != replaced_ && std::filesystem::exists(path, ignored)) {
+      replaced_ = path;
+      status_ = Tr("It exists: ⏎ again replaces it");
+      return;
+    }
+    const auto text = workspace_.Read(target_.path);
+    if (!text) throw std::runtime_error(Tr("This note is no longer there"));
+    if (!exporter_) {
+      exporter_ = std::make_unique<pdf::Exporter>(
+          pdf::FontsOf(std::filesystem::read_symlink("/proc/self/exe", ignored)
+                           .parent_path()));
+    }
+    const auto document =
+        exporter_->Export({workspace_.Root(), target_.path, *text},
+                          pdf::LoadFormat(workspace_.Root()));
+    pdf::Save(path, document);
+    RememberExportFolder(path.parent_path());
+    mode_ = back_;
+    status_ = Trn(static_cast<std::size_t>(document.pages),
+                  "Exported to {1}, {0} page", "Exported to {1}, {0} pages",
+                  ShortPath(path));
+    if (!document.problems.empty()) status_ += ". " + document.problems[0];
   }
 
   void CreateNote(const std::string& name) {
@@ -2149,6 +2196,7 @@ class Tui : public ftxui::ComponentBase {
         {"Alt+V", &Tui::SidePreview, CommandId::kSidePreview, 'v'},
         {"z", &Tui::ShowDiagrams, CommandId::kDiagrams, 'z'},
         {"", &Tui::InsertFile, CommandId::kInsertFile, 0},
+        {"", &Tui::AskExport, CommandId::kExportPdf, 0},
         {"Ctrl+B", &Tui::ToggleSidebar, CommandId::kToggleSidebar, 'b'},
         {"", &Tui::ToggleTheme, CommandId::kTheme, 0},
         {",", &Tui::OpenSettings, CommandId::kSettings, ','},
@@ -3206,6 +3254,10 @@ class Tui : public ftxui::ComponentBase {
   Item target_;
   std::size_t target_notes_ = 0;
   Naming naming_ = Naming::kNote;
+  // The file that was said to exist, which can then be replaced.
+  std::filesystem::path replaced_;
+  // Once something is exported.
+  std::unique_ptr<pdf::Exporter> exporter_;
   Mode back_ = Mode::kList;
   // What is dragged in the list, and the folder that would receive it.
   std::optional<Item> grabbed_;

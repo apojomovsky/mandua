@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
+#include "mcp/export.h"
 #include "mcp/freshness.h"
 #include "mcp/server.h"
 #include "test_directory.h"
@@ -74,7 +75,7 @@ TEST_CASE("read-only agents cannot change notes") {
 
   const auto tools =
       Send(server, Request("tools/list")).at("result").at("tools");
-  CHECK(tools.size() == 7);
+  CHECK(tools.size() == 8);
   for (const auto& tool : tools) {
     INFO(tool.at("name"));
     CHECK((tool.at("annotations").at("readOnlyHint") ||
@@ -216,6 +217,39 @@ TEST_CASE("agents can attach files and read them back") {
                     {{"id", "work/plan"}, {"target", "../../x"}})));
 }
 
+TEST_CASE("a note is exported as a file, without writing any") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  const auto root = temporary.Path();
+  std::ofstream(root / "Plan.md")
+      << "# Plan\n\n```mermaid\nflowchart LR\n  A --\n```\n";
+  const auto program =
+      std::filesystem::read_symlink("/proc/self/exe").parent_path();
+  mandua::mcp::Options options;
+  options.read_only = true;
+  options.pdf = [&](const std::string& id) {
+    return mandua::mcp::Export(program / "mandua-pdf", root, id);
+  };
+  mandua::mcp::Server server(workspace, {}, options);
+  const auto result = Call(server, "export_pdf", {{"id", "Plan"}});
+  CHECK(Data(result).at("name") == "Plan.pdf");
+  CHECK(Data(result)
+            .at("problems")
+            .get<std::string>()
+            .starts_with("Not a valid diagram"));
+  const auto resource = result.at("content")[0].at("resource");
+  CHECK(resource.at("uri") == "note:Plan.pdf");
+  CHECK(resource.at("mimeType") == "application/pdf");
+  // `%PDF-` in base64.
+  CHECK(resource.at("blob").get<std::string>().starts_with("JVBERi"));
+  CHECK_FALSE(std::filesystem::exists(root / "Plan.pdf"));
+  const auto lost = Call(server, "export_pdf", {{"id", "Nowhere"}});
+  CHECK(Failed(lost));
+  CHECK(lost.at("content")[0].at("text") == "Note not found: Nowhere");
+  mandua::mcp::Server without(workspace);
+  CHECK(Failed(Call(without, "export_pdf", {{"id", "Plan"}})));
+}
+
 TEST_CASE("both protocol eras are served") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());
@@ -237,7 +271,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 17);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 18);
 }
 
 TEST_CASE("malformed messages get protocol errors") {

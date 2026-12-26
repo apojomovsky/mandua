@@ -21,9 +21,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,8 +38,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
 import app.mandua.LanguageSettings
+import app.mandua.Model
 import app.mandua.R
 import app.mandua.core.About
+import app.mandua.core.CoreException
+import app.mandua.core.PdfFormat
 import app.mandua.core.Settings
 import app.mandua.core.tr
 import app.mandua.languageName
@@ -93,6 +100,7 @@ fun SettingsScreen(actions: Actions) {
             Switched(tr("Backlinks"), tr("Notes that link to the open one"), settings.backlinks) {
                 actions.run(Command.Backlinks)
             }
+            PdfSettings(model)
             Heading(tr("Synchronization"))
             Switched(
                 tr("Automatic"),
@@ -115,6 +123,64 @@ fun SettingsScreen(actions: Actions) {
             Heading("Mandu'a")
             Chosen(Command.About.title, "") { actions.run(Command.About) }
             Gap(32)
+        }
+    }
+}
+
+private fun papers() =
+    listOf("a4" to "A4", "a5" to "A5", "letter" to tr("Letter"), "legal" to tr("Legal"))
+
+private val Margins = listOf(12.0, 15.0, 18.0, 22.0, 25.0, 30.0)
+private val TextSizes = listOf(9.0, 10.0, 10.5, 11.0, 12.0, 14.0)
+
+private fun written(number: Double) = number.toString().removeSuffix(".0")
+
+@Composable
+private fun PdfSettings(model: Model) {
+    var format by remember { mutableStateOf<PdfFormat?>(null) }
+    var problem by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        try {
+            format = model.pdfFormat()
+        } catch (error: CoreException) {
+            problem = error.message.orEmpty()
+        }
+    }
+    Heading(tr("PDF files"))
+    if (problem.isNotEmpty()) {
+        Text(problem, Modifier.padding(horizontal = 20.dp), MaterialTheme.colorScheme.error)
+    }
+    val now = format ?: return
+    fun change(to: PdfFormat) = model.change(to) { format = it }
+    Choices(tr("Paper"), papers(), now.paper) { change(now.copy(paper = it)) }
+    // One that was written by hand is there too.
+    fun numbers(usual: List<Double>, one: Double) =
+        (usual + one).distinct().sorted().map { it to written(it) }
+    Choices(tr("Margin (mm)"), numbers(Margins, now.margin), now.margin) {
+        change(now.copy(margin = it))
+    }
+    Choices(tr("Text size"), numbers(TextSizes, now.textSize), now.textSize) {
+        change(now.copy(textSize = it))
+    }
+    Switched(tr("Page numbers"), "", now.pageNumbers) { change(now.copy(pageNumbers = it)) }
+    Switched(tr("Table of contents"), "", now.contents) { change(now.copy(contents = it)) }
+}
+
+@Composable
+private fun <T> Choices(name: String, choices: List<Pair<T, String>>, now: T, onChoose: (T) -> Unit) {
+    Text(
+        name,
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    FlowRow(Modifier.padding(horizontal = 20.dp)) {
+        for ((choice, title) in choices) {
+            FilterChip(
+                now == choice,
+                { onChoose(choice) },
+                { Text(title) },
+                Modifier.padding(end = 8.dp),
+            )
         }
     }
 }

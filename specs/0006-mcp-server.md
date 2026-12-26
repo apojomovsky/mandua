@@ -36,6 +36,7 @@ read-only agents, and what agents are told when notes may be out of date.
 | `remove_folder` | Remove empty folder |
 | `rename_folder` | Rename or move a folder |
 | `trash_folder` | Move a folder to trash |
+| `export_pdf` | Export to PDF |
 | `sync_notes` | Sync now |
 
 New operations on notes must add the corresponding tool in the same change. Setting up

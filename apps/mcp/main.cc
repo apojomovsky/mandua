@@ -10,6 +10,7 @@
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 
+#include "mcp/export.h"
 #include "mcp/freshness.h"
 #include "mcp/server.h"
 
@@ -74,6 +75,13 @@ int main(int argc, char** argv) {
          .after_change =
              [&] {
                return Connected(root) ? std::string() : "Saved. " + Place(root);
+             },
+         .pdf =
+             [&](const std::string& id) {
+               const auto program =
+                   std::filesystem::read_symlink("/proc/self/exe");
+               return mandua::mcp::Export(program.parent_path() / "mandua-pdf",
+                                          root, id);
              }});
     for (std::string line; std::getline(std::cin, line);) {
       if (line.empty()) continue;

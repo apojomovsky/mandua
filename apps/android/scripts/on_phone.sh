@@ -79,6 +79,9 @@ test_app_alone() {
   adb push "$picture" "/sdcard/Download/A picture.png" >/dev/null
   adb shell 'content call --uri content://media --method scan_volume --arg external_primary' >/dev/null
   journey -e class app.mandua.journeys.NotesTest
+  stored=$(adb shell 'find /sdcard/Download /sdcard/Documents -name "For Ana.pdf"' | head -1 | tr -d '\r')
+  adb pull "$stored" "$work/stored.pdf" >/dev/null || fail "the PDF file was not stored"
+  pdftotext "$work/stored.pdf" - | grep -q "The plan" || fail "the PDF file lacks the text"
 }
 
 test_core() {

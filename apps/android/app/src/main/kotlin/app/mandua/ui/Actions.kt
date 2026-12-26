@@ -8,6 +8,7 @@ import app.mandua.Command
 import app.mandua.Model
 import app.mandua.Pictures
 import app.mandua.core.Destination
+import app.mandua.core.Exported
 import app.mandua.core.Link
 import app.mandua.core.tr
 import java.io.File
@@ -24,6 +25,15 @@ interface Outside {
 
     /** Lets the user choose a file for the open note. */
     fun chooseFile()
+
+    /** Private folder for the file that is shared or stored next. */
+    val exports: File
+
+    /** Lets the user choose an app that gets the file. */
+    fun share(file: File)
+
+    /** Lets the user choose where to put a copy of the file. */
+    fun store(file: File)
 
     /** @param secret whether the system should not show it. */
     fun copy(text: String, secret: Boolean)
@@ -52,6 +62,9 @@ class Actions(
 ) {
     /** A note to point out in the list. */
     var revealed by mutableStateOf<String?>(null)
+
+    /** A file of the open note, waiting for where to send it. */
+    var exported by mutableStateOf<Exported?>(null)
 
     /** Whether the open note is shown formatted instead of edited. */
     var reading by mutableStateOf(false)
@@ -106,6 +119,10 @@ class Actions(
     }
 
     fun copy(text: String, secret: Boolean = false) = outside.copy(text, secret)
+
+    fun share(file: File) = outside.share(file)
+
+    fun store(file: File) = outside.store(file)
 
     val reachesHome
         get() = outside.reachesHome
@@ -172,6 +189,7 @@ class Actions(
                 leaveNote()
             }
             Command.InsertFile -> outside.chooseFile()
+            Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }
             Command.Preview -> reading = !reading
             // These need a dialog, which the list of notes and the note have.
             Command.NewNote,

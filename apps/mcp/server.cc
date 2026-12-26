@@ -348,6 +348,18 @@ Json SyncNow(const SyncNotes& sync) {
           {"conflicts", report->conflicts}, {"pending", report->pending}};
 }
 
+// The file travels as `blob`, as attachments do.
+Json ExportPdf(const Options& options, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  if (!options.pdf) throw std::runtime_error("Exporting is not installed here");
+  const auto pdf = options.pdf(id);
+  Json result = {{"name", id.substr(id.find_last_of('/') + 1) + ".pdf"},
+                 {"mimeType", "application/pdf"},
+                 {"blob", Encode(pdf.bytes)}};
+  if (!pdf.problems.empty()) result["problems"] = pdf.problems;
+  return result;
+}
+
 struct Tool {
   const char* name;
   const char* description;
@@ -355,11 +367,11 @@ struct Tool {
   const char* arguments;
   bool read_only;
   bool destructive;
-  /** @brief Null for synchronization, which does not act on the workspace. */
+  /** @brief Null for those that need more than the workspace. */
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 17> kTools = {{
+constexpr std::array<Tool, 18> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
@@ -384,6 +396,10 @@ constexpr std::array<Tool, 17> kTools = {{
     {"read_attachment",
      "Read a file a note links to. `target` is the link as written.",
      "id target", true, false, ReadAttachment},
+    {"export_pdf",
+     "Get a note as a PDF file, to share or print. It writes nothing: the file "
+     "is in the result.",
+     "id", true, false, nullptr},
     {"note_links",
      "Get the [[wiki links]] a note contains and the lines of other notes that "
      "link to it.",
@@ -473,8 +489,11 @@ Json CallTool(Workspace& workspace, const SyncNotes& sync, Options& options,
           "This connection is read-only. The user can allow changes by "
           "removing `--read-only` from the configuration of this MCP server.");
     }
-    if (tool->run && options.warning) warning = options.warning();
-    auto data = tool->run ? tool->run(workspace, arguments) : SyncNow(sync);
+    const bool syncs = tool->name == std::string_view("sync_notes");
+    if (!syncs && options.warning) warning = options.warning();
+    auto data = tool->run ? tool->run(workspace, arguments)
+                : syncs   ? SyncNow(sync)
+                          : ExportPdf(options, arguments);
     if (tool->run && !tool->read_only && options.after_change) {
       const auto told = options.after_change();
       if (!told.empty()) {
@@ -490,7 +509,8 @@ Json CallTool(Workspace& workspace, const SyncNotes& sync, Options& options,
         block = {{"type", "image"}, {"data", *blob}, {"mimeType", type}};
       } else {
         const Json resource = {
-            {"uri", "attachment:" + arguments.value("target", "")},
+            {"uri", tool->run ? "attachment:" + arguments.value("target", "")
+                              : "note:" + arguments.value("id", "") + ".pdf"},
             {"mimeType", type},
             {"blob", *blob}};
         block = {{"type", "resource"}, {"resource", resource}};

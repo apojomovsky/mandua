@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -57,6 +58,9 @@ enum class Kind {
   kCell,
 };
 
+/** @brief Where text goes in its place. */
+enum class Side : std::uint8_t { kLeft, kCentre, kRight };
+
 /** @brief One element of a document. */
 struct Block {
   /** @brief Type of element. */
@@ -67,6 +71,8 @@ struct Block {
   std::string language;
   /** @brief Whether a list is numbered. */
   bool ordered = false;
+  /** @brief Side of a table cell where its text goes, if it says so. */
+  Side side = Side::kLeft;
   /** @brief Whether this is a header row. */
   bool header = false;
   /** @brief Whether a task item is done; empty for other blocks. */

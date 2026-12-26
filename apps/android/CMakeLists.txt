@@ -3,7 +3,8 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_library(mandua_bridge OBJECT bridge/notebook.cc bridge/units.cc)
 set_target_properties(mandua_bridge PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(mandua_bridge PUBLIC ..)
-target_link_libraries(mandua_bridge PUBLIC mandua_shared PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(mandua_bridge PUBLIC mandua_shared PRIVATE mandua_diagram
+  nlohmann_json::nlohmann_json)
 target_compile_options(mandua_bridge PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 # On a computer it is for the tests in Kotlin, which run in its Java machine.
@@ -23,6 +24,7 @@ endif()
 
 if(BUILD_TESTING AND NOT ANDROID)
   add_executable(mandua_android_tests tests/bridge_test.cc)
-  target_link_libraries(mandua_android_tests PRIVATE mandua_bridge nlohmann_json::nlohmann_json)
+  target_link_libraries(mandua_android_tests PRIVATE mandua_bridge mandua_diagram
+    nlohmann_json::nlohmann_json)
   mandua_discover_tests(mandua_android_tests)
 endif()

@@ -29,6 +29,7 @@
 #include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/palette.h"
+#include "desktop/question.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/theme.h"
 
@@ -39,13 +40,6 @@ namespace {
 wxString Relinked(std::size_t notes) {
   if (notes == 0) return {};
   return Tr(", updated links in {0}", Trn(notes, "{0} note", "{0} notes"));
-}
-
-// Asks with buttons that say what they do.
-bool Confirmed(wxMessageDialog& question, const wxString& yes,
-               const wxString& no) {
-  question.SetYesNoLabels(yes, no);
-  return question.ShowModal() == wxID_YES;
 }
 
 bool Discards(wxWindow* window) {

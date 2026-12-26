@@ -195,4 +195,36 @@ TEST_CASE("palette: the mouse picks, scrolls and closes it") {
   CHECK(Says(bench, "No notes yet"));
 }
 
+TEST_CASE("palette: a note is exported where one says") {
+  Bench bench("# Title\n");
+  const auto out = bench.temporary.Path() / "out";
+  std::filesystem::create_directories(out);
+  // What is on the screen is what is exported, although nothing saved it yet.
+  Type(bench.tui, "X");
+  Command(bench, "Export to PDF");
+  CHECK(Says(bench, "Export to: ~/n.pdf"));
+  Name(bench, (out / "mine").string());
+  CHECK(Disk(bench) == "X# Title\n");
+  CHECK(Disk(bench, "out/mine.pdf").starts_with("%PDF-"));
+  // One goes on writing, and the folder is offered the next time.
+  Type(bench.tui, "Y");
+  CHECK(bench.Saved() == "XY# Title\n");
+  Command(bench, "Export to PDF");
+  Write(bench, "out/n.pdf", "of another\n");
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "again replaces it"));
+  CHECK(Disk(bench, "out/n.pdf") == "of another\n");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "out/n.pdf").starts_with("%PDF-"));
+  // Another name has to be confirmed again.
+  Command(bench, "Export to PDF");
+  bench.Press(Event::Return);
+  Name(bench, (out / "mine").string());
+  CHECK(Says(bench, "again replaces it"));
+  bench.Press(Event::Escape);
+  Command(bench, "Export to PDF");
+  Name(bench, (out / "none" / "x.pdf").string());
+  CHECK(Says(bench, "There is no folder"));
+}
+
 }  // namespace mandua::testing

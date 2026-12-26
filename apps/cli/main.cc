@@ -47,6 +47,7 @@ constexpr const char* kUsage = Mark(
   mandua connect [folder]       Connect it to your server
   mandua sync [folder]          Synchronize now
   mandua status [folder]        Tell how everything is
+  mandua pdf <note> [file]      Export a note; see mandua pdf help
 
   mandua agent install          Let AI agents of this computer use the notes
   mandua agent install you@host    or those of another
@@ -289,6 +290,7 @@ std::optional<int> RunCommand(const Words& words) {
   }
   if (name == "agent" || name == "server") return Manage(name, rest);
   if (name == "mcp") return Mcp(rest);
+  if (name == "pdf") return Become(Beside("mandua-pdf"), rest);
   const bool known = name == "gui" || name == "tui" || name == "folder" ||
                      name == "connect" || name == "sync" || name == "status";
   if (!known) {

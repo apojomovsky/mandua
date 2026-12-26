@@ -22,6 +22,7 @@
 #include "mandua/live_view.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
@@ -191,6 +192,15 @@ Json Told(const Settings& settings) {
           {"autosaveMs", settings.autosave_ms}};
 }
 
+// What the settings of the app offer; the file may have more.
+Json Told(const pdf::Format& format) {
+  return {{"paper", format.paper},
+          {"margin", format.margins.top},
+          {"textSize", format.text_size},
+          {"pageNumbers", format.footer != ""},
+          {"contents", format.contents}};
+}
+
 }  // namespace
 
 Appearance LookOf(std::string_view text) {
@@ -308,6 +318,8 @@ class Notebook::Impl {
         {"commands", &Impl::Commands},
         {"settings", &Impl::ReadSettings},
         {"changeSettings", &Impl::ChangeSettings},
+        {"pdfFormat", &Impl::ReadPdfFormat},
+        {"changePdfFormat", &Impl::ChangePdfFormat},
         {"colours", &Impl::ReadColours},
         {"about", &Impl::About},
         // Synchronization.
@@ -594,6 +606,33 @@ class Notebook::Impl {
     return Told(settings_);
   }
 
+  Json ReadPdfFormat(const Json& /*input*/) {
+    return Told(pdf::LoadFormat(root_));
+  }
+
+  Json ChangePdfFormat(const Json& input) {
+    auto format = pdf::LoadFormat(root_);
+    const auto now = Told(format);
+    // Only what is another: margins may differ by side, and a footer be a text.
+    const auto changes = [&](const char* name) {
+      return input.contains(name) && input.at(name) != now.at(name);
+    };
+    if (changes("paper")) input.at("paper").get_to(format.paper);
+    if (changes("margin")) {
+      const double all = input.at("margin").get<double>();
+      format.margins = {all, all, all, all};
+    }
+    if (changes("textSize")) input.at("textSize").get_to(format.text_size);
+    if (changes("pageNumbers")) {
+      format.footer = input.at("pageNumbers").get<bool>()
+                          ? std::nullopt
+                          : std::optional<std::string>("");
+    }
+    if (changes("contents")) input.at("contents").get_to(format.contents);
+    pdf::SaveFormat(root_, format);
+    return Told(format);
+  }
+
   Json ReadColours(const Json& /*input*/) {
     const auto colours = ColoursOf(settings_);
     return {{"sidebar", colours.sidebar},     {"surface", colours.surface},
@@ -707,6 +746,7 @@ class Notebook::Impl {
 
   // Overloads above are of the file, which this one would hide.
   static Json Told(const Settings& settings) { return android::Told(settings); }
+  static Json Told(const pdf::Format& format) { return android::Told(format); }
   static Json Told(const std::optional<markdown::TextEdit>& edit,
                    std::string_view source, const Units& units) {
     return android::Told(edit, source, units);

@@ -31,6 +31,9 @@ RUN sed -i 's/^\( *\)encoder.set_depth(.*/&\n\1encoder.set_compression(png::Comp
     && for crate in tiny-skia tiny-skia-path png fdeflate crc32fast simd-adler32 merman-export; do \
          printf '[profile.release.package.%s]\nopt-level = 3\n' "$crate" >>Cargo.toml; \
        done
+# Measuring text and writing PDF files, with what the engine has for its own.
+COPY add.sh mandua_pdf.h mandua_pdf.rs /engine/
+RUN sh /engine/add.sh /merman /engine
 RUN cargo rustc -p merman-ffi --lib --crate-type cdylib --release --locked --no-default-features \
       --features all-diagrams,svg,parity-svg,layout-dagre,layout-cytoscape,png,ascii,system-fonts \
       --target x86_64-unknown-linux-gnu -Zbuild-std=std,panic_unwind \
@@ -148,6 +151,11 @@ RUN mkdir /opt/overlay/ports && cp -R /opt/vcpkg/ports/openssl /opt/overlay/port
     && grep -q 'IN ITEMS argon2' /opt/overlay/ports/openssl/portfile.cmake \
     && chmod -R a+rX /opt/overlay
 ENV VCPKG_OVERLAY_PORTS=/opt/overlay/ports VCPKG_OVERLAY_TRIPLETS=/opt/overlay/triplets
+
+# Independent readers of PDF files, for the tests of those that the apps make.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    poppler-utils qpdf \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=diagrams /opt/merman /opt/merman
 COPY --from=fonts /opt/fonts /opt/fonts

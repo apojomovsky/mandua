@@ -120,6 +120,19 @@ data class Settings(
     val autosaveMs: Long = 800,
 )
 
+/** How PDF files look, as far as the app lets one choose. */
+@Serializable
+data class PdfFormat(
+    val paper: String,
+    val margin: Double,
+    val textSize: Double,
+    val pageNumbers: Boolean,
+    val contents: Boolean,
+)
+
+/** A PDF file that is ready. [problems] tell what is not as one would expect. */
+data class Exported(val file: File, val pages: Int, val problems: List<String>)
+
 /** Colours as 0xRRGGBB. */
 @Serializable
 data class Colours(
@@ -340,6 +353,28 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
         json.decodeFromJsonElement(
             ask("changeSettings", every.encodeToJsonElement(settings) as JsonObject)
         )
+
+    /** Fails with a [CoreException] if somebody wrote something wrong in its file. */
+    fun pdfFormat(): PdfFormat = call("pdfFormat")
+
+    fun changePdfFormat(format: PdfFormat): PdfFormat =
+        json.decodeFromJsonElement(
+            ask("changePdfFormat", every.encodeToJsonElement(format) as JsonObject)
+        )
+
+    /** Turns a note, with the text that it has now, into a PDF file in [folder]. */
+    fun exportPdf(id: String, text: String, folder: File): Exported {
+        val file = File(folder, id.substringAfterLast('/') + ".pdf")
+        val told =
+            Bridge.exportPdf(
+                    root.path.encodeToByteArray(),
+                    id.encodeToByteArray(),
+                    text.encodeToByteArray(),
+                    file.path.encodeToByteArray(),
+                )
+                .map { it.decodeToString() }
+        return Exported(file, told.first().toInt(), told.drop(1))
+    }
 
     fun colours(): Colours = call("colours")
 

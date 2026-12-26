@@ -2,4 +2,7 @@
     <files-path
         name="notes"
         path="notes/" />
+    <cache-path
+        name="exports"
+        path="exports/" />
 </paths>

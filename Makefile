@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-IMAGE := mandua-dev:$(shell sha256sum docker/dev.Dockerfile | cut -c1-16)
+IMAGE := mandua-dev:$(shell cat docker/dev.Dockerfile engine/* | sha256sum | cut -c1-16)
 BUILD_FILES := core/CMakeLists.txt $(wildcard apps/*/CMakeLists.txt)
 UID_VALUE := $(shell id -u)
 GID_VALUE := $(shell id -g)
@@ -41,7 +41,7 @@ SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
 BUILD_TYPE ?= RelWithDebInfo
 
 # The Android app has an image of its own, made from the other one.
-ANDROID_IMAGE := mandua-android:$(shell cat docker/dev.Dockerfile docker/android.Dockerfile | sha256sum | cut -c1-16)
+ANDROID_IMAGE := mandua-android:$(shell cat docker/dev.Dockerfile engine/* docker/android.Dockerfile | sha256sum | cut -c1-16)
 ANDROID_OPTIONS = $(DOCKER_OPTIONS) -v "$(CURDIR)/.build/passwd:/etc/passwd:ro" \
 	-e GRADLE_USER_HOME=/workspace/.cache/gradle -e ANDROID_USER_HOME=/workspace/.cache/android \
 	-e XDG_RUNTIME_DIR=/tmp -e ANDROID_EMULATOR_HOME=/workspace/.cache/android -e ANDROID_AVD_HOME=/workspace/.cache/android/avd
@@ -58,7 +58,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help install uninstall program-test print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
+.PHONY: help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -103,20 +103,18 @@ help:
 	  'image      Build the development image if absent, removing older ones'
 
 image:
-	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { docker build -t $(IMAGE) - <docker/dev.Dockerfile && \
-	  { docker images mandua-dev --format '{{.Repository}}:{{.Tag}}' | \
-	  grep -vx '$(IMAGE)' | xargs -r docker rmi || true; }; }
+	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { docker build -t $(IMAGE) -f docker/dev.Dockerfile engine && \
+	  { sh scripts/old_images.sh mandua-dev | xargs -r docker rmi || true; }; }
 
 # The stage with the diagram engine is in the cache of the other image, if that was built
 # here; otherwise it takes minutes.
 android-image: image
 	@docker image inspect $(ANDROID_IMAGE) >/dev/null 2>&1 || { \
-	  docker build --target diagrams -t mandua-engine:building - <docker/dev.Dockerfile && \
+	  docker build --target diagrams -t mandua-engine:building -f docker/dev.Dockerfile engine && \
 	  docker build -t $(ANDROID_IMAGE) --build-arg BASE=$(IMAGE) \
 	    --build-arg ENGINE=mandua-engine:building - <docker/android.Dockerfile && \
 	  docker rmi mandua-engine:building >/dev/null && \
-	  { docker images mandua-android --format '{{.Repository}}:{{.Tag}}' | \
-	  grep -vx '$(ANDROID_IMAGE)' | xargs -r docker rmi || true; }; }
+	  { sh scripts/old_images.sh mandua-android | xargs -r docker rmi || true; }; }
 
 bootstrap:
 	git config --local core.hooksPath .githooks
@@ -127,7 +125,7 @@ configure: .build/build.ninja
 	@mkdir -p .build
 	@echo '$(BUILD_TYPE)' | cmp -s - $@ || echo '$(BUILD_TYPE)' >$@
 
-.build/build.ninja: .build/build-type Makefile CMakeLists.txt vcpkg.json docker/dev.Dockerfile $(BUILD_FILES) | image
+.build/build.ninja: .build/build-type Makefile CMakeLists.txt vcpkg.json docker/dev.Dockerfile $(wildcard engine/*) $(BUILD_FILES) | image
 	@mkdir -p .build .cache/downloads .cache/vcpkg
 	$(DOCKER_RUN) cmake -S . -B .build -G Ninja \
 	  -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) \
@@ -207,8 +205,8 @@ server-code server-backup server-restore server-uninstall: server-%:
 
 # Keeps the version that agents of this computer use, which has another name.
 agent-image: build
-	@mkdir -p .build/agent/lib
-	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp lib/libmandua.so; do llvm-strip-22 -o .build/agent/$$name .build/$${name##*/}; done'
+	@mkdir -p .build/agent/lib .build/agent/fonts
+	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp mandua-pdf lib/libmandua.so lib/libmandua_diagram.so; do llvm-strip-22 -o .build/agent/$$name .build/$${name##*/}; done; cp /opt/merman/lib/libmerman_ffi.so .build/agent/lib/; cp /opt/fonts/* .build/agent/fonts/'
 	@old=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE) 2>/dev/null); \
 	  docker build -q -t $(AGENT_IMAGE) -f docker/agent.Dockerfile .build/agent && \
 	  new=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE)) && \
@@ -271,7 +269,7 @@ tidy: build
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j14 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j15 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
 	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots
@@ -297,6 +295,9 @@ gui-pictures:
 
 gui-scroll:
 	$(GUI_RUN) sh apps/desktop/tests/gui_scroll.sh .build/mandua-gui .build/screenshots/scroll
+
+gui-export:
+	$(GUI_RUN) sh apps/desktop/tests/gui_export.sh .build/mandua-gui .build/screenshots/export
 
 gui-spanish:
 	$(GUI_RUN) sh apps/desktop/tests/gui_spanish.sh .build/mandua-gui .build/screenshots/spanish
@@ -408,3 +409,6 @@ clean:
 
 print-image:
 	@echo $(IMAGE)
+
+print-images:
+	@printf '%s\n' $(IMAGE) $(ANDROID_IMAGE)

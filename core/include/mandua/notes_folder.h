@@ -20,4 +20,16 @@ namespace mandua {
  */
 void RememberNotesFolder(const std::filesystem::path& folder);
 
+/** @brief Gets the folder where files for others go.
+ * @return The one remembered if it is still there, or the one for documents of
+ * the user, or the home directory.
+ */
+[[nodiscard]] std::filesystem::path ExportFolder();
+
+/** @brief Remembers the folder where files for others go.
+ * @param folder Folder; made absolute.
+ * @throws std::runtime_error if it cannot be written down.
+ */
+void RememberExportFolder(const std::filesystem::path& folder);
+
 }  // namespace mandua

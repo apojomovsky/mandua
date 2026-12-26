@@ -22,6 +22,7 @@ notes. It does not update by itself.
 - The eye switches to the formatted note, and the menu beside it has the rest.
 - A tap on a diagram shows its source; one on the picture then opens it, to zoom and move
   around.
+- *Export to PDF*, in the menu of a note, makes a file to share with another app or to save.
 - Notes are saved as you type.
 
 Tabs, panes, the command palette and Vim mode are only on a computer.

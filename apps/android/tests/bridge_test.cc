@@ -274,6 +274,43 @@ TEST_CASE("notebook: settings keep those of other apps") {
   CHECK(file.find("light=on") != std::string::npos);
 }
 
+TEST_CASE(
+    "notebook: the format of PDF files keeps what the app does not show") {
+  Phone phone;
+  const auto usual = phone("pdfFormat");
+  CHECK(usual["paper"] == "a4");
+  CHECK(usual["margin"] == 22);
+  CHECK(usual["textSize"] == 10.5);
+  CHECK(usual["pageNumbers"] == true);
+  CHECK(usual["contents"] == false);
+
+  std::filesystem::create_directories(phone.Root() / ".mandua");
+  const auto file = phone.Root() / ".mandua/pdf.json";
+  std::ofstream(file) << R"({"margin": {"top": 30, "left": 10},
+                             "footer": "{title}", "font": "Inter"})";
+  auto format = phone("pdfFormat");
+  CHECK(format["margin"] == 30);
+  CHECK(format["pageNumbers"] == true);
+  format["paper"] = "letter";
+  CHECK(phone("changePdfFormat", format)["paper"] == "letter");
+  auto stored = Json::parse(Disk(phone, ".mandua/pdf.json"));
+  CHECK(stored["margin"]["left"] == 10);
+  CHECK(stored["footer"] == "{title}");
+  CHECK(stored["font"] == "Inter");
+
+  phone("changePdfFormat", {{"margin", 15}, {"pageNumbers", false}});
+  stored = Json::parse(Disk(phone, ".mandua/pdf.json"));
+  CHECK(stored["margin"] == 15);
+  CHECK(stored["footer"] == "");
+  CHECK(phone("changePdfFormat", {{"pageNumbers", true}})["pageNumbers"] ==
+        true);
+  CHECK(!Json::parse(Disk(phone, ".mandua/pdf.json")).contains("footer"));
+
+  std::ofstream(file) << R"({"papel": "a4"})";
+  CHECK_THROWS(phone("pdfFormat"));
+  CHECK_THROWS(phone("changePdfFormat", {{"paper", "a5"}}));
+}
+
 TEST_CASE("notebook: commands are those of a phone") {
   Phone phone;
   const auto commands = phone("commands");

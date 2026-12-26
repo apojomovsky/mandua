@@ -8,8 +8,8 @@ file(READ ${CMAKE_SOURCE_DIR}/assets/icon.svg ICON)
 file(READ ${CMAKE_SOURCE_DIR}/assets/logo-light.svg LOGO_LIGHT)
 file(READ ${CMAKE_SOURCE_DIR}/assets/logo-dark.svg LOGO_DARK)
 configure_file(logo.h.in generated/mandua_logo.h @ONLY)
-add_executable(mandua-gui about_dialog.cc attach.cc bar.cc commands.cc documents.cc editor.cc file_manager.cc format_bar.cc insets.cc logo.cc main.cc
-               main_frame.cc markdown_view.cc marks.cc page.cc note_list.cc palette.cc
+add_executable(mandua-gui about_dialog.cc attach.cc bar.cc commands.cc documents.cc editor.cc export.cc file_manager.cc format_bar.cc insets.cc logo.cc main.cc
+               main_frame.cc markdown_view.cc marks.cc page.cc note_list.cc question.cc palette.cc
                scroll.cc settings_dialog.cc strike.cc device_dialog.cc diagram_view.cc sync_dialog.cc
                tab_art.cc tab_pane.cc theme.cc)
 target_include_directories(mandua-gui PRIVATE .. "${CMAKE_CURRENT_BINARY_DIR}/generated")

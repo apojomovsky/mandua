@@ -5,14 +5,19 @@
 #include <wx/choice.h>
 #include <wx/display.h>
 #include <wx/fontenum.h>
-#include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
 
 #include <algorithm>
+#include <array>
 #include <initializer_list>
+#include <memory>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
+
+#include "mandua/pdf.h"
 
 #include "desktop/language.h"
 #include "desktop/theme.h"
@@ -20,6 +25,7 @@
 namespace mandua::gui {
 
 SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
+                               const std::filesystem::path& notes,
                                std::function<void()> apply,
                                std::function<void(wxWindow*)> set_up_sync)
     : wxDialog(parent, wxID_ANY, Tr("Settings")),
@@ -155,6 +161,8 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  set_up_sync(this);
                });
   row(Tr("Sync server"), server);
+  heading(Tr("PDF files"));
+  AddPdf(grid, notes);
 
   auto* margin = new wxBoxSizer(wxVERTICAL);
   margin->Add(grid, 0, wxEXPAND | wxALL, Px(this, 24));
@@ -168,6 +176,96 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   Rescale();
   CentreOnParent();
   first->SetFocus();
+}
+
+void SettingsDialog::AddPdf(wxFlexGridSizer* grid,
+                            const std::filesystem::path& notes) {
+  auto* problem = new wxStaticText(body_, wxID_ANY, "");
+  problem->SetForegroundColour(Colours().warning);
+  const auto tell = [this, problem](const wxString& text) {
+    problem->SetLabel(text);
+    problem->Wrap(Px(this, 380));
+    problem->Show(!text.empty());
+  };
+  auto format = std::make_shared<pdf::Format>();
+  try {
+    *format = pdf::LoadFormat(notes);
+    tell("");
+  } catch (const std::exception& error) {
+    // Written by hand: it is theirs to correct, not ours to replace.
+    tell(Utf(error.what()));
+    grid->Add(problem, 0, wxALIGN_CENTER_VERTICAL);
+    grid->AddSpacer(0);
+    return;
+  }
+  const auto save = [this, notes, format, tell] {
+    try {
+      pdf::SaveFormat(notes, *format);
+      tell("");
+    } catch (const std::exception& error) {
+      tell(Utf(error.what()));
+    }
+    Rescale();
+  };
+  const auto row = [&](const wxString& label, wxWindow* control) {
+    grid->Add(new wxStaticText(body_, wxID_ANY, label), 0,
+              wxALIGN_CENTER_VERTICAL);
+    grid->Add(control, 0, wxEXPAND);
+  };
+
+  wxArrayString papers;
+  papers.Add("A4");
+  papers.Add("A5");
+  papers.Add(Tr("Letter"));
+  papers.Add(Tr("Legal"));
+  auto* paper =
+      new wxChoice(body_, wxID_ANY, wxDefaultPosition, wxDefaultSize, papers);
+  paper->SetSelection(static_cast<int>(
+      std::ranges::find(pdf::kPapers, format->paper) - pdf::kPapers));
+  paper->Bind(wxEVT_CHOICE, [format, save](wxCommandEvent& event) {
+    format->paper = pdf::kPapers[event.GetSelection()];
+    save();
+  });
+  row(Tr("Paper"), paper);
+
+  const auto number = [&](const wxString& label, double value, double low,
+                          double high, double step, auto set) {
+    auto* spin = new wxSpinCtrlDouble(body_);
+    spin->SetDigits(step < 1 ? 1 : 0);
+    spin->SetRange(low, high);
+    spin->SetIncrement(step);
+    spin->SetValue(value);
+    spin->Bind(wxEVT_SPINCTRLDOUBLE, [set, save](wxSpinDoubleEvent& event) {
+      set(event.GetValue());
+      save();
+    });
+    row(label, spin);
+  };
+  number(Tr("Margin (mm)"), format->margins.top, 5, 60, 1,
+         [format](double all) {
+           format->margins = {all, all, all, all};
+         });
+  number(Tr("Text size"), format->text_size, 7, 20, 0.5, [format](double size) {
+    format->text_size = size;
+  });
+
+  const auto toggle = [&](const wxString& label, bool value, auto set) {
+    auto* box = new wxCheckBox(body_, wxID_ANY, "");
+    box->SetValue(value);
+    box->Bind(wxEVT_CHECKBOX, [set, save](wxCommandEvent& event) {
+      set(event.IsChecked());
+      save();
+    });
+    row(label, box);
+  };
+  toggle(Tr("Page numbers"), format->footer != "", [format](bool on) {
+    format->footer = on ? std::nullopt : std::optional<std::string>("");
+  });
+  toggle(Tr("Table of contents"), format->contents, [format](bool on) {
+    format->contents = on;
+  });
+  grid->Add(problem, 0, wxALIGN_CENTER_VERTICAL);
+  grid->AddSpacer(0);
 }
 
 void SettingsDialog::Rescale() {

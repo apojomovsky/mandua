@@ -7,9 +7,11 @@ import app.mandua.core.Colours
 import app.mandua.core.CoreException
 import app.mandua.core.Destination
 import app.mandua.core.Event
+import app.mandua.core.Exported
 import app.mandua.core.Findings
 import app.mandua.core.Link
 import app.mandua.core.Notebook
+import app.mandua.core.PdfFormat
 import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
@@ -410,6 +412,26 @@ class Model(
     }
 
     suspend fun about(): About = core { about() }
+
+    /** Fails with a [CoreException] if its file has something wrong. */
+    suspend fun pdfFormat(): PdfFormat = core { pdfFormat() }
+
+    fun change(format: PdfFormat, done: (PdfFormat) -> Unit) = change {
+        done(core { changePdfFormat(format) })
+    }
+
+    /** Turns the open note, saved or not, into a file in an own [folder], emptied before. */
+    fun exportPdf(folder: File, done: (Exported) -> Unit) = change {
+        val id = _note.value?.id ?: return@change
+        val text = text
+        done(
+            core {
+                folder.deleteRecursively()
+                folder.mkdirs()
+                exportPdf(id, text, folder)
+            }
+        )
+    }
 
     // Synchronization.
 

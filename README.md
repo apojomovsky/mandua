@@ -38,6 +38,8 @@ server at home. It is young software, so read [Before you rely on it](#before-yo
   change the same lines, both versions are kept. Deleted notes go to a trash folder.
 - **Diagrams are drawn where you write them.** Mermaid blocks become pictures, or lines and
   text in the terminal, without a browser.
+- **A note becomes a good-looking PDF** with one command, diagrams included, to send to
+  somebody who has none of this.
 - **AI agents can use your notes, if you want.** They connect through MCP. An agent cannot
   overwrite a change it has not seen, and you can make it read-only.
 

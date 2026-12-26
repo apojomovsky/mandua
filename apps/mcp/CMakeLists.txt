@@ -1,6 +1,6 @@
 find_package(unofficial-sodium CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-add_library(mandua_mcp_lib freshness.cc server.cc)
+add_library(mandua_mcp_lib export.cc freshness.cc server.cc)
 target_include_directories(mandua_mcp_lib PUBLIC ..)
 target_link_libraries(mandua_mcp_lib PUBLIC mandua_shared
                       PRIVATE unofficial-sodium::sodium nlohmann_json::nlohmann_json)

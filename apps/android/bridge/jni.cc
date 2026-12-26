@@ -14,6 +14,7 @@
 #include "mandua/diagram.h"
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/pdf.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
 
@@ -261,6 +262,32 @@ JNIEXPORT jbyteArray JNICALL Java_app_mandua_core_Bridge_picture(
       return jbyteArray{nullptr};
     }
     return ToBytes(env, drawing->content);
+  });
+}
+
+// Writes a PDF file. Gives how many pages it has, and then its problems.
+JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_exportPdf(
+    JNIEnv* env, jobject /*self*/, jbyteArray root, jbyteArray id,
+    jbyteArray text, jbyteArray file) {
+  return Guard(env, jobjectArray{nullptr}, [&] {
+    static std::mutex mutex;
+    const std::lock_guard lock(mutex);
+    static mandua::pdf::Exporter exporter(Fonts());
+    const auto notes = mandua::PathFromUtf8(FromBytes(env, root));
+    const auto document =
+        exporter.Export({notes, FromBytes(env, id), FromBytes(env, text)},
+                        mandua::pdf::LoadFormat(notes));
+    mandua::pdf::Save(mandua::PathFromUtf8(FromBytes(env, file)), document);
+    std::vector<std::string> told = {std::to_string(document.pages)};
+    told.insert(told.end(), document.problems.begin(), document.problems.end());
+    jobjectArray all = env->NewObjectArray(static_cast<jsize>(told.size()),
+                                           env->FindClass("[B"), nullptr);
+    for (std::size_t i = 0; i < told.size(); ++i) {
+      jbyteArray line = ToBytes(env, told[i]);
+      env->SetObjectArrayElement(all, static_cast<jsize>(i), line);
+      env->DeleteLocalRef(line);
+    }
+    return all;
   });
 }
 

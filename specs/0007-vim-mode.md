@@ -84,7 +84,7 @@ As in Vim, motions, undo and `:` commands are not repeated.
   | `:sp :vs` | Split |
   | `:u :red` | Undo, redo |
   | `:help` | Every command |
-  | `:preview`, `:sync`, `:settings` | What Vim lacks |
+  | `:pdf`, `:preview`, `:sync`, `:settings` | What Vim lacks |
 
 - A final `!` changes nothing, except in `:q!`, `:qa!`, `:e!` and `ZQ`. Those mean to
   throw edits away, but notes save themselves, so they say so and do nothing.

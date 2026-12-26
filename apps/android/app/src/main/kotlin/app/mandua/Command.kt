@@ -11,6 +11,7 @@ enum class Command(val english: String) {
     NewFolder("New Folder"),
     Rename("Rename Note"),
     Duplicate("Duplicate Note"),
+    ExportPdf("Export to PDF..."),
     Trash("Move to Trash"),
     Sync("Sync Now"),
     SetUpSync("Connect to Server..."),

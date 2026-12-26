@@ -51,6 +51,35 @@ note links to them; delete them yourself.
 file or a web address copies the path or address to the clipboard. On a phone it opens. See
 the [attachments specification](../specs/0013-attachments.md).
 
+## Exporting to PDF
+
+*Export to PDF* makes a file to send to somebody: on A4, in black on white whatever your
+theme, with diagrams as sharp drawings, tables that repeat their header on each page, and page
+numbers. It is in the File menu and the command palette, in the menu of a note on the phone,
+and `:pdf` in Vim mode. The path is already written, in your documents folder or where the
+last one went; `Enter` accepts it.
+
+```sh
+mandua pdf Plan                      # Into the documents folder
+mandua pdf Plan ~/shared/plan.pdf    # Or elsewhere; --force replaces a file
+```
+
+Paper, margin, text size, page numbers and a table of contents are in the settings. For fonts,
+colours, headers and the rest, write what should differ into `.mandua/pdf.json`, beside your
+notes:
+
+```json
+{
+  "paper": "letter",
+  "header": "{title}",
+  "footer": "{date} - {page} / {pages}"
+}
+```
+
+`mandua pdf --defaults` prints everything that can go there, and
+`mandua pdf Plan --format letter.json` uses another file. A mistake in it is told and nothing
+is exported. See the [specification](../specs/0031-pdf.md).
+
 ## Vim mode
 
 For the desktop and terminal apps. Off by default; the choice is kept with the notes, so

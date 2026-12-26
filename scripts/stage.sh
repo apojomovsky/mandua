@@ -9,14 +9,16 @@ system=/usr/lib/x86_64-linux-gnu
 rm -rf -- "$stage"
 mkdir -p "$stage/lib" "$stage/fonts" "$stage/images" "$stage/scripts" "$stage/licences"
 
-for program in mandua mandua-tui mandua-gui mandua-mcp mandua-server; do
+for program in mandua mandua-tui mandua-gui mandua-pdf mandua-mcp mandua-server; do
   llvm-strip-22 -o "$stage/$program" "$build/$program"
   # Libraries are only looked for beside it, and not where they are in this image.
   printf 'file(RPATH_SET FILE "%s" NEW_RPATH "$ORIGIN/lib")\n' "$stage/$program" >"$stage/rpath"
   cmake -P "$stage/rpath"
 done
 rm "$stage/rpath"
-llvm-strip-22 -o "$stage/lib/libmandua.so" "$build/libmandua.so"
+for name in libmandua.so libmandua_diagram.so; do
+  llvm-strip-22 -o "$stage/lib/$name" "$build/$name"
+done
 # What a desktop with GTK may lack. The rest comes with GTK itself.
 for library in libjpeg.so.62 libSM.so.6 libICE.so.6; do
   cp -L "$system/$library" "$stage/lib/"

@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 #include "mandua/files.h"
 #include "mandua/language.h"
@@ -12,23 +13,18 @@ namespace mandua {
 namespace {
 
 constexpr std::string_view kNotes = "notes=";
+constexpr std::string_view kExports = "exports=";
 
-}  // namespace
-
-std::filesystem::path ConfigPath() {
-  return CurrentPlaces().config / "config";
-}
-
-std::filesystem::path NotesFolder() {
+std::filesystem::path Remembered(std::string_view name) {
   for (const auto& line : ReadLines(ConfigPath())) {
-    if (line.starts_with(kNotes) && line.size() > kNotes.size()) {
-      return PathFromUtf8(std::string_view(line).substr(kNotes.size()));
+    if (line.starts_with(name) && line.size() > name.size()) {
+      return PathFromUtf8(std::string_view(line).substr(name.size()));
     }
   }
-  return CurrentPlaces().home / "mandua-notes";
+  return {};
 }
 
-void RememberNotesFolder(const std::filesystem::path& folder) {
+void Remember(std::string_view name, const std::filesystem::path& folder) {
   auto path = std::filesystem::absolute(folder).lexically_normal();
   // `notes/` would have an empty last part.
   if (!path.has_filename() && path.has_relative_path()) {
@@ -38,13 +34,58 @@ void RememberNotesFolder(const std::filesystem::path& folder) {
   if (text.find(u8'\n') != std::u8string::npos) {
     throw std::invalid_argument(Tr("The name of the folder has a line break"));
   }
-  std::string contents(kNotes);
+  std::string contents(name);
   contents.append(text.begin(), text.end());
   contents += '\n';
   for (const auto& line : ReadLines(ConfigPath())) {
-    if (!line.starts_with(kNotes)) contents += line + '\n';
+    if (!line.starts_with(name)) contents += line + '\n';
   }
   WriteFileAtomically(ConfigPath(), contents);
+}
+
+// The one for documents, which desktops keep in a file and translate.
+std::filesystem::path Documents() {
+  constexpr std::string_view name = "XDG_DOCUMENTS_DIR=\"";
+  constexpr std::string_view home = "$HOME";
+  const Places& places = CurrentPlaces();
+  for (const auto& line :
+       ReadLines(places.config.parent_path() / "user-dirs.dirs")) {
+    if (!line.starts_with(name) || !line.ends_with('"')) continue;
+    const auto path = line.substr(name.size(), line.size() - name.size() - 1);
+    if (!path.starts_with(home)) return PathFromUtf8(path);
+    const auto below = path.find_first_not_of('/', home.size());
+    return below == std::string::npos
+               ? places.home
+               : places.home / PathFromUtf8(path.substr(below));
+  }
+  return places.home / "Documents";
+}
+
+}  // namespace
+
+std::filesystem::path ConfigPath() {
+  return CurrentPlaces().config / "config";
+}
+
+std::filesystem::path NotesFolder() {
+  const auto folder = Remembered(kNotes);
+  return folder.empty() ? CurrentPlaces().home / "mandua-notes" : folder;
+}
+
+void RememberNotesFolder(const std::filesystem::path& folder) {
+  Remember(kNotes, folder);
+}
+
+std::filesystem::path ExportFolder() {
+  for (const auto& folder : {Remembered(kExports), Documents()}) {
+    std::error_code ignored;
+    if (std::filesystem::is_directory(folder, ignored)) return folder;
+  }
+  return CurrentPlaces().home;
+}
+
+void RememberExportFolder(const std::filesystem::path& folder) {
+  Remember(kExports, folder);
 }
 
 }  // namespace mandua

@@ -2,6 +2,8 @@ package app.mandua.journeys
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import java.util.regex.Pattern
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,6 +12,8 @@ import org.junit.runner.RunWith
 /** One phone alone. Each uses notes of its own, as they all stay. */
 @RunWith(AndroidJUnit4::class)
 class NotesTest : Phone() {
+    private val ANDROID = Pattern.compile("android|com\\.android\\..*")
+
     private fun menuOf(name: String, item: String) {
         hold(By.text(name))
         tap(item)
@@ -73,6 +77,31 @@ class NotesTest : Phone() {
         assertFalse(device.hasObject(By.text("**strong**")))
         press("Edit")
         says("**strong**")
+    }
+
+    @Test
+    fun aNoteIsSharedAsPdf() {
+        newNote("For Ana")
+        type("The plan")
+        press("More")
+        tap("Export to PDF")
+        text("For Ana.pdf")
+        text("1 page")
+        picture("exported")
+        tap("Share")
+        // Android's own list of apps, which shows what is sent.
+        see(By.textContains("For Ana.pdf").pkg(ANDROID))
+        picture("shared")
+        device.pressBack()
+        says("The plan")
+
+        press("More")
+        tap("Export to PDF")
+        tap("Save")
+        // Its own dialog for files.
+        see(By.textContains("For Ana").clazz("android.widget.EditText"))
+        see(By.text(Pattern.compile("SAVE", Pattern.CASE_INSENSITIVE))).click()
+        text("Saved")
     }
 
     @Test
@@ -252,6 +281,10 @@ class NotesTest : Phone() {
         picture("lightSettings")
         tap("Light theme")
         tap("Violet")
+        while (!device.hasObject(By.text("About Mandu'a"))) {
+            see(By.scrollable(true)).scroll(Direction.DOWN, 0.8f)
+        }
+        picture("pdfSettings")
         tap("About Mandu'a")
         see(By.textStartsWith("Mandu'a 0."))
         tap("Licences")

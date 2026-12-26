@@ -58,6 +58,8 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::DuplicateCommand},
       {Mark("&File"), CommandId::kContainingFolder, "Shift+Alt+R", "",
        &MainFrame::ContainingFolderCommand},
+      {Mark("&File"), CommandId::kExportPdf, "", "",
+       &MainFrame::ExportPdfCommand},
       {Mark("&File"), CommandId::kTrash, "Ctrl+Shift+D", "",
        &MainFrame::TrashCommand},
       {Mark("&File"), CommandId::kSync, "", "", &MainFrame::SyncCommand},
@@ -512,7 +514,7 @@ void MainFrame::ThemeCommand() {
 
 void MainFrame::SettingsCommand() {
   SettingsDialog dialog(
-      this, settings_,
+      this, settings_, root_,
       [this] {
         Guard([this] {
           ChangeSettings();

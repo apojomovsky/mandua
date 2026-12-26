@@ -34,6 +34,8 @@ constexpr std::uint64_t kMostMilliseconds = 1500;
 constexpr const char* kFontFamily = "Inter, Roboto, sans-serif";
 // The first picture also reads the fonts, which may take long on a busy disk.
 constexpr std::uint64_t kMostMillisecondsToLoad = 20000;
+// Tells drawings for paper from pictures, which have a scale.
+constexpr double kForPaper = -1;
 constexpr std::size_t kRemembered = 64;
 // Longer explanations do not help.
 constexpr std::size_t kLongestReason = 200;
@@ -392,6 +394,13 @@ std::shared_ptr<const Drawing> Diagrams::Picture(const std::string& source,
       });
 }
 
+std::shared_ptr<const Drawing> Diagrams::Vector(const std::string& source,
+                                                const DiagramColours& colours) {
+  return Remember({source, Today(), false, kForPaper, 0, colours}, [&] {
+    return DrawVector(source, colours);
+  });
+}
+
 std::shared_ptr<const Drawing> Diagrams::Text(const std::string& source,
                                               int columns) {
   return Remember({source, Today(), false, 0, columns, std::nullopt}, [&] {
@@ -416,6 +425,43 @@ std::shared_ptr<const Drawing> Diagrams::Remember(const Key& key, Draw draw) {
   return memory_->Keep(key, std::move(drawing));
 }
 
+template <typename Draw, typename Status>
+Drawing Diagrams::WithFonts(Draw draw, const Status& status,
+                            const Engine*& engine) {
+  engine_->Load();
+  engine = engine_.get();
+  auto drawing = draw(*engine);
+  if (status == MERMAN_NATIVE_STATUS_RENDER_ERROR && !fonts_.empty()) {
+    // Perhaps other letters, or emoji.
+    if (!system_) {
+      system_ = std::make_unique<Engine>(std::vector<std::filesystem::path>());
+      system_->Load();
+    }
+    engine = system_.get();
+    drawing = draw(*engine);
+  }
+  return drawing;
+}
+
+Drawing Diagrams::DrawVector(const std::string& source,
+                             const DiagramColours& colours) {
+  // Without what only browsers understand.
+  Json options = {{"fixed_today", Today()},
+                  {"site_config", {{"theme", "default"}}},
+                  {"svg", {{"pipeline", "resvg-safe"}}}};
+  if (!ChoosesTheme(source)) {
+    options["site_config"]["themeVariables"] = Variables(colours, false);
+  }
+  MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
+  const Engine* engine = nullptr;
+  return WithFonts(
+      [&](const Engine& chosen) {
+        return chosen.Draw(MERMAN_NATIVE_OPERATION_SVG, source, options,
+                           status);
+      },
+      status, engine);
+}
+
 Drawing Diagrams::DrawPicture(const std::string& source,
                               const PictureLook& look) {
   Json options = {
@@ -427,21 +473,11 @@ Drawing Diagrams::DrawPicture(const std::string& source,
         Variables(*look.colours, look.dark);
   }
   MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
-  engine_->Load();
-  const Engine* engine = engine_.get();
-  const auto draw = [&] {
-    return engine->Draw(MERMAN_NATIVE_OPERATION_PNG, source, options, status);
+  const auto draw = [&](const Engine& engine) {
+    return engine.Draw(MERMAN_NATIVE_OPERATION_PNG, source, options, status);
   };
-  auto drawing = draw();
-  if (status == MERMAN_NATIVE_STATUS_RENDER_ERROR && !fonts_.empty()) {
-    // Perhaps other letters, or emoji.
-    if (!system_) {
-      system_ = std::make_unique<Engine>(std::vector<std::filesystem::path>());
-      system_->Load();
-    }
-    engine = system_.get();
-    drawing = draw();
-  }
+  const Engine* engine = nullptr;
+  auto drawing = WithFonts(draw, status, engine);
   const bool wide =
       status == MERMAN_NATIVE_STATUS_OK
           ? PngWidth(drawing.content) > look.width
@@ -450,7 +486,7 @@ Drawing Diagrams::DrawPicture(const std::string& source,
     // Only now, as fitting would also enlarge the narrow ones.
     options["raster"]["scale"] = 1;
     options["raster"]["fit_to"] = {{"width", look.width}};
-    drawing = draw();
+    drawing = draw(*engine);
   }
   return drawing;
 }

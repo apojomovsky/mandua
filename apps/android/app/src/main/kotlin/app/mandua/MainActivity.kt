@@ -146,10 +146,48 @@ class MainActivity : ComponentActivity(), Outside {
         return start(Intent(action, uri))
     }
 
+    private fun addressOf(file: File): Uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+
+    override val exports
+        get() = File(cacheDir, "exports")
+
+    override fun share(file: File) {
+        val uri = addressOf(file)
+        val send =
+            Intent(Intent.ACTION_SEND)
+                .setType(PDF)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // Lets the list of apps show its name, and those apps read it.
+        send.clipData = ClipData.newRawUri(file.name, uri)
+        start(Intent.createChooser(send, null))
+    }
+
+    override fun store(file: File) = storing.launch(file.name)
+
+    private val storing =
+        registerForActivityResult(ActivityResultContracts.CreateDocument(PDF)) { uri ->
+            if (uri != null) lifecycleScope.launch { store(uri) }
+        }
+
+    // Android may have ended the process meanwhile, but the file is still there.
+    private suspend fun store(uri: Uri) =
+        try {
+            withContext(Dispatchers.IO) {
+                val file = exports.listFiles()?.singleOrNull() ?: throw IOException(exports.name)
+                contentResolver.openOutputStream(uri, "wt")?.use { to ->
+                    file.inputStream().use { it.copyTo(to) }
+                } ?: throw IOException(uri.toString())
+            }
+            model.say(tr("Saved"))
+        } catch (error: IOException) {
+            model.say(tr("Cannot write the file: {0}", error.message), warning = true)
+        }
+
     override fun open(file: File): Boolean {
         val uri =
             try {
-                FileProvider.getUriForFile(this, "$packageName.files", file)
+                addressOf(file)
             } catch (_: IllegalArgumentException) {
                 return false
             }
@@ -209,6 +247,7 @@ class MainActivity : ComponentActivity(), Outside {
     private companion object {
         const val PLACES = "places"
         const val NOTE = "note"
+        const val PDF = "application/pdf"
         // Its constant is of Android 13; earlier ones take it too.
         const val SENSITIVE = "android.content.extra.IS_SENSITIVE"
     }

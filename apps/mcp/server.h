@@ -14,6 +14,14 @@ namespace mandua::mcp {
 /** @brief Synchronizes now; empty if the folder was never set up. */
 using SyncNotes = std::function<std::optional<sync::Report>()>;
 
+/** @brief A note as a PDF file. */
+struct Pdf {
+  /** @brief The file. */
+  std::string bytes;
+  /** @brief What is not as expected, a line each; may be empty. */
+  std::string problems;
+};
+
 /** @brief What an agent may do and is told. */
 struct Options {
   /** @brief Whether tools that change notes are left out. */
@@ -27,6 +35,9 @@ struct Options {
   /** @brief Tells what the agent should know once it has changed notes, or
    * nothing. It is told once; may be empty. */
   std::function<std::string()> after_change = {};
+  /** @brief Exports a note, given its identifier; may be empty. Throws if it
+   * cannot. */
+  std::function<Pdf(const std::string& id)> pdf = {};
 };
 
 /** @brief Model Context Protocol server over one notes directory.

@@ -143,6 +143,8 @@ class MainFrame : public wxFrame {
   void NewNoteCommand() { NewNote(); }
   void NewFolderCommand() { NewFolder(); }
   void ContainingFolderCommand();
+  void ExportPdfCommand();
+  std::optional<std::filesystem::path> AskExportPath(const std::string& id);
   void AboutCommand();
   void SaveCommand();
   void RenameCommand();

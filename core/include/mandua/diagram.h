@@ -12,7 +12,8 @@ namespace mandua {
 
 /** @brief What drawing a diagram gave. */
 struct Drawing {
-  /** @brief A PNG file, or lines of text; empty if it could not be drawn. */
+  /** @brief A PNG or SVG file, or lines of text; empty if it could not be
+   * drawn. */
   std::string content;
   /** @brief Columns that lines of text take in a terminal. */
   int columns = 0;
@@ -72,6 +73,14 @@ class Diagrams {
   std::shared_ptr<const Drawing> Picture(const std::string& source,
                                          const PictureLook& look);
 
+  /** @brief Draws a diagram for paper, sharp at any size.
+   * @param source Mermaid source.
+   * @param colours Colours for a light background.
+   * @return SVG file, or why there is none.
+   */
+  std::shared_ptr<const Drawing> Vector(const std::string& source,
+                                        const DiagramColours& colours);
+
   /** @brief Draws a diagram with characters.
    * @param source Mermaid source.
    * @param columns Width to fit in, or 0 for any width.
@@ -82,12 +91,16 @@ class Diagrams {
  private:
   class Engine;
   struct Memory;
-  // Source, day, dark, scale, width and colours; the scale of text is 0.
+  // Source, day, dark, scale, width and colours; the scale of text is 0,
+  // and that of drawings for paper is less.
   using Key = std::tuple<std::string, std::string, bool, double, int,
                          std::optional<DiagramColours>>;
 
   template <typename Draw>
   std::shared_ptr<const Drawing> Remember(const Key& key, Draw draw);
+  template <typename Draw, typename Status>
+  Drawing WithFonts(Draw draw, const Status& status, const Engine*& engine);
+  Drawing DrawVector(const std::string& source, const DiagramColours& colours);
   Drawing DrawPicture(const std::string& source, const PictureLook& look);
   Drawing DrawText(const std::string& source, int columns);
 

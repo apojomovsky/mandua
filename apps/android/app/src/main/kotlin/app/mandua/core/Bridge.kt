@@ -38,6 +38,14 @@ internal object Bridge {
         width: Int,
         colours: Array<ByteArray>,
     ): ByteArray
+
+    /** Gives how many pages the file has, and then its problems. */
+    external fun exportPdf(
+        root: ByteArray,
+        id: ByteArray,
+        text: ByteArray,
+        file: ByteArray,
+    ): Array<ByteArray>
 }
 
 /** Something that the core could not do, with a message for the user. */

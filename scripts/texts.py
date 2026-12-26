@@ -45,6 +45,8 @@ EXCUSED = [
     r"^mandua-tui: an interactive terminal is required",
     r"</?(td|font|div|diagram)\b",
     r"^(Clang |Inter, Roboto, sans-serif|Cache-Control|ShowFolders|ShowItems)$",
+    # The folder of documents where none is configured, and part of the name of a font.
+    r"^(Documents|Mono)$",
     r"^(UnsafeDynamicallyLoadedCode|ViewConstructor)$",
 ]
 CALLS = {"Tr", "Mark", "tr"}
@@ -129,7 +131,7 @@ def main():
     used = {}
     files = [
         path
-        for folder in ("core", "apps/cli", "apps/terminal", "apps/desktop",
+        for folder in ("core", "apps/cli", "apps/terminal", "apps/desktop", "apps/pdf",
                        "apps/android/bridge", KOTLIN)
         for path in sorted((ROOT / folder).rglob("*"))
         if path.suffix in (".cc", ".h", ".kt") and "tests" not in path.parts

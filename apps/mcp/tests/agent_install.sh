@@ -149,6 +149,9 @@ ask read_note '{"id":"plan"}' "" >"$work/log"
 says "for the trip" "the first answer was old"
 if grep -q warning "$work/log"; then fail "warned for nothing"; fi
 
+# `%PDF-` in base64, from a program that has to be there with its fonts.
+ask export_pdf '{"id":"plan"}' --read-only >"$work/log"
+says '"blob":"JVBERi' "the agent could not export a note"
 ask trash_note '{"id":"plan"}' --read-only >"$work/log"
 says "read-only" "a read-only agent could change notes"
 [ -f "$notes/plan.md" ] || fail "a read-only agent removed a note"

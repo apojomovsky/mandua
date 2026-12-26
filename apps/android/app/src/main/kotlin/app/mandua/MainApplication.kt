@@ -46,12 +46,12 @@ class MainApplication : Application() {
             )
     }
 
-    // The engine of diagrams reads files, not what is inside of the package.
+    // The engine of diagrams and of PDF files reads files, not what is inside of the package.
     private fun fonts(): List<File> {
         val folder = File(filesDir, "fonts").apply { mkdirs() }
         val version = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
         val stamp = File(folder, "version")
-        val names = assets.list("fonts").orEmpty().filter { it.startsWith("Inter") }
+        val names = assets.list("fonts").orEmpty()
         if (!stamp.exists() || stamp.readText() != version) {
             for (name in names) {
                 assets.open("fonts/$name").use { from ->
