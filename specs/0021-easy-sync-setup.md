@@ -33,7 +33,7 @@ have no Docker, rootless Docker.
   installed the server and only they can read it.
 - In a container the server refuses to start if `/data` is not mounted, or is a
   Docker volume, and says how to mount a directory. The image declares no volume,
-  so Docker cannot create one silently. `deploy/compose.yaml` requires a directory
+  so Docker cannot create one silently. `docker/compose.yaml` requires a directory
   as well. Only one server can use a directory at a time.
 - Nothing we provide ever deletes the directory.
 

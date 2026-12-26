@@ -1,0 +1,29 @@
+# Compiled into the development image; see docker/dev.Dockerfile.
+if(UNIX AND NOT APPLE AND NOT CMAKE_CROSSCOMPILING)
+  set(wxWidgets_CONFIG_EXECUTABLE /opt/wx/bin/wx-config)
+endif()
+find_package(wxWidgets 3.2 REQUIRED COMPONENTS html aui stc core base)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/icon.svg ${CMAKE_SOURCE_DIR}/assets/logo-light.svg ${CMAKE_SOURCE_DIR}/assets/logo-dark.svg)
+file(READ ${CMAKE_SOURCE_DIR}/assets/icon.svg ICON)
+file(READ ${CMAKE_SOURCE_DIR}/assets/logo-light.svg LOGO_LIGHT)
+file(READ ${CMAKE_SOURCE_DIR}/assets/logo-dark.svg LOGO_DARK)
+configure_file(logo.h.in generated/mandua_logo.h @ONLY)
+add_executable(mandua-gui about_dialog.cc attach.cc bar.cc commands.cc documents.cc editor.cc file_manager.cc format_bar.cc insets.cc logo.cc main.cc
+               main_frame.cc markdown_view.cc marks.cc page.cc note_list.cc palette.cc
+               scroll.cc settings_dialog.cc strike.cc device_dialog.cc diagram_view.cc sync_dialog.cc
+               tab_art.cc tab_pane.cc theme.cc)
+target_include_directories(mandua-gui PRIVATE .. "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
+target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
+target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
+target_link_libraries(mandua-gui PRIVATE mandua_shared mandua_diagram ${wxWidgets_LIBRARIES})
+if(UNIX AND NOT APPLE)
+  # The old kind of path also serves the libraries that our libraries need.
+  target_link_options(mandua-gui PRIVATE "LINKER:--disable-new-dtags")
+endif()
+if(UNIX AND NOT APPLE)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+  pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
+  target_link_libraries(mandua-gui PRIVATE PkgConfig::GTK PkgConfig::FONTCONFIG)
+endif()

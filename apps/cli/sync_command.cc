@@ -1,0 +1,172 @@
+#include "cli/sync_command.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <stdexcept>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <termios.h>
+#include <unistd.h>
+#endif
+
+#include "mandua/sync/http.h"
+#include "mandua/sync/sync.h"
+
+namespace mandua {
+namespace {
+
+// Keeps typed secrets off the screen while it lives.
+class HiddenInput {
+ public:
+#ifdef _WIN32
+  HiddenInput() : console_(GetStdHandle(STD_INPUT_HANDLE)) {
+    if (GetConsoleMode(console_, &mode_)) {
+      SetConsoleMode(console_, mode_ & ~ENABLE_ECHO_INPUT);
+    }
+  }
+  ~HiddenInput() { SetConsoleMode(console_, mode_); }
+
+ private:
+  HANDLE console_;
+  DWORD mode_ = 0;
+#else
+  HiddenInput() : terminal_(tcgetattr(STDIN_FILENO, &saved_) == 0) {
+    if (!terminal_) return;
+    termios hidden = saved_;
+    hidden.c_lflag &= ~static_cast<tcflag_t>(ECHO);
+    tcsetattr(STDIN_FILENO, TCSAFLUSH, &hidden);
+  }
+  ~HiddenInput() {
+    if (terminal_) tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved_);
+  }
+
+ private:
+  termios saved_{};
+  bool terminal_;
+#endif
+};
+
+std::string Secret(const char* variable, const std::string& prompt) {
+  if (variable != nullptr) {
+    if (const char* value = std::getenv(variable)) return value;
+  }
+  std::cerr << prompt << ": ";
+  std::string value;
+  {
+    const HiddenInput hidden;
+    if (!std::getline(std::cin, value)) {
+      throw std::runtime_error("No " + prompt + " given");
+    }
+  }
+  std::cerr << '\n';
+  return value;
+}
+
+// Whether somebody can answer, rather than variables or a file.
+bool Interactive() {
+#ifdef _WIN32
+  return false;
+#else
+  return std::getenv("MANDUA_PASSPHRASE") == nullptr &&
+         isatty(STDIN_FILENO) != 0;
+#endif
+}
+
+sync::VaultKey Unlock(sync::Remote& remote,
+                      const std::optional<sync::DeviceConfig>& before) {
+  if (const auto vault = remote.Vault()) {
+    // Only the address or the code changed.
+    if (before && before->key.vault_id == vault->id) return before->key;
+    for (int left = Interactive() ? 2 : 0;; --left) {
+      const auto secret =
+          Secret("MANDUA_PASSPHRASE", "Passphrase or recovery key");
+      try {
+        return sync::UnlockVault(remote, secret);
+      } catch (const sync::Unreachable&) {
+        throw;
+      } catch (const std::exception& error) {
+        if (left == 0) throw;
+        std::cerr << error.what() << ". Try again.\n";
+      }
+    }
+  }
+  std::cerr
+      << "This server is new. Choose a passphrase: it encrypts your notes, and "
+         "your other devices will ask for it.\n";
+  const auto passphrase = Secret("MANDUA_PASSPHRASE", "Passphrase");
+  if (std::getenv("MANDUA_PASSPHRASE") == nullptr &&
+      Secret(nullptr, "Passphrase again") != passphrase) {
+    throw std::runtime_error("The passphrases differ");
+  }
+  const auto created = sync::CreateVault(remote, passphrase);
+  std::cout << "Recovery key, shown only now. Keep it somewhere safe:\n  "
+            << created.recovery_key << std::endl;
+  if (Interactive()) {
+    std::cerr << "Press Enter once you have saved it. ";
+    std::string line;
+    std::getline(std::cin, line);
+  }
+  return created.key;
+}
+
+void Print(const char* what, const std::vector<std::string>& paths) {
+  for (const auto& path : paths) std::cout << what << "  " << path << '\n';
+}
+
+}  // namespace
+
+int SyncCommand(const std::filesystem::path& root,
+                const std::vector<std::string>& arguments) {
+  const bool setup = !arguments.empty();
+  if (setup && (arguments[0] != "setup" || arguments.size() > 3 ||
+                (arguments.size() == 3 && arguments[2] != "--allow-http"))) {
+    std::cerr << "Usage: mandua <notes> sync\n"
+                 "       mandua <notes> sync setup\n"
+                 "       mandua <notes> sync setup <url> [--allow-http]\n"
+                 "Setting up asks for the connection code of the server, or "
+                 "for its token if a URL is given.\n";
+    return 2;
+  }
+  std::filesystem::create_directories(root);
+  std::unique_ptr<sync::Remote> remote;
+  std::optional<sync::DeviceConfig> config;
+  if (setup) {
+    const auto before = sync::LoadConfig(root);
+    config.emplace();
+    if (arguments.size() == 1) {
+      config->server =
+          sync::ParseConnectionCode(Secret("MANDUA_CODE", "Connection code"));
+    } else {
+      config->server = {arguments[1], Secret("MANDUA_TOKEN", "Server token"),
+                        arguments.size() == 3};
+    }
+    remote = sync::Connect(config->server);
+    config->key = Unlock(*remote, before);
+    sync::SaveConfig(root, *config);
+  } else {
+    config = sync::LoadConfig(root);
+    if (!config) {
+      std::cerr << "These notes are not connected to a server yet. To do it: "
+                   "mandua connect\n";
+      return 1;
+    }
+    remote = sync::Connect(config->server);
+  }
+  const auto report = sync::Synchronize(root, *remote, config->key);
+  Print("sent     ", report.uploaded);
+  Print("received ", report.downloaded);
+  Print("merged   ", report.merged);
+  Print("trashed  ", report.trashed);
+  Print("conflict ", report.conflicts);
+  Print("pending  ", report.pending);
+  std::cout << "Sent " << report.uploaded.size() << ", received "
+            << report.downloaded.size() << ", conflicts "
+            << report.conflicts.size() << ", pending " << report.pending.size()
+            << ".\n";
+  return report.pending.empty() ? 0 : 1;
+}
+
+}  // namespace mandua

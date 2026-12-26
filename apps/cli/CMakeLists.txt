@@ -1,0 +1,12 @@
+find_package(nlohmann_json CONFIG REQUIRED)
+add_library(mandua_status status_command.cc)
+target_include_directories(mandua_status PUBLIC ..)
+target_link_libraries(mandua_status PUBLIC mandua_shared PRIVATE nlohmann_json::nlohmann_json)
+add_executable(mandua main.cc sync_command.cc)
+target_link_libraries(mandua PRIVATE mandua_status)
+
+if(BUILD_TESTING)
+  add_executable(mandua_cli_tests tests/status_test.cc)
+  target_link_libraries(mandua_cli_tests PRIVATE mandua_status nlohmann_json::nlohmann_json)
+  mandua_discover_tests(mandua_cli_tests)
+endif()

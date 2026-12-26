@@ -1,0 +1,211 @@
+#pragma once
+
+#include <wx/dnd.h>
+#include <wx/stc/stc.h>
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "mandua/format.h"
+#include "mandua/live_view.h"
+#include "mandua/settings.h"
+#include "mandua/vim.h"
+
+#include "desktop/insets.h"
+#include "desktop/scroll.h"
+
+namespace mandua::gui {
+
+/** @brief Distraction-free Markdown editor with a centred writing column. */
+class Editor : public wxStyledTextCtrl {
+ public:
+  /** @brief Creates an empty editor.
+   * @param parent Owning window, which scrolls it.
+   * @param settings Appearance and editing preferences.
+   */
+  Editor(SmoothView* parent, const Settings& settings);
+
+  /** @brief Applies preferences and the current theme.
+   * @param settings Appearance and editing preferences.
+   */
+  void ApplyAppearance(const Settings& settings);
+
+  /** @brief Selects the next occurrence of a text, wrapping around.
+   * @param needle Text to find, ignoring case.
+   * @param forward Whether to search towards the end.
+   * @return False if the note does not contain it.
+   */
+  bool Find(const wxString& needle, bool forward);
+
+  /** @brief Takes over the Vim register, search and change of another editor.
+   * @param other Editor used before.
+   */
+  void InheritVim(const Editor& other) { vim_.Inherit(other.vim_); }
+
+  /** @brief Replaces the document and forgets undo history.
+   * @param contents Note bytes; kept exactly.
+   * @param read_only Whether typing is refused.
+   */
+  void Load(const std::string& contents, bool read_only);
+
+  /** @brief Puts the cursor somewhere, in the middle of the view.
+   * @param position Byte of the note.
+   */
+  void Uncover(std::size_t position);
+
+  /** @brief Gets where something is.
+   * @param position Byte of the note.
+   * @return Pixels from the start of the note to its row.
+   */
+  [[nodiscard]] int PixelOf(std::size_t position);
+
+  /** @brief Gets the document.
+   * @return Exact bytes of the edited note.
+   */
+  [[nodiscard]] std::string Bytes();
+
+  /** @brief Turns modal Vim keys on or off.
+   * @param enabled Whether to use them.
+   */
+  void SetVim(bool enabled);
+
+  /** @brief Gets the Vim mode to show.
+   * @return Mode name, empty when Vim keys are off.
+   */
+  [[nodiscard]] wxString ModeName() const;
+
+  /** @brief Tells whether `Esc` has a meaning for Vim right now.
+   * @return True while inserting or selecting.
+   */
+  [[nodiscard]] bool Modal() const;
+
+  /** @brief Gets what is being typed after `/`, `?` or `:`.
+   * @return The whole prompt, or empty when there is none.
+   */
+  [[nodiscard]] wxString VimPrompt() const;
+
+  /** @brief Gets what the last Vim command had to say.
+   * @return Message, usually empty.
+   */
+  [[nodiscard]] const wxString& VimMessage() const { return message_; }
+
+  /** @brief Sets what `:w` and `:q` do.
+   * @param act Receives the request; must not destroy the editor at once.
+   */
+  void OnVimAction(std::function<void(VimResult::Action)> act) {
+    act_ = std::move(act);
+  }
+
+  /** @brief Sets a callback run whenever the Vim mode changes.
+   * @param callback New callback.
+   */
+  void OnModeChange(std::function<void()> callback);
+
+  /** @brief Sets what wiki links do.
+   * @param follow Receives the target of a Ctrl+clicked link.
+   * @param names Supplies the targets offered after `[[` is typed.
+   */
+  void OnLinks(std::function<void(const std::string&)> follow,
+               std::function<std::vector<std::string>()> names) {
+    follow_ = std::move(follow);
+    names_ = std::move(names);
+  }
+
+  /** @brief Gets the wiki link around a position.
+   * @param position Byte offset.
+   * @return Its target, or an empty optional.
+   */
+  [[nodiscard]] std::optional<std::string> LinkAt(int position);
+
+  /** @brief Applies or removes formatting at the selection.
+   * @param format What to apply.
+   */
+  void ApplyFormat(markdown::Format format);
+
+  /** @brief Gets the text style of the line with the cursor.
+   * @return Style, as in markdown::TextStyleAt.
+   */
+  [[nodiscard]] markdown::Format TextStyle();
+
+  /** @brief Gets the space left of the writing column.
+   * @return Distance in pixels.
+   */
+  [[nodiscard]] int Indent() const;
+
+  /** @brief Sets how files get into the note.
+   * @param paste Tries to paste files or a picture; false pastes text instead.
+   * @param drop Receives files dropped at the cursor.
+   */
+  void OnAttach(std::function<bool()> paste,
+                std::function<void(const wxArrayString&)> drop) {
+    paste_ = std::move(paste);
+    drop_ = std::move(drop);
+  }
+
+  /** @brief Sets how images of the note are found.
+   * @param find Gets the image at an address as written in the note, or an
+   *             invalid one.
+   */
+  void OnImage(std::function<wxImage(const std::string&)> find) {
+    find_image_ = std::move(find);
+  }
+
+ private:
+  class Drop;
+
+  void ApplyStyles(const Settings& settings);
+  void ShowLive();
+  void MarkLinks();
+  void Change(const markdown::TextEdit& edit);
+  [[nodiscard]] std::string_view Contents();
+  void DrawGlyphs();
+  wxBitmap DrawInset(const markdown::Inset& inset, int width,
+                     std::string& problem);
+  // Opens the diagram at a point.
+  bool OpenDiagram(const wxPoint& point);
+  // Goes into a picture beside the cursor instead of what a key does; false if
+  // there is none.
+  bool EnterPicture(int key);
+  [[nodiscard]] wxRect GlyphArea(const markdown::Glyph& glyph);
+  bool TickAt(const wxPoint& point);
+  void CentreColumn();
+  void OfferNames();
+  void CloseLink();
+  bool Feed(std::string_view key);
+  void HandleKeyDown(wxKeyEvent& event);
+  void HandleChar(wxKeyEvent& event);
+  void LeaveModes();
+  void Restore(VimResult::History history);
+  void ShowMode();
+
+  SmoothView* scroller_;
+  Insets insets_;
+  int font_size_ = 0;
+  std::function<wxImage(const std::string&)> find_image_;
+  // Width the column was centred in.
+  int centred_ = -1;
+  markdown::LiveView live_;
+  // Styles in use, kept in step with the text; stale while it changes.
+  std::string styles_;
+  bool stale_ = true;
+  bool live_preview_ = true;
+  int line_width_ = 760;
+  bool line_numbers_ = false;
+  Vim vim_;
+  bool vim_enabled_ = false;
+  wxString message_;
+  std::function<void(VimResult::Action)> act_;
+  bool restoring_ = false;
+  int restored_at_ = -1;
+  std::function<void()> mode_changed_;
+  std::function<void(const std::string&)> follow_;
+  std::function<std::vector<std::string>()> names_;
+  std::function<bool()> paste_;
+  std::function<void(const wxArrayString&)> drop_;
+};
+
+}  // namespace mandua::gui

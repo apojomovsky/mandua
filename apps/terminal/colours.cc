@@ -1,0 +1,39 @@
+#include "terminal/colours.h"
+
+#include <cstdint>
+
+#include "mandua/theme.h"
+
+namespace mandua {
+namespace {
+
+ftxui::Color Rgb(std::uint32_t value) {
+  return ftxui::Color::RGB(static_cast<std::uint8_t>(value >> 16),
+                           static_cast<std::uint8_t>(value >> 8),
+                           static_cast<std::uint8_t>(value));
+}
+
+TerminalColours Convert(const Settings& settings) {
+  const auto from = ColoursOf(settings);
+  return {Rgb(from.sidebar), Rgb(from.surface), Rgb(from.raised),
+          Rgb(from.border),  Rgb(from.text),    Rgb(from.bright),
+          Rgb(from.muted),   Rgb(from.accent),  Rgb(from.selection),
+          Rgb(from.code)};
+}
+
+TerminalColours& Current() {
+  static TerminalColours colours = Convert({});
+  return colours;
+}
+
+}  // namespace
+
+const TerminalColours& Colours() {
+  return Current();
+}
+
+void ApplyTheme(const Settings& settings) {
+  Current() = Convert(settings);
+}
+
+}  // namespace mandua

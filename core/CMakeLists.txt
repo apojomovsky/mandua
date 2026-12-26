@@ -1,0 +1,94 @@
+find_package(unofficial-sqlite3 CONFIG REQUIRED)
+find_package(unofficial-sodium CONFIG REQUIRED)
+find_package(httplib CONFIG REQUIRED)
+find_package(OpenSSL REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+find_package(md4c CONFIG REQUIRED)
+find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
+# Versions as installed by vcpkg; test and build tools are left out.
+file(GLOB packages RELATIVE "${VCPKG_INSTALLED_DIR}/vcpkg/info"
+     "${VCPKG_INSTALLED_DIR}/vcpkg/info/*_${VCPKG_TARGET_TRIPLET}.list")
+set(libraries)
+foreach(package IN LISTS packages)
+  if(NOT package MATCHES "^(catch2|vcpkg-)" AND package MATCHES "^([^_]+)_([^_#]+)")
+    list(APPEND libraries "${CMAKE_MATCH_1}=${CMAKE_MATCH_2}")
+  endif()
+endforeach()
+# Compiled into the development image; see docker/dev.Dockerfile.
+find_library(MERMAN merman_ffi PATHS /opt/merman/lib NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+find_path(MERMAN_INCLUDE merman.h PATHS /opt/merman/include NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+file(STRINGS "${MERMAN_INCLUDE}/../version" merman_version)
+list(APPEND libraries "merman=${merman_version}")
+list(SORT libraries)
+list(JOIN libraries "," libraries)
+set(build_info "${CMAKE_CURRENT_BINARY_DIR}/generated/mandua_build_info.h")
+add_custom_target(mandua_build_info
+  COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUTPUT=${build_info}
+          -DVERSION=${PROJECT_VERSION} -DBUILD_TYPE=${CMAKE_BUILD_TYPE}
+          -DLIBRARIES=${libraries} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_info.cmake
+  BYPRODUCTS ${build_info} VERBATIM)
+
+add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
+            src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/text.cc src/theme.cc src/vim.cc
+            src/wiki_links.cc src/workspace.cc)
+add_dependencies(mandua_core mandua_build_info)
+target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
+target_compile_features(mandua_core PUBLIC cxx_std_20)
+target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3 md4c::md4c)
+if(MSVC)
+  target_compile_options(mandua_core PRIVATE /W4 /WX)
+else()
+  target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/http.cc
+            src/sync/identity.cc src/sync/server_store.cc src/sync/setup.cc
+            src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc)
+target_include_directories(mandua_sync PRIVATE src)
+find_package(Threads REQUIRED)
+target_link_libraries(mandua_sync PUBLIC mandua_core Threads::Threads
+                      PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3
+                              httplib::httplib nlohmann_json::nlohmann_json
+                              OpenSSL::SSL OpenSSL::Crypto)
+if(NOT MSVC)
+  target_compile_options(mandua_sync PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+# What all programs use, once: most of it is encryption, networking and SQLite,
+# which nothing else gets to see.
+set_target_properties(mandua_core mandua_sync PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(mandua_shared SHARED $<TARGET_OBJECTS:mandua_core> $<TARGET_OBJECTS:mandua_sync>)
+set_target_properties(mandua_shared PROPERTIES OUTPUT_NAME mandua)
+target_include_directories(mandua_shared INTERFACE include)
+target_compile_features(mandua_shared INTERFACE cxx_std_20)
+target_link_libraries(mandua_shared PUBLIC Threads::Threads
+                      PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3 md4c::md4c
+                              httplib::httplib OpenSSL::SSL OpenSSL::Crypto)
+if(UNIX AND NOT APPLE)
+  target_link_options(mandua_shared PRIVATE
+                      "LINKER:--exclude-libs,ALL,-Bsymbolic-functions,--no-undefined")
+endif()
+
+# Apart, as only the apps draw: agents and the server do without the engine.
+add_library(merman SHARED IMPORTED)
+set_target_properties(merman PROPERTIES IMPORTED_LOCATION "${MERMAN}")
+add_library(mandua_diagram src/diagram.cc)
+target_include_directories(mandua_diagram SYSTEM PRIVATE "${MERMAN_INCLUDE}")
+target_link_libraries(mandua_diagram PUBLIC mandua_shared PRIVATE merman nlohmann_json::nlohmann_json)
+if(NOT MSVC)
+  target_compile_options(mandua_diagram PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+if(BUILD_TESTING)
+  # Also gives the tests of the programs a home directory of their own.
+  add_library(mandua_test_support OBJECT tests/own_home.cc)
+  target_include_directories(mandua_test_support PUBLIC tests)
+  target_link_libraries(mandua_test_support PUBLIC mandua_shared Catch2::Catch2WithMain)
+  file(GLOB tests CONFIGURE_DEPENDS tests/*_test.cc)
+  add_executable(mandua_core_tests ${tests})
+  target_include_directories(mandua_core_tests PRIVATE src)
+  target_link_libraries(mandua_core_tests PRIVATE mandua_test_support mandua_diagram
+                        nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3)
+  mandua_discover_tests(mandua_core_tests)
+endif()

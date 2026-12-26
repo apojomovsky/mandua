@@ -1,5 +1,6 @@
 SHELL := /bin/sh
-IMAGE := mandua-dev:$(shell sha256sum Dockerfile | cut -c1-16)
+IMAGE := mandua-dev:$(shell sha256sum docker/dev.Dockerfile | cut -c1-16)
+BUILD_FILES := core/CMakeLists.txt $(wildcard apps/*/CMakeLists.txt)
 UID_VALUE := $(shell id -u)
 GID_VALUE := $(shell id -g)
 DOCKER_OPTIONS = --user $(UID_VALUE):$(GID_VALUE) \
@@ -82,7 +83,7 @@ help:
 	  'image      Build the development image if absent, removing older ones'
 
 image:
-	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { docker build -t $(IMAGE) . && \
+	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { docker build -t $(IMAGE) - <docker/dev.Dockerfile && \
 	  { docker images mandua-dev --format '{{.Repository}}:{{.Tag}}' | \
 	  grep -vx '$(IMAGE)' | xargs -r docker rmi || true; }; }
 
@@ -96,7 +97,7 @@ configure: .build/build.ninja
 	@mkdir -p .build
 	@echo '$(BUILD_TYPE)' | cmp -s - $@ || echo '$(BUILD_TYPE)' >$@
 
-.build/build.ninja: .build/build-type Makefile CMakeLists.txt vcpkg.json Dockerfile | image
+.build/build.ninja: .build/build-type Makefile CMakeLists.txt vcpkg.json docker/dev.Dockerfile $(BUILD_FILES) | image
 	@mkdir -p .build .cache/downloads .cache/vcpkg
 	$(DOCKER_RUN) cmake -S . -B .build -G Ninja \
 	  -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) \
@@ -156,7 +157,7 @@ server-image: build
 	@mkdir -p .build/server/lib
 	$(DOCKER_RUN) sh -c 'for name in mandua-server lib/libmandua.so; do llvm-strip-22 -o .build/server/$$name .build/$${name##*/}; done'
 	@old=$$(docker image inspect -f '{{.Id}}' $(SERVER_IMAGE) 2>/dev/null); \
-	  docker build -q -t $(SERVER_IMAGE) -f deploy/Dockerfile .build/server && \
+	  docker build -q -t $(SERVER_IMAGE) -f docker/server.Dockerfile .build/server && \
 	  new=$$(docker image inspect -f '{{.Id}}' $(SERVER_IMAGE)) && \
 	  { [ -z "$$old" ] || [ "$$old" = "$$new" ] || docker rmi "$$old" >/dev/null 2>&1 || true; }
 
@@ -179,7 +180,7 @@ agent-image: build
 	@mkdir -p .build/agent/lib
 	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp lib/libmandua.so; do llvm-strip-22 -o .build/agent/$$name .build/$${name##*/}; done'
 	@old=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE) 2>/dev/null); \
-	  docker build -q -t $(AGENT_IMAGE) -f deploy/agent.Dockerfile .build/agent && \
+	  docker build -q -t $(AGENT_IMAGE) -f docker/agent.Dockerfile .build/agent && \
 	  new=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE)) && \
 	  { [ -z "$$old" ] || [ "$$old" = "$$new" ] || \
 	    [ "$$(docker image inspect -f '{{len .RepoTags}}' "$$old" 2>/dev/null)" != 0 ] || \
@@ -202,10 +203,10 @@ uninstall:
 
 # Both use Docker on this machine, under names of its own.
 server-test: build
-	@sh tests/server_install.sh
+	@sh apps/server/tests/server_install.sh
 
 agent-test: build
-	@sh tests/agent_install.sh
+	@sh apps/mcp/tests/agent_install.sh
 
 # Installs into a throwaway home directory and runs there, without Docker.
 program-test: .build/stage
@@ -221,18 +222,18 @@ test: build
 	$(DOCKER_RUN) ctest --test-dir .build --output-on-failure
 
 lint: image
-	$(DOCKER_RUN) sh -c 'find include src tests -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'
-	@if grep -rnE '\\(brief|param|return|throws)' include src tests; then echo 'Use @ for Doxygen commands.' >&2; exit 1; fi
+	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'
+	@if grep -rnE '\\(brief|param|return|throws)' core apps --include="*.cc" --include="*.h"; then echo 'Use @ for Doxygen commands.' >&2; exit 1; fi
 
 format: image
-	$(DOCKER_RUN) sh -c 'find include src tests -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format -i {} +'
+	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format -i {} +'
 
 docs: image
 	@mkdir -p .build/docs
 	$(DOCKER_RUN) doxygen Doxyfile
 
 tidy: build
-	$(DOCKER_RUN) sh -c 'run-clang-tidy -p .build -quiet "/workspace/(src|tests)/"'
+	$(DOCKER_RUN) sh -c 'run-clang-tidy -p .build -quiet "/workspace/(core|apps)/"'
 
 # Each part has its own container and display, so they run side by side.
 gui-test: build
@@ -240,41 +241,41 @@ gui-test: build
 	@$(MAKE) --no-print-directory -j12 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
-	$(GUI_RUN) sh tests/gui_smoke.sh .build/mandua-gui .build/screenshots
+	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots
 
 gui-finder:
-	$(GUI_RUN) sh tests/gui_finder.sh .build/mandua-gui .build/screenshots/finder
+	$(GUI_RUN) sh apps/desktop/tests/gui_finder.sh .build/mandua-gui .build/screenshots/finder
 
 gui-sync:
-	$(GUI_RUN) sh tests/gui_sync.sh .build/mandua-gui .build/screenshots/sync \
+	$(GUI_RUN) sh apps/desktop/tests/gui_sync.sh .build/mandua-gui .build/screenshots/sync \
 	  .build/mandua .build/mandua-server
 
 gui-format:
-	$(GUI_RUN) sh tests/gui_format.sh .build/mandua-gui .build/screenshots/format
+	$(GUI_RUN) sh apps/desktop/tests/gui_format.sh .build/mandua-gui .build/screenshots/format
 
 gui-diagrams:
-	$(GUI_RUN) sh tests/gui_diagrams.sh .build/mandua-gui .build/screenshots/diagrams
+	$(GUI_RUN) sh apps/desktop/tests/gui_diagrams.sh .build/mandua-gui .build/screenshots/diagrams
 
 gui-reading:
-	$(GUI_RUN) sh tests/gui_reading.sh .build/mandua-gui .build/screenshots/reading
+	$(GUI_RUN) sh apps/desktop/tests/gui_reading.sh .build/mandua-gui .build/screenshots/reading
 
 gui-pictures:
-	$(GUI_RUN) sh tests/gui_pictures.sh .build/mandua-gui .build/screenshots/pictures
+	$(GUI_RUN) sh apps/desktop/tests/gui_pictures.sh .build/mandua-gui .build/screenshots/pictures
 
 gui-scroll:
-	$(GUI_RUN) sh tests/gui_scroll.sh .build/mandua-gui .build/screenshots/scroll
+	$(GUI_RUN) sh apps/desktop/tests/gui_scroll.sh .build/mandua-gui .build/screenshots/scroll
 
 # A message bus only starts for a user with a name.
 $(GUI_FOLDERS): DOCKER_OPTIONS += -v "$(CURDIR)/.build/passwd:/etc/passwd:ro"
 $(GUI_FOLDERS): gui-folders-%: | .build/passwd
-	$(GUI_RUN) sh tests/gui_folders.sh .build/mandua-gui .build/screenshots/folders \
+	$(GUI_RUN) sh apps/desktop/tests/gui_folders.sh .build/mandua-gui .build/screenshots/folders \
 	  .build/mandua .build/mandua-server $*
 
 .build/passwd:
 	@echo "user:x:$(UID_VALUE):$(GID_VALUE)::/tmp:/bin/sh" >$@
 
 $(GUI_PANES): gui-panes-%:
-	$(GUI_RUN) sh tests/gui_panes.sh .build/mandua-gui .build/screenshots/panes $*
+	$(GUI_RUN) sh apps/desktop/tests/gui_panes.sh .build/mandua-gui .build/screenshots/panes $*
 
 sync-test: build
 	$(DOCKER_RUN) sh tests/sync_smoke.sh .build/mandua .build/mandua-server
