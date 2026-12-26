@@ -8,6 +8,7 @@
 
 #include "mandua/files.h"
 #include "mandua/notes_folder.h"
+#include "mandua/places.h"
 
 #include "test_directory.h"
 
@@ -142,15 +143,14 @@ TEST_CASE("Settings ignore lines they do not understand") {
 }
 
 TEST_CASE("paths are shown from the home directory") {
-  const char* home = std::getenv("HOME");
-  const std::string before = home == nullptr ? "" : home;
-  setenv("HOME", "/home/ana/", 1);
+  mandua::Places places;
+  places.home = "/home/ana/";
+  mandua::SetPlaces(places);
   CHECK(mandua::ShortPath("/home/ana/notes") == "~/notes");
   CHECK(mandua::ShortPath("/home/ana") == "~");
   CHECK(mandua::ShortPath("/home/anabel/notes") == "/home/anabel/notes");
   CHECK(mandua::ShortPath("/srv/notes/") == "/srv/notes");
-  setenv("MANDUA_HOST_HOME", "/srv", 1);
+  places.shown_home = "/srv";
+  mandua::SetPlaces(places);
   CHECK(mandua::ShortPath("/srv/notes") == "~/notes");
-  unsetenv("MANDUA_HOST_HOME");
-  setenv("HOME", before.c_str(), 1);
 }

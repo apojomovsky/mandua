@@ -2072,7 +2072,7 @@ class Tui : public ftxui::ComponentBase {
                                  return action.id == id;
                                });
         },
-        &CommandInfo::not_in_terminal));
+        App::kTerminal));
     return table;
   }
 

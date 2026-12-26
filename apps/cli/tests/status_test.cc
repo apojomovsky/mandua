@@ -7,6 +7,7 @@
 
 #include "mandua/files.h"
 #include "mandua/notes_folder.h"
+#include "mandua/places.h"
 #include "mandua/sync/sync.h"
 #include "mandua/sync/vault.h"
 
@@ -18,24 +19,12 @@ namespace {
 
 namespace fs = std::filesystem;
 
-// A home directory of its own.
+// The home directory of this test.
 class Home {
  public:
-  Home() {
-    setenv("HOME", directory_.Path().c_str(), 1);
-    unsetenv("XDG_CONFIG_HOME");
-  }
-  ~Home() { setenv("HOME", before_.c_str(), 1); }
-  Home(const Home&) = delete;
-  Home& operator=(const Home&) = delete;
-
   fs::path operator/(const char* name) const {
-    return directory_.Path() / name;
+    return mandua::CurrentPlaces().home / name;
   }
-
- private:
-  std::string before_ = std::getenv("HOME") ? std::getenv("HOME") : "/tmp";
-  TemporaryDirectory directory_;
 };
 
 std::string Entry(const fs::path& command, const std::string& arguments) {

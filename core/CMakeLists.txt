@@ -29,7 +29,7 @@ add_custom_target(mandua_build_info
   BYPRODUCTS ${build_info} VERBATIM)
 
 add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/live_view.cc src/markdown.cc src/markdown_store.cc
-            src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/text.cc src/theme.cc src/vim.cc
+            src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/places.cc src/text.cc src/theme.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
 target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

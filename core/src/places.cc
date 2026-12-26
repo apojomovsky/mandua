@@ -1,0 +1,50 @@
+#include "mandua/places.h"
+
+#include <cstdlib>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+
+namespace mandua {
+namespace {
+
+std::optional<Places>& Current() {
+  static std::optional<Places> places;
+  return places;
+}
+
+std::filesystem::path FromEnvironment(const char* name) {
+  const char* value = std::getenv(name);
+  return value == nullptr ? std::filesystem::path() : value;
+}
+
+}  // namespace
+
+void SetPlaces(Places places) {
+  Current() = std::move(places);
+}
+
+const Places& CurrentPlaces() {
+  if (!Current()) throw std::logic_error("Nobody told where to keep files");
+  return *Current();
+}
+
+Places PlacesOfUser() {
+  Places places;
+  places.home = FromEnvironment("HOME");
+  const auto config = FromEnvironment("XDG_CONFIG_HOME");
+  const auto state = FromEnvironment("XDG_STATE_HOME");
+  places.config =
+      (config.is_absolute() ? config : places.home / ".config") / "mandua";
+  places.state =
+      (state.is_absolute() ? state : places.home / ".local" / "state") /
+      "mandua";
+  places.shown_notes = FromEnvironment("MANDUA_HOST_NOTES");
+  places.shown_home = FromEnvironment("MANDUA_HOST_HOME");
+  // A container only keeps the folder it was given.
+  places.keeps_state =
+      places.shown_notes.empty() || std::getenv("XDG_STATE_HOME") != nullptr;
+  return places;
+}
+
+}  // namespace mandua

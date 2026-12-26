@@ -17,6 +17,7 @@
 
 #include "mandua/commands.h"
 #include "mandua/pane_layout.h"
+#include "mandua/places.h"
 #include "mandua/settings.h"
 
 #include "terminal/colours.h"
@@ -1418,7 +1419,7 @@ TEST_CASE("palette: every command of the terminal app is listed") {
     const bool listed = screen.find(" " + title + " ") != std::string::npos;
     INFO(title);
     // The query itself has no blank before it.
-    CHECK(listed == command.not_in_terminal.empty());
+    CHECK(listed == command.In(mandua::App::kTerminal));
     bench.Press(Event::Escape);
   }
 }
@@ -1551,7 +1552,7 @@ TEST_CASE("palette: the mouse picks, scrolls and closes it") {
   bench.Press(Event::Escape, 2);
   Type(bench.tui, "dydy");
   for (const auto& command : mandua::kCommands) {
-    if (!command.not_in_terminal.empty()) continue;
+    if (!command.In(mandua::App::kTerminal)) continue;
     Command(bench, std::string(command.title));
     bench.Frame();
     bench.Press(Event::Escape, 2);
@@ -2190,8 +2191,10 @@ TEST_CASE("terminal: a read-only note is left with one Esc") {
 TEST_CASE("the top row tells the folder and how it is") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());
-  setenv("MANDUA_HOST_NOTES", "/home/ana/notes", 1);
-  setenv("MANDUA_HOST_HOME", "/home/ana", 1);
+  auto places = mandua::CurrentPlaces();
+  places.shown_notes = "/home/ana/notes";
+  places.shown_home = "/home/ana";
+  mandua::SetPlaces(places);
   mandua::sync::AutoStatus status;
   status.finished = true;
   std::string label = "On this computer only";
@@ -2222,8 +2225,6 @@ TEST_CASE("the top row tells the folder and how it is") {
   CHECK(shown.find("Synced just now") != std::string::npos);
   tui->OnEvent(ftxui::Event::Character('s'));
   CHECK(asked == 1);
-  unsetenv("MANDUA_HOST_NOTES");
-  unsetenv("MANDUA_HOST_HOME");
 }
 
 namespace {

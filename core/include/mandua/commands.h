@@ -77,51 +77,108 @@ enum class CommandId : std::uint8_t {
   kAbout,
 };
 
-/** @brief A command, and why an interface may do without it. */
+/** @brief The apps that people use, each a bit of a set. */
+enum class App : std::uint8_t {
+  /** @brief Desktop app. */
+  kDesktop = 1,
+  /** @brief Terminal app. */
+  kTerminal = 2,
+  /** @brief Android app. */
+  kPhone = 4,
+};
+
+/** @brief Puts apps together.
+ * @param first An app.
+ * @param second Another one.
+ * @return Both, as a set of bits.
+ */
+[[nodiscard]] constexpr unsigned operator|(App first, App second) {
+  return static_cast<unsigned>(first) | static_cast<unsigned>(second);
+}
+
+/** @brief Apps that do without a command. */
+struct Absence {
+  /** @brief None. */
+  constexpr Absence() = default;
+  /** @brief One app.
+   * @param app Which one.
+   * @param why The reason, which has to be there.
+   */
+  constexpr Absence(App app, std::string_view why)
+      : Absence(static_cast<unsigned>(app), why) {}
+  /** @brief Some apps, with the same reason.
+   * @param set Which ones.
+   * @param why The reason, which has to be there.
+   */
+  constexpr Absence(unsigned set, std::string_view why)
+      : apps(set), reason(why) {}
+
+  /** @brief Bits of the apps. */
+  unsigned apps = 0;
+  /** @brief Why they lack it. */
+  std::string_view reason = {};
+};
+
+/** @brief A command, which every app has unless there is a reason. */
 struct CommandInfo {
   /** @brief Which one. */
   CommandId id;
   /** @brief Name shown in menus and palettes. */
   std::string_view title;
-  /** @brief Why the terminal app lacks it; empty if it must have it. */
-  std::string_view not_in_terminal = {};
-  /** @brief Why the desktop app lacks it; empty if it must have it. */
-  std::string_view not_on_desktop = {};
+  /** @brief Who does without it. */
+  Absence absence = {};
+
+  /** @brief Tells whether an app has it.
+   * @param app The app.
+   * @return False if it is excused.
+   */
+  [[nodiscard]] constexpr bool In(App app) const {
+    return (absence.apps & static_cast<unsigned>(app)) == 0;
+  }
 };
 
-/** @brief Reason of commands about the size of text. */
-inline constexpr std::string_view kTerminalZooms =
-    "The terminal sets the size of its text";
+/** @brief Why there are no commands about text size. */
+inline constexpr Absence kSystemZooms = {
+    App::kTerminal | App::kPhone, "The system sets the size of its text"};
+/** @brief Why there are no commands about tabs and panes. */
+inline constexpr Absence kOneNote = {App::kPhone,
+                                     "A phone shows one note at a time"};
+/** @brief Why there are no commands about the clipboard. */
+inline constexpr Absence kSystemEdits = {
+    App::kPhone, "The system offers it beside the selected text"};
 
 /** @brief Every command, in the order of CommandId. */
 inline constexpr CommandInfo kCommands[] = {
     {CommandId::kNewNote, "New Note"},
     {CommandId::kNewFolder, "New Folder"},
-    {CommandId::kSave, "Save"},
+    {CommandId::kSave, "Save", {App::kPhone, "Notes are saved by themselves"}},
     {CommandId::kRename, "Rename Note"},
     {CommandId::kDuplicate, "Duplicate Note"},
-    {CommandId::kContainingFolder, "Open Containing Folder",
-     "A terminal may have no file manager to open"},
+    {CommandId::kContainingFolder,
+     "Open Containing Folder",
+     {App::kTerminal | App::kPhone, "There may be no file manager to open"}},
     {CommandId::kTrash, "Move to Trash"},
     {CommandId::kSync, "Sync Now"},
     {CommandId::kSetUpSync, "Connect to Server..."},
     {CommandId::kAddDevice, "Add Another Device..."},
-    {CommandId::kCloseTab, "Close Tab"},
-    {CommandId::kCloseOthers, "Close Other Tabs"},
-    {CommandId::kCloseRight, "Close Tabs to the Right"},
-    {CommandId::kCloseAll, "Close All Tabs"},
-    {CommandId::kReopen, "Reopen Closed Tab"},
-    {CommandId::kQuit, "Quit"},
+    {CommandId::kCloseTab, "Close Tab", kOneNote},
+    {CommandId::kCloseOthers, "Close Other Tabs", kOneNote},
+    {CommandId::kCloseRight, "Close Tabs to the Right", kOneNote},
+    {CommandId::kCloseAll, "Close All Tabs", kOneNote},
+    {CommandId::kReopen, "Reopen Closed Tab", kOneNote},
+    {CommandId::kQuit, "Quit", {App::kPhone, "The system closes apps"}},
     {CommandId::kUndo, "Undo"},
     {CommandId::kRedo, "Redo"},
-    {CommandId::kCut, "Cut"},
-    {CommandId::kCopy, "Copy"},
-    {CommandId::kPaste, "Paste"},
+    {CommandId::kCut, "Cut", kSystemEdits},
+    {CommandId::kCopy, "Copy", kSystemEdits},
+    {CommandId::kPaste, "Paste", kSystemEdits},
     {CommandId::kInsertFile, "Insert File..."},
-    {CommandId::kSelectAll, "Select All"},
+    {CommandId::kSelectAll, "Select All", kSystemEdits},
     {CommandId::kFind, "Find in Note"},
     {CommandId::kSearch, "Search All Notes"},
-    {CommandId::kCopyPath, "Copy Note Path"},
+    {CommandId::kCopyPath,
+     "Copy Note Path",
+     {App::kPhone, "Other apps cannot open the files of this one"}},
     {CommandId::kText, "Text"},
     {CommandId::kTitle, "Title"},
     {CommandId::kSubtitle, "Subtitle"},
@@ -134,33 +191,46 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kNumbers, "Numbered List"},
     {CommandId::kTasks, "Checklist"},
     {CommandId::kQuote, "Quote"},
-    {CommandId::kToggleTask, "Tick or Untick Task", "",
-     "Checkboxes are clicked on the desktop"},
-    {CommandId::kPalette, "Command Palette"},
+    {CommandId::kToggleTask,
+     "Tick or Untick Task",
+     {App::kDesktop | App::kPhone, "Checkboxes are clicked there"}},
+    {CommandId::kPalette,
+     "Command Palette",
+     {App::kPhone, "Without a keyboard, menus are faster"}},
     {CommandId::kPreview, "Toggle Preview"},
-    {CommandId::kSidePreview, "Preview to the Side"},
+    {CommandId::kSidePreview, "Preview to the Side", kOneNote},
     {CommandId::kDiagrams, "Show Diagrams"},
-    {CommandId::kToggleSidebar, "Toggle Sidebar"},
-    {CommandId::kFocusSidebar, "Focus Sidebar"},
+    {CommandId::kToggleSidebar,
+     "Toggle Sidebar",
+     {App::kPhone, "The list of notes is a screen of its own"}},
+    {CommandId::kFocusSidebar,
+     "Focus Sidebar",
+     {App::kPhone, "The list of notes is a screen of its own"}},
     {CommandId::kBacklinks, "Toggle Backlinks"},
-    {CommandId::kSplitRight, "Split Right"},
-    {CommandId::kSplitDown, "Split Down"},
-    {CommandId::kNextPane, "Focus Next Pane"},
-    {CommandId::kZoomIn, "Zoom In", kTerminalZooms},
-    {CommandId::kZoomOut, "Zoom Out", kTerminalZooms},
-    {CommandId::kZoomReset, "Reset Zoom", kTerminalZooms},
+    {CommandId::kSplitRight, "Split Right", kOneNote},
+    {CommandId::kSplitDown, "Split Down", kOneNote},
+    {CommandId::kNextPane, "Focus Next Pane", kOneNote},
+    {CommandId::kZoomIn, "Zoom In", kSystemZooms},
+    {CommandId::kZoomOut, "Zoom Out", kSystemZooms},
+    {CommandId::kZoomReset, "Reset Zoom", kSystemZooms},
     {CommandId::kLivePreview, "Toggle Live Preview"},
-    {CommandId::kFormatBar, "Toggle Formatting Bar",
-     "Formats are offered by a key, and take no room otherwise"},
-    {CommandId::kVim, "Toggle Vim Mode"},
-    {CommandId::kMouse, "Toggle Mouse", "",
-     "Only a terminal has another use for the mouse"},
+    {CommandId::kFormatBar,
+     "Toggle Formatting Bar",
+     {App::kTerminal,
+      "Formats are offered by a key, and take no room otherwise"}},
+    {CommandId::kVim,
+     "Toggle Vim Mode",
+     {App::kPhone, "Its keys are for a real keyboard"}},
+    {CommandId::kMouse,
+     "Toggle Mouse",
+     {App::kDesktop | App::kPhone,
+      "Only a terminal has another use for the mouse"}},
     {CommandId::kTheme, "Toggle Light Theme"},
     {CommandId::kSettings, "Settings"},
     {CommandId::kQuickOpen, "Quick Open"},
     {CommandId::kFollowLink, "Follow Link"},
-    {CommandId::kNextTab, "Next Tab"},
-    {CommandId::kPreviousTab, "Previous Tab"},
+    {CommandId::kNextTab, "Next Tab", kOneNote},
+    {CommandId::kPreviousTab, "Previous Tab", kOneNote},
     {CommandId::kReveal, "Reveal Note in Sidebar"},
     {CommandId::kAbout, "About Mandu'a"},
 };
@@ -173,18 +243,20 @@ inline constexpr CommandInfo kCommands[] = {
   return kCommands[static_cast<std::size_t>(id)].title;
 }
 
-/** @brief Checks at compile time that an interface has the commands it should.
- * @param has Tells how many times the interface has a command.
- * @param reason Which reason excuses this interface.
+/** @brief Checks at compile time that an app has the commands it should.
+ * @param has Tells how many times the app has a command.
+ * @param app The app.
  * @return Whether every command is there once, or is excused and absent.
  */
 template <typename Count>
-[[nodiscard]] constexpr bool HasAllCommands(
-    Count has, std::string_view CommandInfo::* reason) {
+[[nodiscard]] constexpr bool HasAllCommands(Count has, App app) {
   std::size_t index = 0;
   for (const CommandInfo& command : kCommands) {
     if (static_cast<std::size_t>(command.id) != index++) return false;
-    if (has(command.id) != ((command.*reason).empty() ? 1 : 0)) return false;
+    if (command.absence.apps != 0 && command.absence.reason.empty()) {
+      return false;
+    }
+    if (has(command.id) != (command.In(app) ? 1 : 0)) return false;
   }
   return true;
 }

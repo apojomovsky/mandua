@@ -1,35 +1,21 @@
 #include "mandua/notes_folder.h"
 
-#include <cstdlib>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 
 #include "mandua/files.h"
+#include "mandua/places.h"
 
 namespace mandua {
 namespace {
 
 constexpr std::string_view kNotes = "notes=";
 
-std::filesystem::path FromEnvironment(const char* name) {
-  const char* value = std::getenv(name);
-  return value == nullptr ? std::filesystem::path() : value;
-}
-
 }  // namespace
 
 std::filesystem::path ConfigPath() {
-  const auto base = FromEnvironment("XDG_CONFIG_HOME");
-  return (base.is_absolute() ? base : FromEnvironment("HOME") / ".config") /
-         "mandua" / "config";
-}
-
-std::filesystem::path StateDirectory() {
-  const auto base = FromEnvironment("XDG_STATE_HOME");
-  return (base.is_absolute() ? base
-                             : FromEnvironment("HOME") / ".local" / "state") /
-         "mandua";
+  return CurrentPlaces().config / "config";
 }
 
 std::filesystem::path NotesFolder() {
@@ -38,7 +24,7 @@ std::filesystem::path NotesFolder() {
       return PathFromUtf8(std::string_view(line).substr(kNotes.size()));
     }
   }
-  return FromEnvironment("HOME") / "mandua-notes";
+  return CurrentPlaces().home / "mandua-notes";
 }
 
 void RememberNotesFolder(const std::filesystem::path& folder) {

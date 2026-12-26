@@ -25,8 +25,7 @@ namespace mandua {
 
 /** @brief Gets the path a file of the notes has outside a container.
  *
- * `MANDUA_HOST_NOTES` tells where the notes directory really is, when the app
- * sees it somewhere else.
+ * See Places::shown_notes.
  * @param root Notes directory as the app sees it.
  * @param relative Path below it; may be empty.
  * @return Absolute path for the user and other programs.
@@ -35,8 +34,6 @@ namespace mandua {
     const std::filesystem::path& root, const std::filesystem::path& relative);
 
 /** @brief Gets a path as people write it, with `~` for the home directory.
- *
- * `MANDUA_HOST_HOME` tells the home directory when the app runs in a container.
  * @param path Absolute path outside the container.
  * @return UTF-8 text.
  */

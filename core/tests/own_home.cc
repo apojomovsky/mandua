@@ -5,6 +5,8 @@
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
 #include <catch2/reporters/catch_reporter_registrars.hpp>
 
+#include "mandua/places.h"
+
 #include "test_directory.h"
 
 namespace {
@@ -22,6 +24,7 @@ class OwnHome : public Catch::EventListenerBase {
     setenv("HOME", home_->Path().c_str(), 1);
     unsetenv("XDG_CONFIG_HOME");
     unsetenv("XDG_STATE_HOME");
+    mandua::SetPlaces(mandua::PlacesOfUser());
   }
   void testCasePartialEnded(const Catch::TestCaseStats& /*stats*/,
                             std::uint64_t /*part*/) override {

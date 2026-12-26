@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "mandua/files.h"
+#include "mandua/places.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 
@@ -35,6 +36,7 @@ std::string Place(const std::filesystem::path& root) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  mandua::SetPlaces(mandua::PlacesOfUser());
   const bool read_only =
       argc == 3 && std::string_view(argv[2]) == "--read-only";
   if (argc != 2 && !read_only) {

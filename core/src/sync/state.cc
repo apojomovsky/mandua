@@ -3,7 +3,6 @@
 #include <array>
 #include <charconv>
 #include <chrono>
-#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 #include <system_error>
@@ -11,7 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include "mandua/files.h"
-#include "mandua/notes_folder.h"
+#include "mandua/places.h"
 #include "mandua/sync/sync.h"
 
 #include "sync/crypto.h"
@@ -42,9 +41,8 @@ sql::Database OpenPrivately(const fs::path& root) {
 // Whether the state directory outlives this process: a container has to be
 // given one.
 bool KeepsSecrets() {
-  return StateDirectory().is_absolute() &&
-         (std::getenv("MANDUA_HOST_NOTES") == nullptr ||
-          std::getenv("XDG_STATE_HOME") != nullptr);
+  const auto& places = CurrentPlaces();
+  return places.state.is_absolute() && places.keeps_state;
 }
 
 // The name comes from the folder, which may be somebody else's.
@@ -54,7 +52,7 @@ bool IsName(std::string_view name) {
 }
 
 fs::path PlaceOf(std::string_view name) {
-  return StateDirectory() / "connections" / std::string(name);
+  return CurrentPlaces().state / "connections" / std::string(name);
 }
 
 void WriteSecrets(const std::string& name, const DeviceConfig& config) {
