@@ -1,0 +1,61 @@
+# Terminal app
+
+Open it with `mandua`, or `mandua ~/other` for another folder. How notes are written is in
+[Writing](writing.md). The keys in the list of notes:
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` or `k` `j` | Select a note or folder |
+| `Enter` | Edit the selected note, or fold the folder |
+| `←` `→` | Fold and unfold folders |
+| `Ctrl+P` | Open or create a note by some letters of its name |
+| `>` | Find any command, also as the first letter after `Ctrl+P` |
+| `n`, `Ctrl+N` | New note |
+| `f` | New folder |
+| `r`, `F2` | Rename; `/` in the name moves it to another folder |
+| `c` | Copy the note |
+| `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
+| `d` | Move a note or folder to `.trash/` (asks first) |
+| `p` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
+| `z` | Show the diagrams of the note whole, one at a time; the arrows move around |
+| `l` | List the links to and from the note |
+| `Ctrl+]` | In the editor, follow the link at the cursor |
+| `,` | Settings: Vim mode, theme, accent colour and more |
+| `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
+| `w`, `Ctrl+W` | Close the tab |
+| `t` | Reopen the last closed tab |
+| `b`, `Ctrl+B` | Hide the list while editing, or show it |
+| `Ctrl+\` | Split: move the tab to a new pane on the right |
+| `F6`, `Shift+F6` | Next and previous pane |
+| `v`, `Alt+V` | Show the formatted note beside its source |
+| `m` | Turn mouse support off, or on again |
+| `s` | Sync now |
+| `Ctrl+S` | Save |
+| `Esc` | Save and stop editing; press it again to return to the list |
+| `i`, `Enter` | Edit again after `Esc` |
+| `q`, `Ctrl+Q` | Save and quit; `Ctrl+C` too, from the list |
+
+While editing, notes look formatted as on the desktop: symbols show only on the
+line you are on, and long lines wrap.
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+F` | Find in the note |
+| `Ctrl+T` | Format: titles, bold, lists, checklists, ticking a task and more |
+| `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
+| `Shift` with arrows, `Ctrl+A` | Select, unless Vim mode is on |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
+| `Tab`, `Shift+Tab` | Indent, unindent |
+| `[[` | Pick a note to link to |
+
+With the mouse, click a note to open it, a checkbox to tick it, and the text to edit
+there. Drag a note or folder onto a folder of the list to move it. Drag a tab or a note to
+a side of a pane to split it, and the line between panes to resize them. In the text, drag
+or double-click to select, `Ctrl`+click a link to follow it, and scroll with the wheel.
+Hold `Shift` to select with the terminal instead, or press `m` in the list to turn the
+mouse off. Inside tmux this needs `set -g mouse on`.
+
+*Insert File*, among the commands, adds a file to the note. Paste from other programs
+with your terminal's own shortcut. Notes are saved
+after a pause in typing, and when you leave them or quit. See the
+[terminal editor specification](../specs/0017-terminal-editor.md).

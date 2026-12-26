@@ -1,0 +1,110 @@
+# Synchronization
+
+A server of yours keeps the reference copy. Devices work offline and synchronize when they
+can reach it. Everything is encrypted before it leaves the device, so the server cannot read
+your notes. Synchronizing is optional: without a server, notes stay on the computer.
+
+## 1. Install the server
+
+Put it on a computer that you reach through SSH, or leave its name out for this one:
+
+```sh
+mandua server install you@host
+```
+
+It needs Docker on both computers, usable without `sudo`, and an x86_64 processor on the
+server. The server makes its own certificate and secret, so there is no domain, proxy or
+certificate authority to set up. At the end it prints the **connection code** and offers to
+connect the notes of this computer.
+
+Treat the code like a password: whoever has it can fetch or overwrite the encrypted data,
+though not read your notes.
+
+> By default the port is open on every network of that computer, and Docker bypasses
+> firewalls such as `ufw`. Use `--listen <address>` to accept connections on one address
+> only, such as that of your VPN. **Do not expose the server to the internet:** the design
+> has had no security audit.
+
+## 2. Connect each device
+
+Open an app and paste the code:
+
+- A new, empty folder offers *Connect to Server* right away.
+- Otherwise choose *Connect to Server*, which is in the settings of every app, among the
+  commands of the desktop and terminal apps, and in the File menu of the first.
+- Without opening an app: `mandua connect`.
+
+*Add Another Device* shows the code again on any device that has it, and so does
+`mandua server code you@host`.
+
+## 3. Keep the passphrase and the recovery key
+
+The first device chooses the passphrase that encrypts the notes, and shows a recovery key
+**once**. The other devices ask for either one.
+
+**If you lose both, nobody can read the copy on the server, including you.** The notes on
+your devices are not affected.
+
+## While you work
+
+The apps and the MCP server synchronize when they start, a second after a change, as soon as
+another device sends one, and before closing. Turn *Automatic sync* off in the settings to
+synchronize only on request. A [phone](android.md) does what Android allows while the app is
+closed.
+
+The apps show the state of synchronization, such as *Synced 20 s ago*, *Changes to send* or
+*On this computer only*, and name what arrives. Click or tap that to synchronize now, press
+`s` in the terminal app, or run `mandua sync`. On the desktop, point at it for details.
+
+## When two devices change the same note
+
+- Changes to different lines of a Markdown note are merged.
+- If they overlap, both versions are kept: the server's under the original name, yours as
+  `<name>-conflict`. The app tells you.
+- A note deleted on another device goes to `.trash/`, unless it was changed here.
+
+All files are synchronized, attachments included, except hidden ones, symbolic links and
+files over 32 MiB.
+
+## Looking after the server
+
+| Command | Action |
+| --- | --- |
+| `mandua server install` | Install, or update keeping the data and the code |
+| `mandua server code` | Print the code again, for another device |
+| `mandua server backup` | Bring a copy of the data to this computer; `--file` names it |
+| `mandua server restore --file <copy>` | Go back to such a copy; what it replaces is kept |
+| `mandua server uninstall` | Remove the server, but not its data |
+
+All take `you@host`. When installing:
+
+| Option | Meaning |
+| --- | --- |
+| `--dir` | Where the data is kept there; `mandua-server` in the home directory by default |
+| `--address` | How devices reach that computer, if not as SSH does |
+| `--port` | Another port than 8787 |
+| `--listen` | The only address of that computer to accept connections on |
+
+If the server moves to another address, connect again with its new code: nothing is sent
+twice. Backups are explained in [Files and backups](files.md).
+
+## Behind a proxy of your own
+
+Start from [docker/compose.yaml](../docker/compose.yaml) and `make server-image`, from the
+[source](development.md). On each device, *Advanced* takes the address and token instead of a
+code, or use `mandua <folder> sync setup https://notes.example.org`, with `--allow-http` to
+accept plain HTTP inside a VPN. `MANDUA_CODE`, `MANDUA_TOKEN` and `MANDUA_PASSPHRASE` replace
+the prompts when set.
+
+## Limits
+
+- The server stores only the latest version of each note, so it does not protect against one
+  deleted or changed by mistake.
+- It learns how many files there are, their sizes and when they change.
+- It has only been built for x86_64.
+- Certificates from a private authority are not trusted.
+- `.local` host names may not resolve on a phone.
+
+How it works is in the specifications: [encryption](../specs/0008-sync.md),
+[automatic synchronization](../specs/0010-automatic-sync.md) and
+[setting it up](../specs/0021-easy-sync-setup.md).

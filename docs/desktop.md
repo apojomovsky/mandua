@@ -1,0 +1,52 @@
+# Desktop app
+
+Open it from the applications menu, or with `mandua gui`. How notes are written is in
+[Writing](writing.md).
+
+A sidebar of folders and notes next to tabbed editors in split panes. Drag a tab or a
+sidebar note to a side of any pane to split it there, or to the middle to add it to that
+pane; the place where it will land is highlighted, and `Esc` cancels. Drag a divider to
+resize, or double-click it to make both sides equal. A single click in the sidebar opens a
+preview tab (italic) that the next one reuses; editing or double-clicking keeps it.
+Right-click the sidebar, a tab or the text for common actions. Open tabs and panes are
+restored on the next start. Shortcuts follow VS Code:
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+P` | Find a note by name or text, or create it; `>` lists commands |
+| `Ctrl+Shift+P` | Command palette |
+| `Ctrl+N` | New note |
+| `F2` | Rename the note; `/` moves it to a folder |
+| `F12`, `Ctrl+click` | Follow the wiki link |
+| `Ctrl+Shift+B` | Show or hide backlinks |
+| `Ctrl+Shift+V` | Switch between the source and the formatted note |
+| `Ctrl+K V` | Show the formatted note beside the source |
+| `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
+| `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
+| `Ctrl+W`, `Ctrl+K Ctrl+W` | Close this tab, or all tabs |
+| `Ctrl+Shift+T` | Reopen a closed tab |
+| `Ctrl+Tab`, `Alt+1`–`9` | Switch tabs |
+| `Ctrl+\` | Split to the right |
+| `Ctrl+B` | Show or hide the sidebar |
+| `Ctrl+=`, `Ctrl+-`, `Ctrl+0`, `Ctrl+scroll` | Zoom the whole window in, out or reset |
+| `Ctrl+S` | Save now (edits are also saved automatically) |
+| `Ctrl+Shift+D` | Move the open note to `.trash/` (asks first) |
+| `Ctrl+,` | Settings |
+| `Esc` | Leave search or find, or dismiss a notice |
+| `Ctrl+Q` | Save and quit |
+
+*New Folder* is the button beside `+`, and is also in the sidebar menus. An empty folder can
+be removed from its menu; it is not synchronized until it holds a note. Drag notes and
+folders onto a folder to move them, or below the last row to take them out; `F2` renames the
+selected folder. Links to the moved notes are updated. *Move to Trash* moves a folder with
+everything in it to `.trash/`. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your
+file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
+the Help menu shows the build and the library versions.
+
+Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
+your main one. They cover Vim mode, dark or light theme, accent colour, zoom, editor font
+and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
+autosave delay and automatic sync. *Sync Now* is in the File menu and the command palette.
+
+Not available yet: find and replace, custom shortcuts, and opening one note in two panes.
+See the [workbench specification](../specs/0009-desktop-workbench.md).

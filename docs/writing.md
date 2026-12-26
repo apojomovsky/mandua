@@ -1,0 +1,61 @@
+# Writing
+
+This page describes the desktop app. The [terminal](terminal.md) and [Android](android.md)
+apps have the same features, with their own keys or by touch.
+
+## Formatting
+
+Notes look formatted while you type: Markdown symbols show only on the line you are editing,
+and clicking a checkbox ticks it. *Toggle Live Preview* switches to plain source. A row of
+buttons above the note sets the text style and adds bold, italic, lists, checklists, quotes,
+code and links; the same actions are in the Format menu and the palette, and *Toggle
+Formatting Bar* hides the row. `Enter` continues a list. An image alone on its line is shown
+as a picture; move the cursor to it to see its Markdown. Tables are drawn only in the
+formatted note, which looks the same otherwise and opens at the place where you were. See
+the [live editing specification](../specs/0015-live-editing.md).
+
+## Links between notes
+
+Write `[[Name]]` to link to a note in any folder, or `[[Name|label]]` to show other text.
+The apps offer names as you type `[[`, links work in the formatted note, and following a
+link to a note that does not exist creates it. Renaming a note updates the links to it, and
+backlinks show which lines point at the note you are reading. See the [wiki links
+specification](../specs/0014-wiki-links.md).
+
+## Diagrams
+
+A code block marked `mermaid` is shown as a diagram, as on GitHub:
+
+    ```mermaid
+    flowchart LR
+      A[Write] --> B{Connected?}
+      B -->|yes| C[(Server)]
+    ```
+
+The desktop app draws a picture, also while you write: click it to edit its source, with the
+picture below. `Ctrl`+click, or a click in the formatted note, opens it to zoom and move
+around. The Android app does the same by touch. The terminal app draws it with lines and
+text; `z` shows it whole when it is wider than the window. A diagram with a mistake shows
+its source and what is wrong. The layout can differ slightly from GitHub's. See the
+[diagrams specification](../specs/0026-diagrams.md).
+
+## Pictures and files
+
+Paste a picture or a copied file into a note with `Ctrl+V`, drag a file onto the editor, or
+choose *Insert File* from the Edit menu. A copy goes to `assets/` in the notes directory and
+a relative Markdown link to it is added; moving the note updates the link. Attachments are
+limited to 32 MiB and synchronize with the notes. Attachments stay in `assets/` even when no
+note links to them; delete them yourself.
+
+*Insert File* is in the terminal and Android apps too. On the desktop, following a link to a
+file or a web address copies the path or address to the clipboard. On a phone it opens. See
+the [attachments specification](../specs/0013-attachments.md).
+
+## Vim mode
+
+For the desktop and terminal apps. Off by default; the choice is kept with the notes, so
+both share it. It covers the everyday motions, operators, text objects, visual selection and
+undo, `.` to repeat, `/` to search, the clipboard as `"+`, and `:w`, `:q` and `:s`, but not
+regular expressions, named registers or macros. In the terminal, copying to the clipboard
+needs a terminal that allows it (OSC 52). See the [Vim mode
+specification](../specs/0007-vim-mode.md) for the supported keys.
