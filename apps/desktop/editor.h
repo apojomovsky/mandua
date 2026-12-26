@@ -163,6 +163,10 @@ class Editor : public wxStyledTextCtrl {
   void Change(const markdown::TextEdit& edit);
   [[nodiscard]] std::string_view Contents();
   void DrawGlyphs();
+  void DrawStrikes(wxDC& dc);
+  [[nodiscard]] wxFont FontOf(int style);
+  // Where letters stand, from the top of a line.
+  [[nodiscard]] int Baseline();
   wxBitmap DrawInset(const markdown::Inset& inset, int width,
                      std::string& problem);
   // Opens the diagram at a point.
@@ -191,6 +195,7 @@ class Editor : public wxStyledTextCtrl {
   markdown::LiveView live_;
   // Styles in use, kept in step with the text; stale while it changes.
   std::string styles_;
+  int baseline_ = 0;
   bool stale_ = true;
   bool live_preview_ = true;
   int line_width_ = 760;

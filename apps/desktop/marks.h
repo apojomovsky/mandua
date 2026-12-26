@@ -1,5 +1,6 @@
 #pragma once
 
+#include <wx/font.h>
 #include <wx/gdicmn.h>
 #include <wx/graphics.h>
 #include <wx/window.h>
@@ -29,5 +30,15 @@ void DrawTask(wxGraphicsContext& gc, const wxWindow* window, const wxRect& box,
  * @param box Room for the rule, as high as the row.
  */
 void DrawRule(wxGraphicsContext& gc, const wxWindow* window, const wxRect& box);
+
+/** @brief Gets the line through struck text, at the middle of its letters.
+ * @param font Font of the text, whose size decides where the line goes.
+ * @param from Left end.
+ * @param to Right end.
+ * @param baseline Where the letters stand.
+ * @return Area to fill.
+ */
+[[nodiscard]] wxRect StrikeLine(const wxFont& font, int from, int to,
+                                int baseline);
 
 }  // namespace mandua::gui

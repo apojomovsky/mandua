@@ -22,7 +22,6 @@ namespace {
 
 // The first indicator not used by lexers.
 constexpr int kLinkIndicator = wxSTC_INDIC_CONTAINER;
-constexpr int kStrikeIndicator = kLinkIndicator + 1;
 
 // Styles below 32 are free when the application does the styling. Each look has
 // four: plain, bold, italic and both.
@@ -317,21 +316,16 @@ int Editor::Indent() const {
 }
 
 void Editor::MarkLinks() {
-  using markdown::ByteStyle;
-  for (const auto& [indicator, member] :
-       {std::pair{kLinkIndicator, &ByteStyle::link},
-        std::pair{kStrikeIndicator, &ByteStyle::strike}}) {
-    SetIndicatorCurrent(indicator);
-    IndicatorClearRange(0, GetTextLength());
-    const auto& bytes = live_.bytes;
-    for (std::size_t i = 0; i < bytes.size();) {
-      std::size_t stop = i;
-      while (stop < bytes.size() && bytes[stop].*member) ++stop;
-      if (stop > i) {
-        IndicatorFillRange(static_cast<int>(i), static_cast<int>(stop - i));
-      }
-      i = stop + 1;
+  SetIndicatorCurrent(kLinkIndicator);
+  IndicatorClearRange(0, GetTextLength());
+  const auto& bytes = live_.bytes;
+  for (std::size_t i = 0; i < bytes.size();) {
+    std::size_t stop = i;
+    while (stop < bytes.size() && bytes[stop].link) ++stop;
+    if (stop > i) {
+      IndicatorFillRange(static_cast<int>(i), static_cast<int>(stop - i));
     }
+    i = stop + 1;
   }
 }
 
@@ -472,6 +466,7 @@ void Editor::DrawGlyphs() {
   using Kind = markdown::Glyph::Kind;
   wxPaintDC dc(this);
   const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+  DrawStrikes(dc);
   insets_.Paint(dc);
   const Theme& colours = Colours();
   const wxSize area = GetClientSize();
@@ -496,6 +491,63 @@ void Editor::DrawGlyphs() {
     } else {
       DrawTask(*gc, this, box, glyph.done);
     }
+  }
+}
+
+wxFont Editor::FontOf(int style) {
+  wxFont font = StyleGetFont(style);
+  // It gives whole points.
+  font.SetFractionalPointSize(StyleGetSizeFractional(style) / 100.0);
+  return font;
+}
+
+int Editor::Baseline() {
+  // As the control works it out: from the tallest style.
+  int ascent = 0;
+  for (int style = 0; style <= kRoomStyle; ++style) {
+    int height = 0;
+    int descent = 0;
+    const wxFont font = FontOf(style);
+    GetTextExtent("-", nullptr, &height, &descent, nullptr, &font);
+    ascent = std::max(ascent, height - descent);
+  }
+  return ascent + GetExtraAscent();
+}
+
+void Editor::DrawStrikes(wxDC& dc) {
+  // The control has its own, but always at the same height for every size.
+  dc.SetPen(*wxTRANSPARENT_PEN);
+  const auto& bytes = live_.bytes;
+  const int height = GetClientSize().GetHeight();
+  const std::size_t length = std::min(bytes.size(), styles_.size());
+  auto at = static_cast<std::size_t>(
+      PositionFromLine(DocLineFromVisible(GetFirstVisibleLine())));
+  while (at < length) {
+    if (!bytes[at].strike || styles_[at] == kHiddenStyle) {
+      ++at;
+      continue;
+    }
+    const int position = static_cast<int>(at);
+    const wxPoint start = PointFromPosition(position);
+    if (start.y > height) break;
+    // Until the style changes or the text goes on in the next row.
+    const char style = styles_[at];
+    int end = start.x;
+    int next = position;
+    while (static_cast<std::size_t>(next) < length &&
+           bytes[static_cast<std::size_t>(next)].strike &&
+           styles_[static_cast<std::size_t>(next)] == style) {
+      const wxPoint letter = PointFromPosition(next);
+      if (letter.y != start.y) break;
+      const int after = PositionAfter(next);
+      end = letter.x + TextWidth(style, GetTextRange(next, after));
+      next = after;
+    }
+    at = static_cast<std::size_t>(std::max(next, position + 1));
+    if (!GetLineVisible(LineFromPosition(position))) continue;
+    dc.SetBrush(wxBrush(StyleGetForeground(style)));
+    dc.DrawRectangle(
+        StrikeLine(FontOf(style), start.x, end, start.y + baseline_));
   }
 }
 
@@ -765,8 +817,6 @@ void Editor::ApplyAppearance(const Settings& settings) {
   SetSelBackground(true, Colours().selection);
   IndicatorSetStyle(kLinkIndicator, wxSTC_INDIC_TEXTFORE);
   IndicatorSetForeground(kLinkIndicator, Colours().accent);
-  IndicatorSetStyle(kStrikeIndicator, wxSTC_INDIC_STRIKE);
-  IndicatorSetForeground(kStrikeIndicator, Colours().muted);
   ApplyStyles(settings);
   CentreColumn();
 }
@@ -830,6 +880,7 @@ void Editor::ApplyStyles(const Settings& settings) {
   StyleSetForeground(kRoomStyle, colours.surface);
   styles_.assign(static_cast<std::size_t>(GetTextLength()), kNoStyle);
   font_size_ = settings.font_size;
+  baseline_ = Baseline();
   insets_.SetLook(kHiddenStyle, UiFont(settings.font_size - 1));
   insets_.Clear();
   stale_ = true;

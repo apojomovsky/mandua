@@ -46,6 +46,27 @@ shot() {
   import -window root "$shots/$1.png"
 }
 
+# Checks that the desktop is not told that a dialog holds up the window, as some
+# would then fix one to the other and move both.
+alone() {
+  dialog=$(xdotool getactivewindow)
+  name=$(xdotool getwindowname "$dialog")
+  [ "$name" = "$1" ] || fail "the dialog is '$name' and not '$1'"
+  ! xprop -id "$dialog" _NET_WM_STATE | grep -q MODAL ||
+    fail "$1 cannot be moved on its own"
+}
+
+# Tells how far down the letters the line through them is, in hundredths.
+struck() {
+  import -window root -crop "$1" +repage "$work/struck.png"
+  convert "$work/struck.png" -colorspace Gray -threshold 25% -trim +repage \
+    "$work/letters.png"
+  # Only its rows are all ink. The letters are all `o`.
+  convert "$work/letters.png" -scale '1x!' -depth 8 txt:- |
+    awk -F'[,: ()]+' '/^[0-9]/ { rows++; if ($3 == 255) { full++; sum += $2 } }
+      END { print full ? int(100 * (sum / full + 0.5) / rows) : 0 }'
+}
+
 start() {
   "$app" "$notes" &
   pid=$!
@@ -131,6 +152,7 @@ text "Ideas"
 key Return
 key ctrl+shift+d
 shot 07-confirm
+alone "Mandu'a"
 key alt+y
 eventually test -f "$notes/.trash/Ideas.md"
 [ ! -e "$notes/Ideas.md" ] || fail "note was not moved"
@@ -152,6 +174,7 @@ printf 'uno dos\ntres\n' >"$notes/vim.md"
 start
 key ctrl+comma
 shot 08-settings
+alone "Settings"
 key space
 key Escape
 key ctrl+p
@@ -502,6 +525,28 @@ text "clicked"
 key ctrl+s
 grep -q '^clicked' "$notes/wiki/Source.md" ||
   fail "wiki link in the preview was not followed"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
+# The line through struck text is at the middle of the letters, also when large.
+rm -f "$notes/.mandua/session"
+printf 'zoom=6\n' >"$notes/.mandua/settings"
+printf '~~oooooooooooooooo~~\n\nx\n' >"$notes/Struck.md"
+start
+key ctrl+p
+text "Struck"
+key Return
+key ctrl+End
+shot 30-struck
+at=$(struck 600x70+520+195)
+{ [ "$at" -ge 40 ] && [ "$at" -le 60 ]; } ||
+  fail "the line is at $at% of the letters"
+key ctrl+shift+v
+shot 31-struck-preview
+at=$(struck 600x70+520+195)
+{ [ "$at" -ge 40 ] && [ "$at" -le 60 ]; } ||
+  fail "the line of the preview is at $at% of the letters"
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=

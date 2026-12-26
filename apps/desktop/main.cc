@@ -10,6 +10,7 @@
 
 #ifdef __WXGTK__
 #include <fontconfig/fontconfig.h>
+#include <gtk/gtk.h>
 #endif
 
 #include "mandua/language.h"
@@ -35,6 +36,28 @@ void UseOwnFonts() {
 }
 #endif
 
+#ifdef __WXGTK__
+// Lets every dialog be moved on its own: some desktops, such as GNOME, fix
+// those that hold up the app to its window, and move both. They still hold it
+// up, as that is not up to the desktop.
+void DetachDialogs() {
+  const auto detach = [](GSignalInvocationHint*, guint, const GValue* values,
+                         gpointer) -> gboolean {
+    auto* widget = GTK_WIDGET(g_value_get_object(values));
+    if (GTK_IS_WINDOW(widget) && gtk_window_get_modal(GTK_WINDOW(widget))) {
+      gdk_window_set_modal_hint(gtk_widget_get_window(widget), FALSE);
+    }
+    return TRUE;
+  };
+  // The first is before the desktop knows of the window. The other is for one
+  // that is shown again.
+  for (const char* signal : {"realize", "map"}) {
+    g_signal_add_emission_hook(g_signal_lookup(signal, GTK_TYPE_WIDGET), 0,
+                               detach, nullptr, nullptr);
+  }
+}
+#endif
+
 class Application : public wxApp {
  public:
   bool OnInit() override {
@@ -43,6 +66,9 @@ class Application : public wxApp {
       return false;
     }
     wxInitAllImageHandlers();
+#ifdef __WXGTK__
+    DetachDialogs();
+#endif
     try {
       const auto root = argc == 2
                             ? std::filesystem::path(argv[1].fn_str().data())

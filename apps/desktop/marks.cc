@@ -3,6 +3,7 @@
 #include <wx/brush.h>
 #include <wx/pen.h>
 
+#include <algorithm>
 #include <cmath>
 
 #include "desktop/theme.h"
@@ -40,6 +41,16 @@ void DrawRule(wxGraphicsContext& gc, const wxWindow* window,
   gc.SetPen(*wxTRANSPARENT_PEN);
   gc.SetBrush(wxBrush(Colours().border));
   gc.DrawRectangle(box.x, box.y + box.height / 2.0, box.width, Px(window, 1));
+}
+
+wxRect StrikeLine(const wxFont& font, int from, int to, int baseline) {
+  // Half as high as small letters, which is about this in most fonts.
+  constexpr double middle = 0.265;
+  const int size = font.GetPixelSize().GetHeight();
+  const int height = std::max(1, static_cast<int>(std::lround(size / 16.0)));
+  const auto top =
+      static_cast<int>(std::lround(baseline - size * middle - height / 2.0));
+  return {from, top, to - from, height};
 }
 
 }  // namespace mandua::gui
