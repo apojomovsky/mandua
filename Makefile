@@ -218,8 +218,10 @@ install-test: build .build/stage
 run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)
 
+# In memory, as for the desktop app.
 test: build
-	$(DOCKER_RUN) ctest --test-dir .build --output-on-failure -j8
+	docker run --rm --init --tmpfs /tmp:exec,mode=1777 $(DOCKER_OPTIONS) $(IMAGE) \
+	  ctest --test-dir .build --output-on-failure -j8
 
 lint: image
 	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'
