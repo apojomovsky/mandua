@@ -3,7 +3,7 @@
 ## Status
 
 This is the agreed target, not a claim that everything in it exists; the
-[README](../README.md) tells what works. Each part has a specification of its own, and
+[README](../README.md) and `docs/` tell what works. Each part has a specification of its own, and
 must meet its acceptance criteria before being marked complete.
 
 ## Product

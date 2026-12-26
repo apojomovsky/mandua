@@ -1,0 +1,51 @@
+# Android app
+
+The same notes on a phone with Android 11 or newer and a 64-bit ARM processor: folders,
+search, editing with formats and diagrams drawn in place, the formatted view and
+synchronization.
+
+**It has only been run in an emulator so far, never on a real phone.** Please
+[tell us](https://github.com/apojomovsky/mandua/issues) how it goes on yours.
+
+## Installing
+
+Download `mandua-android-arm64.apk` from the
+[latest release](https://github.com/apojomovsky/mandua/releases/latest) on the phone, open
+it, and allow the installation when Android asks. Installing a newer one over it keeps your
+notes. It does not update by itself.
+
+## Using it
+
+- Touch and hold a note or folder to rename it, move it by putting a `/` in its name, or put
+  it in the trash.
+- The magnifying glass finds notes by name and text.
+- The eye switches to the formatted note, and the menu beside it has the rest.
+- A tap on a diagram shows its source; one on the picture then opens it, to zoom and move
+  around.
+- Notes are saved as you type.
+
+Tabs, panes, the command palette and Vim mode are only on a computer.
+
+## Synchronizing
+
+Choose *Connect to Server* and paste the code of your [server](sync.md), which the phone has
+to reach: at home through its network, elsewhere through a VPN. While the app is open changes
+arrive at once. Otherwise they do when Android allows it, every 15 minutes at best.
+
+**Removing the app deletes the notes that were not synchronized.** The app leaves them out of
+Android's own backups, because those would not be encrypted by you.
+
+## Trying it in an emulator
+
+From the [source](development.md), with nothing to install but Docker:
+
+```sh
+make android        # Build it and open it; close the window to finish
+make android-reset  # Forget the emulated phone with its notes
+```
+
+The first time it builds an image of about 16 GB, which **accepts the licences of the
+Android SDK** for you. The emulator needs an x86_64 computer with `/dev/kvm`. Its notes stay
+from one time to the next. From the emulator, this computer is `10.0.2.2`.
+
+See the [specification](../specs/0028-android-app.md) for what it does and why.
