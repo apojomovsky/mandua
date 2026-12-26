@@ -9,6 +9,7 @@ namespace mandua {
  * It says "tú", and commands and buttons are infinitives. The same word is
  * always used for: note, nota; folder, carpeta; trash, papelera; recovery key,
  * clave de recuperación; passphrase, frase de contraseña; sync, sincronizar;
+ * vault, bóveda;
  * backlinks, enlaces entrantes; settings, configuración; computer, computadora.
  * scripts/texts.py tells what is missing here and what is not used any more.
  */
@@ -50,8 +51,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "Permitir HTTP sin cifrar (solo en redes de confianza)"},
     {"Android does not let Mandu'a reach computers of your own network. If "
      "your server is there, allow access to nearby devices.",
-     "Android no deja que Mandu'a llegue a las computadoras de tu propia red. "
-     "Si tu servidor está ahí, permite el acceso a dispositivos cercanos."},
+     "Android no permite que Mandu'a se conecte a las computadoras de tu "
+     "propia red. Si tu servidor está ahí, permite el acceso a dispositivos "
+     "cercanos."},
     {"Another folder before the / moves it",
      "Otra carpeta antes de la / la mueve"},
     {"Another server answers at this address. If yours was installed anew, "
@@ -87,7 +89,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "No se puede crear o leer un certificado"},
     {"Cannot open note: {0}", "No se puede abrir la nota: {0}"},
     {"Cannot open {0}: {1}", "No se puede abrir {0}: {1}"},
-    {"Cannot reach the server: {0}", "No se puede llegar al servidor: {0}"},
+    {"Cannot reach the server: {0}",
+     "No se puede conectar con el servidor: {0}"},
     {"Cannot read note: {0}", "No se puede leer la nota: {0}"},
     {"Cannot read the file: {0}", "No se puede leer el archivo: {0}"},
     {"Cannot read the picture", "No se puede leer la imagen"},
@@ -221,7 +224,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Invalid note identifier", "Nombre de nota no válido"},
     {"Invalid revision", "Revisión no válida"},
     {"Invalid server URL", "URL del servidor no válida"},
-    {"Invalid vault key", "Clave del almacén no válida"},
+    {"Invalid vault key", "Clave de la bóveda no válida"},
     {"It cannot be drawn", "No se puede dibujar"},
     {"It holds {0}. Everything in it is kept in the .trash folder.",
      "Contiene {0}. Todo se conserva en la carpeta .trash."},
@@ -239,8 +242,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "printed, or that another device shows in Add Another Device.",
      "Guarda estas notas en tu propio servidor. Se cifran antes de salir de "
      "este dispositivo. Pega el código de conexión que apareció al instalar el "
-     "servidor, o el que muestra otro dispositivo en Agregar otro "
-     "dispositivo."},
+     "servidor, o el que muestra otro dispositivo en \"Agregar otro "
+     "dispositivo\"."},
     {"Language", "Idioma"},
     {"Language (after reopening)", "Idioma (al volver a abrir)"},
     {"Last synchronized at {0}", "Última sincronización: {0}"},
@@ -286,36 +289,24 @@ inline constexpr Translation kSpanishTexts[] = {
      "  mandua <folder> list|show|put|delete|search [<note or phrase>]\n"
      "  mandua <folder> sync [setup [<url> [--allow-http]]]\n",
      "Mandu'a guarda tus notas como archivos Markdown, solo en tus "
-     "computadoras.\n"
-     "\n"
-     "  mandua [carpeta]              Abrir la aplicación de terminal; también "
-     "mandua tui\n"
-     "  mandua gui [carpeta]          Abrir la aplicación de escritorio\n"
-     "  mandua folder [carpeta]       Mostrar o elegir la carpeta de tus "
-     "notas\n"
-     "  mandua connect [carpeta]      Conectarla a tu servidor\n"
-     "  mandua sync [carpeta]         Sincronizar ahora\n"
-     "  mandua status [carpeta]       Contar cómo está todo\n"
-     "\n"
-     "  mandua agent install          Permitir que los agentes de IA de esta\n"
-     "                                computadora usen las notas\n"
-     "  mandua agent install tu@equipo   o los de otra\n"
-     "      --read-only  --dir <carpeta de allá>  --setup  --yes\n"
-     "  mandua agent uninstall [tu@equipo]\n"
-     "\n"
-     "  mandua server install tu@equipo  Instalar o actualizar un servidor\n"
-     "      --dir <carpeta de allá>  --address <equipo>  --port <n>\n"
-     "      --listen <dirección>\n"
-     "  mandua server code|backup|restore|uninstall [tu@equipo]\n"
-     "      --file <copia>\n"
-     "\n"
-     "  mandua mcp [--read-only] [carpeta]  El servidor MCP, que los agentes "
-     "inician\n"
-     "  mandua version\n"
-     "\n"
-     "Para scripts:\n"
-     "  mandua <carpeta> list|show|put|delete|search [<nota o frase>]\n"
-     "  mandua <carpeta> sync [setup [<url> [--allow-http]]]\n"},
+     "computadoras.\n\n  mandua [carpeta]              Abrir la aplicación de "
+     "terminal (o mandua tui)\n  mandua gui [carpeta]          Abrir la "
+     "aplicación de escritorio\n  mandua folder [carpeta]       Mostrar o "
+     "elegir la carpeta de tus notas\n  mandua connect [carpeta]      "
+     "Conectarla a tu servidor\n  mandua sync [carpeta]         Sincronizar "
+     "ahora\n  mandua status [carpeta]       Mostrar cómo está todo\n\n  "
+     "mandua agent install          Permitir que los agentes de IA de esta\n   "
+     "                             computadora usen las notas\n  mandua agent "
+     "install usuario@equipo   o los de otra\n      --read-only  --dir "
+     "<carpeta remota>  --setup  --yes\n  mandua agent uninstall "
+     "[usuario@equipo]\n\n  mandua server install usuario@equipo  Instalar o "
+     "actualizar un servidor\n      --dir <carpeta remota>  --address <equipo> "
+     " --port <n>\n      --listen <dirección>\n  mandua server "
+     "code|backup|restore|uninstall [usuario@equipo]\n      --file <copia>\n\n "
+     " mandua mcp [--read-only] [carpeta]  El servidor MCP, que los agentes "
+     "inician\n  mandua version\n\nPara scripts:\n  mandua <carpeta> "
+     "list|show|put|delete|search [<nota o frase>]\n  mandua <carpeta> sync "
+     "[setup [<url> [--allow-http]]]\n"},
     {"Merged {0}", "Combinado: {0}"},
     {"More", "Más"},
     {"Mouse", "Mouse"},
@@ -373,10 +364,11 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Not found: {0}", "No se encontró: {0}"},
     {"Note", "Nota"},
     {"Note folder is not a directory: {0}",
-     "La carpeta de la nota no es una carpeta: {0}"},
+     "La ubicación de la nota no es una carpeta: {0}"},
     {"Note is not a regular file: {0}", "La nota no es un archivo común: {0}"},
     {"Note not found: {0}", "No se encontró la nota: {0}"},
-    {"Note root is not a directory", "La carpeta de notas no es una carpeta"},
+    {"Note root is not a directory",
+     "La ubicación de las notas no es una carpeta"},
     {"Notes", "Notas"},
     {"Notes that link to the open one",
      "Notas que enlazan a la que está abierta"},
@@ -401,16 +393,15 @@ inline constexpr Translation kSpanishTexts[] = {
      "will also ask for the passphrase, or the recovery key.\n"
      "\n"
      "The code gives access to the server: send it only to yourself.",
-     "En el otro dispositivo, elige Conectar al servidor y pega este código. "
-     "También te pedirá la frase de contraseña o la clave de recuperación.\n"
-     "\n"
-     "El código da acceso al servidor: envíatelo solo a ti."},
+     "En el otro dispositivo, elige \"Conectar al servidor\" y pega este "
+     "código. También te pedirá la frase de contraseña o la clave de "
+     "recuperación.\n\nEl código da acceso al servidor: envíatelo solo a ti."},
     {"On the other device, open Connect to Server and paste this code, then "
      "enter your passphrase. Treat it like a password: send it only through "
      "something you trust.",
-     "En el otro dispositivo, abre Conectar al servidor, pega este código y "
-     "luego escribe tu frase de contraseña. Trátalo como una contraseña: "
-     "envíalo solo por un medio de confianza."},
+     "En el otro dispositivo, abre \"Conectar al servidor\", pega este código "
+     "y luego escribe tu frase de contraseña. Trata el código como una "
+     "contraseña: envíalo solo por un medio de confianza."},
     {"On this computer only", "Solo en esta computadora"},
     {"On this phone only", "Solo en este teléfono"},
     {"Only notes can be copied", "Solo se pueden copiar notas"},
@@ -428,7 +419,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Open {0}", "Abrir {0}"},
     {"Opened {0}", "Se abrió {0}"},
     {"Passphrase", "Frase de contraseña"},
-    {"Passphrase again", "Otra vez la frase de contraseña"},
+    {"Passphrase again", "Repite la frase de contraseña"},
     {"Passphrase or recovery key",
      "Frase de contraseña o clave de recuperación"},
     {"Paste", "Pegar"},
@@ -541,7 +532,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Synced {0} min ago", "Sincronizado hace {0} min"},
     {"Synced {0} s ago", "Sincronizado hace {0} s"},
     {"Synced, {0} sent and nothing new",
-     "Sincronizado: {0} enviados y nada nuevo"},
+     "Sincronizado. Enviados: {0}; nada nuevo"},
     {"Synchronization", "Sincronización"},
     {"Synchronization is not set up", "La sincronización no está configurada"},
     {"Synchronization was cancelled", "Se canceló la sincronización"},
@@ -563,10 +554,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "see it\n"
      "again: mandua server code you@host, or Add Another Device in an app.",
      "El código de conexión es el que apareció al instalar el servidor. Para "
-     "verlo\n"
-     "otra vez: mandua server code tu@equipo, o Agregar otro dispositivo en "
-     "una\n"
-     "aplicación."},
+     "verlo\notra vez: mandua server code usuario@equipo, o \"Agregar otro "
+     "dispositivo\"\nen una aplicación."},
     {"The file cannot be read", "No se puede leer el archivo"},
     {"The file is kept in the .trash folder.",
      "El archivo se conserva en la carpeta .trash."},
@@ -577,11 +566,11 @@ inline constexpr Translation kSpanishTexts[] = {
     {"The passphrases differ", "Las frases de contraseña no coinciden"},
     {"The server URL has no host",
      "A la URL del servidor le falta el nombre del equipo"},
-    {"The server already has a vault", "El servidor ya tiene un almacén"},
+    {"The server already has a vault", "El servidor ya tiene una bóveda"},
     {"The server answered {0}", "El servidor respondió {0}"},
-    {"The server has no vault", "El servidor no tiene un almacén"},
+    {"The server has no vault", "El servidor no tiene una bóveda"},
     {"The server holds another vault; run sync setup again",
-     "El servidor tiene otro almacén; vuelve a configurar la sincronización"},
+     "El servidor tiene otra bóveda; vuelve a configurar la sincronización"},
     {"The server rejected the token. Connect again with its current code",
      "El servidor rechazó el token. Vuelve a conectarte con su código actual"},
     {"The server returned altered content",
@@ -653,21 +642,21 @@ inline constexpr Translation kSpanishTexts[] = {
      "Esta tarea solo se puede marcar en el editor"},
     {"Tick or Untick Task", "Marcar o desmarcar tarea"},
     {"Title", "Título"},
-    {"Toggle Backlinks", "Alternar enlaces entrantes"},
-    {"Toggle Formatting Bar", "Alternar barra de formato"},
-    {"Toggle Light Theme", "Alternar tema claro"},
-    {"Toggle Live Preview", "Alternar vista previa en vivo"},
-    {"Toggle Mouse", "Alternar mouse"},
-    {"Toggle Preview", "Alternar vista previa"},
-    {"Toggle Sidebar", "Alternar barra lateral"},
-    {"Toggle Vim Mode", "Alternar modo Vim"},
+    {"Toggle Backlinks", "Mostrar u ocultar enlaces entrantes"},
+    {"Toggle Formatting Bar", "Mostrar u ocultar barra de formato"},
+    {"Toggle Light Theme", "Activar o desactivar tema claro"},
+    {"Toggle Live Preview", "Activar o desactivar vista previa en vivo"},
+    {"Toggle Mouse", "Activar o desactivar mouse"},
+    {"Toggle Preview", "Mostrar u ocultar vista previa"},
+    {"Toggle Sidebar", "Mostrar u ocultar barra lateral"},
+    {"Toggle Vim Mode", "Activar o desactivar modo Vim"},
     {"Try again.", "Inténtalo otra vez."},
     {"Undo", "Deshacer"},
     {"Unlock your notes", "Desbloquea tus notas"},
     {"Unsafe note id", "Nombre de nota no seguro"},
     {"Unsaved", "Sin guardar"},
     {"Use a Code", "Usar un código"},
-    {"Use a connection code instead", "Usar mejor un código de conexión"},
+    {"Use a connection code instead", "Usar un código de conexión"},
     {"Use a passphrase of at least 8 characters",
      "Usa una frase de contraseña de al menos 8 caracteres"},
     {"Use an http:// or https:// server URL",
@@ -710,8 +699,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"cannot read Markdown", "no se puede leer el Markdown"},
     {"check that its computer is on and in reach. If it has a new address: "
      "mandua connect{0}",
-     "revisa que su computadora esté encendida y a tu alcance. Si tiene otra "
-     "dirección: mandua connect{0}"},
+     "revisa que su computadora esté encendida y conectada a la red. Si tiene "
+     "otra dirección: mandua connect{0}"},
     {"checklist", "tareas"},
     {"code", "código"},
     {"commands", "comandos"},
@@ -759,8 +748,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "la aplicación de escritorio no está instalada"},
     {"the desktop app needs a graphical session",
      "la aplicación de escritorio necesita una sesión gráfica"},
-    {"the server", "el servidor"},
-    {"the top", "el inicio"},
+    {"the server", "tu servidor"},
+    {"the top", "la raíz"},
     {"there is no `{0} {1}`", "no existe `{0} {1}`"},
     {"there is no option {0}", "no existe la opción {0}"},
     {"this needs the whole program, as it is installed",
@@ -810,8 +799,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "{0} se eliminó o renombró en otro lugar"},
     {"{0} word", "{0} palabra"},
     {"{0} words", "{0} palabras"},
-    {"{0}. Is it running, and is this computer on its network?",
-     "{0}. ¿Está funcionando, y está esta computadora en su red?"},
+    {"{0}. Is it running, and is this device on its network?",
+     "{0}. ¿Está encendido el servidor? ¿Está este dispositivo en su misma "
+     "red?"},
     {"{0}: changed on the server meanwhile",
      "{0}: cambió en el servidor mientras tanto"},
     {"{0}: changed while synchronizing",

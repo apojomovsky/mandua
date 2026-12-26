@@ -143,9 +143,8 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
       work(next);
     } catch (const Unreachable& error) {
       next = before;
-      next.error =
-          Tr("{0}. Is it running, and is this computer on its network?",
-             error.what());
+      next.error = Tr("{0}. Is it running, and is this device on its network?",
+                      error.what());
     } catch (const std::exception& error) {
       next = before;
       next.error = error.what();
