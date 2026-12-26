@@ -1,4 +1,7 @@
-# Rebuildable full-text search index
+# 0003: Rebuildable full-text search index
+
+Status: accepted. The finder looks for words in another way, see
+[spec 0022](0022-finder.md).
 
 ## Acceptance criteria
 

@@ -35,5 +35,7 @@ other notes that link to it. Only wiki links count.
   links are clickable in the formatted text; `Ctrl+Shift+B` shows backlinks.
 - Terminal: `Ctrl+]` follows the link at the cursor; `l` lists the links to and
   from the selected note.
+- Android: `[[` offers note names; a button follows the link at the cursor, and a tap
+  does in the formatted note; *Show Backlinks* is in the menu of a note.
 - Agents: `note_links` returns both directions; `rename_note` reports the notes
   it rewrote.

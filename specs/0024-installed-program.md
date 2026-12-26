@@ -11,12 +11,10 @@ folder of its own by default. This changes all three.
 
 - Both apps show the folder and how it is, such as `~/notes  Synced just now`. A
   folder that was never connected says *On this computer only*; in the desktop app
-  clicking that connects it. This replaces "shows nothing" in
-  [0010](0010-automatic-sync.md).
+  clicking that connects it.
 - Agents are told the folder and whether it is connected when they start. The first
   time one changes notes in a folder that is not connected, the result says that
   they stay on this computer and how to connect it. Later results do not repeat it.
-  This replaces "nor warn" in [0023](0023-agents-elsewhere.md) for those folders.
 - The same action has one name everywhere: *Connect to Server*. The screens speak of
   encrypting notes, not of vaults.
 
@@ -42,9 +40,10 @@ lack; `~/.local/bin/mandua` is a link, and the desktop app is in the menu.
 `make uninstall` removes exactly that, never notes or preferences.
 
 The five programs share one library of ours, `lib/libmandua.so`, with the core, sync and
-what they are built on: encryption, networking and SQLite. A copy inside each program
-took 54 MB instead of 14, before the rest was made smaller too. The images for servers and agents carry it too. It is not for
-other programs: nothing promises that its functions stay the same.
+what they are built on: encryption, networking and SQLite. A copy inside each program took
+54 MB instead of 14, before the rest was made smaller too. The images for servers and
+agents carry it too. It is not for other programs: nothing promises that its functions
+stay the same.
 
 Most of the size is libraries, so those are compiled here, for size, with only the
 parts in use. `docker/dev.Dockerfile` has how:
@@ -89,10 +88,6 @@ folder it is given.
 
 Not included: packages to download, choosing the folder from the apps, connecting a
 device without the passphrase, a list of devices.
-
-## Order of work
-
-One commit for each of the three parts.
 
 ## Acceptance criteria
 

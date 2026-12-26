@@ -4,7 +4,7 @@ Status: accepted
 
 `mandua-mcp <notes-directory> [--read-only]` lets agents use a notes directory over the
 [Model Context Protocol](https://modelcontextprotocol.io) stdio transport. It
-uses the same core as the desktop and terminal interfaces. See
+uses the same core as the apps, and `mandua mcp` starts it too. See
 [agents on another computer](0023-agents-elsewhere.md) for installing it there,
 read-only agents, and what agents are told when notes may be out of date.
 
@@ -38,7 +38,8 @@ read-only agents, and what agents are told when notes may be out of date.
 | `trash_folder` | Move a folder to trash |
 | `sync_notes` | Sync now |
 
-New interface features must add the corresponding tool in the same change.
+New operations on notes must add the corresponding tool in the same change. Setting up
+synchronization has none on purpose ([spec 0021](0021-easy-sync-setup.md)).
 
 ## Acceptance criteria
 

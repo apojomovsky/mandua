@@ -12,6 +12,9 @@ the notes on the server and its token too, wherever it was copied, uploaded or s
 | `~/.local/state/mandua/connections/` | Address, token and key of each connection | No |
 | `~/.config/mandua/config` | Which folder of notes is the main one | No |
 
+On a phone all of them are in the private folder of the app, out of the backups of Android
+([spec 0028](0028-android-app.md)). The rest of this page is about computers.
+
 `XDG_CONFIG_HOME` and `XDG_STATE_HOME` are respected. Nothing in `.mandua/` is
 synchronized.
 

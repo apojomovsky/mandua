@@ -1,14 +1,14 @@
-# Automatic synchronization
+# 0010: Automatic synchronization
 
-## Status
-
-Implemented.
+Status: accepted
 
 ## Scope
 
 Once a notes folder is set up (see [sync](0008-sync.md)), the desktop, terminal
 and MCP interfaces keep it synchronized by themselves. Setup is done in the CLI
-or [either app](0021-easy-sync-setup.md).
+or [an app](0021-easy-sync-setup.md). The Android app does the same while it is open, and
+when it is not, what Android allows ([spec 0028](0028-android-app.md)). "Both apps" below
+are the desktop and the terminal ones.
 
 ## When it runs
 

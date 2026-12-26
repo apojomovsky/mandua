@@ -2,9 +2,9 @@
 
 ## Status
 
-This is the agreed target, not a claim that the features exist. Implementations
-must meet their acceptance criteria before being marked complete. The initial
-storage slice is specified separately in `0002-markdown-store.md`.
+This is the agreed target, not a claim that everything in it exists; the
+[README](../README.md) tells what works. Each part has a specification of its own, and
+must meet its acceptance criteria before being marked complete.
 
 ## Product
 
@@ -17,9 +17,12 @@ hub, not an instantaneous source of truth when devices are offline.
 ## Interfaces
 
 A reusable C++ core exposes application services to a native-feeling wxWidgets
-desktop app, a keyboard-operable TUI, and an MCP server. MCP must offer at least
-the same data operations as the UI, including attachments and conflict
-resolution. Interfaces must not implement independent storage rules.
+desktop app, a keyboard-operable TUI, an [Android app](0028-android-app.md) and an MCP
+server. The apps are peers and do the same, except where a device gives a reason not to
+([commands](0018-commands.md)). MCP must offer at least the same data operations as the
+UI, including attachments and conflict resolution, but not setting up synchronization, as
+secrets should not pass through an AI model. Interfaces must not implement independent
+storage rules.
 
 The desktop should evoke the focused, polished feel of Zed and Obsidian without
 copying their branding. Provide dark and light themes, readable typography,
@@ -29,7 +32,7 @@ recoverable, and synchronization and conflicts understandable.
 
 The desktop and terminal editors offer an optional Vim mode (modal editing),
 off by default and turned on or off in settings. Settings persist across
-restarts and are shared by both interfaces. See the
+restarts and are shared by both. See the
 [Vim mode specification](0007-vim-mode.md).
 
 ## Performance
@@ -54,14 +57,15 @@ cryptographic primitives. A separate offline recovery key must allow recovery
 when the passphrase is forgotten; losing both means the data is unrecoverable.
 Key lifecycle, device enrollment, rollback, recovery and conflict behavior
 require their own reviewed specification and tests before release. Tests do not
-replace a security audit. Until implemented, do not claim sync or encryption.
+replace a security audit, which the design has not had; say so wherever it matters.
 
 ## Engineering
 
 Develop and test in Docker with a top-level Makefile. Use CMake, Ninja, a pinned
 vcpkg baseline, C++20, permissively licensed dependencies and wxWidgets'
 library license. Provide a Linux-first cross-platform baseline for x86-64 and
-ARM64. Apple SDK acquisition, macOS testing, signing and packaging require
+ARM64. The screens of the Android app are written in Kotlin and built with Gradle, also in
+Docker. Apple SDK acquisition, macOS testing, signing and packaging require
 Apple infrastructure. Do not claim cross-compilation has been verified until
 the corresponding toolchains and builds have been tested.
 

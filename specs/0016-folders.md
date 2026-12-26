@@ -54,17 +54,17 @@ file manager.
 - The file manager is asked over D-Bus (`org.freedesktop.FileManager1`). Without
   one, the system opens the folder. A failure is shown in the status bar.
 
-The desktop app runs in a container, where notes have another path and there is
-no file manager. `make gui` passes the real directory in `MANDUA_HOST_NOTES`,
+From the source the desktop app runs in a container, where notes have another path and
+there is no file manager. `make gui` passes the real directory in `MANDUA_HOST_NOTES`,
 which *Copy Path* uses as well, and an address in `MANDUA_SESSION_BUS`. That
 address is an `xdg-dbus-proxy` that lets through two calls, `ShowItems` and
 `ShowFolders`, and nothing else of the desktop session. Without that program on
 the host, only this feature is missing.
 
-## Terminal
+## Other apps
 
-The terminal app does the same, except for the file manager; see
-[spec 0004](0004-terminal-ui.md).
+The [terminal](0004-terminal-ui.md) and [Android](0028-android-app.md) apps do the same,
+except for the file manager.
 
 ## Agents
 

@@ -1,4 +1,8 @@
-# Terminal UI: first usable slice
+# 0004: Terminal UI
+
+Status: accepted. The first usable version; extended by the [editor](0017-terminal-editor.md),
+[tabs](0019-terminal-tabs.md) and [splits](0020-terminal-splits.md), which apply where they
+differ.
 
 ## Acceptance criteria
 
