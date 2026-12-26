@@ -839,6 +839,21 @@ bool Editor::Find(const wxString& needle, bool forward) {
   return true;
 }
 
+Editor::Place Editor::Matches(const wxString& needle) {
+  Place place;
+  SetSearchFlags(0);
+  const int length = GetTextLength();
+  for (int from = 0; from < length;) {
+    SetTargetStart(from);
+    SetTargetEnd(length);
+    if (SearchInTarget(needle) < 0) break;
+    ++place.all;
+    if (GetTargetStart() <= GetSelectionStart()) place.at = place.all;
+    from = std::max(GetTargetEnd(), from + 1);
+  }
+  return place;
+}
+
 void Editor::ApplyStyles(const Settings& settings) {
   const Theme& colours = Colours();
   wxFont body = UiFont(settings.font_size);

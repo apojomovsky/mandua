@@ -393,7 +393,7 @@ TEST_CASE("status: what arrived is named, and failures are told once") {
 
   status.report = {};
   news.Ask();
-  CHECK(news.Read(status).text == "Synced, 0 sent and nothing new");
+  CHECK(news.Read(status).text == "Everything is up to date");
   CHECK(news.Read(status).text.empty());
   status.state = AutoState::kFailed;
   status.error = "gone";

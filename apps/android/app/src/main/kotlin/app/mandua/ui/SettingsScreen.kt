@@ -3,6 +3,7 @@ package app.mandua.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +55,12 @@ fun SettingsScreen(actions: Actions) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Heading(tr("Appearance"))
             Switched(tr("Light theme"), "", settings.light) { actions.run(Command.Theme) }
-            Row(Modifier.padding(horizontal = 20.dp)) {
+            Text(
+                tr("Accent colour"),
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            FlowRow(Modifier.padding(horizontal = 20.dp)) {
                 for (accent in Accents) {
                     FilterChip(
                         settings.accent == accent,
@@ -69,7 +75,7 @@ fun SettingsScreen(actions: Actions) {
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Row(Modifier.padding(horizontal = 20.dp)) {
+            FlowRow(Modifier.padding(horizontal = 20.dp)) {
                 for (language in LanguageSettings) {
                     FilterChip(
                         settings.language == language,

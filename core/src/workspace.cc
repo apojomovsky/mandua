@@ -10,6 +10,7 @@
 #include "mandua/language.h"
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
+#include "mandua/text.h"
 #include "mandua/wiki_links.h"
 
 namespace mandua {
@@ -41,7 +42,14 @@ bool TreeOrder(std::string_view left, std::string_view right) {
     if (left_folder != right_folder) return left_folder;
     const auto left_part = left.substr(0, left_end);
     const auto right_part = right.substr(0, right_end);
-    if (left_part != right_part || !left_folder) return left_part < right_part;
+    if (left_part != right_part) {
+      // As people read them; the bytes decide between names that read the same.
+      const auto left_letters = FoldLetters(left_part).letters;
+      const auto right_letters = FoldLetters(right_part).letters;
+      if (left_letters != right_letters) return left_letters < right_letters;
+      return left_part < right_part;
+    }
+    if (!left_folder) return false;
     left.remove_prefix(left_end + 1);
     right.remove_prefix(right_end + 1);
   }

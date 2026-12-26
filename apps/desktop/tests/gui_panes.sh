@@ -2,7 +2,7 @@
 # Splits panes with the mouse under a virtual X server and checks the layout
 # that the application saves.
 # Usage: xvfb-run gui_panes.sh <mandua-gui> <screenshot-directory> <part>
-# The parts are independent: split, sidebar, drop and restore.
+# The parts are independent: split, sidebar, drop, restore and many.
 set -eu
 
 app=$1
@@ -238,7 +238,64 @@ restore() {
   expect "restoring missing notes" beta beta
 }
 
+# How much of the accent line over the shown tab is on the screen.
+accent() {
+  import -window root "$notes/screen.png"
+  convert "$notes/screen.png" -crop 1004x40+276+50 +repage -fill black \
+    +opaque '#a78bfa' -fill white -opaque '#a78bfa' -format '%[fx:mean*w*h]' info:
+}
+
+shown() {
+  sleep 0.4
+  [ "$(accent | cut -d. -f1)" -gt 150 ] || fail "the shown tab is hidden: $1"
+}
+
+many() {
+  mkdir -p "$notes/zz"
+  printf 'inner\n' >"$notes/zz/inner.md"
+  names=
+  for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do
+    printf 'x\n' >"$notes/note$i.md"
+    names="$names note$i"
+  done
+  # shellcheck disable=SC2086
+  start $names note14
+  shot 07-last-tab
+  shown "when starting"
+  key alt+1
+  shown "the first"
+  key alt+9
+  shown "the ninth"
+  xdotool windowsize "$window" 700 500
+  shot 08-narrow
+  shown "in a narrow window"
+  xdotool windowsize "$window" 1280 760
+  sleep 0.3
+  key ctrl+shift+Tab ctrl+shift+Tab
+  shown "two before it"
+
+  # Arrows fold, enter and leave folders.
+  key ctrl+shift+e
+  key Home Left Down Return
+  key ctrl+q
+  wait "$pid" || fail "application exited with an error"
+  pid=
+  [ "$(tail -n 1 "$notes/.mandua/session")" != zz/inner ] || fail "Left did not fold"
+  start alpha alpha
+  key ctrl+shift+e
+  key Home Left
+  shot 09-folded
+  key Right Right
+  shot 10-entered
+  key Return
+  key ctrl+q
+  wait "$pid" || fail "application exited with an error"
+  pid=
+  [ "$(tail -n 1 "$notes/.mandua/session")" = zz/inner ] ||
+    fail "Right did not enter the folder: $(tail -n 1 "$notes/.mandua/session")"
+}
+
 case $part in
-  split | sidebar | drop | restore) "$part" ;;
+  split | sidebar | drop | restore | many) "$part" ;;
   *) fail "unknown part $part" ;;
 esac

@@ -52,6 +52,39 @@ void ApplyGtkStyle(bool light) {
       pixels(30) + "; caret-color: " + css(theme.accent) +
       ";\n}\n"
       "entry { padding: 0 10px; }\n"
+      "check:checked, radio:checked, check:indeterminate {\n"
+      "  background-image: none; background-color: " +
+      css(theme.accent) + "; border-color: " + css(theme.accent) +
+      "; color: " + css(theme.surface) +
+      ";\n}\n"
+      "selection, entry selection { background-color: " +
+      css(theme.selection) + "; color: " + css(theme.bright) +
+      "; }\n"
+      "treeview.view { background-color: " +
+      css(theme.raised) + "; color: " + css(theme.text) +
+      "; }\n"
+      "treeview.view:selected { background-color: " +
+      css(theme.selection) + "; color: " + css(theme.bright) +
+      "; }\n"
+      "button {\n"
+      "  background-image: none; background-color: " +
+      css(theme.raised) + "; color: " + css(theme.text) +
+      ";\n  border: 1px solid " + css(theme.border) +
+      "; box-shadow: none; text-shadow: none;\n}\n"
+      "button:hover { background-color: " +
+      css(theme.selection) + "; color: " + css(theme.bright) +
+      "; }\n"
+      "button:focus { border-color: " +
+      css(theme.accent) +
+      "; outline: none; }\n"
+      "button:disabled { color: " +
+      css(theme.muted) +
+      "; }\n"
+      "button.default, button.suggested-action { background-color: " +
+      css(theme.accent) + "; color: " + css(theme.surface) +
+      "; }\n"
+      "spinbutton button, combobox entry button { background-color: "
+      "transparent; border-color: transparent; }\n"
       "entry:focus, spinbutton:focus-within { border-color: " +
       css(theme.accent) +
       "; }\n"
@@ -113,6 +146,10 @@ void ApplyTheme(const Settings& settings) {
 
 wxFont UiFont(double points, wxFontWeight weight) {
   return wxFont(wxFontInfo(points * scale).FaceName("Inter").Weight(weight));
+}
+
+wxString Percentage(int zoom) {
+  return wxString::Format("%ld%%", std::lround(100 * std::pow(1.1, zoom)));
 }
 
 int Px(const wxWindow* window, int dip) {

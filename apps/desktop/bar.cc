@@ -5,6 +5,7 @@
 #include <wx/dcgraph.h>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace mandua::gui {
@@ -35,14 +36,17 @@ void Bar::SetPicture(const wxBitmapBundle& picture) {
   Refresh();
 }
 
-void Bar::SetLeft(const wxString& text, const wxColour& colour) {
+void Bar::SetLeft(const wxString& text, const wxColour& colour, bool whole) {
   left_ = text;
+  whole_ = whole;
   left_colour_ = colour;
   Refresh();
 }
 
-void Bar::SetRight(const wxString& text, const wxColour& colour) {
+void Bar::SetRight(const wxString& text, const wxColour& colour,
+                   const wxString& shorter) {
   right_ = text;
+  shorter_ = shorter;
   right_colour_ = colour;
   Refresh();
 }
@@ -69,20 +73,47 @@ void Bar::OnItemClick(std::function<void()> action) {
   item_action_ = std::move(action);
 }
 
-int Bar::ItemWidth() const {
+int Bar::ItemWidth(const wxString& text) const {
   if (!item_) return 0;
   const int icon = Px(this, item_->icon == Item::Icon::kDot ? 7 : 16);
-  if (item_->text.empty()) return icon;
-  return icon + Px(this, 6) + GetTextExtent(item_->text).GetWidth();
+  if (text.empty()) return icon;
+  return icon + Px(this, 6) + GetTextExtent(text).GetWidth();
+}
+
+int Bar::Start() const {
+  return Px(this, picture_.IsOk() ? 16 + 22 + 8 : 16);
+}
+
+// The most that leaves room for the left text, or the least there is.
+Bar::Room Bar::Arrange() const {
+  const wxString text = item_ ? item_->text : wxString();
+  const wxString& least = shorter_.empty() ? right_ : shorter_;
+  Room choices[] = {{item_ ? item_->more + text : text, right_},
+                    {text, right_},
+                    {text, least},
+                    {"", least}};
+  const int padding = Px(this, 16);
+  const int wanted = GetTextExtent(left_).GetWidth();
+  const int needed = whole_ ? wanted : std::min(wanted, Px(this, 120));
+  for (Room& room : choices) {
+    room.left = GetClientSize().GetWidth() - Start() -
+                (item_ ? 3 : 2) * padding -
+                GetTextExtent(room.right).GetWidth() - ItemWidth(room.item);
+    if (room.left >= needed) return room;
+  }
+  // The state matters more than the name of the note, which is in its tab.
+  return whole_ ? choices[3] : choices[2];
 }
 
 Bar::Part Bar::PartAt(int x) const {
   const int margin = Px(this, 16);
+  const Room room = Arrange();
   const int right = GetClientSize().GetWidth() - margin -
-                    GetTextExtent(right_).GetWidth() - margin / 2;
+                    GetTextExtent(room.right).GetWidth() - margin / 2;
   if (x < 0) return Part::kNone;
   if (action_ && x >= right) return Part::kRight;
-  if (item_ && item_action_ && x < right && x >= right - ItemWidth() - margin) {
+  if (item_ && item_action_ && x < right &&
+      x >= right - ItemWidth(room.item) - margin) {
     return Part::kItem;
   }
   return Part::kNone;
@@ -131,27 +162,33 @@ void Bar::Paint() {
   dc.SetFont(GetFont());
   const wxSize size = GetClientSize();
   const int padding = Px(this, 16);
-  const int right_width = dc.GetTextExtent(right_).GetWidth();
+  const Room room = Arrange();
+  const int right_width = dc.GetTextExtent(room.right).GetWidth();
   const int top = (size.GetHeight() - dc.GetCharHeight()) / 2;
-  int start = padding;
   if (picture_.IsOk()) {
     const int side = Px(this, 22);
-    dc.DrawBitmap(picture_.GetBitmap(wxSize(side, side)), start,
-                  (size.GetHeight() - side) / 2, /*useMask=*/true);
-    start += side + Px(this, 8);
+    // As many pixels as the screen has there, so that it stays sharp.
+    const double scale = GetContentScaleFactor();
+    const int pixels = static_cast<int>(std::lround(side * scale));
+    wxBitmap picture = picture_.GetBitmap(wxSize(pixels, pixels));
+    picture.SetScaleFactor(scale);
+    dc.DrawBitmap(picture, padding, (size.GetHeight() - side) / 2,
+                  /*useMask=*/true);
   }
   dc.SetTextForeground(left_colour_);
-  dc.DrawText(wxControl::Ellipsize(
-                  left_, dc, wxELLIPSIZE_END,
-                  size.GetWidth() - right_width - ItemWidth() - 3 * padding),
-              start, top);
+  if (room.left >= Px(this, 60) ||
+      room.left >= dc.GetTextExtent(left_).GetWidth()) {
+    dc.DrawText(wxControl::Ellipsize(left_, dc, wxELLIPSIZE_END, room.left),
+                Start(), top);
+  }
   dc.SetTextForeground(right_colour_);
-  dc.DrawText(right_, size.GetWidth() - right_width - padding, top);
+  dc.DrawText(room.right, size.GetWidth() - right_width - padding, top);
   if (!item_) return;
-  const int left = size.GetWidth() - right_width - 2 * padding - ItemWidth();
-  if (!item_->text.empty()) {
+  const int left =
+      size.GetWidth() - right_width - 2 * padding - ItemWidth(room.item);
+  if (!room.item.empty()) {
     dc.SetTextForeground(Colours().muted);
-    dc.DrawText(item_->text, left + Px(this, 13), top);
+    dc.DrawText(room.item, left + Px(this, 13), top);
   }
   wxGCDC smooth(dc);
   if (item_->icon == Item::Icon::kDot) {

@@ -1,6 +1,7 @@
 #include "desktop/tab_pane.h"
 
 #include <wx/aui/dockart.h>
+#include <wx/dcclient.h>
 
 #include <utility>
 
@@ -13,7 +14,8 @@ namespace mandua::gui {
 TabPane::TabPane(wxWindow* parent, Handlers handlers)
     : wxAuiNotebook(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                     wxAUI_NB_TAB_MOVE | wxAUI_NB_CLOSE_ON_ALL_TABS |
-                        wxAUI_NB_MIDDLE_CLICK_CLOSE | wxBORDER_NONE),
+                        wxAUI_NB_MIDDLE_CLICK_CLOSE | wxAUI_NB_SCROLL_BUTTONS |
+                        wxBORDER_NONE),
       handlers_(std::move(handlers)) {
   SetArtProvider(new TabArt([this](const wxWindow* page) {
     auto* document = static_cast<Document*>(const_cast<wxWindow*>(page));
@@ -36,7 +38,14 @@ TabPane::TabPane(wxWindow* parent, Handlers handlers)
   });
   Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGED, [this](wxAuiNotebookEvent& event) {
     event.Skip();
+    ShowActive();
     handlers_.switched();
+  });
+  Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+    event.Skip();
+    CallAfter([this] {
+      ShowActive();
+    });
   });
   Bind(wxEVT_AUINOTEBOOK_PAGE_CLOSE, [this](wxAuiNotebookEvent& event) {
     event.Veto();
@@ -99,6 +108,46 @@ wxAuiTabCtrl* TabPane::Tabs() const {
   return tabs;
 }
 
+void TabPane::ShowActive() {
+  auto* tabs = Tabs();
+  if (tabs == nullptr || Shown() == nullptr) return;
+  tabs->Unbind(wxEVT_MOUSEWHEEL, &TabPane::HandleWheel, this);
+  tabs->Bind(wxEVT_MOUSEWHEEL, &TabPane::HandleWheel, this);
+  const int index = tabs->GetIdxFromWindow(Shown());
+  if (index < 0) return;
+  wxClientDC dc(tabs);
+  const auto shows = [&](std::size_t first) {
+    return tabs->IsTabVisible(index, static_cast<int>(first), &dc, tabs);
+  };
+  std::size_t first = tabs->GetTabOffset();
+  if (static_cast<std::size_t>(index) < first) first = index;
+  while (first < static_cast<std::size_t>(index) && !shows(first)) ++first;
+  // Room left by tabs that were closed is for those hidden on the left.
+  const int last = static_cast<int>(tabs->GetPageCount()) - 1;
+  while (first > 0 && shows(first - 1) &&
+         tabs->IsTabVisible(last, static_cast<int>(first) - 1, &dc, tabs)) {
+    --first;
+  }
+  tabs->SetTabOffset(first);
+  tabs->Refresh();
+}
+
+void TabPane::HandleWheel(wxMouseEvent& event) {
+  auto* tabs = Tabs();
+  if (tabs == nullptr || event.GetWheelRotation() == 0) return;
+  // With Ctrl it zooms.
+  if (event.ControlDown()) return event.Skip();
+  const bool back = event.GetWheelRotation() > 0;
+  const std::size_t first = tabs->GetTabOffset();
+  wxClientDC dc(tabs);
+  const int last = static_cast<int>(tabs->GetPageCount()) - 1;
+  const bool more =
+      !tabs->IsTabVisible(last, static_cast<int>(first), &dc, tabs);
+  if (back ? first == 0 : !more) return;
+  tabs->SetTabOffset(back ? first - 1 : first + 1);
+  tabs->Refresh();
+}
+
 wxRect TabPane::Strip() const {
   const auto* tabs = Tabs();
   return tabs != nullptr ? tabs->GetScreenRect() : wxRect();
@@ -129,6 +178,7 @@ void TabPane::Restyle() {
   art->SetColour(wxAUI_DOCKART_SASH_COLOUR, colours.border);
   SetBackgroundColour(colours.surface);
   m_mgr.Update();
+  ShowActive();
 }
 
 }  // namespace mandua::gui

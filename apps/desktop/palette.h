@@ -1,6 +1,7 @@
 #pragma once
 
 #include <wx/dialog.h>
+#include <wx/stattext.h>
 #include <wx/textctrl.h>
 #include <wx/timer.h>
 
@@ -49,6 +50,11 @@ class Palette : public wxDialog {
   /** @brief Puts the cursor after the initial text so typing extends it. */
   void ContinueTyping() { query_->SetInsertionPointEnd(); }
 
+  /** @brief Leaves room for few rows only, as when asking for a name.
+   * @param rows How many.
+   */
+  void Shrink(int rows);
+
   /** @brief Shows the overlay until a row is chosen or it is dismissed.
    * @return The chosen row, or an empty optional.
    */
@@ -61,6 +67,9 @@ class Palette : public wxDialog {
   void ShowSelected();
 
   wxTextCtrl* query_;
+  wxStaticText* hint_;
+  // As many as fit in the usual size, if 0.
+  int rows_ = 0;
   NoteList* list_;
   // Only with something to show beside the list.
   wxWindow* divider_ = nullptr;

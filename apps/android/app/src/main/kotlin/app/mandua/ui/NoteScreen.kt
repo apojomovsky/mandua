@@ -231,6 +231,9 @@ fun NoteScreen(actions: Actions) {
 private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
     var menu by remember { mutableStateOf(false) }
     Bar(name, actions::back) {
+        if (!readOnly && !actions.reading) {
+            SignButton(R.drawable.icon_undo, Command.Undo.title) { actions.run(Command.Undo) }
+        }
         SignButton(
             if (actions.reading) R.drawable.icon_edit else R.drawable.icon_read,
             if (actions.reading) tr("Edit") else tr("Preview"),
@@ -249,6 +252,7 @@ private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
                             actions.run(command)
                         },
                     )
+                if (!readOnly && !actions.reading) item(Command.Redo)
                 item(Command.QuickOpen)
                 item(Command.Find)
                 if (!readOnly && !actions.reading) item(Command.InsertFile)
@@ -462,8 +466,6 @@ private fun Formats(actions: Actions, editing: Editing) {
                 Command.Tasks to R.drawable.icon_tasks,
                 Command.Quote to R.drawable.icon_quote,
                 Command.InsertFile to R.drawable.icon_attach,
-                Command.Undo to R.drawable.icon_undo,
-                Command.Redo to R.drawable.icon_redo,
             )) {
             SignButton(icon, command.title.removeSuffix("...")) { actions.run(command) }
         }

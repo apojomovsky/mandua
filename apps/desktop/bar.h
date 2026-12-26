@@ -38,6 +38,8 @@ class Bar : public wxPanel {
     wxString text;
     /** @brief Tooltip. */
     wxString hint;
+    /** @brief Text before that one, left out if there is no room. */
+    wxString more = {};
   };
 
   /** @brief Creates an empty bar.
@@ -54,14 +56,18 @@ class Bar : public wxPanel {
   /** @brief Replaces the left text.
    * @param text New text.
    * @param colour Text colour.
+   * @param whole Whether other texts give way to it when room is short.
    */
-  void SetLeft(const wxString& text, const wxColour& colour);
+  void SetLeft(const wxString& text, const wxColour& colour,
+               bool whole = false);
 
   /** @brief Replaces the right text.
    * @param text New text.
    * @param colour Text colour.
+   * @param shorter What to show instead if there is no room.
    */
-  void SetRight(const wxString& text, const wxColour& colour);
+  void SetRight(const wxString& text, const wxColour& colour,
+                const wxString& shorter = "");
 
   /** @brief Makes the right text clickable.
    * @param action Called on click.
@@ -89,14 +95,25 @@ class Bar : public wxPanel {
   void Paint();
   void DrawNewFolder(wxDC& dc, int left, int middle,
                      const wxColour& colour) const;
-  int ItemWidth() const;
+  /** @brief The texts that fit. */
+  struct Room {
+    wxString item;
+    wxString right;
+    int left = 0;
+  };
+
+  Room Arrange() const;
+  int Start() const;
+  int ItemWidth(const wxString& text) const;
   Part PartAt(int x) const;
   void Point(int x);
 
   Style style_;
   wxBitmapBundle picture_;
   wxString left_;
+  bool whole_ = false;
   wxString right_;
+  wxString shorter_;
   wxColour left_colour_;
   wxColour right_colour_;
   std::function<void()> action_;

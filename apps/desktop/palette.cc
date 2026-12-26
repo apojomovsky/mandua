@@ -30,7 +30,10 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
   query_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
                           wxTE_PROCESS_ENTER);
   query_->SetFont(UiFont(12));
-  query_->SetHint(hint);
+  // A focused field does not show its own hint.
+  hint_ = new wxStaticText(panel, wxID_ANY, hint);
+  hint_->SetFont(UiFont(9.5));
+  hint_->SetForegroundColour(Colours().muted);
   list_ = new NoteList(panel, &Theme::sidebar);
   list_->SetHandlers({nullptr,
                       [this](const ListItem& item) {
@@ -43,6 +46,7 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
 
   auto* inner = new wxBoxSizer(wxVERTICAL);
   inner->Add(query_, 0, wxEXPAND | wxALL, Px(this, 10));
+  inner->Add(hint_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, Px(this, 12));
   auto* row = new wxBoxSizer(wxHORIZONTAL);
   row->Add(list_, 1, wxEXPAND | wxBOTTOM, Px(this, 6));
   if (preview_) {
@@ -86,6 +90,11 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
   query_->SetFocus();
 }
 
+void Palette::Shrink(int rows) {
+  rows_ = rows;
+  Arrange();
+}
+
 std::optional<ListItem> Palette::Choose() {
   choice_.reset();
   ShowModal();
@@ -110,7 +119,11 @@ void Palette::Arrange() {
   const int wide = Px(this, kWidth + kPeekWidth);
   const bool peek = preview_ && !query_->GetValue().StartsWith(">") &&
                     frame.width >= wide + Px(this, 40);
-  const wxSize size(peek ? wide : Px(this, kWidth), Px(this, 380));
+  const int above = query_->GetBestSize().y + hint_->GetBestSize().y +
+                    Px(this, 10) * 2 + Px(this, 12);
+  const wxSize size(
+      peek ? wide : Px(this, kWidth),
+      rows_ > 0 ? above + rows_ * Px(this, 30) + Px(this, 8) : Px(this, 380));
   if (preview_) {
     divider_->Show(peek);
     peek_view_->Show(peek);

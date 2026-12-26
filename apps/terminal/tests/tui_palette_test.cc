@@ -50,7 +50,7 @@ TEST_CASE("palette: every command of the terminal app is listed") {
     if (command.id == mandua::CommandId::kPalette) continue;
     const std::string title(command.title);
     Type(bench.tui, ">" + title);
-    const auto screen = bench.Frame().ToString();
+    const auto screen = Plain(bench.Frame());
     const bool listed = screen.find(" " + title + " ") != std::string::npos;
     INFO(title);
     // The query itself has no blank before it.

@@ -118,7 +118,7 @@ TEST_CASE("folders: trash asks, and tells what a folder holds") {
   Type(bench.tui, "c");
   CHECK(Says(bench, "Only notes"));
   bench.Press(Event::Delete);
-  CHECK(Says(bench, "Move f with 2 notes"));
+  CHECK(Says(bench, "Move \"f\" with 2 notes"));
   Type(bench.tui, "x");
   CHECK(Disk(bench, "f/a.md") == "a\n");
   Type(bench.tui, "dy");

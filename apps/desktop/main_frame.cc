@@ -41,9 +41,10 @@ wxString Relinked(std::size_t notes) {
   return Tr(", updated links in {0}", Trn(notes, "{0} note", "{0} notes"));
 }
 
-// Asks with buttons in the language of the app, not in that of GTK.
-bool Confirmed(wxMessageDialog& question) {
-  question.SetYesNoLabels(Tr("&Yes"), Tr("&No"));
+// Asks with buttons that say what they do.
+bool Confirmed(wxMessageDialog& question, const wxString& yes,
+               const wxString& no) {
+  question.SetYesNoLabels(yes, no);
   return question.ShowModal() == wxID_YES;
 }
 
@@ -51,7 +52,7 @@ bool Discards(wxWindow* window) {
   wxMessageDialog question(
       window, Tr("Your last edits could not be saved. Discard them?"),
       "Mandu'a", wxYES_NO | wxNO_DEFAULT);
-  return Confirmed(question);
+  return Confirmed(question, Tr("&Discard"), Tr("&Keep Editing"));
 }
 
 // Turns Ctrl+scroll anywhere in a window into zoom steps. The editor would
@@ -347,7 +348,7 @@ void MainFrame::ShowConnection() {
   if (connection_.state != sync::AutoState::kSyncing) {
     item.hint += "\n" + Tr("Click to synchronize now");
   }
-  item.text = folder + item.text;
+  item.more = folder;
   status_->SetItem(std::move(item));
 }
 
@@ -432,6 +433,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
 
   tree_ = new NoteList(panel, &Theme::sidebar);
   tree_->SetHandlers({[this](const ListItem& item) {
+                        if (item.kind != ListItem::Kind::kNote) return;
                         OpenNote(item.key.utf8_string(), /*preview=*/true);
                       },
                       [this](const ListItem& item) {
@@ -491,6 +493,8 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   });
   auto* find_sizer = new wxBoxSizer(wxHORIZONTAL);
   find_sizer->AddStretchSpacer(1);
+  found_ = new wxStaticText(find_bar_, wxID_ANY, "");
+  find_sizer->Add(found_, 0, wxALIGN_CENTER_VERTICAL);
   find_sizer->Add(find_, 1, wxALL, FromDIP(8));
   find_bar_->SetSizer(find_sizer);
   find_bar_->Hide();
@@ -648,8 +652,10 @@ void MainFrame::ApplyAppearance() {
   find_bar_->SetBackgroundColour(colours.surface);
   search_->SetFont(UiFont(10.5));
   find_->SetFont(UiFont(10.5));
+  found_->SetFont(UiFont(9.5));
+  found_->SetForegroundColour(colours.muted);
   title_->Restyle();
-  title_->SetPicture(Logo(24));
+  title_->SetPicture(Logo(22));
   title_->SetLeft("Mandu'a", colours.bright);
   title_->SetRight("+", colours.accent);
   title_->SetItem(Bar::Item{Bar::Item::Icon::kNewFolder, colours.muted, "",
@@ -678,7 +684,7 @@ void MainFrame::ChangeSettings() {
 void MainFrame::SetZoom(int zoom) {
   settings_.zoom = std::clamp(zoom, kMinZoom, kMaxZoom);
   ChangeSettings();
-  Report(Tr("Zoom {0}", wxString::Format("%+d", settings_.zoom)));
+  Report(Tr("Zoom {0}", Percentage(settings_.zoom)));
 }
 
 void MainFrame::RefreshSidebar() {
@@ -767,7 +773,7 @@ void MainFrame::UpdateState() {
   }
   status_->SetRight(mode + state + "    " +
                         Trn(words_, "{0} word", "{0} words") + "    " + place,
-                    Colours().muted);
+                    Colours().muted, mode + state);
   SetTitle(Utf(document->Id()) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
 
@@ -776,9 +782,10 @@ void MainFrame::Report(const wxString& message, bool warning) {
   warning_ = warning;
   // A conflict notice stays until dismissed, whatever else happens.
   if (!notice_.empty()) {
-    status_->SetLeft(notice_, Colours().warning);
+    status_->SetLeft(notice_, Colours().warning, /*whole=*/true);
   } else if (!message.empty()) {
-    status_->SetLeft(message, warning ? Colours().warning : Colours().muted);
+    status_->SetLeft(message, warning ? Colours().warning : Colours().muted,
+                     /*whole=*/true);
   } else {
     wxString path = Current() ? Utf(Current()->Id()) : wxString();
     path.Replace("/", "  /  ");
@@ -878,6 +885,7 @@ void MainFrame::NewNote(const std::string& folder) {
         return items;
       },
       Utf(folder));
+  palette.Shrink(1);
   palette.ContinueTyping();
   if (const auto choice = palette.Choose()) {
     CreateNote(choice->key.utf8_string());
@@ -896,6 +904,7 @@ void MainFrame::NewFolder(const std::string& folder) {
         return items;
       },
       Utf(folder));
+  palette.Shrink(1);
   palette.ContinueTyping();
   const auto choice = palette.Choose();
   if (!choice) return;
@@ -929,15 +938,16 @@ void MainFrame::Reveal(const std::string& path, gui::Reveal how) {
 std::optional<std::string> MainFrame::AskName(const std::string& current) {
   Palette palette(
       this, Tr("New name"),
-      [](const wxString& query) {
+      [&current](const wxString& query) {
         std::vector<ListItem> items;
-        if (!query.Strip(wxString::both).empty()) {
+        if (!query.Strip(wxString::both).empty() && query != Utf(current)) {
           items.push_back({ListItem::Kind::kCreate, query,
                            Tr("Rename to \"{0}\"", query), "", 0, true});
         }
         return items;
       },
       Utf(current));
+  palette.Shrink(1);
   const auto choice = palette.Choose();
   if (!choice) return std::nullopt;
   return choice->key.utf8_string();
@@ -986,7 +996,7 @@ void MainFrame::DeleteFolder(const std::string& path) {
     confirm.SetExtendedMessage(
         Tr("It holds {0}. Everything in it is kept in the .trash folder.",
            Trn(static_cast<std::size_t>(notes), "{0} note", "{0} notes")));
-    if (!Confirmed(confirm)) return;
+    if (!Confirmed(confirm, Tr("&Move to Trash"), Tr("&Cancel"))) return;
     if (!documents_->SaveAll()) return;
     workspace_.TrashFolder(path);
     documents_->DiscardFolder(path);
@@ -1031,7 +1041,7 @@ void MainFrame::TrashNote(const std::string& id) {
   wxMessageDialog confirm(this, Tr("Move \"{0}\" to the trash?", Utf(id)),
                           "Mandu'a", wxYES_NO | wxNO_DEFAULT);
   confirm.SetExtendedMessage(Tr("The file is kept in the .trash folder."));
-  if (!Confirmed(confirm)) return;
+  if (!Confirmed(confirm, Tr("&Move to Trash"), Tr("&Cancel"))) return;
   Guard([&] {
     auto* document = documents_->FindNote(id);
     if (document != nullptr && !documents_->Save(*document)) return;
@@ -1298,11 +1308,19 @@ void MainFrame::Find(bool forward) {
   auto* document = Current();
   if (document == nullptr) return;
   const wxString needle = find_->GetValue();
-  if (document->Text().Find(needle, forward) || needle.empty()) {
-    Report("");
-  } else {
-    Report(Tr("No matches"), /*warning=*/true);
+  wxString count;
+  if (document->Text().Find(needle, forward)) {
+    const auto place = document->Text().Matches(needle);
+    count = Tr("{0} of {1}", place.at, place.all);
+  } else if (!needle.empty()) {
+    count = Tr("No matches");
   }
+  found_->SetForegroundColour(needle.empty() ||
+                                      !count.StartsWith(Tr("No matches"))
+                                  ? Colours().muted
+                                  : Colours().warning);
+  found_->SetLabel(count);
+  find_bar_->Layout();
 }
 
 void MainFrame::ReloadExternalChanges() {

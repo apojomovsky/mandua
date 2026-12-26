@@ -135,6 +135,8 @@ class NoteList : public wxScrolledCanvas {
   int RowAt(const wxMouseEvent& event) const { return RowAt(event.GetY()); }
   bool Selected() const;
   bool IsHeading(int row) const;
+  static bool IsRemark(const ListItem& item);
+  void Turn(bool right);
   bool Marked(const ListItem& item) const;
 
   wxColour Theme::* background_;

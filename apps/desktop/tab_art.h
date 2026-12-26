@@ -38,6 +38,8 @@ class TabArt : public wxAuiGenericTabArt {
   wxSize GetTabSize(wxDC& dc, wxWindow* window, const wxString& caption,
                     const wxBitmapBundle& bitmap, bool active, int close_state,
                     int* extent) override;
+  void DrawButton(wxDC& dc, wxWindow* window, const wxRect& area, int button,
+                  int state, int orientation, wxRect* button_area) override;
   int GetBorderWidth(wxWindow* window) override;
   int GetIndentSize() override;
   /** @endcond */

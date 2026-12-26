@@ -70,9 +70,13 @@ class TabPane : public wxAuiNotebook {
   /** @brief Adopts the current theme and zoom. */
   void Restyle();
 
+  /** @brief Scrolls the tabs so that the shown one is on the screen. */
+  void ShowActive();
+
  private:
   Document* At(int page) const;
   wxAuiTabCtrl* Tabs() const;
+  void HandleWheel(wxMouseEvent& event);
   void HandleCaptureLost(wxMouseCaptureLostEvent& event);
 
   Handlers handlers_;

@@ -41,6 +41,20 @@ class Editor : public wxStyledTextCtrl {
    */
   bool Find(const wxString& needle, bool forward);
 
+  /** @brief Which of the places holding a text is selected. */
+  struct Place {
+    /** @brief The selected one, from 1. */
+    int at = 0;
+    /** @brief How many there are. */
+    int all = 0;
+  };
+
+  /** @brief Counts the places holding a text.
+   * @param needle Text just found.
+   * @return Where the selection is among them.
+   */
+  Place Matches(const wxString& needle);
+
   /** @brief Takes over the Vim register, search and change of another editor.
    * @param other Editor used before.
    */

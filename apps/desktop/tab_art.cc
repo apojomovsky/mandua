@@ -105,4 +105,31 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
   if (close_area != nullptr) *close_area = close;
 }
 
+// The arrows at the ends of the tabs, there only when some are hidden.
+void TabArt::DrawButton(wxDC& dc, wxWindow* window, const wxRect& area,
+                        int button, int state, int orientation,
+                        wxRect* button_area) {
+  const Theme& colours = Colours();
+  const int width = Px(window, 24);
+  const wxRect place(
+      orientation == wxLEFT ? area.x : area.GetRight() - width + 1, area.y,
+      width, area.height);
+  Fill(dc, place, colours.sidebar);
+  Fill(dc, wxRect(place.x, place.GetBottom(), width, 1), colours.border);
+  const bool off = (state & wxAUI_BUTTON_STATE_DISABLED) != 0;
+  const bool hovered =
+      (state & (wxAUI_BUTTON_STATE_HOVER | wxAUI_BUTTON_STATE_PRESSED)) != 0;
+  dc.SetPen(wxPen(off       ? colours.border
+                  : hovered ? colours.bright
+                            : colours.muted,
+                  std::max(1, Px(window, 2))));
+  const int arm = Px(window, 4);
+  const int middle = place.y + place.height / 2;
+  const int tip = button == wxAUI_BUTTON_LEFT ? -arm / 2 : arm / 2;
+  const int centre = place.x + width / 2;
+  dc.DrawLine(centre - tip, middle - arm, centre + tip, middle);
+  dc.DrawLine(centre + tip, middle, centre - tip, middle + arm);
+  if (button_area != nullptr) *button_area = place;
+}
+
 }  // namespace mandua::gui

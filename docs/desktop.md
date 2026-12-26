@@ -8,6 +8,8 @@ sidebar note to a side of any pane to split it there, or to the middle to add it
 pane; the place where it will land is highlighted, and `Esc` cancels. Drag a divider to
 resize, or double-click it to make both sides equal. A single click in the sidebar opens a
 preview tab (italic) that the next one reuses; editing or double-clicking keeps it.
+In the sidebar, the arrows move, `→` opens a folder and `←` closes it. When there is no room
+for every tab, scroll over them or use the arrows at their ends.
 Right-click the sidebar, a tab or the text for common actions. Open tabs and panes are
 restored on the next start. Shortcuts follow VS Code:
 
@@ -30,6 +32,7 @@ restored on the next start. Shortcuts follow VS Code:
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+=`, `Ctrl+-`, `Ctrl+0`, `Ctrl+scroll` | Zoom the whole window in, out or reset |
 | `Ctrl+S` | Save now (edits are also saved automatically) |
+| `Ctrl+Shift+E` | Go to the sidebar |
 | `Ctrl+Shift+D` | Move the open note to `.trash/` (asks first) |
 | `Ctrl+,` | Settings |
 | `Esc` | Leave search or find, or dismiss a notice |

@@ -49,6 +49,10 @@ int DrawMarked(wxDC& dc, const wxString& text, const std::vector<Span>& marks,
 
 }  // namespace
 
+bool NoteList::IsRemark(const ListItem& item) {
+  return item.key.empty() && item.kind == ListItem::Kind::kNote;
+}
+
 NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
     : wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                        wxBORDER_NONE | wxWANTS_CHARS),
@@ -70,6 +74,12 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
     event.Skip();
   });
   Bind(wxEVT_KEY_DOWN, &NoteList::HandleKey, this);
+  for (const auto& type : {wxEVT_SET_FOCUS, wxEVT_KILL_FOCUS}) {
+    Bind(type, [this](wxFocusEvent& event) {
+      event.Skip();
+      Refresh();
+    });
+  }
   Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
     Point(event);
   });
@@ -182,6 +192,7 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
 }
 
 bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
+  if (key.empty()) return false;
   for (std::size_t i = 0; i < items_.size(); ++i) {
     if (IsHeading(static_cast<int>(i))) continue;
     const bool folder = items_[i].kind == ListItem::Kind::kFolder;
@@ -281,7 +292,9 @@ bool NoteList::Selected() const {
 int NoteList::RowAt(int y) const {
   const int row = (GetViewStart().y + y) / RowHeight();
   const bool any = y >= 0 && row < static_cast<int>(items_.size());
-  return any && !IsHeading(row) ? row : -1;
+  if (!any || IsHeading(row)) return -1;
+  // A note without a key only says that there is none.
+  return IsRemark(items_[static_cast<std::size_t>(row)]) ? -1 : row;
 }
 
 void NoteList::HandleKey(wxKeyEvent& event) {
@@ -291,6 +304,22 @@ void NoteList::HandleKey(wxKeyEvent& event) {
       break;
     case WXK_DOWN:
       Move(1);
+      break;
+    case WXK_HOME:
+      Move(-static_cast<int>(items_.size()));
+      break;
+    case WXK_END:
+      Move(static_cast<int>(items_.size()));
+      break;
+    case WXK_PAGEUP:
+    case WXK_PAGEDOWN: {
+      const int page = std::max(1, GetClientSize().y / RowHeight() - 1);
+      Move(event.GetKeyCode() == WXK_PAGEUP ? -page : page);
+      break;
+    }
+    case WXK_LEFT:
+    case WXK_RIGHT:
+      Turn(event.GetKeyCode() == WXK_RIGHT);
       break;
     case WXK_RETURN:
       Activate();
@@ -302,6 +331,23 @@ void NoteList::HandleKey(wxKeyEvent& event) {
       break;
     default:
       event.Skip();
+  }
+}
+
+// Right opens a folder or enters it; Left closes it or goes to the one around.
+void NoteList::Turn(bool right) {
+  if (!Selected()) return;
+  const ListItem& item = items_[static_cast<std::size_t>(selected_)];
+  const bool folder = item.kind == ListItem::Kind::kFolder;
+  if (folder && item.expanded != right) return Activate();
+  if (right) {
+    if (folder) Move(1);
+    return;
+  }
+  for (int row = selected_ - 1; row >= 0; --row) {
+    if (items_[static_cast<std::size_t>(row)].depth < item.depth) {
+      return Move(row - selected_);
+    }
   }
 }
 
@@ -337,6 +383,8 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   if (selected || static_cast<int>(row) == hover_) {
     dc.SetPen(*wxTRANSPARENT_PEN);
     dc.SetBrush(wxBrush(selected ? Colours().selection : Colours().raised));
+    // Which list has the keyboard is told by a line around the row.
+    if (selected && HasFocus()) dc.SetPen(wxPen(Colours().accent));
     dc.DrawRoundedRectangle(pill, Px(this, 6));
   }
   const int text_top = area.y + (area.height - dc.GetCharHeight()) / 2;
@@ -363,11 +411,12 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
     const wxString detail = wxControl::Ellipsize(
         item.detail, dc, wxELLIPSIZE_START, pill.width / 2);
     detail_width = dc.GetTextExtent(detail).GetWidth() + Px(this, 8);
-    dc.SetTextForeground(Colours().muted);
+    dc.SetTextForeground(selected ? Colours().text : Colours().muted);
     dc.DrawText(detail, right - detail_width + Px(this, 8), text_top);
   }
+  const wxColour muted = selected ? Colours().text : Colours().muted;
   wxColour colour = selected ? Colours().bright : Colours().text;
-  if (item.kind == ListItem::Kind::kFolder) colour = Colours().muted;
+  if (item.kind == ListItem::Kind::kFolder || IsRemark(item)) colour = muted;
   if (item.kind == ListItem::Kind::kCreate) colour = Colours().accent;
   if (item.kind == ListItem::Kind::kHeading) {
     colour = Colours().muted;
@@ -384,7 +433,7 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
                               room / 2, colour) +
                    Px(this, 12);
   DrawMarked(dc, item.line, item.line_marks, {left + name, text_top},
-             room - name, Colours().muted);
+             room - name, muted);
 }
 
 }  // namespace mandua::gui

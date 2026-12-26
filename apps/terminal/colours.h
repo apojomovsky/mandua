@@ -26,6 +26,8 @@ struct TerminalColours {
   ftxui::Color accent;
   /** @brief Background of where something dragged would go. */
   ftxui::Color selection;
+  /** @brief What went wrong. */
+  ftxui::Color warning;
   /** @brief Code. */
   ftxui::Color code;
 };

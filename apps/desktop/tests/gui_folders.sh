@@ -289,7 +289,7 @@ move() {
   shot menu
   key Up Return
   shot trash
-  key alt+y
+  key alt+m
   eventually test -f "$notes/.trash/projects/2027/Home.md"
   eventually absent "$notes/projects"
   quit

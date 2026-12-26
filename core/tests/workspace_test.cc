@@ -51,6 +51,19 @@ TEST_CASE("folders are listed before notes at every level") {
           std::vector<std::string>{"b/c/d", "b/z", "c/e", "a", "b-side"});
 }
 
+TEST_CASE("names are listed without regard to case or accents") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  for (const auto* name : {"zebra", "Banana", "ápice", "apple", "Zoo/x",
+                           "banana", "árbol/y", "Árbol/b", "Ideas"}) {
+    workspace.Create(name);
+  }
+  REQUIRE(workspace.Notes() ==
+          std::vector<std::string>{"Árbol/b", "árbol/y", "Zoo/x", "ápice",
+                                   "apple", "Banana", "banana", "Ideas",
+                                   "zebra"});
+}
+
 TEST_CASE("saving preserves changes made elsewhere as a conflict copy") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

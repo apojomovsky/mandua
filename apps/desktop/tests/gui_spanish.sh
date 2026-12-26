@@ -83,8 +83,8 @@ printf '# Plan\n\n- [ ] uno\n\n```mermaid\nflowchart TD\nA-->B\n```\n' \
 start
 key ctrl+comma
 eventually xdotool search --onlyvisible --name "^Settings$"
-# The last but the server and the button that closes.
-key shift+Tab shift+Tab shift+Tab
+# After the theme, the accent and the zoom.
+key Tab Tab Tab
 key Down Down
 shot 01-choosing
 key Escape
@@ -122,7 +122,7 @@ key Return
 eventually test -f "$notes/trabajo/Lista.md"
 command "mover a la papelera"
 shot 12-trash
-key alt+s
+key alt+m
 eventually test -f "$notes/.trash/trabajo/Lista.md"
 sleep 0.5
 shot 13-trashed

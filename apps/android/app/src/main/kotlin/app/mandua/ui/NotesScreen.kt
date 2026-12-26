@@ -185,7 +185,7 @@ private fun SyncRow(sync: SyncState, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .clickable(onClickLabel = Command.Sync.title, onClick = onClick)
-            .heightIn(min = 40.dp)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 20.dp)
             .testTag("sync"),
         verticalAlignment = Alignment.CenterVertically,
@@ -261,7 +261,7 @@ private fun TreeRow(
                 ) {
                     if (row.folder) model.fold(row.path) else actions.showNote(model.open(row.path))
                 }
-                .heightIn(min = 46.dp)
+                .heightIn(min = 48.dp)
                 .padding(start = (16 + 18 * row.depth).dp, end = 16.dp)
                 .semantics { if (row.folder) stateDescription = if (open) tr("Expanded") else tr("Collapsed") },
             verticalAlignment = Alignment.CenterVertically,

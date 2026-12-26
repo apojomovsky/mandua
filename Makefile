@@ -51,7 +51,7 @@ ANDROID_PHONE = --device /dev/kvm --group-add $$(stat -c %g /dev/kvm)
 ANDROID_APK := .build/android/apk/mandua.apk
 GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
 
-GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore)
+GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore many)
 GUI_FOLDERS := $(addprefix gui-folders-,files move)
 # Their notes are in memory, so that a busy disk does not delay the tests.
 GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
@@ -271,7 +271,7 @@ tidy: build
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j13 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j14 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
 	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots

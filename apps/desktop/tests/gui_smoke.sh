@@ -153,7 +153,7 @@ key Return
 key ctrl+shift+d
 shot 07-confirm
 alone "Mandu'a"
-key alt+y
+key alt+m
 eventually test -f "$notes/.trash/Ideas.md"
 [ ! -e "$notes/Ideas.md" ] || fail "note was not moved"
 
@@ -176,8 +176,10 @@ start
 key ctrl+comma
 shot 08-settings
 alone "Settings"
-key space
 key Escape
+key ctrl+shift+p
+text "vim mode"
+key Return
 key ctrl+p
 text "vim"
 key Return

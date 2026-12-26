@@ -3,6 +3,7 @@
 #include <wx/eventfilter.h>
 #include <wx/frame.h>
 #include <wx/splitter.h>
+#include <wx/stattext.h>
 #include <wx/textctrl.h>
 #include <wx/timer.h>
 
@@ -222,6 +223,7 @@ class MainFrame : public wxFrame {
   Bar* backlinks_title_ = nullptr;
   NoteList* backlink_list_ = nullptr;
   wxWindow* find_bar_ = nullptr;
+  wxStaticText* found_ = nullptr;
   wxTextCtrl* find_ = nullptr;
   wxTimer autosave_;
   wxTimer recount_;

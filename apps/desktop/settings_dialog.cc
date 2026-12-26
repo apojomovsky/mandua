@@ -41,7 +41,6 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
       apply();
     });
     row(label, box);
-    return box;
   };
   const auto number = [&](const wxString& label, int Settings::* field, int low,
                           int high, int step) {
@@ -56,7 +55,6 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  event.Skip();
                });
     row(label, spin);
-    return spin;
   };
   const auto choice = [&](const wxString& label, const wxArrayString& names,
                           const wxString& current,
@@ -70,6 +68,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  apply();
                });
     row(label, list);
+    return list;
   };
   const auto names = [](std::initializer_list<const char*> values) {
     wxArrayString list;
@@ -77,27 +76,55 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
     return list;
   };
 
-  auto* vim = toggle(Tr("Vim mode"), &Settings::vim_mode);
-  choice(Tr("Theme"), names({Mark("Dark"), Mark("Light")}),
-         settings.light_theme ? Tr("Light") : Tr("Dark"),
+  const auto heading = [&](const wxString& title) {
+    auto* text = new wxStaticText(body_, wxID_ANY, title);
+    text->SetForegroundColour(Colours().muted);
+    grid->Add(text, 0, grid->IsEmpty() ? 0 : wxTOP, Px(this, 10));
+    grid->AddSpacer(0);
+  };
+
+  heading(Tr("Appearance"));
+  auto* first = choice(Tr("Theme"), names({Mark("Dark"), Mark("Light")}),
+                       settings.light_theme ? Tr("Light") : Tr("Dark"),
+                       [&settings](int index, const wxString&) {
+                         settings.light_theme = index == 1;
+                       });
+  const auto capital = [](const wxString& name) {
+    return name.Left(1).Upper() + name.Mid(1);
+  };
+  wxArrayString accents;
+  for (const char* name :
+       {Mark("violet"), Mark("blue"), Mark("green"), Mark("orange")}) {
+    accents.Add(capital(Tr(name)));
+  }
+  choice(Tr("Accent colour"), accents, capital(Tr(settings.accent)),
          [&settings](int index, const wxString&) {
-           settings.light_theme = index == 1;
-         });
-  choice(Tr("Accent colour"),
-         names({Mark("violet"), Mark("blue"), Mark("green"), Mark("orange")}),
-         Tr(settings.accent), [&settings](int index, const wxString&) {
            settings.accent =
                std::array{"violet", "blue", "green",
                           "orange"}[static_cast<std::size_t>(index)];
          });
-  // Runs before the handler that changes the setting, so it waits for it.
-  number(Tr("Zoom"), &Settings::zoom, kMinZoom, kMaxZoom, 1)
-      ->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent& event) {
-        CallAfter([this] {
-          Rescale();
-        });
-        event.Skip();
-      });
+  wxArrayString zooms;
+  for (int zoom = kMinZoom; zoom <= kMaxZoom; ++zoom) {
+    zooms.Add(Percentage(zoom));
+  }
+  choice(Tr("Zoom"), zooms, Percentage(settings.zoom),
+         [this, &settings](int index, const wxString&) {
+           settings.zoom = kMinZoom + index;
+           // Once it is applied.
+           CallAfter([this] {
+             Rescale();
+           });
+         });
+  wxArrayString languages;
+  for (const char* setting : kLanguages) {
+    languages.Add(Utf(LanguageName(setting)));
+  }
+  choice(Tr("Language (after reopening)"), languages,
+         Utf(LanguageName(settings.language)),
+         [&settings](int index, const wxString&) {
+           settings.language = kLanguages[index];
+         });
+  heading(Tr("Editor"));
   wxArrayString fonts = wxFontEnumerator::GetFacenames();
   fonts.Sort();
   const wxString font = wxString::FromUTF8(settings.editor_font.c_str());
@@ -112,23 +139,16 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   toggle(Tr("Formatting bar"), &Settings::format_bar);
   toggle(Tr("Line numbers"), &Settings::line_numbers);
   toggle(Tr("Word wrap"), &Settings::word_wrap);
-  toggle(Tr("Backlinks panel"), &Settings::backlinks);
   choice(Tr("Tab width"), names({"2", "4", "8"}),
          wxString::Format("%d", settings.tab_width),
          [&settings](int, const wxString& value) {
            settings.tab_width = wxAtoi(value);
          });
   number(Tr("Autosave delay (ms)"), &Settings::autosave_ms, 200, 10000, 100);
+  toggle(Tr("Vim mode"), &Settings::vim_mode);
+  heading(Tr("Notes"));
+  toggle(Tr("Backlinks panel"), &Settings::backlinks);
   toggle(Tr("Automatic sync"), &Settings::auto_sync);
-  wxArrayString languages;
-  for (const char* setting : kLanguages) {
-    languages.Add(Utf(LanguageName(setting)));
-  }
-  choice(Tr("Language (after reopening)"), languages,
-         Utf(LanguageName(settings.language)),
-         [&settings](int index, const wxString&) {
-           settings.language = kLanguages[index];
-         });
   auto* server = new wxButton(body_, wxID_ANY, Tr("Set Up..."));
   server->Bind(wxEVT_BUTTON,
                [this, set_up_sync = std::move(set_up_sync)](wxCommandEvent&) {
@@ -147,7 +167,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   SetSizer(sizer);
   Rescale();
   CentreOnParent();
-  vim->SetFocus();
+  first->SetFocus();
 }
 
 void SettingsDialog::Rescale() {

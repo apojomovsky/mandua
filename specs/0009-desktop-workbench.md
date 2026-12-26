@@ -116,6 +116,15 @@ any colour. The mark is a single stroke with rounded loops, not a traced picture
 Replace, synced scrolling, the same note in two panes, custom key bindings and
 custom themes.
 
+## Where room is short
+
+- The shown tab is always on the screen; arrows at the ends of the strip tell of others.
+- The status bar leaves out the folder of the notes, then the words and the position, and
+  then the state of synchronization. A notice is shown whole before any of them.
+- What asks for a name says so under the field, and offers nothing for an unchanged name.
+- Text has a contrast of at least 4.5 to 1 with what is behind it, in both themes.
+- Buttons say what they do, such as *Move to Trash*, instead of *Yes*.
+
 ## Acceptance criteria
 
 - Core tests cover renaming, drop zones and the persistence of settings and panes.

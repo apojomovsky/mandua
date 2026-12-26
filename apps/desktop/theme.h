@@ -2,6 +2,7 @@
 
 #include <wx/colour.h>
 #include <wx/font.h>
+#include <wx/string.h>
 #include <wx/window.h>
 
 #include "mandua/settings.h"
@@ -68,6 +69,12 @@ wxFont UiFont(double points, wxFontWeight weight = wxFONTWEIGHT_NORMAL);
  * @return Length in pixels.
  */
 int Px(const wxWindow* window, int dip);
+
+/** @brief Tells how large a zoom makes everything.
+ * @param zoom Steps, as in the settings.
+ * @return Text such as `110%`.
+ */
+wxString Percentage(int zoom);
 
 /** @brief Undoes the scaling of Px.
  * @param window Window the length belongs to.

@@ -178,6 +178,17 @@ std::size_t Fitting(std::string_view text, int columns) {
   return end;
 }
 
+// Cuts a text to some columns, saying so.
+std::string Shorten(const std::string& text, int columns) {
+  if (ftxui::string_width(text) <= columns) return text;
+  return text.substr(0, Fitting(text, columns - 1)) + "…";
+}
+
+// The row that Enter acts on, in what floats over the note.
+ftxui::Decorator Picked() {
+  return ftxui::bgcolor(Colours().selection) | ftxui::color(Colours().bright);
+}
+
 // Appends a text cut to some columns, with what matches in the accent colour.
 // Returns the columns left.
 int AddMarked(ftxui::Elements& row, const MarkedText& marked, int columns,
@@ -460,7 +471,9 @@ class Tui : public ftxui::ComponentBase {
       return PaneView(*root_, box);
     });
 
-    Element prompt = text(" " + Printable(status_)) | color(Colours().accent);
+    const bool failed = !status_.empty() && status_ == failure_;
+    Element prompt = text(" " + Printable(status_)) |
+                     color(failed ? Colours().warning : Colours().accent);
     Element hints;
     std::string keys;
     const auto fits = [&keys] {
@@ -580,17 +593,18 @@ class Tui : public ftxui::ComponentBase {
              : rename ? Tr("⏎ rename  / moves to a folder  Esc cancel")
                       : Tr("⏎ create  / puts it in a folder  Esc cancel");
     } else if (mode_ == Mode::kDelete) {
-      prompt = text(" " +
-                    (target_.folder
-                         ? Tr("Move {0} with {1} to trash?",
-                              Printable(target_.path), Notes(target_notes_))
-                         : Tr("Move {0} to trash?", Printable(target_.path))) +
-                    " " + Tr("(y/N)")) |
-               bold;
+      prompt =
+          text(" " +
+               (target_.folder
+                    ? Tr("Move \"{0}\" with {1} to trash?",
+                         Printable(target_.path), Notes(target_notes_))
+                    : Tr("Move \"{0}\" to trash?", Printable(target_.path))) +
+               " " + Tr("(y/N)")) |
+          bold;
       keys = Tr("y confirm  any other key cancels");
     }
     if (ShowsNotice()) {
-      prompt = text(" " + Printable(notice_)) | color(Colours().accent) | bold;
+      prompt = text(" " + Printable(notice_)) | color(Colours().warning) | bold;
     }
     shorten();
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
@@ -704,9 +718,11 @@ class Tui : public ftxui::ComponentBase {
         const bool folded = query_.empty() && collapsed_.contains(entry.path);
         label += folded ? "▸ " : "▾ ";
       }
-      auto row = text(label + entry.name);
+      auto row = text(Shorten(label + entry.name, box.x_max - box.x_min + 1));
       if (i == selected_) {
-        row = row | bold | color(Colours().accent) | inverted;
+        // Quieter while the keys go to the note.
+        row = Editing() ? row | bold | Picked()
+                        : row | bold | color(Colours().accent) | inverted;
       } else if (entry.folder) {
         row = row | color(Colours().muted);
       } else if (entry.path == tab_->session.Id()) {
@@ -1779,9 +1795,10 @@ class Tui : public ftxui::ComponentBase {
         string_width(folder) + string_width(status) + 16;
     if (needed <= columns) parts.push_back(text(" " + folder + " "));
     if (!status.empty()) {
-      const bool local = host_.sync && !Connected();
+      const bool failed =
+          host_.sync && host_.sync().state == sync::AutoState::kFailed;
       parts.push_back(text(" " + status + " ") |
-                      color(local ? Colours().accent : Colours().muted));
+                      color(failed ? Colours().warning : Colours().muted));
     }
     return hbox(std::move(parts)) | color(Colours().muted);
   }
@@ -1834,7 +1851,7 @@ class Tui : public ftxui::ComponentBase {
     for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
       auto row = text(std::string(i == welcome_ ? " › " : "   ") +
                       Tr(kWelcome[i]) + " ");
-      if (i == welcome_) row = row | bold | bgcolor(Colours().raised);
+      if (i == welcome_) row = row | bold | Picked();
       rows.push_back(row | reflect(welcome_boxes_[i]));
     }
     return vbox(std::move(rows)) | center;
@@ -2506,7 +2523,7 @@ class Tui : public ftxui::ComponentBase {
           const auto last = std::min(offers.size(), offers_top_ + height);
           for (std::size_t i = offers_top_; i < last; ++i) {
             auto row = OfferRow(offers[i], box.x_max - box.x_min + 1);
-            if (i == selected) row = row | bgcolor(Colours().raised) | bold;
+            if (i == selected) row = row | Picked() | bold;
             rows.push_back(std::move(row));
           }
           return vbox(std::move(rows));
@@ -2559,7 +2576,7 @@ class Tui : public ftxui::ComponentBase {
       }
       return true;
     } catch (const std::exception& error) {
-      status_ = Tr("Save failed: {0}", error.what());
+      status_ = failure_ = Tr("Save failed: {0}", error.what());
       return false;
     }
   }
@@ -3120,7 +3137,7 @@ class Tui : public ftxui::ComponentBase {
     try {
       action();
     } catch (const std::exception& error) {
-      status_ = error.what();
+      status_ = failure_ = error.what();
     }
   }
 
@@ -3142,6 +3159,8 @@ class Tui : public ftxui::ComponentBase {
   std::filesystem::path folder_;
   std::vector<FolderEntry> files_;
   std::optional<TypedCommand> typed_;
+  // What `status_` says when something went wrong.
+  std::string failure_;
   bool quit_done_ = false;
   // Whether the selection moved by itself, away from the note shown.
   bool strayed_ = false;

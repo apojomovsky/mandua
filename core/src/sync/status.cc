@@ -80,8 +80,9 @@ SyncMessage SyncNews::Read(const AutoStatus& status) {
     Add(message.text, Mark("Removed {0}"), Mark(", removed {0}"),
         report.trashed);
     if (message.text.empty() && asked_ && report.conflicts.empty()) {
-      message.text =
-          Tr("Synced, {0} sent and nothing new", report.uploaded.size());
+      message.text = report.uploaded.empty()
+                         ? Tr("Everything is up to date")
+                         : Tr("Synced, {0} sent", report.uploaded.size());
     }
     // Replaces the failure still on screen.
     if (message.text.empty() && back) message.text = Tr("Synced again");

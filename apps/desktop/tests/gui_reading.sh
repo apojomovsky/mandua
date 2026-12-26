@@ -113,6 +113,8 @@ same further further-reading 3000 "the editor went to another place"
 # Both beside each other.
 key ctrl+k
 key v
+# Both are laid out again, which takes longer on a busy computer.
+sleep 1.5
 shot beside
 convert "$shots/beside.png" -crop 400x600+310+130 +repage "$shots/left.png"
 convert "$shots/beside.png" -crop 400x600+807+130 +repage "$shots/right.png"

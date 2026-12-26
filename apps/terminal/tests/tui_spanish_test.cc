@@ -112,7 +112,7 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
   SECTION("the trash answers to the letter it shows") {
     tui->OnEvent(Event::ArrowUp);
     type("d");
-    look("¿Mover trabajo con 1 nota a la papelera? (s/N)");
+    look("¿Mover \"trabajo\" con 1 nota a la papelera? (s/N)");
     type("s");
     CHECK(workspace.Notes().empty());
     look("Se movió a .trash: trabajo");
