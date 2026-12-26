@@ -40,6 +40,17 @@ SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
 # Optimised by default: typing latency in a Debug build is very noticeable.
 BUILD_TYPE ?= RelWithDebInfo
 
+# The Android app has an image of its own, made from the other one.
+ANDROID_IMAGE := mandua-android:$(shell cat docker/dev.Dockerfile docker/android.Dockerfile | sha256sum | cut -c1-16)
+ANDROID_OPTIONS = $(DOCKER_OPTIONS) -v "$(CURDIR)/.build/passwd:/etc/passwd:ro" \
+	-e GRADLE_USER_HOME=/workspace/.cache/gradle -e ANDROID_USER_HOME=/workspace/.cache/android \
+	-e XDG_RUNTIME_DIR=/tmp -e ANDROID_EMULATOR_HOME=/workspace/.cache/android -e ANDROID_AVD_HOME=/workspace/.cache/android/avd
+ANDROID_RUN = docker run --rm --init $(ANDROID_OPTIONS) $(ANDROID_IMAGE)
+# The emulator needs the virtualization of the processor.
+ANDROID_PHONE = --device /dev/kvm --group-add $$(stat -c %g /dev/kvm)
+ANDROID_APK := .build/android/apk/mandua.apk
+GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
+
 GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore)
 GUI_FOLDERS := $(addprefix gui-folders-,files move)
 # Their notes are in memory, so that a busy disk does not delay the tests.
@@ -47,12 +58,17 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help install uninstall program-test print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test test lint format tidy docs check clean FORCE
+.PHONY: help install uninstall program-test print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-connected test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
 	  'gui        Open the desktop app (NOTES=dir, default the folder of mandua folder; FILES="dirs")' \
 	  'tui        Open the terminal app (NOTES=dir)' \
+	  'android    Open the Android app in an emulated phone' \
+	  'android-apk      Build the Android app to install it on a phone' \
+	  'android-reset    Forget the emulated phone with its notes' \
+	  'android-check    Run every test of the Android app' \
+	  'android-image    Build its image if absent, which accepts the licences of the Android SDK' \
 	  'mcp-config Print the MCP client configuration (NOTES=dir, READ_ONLY=1)' \
 	  'agent-install    Let agents of a computer use the notes (HOST=you@host, DIR=, READ_ONLY=1, SETUP=1, YES=1)' \
 	  'agent-uninstall  Remove that, keeping the notes (HOST=)' \
@@ -86,6 +102,17 @@ image:
 	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { docker build -t $(IMAGE) - <docker/dev.Dockerfile && \
 	  { docker images mandua-dev --format '{{.Repository}}:{{.Tag}}' | \
 	  grep -vx '$(IMAGE)' | xargs -r docker rmi || true; }; }
+
+# The stage with the diagram engine is in the cache of the other image, if that was built
+# here; otherwise it takes minutes.
+android-image: image
+	@docker image inspect $(ANDROID_IMAGE) >/dev/null 2>&1 || { \
+	  docker build --target diagrams -t mandua-engine:building - <docker/dev.Dockerfile && \
+	  docker build -t $(ANDROID_IMAGE) --build-arg BASE=$(IMAGE) \
+	    --build-arg ENGINE=mandua-engine:building - <docker/android.Dockerfile && \
+	  docker rmi mandua-engine:building >/dev/null && \
+	  { docker images mandua-android --format '{{.Repository}}:{{.Tag}}' | \
+	  grep -vx '$(ANDROID_IMAGE)' | xargs -r docker rmi || true; }; }
 
 bootstrap:
 	git config --local user.email apojomovsky@gmail.com
@@ -281,6 +308,50 @@ $(GUI_PANES): gui-panes-%:
 
 sync-test: build
 	$(DOCKER_RUN) sh tests/sync_smoke.sh .build/mandua .build/mandua-server
+
+android-native: android-image | .build/passwd
+	@mkdir -p .build/android .cache/downloads .cache/vcpkg .cache/gradle .cache/android/avd
+	$(ANDROID_RUN) sh apps/android/scripts/native.sh .build/android
+
+# Signed with a key of this computer, in .cache/android: only an app with the same one can
+# replace it on a phone without losing its notes.
+android-apk: android-native
+	$(GRADLE) apk
+	@echo 'The app is in $(ANDROID_APK)'
+
+android: android-apk
+	@test -n "$$DISPLAY" || { echo 'make android needs an X display (DISPLAY is unset).' >&2; exit 1; }
+	@test -w /dev/kvm || { echo 'The emulator needs /dev/kvm, and this user cannot use it.' >&2; exit 1; }
+	@auth="$${XAUTHORITY:-$$HOME/.Xauthority}"; \
+	  if [ -f "$$auth" ]; then set -- -v "$$auth:/tmp/xauthority:ro" -e XAUTHORITY=/tmp/xauthority; fi; \
+	  if [ -e /dev/dri/renderD128 ]; then \
+	    set -- "$$@" --device /dev/dri --group-add $$(stat -c %g /dev/dri/renderD128); fi; \
+	  docker run --rm --init $(ANDROID_OPTIONS) $(ANDROID_PHONE) "$$@" \
+	    -v /tmp/.X11-unix:/tmp/.X11-unix -e DISPLAY --hostname "$$(uname -n)" --network host \
+	    $(ANDROID_IMAGE) sh apps/android/scripts/open.sh .build/android/apk/mandua-emulator.apk
+
+android-reset:
+	@[ ! -e .cache/android/avd/mine.running ] || flock -n .cache/android/avd/mine.running true || \
+	  { echo 'Close the emulated phone first.' >&2; exit 1; }
+	rm -rf -- .cache/android/avd/mine.avd .cache/android/avd/mine.ini
+
+# One after the other, as both build with Gradle.
+android-check: android-unit-test
+	@$(MAKE) --no-print-directory android-phone-test
+
+android-unit-test: android-native
+	$(GRADLE) test
+
+android-phone-test: build android-native
+	@test -w /dev/kvm || { echo 'The emulator needs /dev/kvm, and this user cannot use it.' >&2; exit 1; }
+	$(GRADLE) phone
+	@rm -rf .build/screenshots/android
+	@$(MAKE) --no-print-directory -j2 android-phone-alone android-phone-connected
+
+# Each has its own phone.
+android-phone-alone android-phone-connected: android-phone-%:
+	docker run --rm --init $(ANDROID_OPTIONS) $(ANDROID_PHONE) $(ANDROID_IMAGE) \
+	  sh apps/android/scripts/on_phone.sh $* .build/android .build .build/screenshots/android
 
 # The linter goes last: it heats the processor for minutes, which then slows down
 # too much for the desktop tests, as those depend on time.

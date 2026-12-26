@@ -1,0 +1,782 @@
+#include "android/bridge/notebook.h"
+
+#include <chrono>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <utility>
+
+#include <nlohmann/json.hpp>
+
+#include "mandua/about.h"
+#include "mandua/commands.h"
+#include "mandua/files.h"
+#include "mandua/finder.h"
+#include "mandua/format.h"
+#include "mandua/fuzzy.h"
+#include "mandua/live_view.h"
+#include "mandua/markdown.h"
+#include "mandua/note_tree.h"
+#include "mandua/recent_notes.h"
+#include "mandua/settings.h"
+#include "mandua/sync/auto_sync.h"
+#include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
+#include "mandua/text.h"
+#include "mandua/theme.h"
+#include "mandua/wiki_links.h"
+#include "mandua/workspace.h"
+
+#include "android/bridge/units.h"
+
+namespace mandua::android {
+namespace {
+
+constexpr std::pair<CommandId, markdown::Format> kFormats[] = {
+    {CommandId::kText, markdown::Format::kText},
+    {CommandId::kTitle, markdown::Format::kTitle},
+    {CommandId::kSubtitle, markdown::Format::kSubtitle},
+    {CommandId::kSection, markdown::Format::kSection},
+    {CommandId::kBold, markdown::Format::kBold},
+    {CommandId::kItalic, markdown::Format::kItalic},
+    {CommandId::kCode, markdown::Format::kCode},
+    {CommandId::kLink, markdown::Format::kLink},
+    {CommandId::kBullets, markdown::Format::kBullets},
+    {CommandId::kNumbers, markdown::Format::kNumbers},
+    {CommandId::kTasks, markdown::Format::kTasks},
+    {CommandId::kQuote, markdown::Format::kQuote},
+};
+
+using Json = nlohmann::json;
+
+std::string Text(const Json& json, const char* name) {
+  return json.at(name).get<std::string>();
+}
+
+std::size_t Number(const Json& json, const char* name) {
+  return json.at(name).get<std::size_t>();
+}
+
+Json Marked(const MarkedText& text) {
+  const Units units(text.text);
+  Json marks = Json::array();
+  for (const auto& mark : text.marks) {
+    marks.push_back({units.FromByte(mark.begin), units.FromByte(mark.end)});
+  }
+  return {{"text", text.text}, {"marks", marks}};
+}
+
+Json Told(const std::optional<markdown::TextEdit>& edit,
+          std::string_view source, const Units& units) {
+  if (!edit) return nullptr;
+  // The selection is in the text as it will be.
+  std::string after(source.substr(0, edit->begin));
+  after += edit->text;
+  after += source.substr(edit->end);
+  const Units changed(after);
+  return {{"begin", units.FromByte(edit->begin)},
+          {"end", units.FromByte(edit->end)},
+          {"text", edit->text},
+          {"selectionBegin", changed.FromByte(edit->selection_begin)},
+          {"selectionEnd", changed.FromByte(edit->selection_end)}};
+}
+
+constexpr std::size_t kMostNames = 20;
+
+const char* NameOf(markdown::Kind kind) {
+  switch (kind) {
+    case markdown::Kind::kParagraph:
+      return "paragraph";
+    case markdown::Kind::kHeading:
+      return "heading";
+    case markdown::Kind::kCode:
+      return "code";
+    case markdown::Kind::kQuote:
+      return "quote";
+    case markdown::Kind::kList:
+      return "list";
+    case markdown::Kind::kItem:
+      return "item";
+    case markdown::Kind::kRule:
+      return "rule";
+    case markdown::Kind::kTable:
+      return "table";
+    case markdown::Kind::kRow:
+      return "row";
+    case markdown::Kind::kCell:
+      return "cell";
+  }
+  return "paragraph";
+}
+
+// Leaves out what has its usual value, as most does.
+Json Told(const markdown::Span& span) {
+  Json told = {{"text", span.text}};
+  if (span.bold) told["bold"] = true;
+  if (span.italic) told["italic"] = true;
+  if (span.strike) told["strike"] = true;
+  if (span.code) told["code"] = true;
+  if (!span.link.empty()) told["link"] = span.link;
+  if (span.wiki) told["wiki"] = true;
+  if (!span.image.empty()) told["image"] = span.image;
+  if (span.line_break) told["lineBreak"] = true;
+  return told;
+}
+
+Json Told(const std::vector<markdown::Block>& blocks, const Units& units) {
+  Json all = Json::array();
+  for (const auto& block : blocks) {
+    Json told = {{"kind", NameOf(block.kind)}};
+    if (block.level != 0) told["level"] = block.level;
+    if (!block.language.empty()) told["language"] = block.language;
+    if (block.ordered) told["ordered"] = true;
+    if (block.header) told["header"] = true;
+    if (block.task) told["task"] = *block.task;
+    if (block.begin) told["begin"] = units.FromByte(*block.begin);
+    if (markdown::IsDiagram(block)) told["diagram"] = markdown::CodeOf(block);
+    if (!block.spans.empty()) {
+      told["spans"] = Json::array();
+      for (const auto& span : block.spans) told["spans"].push_back(Told(span));
+    }
+    if (!block.children.empty()) told["children"] = Told(block.children, units);
+    all.push_back(std::move(told));
+  }
+  return all;
+}
+
+const char* NameOf(sync::AutoState state) {
+  switch (state) {
+    case sync::AutoState::kOff:
+      return "off";
+    case sync::AutoState::kIdle:
+      return "idle";
+    case sync::AutoState::kSyncing:
+      return "syncing";
+    case sync::AutoState::kFailed:
+      return "failed";
+  }
+  return "off";
+}
+
+const char* NameOf(sync::SetupStep step) {
+  switch (step) {
+    case sync::SetupStep::kServer:
+      return "server";
+    case sync::SetupStep::kUnlock:
+      return "unlock";
+    case sync::SetupStep::kCreate:
+      return "create";
+    case sync::SetupStep::kRecovery:
+      return "recovery";
+    case sync::SetupStep::kDone:
+      return "done";
+  }
+  return "server";
+}
+
+Json Told(const Settings& settings) {
+  return {{"light", settings.light_theme},
+          {"accent", settings.accent},
+          {"livePreview", settings.live_preview},
+          {"formatBar", settings.format_bar},
+          {"backlinks", settings.backlinks},
+          {"autoSync", settings.auto_sync},
+          {"autosaveMs", settings.autosave_ms}};
+}
+
+}  // namespace
+
+Appearance LookOf(std::string_view text) {
+  const auto view = markdown::ViewLive(text);
+  const Units units(text);
+  const auto at = [&units](std::size_t byte) {
+    return static_cast<std::int32_t>(units.FromByte(byte));
+  };
+  const auto code = [](const markdown::ByteStyle& style) {
+    return static_cast<std::int32_t>(style.look) | (style.bold ? 16 : 0) |
+           (style.italic ? 32 : 0) | (style.strike ? 64 : 0) |
+           (style.link ? 128 : 0);
+  };
+  Appearance look;
+  for (std::size_t begin = 0; begin < view.bytes.size();) {
+    const auto what = code(view.bytes[begin]);
+    std::size_t end = begin + 1;
+    while (end < view.bytes.size() && code(view.bytes[end]) == what) ++end;
+    if (what != static_cast<std::int32_t>(markdown::Look::kText)) {
+      look.runs.insert(look.runs.end(), {at(begin), at(end), what});
+    }
+    begin = end;
+  }
+  for (const auto& glyph : view.glyphs) {
+    look.glyphs.insert(look.glyphs.end(),
+                       {static_cast<std::int32_t>(glyph.kind), at(glyph.begin),
+                        at(glyph.end), at(glyph.lead), glyph.done ? 1 : 0});
+  }
+  for (const auto& inset : view.insets) {
+    look.insets.insert(look.insets.end(),
+                       {static_cast<std::int32_t>(inset.kind), at(inset.begin),
+                        at(inset.end)});
+    look.sources.push_back(inset.source);
+  }
+  return look;
+}
+
+bool SynchronizeOnce(const std::filesystem::path& root) {
+  const auto job = sync::DeviceJob(root);
+  if (!job.ready()) return false;
+  job.run({});
+  return true;
+}
+
+class Notebook::Impl {
+ public:
+  Impl(const std::filesystem::path& root, Listener listener)
+      : root_(root),
+        listener_(std::move(listener)),
+        workspace_(root),
+        visits_(root),
+        settings_(LoadSettings(root)) {}
+
+  ~Impl() {
+    // They call this object, so they end before the rest of it.
+    setup_.reset();
+    sync_.reset();
+  }
+
+  Impl(const Impl&) = delete;
+  Impl& operator=(const Impl&) = delete;
+
+  std::string Call(std::string_view action, std::string_view details) {
+    const Json input = Json::parse(details);
+    // Names of files may be anything, and are never worth failing for.
+    const auto write = [](const Json& answer) {
+      return answer.dump(-1, ' ', false, Json::error_handler_t::replace);
+    };
+    if (const auto simple = OfText().find(action); simple != OfText().end()) {
+      return write(simple->second(input));
+    }
+    const auto found = Actions().find(action);
+    if (found == Actions().end()) {
+      throw std::invalid_argument("There is no action " + std::string(action));
+    }
+    const std::lock_guard lock(mutex_);
+    return write((this->*found->second)(input));
+  }
+
+ private:
+  using Action = Json (Impl::*)(const Json&);
+
+  // About a text alone. They do not wait for others, as they answer to keys.
+  static const std::map<std::string_view, Json (*)(const Json&)>& OfText() {
+    static const std::map<std::string_view, Json (*)(const Json&)> actions = {
+        {"format", &Format}, {"newLine", &NewLine}, {"styleAt", &StyleAt},
+        {"linkAt", &LinkAt}, {"parse", &Parse},
+    };
+    return actions;
+  }
+
+  static const std::map<std::string_view, Action>& Actions() {
+    static const std::map<std::string_view, Action> actions = {
+        // Notes and folders.
+        {"tree", &Impl::Tree},
+        {"create", &Impl::Create},
+        {"createFolder", &Impl::CreateFolder},
+        {"duplicate", &Impl::Duplicate},
+        {"rename", &Impl::Rename},
+        {"renameFolder", &Impl::RenameFolder},
+        {"trash", &Impl::Trash},
+        {"trashFolder", &Impl::TrashFolder},
+        {"find", &Impl::Find},
+        {"show", &Impl::Show},
+        {"read", &Impl::Read},
+        {"save", &Impl::Save},
+        {"changed", &Impl::Changed},
+        {"attach", &Impl::Attach},
+        {"backlinks", &Impl::Backlinks},
+        {"openLink", &Impl::OpenLink},
+        {"follow", &Impl::Follow},
+        {"linkNames", &Impl::LinkNames},
+        {"linkedFile", &Impl::FileOf},
+        // The app.
+        {"commands", &Impl::Commands},
+        {"settings", &Impl::ReadSettings},
+        {"changeSettings", &Impl::ChangeSettings},
+        {"colours", &Impl::ReadColours},
+        {"about", &Impl::About},
+        // Synchronization.
+        {"startSync", &Impl::StartSync},
+        {"requestSync", &Impl::RequestSync},
+        {"syncState", &Impl::SyncState},
+        {"deviceCode", &Impl::DeviceCode},
+        {"startFresh", &Impl::StartFresh},
+        {"beginSetup", &Impl::BeginSetup},
+        {"setupState", &Impl::SetupState},
+        {"join", &Impl::Join},
+        {"connect", &Impl::Connect},
+        {"unlock", &Impl::Unlock},
+        {"createVault", &Impl::CreateVault},
+        {"confirmSaved", &Impl::ConfirmSaved},
+        {"endSetup", &Impl::EndSetup},
+    };
+    return actions;
+  }
+
+  Json Tree(const Json& input) {
+    std::set<std::string> collapsed;
+    for (const auto& path : input.value("collapsed", Json::array())) {
+      collapsed.insert(path.get<std::string>());
+    }
+    if (const auto reveal = input.value("reveal", std::string());
+        !reveal.empty()) {
+      RevealPath(collapsed, reveal);
+    }
+    Json rows = Json::array();
+    for (const auto& row : BuildTree(workspace_.Tree(), collapsed)) {
+      rows.push_back({{"path", row.path},
+                      {"name", row.name},
+                      {"depth", row.depth},
+                      {"folder", row.folder}});
+    }
+    return {{"rows", rows}, {"collapsed", collapsed}};
+  }
+
+  Json Create(const Json& input) {
+    return workspace_.Create(Text(input, "name"));
+  }
+
+  Json CreateFolder(const Json& input) {
+    return workspace_.CreateFolder(Text(input, "name"));
+  }
+
+  Json Duplicate(const Json& input) {
+    return workspace_.Duplicate(Text(input, "id"));
+  }
+
+  Json Rename(const Json& input) {
+    std::vector<std::string> relinked;
+    const auto now =
+        workspace_.Rename(Text(input, "id"), Text(input, "name"), &relinked);
+    return {{"id", now}, {"relinked", relinked.size()}};
+  }
+
+  Json RenameFolder(const Json& input) {
+    const auto move =
+        workspace_.RenameFolder(Text(input, "path"), Text(input, "name"));
+    return {{"id", move.path},
+            {"relinked", move.relinked.size()},
+            {"moved", std::map<std::string, std::string>(move.notes.begin(),
+                                                         move.notes.end())}};
+  }
+
+  Json Trash(const Json& input) { return workspace_.Trash(Text(input, "id")); }
+
+  Json TrashFolder(const Json& input) {
+    workspace_.TrashFolder(Text(input, "path"));
+    return true;
+  }
+
+  Json Find(const Json& input) {
+    const auto query = Text(input, "query");
+    if (!finder_ || input.value("fresh", false)) {
+      visits_.Keep();
+      finder_.emplace(workspace_, shown_);
+    }
+    Json notes = Json::array();
+    for (const auto& note : finder_->Find(query)) {
+      notes.push_back({{"id", note.id},
+                       {"name", Marked(note.name)},
+                       {"folder", Marked(note.folder)},
+                       {"byText", note.by_text},
+                       {"line", Marked(note.line)},
+                       {"at", UnitIn(note)}});
+    }
+    return {{"notes", notes},
+            {"exists", query.empty() || finder_->Exists(query)}};
+  }
+
+  std::size_t UnitIn(const FoundNote& note) const {
+    if (!note.by_text) return 0;
+    const auto contents = workspace_.Read(note.id);
+    return contents ? Units(*contents).FromByte(note.at) : 0;
+  }
+
+  // Which note is on the screen, for those used lately; empty for none.
+  Json Show(const Json& input) {
+    shown_ = Text(input, "id");
+    visits_.Show(shown_);
+    return true;
+  }
+
+  Json Read(const Json& input) {
+    const auto id = Text(input, "id");
+    const auto contents = workspace_.Read(id);
+    if (!contents) return nullptr;
+    const bool text =
+        IsValidUtf8(*contents) && contents->find('\0') == std::string::npos;
+    return {{"id", id},
+            {"text", text ? *contents : std::string()},
+            {"readOnly", !text}};
+  }
+
+  // The screen keeps what the edit started from: a note may change here at any
+  // time, and then has to be told apart from what is on the screen.
+  Json Save(const Json& input) {
+    const auto result = workspace_.Save(Text(input, "id"), Text(input, "base"),
+                                        Text(input, "text"));
+    return {{"id", result.id}, {"conflict", result.conflict}};
+  }
+
+  // Something else changed files.
+  Json Changed(const Json& /*input*/) {
+    workspace_.InvalidateIndex();
+    return true;
+  }
+
+  Json Attach(const Json& input) {
+    std::ifstream file(PathFromUtf8(Text(input, "path")), std::ios::binary);
+    if (!file) throw std::runtime_error("The file cannot be read");
+    std::string bytes;
+    // Not whole if it is too large to be accepted anyway.
+    std::vector<char> piece(1U << 16U);
+    while (file && bytes.size() <= kMaxAttachmentBytes) {
+      file.read(piece.data(), static_cast<std::streamsize>(piece.size()));
+      bytes.append(piece.data(), static_cast<std::size_t>(file.gcount()));
+    }
+    return workspace_.Attach(Text(input, "id"), Text(input, "name"), bytes)
+        .markdown;
+  }
+
+  Json Backlinks(const Json& input) {
+    Json all = Json::array();
+    for (const auto& link : workspace_.Backlinks(Text(input, "id"))) {
+      all.push_back(
+          {{"id", link.id}, {"line", link.line}, {"text", link.text}});
+    }
+    return all;
+  }
+
+  Json OpenLink(const Json& input) {
+    return workspace_.OpenLink(Text(input, "from"), Text(input, "target"));
+  }
+
+  // What a link that is not between brackets leads to.
+  Json Follow(const Json& input) {
+    const auto from = Text(input, "from");
+    const auto target = Text(input, "target");
+    auto path = markdown::LinkedPath(from, target);
+    if (!path) return {{"address", target}};
+    if (path->ends_with(".md")) path->resize(path->size() - 3);
+    if (workspace_.Read(*path)) return {{"note", *path}};
+    if (const auto file = LinkedFile(root_, from, target)) {
+      return {{"file", file->string()}};
+    }
+    throw std::runtime_error("No such note: " + *path);
+  }
+
+  // The best names for what was typed after `[[`.
+  Json LinkNames(const Json& input) {
+    auto names = FuzzyFilter(workspace_.LinkNames(Text(input, "from")),
+                             Text(input, "query"));
+    if (names.size() > kMostNames) names.resize(kMostNames);
+    return names;
+  }
+
+  Json FileOf(const Json& input) {
+    const auto file =
+        LinkedFile(root_, Text(input, "from"), Text(input, "target"));
+    if (!file) return nullptr;
+    return file->string();
+  }
+
+  static Json Format(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    return Told(markdown::ApplyFormat(FormatOf(Text(input, "format")), text,
+                                      units.ToByte(Number(input, "begin")),
+                                      units.ToByte(Number(input, "end"))),
+                text, units);
+  }
+
+  // Formats go by the title of their command, as the list of commands is what
+  // the screens are made from.
+  static markdown::Format FormatOf(std::string_view name) {
+    using enum CommandId;
+    for (const auto& [command, format] : kFormats) {
+      if (CommandTitle(command) == name) return format;
+    }
+    throw std::invalid_argument("There is no format " + std::string(name));
+  }
+
+  static Json NewLine(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    return Told(
+        markdown::ContinueLine(text, units.ToByte(Number(input, "cursor"))),
+        text, units);
+  }
+
+  static Json StyleAt(const Json& input) {
+    const auto text = Text(input, "text");
+    switch (
+        markdown::TextStyleAt(text, Units(text).ToByte(Number(input, "at")))) {
+      case markdown::Format::kTitle:
+        return CommandTitle(CommandId::kTitle);
+      case markdown::Format::kSubtitle:
+        return CommandTitle(CommandId::kSubtitle);
+      case markdown::Format::kSection:
+        return CommandTitle(CommandId::kSection);
+      default:
+        return CommandTitle(CommandId::kText);
+    }
+  }
+
+  static Json LinkAt(const Json& input) {
+    const auto text = Text(input, "text");
+    const auto at = Units(text).ToByte(Number(input, "at"));
+    for (const auto& link : FindWikiLinks(text)) {
+      if (at >= link.begin && at <= link.end) {
+        return {{"target", link.target}, {"wiki", true}};
+      }
+    }
+    // `[text](address)`, within the line.
+    const auto before = at == 0 ? std::string::npos : text.rfind('\n', at - 1);
+    const auto start = before == std::string::npos ? 0 : before + 1;
+    const std::string line = text.substr(start, text.find('\n', at) - start);
+    for (auto middle = line.find("]("); middle != std::string::npos;
+         middle = line.find("](", middle + 1)) {
+      const auto open = line.rfind('[', middle);
+      const auto end = line.find(')', middle);
+      if (open == std::string::npos || end == std::string::npos) continue;
+      if (at - start < open || at - start > end + 1) continue;
+      return {{"target", line.substr(middle + 2, end - middle - 2)},
+              {"wiki", false}};
+    }
+    return nullptr;
+  }
+
+  static Json Parse(const Json& input) {
+    const auto text = Text(input, "text");
+    return Told(markdown::Parse(text), Units(text));
+  }
+
+  Json Commands(const Json& /*input*/) {
+    Json all = Json::array();
+    for (const auto& command : kCommands) {
+      if (command.In(App::kPhone)) all.push_back(command.title);
+    }
+    return all;
+  }
+
+  Json ReadSettings(const Json& /*input*/) { return Told(settings_); }
+
+  Json ChangeSettings(const Json& input) {
+    // Kept as they are: those of other apps may have changed since.
+    settings_ = LoadSettings(root_);
+    const auto change = [&input](const char* name, auto& field) {
+      if (input.contains(name)) input.at(name).get_to(field);
+    };
+    change("light", settings_.light_theme);
+    change("accent", settings_.accent);
+    change("livePreview", settings_.live_preview);
+    change("formatBar", settings_.format_bar);
+    change("backlinks", settings_.backlinks);
+    change("autoSync", settings_.auto_sync);
+    SaveSettings(root_, settings_);
+    if (sync_) sync_->SetEnabled(settings_.auto_sync);
+    return Told(settings_);
+  }
+
+  Json ReadColours(const Json& /*input*/) {
+    const auto colours = ColoursOf(settings_);
+    return {{"sidebar", colours.sidebar},     {"surface", colours.surface},
+            {"raised", colours.raised},       {"border", colours.border},
+            {"text", colours.text},           {"bright", colours.bright},
+            {"muted", colours.muted},         {"accent", colours.accent},
+            {"selection", colours.selection}, {"warning", colours.warning},
+            {"good", colours.good},           {"code", colours.code}};
+  }
+
+  Json About(const Json& /*input*/) {
+    const auto build = AboutBuild();
+    Json libraries = Json::array();
+    for (const auto& library : BundledLibraries()) {
+      libraries.push_back(library.name + " " + library.version);
+    }
+    return {{"version", build.version},
+            {"commit", build.commit},
+            {"libraries", libraries}};
+  }
+
+  Json StartSync(const Json& /*input*/) {
+    if (sync_) return false;
+    sync_ = std::make_unique<sync::AutoSync>(
+        sync::DeviceJob(root_),
+        [this](const sync::AutoStatus& status) {
+          Heard(status);
+        },
+        settings_.auto_sync);
+    workspace_.OnChange([this] {
+      sync_->Changed();
+    });
+    return true;
+  }
+
+  Json RequestSync(const Json& /*input*/) {
+    if (!sync_ || !sync::DeviceJob(root_).ready()) return false;
+    {
+      const std::lock_guard lock(status_mutex_);
+      news_.Ask();
+    }
+    sync_->Request();
+    return true;
+  }
+
+  // On the thread that synchronizes, which must not wait for the others.
+  void Heard(const sync::AutoStatus& status) {
+    {
+      const std::lock_guard lock(status_mutex_);
+      if (status.progress) {
+        progress_ = sync::Describe(status);
+      } else {
+        progress_.clear();
+        status_ = status;
+        changed_ = changed_ || sync::ChangedLocalFiles(status.report);
+        const auto news = news_.Read(status);
+        if (!news.text.empty() || !news.notice.empty()) message_ = news;
+      }
+    }
+    listener_("sync");
+  }
+
+  Json SyncState(const Json& /*input*/) {
+    const bool connected = sync::DeviceJob(root_).ready();
+    const std::lock_guard lock(status_mutex_);
+    const bool idle = status_.state == sync::AutoState::kIdle;
+    Json state = {{"connected", connected},
+                  {"offersSetup", sync::OffersSetup(root_)},
+                  {"state", NameOf(status_.state)},
+                  {"label", connected ? sync::StatusLabel(
+                                            status_, settings_.auto_sync,
+                                            std::chrono::system_clock::now())
+                                      : "On this phone only"},
+                  {"progress", progress_},
+                  {"error", status_.error},
+                  {"good", idle && !status_.unsent && settings_.auto_sync},
+                  {"message", message_.text},
+                  {"warning", message_.warning},
+                  {"notice", message_.notice},
+                  {"changedFiles", changed_},
+                  {"told", sync::Describe(status_)}};
+    // These are told once.
+    message_ = {};
+    changed_ = false;
+    return state;
+  }
+
+  Json DeviceCode(const Json& /*input*/) { return sync::DeviceCode(root_); }
+
+  Json StartFresh(const Json& /*input*/) {
+    settings_.started_fresh = true;
+    SaveSettings(root_, settings_);
+    return true;
+  }
+
+  Json BeginSetup(const Json& /*input*/) {
+    setup_ = std::make_unique<sync::Setup>(root_, [this] {
+      listener_("setup");
+    });
+    return Told(setup_->State());
+  }
+
+  static Json Told(const sync::SetupState& state) {
+    const auto text = sync::TextOf(state);
+    return {
+        {"step", NameOf(state.step)},        {"title", text.title},
+        {"explanation", text.explanation},   {"busy", state.busy},
+        {"mayLeave", state.may_leave},       {"error", state.error},
+        {"recoveryKey", state.recovery_key}, {"configured", state.configured}};
+  }
+
+  // Overloads above are of the file, which this one would hide.
+  static Json Told(const Settings& settings) { return android::Told(settings); }
+  static Json Told(const std::optional<markdown::TextEdit>& edit,
+                   std::string_view source, const Units& units) {
+    return android::Told(edit, source, units);
+  }
+  static Json Told(const std::vector<markdown::Block>& blocks,
+                   const Units& units) {
+    return android::Told(blocks, units);
+  }
+
+  sync::Setup& Ongoing() const {
+    if (!setup_) throw std::logic_error("Nothing is being set up");
+    return *setup_;
+  }
+
+  Json SetupState(const Json& /*input*/) { return Told(Ongoing().State()); }
+
+  Json Join(const Json& input) {
+    Ongoing().Join(Text(input, "code"));
+    return Told(Ongoing().State());
+  }
+
+  Json Connect(const Json& input) {
+    Ongoing().Connect({Text(input, "url"), Text(input, "token"),
+                       input.value("allowHttp", false)});
+    return Told(Ongoing().State());
+  }
+
+  Json Unlock(const Json& input) {
+    Ongoing().Unlock(Text(input, "secret"));
+    return Told(Ongoing().State());
+  }
+
+  Json CreateVault(const Json& input) {
+    Ongoing().Create(Text(input, "passphrase"), Text(input, "repeated"));
+    return Told(Ongoing().State());
+  }
+
+  Json ConfirmSaved(const Json& /*input*/) {
+    Ongoing().ConfirmSaved();
+    return Told(Ongoing().State());
+  }
+
+  Json EndSetup(const Json& /*input*/) {
+    setup_.reset();
+    return true;
+  }
+
+  const std::filesystem::path root_;
+  const Listener listener_;
+  // Held while something is done.
+  std::mutex mutex_;
+  Workspace workspace_;
+  NoteVisits visits_;
+  std::string shown_;
+  Settings settings_;
+  std::optional<Finder> finder_;
+  // Held for what the thread that synchronizes also uses.
+  std::mutex status_mutex_;
+  sync::AutoStatus status_;
+  sync::SyncNews news_;
+  sync::SyncMessage message_;
+  std::string progress_;
+  bool changed_ = false;
+  std::unique_ptr<sync::AutoSync> sync_;
+  std::unique_ptr<sync::Setup> setup_;
+};
+
+Notebook::Notebook(const std::filesystem::path& root, Listener listener)
+    : impl_(std::make_unique<Impl>(root, std::move(listener))) {}
+
+Notebook::~Notebook() = default;
+
+std::string Notebook::Call(std::string_view action, std::string_view details) {
+  return impl_->Call(action, details);
+}
+
+}  // namespace mandua::android

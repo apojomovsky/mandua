@@ -1,0 +1,44 @@
+package app.mandua
+
+/**
+ * What the app can do, by the titles of `mandua/commands.h`. A test compares them with
+ * those that a phone should have there.
+ */
+enum class Command(val title: String) {
+    NewNote("New Note"),
+    NewFolder("New Folder"),
+    Rename("Rename Note"),
+    Duplicate("Duplicate Note"),
+    Trash("Move to Trash"),
+    Sync("Sync Now"),
+    SetUpSync("Connect to Server..."),
+    AddDevice("Add Another Device..."),
+    Undo("Undo"),
+    Redo("Redo"),
+    InsertFile("Insert File..."),
+    Find("Find in Note"),
+    Search("Search All Notes"),
+    Text("Text"),
+    Title("Title"),
+    Subtitle("Subtitle"),
+    Section("Section"),
+    Bold("Bold"),
+    Italic("Italic"),
+    Code("Code"),
+    Link("Link"),
+    Bullets("Bulleted List"),
+    Numbers("Numbered List"),
+    Tasks("Checklist"),
+    Quote("Quote"),
+    Preview("Toggle Preview"),
+    Diagrams("Show Diagrams"),
+    Backlinks("Toggle Backlinks"),
+    LivePreview("Toggle Live Preview"),
+    FormatBar("Toggle Formatting Bar"),
+    Theme("Toggle Light Theme"),
+    Settings("Settings"),
+    QuickOpen("Quick Open"),
+    FollowLink("Follow Link"),
+    Reveal("Reveal Note in Sidebar"),
+    About("About Mandu'a"),
+}

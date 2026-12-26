@@ -1,0 +1,416 @@
+package app.mandua.core
+
+import java.io.Closeable
+import java.io.File
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+/** A line of the tree of notes. */
+@Serializable
+data class Row(val path: String, val name: String, val depth: Int, val folder: Boolean)
+
+@Serializable
+data class Tree(val rows: List<Row>, val collapsed: Set<String>)
+
+/** A note as it is on disk. */
+@Serializable
+data class Note(val id: String, val text: String, val readOnly: Boolean)
+
+@Serializable
+data class Saved(val id: String, val conflict: Boolean)
+
+/** Where something moved, and how many notes had links to it. */
+@Serializable
+data class Moved(
+    val id: String,
+    val relinked: Int,
+    val moved: Map<String, String> = emptyMap(),
+)
+
+/** A text and the parts of it that were looked for. */
+@Serializable
+data class Marked(val text: String, val marks: List<List<Int>>)
+
+@Serializable
+data class Found(
+    val id: String,
+    val name: Marked,
+    val folder: Marked,
+    val byText: Boolean,
+    val line: Marked,
+    val at: Int,
+)
+
+@Serializable
+data class Findings(val notes: List<Found>, val exists: Boolean)
+
+@Serializable
+data class Backlink(val id: String, val line: Int, val text: String)
+
+/** A replacement in a text and the selection afterwards. */
+@Serializable
+data class TextEdit(
+    val begin: Int,
+    val end: Int,
+    val text: String,
+    val selectionBegin: Int,
+    val selectionEnd: Int,
+)
+
+@Serializable
+data class Link(val target: String, val wiki: Boolean)
+
+/** Where a link leads: one of them is there. */
+@Serializable
+data class Destination(
+    val note: String? = null,
+    val file: String? = null,
+    val address: String? = null,
+)
+
+/** A run of text of a formatted note. */
+@Serializable
+data class Span(
+    val text: String = "",
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val strike: Boolean = false,
+    val code: Boolean = false,
+    val link: String? = null,
+    val wiki: Boolean = false,
+    val image: String? = null,
+    val lineBreak: Boolean = false,
+)
+
+/** An element of a formatted note. */
+@Serializable
+data class Block(
+    val kind: String,
+    val level: Int = 0,
+    val language: String = "",
+    val ordered: Boolean = false,
+    val header: Boolean = false,
+    val task: Boolean? = null,
+    val begin: Int? = null,
+    val diagram: String? = null,
+    val spans: List<Span> = emptyList(),
+    val children: List<Block> = emptyList(),
+)
+
+@Serializable
+data class Settings(
+    val light: Boolean = false,
+    val accent: String = "violet",
+    val livePreview: Boolean = true,
+    val formatBar: Boolean = true,
+    val backlinks: Boolean = false,
+    val autoSync: Boolean = true,
+    val autosaveMs: Long = 800,
+)
+
+/** Colours as 0xRRGGBB. */
+@Serializable
+data class Colours(
+    val sidebar: Int,
+    val surface: Int,
+    val raised: Int,
+    val border: Int,
+    val text: Int,
+    val bright: Int,
+    val muted: Int,
+    val accent: Int,
+    val selection: Int,
+    val warning: Int,
+    val good: Int,
+    val code: Int,
+)
+
+@Serializable
+data class About(val version: String, val commit: String, val libraries: List<String>)
+
+@Serializable
+data class SyncState(
+    val connected: Boolean = false,
+    val offersSetup: Boolean = false,
+    val state: String = "off",
+    val label: String = "",
+    val progress: String = "",
+    val error: String = "",
+    val good: Boolean = false,
+    val message: String = "",
+    val warning: Boolean = false,
+    val notice: String = "",
+    val changedFiles: Boolean = false,
+    val told: String = "",
+)
+
+@Serializable
+data class SetupState(
+    val step: String,
+    val title: String,
+    val explanation: String,
+    val busy: Boolean = false,
+    val mayLeave: Boolean = true,
+    val error: String = "",
+    val recoveryKey: String = "",
+    val configured: Boolean = false,
+)
+
+/** What an event of the core is about. */
+enum class Event { Sync, Setup }
+
+private val json = Json { ignoreUnknownKeys = true }
+
+// Also says what has its usual value.
+private val every = Json { encodeDefaults = true }
+
+/**
+ * A folder of notes. Every function may take a while, except those about a text alone,
+ * and throws [CoreException] if it fails.
+ */
+class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
+    private val listener =
+        object : Bridge.Listener {
+            override fun onEvent(event: ByteArray) {
+                onEvent(if (event.decodeToString() == "setup") Event.Setup else Event.Sync)
+            }
+        }
+    private val handle = Bridge.open(root.path.encodeToByteArray(), listener)
+
+    override fun close() = Bridge.close(handle)
+
+    private fun ask(action: String, details: JsonObject): JsonElement =
+        json.parseToJsonElement(
+            Bridge.call(
+                    handle,
+                    action.encodeToByteArray(),
+                    details.toString().encodeToByteArray(),
+                )
+                .decodeToString()
+        )
+
+    private inline fun <reified T> call(
+        action: String,
+        details: JsonObjectBuilder.() -> Unit = {},
+    ): T = json.decodeFromJsonElement(ask(action, buildJsonObject(details)))
+
+    private inline fun <reified T : Any> callOrNull(
+        action: String,
+        details: JsonObjectBuilder.() -> Unit = {},
+    ): T? {
+        val answer = ask(action, buildJsonObject(details))
+        return if (answer is JsonNull) null else json.decodeFromJsonElement<T>(answer)
+    }
+
+    fun tree(collapsed: Set<String>, reveal: String = ""): Tree =
+        call("tree") {
+            putJsonArray("collapsed") { collapsed.forEach { add(it) } }
+            put("reveal", reveal)
+        }
+
+    fun create(name: String): String = call("create") { put("name", name) }
+
+    fun createFolder(name: String): String = call("createFolder") { put("name", name) }
+
+    fun duplicate(id: String): String = call("duplicate") { put("id", id) }
+
+    fun rename(id: String, name: String): Moved =
+        call("rename") {
+            put("id", id)
+            put("name", name)
+        }
+
+    fun renameFolder(path: String, name: String): Moved =
+        call("renameFolder") {
+            put("path", path)
+            put("name", name)
+        }
+
+    fun trash(id: String): Boolean = call("trash") { put("id", id) }
+
+    fun trashFolder(path: String): Boolean = call("trashFolder") { put("path", path) }
+
+    /** @param fresh whether to look at which notes there are now. */
+    fun find(query: String, fresh: Boolean): Findings =
+        call("find") {
+            put("query", query)
+            put("fresh", fresh)
+        }
+
+    /** Tells which note is on the screen, or none. */
+    fun show(id: String): Boolean = call("show") { put("id", id) }
+
+    fun read(id: String): Note? = callOrNull("read") { put("id", id) }
+
+    /** @param base what the edit started from. */
+    fun save(id: String, base: String, text: String): Saved =
+        call("save") {
+            put("id", id)
+            put("base", base)
+            put("text", text)
+        }
+
+    fun changed(): Boolean = call("changed")
+
+    /** @return the Markdown for the file. */
+    fun attach(id: String, name: String, file: File): String =
+        call("attach") {
+            put("id", id)
+            put("name", name)
+            put("path", file.path)
+        }
+
+    fun backlinks(id: String): List<Backlink> = call("backlinks") { put("id", id) }
+
+    /** @return the note that a wiki link means, which may be new. */
+    fun openLink(from: String, target: String): String =
+        call("openLink") {
+            put("from", from)
+            put("target", target)
+        }
+
+    fun follow(from: String, target: String): Destination =
+        call("follow") {
+            put("from", from)
+            put("target", target)
+        }
+
+    /** @return what a link can be to, the best for [query] first. */
+    fun linkNames(from: String, query: String): List<String> =
+        call("linkNames") {
+            put("from", from)
+            put("query", query)
+        }
+
+    fun linkedFile(from: String, target: String): File? =
+        callOrNull<String>("linkedFile") {
+                put("from", from)
+                put("target", target)
+            }
+            ?.let(::File)
+
+    /** @param format title of its command. */
+    fun format(format: String, text: String, begin: Int, end: Int): TextEdit? =
+        callOrNull("format") {
+            put("format", format)
+            put("text", text)
+            put("begin", begin)
+            put("end", end)
+        }
+
+    fun newLine(text: String, cursor: Int): TextEdit? =
+        callOrNull("newLine") {
+            put("text", text)
+            put("cursor", cursor)
+        }
+
+    /** @return title of the command that gives the line its style. */
+    fun styleAt(text: String, at: Int): String =
+        call("styleAt") {
+            put("text", text)
+            put("at", at)
+        }
+
+    fun linkAt(text: String, at: Int): Link? =
+        callOrNull("linkAt") {
+            put("text", text)
+            put("at", at)
+        }
+
+    fun parse(text: String): List<Block> = call("parse") { put("text", text) }
+
+    /** Titles of the commands that a phone has. */
+    fun commands(): List<String> = call("commands")
+
+    fun settings(): Settings = call("settings")
+
+    fun changeSettings(settings: Settings): Settings =
+        json.decodeFromJsonElement(
+            ask("changeSettings", every.encodeToJsonElement(settings) as JsonObject)
+        )
+
+    fun colours(): Colours = call("colours")
+
+    fun about(): About = call("about")
+
+    fun startSync(): Boolean = call("startSync")
+
+    fun requestSync(): Boolean = call("requestSync")
+
+    /** Messages in it are told once. */
+    fun syncState(): SyncState = call("syncState")
+
+    fun deviceCode(): String = call("deviceCode")
+
+    fun startFresh(): Boolean = call("startFresh")
+
+    fun beginSetup(): SetupState = call("beginSetup")
+
+    fun setupState(): SetupState = call("setupState")
+
+    fun join(code: String): SetupState = call("join") { put("code", code) }
+
+    fun connect(url: String, token: String, allowHttp: Boolean): SetupState =
+        call("connect") {
+            put("url", url)
+            put("token", token)
+            put("allowHttp", allowHttp)
+        }
+
+    fun unlock(secret: String): SetupState = call("unlock") { put("secret", secret) }
+
+    fun createVault(passphrase: String, repeated: String): SetupState =
+        call("createVault") {
+            put("passphrase", passphrase)
+            put("repeated", repeated)
+        }
+
+    fun confirmSaved(): SetupState = call("confirmSaved")
+
+    fun endSetup(): Boolean = call("endSetup")
+
+    companion object {
+        /**
+         * Tells the core where to keep things. Goes before anything else.
+         *
+         * @param home private folder of the app.
+         * @param fonts files for the text of diagrams.
+         */
+        fun prepare(home: File, fonts: List<File>) =
+            Bridge.prepare(
+                home.path.encodeToByteArray(),
+                fonts.map { it.path.encodeToByteArray() }.toTypedArray(),
+            )
+
+        /** Synchronizes without a screen. @return false without a server. */
+        fun synchronizeOnce(root: File): Boolean =
+            Bridge.synchronizeOnce(root.path.encodeToByteArray())
+
+        /**
+         * Draws a diagram.
+         *
+         * @param width widest it can be, in pixels, or 0.
+         * @return PNG file.
+         */
+        fun picture(source: String, colours: Colours, light: Boolean, scale: Double, width: Int) =
+            Bridge.picture(
+                source.encodeToByteArray(),
+                !light,
+                scale,
+                width,
+                with(colours) { listOf(surface, raised, accent, muted, text) }
+                    .map { "#%06x".format(it).encodeToByteArray() }
+                    .toTypedArray(),
+            )
+    }
+}

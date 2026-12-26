@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Mandu\'a</string>
+    <color name="launcher">#f6f6f1</color>
+    <color name="first">#1e1e24</color>
+    <!-- Until the app draws its own. -->
+    <style name="First" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/first</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

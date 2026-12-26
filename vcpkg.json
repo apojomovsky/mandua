@@ -10,13 +10,16 @@
       "features": ["openssl"]
     },
     "dtl",
-    "ftxui",
+    {
+      "name": "ftxui",
+      "platform": "!android"
+    },
     "libsodium",
     "md4c",
     "nlohmann-json",
     {
       "name": "wxwidgets",
-      "platform": "!linux"
+      "platform": "!linux & !android"
     },
     {
       "name": "sqlite3",

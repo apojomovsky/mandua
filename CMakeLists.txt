@@ -13,7 +13,12 @@ if(UNIX AND NOT APPLE)
   # Smaller files: shorter relocations, and neither unused code, the same code twice nor
   # names that no other file needs.
   add_compile_options(-ffunction-sections -fdata-sections -fvisibility-inlines-hidden)
-  add_link_options(LINKER:--as-needed,--gc-sections,--icf=safe,-z,pack-relative-relocs)
+  add_link_options(LINKER:--as-needed,--gc-sections,--icf=safe)
+  if(ANDROID)
+    add_link_options(LINKER:--pack-dyn-relocs=relr)
+  else()
+    add_link_options(LINKER:-z,pack-relative-relocs)
+  endif()
 endif()
 
 # All programs end up side by side, as once installed.
@@ -26,12 +31,19 @@ if(BUILD_TESTING)
   # Gives each test a home directory of its own.
   function(mandua_discover_tests target)
     target_link_libraries(${target} PRIVATE mandua_test_support)
-    catch_discover_tests(${target})
+    # They run on a phone, which CMake knows nothing about.
+    if(NOT ANDROID)
+      catch_discover_tests(${target})
+    endif()
   endfunction()
 endif()
 
 # The library that every app shares, then the apps, none of which needs another.
 add_subdirectory(core)
+add_subdirectory(apps/android)
+if(ANDROID)
+  return()
+endif()
 option(MANDUA_GUI "Build the desktop application" ON)
 if(MANDUA_GUI)
   add_subdirectory(apps/desktop)

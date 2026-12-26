@@ -1,0 +1,312 @@
+package app.mandua.journeys
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** One phone alone. Each uses notes of its own, as they all stay. */
+@RunWith(AndroidJUnit4::class)
+class NotesTest : Phone() {
+    private fun menuOf(name: String, item: String) {
+        see(By.text(name)).longClick()
+        tap(item)
+    }
+
+    @Test
+    fun aNoteIsWrittenAndIsThereLater() {
+        newNote("diary/Monday")
+        type("It rained")
+        says("It rained")
+        press("Back")
+        text("diary")
+        tap("Monday")
+        says("It rained")
+        // Also if Android ends the app right after leaving it.
+        editor.click()
+        type("more")
+        device.pressHome()
+        Thread.sleep(1500)
+        close()
+        open()
+        tap("Monday")
+        says("more")
+    }
+
+    @Test
+    fun listsContinueAndBoxesAreTicked() {
+        newNote("Shopping")
+        press("Checklist")
+        type("bread")
+        enter()
+        type("milk")
+        says("- [ ] bread\n- [ ] milk")
+        enter()
+        enter()
+        type("done")
+        says("- [ ] milk\ndone")
+        // Down the side with the boxes, until the first one.
+        val area = editor.visibleBounds
+        var y = area.top
+        while (y < area.bottom && "[x]" !in editor.text) {
+            y += 25
+            device.click(area.left + 75, y)
+        }
+        says("- [x] bread\n- [ ] milk")
+    }
+
+    @Test
+    fun formatsChangeTheTextAndCanBeUndone() {
+        newNote("Formats")
+        press("Bold")
+        type("strong")
+        says("**strong**")
+        see(By.res("formats")).scroll(Direction.RIGHT, 1f)
+        press("Undo")
+        until("it is undone") { "**strong**" !in editor.text }
+        press("Redo")
+        says("**strong**")
+        press("Preview")
+        text("strong")
+        assertFalse(device.hasObject(By.text("**strong**")))
+        press("Edit")
+        says("**strong**")
+    }
+
+    @Test
+    fun linksLeadToNotesAndBack() {
+        newNote("Origin")
+        type("[[Destination]]")
+        says("[[Destination]]")
+        // It did not exist.
+        tap("Open Destination")
+        text("Destination")
+        says("# Destination")
+        device.pressBack()
+        // The first one is for the keyboard, if it is there.
+        if (!device.hasObject(By.text("Origin"))) device.pressBack()
+        text("Origin")
+        press("Preview")
+        tap("Destination")
+        gone(By.text("Origin"))
+    }
+
+    @Test
+    fun aLinkIsCompleted() {
+        newNote("Completed")
+        press("Back")
+        newNote("Beginning")
+        type("[[compl")
+        tap("Completed")
+        says("[[Completed]]")
+    }
+
+    @Test
+    fun notesAreFoundByWhatTheySay() {
+        newNote("Birds")
+        type("The toucan eats fruit")
+        press("Back")
+        press("Find")
+        see(By.res("query")).text = "toucan"
+        text("In the text")
+        tap("Birds")
+        says("toucan")
+        press("More")
+        tap("Quick Open")
+        see(By.res("query")).text = "Fish"
+        tap("Create \"Fish\"")
+        says("# Fish")
+    }
+
+    /** Which reaches the note in other ways than keys do, and corrects words. */
+    @Test
+    fun theKeyboardOnTheScreenWrites() {
+        fun keyboard(shown: Int) =
+            device.executeShellCommand("settings put secure show_ime_with_hard_keyboard $shown")
+        keyboard(1)
+        try {
+            newNote("Touched")
+            // It comes by itself.
+            fun touch(keys: String) = keys.forEach { tap(By.pkg(KEYBOARD).desc(it.toString())) }
+            touch("Hello")
+            tap(By.pkg(KEYBOARD).desc("Space"))
+            touch("you")
+            says("Hello you")
+            press("Bold")
+            says("Hello **you**")
+            press("Checklist")
+            says("- [ ] Hello **you**")
+            tap(By.pkg(KEYBOARD).desc("Delete"))
+            says("- [ ] Hello **yo**")
+            picture("touched")
+        } finally {
+            keyboard(0)
+        }
+    }
+
+    @Test
+    fun wordsAreFoundInTheNote() {
+        newNote("Words")
+        type("one two one")
+        press("More")
+        tap("Find in Note")
+        see(By.res("find")).text = "ONE"
+        text("1 of 2")
+        press("Next")
+        text("2 of 2")
+        press("Close")
+        says("one two one")
+    }
+
+    @Test
+    fun notesAreRenamedDuplicatedAndTrashed() {
+        newNote("Draft")
+        type("kept")
+        press("Back")
+        menuOf("Draft", "Rename Note")
+        see(FIELD).text = "final/Report"
+        tap("Rename")
+        text("final")
+        menuOf("Report", "Duplicate Note")
+        says("kept")
+        press("Back")
+        menuOf("final", "Move to Trash")
+        // The same words, now of the question.
+        tap("Move to Trash")
+        gone(By.text("final"))
+        gone(By.text("Report"))
+    }
+
+    @Test
+    fun aDiagramIsDrawnInTheNoteAndOnItsOwn() {
+        newNote("Drawing")
+        for (line in listOf("```mermaid", "flowchart TD", "Start --> End", "```", "")) {
+            type(line)
+            enter()
+        }
+        type("after")
+        says("Start --> End\n```\n\nafter")
+        Thread.sleep(1500)
+        picture("aDiagramBesideItsNote")
+        press("More")
+        tap("Show Diagrams")
+        see(By.desc("Diagram"))
+        press("Back")
+        press("Preview")
+        tap(By.desc("Diagram"))
+        see(By.res("diagram")).pinchOpen(0.8f)
+        picture("aDiagramLarger")
+        press("Back")
+        see(By.res("reader"))
+        press("Edit")
+        says("after")
+    }
+
+    @Test
+    fun everythingInANoteIsReadable() {
+        newNote("Everything")
+        editor.text = EVERYTHING
+        Thread.sleep(1500)
+        picture("everythingEdited")
+        press("Preview")
+        text("Second place")
+        text("Header")
+        text("Cell with bold")
+        text("quoted words")
+        see(By.desc("Diagram"))
+        press("Edit")
+        editor.click()
+        Thread.sleep(500)
+        picture("everythingWithTheKeyboard")
+        says("| Header")
+    }
+
+    /** `on_phone.sh` left a picture among the downloads. */
+    @Test
+    fun aFileIsInserted() {
+        newNote("With a picture")
+        press("More")
+        tap("Insert File")
+        tap(By.textStartsWith("A picture"))
+        says("![")
+        press("Preview")
+        see(By.clazz("android.widget.ImageView").descStartsWith("A"))
+    }
+
+    @Test
+    fun settingsStay() {
+        press("Settings")
+        tap("Light theme")
+        tap("Green")
+        press("Back")
+        picture("light")
+        close()
+        open()
+        press("Settings")
+        assertTrue(see(By.checkable(true)).isChecked)
+        picture("lightSettings")
+        tap("Light theme")
+        tap("Violet")
+        tap("About Mandu'a")
+        text("Mandu'a 0.1.0")
+        tap("Licences")
+        see(By.textContains("MIT License"))
+    }
+
+    @Test
+    fun turningThePhoneKeepsWhatWasTyped() {
+        newNote("Turning")
+        type("across")
+        try {
+            device.setOrientationLeft()
+            says("across")
+            type(" and back")
+            says("across and back")
+        } finally {
+            device.setOrientationNatural()
+        }
+        says("across and back")
+    }
+
+    private companion object {
+        const val KEYBOARD = "com.android.inputmethod.latin"
+
+        val EVERYTHING =
+            """
+            # Everything
+            A line with **bold**, *italic*, `code`, ~~gone~~ and [[a link]].
+
+            ## Lists
+            - A point that is long enough to need more than a single line of the phone
+              - Within it
+            - [x] Done
+            - [ ] To do
+
+            1. First place
+            2. Second place
+
+            > quoted words
+
+            ```python
+            print("hello")
+            ```
+
+            | Header | Other |
+            | --- | --- |
+            | Cell with **bold** | 1 |
+
+            ---
+
+            ```mermaid
+            flowchart LR
+              Phone --> Server[Server 日本] --> Computer
+            ```
+
+            The end.
+            """
+                .trimIndent()
+    }
+}

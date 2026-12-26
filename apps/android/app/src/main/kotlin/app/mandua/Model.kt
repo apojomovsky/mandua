@@ -1,0 +1,470 @@
+package app.mandua
+
+import app.mandua.core.About
+import app.mandua.core.Backlink
+import app.mandua.core.Block
+import app.mandua.core.Colours
+import app.mandua.core.CoreException
+import app.mandua.core.Destination
+import app.mandua.core.Event
+import app.mandua.core.Findings
+import app.mandua.core.Link
+import app.mandua.core.Notebook
+import app.mandua.core.Settings
+import app.mandua.core.SetupState
+import app.mandua.core.SyncState
+import app.mandua.core.Tree
+import java.io.Closeable
+import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * The note on the screen.
+ *
+ * @property base what is on disk as far as the screen knows, which edits started from.
+ * @property loaded grows when the editor has to take [base] instead of what it has.
+ * @property at where to put the cursor when it does, or null to leave it.
+ */
+data class OpenNote(
+    val id: String,
+    val base: String,
+    val readOnly: Boolean,
+    val loaded: Int,
+    val at: Int? = null,
+) {
+    val name
+        get() = id.substringAfterLast('/')
+}
+
+/** Something to tell. @property lasting whether it stays until it was seen. */
+data class Message(val text: String, val warning: Boolean = false, val lasting: Boolean = false)
+
+/**
+ * What the app shows and does, without screens. Everything but [io] happens on the thread
+ * of [scope], and what changes notes happens in the order it was asked for.
+ */
+class Model(
+    root: File,
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher,
+) : Closeable {
+    private val notebook = Notebook(root) { event -> scope.launch { heard(event) } }
+    private val order = Mutex()
+
+    private val _tree = MutableStateFlow(Tree(emptyList(), emptySet()))
+    private val _note = MutableStateFlow<OpenNote?>(null)
+    private val _found = MutableStateFlow(Findings(emptyList(), exists = true))
+    private val _backlinks = MutableStateFlow<List<Backlink>>(emptyList())
+    private val _settings = MutableStateFlow(notebook.settings())
+    private val _colours = MutableStateFlow(notebook.colours())
+    private val _sync = MutableStateFlow(SyncState())
+    private val _setup = MutableStateFlow<SetupState?>(null)
+    private val _message = MutableStateFlow<Message?>(null)
+
+    /** Folders and notes. */
+    val tree: StateFlow<Tree> = _tree.asStateFlow()
+    val note: StateFlow<OpenNote?> = _note.asStateFlow()
+    val found: StateFlow<Findings> = _found.asStateFlow()
+    val backlinks: StateFlow<List<Backlink>> = _backlinks.asStateFlow()
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+    val colours: StateFlow<Colours> = _colours.asStateFlow()
+    val sync: StateFlow<SyncState> = _sync.asStateFlow()
+    /** Set while the folder is being connected to a server. */
+    val setup: StateFlow<SetupState?> = _setup.asStateFlow()
+    val message: StateFlow<Message?> = _message.asStateFlow()
+
+    // What was typed and is not on disk yet.
+    private var edited: String? = null
+    private var autosave: Job? = null
+    private var loads = 0
+    private var query = ""
+
+    /** Notes on disk have everything that was typed. */
+    val saved
+        get() = edited == null
+
+    /** What the open note says now, typed or saved. */
+    val text
+        get() = edited ?: _note.value?.base.orEmpty()
+
+    override fun close() = notebook.close()
+
+    private suspend fun <T> core(work: Notebook.() -> T): T = withContext(io) { notebook.work() }
+
+    private fun change(work: suspend () -> Unit): Job =
+        scope.launch {
+            order.withLock {
+                try {
+                    work()
+                } catch (error: CoreException) {
+                    say(error.message.orEmpty(), warning = true)
+                }
+            }
+        }
+
+    fun say(text: String, warning: Boolean = false, lasting: Boolean = false) {
+        _message.value = Message(text, warning, lasting)
+    }
+
+    /** The message was seen. */
+    fun told(message: Message) {
+        _message.compareAndSet(message, null)
+    }
+
+    /** Reads the notes and starts to synchronize. */
+    fun start() = change {
+        loadTree()
+        core { startSync() }
+        readSync()
+    }
+
+    /** The app is on the screen again; its files may have changed meanwhile. */
+    fun resume() = change {
+        core { changed() }
+        reload()
+        loadTree()
+        readSync()
+    }
+
+    // The list of notes.
+
+    private suspend fun loadTree(reveal: String = "") {
+        val collapsed = _tree.value.collapsed
+        _tree.value = core { tree(collapsed, reveal) }
+    }
+
+    fun fold(folder: String) = change {
+        val collapsed = _tree.value.collapsed
+        _tree.value =
+            core { tree(if (folder in collapsed) collapsed - folder else collapsed + folder) }
+    }
+
+    fun reveal(path: String) = change { loadTree(path) }
+
+    fun create(name: String) = change {
+        if (!saveNow()) return@change
+        val id = core { create(name) }
+        loadTree(id)
+        load(id, at = Int.MAX_VALUE)
+    }
+
+    fun createFolder(name: String) = change {
+        val path = core { createFolder(name) }
+        loadTree(path)
+        say("Created folder $path")
+    }
+
+    fun duplicate(id: String) = change {
+        if (!saveNow()) return@change
+        val copy = core { duplicate(id) }
+        loadTree(copy)
+        load(copy)
+    }
+
+    /** Renames a note or folder; `/` in the name moves it. */
+    fun rename(path: String, folder: Boolean, name: String) = change {
+        // Links in the open note may have to change too.
+        if (!saveNow()) return@change
+        val moved = core { if (folder) renameFolder(path, name) else rename(path, name) }
+        val open = _note.value
+        if (open != null) {
+            val id = if (path == open.id && !folder) moved.id else moved.moved[open.id] ?: open.id
+            _note.value = open.copy(id = id)
+            core { show(id) }
+            reload()
+        }
+        loadTree(moved.id)
+        val links =
+            when (moved.relinked) {
+                0 -> ""
+                1 -> ", with the links of 1 note"
+                else -> ", with the links of ${moved.relinked} notes"
+            }
+        say("Now it is ${moved.id}$links")
+    }
+
+    fun trash(path: String, folder: Boolean) = change {
+        val open = _note.value?.id
+        val within = open != null && if (folder) open.startsWith("$path/") else open == path
+        // Also what was typed last goes to the trash.
+        if (within && !saveNow()) return@change
+        core { if (folder) trashFolder(path) else trash(path) }
+        if (within) forget()
+        loadTree()
+        say("Moved to the trash: $path")
+    }
+
+    // Finding.
+
+    /** Looks for notes. @param fresh whether the search just began. */
+    fun find(wanted: String, fresh: Boolean = false) {
+        query = wanted
+        scope.launch {
+            try {
+                if (fresh) saveNowInOrder()
+                val found = core { find(wanted, fresh) }
+                // A later one may have been faster.
+                if (query == wanted) _found.value = found
+            } catch (error: CoreException) {
+                say(error.message.orEmpty(), warning = true)
+            }
+        }
+    }
+
+    // The open note.
+
+    private suspend fun load(id: String, at: Int? = 0) {
+        val read = core {
+            show(id)
+            read(id)
+        }
+        if (read == null) {
+            forget()
+            return say("No such note: $id", warning = true)
+        }
+        edited = null
+        _note.value = OpenNote(read.id, read.text, read.readOnly, ++loads, at)
+        readLinks()
+    }
+
+    private suspend fun readLinks() {
+        val id = _note.value?.id ?: return
+        _backlinks.value = if (_settings.value.backlinks) core { backlinks(id) } else emptyList()
+    }
+
+    private suspend fun forget() {
+        autosave?.cancel()
+        edited = null
+        _note.value = null
+        _backlinks.value = emptyList()
+        core { show("") }
+    }
+
+    /** Shows a note, with the cursor at a place. */
+    fun open(id: String, at: Int = 0) = change { if (saveNow()) load(id, at) }
+
+    /** Shows a note, with the cursor at the beginning of a line, from 1. */
+    fun openLine(id: String, line: Int) = change {
+        if (!saveNow()) return@change
+        val text = core { read(id) }?.text.orEmpty()
+        var at = 0
+        repeat(line - 1) { at = text.indexOf('\n', at) + 1 }
+        load(id, at)
+    }
+
+    /** Leaves the open note. */
+    fun leave() = change {
+        if (!saveNow()) return@change
+        forget()
+        loadTree()
+    }
+
+    /** The user typed; [text] is the whole note. */
+    fun edit(text: String) {
+        val open = _note.value ?: return
+        if (open.readOnly) return
+        edited = text.takeIf { it != open.base }
+        autosave?.cancel()
+        if (edited == null) return
+        autosave = scope.launch {
+            delay(_settings.value.autosaveMs)
+            save()
+        }
+    }
+
+    /** Writes what was typed. */
+    fun save() = change { saveNow() }
+
+    private suspend fun saveNowInOrder() = order.withLock { saveNow() }
+
+    // Tells whether nothing that was typed is left. What is typed meanwhile is.
+    private suspend fun saveNow(): Boolean {
+        val open = _note.value ?: return true
+        val typed = edited ?: return true
+        autosave?.cancel()
+        val saved =
+            try {
+                core { save(open.id, open.base, typed) }
+            } catch (error: CoreException) {
+                say("Save failed: ${error.message}", warning = true)
+                return false
+            }
+        _note.value = open.copy(id = saved.id, base = typed)
+        if (edited == typed) {
+            edited = null
+        } else {
+            edit(text)
+        }
+        if (saved.conflict) {
+            core { show(saved.id) }
+            loadTree(saved.id)
+            say(
+                "${open.name} changed somewhere else. What you wrote is in ${saved.id}",
+                warning = true,
+                lasting = true,
+            )
+        }
+        return true
+    }
+
+    // Shows what is on disk now, unless something was typed: saving that will tell.
+    private suspend fun reload() {
+        val open = _note.value ?: return
+        val read = core { read(open.id) }
+        if (edited != null || _note.value != open) return
+        if (read == null) {
+            forget()
+            return say("${open.name} was deleted or renamed somewhere else", lasting = true)
+        }
+        if (read.text != open.base || read.readOnly != open.readOnly) {
+            _note.value =
+                OpenNote(read.id, read.text, read.readOnly, loaded = ++loads, at = null)
+        }
+        readLinks()
+    }
+
+    /** Copies a file to the notes. @return the Markdown for it, or null. */
+    suspend fun attach(name: String, file: File): String? {
+        val id = _note.value?.id ?: return null
+        return try {
+            core { attach(id, name, file) }
+        } catch (error: CoreException) {
+            say(error.message.orEmpty(), warning = true)
+            null
+        }
+    }
+
+    /** Opens what a link of the open note leads to. @param away opens other than notes. */
+    fun follow(link: Link, away: (Destination) -> Unit) = change {
+        val from = _note.value?.id ?: return@change
+        // A missing note is created; its links must see what is on disk.
+        if (!saveNow()) return@change
+        if (link.wiki) {
+            val id = core { openLink(from, link.target) }
+            loadTree()
+            return@change load(id)
+        }
+        val destination = core { follow(from, link.target) }
+        if (destination.note != null) load(destination.note) else away(destination)
+    }
+
+    suspend fun linkedFile(target: String): File? {
+        val from = _note.value?.id ?: return null
+        return core { linkedFile(from, target) }
+    }
+
+    /** What a link in the open note can be to, once [query] was typed. */
+    suspend fun linkNames(query: String): List<String> {
+        val from = _note.value?.id ?: return emptyList()
+        return core { linkNames(from, query) }
+    }
+
+    suspend fun blocks(text: String): List<Block> = withContext(io) { notebook.parse(text) }
+
+    // Quick enough to wait for, as they answer to keys.
+    fun format(command: Command, text: String, begin: Int, end: Int) =
+        notebook.format(command.title, text, begin, end)
+
+    fun newLine(text: String, cursor: Int) = notebook.newLine(text, cursor)
+
+    fun styleAt(text: String, at: Int): Command {
+        val title = notebook.styleAt(text, at)
+        return Command.entries.first { it.title == title }
+    }
+
+    fun linkAt(text: String, at: Int): Link? = notebook.linkAt(text, at)
+
+    // The app.
+
+    fun change(settings: Settings) = change {
+        val now = core { changeSettings(settings) }
+        _settings.value = now
+        _colours.value = core { colours() }
+        readLinks()
+        readSync()
+    }
+
+    suspend fun about(): About = core { about() }
+
+    // Synchronization.
+
+    private suspend fun heard(event: Event) {
+        when (event) {
+            Event.Setup -> if (_setup.value != null) readSetup()
+            Event.Sync -> readSync()
+        }
+    }
+
+    /** Reads how the synchronization is, which tells how long ago it was. */
+    suspend fun readSync() {
+        val now = core { syncState() }
+        _sync.value = now
+        if (now.notice.isNotEmpty()) {
+            say(now.notice, now.warning, lasting = true)
+        } else if (now.message.isNotEmpty()) {
+            say(now.message, now.warning)
+        }
+        if (now.changedFiles) {
+            change {
+                core { changed() }
+                reload()
+                loadTree()
+            }
+        }
+    }
+
+    /** Synchronizes now, or offers to connect. @param connect shows how to. */
+    fun synchronize(connect: () -> Unit) = change {
+        saveNow()
+        if (core { requestSync() }) readSync() else connect()
+    }
+
+    suspend fun deviceCode(): String? =
+        try {
+            core { deviceCode() }
+        } catch (error: CoreException) {
+            say(error.message.orEmpty(), warning = true)
+            null
+        }
+
+    /** The user will not connect to a server now. */
+    fun startFresh() = change {
+        core { startFresh() }
+        readSync()
+    }
+
+    private suspend fun readSetup() {
+        val before = _setup.value
+        val now = core { setupState() }
+        if (_setup.value == null) return
+        _setup.value = now
+        if (now.configured && before?.configured != true) {
+            core { requestSync() }
+            readSync()
+        }
+    }
+
+    fun beginSetup() = change { _setup.value = core { beginSetup() } }
+
+    /** Goes on with the setup, as in `{ join(code) }`. */
+    fun continueSetup(step: Notebook.() -> SetupState) = change {
+        core { step() }
+        readSetup()
+    }
+
+    fun endSetup() = change {
+        _setup.value = null
+        core { endSetup() }
+        readSync()
+    }
+}

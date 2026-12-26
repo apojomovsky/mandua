@@ -1,0 +1,219 @@
+package app.mandua
+
+import android.graphics.Bitmap
+import android.view.KeyEvent
+import android.widget.FrameLayout
+import android.widget.ScrollView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.mandua.core.Inset
+import app.mandua.core.TextEdit
+import app.mandua.editor.EditorHost
+import app.mandua.editor.NoteEditor
+import app.mandua.editor.Picture
+import app.mandua.editor.Style
+import app.mandua.ui.FontFiles
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The text field of the app, by itself, with the real core. */
+@RunWith(AndroidJUnit4::class)
+class EditorTest : EditorHost {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var editor: NoteEditor
+    private val edits = mutableListOf<String>()
+    private var problem = ""
+
+    override fun onEdit(text: String) {
+        edits += text
+    }
+
+    override fun onCursor() = Unit
+
+    // The same one each time, as the app does.
+    private val pictures = mutableMapOf<String, Picture>()
+
+    override fun picture(inset: Inset, width: Int) =
+        pictures.getOrPut(inset.source) {
+            Picture(Bitmap.createBitmap(300, HEIGHT, Bitmap.Config.ARGB_8888), problem)
+        }
+
+    override fun onDiagram(source: String) = Unit
+
+    override fun newLine(text: String, cursor: Int): TextEdit? {
+        val context = instrumentation.targetContext.applicationContext
+        return (context as MainApplication).model.newLine(text, cursor)
+    }
+
+    @Before
+    fun openEditor() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario.onActivity {
+            editor = NoteEditor(it, this)
+            val scroller = ScrollView(it)
+            scroller.addView(editor)
+            // Something else that can have the focus.
+            val under = FrameLayout(it)
+            under.isFocusableInTouchMode = true
+            under.addView(scroller)
+            it.setContentView(under)
+            val black = 0xFF shl 24
+            editor.apply(
+                Style(
+                    -1, -1, -1, -1, -1, black, black, 0x55555555,
+                    FontFiles.family(it.assets, "Inter"),
+                    FontFiles.family(it.assets, "JetBrainsMono"),
+                    it.resources.displayMetrics.density,
+                ),
+                live = true,
+            )
+        }
+        settle()
+    }
+
+    @After fun close() = scenario.close()
+
+    private fun settle() = repeat(3) { instrumentation.waitForIdleSync() }
+
+    private fun on(work: () -> Unit) {
+        instrumentation.runOnMainSync(work)
+        settle()
+    }
+
+    private fun load(text: String, cursor: Int? = null) {
+        on {
+            editor.load(text, cursor ?: 0, readOnly = false)
+            if (cursor != null) editor.requestFocus() else editor.clearFocus()
+            editor.setSelection(cursor ?: 0)
+        }
+        edits.clear()
+    }
+
+    private fun press(key: Int) {
+        instrumentation.sendKeyDownUpSync(key)
+        settle()
+    }
+
+    private fun x(at: Int) = editor.layout.getPrimaryHorizontal(at)
+
+    private fun lineHeight(at: Int): Int {
+        val line = editor.layout.getLineForOffset(at)
+        return editor.layout.getLineBottom(line) - editor.layout.getLineTop(line)
+    }
+
+    @Test
+    fun symbolsTakeNoRoomAwayFromTheCursor() {
+        load("a **b**\nother", cursor = 9)
+        assertEquals(x(2), x(4), 0.5f)
+        on { editor.setSelection(0) }
+        assertTrue(x(4) > x(2) + 5)
+        assertEquals("a **b**\nother", editor.contents)
+    }
+
+    @Test
+    fun aSymbolIsDrawnOnce() {
+        load("- [x] a\n- b\n> c")
+        // As wide as it is, and not once for each part of its source.
+        assertTrue(x(6) - x(0) < editor.textSize * 1.5)
+        assertTrue(x(10) - x(8) < editor.textSize)
+        assertTrue(x(14) - x(12) < editor.textSize)
+    }
+
+    @Test
+    fun headingsAreLarger() {
+        load("# a\nb")
+        assertTrue(lineHeight(2) > lineHeight(4) * 1.2)
+    }
+
+    @Test
+    fun aPictureIsInPlaceOfItsLines() {
+        load(DIAGRAM)
+        assertTrue(lineHeight(DIAGRAM.indexOf("```")) in HEIGHT..HEIGHT + 60)
+        assertEquals(0, lineHeight(DIAGRAM.indexOf("flowchart")))
+        assertEquals(0, lineHeight(DIAGRAM.lastIndexOf("```")))
+        assertTrue(lineHeight(DIAGRAM.indexOf("after")) in 10..HEIGHT / 2)
+    }
+
+    @Test
+    fun itsLinesShowWithTheCursorAndThePictureGoesBelow() {
+        val inside = DIAGRAM.indexOf("flowchart")
+        load(DIAGRAM, cursor = inside)
+        assertTrue(lineHeight(DIAGRAM.indexOf("```")) in 10..HEIGHT / 2)
+        assertTrue(lineHeight(inside) in 10..HEIGHT / 2)
+        assertTrue(lineHeight(DIAGRAM.lastIndexOf("```")) > HEIGHT)
+        on { editor.setSelection(0) }
+        assertEquals(0, lineHeight(inside))
+    }
+
+    @Test
+    fun whatIsWrongIsToldBelow() {
+        problem = "It is wrong"
+        load(DIAGRAM)
+        assertTrue(lineHeight(DIAGRAM.indexOf("flowchart")) > 10)
+        assertTrue(lineHeight(DIAGRAM.lastIndexOf("```")) > HEIGHT)
+    }
+
+    @Test
+    fun typingInALongNoteKeepsTheRestAsItWas() {
+        val text = "**x** some words\n".repeat(2000)
+        load(text, cursor = 0)
+        val end = text.length - 17
+        assertEquals(x(end), x(end + 2), 0.5f)
+        press(KeyEvent.KEYCODE_A)
+        assertEquals(x(end + 1), x(end + 3), 0.5f)
+        assertEquals("a$text", edits.last())
+    }
+
+    @Test
+    fun listsGoOnAndEnd() {
+        load("- a", cursor = 3)
+        press(KeyEvent.KEYCODE_ENTER)
+        assertEquals("- a\n- ", editor.contents)
+        assertEquals(6, editor.selectionStart)
+        press(KeyEvent.KEYCODE_ENTER)
+        assertEquals("- a\n", editor.contents)
+    }
+
+    @Test
+    fun whatTheEditorAddsIsUndoneToo() {
+        load("- a", cursor = 3)
+        press(KeyEvent.KEYCODE_ENTER)
+        press(KeyEvent.KEYCODE_B)
+        on { repeat(4) { editor.undo() } }
+        assertEquals("- a", editor.contents)
+        on { repeat(4) { editor.redo() } }
+        assertEquals("- a\n- b", editor.contents)
+    }
+
+    @Test
+    fun loadingCannotBeUndone() {
+        load("before", cursor = 0)
+        press(KeyEvent.KEYCODE_A)
+        load("after", cursor = 0)
+        on { editor.undo() }
+        assertEquals("after", editor.contents)
+    }
+
+    @Test
+    fun deletingBesideAPictureOnlyGoesIn() {
+        val after = DIAGRAM.indexOf("after")
+        load(DIAGRAM, cursor = after)
+        press(KeyEvent.KEYCODE_DEL)
+        assertEquals(DIAGRAM, editor.contents)
+        assertEquals(after - 1, editor.selectionStart)
+        // Now that its lines show, it is as any other text.
+        press(KeyEvent.KEYCODE_DEL)
+        assertEquals(DIAGRAM.length - 1, editor.contents.length)
+    }
+
+    private companion object {
+        const val HEIGHT = 400
+        const val DIAGRAM = "before\n\n```mermaid\nflowchart LR\n```\nafter\n"
+    }
+}

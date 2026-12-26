@@ -1,0 +1,218 @@
+package app.mandua
+
+import app.mandua.core.Link
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What the app does with notes, without its screens. */
+class ModelTest : RealCore() {
+    private val Model.id
+        get() = note.value?.id
+
+    @Test
+    fun `a note is created, typed and saved by itself`() = withModel { model ->
+        model.create("work/plan").join()
+        assertEquals("work/plan", model.id)
+        assertEquals(listOf("work", "work/plan"), model.tree.value.rows.map { it.path })
+        model.edit("# plan\none")
+        model.edit("# plan\ntwo")
+        assertFalse(model.saved)
+        until("it is saved") { model.saved }
+        assertEquals("# plan\ntwo", read("work/plan"))
+        assertEquals("# plan\ntwo", model.note.value!!.base)
+    }
+
+    @Test
+    fun `typing back what was there leaves nothing to save`() = withModel { model ->
+        model.create("a").join()
+        val before = model.text
+        model.edit("x")
+        model.edit(before)
+        assertTrue(model.saved)
+    }
+
+    @Test
+    fun `leaving saves first`() = withModel { model ->
+        model.create("a").join()
+        model.edit("typed")
+        model.leave().join()
+        assertNull(model.id)
+        assertEquals("typed", read("a"))
+    }
+
+    @Test
+    fun `opening another saves first, and what is typed later is of the other`() =
+        withModel { model ->
+            write("b", "b")
+            model.create("a").join()
+            model.edit("typed")
+            model.open("b", 1).join()
+            assertEquals("typed", read("a"))
+            assertEquals("b", model.text)
+            assertEquals(1, model.note.value!!.at)
+            model.edit("bb")
+            model.save().join()
+            assertEquals("bb", read("b"))
+        }
+
+    @Test
+    fun `what is typed while saving is saved too`() = withModel { model ->
+        model.create("a").join()
+        model.edit("one")
+        val saving = model.save()
+        kotlinx.coroutines.yield()
+        model.edit("two")
+        saving.join()
+        assertEquals("two", model.text)
+        until("it is saved") { model.saved }
+        assertEquals("two", read("a"))
+    }
+
+    @Test
+    fun `a change from elsewhere shows if nothing was typed`() = withModel { model ->
+        model.create("a").join()
+        val before = model.note.value!!
+        write("a", "elsewhere")
+        model.resume().join()
+        assertEquals("elsewhere", model.text)
+        assertTrue(model.note.value!!.loaded > before.loaded)
+        assertNull(model.note.value!!.at)
+    }
+
+    @Test
+    fun `both versions stay if something was typed`() = withModel { model ->
+        model.create("a").join()
+        model.edit("here")
+        write("a", "elsewhere")
+        model.resume().join()
+        assertEquals("here", model.text)
+        model.save().join()
+        assertEquals("elsewhere", read("a"))
+        val copy = model.id!!
+        assertTrue(copy != "a")
+        assertEquals("here", read(copy))
+        assertTrue(model.message.value!!.lasting)
+    }
+
+    @Test
+    fun `a note deleted elsewhere goes away`() = withModel { model ->
+        model.create("a").join()
+        File(root, "a.md").delete()
+        model.resume().join()
+        assertNull(model.id)
+        assertNotNull(model.message.value)
+    }
+
+    @Test
+    fun `the open note follows its new name`() = withModel { model ->
+        write("other", "[[a]]")
+        model.create("x/a").join()
+        model.edit("typed")
+        model.rename("x/a", folder = false, "x/b").join()
+        assertEquals("x/b", model.id)
+        assertEquals("typed", read("x/b"))
+        assertEquals("[[b]]", read("other"))
+        model.rename("x", folder = true, "y").join()
+        assertEquals("y/b", model.id)
+        assertEquals("typed", model.text)
+    }
+
+    @Test
+    fun `renaming shows the links that changed in the open note`() = withModel { model ->
+        write("a", "")
+        write("b", "[[a]]")
+        model.start().join()
+        model.open("b").join()
+        model.rename("a", folder = false, "c").join()
+        assertEquals("[[c]]", model.text)
+    }
+
+    @Test
+    fun `trashing closes the open note only if it goes`() = withModel { model ->
+        write("b", "")
+        model.create("x/a").join()
+        model.trash("b", folder = false).join()
+        assertEquals("x/a", model.id)
+        model.trash("x", folder = true).join()
+        assertNull(model.id)
+        assertTrue(File(root, ".trash").walk().any { it.name.startsWith("a") })
+    }
+
+    @Test
+    fun `what fails is told and changes nothing`() = withModel { model ->
+        model.create("a").join()
+        model.create("a").join()
+        assertTrue(model.message.value!!.warning)
+        assertEquals("a", model.id)
+        model.told(model.message.value!!)
+        assertNull(model.message.value)
+    }
+
+    @Test
+    fun `folders fold and are revealed`() = withModel { model ->
+        write("x/y/a", "")
+        model.start().join()
+        assertEquals(3, model.tree.value.rows.size)
+        model.fold("x").join()
+        assertEquals(1, model.tree.value.rows.size)
+        model.reveal("x/y/a").join()
+        assertEquals(3, model.tree.value.rows.size)
+        model.createFolder("z").join()
+        assertEquals(4, model.tree.value.rows.size)
+    }
+
+    @Test
+    fun `finding sees what was just typed`() = withModel { model ->
+        model.create("a").join()
+        model.edit("a word about guarani")
+        model.find("guarani", fresh = true)
+        until("it is found") { model.found.value.notes.any { it.id == "a" && it.byText } }
+        assertFalse(model.found.value.exists)
+    }
+
+    @Test
+    fun `links are followed`() = withModel { model ->
+        write("a", "")
+        write("b", "one\ntwo\nthree")
+        model.open("a").join()
+        model.follow(Link("b.md", wiki = false)) { error("It is a note") }.join()
+        assertEquals("b", model.id)
+        model.follow(Link("new one", wiki = true)) { error("It is a note") }.join()
+        assertEquals("new one", model.id)
+        var address: String? = null
+        model.follow(Link("https://example.org", wiki = false)) { address = it.address }.join()
+        assertEquals("https://example.org", address)
+        model.openLine("b", 3).join()
+        assertEquals("one\ntwo\n".length, model.note.value!!.at)
+    }
+
+    @Test
+    fun `settings change the colours and the backlinks`() = withModel { model ->
+        write("a", "")
+        write("b", "[[a]]")
+        model.open("a").join()
+        assertTrue(model.backlinks.value.isEmpty())
+        val dark = model.colours.value
+        model.change(model.settings.value.copy(light = true, backlinks = true)).join()
+        assertTrue(model.colours.value != dark)
+        assertEquals("b", model.backlinks.value.single().id)
+    }
+
+    @Test
+    fun `synchronizing without a server offers to connect`() = withModel { model ->
+        var offered = false
+        model.synchronize { offered = true }.join()
+        assertTrue(offered)
+        model.beginSetup().join()
+        assertEquals("server", model.setup.value!!.step)
+        model.continueSetup { join("not a code") }.join()
+        until("it is refused") { model.setup.value!!.error.isNotEmpty() }
+        model.endSetup().join()
+        assertNull(model.setup.value)
+    }
+}

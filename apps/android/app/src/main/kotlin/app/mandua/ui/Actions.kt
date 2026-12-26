@@ -1,0 +1,179 @@
+package app.mandua.ui
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.mandua.Command
+import app.mandua.Model
+import app.mandua.Pictures
+import app.mandua.core.Destination
+import app.mandua.core.Link
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** Things outside of the app. */
+interface Outside {
+    /** @return whether something opens it. */
+    fun open(address: String): Boolean
+
+    fun open(file: File): Boolean
+
+    /** Lets the user choose a file for the open note. */
+    fun chooseFile()
+
+    /** @param secret whether the system should not show it. */
+    fun copy(text: String, secret: Boolean)
+}
+
+/** What the commands do, whatever screen they come from. */
+@Stable
+class Actions(
+    val model: Model,
+    val places: Places,
+    val pictures: Pictures,
+    private val scope: CoroutineScope,
+    private val outside: Outside,
+) {
+    /** A note to point out in the list. */
+    var revealed by mutableStateOf<String?>(null)
+
+    /** Whether the open note is shown formatted instead of edited. */
+    var reading by mutableStateOf(false)
+
+    /** Where in the open note the user was when its text went away, or 0. */
+    var place: Int
+        get() = kept.second.takeIf { kept.first == model.note.value?.loaded } ?: 0
+        set(at) {
+            kept = (model.note.value?.loaded ?: -1) to at
+        }
+
+    private var kept = -1 to 0
+
+    /** Set while the note is on the screen; takes the commands about its text. */
+    var editing: ((Command) -> Unit)? = null
+
+    /** Set with [editing]; puts text where the cursor is. */
+    var insert: ((String) -> Unit)? = null
+
+    // Notes that links led from, for going back.
+    private val trail = mutableListOf<String>()
+
+    /** Goes to the note once [opening] it ended well. */
+    fun showNote(opening: Job, instead: Boolean = false) {
+        scope.launch {
+            opening.join()
+            if (model.note.value == null) return@launch
+            if (instead) places.replace(Place.Note) else places.go(Place.Note)
+        }
+    }
+
+    fun follow(link: Link) {
+        val from = model.note.value?.id ?: return
+        scope.launch {
+            model.follow(link, ::goAway).join()
+            if (model.note.value?.id != from) trail += from
+        }
+    }
+
+    fun openBacklink(id: String, line: Int) {
+        val from = model.note.value?.id ?: return
+        trail += from
+        scope.launch { showNote(model.openLine(id, line)) }
+    }
+
+    private fun goAway(to: Destination) {
+        val file = to.file
+        val address = to.address
+        val opened =
+            if (file != null) outside.open(File(file)) else address != null && outside.open(address)
+        if (!opened) model.say("Nothing here opens ${address ?: file}", warning = true)
+    }
+
+    fun copy(text: String, secret: Boolean = false) = outside.copy(text, secret)
+
+    fun back() {
+        if (places.here == Place.Setup) return leaveSetup()
+        if (places.here != Place.Note) return places.back()
+        val before = trail.removeLastOrNull()
+        if (before != null) {
+            model.open(before)
+        } else {
+            leaveNote()
+        }
+    }
+
+    /** To the list of notes. */
+    fun leaveNote() {
+        trail.clear()
+        scope.launch {
+            // What could not be saved stays on the screen.
+            model.leave().join()
+            if (model.note.value == null) places.home()
+        }
+    }
+
+    private fun leaveSetup() {
+        val setup = model.setup.value
+        if (setup != null && !setup.mayLeave) {
+            if (!setup.busy) model.say("Save the recovery key first, and say so.", warning = true)
+            return
+        }
+        model.endSetup()
+        places.back()
+    }
+
+    fun run(command: Command) {
+        val settings = model.settings.value
+        when (command) {
+            Command.QuickOpen,
+            Command.Search -> places.go(Place.Find)
+            Command.Settings -> places.go(Place.Settings)
+            Command.About -> places.go(Place.About)
+            Command.Sync -> model.synchronize { run(Command.SetUpSync) }
+            Command.SetUpSync -> {
+                model.beginSetup()
+                places.go(Place.Setup)
+            }
+            Command.AddDevice -> places.go(Place.AddDevice)
+            Command.Backlinks -> model.change(settings.copy(backlinks = !settings.backlinks))
+            Command.LivePreview ->
+                model.change(settings.copy(livePreview = !settings.livePreview))
+            Command.FormatBar -> model.change(settings.copy(formatBar = !settings.formatBar))
+            Command.Theme -> model.change(settings.copy(light = !settings.light))
+            Command.Reveal -> {
+                val id = model.note.value?.id ?: return
+                revealed = id
+                model.reveal(id)
+                leaveNote()
+            }
+            Command.InsertFile -> outside.chooseFile()
+            Command.Preview -> reading = !reading
+            // These need a dialog, which the list of notes and the note have.
+            Command.NewNote,
+            Command.NewFolder,
+            Command.Rename,
+            Command.Trash,
+            Command.Duplicate -> editing?.invoke(command)
+            Command.Diagrams,
+            Command.Undo,
+            Command.Redo,
+            Command.Find,
+            Command.Text,
+            Command.Title,
+            Command.Subtitle,
+            Command.Section,
+            Command.Bold,
+            Command.Italic,
+            Command.Code,
+            Command.Link,
+            Command.Bullets,
+            Command.Numbers,
+            Command.Tasks,
+            Command.Quote,
+            Command.FollowLink -> editing?.invoke(command)
+        }
+    }
+}

@@ -1,0 +1,80 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+// Made by CMake and copied there by `make`: the library for each processor and the fonts.
+val native = rootProject.file(providers.gradleProperty("mandua.build").get())
+
+android {
+    namespace = "app.mandua"
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    buildToolsVersion = "37.0.0"
+    defaultConfig {
+        applicationId = "app.mandua"
+        minSdk = 30
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    sourceSets["main"].jniLibs.directories.add(native.resolve("jniLibs").path)
+    sourceSets["main"].assets.directories.add(native.resolve("assets").path)
+    signingConfigs {
+        create("own") {
+            // One's own key, so that a new version can replace the last one.
+            storeFile = rootProject.file(providers.gradleProperty("mandua.key").get())
+            storePassword = "mandua"
+            keyAlias = "mandua"
+            keyPassword = "mandua"
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "rules.pro")
+            signingConfig = signingConfigs["own"]
+        }
+        debug { signingConfig = signingConfigs["own"] }
+    }
+    // One for phones and one for the emulator, as the library is most of the size.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+        }
+    }
+    buildFeatures { compose = true }
+    lint {
+        warningsAsErrors = true
+        // New versions of libraries are taken on purpose, not when they come out.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+    testOptions.unitTests.all {
+        val computer = rootProject.file(providers.gradleProperty("mandua.computer").get())
+        it.systemProperty("mandua.library", computer.resolve("libmandua_android.so").path)
+        it.systemProperty("mandua.fonts", native.resolve("assets/fonts").path)
+        it.testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    }
+}
+
+kotlin { compilerOptions { allWarningsAsErrors = true } }
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
+    implementation("androidx.work:work-runtime:2.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+}
