@@ -29,6 +29,9 @@ using Json = nlohmann::json;
 constexpr std::size_t kLongestSource = 50000;
 // Drawing holds up the app, so it gives up early.
 constexpr std::uint64_t kMostMilliseconds = 1500;
+constexpr const char* kFontFamily = "Inter, sans-serif";
+// The first picture also reads the fonts, which may take long on a busy disk.
+constexpr std::uint64_t kMostMillisecondsToLoad = 20000;
 constexpr std::size_t kRemembered = 64;
 // Longer explanations do not help.
 constexpr std::size_t kLongestReason = 200;
@@ -92,10 +95,10 @@ class Result {
 // Limits how long a call may take.
 class Deadline {
  public:
-  Deadline() {
+  explicit Deadline(std::uint64_t milliseconds) {
     Result result;
-    if (Api().operation_control_new(kMostMilliseconds, 1, &token_,
-                                    result.Raw()) != MERMAN_NATIVE_STATUS_OK) {
+    if (Api().operation_control_new(milliseconds, 1, &token_, result.Raw()) !=
+        MERMAN_NATIVE_STATUS_OK) {
       throw std::runtime_error("Diagrams are not available");
     }
   }
@@ -191,7 +194,7 @@ bool ChoosesTheme(const std::string& source) {
 
 // Names of Mermaid for the parts that most kinds have.
 Json Variables(const DiagramColours& colours, bool dark) {
-  Json variables = {{"fontFamily", "Inter, sans-serif"}};
+  Json variables = {{"fontFamily", kFontFamily}};
   for (const char* name :
        {"primaryColor", "mainBkg", "actorBkg", "labelBoxBkgColor", "stateBkg",
         "activationBkgColor", "personBkg", "requirementBackground"}) {
@@ -270,8 +273,8 @@ class Diagrams::Engine {
         {"background", "transparent"},
         {"site_config",
          {{"look", "classic"},
-          {"fontFamily", "Inter, sans-serif"},
-          {"themeVariables", {{"fontFamily", "Inter, sans-serif"}}}}},
+          {"fontFamily", kFontFamily},
+          {"themeVariables", {{"fontFamily", kFontFamily}}}}},
         {"resources",
          {{"limits",
            {{"max_raster_width", 8192},
@@ -309,9 +312,19 @@ class Diagrams::Engine {
   Engine(const Engine&) = delete;
   Engine& operator=(const Engine&) = delete;
 
+  // Reads the fonts, once. It is apart so that the limit is only about a
+  // diagram: one that was given up is not drawn again until it changes.
+  void Load() {
+    if (std::exchange(loaded_, true)) return;
+    MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
+    Draw(MERMAN_NATIVE_OPERATION_PNG, "flowchart LR\n  A", Json::object(),
+         status, kMostMillisecondsToLoad);
+  }
+
   // Draws and tells how it went.
   Drawing Draw(MermanNativeOperationCode operation, const std::string& source,
-               const Json& options, MermanNativeStatus& status) const {
+               const Json& options, MermanNativeStatus& status,
+               std::uint64_t milliseconds = kMostMilliseconds) const {
     const auto text = options.dump();
     MermanNativeOperationRequest request{};
     request.struct_size =
@@ -320,7 +333,7 @@ class Diagrams::Engine {
     request.source = Slice(source);
     request.uri = Slice({});
     request.options_json = Slice(text);
-    const Deadline deadline;
+    const Deadline deadline(milliseconds);
     Result result;
     status = Api().execute_collect_controlled(token_, deadline.Token(),
                                               &request, result.Raw());
@@ -340,6 +353,7 @@ class Diagrams::Engine {
 
  private:
   MermanNativeEngineToken token_ = 0;
+  bool loaded_ = false;
 };
 
 // The last drawings, the most recent first.
@@ -411,6 +425,7 @@ Drawing Diagrams::DrawPicture(const std::string& source,
         Variables(*look.colours, look.dark);
   }
   MermanNativeStatus status = MERMAN_NATIVE_STATUS_OK;
+  engine_->Load();
   const Engine* engine = engine_.get();
   const auto draw = [&] {
     return engine->Draw(MERMAN_NATIVE_OPERATION_PNG, source, options, status);
@@ -420,6 +435,7 @@ Drawing Diagrams::DrawPicture(const std::string& source,
     // Perhaps other letters, or emoji.
     if (!system_) {
       system_ = std::make_unique<Engine>(std::vector<std::filesystem::path>());
+      system_->Load();
     }
     engine = system_.get();
     drawing = draw();
