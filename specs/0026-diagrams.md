@@ -11,7 +11,7 @@ a picture in the desktop app, and a drawing of lines and text in the terminal ap
 makes both the picture and the text, without a browser. It is compiled from source when
 the development image is built, at a fixed version and checksum. It is a shared library,
 as a copy inside each app would take twice the space.
-Only `src/diagram.cc` uses it, through its C interface.
+Only `core/src/diagram.cc` uses it, through its C interface.
 
 | Alternative | Why not |
 | --- | --- |

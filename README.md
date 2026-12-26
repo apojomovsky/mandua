@@ -281,7 +281,7 @@ open on all its networks, even past a firewall such as `ufw`. Do not expose it t
 the internet, as the design has had no security audit.
 
 To run it your own way, such as behind a TLS reverse proxy, start from
-[deploy/compose.yaml](deploy/compose.yaml) and `make server-image`.
+[docker/compose.yaml](docker/compose.yaml) and `make server-image`.
 
 On each device, open either app and paste the code:
 
@@ -383,8 +383,11 @@ Search uses `.mandua/index.sqlite` inside the notes directory. The index is
 plaintext and disposable; if corrupted, remove that file and search again. Only
 notes whose size or modification time changed are read again.
 
+The code is in `core/`, which all programs share, and `apps/`, with a folder for each
+([layout](specs/0027-layout.md)).
+
 `make help` lists commands. Container image names are derived from the
-Dockerfile; an existing matching image is reused. vcpkg's baseline and checkout
+files in `docker/`; an existing matching image is reused. vcpkg's baseline and checkout
 are pinned to the same commit, locking dependency resolution. The Debian base
 image is pinned, but OS packages installed during image build are not yet
 locked to a snapshot. Image builds require network access. `make clean` removes

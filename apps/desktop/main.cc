@@ -1,0 +1,79 @@
+#include <wx/app.h>
+#include <wx/image.h>
+#include <wx/msgdlg.h>
+
+#include <csignal>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <system_error>
+
+#ifdef __WXGTK__
+#include <fontconfig/fontconfig.h>
+#endif
+
+#include "mandua/notes_folder.h"
+#include "mandua/settings.h"
+
+#include "desktop/main_frame.h"
+
+namespace {
+
+#ifdef __WXGTK__
+// Fonts installed beside the program, as few computers have them. Done without
+// wxWidgets, whose way to do it crashes with some versions of Pango.
+void UseOwnFonts() {
+  std::error_code ignored;
+  const auto folder =
+      std::filesystem::read_symlink("/proc/self/exe", ignored).parent_path() /
+      "fonts";
+  if (!std::filesystem::is_directory(folder, ignored)) return;
+  FcConfigAppFontAddDir(nullptr,
+                        reinterpret_cast<const FcChar8*>(folder.c_str()));
+}
+#endif
+
+class Application : public wxApp {
+ public:
+  bool OnInit() override {
+    if (argc > 2) {
+      wxMessageOutput::Get()->Printf("Usage: mandua-gui [<notes-directory>]\n");
+      return false;
+    }
+    wxInitAllImageHandlers();
+    try {
+      const auto root = argc == 2
+                            ? std::filesystem::path(argv[1].fn_str().data())
+                            : mandua::NotesFolder();
+      mandua::AdoptSettings(root);
+      frame_ = new mandua::gui::MainFrame(root);
+    } catch (const std::exception& error) {
+      wxMessageBox(wxString::FromUTF8(error.what()), "Mandu'a");
+      return false;
+    }
+    frame_->Show();
+    // Closing the window saves, so termination requests go through it.
+    for (const int signal : {SIGINT, SIGTERM}) {
+      SetSignalHandler(signal, [](int) {
+        if (auto* window = wxTheApp->GetTopWindow()) window->Close();
+      });
+    }
+    return true;
+  }
+
+ private:
+  wxFrame* frame_ = nullptr;
+};
+
+}  // namespace
+
+wxIMPLEMENT_APP_NO_MAIN(Application);
+
+int main(int argc, char** argv) {
+#ifdef __WXGTK__
+  // Menus, drags and pop-ups are placed by position, which Wayland refuses.
+  if (std::getenv("DISPLAY") != nullptr) setenv("GDK_BACKEND", "x11", 0);
+  UseOwnFonts();
+#endif
+  return wxEntry(argc, argv);
+}

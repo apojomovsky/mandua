@@ -1,0 +1,246 @@
+#pragma once
+
+#include <wx/eventfilter.h>
+#include <wx/frame.h>
+#include <wx/splitter.h>
+#include <wx/textctrl.h>
+#include <wx/timer.h>
+
+#include <exception>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <set>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "mandua/commands.h"
+#include "mandua/recent_notes.h"
+#include "mandua/settings.h"
+#include "mandua/sync/auto_sync.h"
+#include "mandua/sync/status.h"
+#include "mandua/workspace.h"
+
+#include "desktop/bar.h"
+#include "desktop/documents.h"
+#include "desktop/file_manager.h"
+#include "desktop/note_list.h"
+
+namespace mandua::gui {
+
+class SyncDialog;
+
+/** @brief The application window: note tree on the left, tabs on the right. */
+class MainFrame : public wxFrame {
+ public:
+  /** @brief Creates the window showing a notes directory.
+   * @param root Notes directory.
+   * @throws std::filesystem::filesystem_error on filesystem errors.
+   */
+  explicit MainFrame(const std::filesystem::path& root);
+
+ private:
+  /** @brief One entry of the menu bar and the command palette. */
+  struct Command {
+    /** @brief Menu holding it. */
+    const char* menu;
+    /** @brief Which one, or nothing for a menu separator. */
+    std::optional<CommandId> id;
+    /** @brief Shortcut registered by the menu, possibly empty. */
+    const char* shortcut;
+    /** @brief Shortcut handled elsewhere, only shown, possibly empty. */
+    const char* keys;
+    /** @brief What it does. */
+    void (MainFrame::*run)();
+  };
+
+  /** @brief A context menu entry; an empty label is a separator. */
+  using Choice = std::pair<wxString, std::function<void()>>;
+
+  static std::span<const Command> Commands();
+  static wxString Title(const Command& command);
+  static const Command* CommandNamed(const wxString& title);
+  static std::vector<ListItem> CommandItems(const std::string& query);
+  void OpenPalette(const wxString& initial);
+  void Peek(MarkdownView& view, const ListItem& item);
+  void BuildMenus();
+  void Run(const Command& command);
+  wxWindow* BuildSidebar(wxWindow* parent);
+  wxWindow* BuildContent(wxWindow* parent);
+  wxWindow* BuildEmptyState(wxWindow* parent);
+  wxWindow* BuildBacklinks(wxWindow* parent);
+  void RefreshBacklinks();
+  void Popup(const std::vector<Choice>& choices);
+
+  void ApplyAppearance();
+  void ChangeSettings();
+  void RefreshSidebar();
+  void ShowCurrent();
+  void UpdateState();
+  void Recount();
+  void Report(const wxString& message, bool warning = false);
+  Document* Current() const { return documents_->Current(); }
+  Document* OpenNote(const std::string& id, bool preview = false);
+  std::optional<std::string> DropFolder(const ListItem& item,
+                                        const wxPoint& point) const;
+  void DragRow(const ListItem& item, const wxPoint& point);
+  void DropRow(const ListItem& item, const wxPoint& point);
+  void CreateNote(const std::string& name);
+  void NewNote(const std::string& folder = "");
+  std::optional<std::string> AskName(const std::string& current);
+  void RenameNote(const std::string& id);
+  void MoveNote(const std::string& id, const std::string& name);
+  void RenameFolder(const std::string& path);
+  void MoveFolder(const std::string& path, const std::string& name);
+  void DeleteFolder(const std::string& path);
+  void DuplicateNote(const std::string& id);
+  void TrashNote(const std::string& id);
+  void CopyPath(const std::string& id);
+  void NewFolder(const std::string& folder = "");
+  void RemoveFolder(const std::string& path);
+  void Reveal(const std::string& path, gui::Reveal how);
+  void ShowNote(const std::string& id) {
+    Reveal(id + ".md", gui::Reveal::kContaining);
+  }
+  void CloseTabs(const std::vector<Document*>& tabs);
+  void Activate(const ListItem& item);
+  void SidebarMenu(const ListItem* item);
+  void TabMenu(Document& document);
+  void EditorMenu(Document& document);
+  void ReaderMenu(Document& document);
+  void Follow(Document& from, const std::string& target);
+  void ShowAs(Document& document, View view);
+  Document* Editable();
+  MarkdownView* ActiveReader();
+  void CopyText(const wxString& text, const wxString& message);
+  void SetZoom(int zoom);
+  void Find(bool forward);
+  void ReloadExternalChanges();
+  void StartSync();
+  void ShowSync(const sync::AutoStatus& status);
+  void ReadServer();
+  void ShowConnection();
+  void SyncCommand();
+  void SetUpSync(wxWindow* parent);
+  void SetUpSyncCommand() { SetUpSync(this); }
+  void AddDeviceCommand();
+  void StartFresh();
+  void OfferSetup();
+  void RequestSync();
+  void Insert(Document& document, const std::string& markdown);
+  void AttachFiles(Document& document, const wxArrayString& files);
+  bool PasteAttachment(Document& document);
+  void InsertFileCommand();
+  void SaveLayout();
+  void HandleShortcut(wxKeyEvent& event);
+  void HandleClose(wxCloseEvent& event);
+
+  void NewNoteCommand() { NewNote(); }
+  void NewFolderCommand() { NewFolder(); }
+  void ContainingFolderCommand();
+  void AboutCommand();
+  void SaveCommand();
+  void RenameCommand();
+  void DuplicateCommand();
+  void TrashCommand();
+  void CloseTabCommand();
+  void CloseOthersCommand();
+  void CloseRightCommand();
+  void CloseAllCommand();
+  void ReopenCommand();
+  void QuitCommand() { Close(); }
+  void UndoCommand();
+  void RedoCommand();
+  void CutCommand();
+  void CopyCommand();
+  void PasteCommand();
+  void SelectAllCommand();
+  void FindCommand();
+  void SearchCommand();
+  void CopyPathCommand();
+  void PaletteCommand();
+  void ToggleSidebarCommand();
+  void FocusSidebarCommand();
+  void SplitRightCommand();
+  void SplitDownCommand();
+  void NextPaneCommand();
+  void ZoomInCommand() { SetZoom(settings_.zoom + 1); }
+  void ZoomOutCommand() { SetZoom(settings_.zoom - 1); }
+  void ZoomResetCommand() { SetZoom(0); }
+  void VimCommand();
+  void ThemeCommand();
+  void SettingsCommand();
+  void QuickOpenCommand();
+  void NextTabCommand();
+  void PreviousTabCommand();
+  void RevealCommand();
+  void ApplyFormat(markdown::Format format);
+  template <markdown::Format format>
+  void FormatCommand() {
+    ApplyFormat(format);
+  }
+  void LivePreviewCommand();
+  void FormatBarCommand();
+  void PreviewCommand();
+  void SidePreviewCommand();
+  void DiagramsCommand();
+  void FollowLinkCommand();
+  void ToggleBacklinksCommand();
+
+  /** @brief Runs an action, reporting what it throws. */
+  template <typename Action>
+  void Guard(Action action) {
+    try {
+      action();
+    } catch (const std::exception& error) {
+      Report(wxString::FromUTF8(error.what()), /*warning=*/true);
+    }
+  }
+
+  std::filesystem::path root_;
+  Workspace workspace_;
+  Settings settings_;
+  std::unique_ptr<wxEventFilter> wheel_;
+  wxSplitterWindow* splitter_ = nullptr;
+  wxWindow* sidebar_ = nullptr;
+  wxWindow* content_ = nullptr;
+  wxTextCtrl* search_ = nullptr;
+  NoteList* tree_ = nullptr;
+  Bar* title_ = nullptr;
+  Bar* status_ = nullptr;
+  Documents* documents_ = nullptr;
+  wxWindow* empty_ = nullptr;
+  // The choices of a new folder, over the empty state.
+  wxWindow* welcome_ = nullptr;
+  // Open while a server is being set up.
+  SyncDialog* sync_dialog_ = nullptr;
+  wxWindow* backlinks_ = nullptr;
+  Bar* backlinks_title_ = nullptr;
+  NoteList* backlink_list_ = nullptr;
+  wxWindow* find_bar_ = nullptr;
+  wxTextCtrl* find_ = nullptr;
+  wxTimer autosave_;
+  wxTimer recount_;
+  wxTimer clock_;
+  std::size_t words_ = 0;
+  wxString message_;
+  bool warning_ = false;
+  wxString notice_;
+  std::set<std::string> collapsed_;
+  bool chord_ = false;
+  // What the last contact with the server was like.
+  sync::AutoStatus connection_;
+  // Address of the server; empty if there is none.
+  wxString server_;
+  sync::SyncNews news_;
+  NoteVisits visits_;
+  // The message that goes away by itself.
+  wxString passing_;
+  // Last, so that it stops before what it reports to goes away.
+  std::unique_ptr<sync::AutoSync> sync_;
+};
+
+}  // namespace mandua::gui

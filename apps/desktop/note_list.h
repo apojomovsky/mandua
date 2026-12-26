@@ -1,0 +1,153 @@
+#pragma once
+
+#include <wx/scrolwin.h>
+
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <vector>
+
+#include "mandua/text.h"
+
+#include "desktop/scroll.h"
+#include "desktop/theme.h"
+
+namespace mandua::gui {
+
+/** @brief One row of a note list. */
+struct ListItem {
+  /** @brief What a row stands for. */
+  enum class Kind { kNote, kFolder, kCreate, kHeading };
+
+  /** @brief Kind of row. */
+  Kind kind = Kind::kNote;
+  /** @brief Note identifier, folder path or name to create. */
+  wxString key;
+  /** @brief Main text. */
+  wxString label;
+  /** @brief Secondary text drawn on the right. */
+  wxString detail;
+  /** @brief Indentation level. */
+  int depth = 0;
+  /** @brief For folders, whether the contents are shown. */
+  bool expanded = true;
+  /** @brief Characters of the label to highlight. */
+  std::vector<Span> marks = {};
+  /** @brief Text drawn after the label, dimmed. */
+  wxString line = {};
+  /** @brief Characters of that text to highlight. */
+  std::vector<Span> line_marks = {};
+  /** @brief Byte of the note to open it at, if not at its beginning. */
+  std::optional<std::size_t> at = {};
+};
+
+/** @brief Flat, keyboard and mouse driven list of notes and folders. */
+class NoteList : public wxScrolledCanvas {
+ public:
+  /** @brief Reactions to user input; unset entries are ignored. */
+  struct Handlers {
+    /** @brief A note was clicked or reached by keyboard. When unset, clicking
+     * activates. */
+    std::function<void(const ListItem&)> select;
+    /** @brief Enter or a double click, or any click on a folder. */
+    std::function<void(const ListItem&)> activate;
+    /** @brief Deletion of the selected row was requested. */
+    std::function<void(const ListItem&)> remove;
+    /** @brief A context menu was requested for a row, or `nullptr` for the
+     * empty area. */
+    std::function<void(const ListItem*)> menu;
+    /** @brief A row is being dragged; receives the pointer on the screen. */
+    std::function<void(const ListItem&, const wxPoint&)> drag;
+    /** @brief A dragged row was released there. */
+    std::function<void(const ListItem&, const wxPoint&)> drop;
+    /** @brief A drag was interrupted. */
+    std::function<void()> cancel;
+  };
+
+  /** @brief Creates an empty list.
+   * @param parent Owning window.
+   * @param background Theme colour of the background.
+   */
+  NoteList(wxWindow* parent, wxColour Theme::* background);
+
+  /** @brief Adopts the current theme and zoom. */
+  void Restyle();
+
+  /** @brief Gets the selected row.
+   * @return The row, or `nullptr`.
+   */
+  [[nodiscard]] const ListItem* Current() const;
+
+  /** @brief Sets the input handlers.
+   * @param handlers New handlers.
+   */
+  void SetHandlers(Handlers handlers);
+
+  /** @brief Replaces the rows.
+   * @param items New rows.
+   * @param selected Key of the note to highlight; may be absent.
+   */
+  void SetItems(std::vector<ListItem> items, const wxString& selected);
+
+  /** @brief Highlights a row already in the list, without reporting it.
+   * @param key Key of the row.
+   * @param kind Kind of the row; a folder may share its key with a note.
+   * @return False if no row holds it, leaving the selection unchanged.
+   */
+  bool Select(const wxString& key, ListItem::Kind kind = ListItem::Kind::kNote);
+
+  /** @brief Finds the folder at a point: the row there, or the one holding it.
+   * @param point Position on the screen.
+   * @return Folder path, empty for the top level; nothing outside the list.
+   */
+  [[nodiscard]] std::optional<wxString> FolderAt(const wxPoint& point) const;
+
+  /** @brief Highlights a folder and its contents as the target of a drag.
+   * @param folder Folder path, empty for the whole list; nothing to stop.
+   */
+  void Mark(std::optional<wxString> folder);
+
+  /** @brief Moves the selection and reports it.
+   * @param delta Rows to move; clamped to the list.
+   */
+  void Move(int delta);
+
+  /** @brief Moves the selection past headings and around the ends.
+   * @param delta 1 for the next row, -1 for the one before.
+   */
+  void Step(int delta);
+
+  /** @brief Activates the selected row, if any. */
+  void Activate();
+
+ private:
+  int RowHeight() const;
+  void Measure();
+  void Reveal(int row);
+  int RowAt(int y) const;
+  void Paint();
+  void DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const;
+  void HandleKey(wxKeyEvent& event);
+  void Press(const wxMouseEvent& event);
+  void Release(const wxMouseEvent& event);
+  void Point(const wxMouseEvent& event);
+  void Interrupt();
+  int RowAt(const wxMouseEvent& event) const { return RowAt(event.GetY()); }
+  bool Selected() const;
+  bool IsHeading(int row) const;
+  bool Marked(const ListItem& item) const;
+
+  wxColour Theme::* background_;
+  std::vector<ListItem> items_;
+  Handlers handlers_;
+  int selected_ = -1;
+  int hover_ = -1;
+  // The row a click or drag started on; rows may be replaced meanwhile.
+  std::optional<ListItem> pressed_;
+  wxPoint pressed_at_;
+  bool dragging_ = false;
+  std::optional<wxString> marked_;
+  Glide glide_;
+};
+
+}  // namespace mandua::gui

@@ -47,7 +47,7 @@ took 54 MB instead of 14, before the rest was made smaller too. The images for s
 other programs: nothing promises that its functions stay the same.
 
 Most of the size is libraries, so those are compiled here, for size, with only the
-parts in use. The `Dockerfile` has how:
+parts in use. `docker/dev.Dockerfile` has how:
 
 - The desktop app contains its own wxWidgets: the one of Debian brings 19 MB to use a
   third of it. GTK, and what comes with it, is still the one of the system. New versions
