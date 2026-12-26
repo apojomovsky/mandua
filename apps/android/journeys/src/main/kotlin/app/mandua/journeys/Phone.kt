@@ -47,7 +47,7 @@ open class Phone {
         val context = instrumentation.context
         val intent =
             Intent(Intent.ACTION_MAIN)
-                .setClassName(APP, "$APP.MainActivity")
+                .setClassName(APP, "app.mandua.MainActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         see(By.pkg(APP))
