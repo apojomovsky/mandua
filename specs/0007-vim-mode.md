@@ -1,9 +1,12 @@
-# Vim mode
+# 0007: Vim mode
+
+Status: accepted
 
 ## Scope
 
 Optional modal editing in the desktop and terminal editors, off by default. One
-core engine gives both the same behaviour.
+core engine gives both the same behaviour. The Android app has none, as its keys are for
+a real keyboard.
 
 ## Settings
 
@@ -18,7 +21,8 @@ core engine gives both the same behaviour.
 - A note opens in Normal mode. The current mode is always visible.
 - Insert mode leaves typing to the interface, including dead keys and input
   methods. `Esc` returns to Normal mode.
-- In the terminal, leaving Insert mode saves, and `Esc` in Normal mode saves and returns to the note list.
+- In the terminal, leaving Insert mode saves, and `Esc` in Normal mode saves and returns
+  to the note list.
 - Application shortcuts keep working in every mode.
 - In the terminal, dragging the mouse selects as `v` does.
 

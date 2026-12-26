@@ -41,8 +41,8 @@ and undo are those of the system.
 - **Note**: editing with [live preview](0015-live-editing.md), and a row of formats above
   the keyboard. The formatted view is one tap away.
 - **Connect to Server**: the steps of [spec 0021](0021-easy-sync-setup.md).
-- **Settings**: the ones of the core that apply here, the connection, and *About* with
-  the licences of everything inside.
+- **Settings**: light or dark, accent, live preview, formatting bar, backlinks and automatic
+  synchronization; the connection; and *About*, with the licences of everything inside.
 - **Diagram**: one diagram, to zoom and move around.
 
 ## Behaviour
@@ -53,7 +53,7 @@ and undo are those of the system.
 - Checkboxes are ticked with a tap. Diagrams and images show in place of their lines;
   a tap opens the lines, and another on the picture shows a diagram on its own.
 - With the cursor in a link, a button opens it. In the formatted view a tap does.
-  Web addresses open in the browser.
+  Web addresses open in the browser, and attachments in the app that Android offers.
 - Sizes of text follow the ones chosen in Android.
 - *Insert File* takes any file that the system offers.
 
@@ -74,7 +74,7 @@ and undo are those of the system.
   that are only on the phone say so.
 - It only asks for the network and what Android needs to synchronize in the background:
   to know when there is a network, stay awake meanwhile and go on after a restart.
-- Links and images stay inside the notes, as in spec 0011.
+- Links and images stay inside the notes, as in [spec 0011](0011-markdown-preview.md).
 
 ## Development
 
@@ -97,7 +97,10 @@ and undo are those of the system.
 | --- | --- |
 | Unit | The bridge on a computer; the logic of screens in the Java machine |
 | Integration | Kotlin with the real core, in the Java machine; every test of the core on Android |
-| End to end | The app in an emulator, used by touch and keyboard, with a real server and a second device |
+| End to end | The app in emulators, used by touch and keyboard, alone and with a real server and a second device |
+
+The emulator is x86-64. The app for ARM is compiled the same way, but has not been run on a
+phone yet.
 
 ## Not included
 

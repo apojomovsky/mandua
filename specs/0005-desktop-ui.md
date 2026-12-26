@@ -1,4 +1,7 @@
-# Desktop UI: first usable slice
+# 0005: Desktop UI
+
+Status: accepted. The first usable version; the [workbench](0009-desktop-workbench.md)
+extends it and applies where they differ.
 
 The look follows Zed and Obsidian: one dark window, a quiet sidebar, a centred
 writing column and keyboard access to everything. Linux first, using wxWidgets.
@@ -15,8 +18,8 @@ writing column and keyboard access to everything. Linux first, using wxWidgets.
    conflict copy and the user is told. An unedited note is reloaded when the
    window regains focus.
 5. Content that is not valid UTF-8, or contains NUL, is shown read-only.
-6. Quick open (`Ctrl+P`) matches note paths fuzzily and offers to create a note
-   for an unmatched name. `Ctrl+N` creates a note.
+6. Quick open (`Ctrl+P`) [finds notes](0022-finder.md) and offers to create one for an
+   unmatched name. `Ctrl+N` creates a note.
 7. Moving a note to the trash requires confirmation.
 8. If saving fails, the text is kept and closing the window asks before
    discarding it.

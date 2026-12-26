@@ -9,9 +9,10 @@ buttons for common formatting. Notes stay plain Markdown: only typing, a
 formatting action or ticking a box changes a file.
 
 What is text and what is a symbol comes from the parser of the formatted view
-(spec 0011), and formatting is worked out in the core, so later interfaces can
-share both. Neither is a note operation, so there is no MCP tool. The terminal
-app follows [spec 0017](0017-terminal-editor.md).
+([spec 0011](0011-markdown-preview.md)), and formatting is worked out in the core, so all
+apps share both. Neither is a note operation, so there is no MCP tool. The terminal
+app follows [spec 0017](0017-terminal-editor.md), and the Android app
+[spec 0028](0028-android-app.md).
 
 ## Live preview
 

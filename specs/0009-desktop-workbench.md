@@ -1,4 +1,6 @@
-# Desktop workbench
+# 0009: Desktop workbench
+
+Status: accepted
 
 Extends the [first desktop slice](0005-desktop-ui.md). Where the two differ,
 this one applies. Behaviour and shortcuts follow VS Code.
@@ -56,10 +58,9 @@ restores its notes in one pane.
 
 ## Commands
 
-Every command appears in the menu bar or the command palette, both built from
-one table; the terminal app shares its names, see
-[spec 0018](0018-commands.md). Context menus exist for the editor, sidebar notes, folders, the empty
-sidebar and tabs.
+Every command appears in the menu bar or the command palette, both built from one table;
+the other apps share its names, see [spec 0018](0018-commands.md). Context menus exist for
+the editor, sidebar notes, folders, the empty sidebar and tabs.
 
 | Keys | Command |
 | --- | --- |
@@ -84,8 +85,8 @@ sidebar and tabs.
 ## Settings
 
 Changes apply immediately and persist: theme (dark, light), accent colour, zoom,
-editor font and size, column width, line numbers, word wrap, tab width, autosave
-delay and Vim mode. Zoom scales the whole
+editor font and size, column width, live preview, formatting bar, line numbers, word
+wrap, tab width, autosave delay, automatic sync and Vim mode. Zoom scales the whole
 interface together: text, menus, dialogs, tabs and panels. `Ctrl+scroll` does the
 same anywhere in the window.
 

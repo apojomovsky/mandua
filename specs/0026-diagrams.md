@@ -3,7 +3,8 @@
 Status: accepted
 
 A code block marked `mermaid` is shown as a diagram, as on GitHub:
-a picture in the desktop app, and a drawing of lines and text in the terminal app.
+a picture in the desktop and Android apps, and a drawing of lines and text in the terminal
+app.
 
 ## Engine
 
@@ -25,19 +26,22 @@ wider than their boxes, which are measured a little too narrow and cut letters.
 Left out of the build: the ELK layout, whose licence (EPL-2.0) is not permissive, and
 formulas, PDF and JPEG.
 
-## Both apps
+## Every app
 
 - The language is the first word after the fence, in any case.
 - Diagrams are drawn in the classic look of Mermaid, dark or light like the app.
-- In the desktop app, boxes, lines and text take the colours of the app, unless the
+- In pictures, boxes, lines and text take the colours of the app, unless the
   diagram chooses a theme. Slices, branches, sections and
   bars have a set of colours for dark and one for light, in which text can be read.
 - What cannot be drawn is shown as the code it is, with one line saying why.
 - A note is not trusted. Drawing reads no files and uses no network, links in diagrams do
-  nothing, and size and time are limited, as Mermaid does with 50,000 characters.
+  nothing, and size and time are limited, as Mermaid does with 50,000 characters. Reading
+  the fonts, before the first one, does not count as time of the diagram.
+- Text has the font of the app. A diagram with letters that it lacks, such as Japanese, uses
+  the fonts of the system.
 - A drawing is kept until the note, the theme or the width changes, so typing beside a
   preview only draws the diagram that changed.
-- The live preview of the desktop app shows them too, as
+- The live preview of the desktop and Android apps shows them too, as
   [spec 0015](0015-live-editing.md) says. In the terminal app, editing shows the source.
 
 ## Desktop app
@@ -45,6 +49,12 @@ formulas, PDF and JPEG.
 - A diagram is as large as the text around it asks for, and never wider than the column.
 - It is drawn for the pixels of the screen, not scaled.
 - Clicking it opens it in a window of its own, to zoom and move around.
+
+## Android app
+
+- The same pictures. A tap while editing shows the source; one on a picture shows it on its
+  own, to zoom and move around.
+- The engine is compiled for the processors of phones in the Android image.
 
 ## Terminal app
 
@@ -60,7 +70,7 @@ They read and write the source of diagrams, which they understand better than pi
 
 ## Acceptance criteria
 
-- Every kind of diagram that Mermaid documents is drawn in both apps.
+- Every kind of diagram that Mermaid documents is drawn as a picture and as text.
 - Broken, endless or enormous diagrams neither end nor hang the app.
 - The installed program draws them without Docker, a browser or network access.
 - Opening a note without diagrams takes as long as before.

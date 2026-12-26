@@ -1,4 +1,6 @@
-# Markdown store: initial storage slice
+# 0002: Markdown store
+
+Status: accepted
 
 ## Acceptance criteria
 
@@ -17,5 +19,7 @@
 5. Removing an existing note succeeds; removing a missing note reports false.
    Filesystem errors are surfaced, not silently interpreted as success.
 6. Tests exercise validation, persistence, external changes, and errors in
-   isolated temporary directories. This is not yet a notebook, index, desktop
-   app, TUI, MCP server, sync server, or encryption implementation.
+   isolated temporary directories.
+
+Folders without notes, and moving or trashing whole ones, are in
+[spec 0016](0016-folders.md).

@@ -4,7 +4,9 @@ Status: accepted
 
 Lets an AI agent on any computer use the notes, with one command to install what it
 needs. Extends the [MCP server](0006-mcp-server.md) and the
-[easy set-up](0021-easy-sync-setup.md).
+[easy set-up](0021-easy-sync-setup.md). The `make agent-*` commands below work from the
+source; the installed program has them as `mandua agent ...`, see
+[spec 0024](0024-installed-program.md).
 
 ## How it works
 

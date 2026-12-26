@@ -13,10 +13,10 @@ so other editors show them and they synchronize like any file.
 - Pasting a picture or copied files into a note adds them.
 - Files can be dropped on the editor, or chosen with *Insert File*.
 - Pictures are inserted as images and other files as links.
-- Following a link to a file copies its path, as the app cannot open programs
-  from its container.
+- Following a link to a file copies its path: from the source the app runs in a
+  container and cannot open programs.
 
-The development container sees only the notes folder and, read-only, the folders
+That container sees only the notes folder and, read-only, the folders
 listed in `FILES` (by default `Downloads` and `Pictures`).
 
 ## Agents
@@ -35,4 +35,5 @@ listed in `FILES` (by default `Downloads` and `Pictures`).
 - Nothing is read or written through symbolic links or in hidden files.
 
 The terminal app lists folders to pick a file from; see
-[spec 0020](0020-terminal-splits.md). It cannot paste pictures or copied files.
+[spec 0020](0020-terminal-splits.md). It cannot paste pictures or copied files. The
+Android app takes any file that the system offers, and opens attachments with other apps.

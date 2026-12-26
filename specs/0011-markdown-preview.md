@@ -4,8 +4,9 @@ Status: accepted
 
 ## Scope
 
-Notes can be read as formatted text in the desktop and terminal apps. The parser
-lives in the core, so later interfaces show notes the same way. Agents get the
+Notes can be read as formatted text in every app; for the one on a phone see
+[spec 0028](0028-android-app.md). The parser
+lives in the core, so all show notes the same way. Agents get the
 Markdown source from `read_note`, so there is no MCP tool.
 
 Supported: CommonMark, tables, task lists, strikethrough, bare links,
@@ -26,7 +27,7 @@ although strict Markdown would join them.
 - Switching keeps the place: what was at the top stays there, and going back without
   having scrolled returns to exactly where the editor was.
 - Clicking a link to another note opens it. Other addresses are copied to the
-  clipboard, as the app cannot start a browser from its container.
+  clipboard: from the source the app runs in a container and cannot start a browser.
 - Local images inside the notes folder are shown.
 
 ## Terminal

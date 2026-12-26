@@ -7,11 +7,14 @@ Replaces the first step of the [desktop setup](0012-desktop-sync-setup.md) and
 gives the terminal app the same steps. Encryption of notes, conflicts and the
 synchronization itself do not change.
 
+The `make server-*` commands below work from the source. The installed program has the
+same ones as `mandua server ...`, see [spec 0024](0024-installed-program.md).
+
 ## Goals
 
 - One command puts a server on another computer. No file to edit, no secret to
   invent, no proxy or tunnel.
-- A device joins by pasting one code, in either app.
+- A device joins by pasting one code, in any app.
 - The server's data is in a directory the user chose, can see and can back up.
 
 Not included: finding servers on the network, QR codes, revoking a single device,
@@ -110,8 +113,8 @@ to `mandua-server` in the home directory.
 
 ## Joining from the apps
 
-*Connect to Server* is the same in both apps, from the command list, the settings, or
-*Sync Now* before being set up. The terminal app shows it as a panel, and works
+*Connect to Server* has the same steps in every app, from the command list, the settings,
+or *Sync Now* before being set up. The terminal app shows it as a panel, and works
 with keyboard and mouse.
 
 1. **Connection code.** A code already on the clipboard is not read without
@@ -150,15 +153,6 @@ fresh is remembered. Writing a note is always possible meanwhile.
 - MCP has no setup tool on purpose: codes, passphrases and recovery keys should not
   pass through an AI model. This is an exception to its parity with the apps.
 - The steps live in the core library, not in the apps, for other front ends.
-
-## Order of work
-
-Each step is a commit that works by itself.
-
-1. Data directory, refusing volumes, backup.
-2. Certificate, token, connection code; `sync setup` with a code.
-3. Install, update, code, backup, restore and uninstall commands.
-4. Setup in both apps, *Add Another Device*, first launch.
 
 ## Acceptance criteria
 

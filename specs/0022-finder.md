@@ -5,7 +5,8 @@ Status: accepted
 ## Scope
 
 `Ctrl+P` opens a popup that finds a note by its name or by what it says, and shows it
-before it is opened. The desktop and terminal apps rank alike and use the same keys.
+before it is opened. The desktop and terminal apps rank alike and use the same keys. The
+Android app ranks alike too, on a screen of its own without the note beside it.
 Creating notes and `>` for commands stay as in [quick open](0018-commands.md).
 
 ## Names
@@ -25,9 +26,10 @@ Creating notes and `>` for commands stay as in [quick open](0018-commands.md).
 Notes used lately come first, the one being shown not among them: `Ctrl+P` and
 `Enter` goes back to the previous note, and again returns.
 
-A note counts as used after being shown for a second, so that arrowing through the
-list does not count, when it is chosen or created in the finder, or when it is shown
-as the finder opens. Up to 50 are kept in `.mandua/recent`, on this device only and shared by both apps. They follow renames.
+A note counts as used after being shown for a second, so that arrowing through the list
+does not count, when it is chosen or created in the finder, or when it is shown as the
+finder opens. Up to 50 are kept in `.mandua/recent`, on this device only and shared by
+both apps. They follow renames.
 
 ## Text
 
