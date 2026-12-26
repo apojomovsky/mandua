@@ -104,21 +104,27 @@ class DiagramCanvas final : public wxWindow {
       held_ = event.GetPosition();
       if (!HasCapture()) CaptureMouse();
     });
-    Bind(wxEVT_LEFT_UP, [this](wxMouseEvent&) {
-      if (HasCapture()) ReleaseMouse();
+    // It is let go where it ends, as the last moves may not have been told.
+    Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
+      if (!HasCapture()) return;
+      ReleaseMouse();
+      DragTo(event.GetPosition());
     });
     Bind(wxEVT_MOUSE_CAPTURE_LOST, [](wxMouseCaptureLostEvent&) {});
     Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
-      if (!HasCapture()) return;
-      const wxPoint moved = event.GetPosition() - held_;
-      held_ = event.GetPosition();
-      Move(moved.x, moved.y);
+      if (HasCapture()) DragTo(event.GetPosition());
     });
     Turn(current_);
   }
 
  private:
   static constexpr double kStep = 1.2;
+
+  void DragTo(wxPoint position) {
+    const wxPoint moved = position - held_;
+    held_ = position;
+    if (moved != wxPoint()) Move(moved.x, moved.y);
+  }
 
   void Turn(std::size_t which) {
     current_ = which;

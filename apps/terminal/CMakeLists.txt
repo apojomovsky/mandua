@@ -6,7 +6,16 @@ add_executable(mandua-tui main.cc)
 target_link_libraries(mandua-tui PRIVATE mandua_tui_lib)
 
 if(BUILD_TESTING)
-  add_executable(mandua_terminal_tests tests/tui_test.cc tests/tui_setup_test.cc tests/tui_spanish_test.cc)
+  add_executable(mandua_terminal_tests
+                 tests/tui_editing_test.cc
+                 tests/tui_folders_test.cc
+                 tests/tui_mouse_test.cc
+                 tests/tui_palette_test.cc
+                 tests/tui_panes_test.cc
+                 tests/tui_setup_test.cc
+                 tests/tui_spanish_test.cc
+                 tests/tui_tabs_test.cc
+                 tests/tui_test.cc)
   target_link_libraries(mandua_terminal_tests PRIVATE mandua_tui_lib)
   mandua_discover_tests(mandua_terminal_tests)
 endif()
