@@ -8,7 +8,8 @@ the user can choose another in the settings.
 ## Choosing
 
 - *Language* in the settings of every app: *System*, *English*, *Español*. It takes effect at
-  once on Android; on computers, when the app is opened again, which the setting says.
+  once on Android and in the terminal; on the desktop, when the app is opened again, which
+  the setting says.
 - *System* means Spanish for any Spanish (`es`, `es-PY`, `es-MX`, `es-ES`...) and English for
   every other language. On Linux it is what `LC_ALL`, `LC_MESSAGES` and `LANG` say, in that
   order.
@@ -47,7 +48,8 @@ the user can choose another in the settings.
   text shown to the user and fails if it has no translation, if a translation is of no text
   any more, or if the places to fill in differ.
 - Programs do not decide anything by reading a text meant for people.
-- Buttons that GTK or Android provide are in the language of the system.
+- Windows that GTK or Android provide, as the one that chooses a file, are in the
+  language of the system.
 
 ## Acceptance criteria
 

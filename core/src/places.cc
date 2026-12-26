@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "mandua/language.h"
+
 namespace mandua {
 namespace {
 
@@ -25,7 +27,7 @@ void SetPlaces(Places places) {
 }
 
 const Places& CurrentPlaces() {
-  if (!Current()) throw std::logic_error("Nobody told where to keep files");
+  if (!Current()) throw std::logic_error(Tr("Nobody told where to keep files"));
   return *Current();
 }
 

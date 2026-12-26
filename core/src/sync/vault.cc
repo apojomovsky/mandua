@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "mandua/language.h"
+
 #include "sync/crypto.h"
 
 namespace mandua::sync {
@@ -38,7 +40,7 @@ std::optional<std::string> Open(std::string_view key,
 
 std::string Close(std::string_view key, std::string_view associated,
                   std::string_view plaintext) {
-  if (key.size() != kKeyBytes) throw std::invalid_argument("Invalid key");
+  if (key.size() != kKeyBytes) throw std::invalid_argument(Tr("Invalid key"));
   std::string sealed = RandomBytes(kNonceBytes);
   sealed.resize(kNonceBytes + plaintext.size() + kTagBytes);
   crypto_aead_xchacha20poly1305_ietf_encrypt(
@@ -57,7 +59,7 @@ std::string PassphraseKey(std::string_view passphrase, std::string_view salt,
                     passphrase.size(), Bytes(salt), operations,
                     static_cast<std::size_t>(memory),
                     crypto_pwhash_ALG_ARGON2ID13) != 0) {
-    throw std::runtime_error("Cannot derive a key from the passphrase");
+    throw std::runtime_error(Tr("Cannot derive a key from the passphrase"));
   }
   return key;
 }
@@ -91,7 +93,7 @@ std::string Associated(std::string_view vault_id) {
 std::string Subkey(const VaultKey& key, std::uint64_t number) {
   Initialize();
   if (key.key.size() != crypto_kdf_KEYBYTES) {
-    throw std::invalid_argument("Invalid vault key");
+    throw std::invalid_argument(Tr("Invalid vault key"));
   }
   std::string subkey(kKeyBytes, '\0');
   crypto_kdf_derive_from_key(Bytes(subkey), subkey.size(), number, "mandua01",
@@ -103,7 +105,7 @@ std::string Subkey(const VaultKey& key, std::uint64_t number) {
 
 void Initialize() {
   if (sodium_init() < 0) {
-    throw std::runtime_error("Cannot initialize cryptography");
+    throw std::runtime_error(Tr("Cannot initialize cryptography"));
   }
 }
 
@@ -127,7 +129,7 @@ std::string Unhex(const std::string& hex) {
   if (sodium_hex2bin(Bytes(bytes), bytes.size(), hex.data(), hex.size(),
                      nullptr, &length, nullptr) != 0 ||
       length * 2 != hex.size()) {
-    throw std::runtime_error("Invalid hexadecimal field");
+    throw std::runtime_error(Tr("Invalid hexadecimal field"));
   }
   return bytes;
 }
@@ -143,7 +145,8 @@ std::string Hash(std::string_view data, std::string_view key) {
 NewVault CreateVault(Remote& remote, std::string_view passphrase,
                      KdfCost cost) {
   if (passphrase.size() < 8) {
-    throw std::invalid_argument("Use a passphrase of at least 8 characters");
+    throw std::invalid_argument(
+        Tr("Use a passphrase of at least 8 characters"));
   }
   const std::string recovery = RandomBytes(kKeyBytes);
   NewVault created{{Hex(RandomBytes(16)), RandomBytes(kKeyBytes)},
@@ -159,14 +162,14 @@ NewVault CreateVault(Remote& remote, std::string_view passphrase,
       associated, created.key.key);
   record.recovery_wrap = Close(Hash(recovery, {}), associated, created.key.key);
   if (!remote.CreateVault(record)) {
-    throw std::runtime_error("The server already has a vault");
+    throw std::runtime_error(Tr("The server already has a vault"));
   }
   return created;
 }
 
 VaultKey UnlockVault(Remote& remote, std::string_view secret) {
   const auto record = remote.Vault();
-  if (!record) throw std::runtime_error("The server has no vault");
+  if (!record) throw std::runtime_error(Tr("The server has no vault"));
   const std::string associated = Associated(record->id);
   std::optional<std::string> key;
   if (const auto recovery = ParseRecoveryKey(secret)) {
@@ -177,7 +180,7 @@ VaultKey UnlockVault(Remote& remote, std::string_view secret) {
         PassphraseKey(secret, record->salt, record->operations, record->memory),
         associated, record->passphrase_wrap);
   }
-  if (!key) throw std::runtime_error("Wrong passphrase or recovery key");
+  if (!key) throw std::runtime_error(Tr("Wrong passphrase or recovery key"));
   return {record->id, *key};
 }
 
@@ -194,7 +197,7 @@ std::string Unseal(const VaultKey& key, std::string_view object_id,
                    std::string_view sealed) {
   auto plaintext = Open(Subkey(key, 1), object_id, sealed);
   if (!plaintext) {
-    throw std::runtime_error("The server returned altered content");
+    throw std::runtime_error(Tr("The server returned altered content"));
   }
   return *std::move(plaintext);
 }

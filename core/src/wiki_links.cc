@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <tuple>
 
+#include "mandua/language.h"
+
 namespace mandua {
 namespace {
 
@@ -112,7 +114,7 @@ std::vector<WikiLink> FindWikiLinks(std::string_view source) {
   Finder finder{source, {}};
   if (md_parse(source.data(), static_cast<MD_SIZE>(source.size()), &parser,
                &finder) != 0) {
-    throw std::runtime_error("Cannot read this Markdown");
+    throw std::runtime_error(Tr("Cannot read this Markdown"));
   }
   return std::move(finder.links);
 }

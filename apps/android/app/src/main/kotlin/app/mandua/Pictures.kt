@@ -5,6 +5,7 @@ import android.util.LruCache
 import app.mandua.core.Colours
 import app.mandua.core.CoreException
 import app.mandua.core.Notebook
+import app.mandua.core.tr
 import app.mandua.editor.Picture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -116,7 +117,7 @@ class Pictures(private val model: Model, private val scope: CoroutineScope) {
                     )
                 Picture(BitmapFactory.decodeByteArray(file, 0, file.size))
             } catch (error: CoreException) {
-                Picture(null, error.message.orEmpty().ifEmpty { "It cannot be drawn" })
+                Picture(null, error.message.orEmpty().ifEmpty { tr("It cannot be drawn") })
             }
         }
 

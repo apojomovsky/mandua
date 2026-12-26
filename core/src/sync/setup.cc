@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "mandua/language.h"
 #include "mandua/settings.h"
 #include "mandua/sync/http.h"
 
@@ -85,7 +86,7 @@ void Setup::Unlock(std::string secret) {
 
 void Setup::Create(std::string passphrase, std::string_view repeated) {
   if (!At(SetupStep::kCreate)) return;
-  if (passphrase != repeated) return Fail("The passphrases differ");
+  if (passphrase != repeated) return Fail(Tr("The passphrases differ"));
   Run(
       [this, passphrase = std::move(passphrase)](SetupState& next) {
         const auto created = CreateVault(*remote_, passphrase, cost_);
@@ -142,8 +143,9 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
       work(next);
     } catch (const Unreachable& error) {
       next = before;
-      next.error = std::string(error.what()) +
-                   ". Is it running, and is this computer on its network?";
+      next.error =
+          Tr("{0}. Is it running, and is this computer on its network?",
+             error.what());
     } catch (const std::exception& error) {
       next = before;
       next.error = error.what();
@@ -159,44 +161,48 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
 StepText TextOf(const SetupState& state) {
   switch (state.step) {
     case SetupStep::kServer:
-      return {"Connect to your server",
-              "Keep these notes on your own server. They are encrypted before "
-              "they leave this device. Paste the connection code that "
-              "installing the server printed, or that another device shows in "
-              "Add Another Device."};
+      return {Tr("Connect to your server"),
+              Tr("Keep these notes on your own server. They are encrypted "
+                 "before they leave this device. Paste the connection code "
+                 "that installing the server printed, or that another device "
+                 "shows in Add Another Device.")};
     case SetupStep::kUnlock:
-      return {"Unlock your notes",
-              std::string("This server already holds notes. Enter their "
-                          "passphrase to add this device.") +
-                  (state.combines
-                       ? " This folder and the server both have files: they "
-                         "will be combined, and nothing is deleted."
-                       : "")};
+      return {
+          Tr("Unlock your notes"),
+          Tr("This server already holds notes. Enter their passphrase to add "
+             "this device.") +
+              (state.combines
+                   ? ' ' + Tr("This folder and the server both have files: "
+                              "they will be combined, and nothing is "
+                              "deleted.")
+                   : "")};
     case SetupStep::kCreate:
-      return {"Choose a passphrase",
-              "This server is new. The passphrase encrypts your notes, and the "
-              "server never learns it. Your other devices will ask for it."};
+      return {
+          Tr("Choose a passphrase"),
+          Tr("This server is new. The passphrase encrypts your notes, and the "
+             "server never learns it. Your other devices will ask for it.")};
     case SetupStep::kRecovery:
-      return {"Save your recovery key",
-              "It unlocks your notes if you forget the passphrase. It is shown "
-              "only now, so keep it somewhere safe."};
+      return {Tr("Save your recovery key"),
+              Tr("It unlocks your notes if you forget the passphrase. It is "
+                 "shown only now, so keep it somewhere safe.")};
     case SetupStep::kDone:
       break;
   }
-  return {"First synchronization",
-          "This device is connected. From now on it synchronizes by itself, "
-          "and you can go on working meanwhile."};
+  return {Tr("First synchronization"),
+          Tr("This device is connected. From now on it synchronizes by itself, "
+             "and you can go on working meanwhile.")};
 }
 
 std::string DeviceCode(const std::filesystem::path& root) {
   const auto config = LoadConfig(root);
   if (!config) {
-    throw std::runtime_error("Connect to a server first, to have one to share");
+    throw std::runtime_error(
+        Tr("Connect to a server first, to have one to share"));
   }
   if (config->server.fingerprint.empty()) {
     throw std::runtime_error(
-        "This folder was set up without a code. Give the other device the same "
-        "address and token");
+        Tr("This folder was set up without a code. Give the other device the "
+           "same address and token"));
   }
   return ConnectionCode(config->server);
 }

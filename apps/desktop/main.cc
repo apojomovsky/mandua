@@ -12,6 +12,7 @@
 #include <fontconfig/fontconfig.h>
 #endif
 
+#include "mandua/language.h"
 #include "mandua/notes_folder.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
@@ -38,7 +39,7 @@ class Application : public wxApp {
  public:
   bool OnInit() override {
     if (argc > 2) {
-      wxMessageOutput::Get()->Printf("Usage: mandua-gui [<notes-directory>]\n");
+      wxMessageOutput::Get()->Printf("mandua-gui [<folder>]\n");
       return false;
     }
     wxInitAllImageHandlers();
@@ -47,6 +48,7 @@ class Application : public wxApp {
                             ? std::filesystem::path(argv[1].fn_str().data())
                             : mandua::NotesFolder();
       mandua::AdoptSettings(root);
+      mandua::Speak(mandua::LoadSettings(root).language);
       frame_ = new mandua::gui::MainFrame(root);
     } catch (const std::exception& error) {
       wxMessageBox(wxString::FromUTF8(error.what()), "Mandu'a");

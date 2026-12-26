@@ -12,8 +12,10 @@
 #include <unistd.h>
 #endif
 
+#include "mandua/language.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/sync.h"
+#include "mandua/text.h"
 
 namespace mandua {
 namespace {
@@ -58,7 +60,7 @@ std::string Secret(const char* variable, const std::string& prompt) {
   {
     const HiddenInput hidden;
     if (!std::getline(std::cin, value)) {
-      throw std::runtime_error("No " + prompt + " given");
+      throw std::runtime_error(Tr("Nothing was given for: {0}", prompt));
     }
   }
   std::cerr << '\n';
@@ -82,38 +84,41 @@ sync::VaultKey Unlock(sync::Remote& remote,
     if (before && before->key.vault_id == vault->id) return before->key;
     for (int left = Interactive() ? 2 : 0;; --left) {
       const auto secret =
-          Secret("MANDUA_PASSPHRASE", "Passphrase or recovery key");
+          Secret("MANDUA_PASSPHRASE", Tr("Passphrase or recovery key"));
       try {
         return sync::UnlockVault(remote, secret);
       } catch (const sync::Unreachable&) {
         throw;
       } catch (const std::exception& error) {
         if (left == 0) throw;
-        std::cerr << error.what() << ". Try again.\n";
+        std::cerr << error.what() << ". " << Tr("Try again.") << '\n';
       }
     }
   }
-  std::cerr
-      << "This server is new. Choose a passphrase: it encrypts your notes, and "
-         "your other devices will ask for it.\n";
-  const auto passphrase = Secret("MANDUA_PASSPHRASE", "Passphrase");
+  std::cerr << Tr("This server is new. Choose a passphrase: it encrypts your "
+                  "notes, and your other devices will ask for it.")
+            << '\n';
+  const auto passphrase = Secret("MANDUA_PASSPHRASE", Tr("Passphrase"));
   if (std::getenv("MANDUA_PASSPHRASE") == nullptr &&
-      Secret(nullptr, "Passphrase again") != passphrase) {
-    throw std::runtime_error("The passphrases differ");
+      Secret(nullptr, Tr("Passphrase again")) != passphrase) {
+    throw std::runtime_error(Tr("The passphrases differ"));
   }
   const auto created = sync::CreateVault(remote, passphrase);
-  std::cout << "Recovery key, shown only now. Keep it somewhere safe:\n  "
-            << created.recovery_key << std::endl;
+  std::cout << Tr("Recovery key, shown only now. Keep it somewhere safe:")
+            << "\n  " << created.recovery_key << std::endl;
   if (Interactive()) {
-    std::cerr << "Press Enter once you have saved it. ";
+    std::cerr << Tr("Press Enter once you have saved it.") << ' ';
     std::string line;
     std::getline(std::cin, line);
   }
   return created.key;
 }
 
-void Print(const char* what, const std::vector<std::string>& paths) {
-  for (const auto& path : paths) std::cout << what << "  " << path << '\n';
+void Print(const std::string& what, const std::vector<std::string>& paths) {
+  constexpr std::size_t column = 11;
+  const auto used = CountCharacters(what);
+  const std::string gap(used < column ? column - used : 1, ' ');
+  for (const auto& path : paths) std::cout << what << gap << path << '\n';
 }
 
 }  // namespace
@@ -123,11 +128,12 @@ int SyncCommand(const std::filesystem::path& root,
   const bool setup = !arguments.empty();
   if (setup && (arguments[0] != "setup" || arguments.size() > 3 ||
                 (arguments.size() == 3 && arguments[2] != "--allow-http"))) {
-    std::cerr << "Usage: mandua <notes> sync\n"
-                 "       mandua <notes> sync setup\n"
-                 "       mandua <notes> sync setup <url> [--allow-http]\n"
-                 "Setting up asks for the connection code of the server, or "
-                 "for its token if a URL is given.\n";
+    std::cerr << "mandua <notes> sync\n"
+                 "mandua <notes> sync setup\n"
+                 "mandua <notes> sync setup <url> [--allow-http]\n"
+              << Tr("Setting up asks for the connection code of the server, or "
+                    "for its token if a URL is given.")
+              << '\n';
     return 2;
   }
   std::filesystem::create_directories(root);
@@ -137,10 +143,11 @@ int SyncCommand(const std::filesystem::path& root,
     const auto before = sync::LoadConfig(root);
     config.emplace();
     if (arguments.size() == 1) {
-      config->server =
-          sync::ParseConnectionCode(Secret("MANDUA_CODE", "Connection code"));
+      config->server = sync::ParseConnectionCode(
+          Secret("MANDUA_CODE", Tr("Connection code")));
     } else {
-      config->server = {arguments[1], Secret("MANDUA_TOKEN", "Server token"),
+      config->server = {arguments[1],
+                        Secret("MANDUA_TOKEN", Tr("Server token")),
                         arguments.size() == 3};
     }
     remote = sync::Connect(config->server);
@@ -149,23 +156,24 @@ int SyncCommand(const std::filesystem::path& root,
   } else {
     config = sync::LoadConfig(root);
     if (!config) {
-      std::cerr << "These notes are not connected to a server yet. To do it: "
-                   "mandua connect\n";
+      std::cerr << Tr("These notes are not connected to a server yet. To do "
+                      "it: mandua connect")
+                << '\n';
       return 1;
     }
     remote = sync::Connect(config->server);
   }
   const auto report = sync::Synchronize(root, *remote, config->key);
-  Print("sent     ", report.uploaded);
-  Print("received ", report.downloaded);
-  Print("merged   ", report.merged);
-  Print("trashed  ", report.trashed);
-  Print("conflict ", report.conflicts);
-  Print("pending  ", report.pending);
-  std::cout << "Sent " << report.uploaded.size() << ", received "
-            << report.downloaded.size() << ", conflicts "
-            << report.conflicts.size() << ", pending " << report.pending.size()
-            << ".\n";
+  Print(Tr("sent"), report.uploaded);
+  Print(Tr("received"), report.downloaded);
+  Print(Tr("merged"), report.merged);
+  Print(Tr("trashed"), report.trashed);
+  Print(Tr("conflict"), report.conflicts);
+  Print(Tr("pending"), report.pending);
+  std::cout << Tr("Sent {0}, received {1}, conflicts {2}, pending {3}.",
+                  report.uploaded.size(), report.downloaded.size(),
+                  report.conflicts.size(), report.pending.size())
+            << '\n';
   return report.pending.empty() ? 0 : 1;
 }
 

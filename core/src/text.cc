@@ -1,5 +1,6 @@
 #include "mandua/text.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 
@@ -149,6 +150,13 @@ std::string FoldCase(std::string_view text) {
     }
   }
   return folded;
+}
+
+std::size_t CountCharacters(std::string_view text) {
+  return static_cast<std::size_t>(
+      std::count_if(text.begin(), text.end(), [](char c) {
+        return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U;
+      }));
 }
 
 std::size_t CountWords(std::string_view text) {

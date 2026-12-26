@@ -16,6 +16,7 @@
 #include <system_error>
 #include <utility>
 
+#include "desktop/language.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -121,11 +122,9 @@ class DiagramCanvas final : public wxWindow {
 
   void Turn(std::size_t which) {
     current_ = which;
-    wxString title = "Diagram";
-    if (sources_.size() > 1) {
-      title += wxString::Format(" %zu of %zu", current_ + 1, sources_.size());
-    }
-    dialog_->SetTitle(title);
+    dialog_->SetTitle(sources_.size() > 1 ? Tr("Diagram {0} of {1}",
+                                               current_ + 1, sources_.size())
+                                          : Tr("Diagram"));
     zoom_ = 1;
     Draw();
     natural_ = picture_.IsOk() ? picture_.GetScaledSize() : wxSize();
@@ -243,8 +242,11 @@ class DiagramCanvas final : public wxWindow {
                   static_cast<int>((size.x - drawn.x) / 2.0 + offset_.x),
                   static_cast<int>((size.y - drawn.y) / 2.0 + offset_.y),
                   /*useMask=*/true);
-    wxString keys = "Wheel or + - to zoom, drag to move, 0 to fit";
-    if (sources_.size() > 1) keys += ", Tab for the next";
+    const auto keys =
+        sources_.size() > 1
+            ? Tr("Wheel or + - to zoom, drag to move, 0 to fit, Tab for the "
+                 "next")
+            : Tr("Wheel or + - to zoom, drag to move, 0 to fit");
     dc.DrawLabel(keys, wxRect(size).Deflate(Px(this, 12)),
                  wxALIGN_BOTTOM | wxALIGN_CENTER_HORIZONTAL);
   }
@@ -313,7 +315,8 @@ wxHtmlTagHandler* NewDiagramHandler(std::function<wxBitmap(int)> find) {
 void ShowDiagrams(wxWindow* parent, std::vector<std::string> sources,
                   std::size_t first) {
   wxWindow* window = wxGetTopLevelParent(parent);
-  wxDialog dialog(window, wxID_ANY, "Diagram", wxDefaultPosition, wxDefaultSize,
+  wxDialog dialog(window, wxID_ANY, Tr("Diagram"), wxDefaultPosition,
+                  wxDefaultSize,
                   wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX);
   const wxRect screen =
       wxDisplay(std::max(0, wxDisplay::GetFromWindow(window))).GetClientArea();

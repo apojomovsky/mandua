@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "desktop/language.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -18,8 +19,8 @@ constexpr int kPause = 60;
 
 Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
                  const wxString& initial, std::optional<Preview> preview)
-    : wxDialog(parent, wxID_ANY, "Quick open", wxDefaultPosition, wxDefaultSize,
-               wxBORDER_NONE),
+    : wxDialog(parent, wxID_ANY, Tr("Quick open"), wxDefaultPosition,
+               wxDefaultSize, wxBORDER_NONE),
       provider_(std::move(provider)),
       preview_(std::move(preview)),
       pause_(this) {

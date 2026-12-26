@@ -1,0 +1,130 @@
+#!/bin/sh
+# Uses the real application in Spanish under a virtual X server: chosen in the
+# settings, commands by their Spanish names, and every window by its title.
+# Usage: xvfb-run gui_spanish.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+notes=$(mktemp -d)
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "$notes"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui spanish test: $1" >&2
+  import -window root "$shots/failure-spanish.png" || true
+  exit 1
+}
+
+# Waits up to five seconds for a command to succeed.
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.4
+}
+
+text() {
+  xdotool type --delay 30 "$1"
+  sleep 0.4
+}
+
+shot() {
+  import -window root "$shots/$1.png"
+}
+
+start() {
+  "$app" "$notes" &
+  pid=$!
+  eventually xdotool search --onlyvisible --class mandua-gui
+  sleep 1
+}
+
+quit() {
+  key ctrl+q
+  wait "$pid" || fail "application exited with an error"
+  pid=
+}
+
+command() {
+  key ctrl+shift+p
+  text "$1"
+  key Return
+}
+
+# Takes a picture of a dialog and closes it.
+dialog() {
+  eventually xdotool search --onlyvisible --name "$1"
+  sleep 0.4
+  shot "$2"
+  key Escape
+}
+
+mkdir -p "$shots" "$notes/trabajo"
+openbox >/dev/null 2>&1 &
+wm=$!
+
+# Chosen in the settings, for the next time.
+printf '# Plan\n\n- [ ] uno\n\n```mermaid\nflowchart TD\nA-->B\n```\n' \
+  >"$notes/trabajo/Plan.md"
+start
+key ctrl+comma
+eventually xdotool search --onlyvisible --name "^Settings$"
+# The last but the server and the button that closes.
+key shift+Tab shift+Tab shift+Tab
+key Down Down
+shot 01-choosing
+key Escape
+quit
+grep -q "^language=es$" "$notes/.mandua/settings" || fail "the language was not stored"
+
+start
+shot 02-welcome
+key ctrl+comma
+dialog "^Configuración$" 03-settings
+key ctrl+p
+shot 04-finder
+text "Plan"
+key Return
+sleep 0.5
+key ctrl+End
+text "hecho"
+shot 05-note
+command "mostrar diagramas"
+dialog "^Diagrama$" 06-diagram
+command "acerca de"
+dialog "^Acerca de Mandu'a$" 07-about
+command "conectar al servidor"
+dialog "^Conectar al servidor$" 08-connect
+key alt+a
+shot 09-menu-file
+key Escape Escape
+key alt+v
+shot 10-menu-view
+key Escape Escape
+key ctrl+n
+shot 11-new
+text "trabajo/Lista"
+key Return
+eventually test -f "$notes/trabajo/Lista.md"
+command "mover a la papelera"
+shot 12-trash
+key alt+s
+eventually test -f "$notes/.trash/trabajo/Lista.md"
+sleep 0.5
+shot 13-trashed
+quit
+grep -q "^hecho$" "$notes/trabajo/Plan.md" || fail "the note was not saved"

@@ -1,10 +1,12 @@
 package app.mandua
 
+import app.mandua.core.tr
+
 /**
  * What the app can do, by the titles of `mandua/commands.h`. A test compares them with
  * those that a phone should have there.
  */
-enum class Command(val title: String) {
+enum class Command(val english: String) {
     NewNote("New Note"),
     NewFolder("New Folder"),
     Rename("Rename Note"),
@@ -40,5 +42,9 @@ enum class Command(val title: String) {
     QuickOpen("Quick Open"),
     FollowLink("Follow Link"),
     Reveal("Reveal Note in Sidebar"),
-    About("About Mandu'a"),
+    About("About Mandu'a");
+
+    /** Its name in menus. */
+    val title
+        get() = tr(english)
 }

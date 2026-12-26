@@ -12,6 +12,7 @@
 #include "mandua/sync/vault.h"
 
 #include "cli/status_command.h"
+#include "english_in.h"
 #include "test_directory.h"
 #include "test_server.h"
 
@@ -117,4 +118,19 @@ TEST_CASE("status tells how the folder and the server are") {
   all = mandua::LookAtEverything(notes);
   CHECK(About(all, "Server").text.find("does not answer") != std::string::npos);
   CHECK_FALSE(About(all, "Server").fix.empty());
+}
+
+TEST_CASE("status is told in Spanish") {
+  const Home home;
+  const auto notes = home / "mandua-notes";
+  fs::create_directories(notes);
+  const Speaking spanish("es");
+  const auto all = mandua::LookAtEverything(notes);
+  CHECK(About(all, "Notas").text == "~/mandua-notes, 0 notas");
+  CHECK(About(all, "Servidor").text ==
+        "ninguno: estas notas están solo en esta computadora");
+  for (const auto& finding : all) {
+    INFO(finding.text);
+    CHECK(EnglishIn(finding.subject + '\n' + finding.text).empty());
+  }
 }

@@ -20,9 +20,12 @@ class MainApplication : Application() {
         Model(root, MainScope(), io.asCoroutineDispatcher())
     }
 
+    val languages by lazy { Languages(this) }
+
     override fun onCreate() {
         super.onCreate()
         Notebook.prepare(filesDir, fonts())
+        languages.speak()
         ProcessLifecycleOwner.get()
             .lifecycle
             .addObserver(

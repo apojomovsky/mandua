@@ -22,16 +22,13 @@
 
 #include "desktop/about_dialog.h"
 #include "desktop/diagram_view.h"
+#include "desktop/language.h"
 #include "desktop/main_frame.h"
 #include "desktop/palette.h"
 #include "desktop/settings_dialog.h"
 
 namespace mandua::gui {
 namespace {
-
-wxString Utf(const std::string& text) {
-  return wxString::FromUTF8(text.data(), text.size());
-}
 
 // What is highlighted, counted in characters instead of bytes.
 std::vector<Span> Characters(const MarkedText& marked) {
@@ -46,117 +43,134 @@ std::vector<Span> Characters(const MarkedText& marked) {
 }  // namespace
 
 wxString MainFrame::Title(const Command& command) {
-  return Utf(std::string(CommandTitle(*command.id)));
+  return Tr(CommandTitle(*command.id));
 }
 
 std::span<const MainFrame::Command> MainFrame::Commands() {
   static constexpr Command table[] = {
-      {"&File", CommandId::kNewNote, "Ctrl+N", "", &MainFrame::NewNoteCommand},
-      {"&File", CommandId::kNewFolder, "", "", &MainFrame::NewFolderCommand},
-      {"&File", CommandId::kSave, "Ctrl+S", "", &MainFrame::SaveCommand},
-      {"&File", CommandId::kRename, "F2", "", &MainFrame::RenameCommand},
-      {"&File", CommandId::kDuplicate, "", "", &MainFrame::DuplicateCommand},
-      {"&File", CommandId::kContainingFolder, "Shift+Alt+R", "",
+      {Mark("&File"), CommandId::kNewNote, "Ctrl+N", "",
+       &MainFrame::NewNoteCommand},
+      {Mark("&File"), CommandId::kNewFolder, "", "",
+       &MainFrame::NewFolderCommand},
+      {Mark("&File"), CommandId::kSave, "Ctrl+S", "", &MainFrame::SaveCommand},
+      {Mark("&File"), CommandId::kRename, "F2", "", &MainFrame::RenameCommand},
+      {Mark("&File"), CommandId::kDuplicate, "", "",
+       &MainFrame::DuplicateCommand},
+      {Mark("&File"), CommandId::kContainingFolder, "Shift+Alt+R", "",
        &MainFrame::ContainingFolderCommand},
-      {"&File", CommandId::kTrash, "Ctrl+Shift+D", "",
+      {Mark("&File"), CommandId::kTrash, "Ctrl+Shift+D", "",
        &MainFrame::TrashCommand},
-      {"&File", CommandId::kSync, "", "", &MainFrame::SyncCommand},
-      {"&File", CommandId::kSetUpSync, "", "", &MainFrame::SetUpSyncCommand},
-      {"&File", CommandId::kAddDevice, "", "", &MainFrame::AddDeviceCommand},
-      {"&File", std::nullopt, "", "", nullptr},
-      {"&File", CommandId::kCloseTab, "Ctrl+W", "",
+      {Mark("&File"), CommandId::kSync, "", "", &MainFrame::SyncCommand},
+      {Mark("&File"), CommandId::kSetUpSync, "", "",
+       &MainFrame::SetUpSyncCommand},
+      {Mark("&File"), CommandId::kAddDevice, "", "",
+       &MainFrame::AddDeviceCommand},
+      {Mark("&File"), std::nullopt, "", "", nullptr},
+      {Mark("&File"), CommandId::kCloseTab, "Ctrl+W", "",
        &MainFrame::CloseTabCommand},
-      {"&File", CommandId::kCloseOthers, "", "",
+      {Mark("&File"), CommandId::kCloseOthers, "", "",
        &MainFrame::CloseOthersCommand},
-      {"&File", CommandId::kCloseRight, "", "", &MainFrame::CloseRightCommand},
-      {"&File", CommandId::kCloseAll, "", "Ctrl+K Ctrl+W",
+      {Mark("&File"), CommandId::kCloseRight, "", "",
+       &MainFrame::CloseRightCommand},
+      {Mark("&File"), CommandId::kCloseAll, "", "Ctrl+K Ctrl+W",
        &MainFrame::CloseAllCommand},
-      {"&File", CommandId::kReopen, "Ctrl+Shift+T", "",
+      {Mark("&File"), CommandId::kReopen, "Ctrl+Shift+T", "",
        &MainFrame::ReopenCommand},
-      {"&File", std::nullopt, "", "", nullptr},
-      {"&File", CommandId::kQuit, "Ctrl+Q", "", &MainFrame::QuitCommand},
+      {Mark("&File"), std::nullopt, "", "", nullptr},
+      {Mark("&File"), CommandId::kQuit, "Ctrl+Q", "", &MainFrame::QuitCommand},
       // Editing keys belong to whichever control has the focus, so they are not
       // registered as menu shortcuts.
-      {"&Edit", CommandId::kUndo, "", "Ctrl+Z", &MainFrame::UndoCommand},
-      {"&Edit", CommandId::kRedo, "", "Ctrl+Y", &MainFrame::RedoCommand},
-      {"&Edit", std::nullopt, "", "", nullptr},
-      {"&Edit", CommandId::kCut, "", "Ctrl+X", &MainFrame::CutCommand},
-      {"&Edit", CommandId::kCopy, "", "Ctrl+C", &MainFrame::CopyCommand},
-      {"&Edit", CommandId::kPaste, "", "Ctrl+V", &MainFrame::PasteCommand},
-      {"&Edit", CommandId::kInsertFile, "", "", &MainFrame::InsertFileCommand},
-      {"&Edit", CommandId::kSelectAll, "", "Ctrl+A",
+      {Mark("&Edit"), CommandId::kUndo, "", "Ctrl+Z", &MainFrame::UndoCommand},
+      {Mark("&Edit"), CommandId::kRedo, "", "Ctrl+Y", &MainFrame::RedoCommand},
+      {Mark("&Edit"), std::nullopt, "", "", nullptr},
+      {Mark("&Edit"), CommandId::kCut, "", "Ctrl+X", &MainFrame::CutCommand},
+      {Mark("&Edit"), CommandId::kCopy, "", "Ctrl+C", &MainFrame::CopyCommand},
+      {Mark("&Edit"), CommandId::kPaste, "", "Ctrl+V",
+       &MainFrame::PasteCommand},
+      {Mark("&Edit"), CommandId::kInsertFile, "", "",
+       &MainFrame::InsertFileCommand},
+      {Mark("&Edit"), CommandId::kSelectAll, "", "Ctrl+A",
        &MainFrame::SelectAllCommand},
-      {"&Edit", std::nullopt, "", "", nullptr},
-      {"&Edit", CommandId::kFind, "Ctrl+F", "", &MainFrame::FindCommand},
-      {"&Edit", CommandId::kSearch, "Ctrl+Shift+F", "",
+      {Mark("&Edit"), std::nullopt, "", "", nullptr},
+      {Mark("&Edit"), CommandId::kFind, "Ctrl+F", "", &MainFrame::FindCommand},
+      {Mark("&Edit"), CommandId::kSearch, "Ctrl+Shift+F", "",
        &MainFrame::SearchCommand},
-      {"&Edit", CommandId::kCopyPath, "", "", &MainFrame::CopyPathCommand},
-      {"F&ormat", CommandId::kText, "", "",
+      {Mark("&Edit"), CommandId::kCopyPath, "", "",
+       &MainFrame::CopyPathCommand},
+      {Mark("F&ormat"), CommandId::kText, "", "",
        &MainFrame::FormatCommand<markdown::Format::kText>},
-      {"F&ormat", CommandId::kTitle, "", "",
+      {Mark("F&ormat"), CommandId::kTitle, "", "",
        &MainFrame::FormatCommand<markdown::Format::kTitle>},
-      {"F&ormat", CommandId::kSubtitle, "", "",
+      {Mark("F&ormat"), CommandId::kSubtitle, "", "",
        &MainFrame::FormatCommand<markdown::Format::kSubtitle>},
-      {"F&ormat", CommandId::kSection, "", "",
+      {Mark("F&ormat"), CommandId::kSection, "", "",
        &MainFrame::FormatCommand<markdown::Format::kSection>},
-      {"F&ormat", std::nullopt, "", "", nullptr},
-      {"F&ormat", CommandId::kBold, "", "",
+      {Mark("F&ormat"), std::nullopt, "", "", nullptr},
+      {Mark("F&ormat"), CommandId::kBold, "", "",
        &MainFrame::FormatCommand<markdown::Format::kBold>},
-      {"F&ormat", CommandId::kItalic, "", "",
+      {Mark("F&ormat"), CommandId::kItalic, "", "",
        &MainFrame::FormatCommand<markdown::Format::kItalic>},
-      {"F&ormat", CommandId::kCode, "", "",
+      {Mark("F&ormat"), CommandId::kCode, "", "",
        &MainFrame::FormatCommand<markdown::Format::kCode>},
-      {"F&ormat", CommandId::kLink, "", "",
+      {Mark("F&ormat"), CommandId::kLink, "", "",
        &MainFrame::FormatCommand<markdown::Format::kLink>},
-      {"F&ormat", std::nullopt, "", "", nullptr},
-      {"F&ormat", CommandId::kBullets, "", "",
+      {Mark("F&ormat"), std::nullopt, "", "", nullptr},
+      {Mark("F&ormat"), CommandId::kBullets, "", "",
        &MainFrame::FormatCommand<markdown::Format::kBullets>},
-      {"F&ormat", CommandId::kNumbers, "", "",
+      {Mark("F&ormat"), CommandId::kNumbers, "", "",
        &MainFrame::FormatCommand<markdown::Format::kNumbers>},
-      {"F&ormat", CommandId::kTasks, "", "",
+      {Mark("F&ormat"), CommandId::kTasks, "", "",
        &MainFrame::FormatCommand<markdown::Format::kTasks>},
-      {"F&ormat", CommandId::kQuote, "", "",
+      {Mark("F&ormat"), CommandId::kQuote, "", "",
        &MainFrame::FormatCommand<markdown::Format::kQuote>},
-      {"&View", CommandId::kPalette, "Ctrl+Shift+P", "",
+      {Mark("&View"), CommandId::kPalette, "Ctrl+Shift+P", "",
        &MainFrame::PaletteCommand},
-      {"&View", std::nullopt, "", "", nullptr},
-      {"&View", CommandId::kPreview, "Ctrl+Shift+V", "",
+      {Mark("&View"), std::nullopt, "", "", nullptr},
+      {Mark("&View"), CommandId::kPreview, "Ctrl+Shift+V", "",
        &MainFrame::PreviewCommand},
-      {"&View", CommandId::kSidePreview, "", "Ctrl+K V",
+      {Mark("&View"), CommandId::kSidePreview, "", "Ctrl+K V",
        &MainFrame::SidePreviewCommand},
-      {"&View", CommandId::kDiagrams, "", "", &MainFrame::DiagramsCommand},
-      {"&View", std::nullopt, "", "", nullptr},
-      {"&View", CommandId::kToggleSidebar, "Ctrl+B", "",
+      {Mark("&View"), CommandId::kDiagrams, "", "",
+       &MainFrame::DiagramsCommand},
+      {Mark("&View"), std::nullopt, "", "", nullptr},
+      {Mark("&View"), CommandId::kToggleSidebar, "Ctrl+B", "",
        &MainFrame::ToggleSidebarCommand},
-      {"&View", CommandId::kFocusSidebar, "Ctrl+Shift+E", "",
+      {Mark("&View"), CommandId::kFocusSidebar, "Ctrl+Shift+E", "",
        &MainFrame::FocusSidebarCommand},
-      {"&View", CommandId::kBacklinks, "Ctrl+Shift+B", "",
+      {Mark("&View"), CommandId::kBacklinks, "Ctrl+Shift+B", "",
        &MainFrame::ToggleBacklinksCommand},
-      {"&View", CommandId::kSplitRight, "Ctrl+\\", "",
+      {Mark("&View"), CommandId::kSplitRight, "Ctrl+\\", "",
        &MainFrame::SplitRightCommand},
-      {"&View", CommandId::kSplitDown, "", "", &MainFrame::SplitDownCommand},
-      {"&View", CommandId::kNextPane, "F6", "", &MainFrame::NextPaneCommand},
-      {"&View", std::nullopt, "", "", nullptr},
-      {"&View", CommandId::kZoomIn, "Ctrl+=", "", &MainFrame::ZoomInCommand},
-      {"&View", CommandId::kZoomOut, "Ctrl+-", "", &MainFrame::ZoomOutCommand},
-      {"&View", CommandId::kZoomReset, "Ctrl+0", "",
+      {Mark("&View"), CommandId::kSplitDown, "", "",
+       &MainFrame::SplitDownCommand},
+      {Mark("&View"), CommandId::kNextPane, "F6", "",
+       &MainFrame::NextPaneCommand},
+      {Mark("&View"), std::nullopt, "", "", nullptr},
+      {Mark("&View"), CommandId::kZoomIn, "Ctrl+=", "",
+       &MainFrame::ZoomInCommand},
+      {Mark("&View"), CommandId::kZoomOut, "Ctrl+-", "",
+       &MainFrame::ZoomOutCommand},
+      {Mark("&View"), CommandId::kZoomReset, "Ctrl+0", "",
        &MainFrame::ZoomResetCommand},
-      {"&View", std::nullopt, "", "", nullptr},
-      {"&View", CommandId::kLivePreview, "", "",
+      {Mark("&View"), std::nullopt, "", "", nullptr},
+      {Mark("&View"), CommandId::kLivePreview, "", "",
        &MainFrame::LivePreviewCommand},
-      {"&View", CommandId::kFormatBar, "", "", &MainFrame::FormatBarCommand},
-      {"&View", CommandId::kVim, "", "", &MainFrame::VimCommand},
-      {"&View", CommandId::kTheme, "", "", &MainFrame::ThemeCommand},
-      {"&View", CommandId::kSettings, "Ctrl+,", "",
+      {Mark("&View"), CommandId::kFormatBar, "", "",
+       &MainFrame::FormatBarCommand},
+      {Mark("&View"), CommandId::kVim, "", "", &MainFrame::VimCommand},
+      {Mark("&View"), CommandId::kTheme, "", "", &MainFrame::ThemeCommand},
+      {Mark("&View"), CommandId::kSettings, "Ctrl+,", "",
        &MainFrame::SettingsCommand},
-      {"&Go", CommandId::kQuickOpen, "Ctrl+P", "",
+      {Mark("&Go"), CommandId::kQuickOpen, "Ctrl+P", "",
        &MainFrame::QuickOpenCommand},
-      {"&Go", CommandId::kFollowLink, "F12", "", &MainFrame::FollowLinkCommand},
-      {"&Go", CommandId::kNextTab, "", "Ctrl+Tab", &MainFrame::NextTabCommand},
-      {"&Go", CommandId::kPreviousTab, "", "Ctrl+Shift+Tab",
+      {Mark("&Go"), CommandId::kFollowLink, "F12", "",
+       &MainFrame::FollowLinkCommand},
+      {Mark("&Go"), CommandId::kNextTab, "", "Ctrl+Tab",
+       &MainFrame::NextTabCommand},
+      {Mark("&Go"), CommandId::kPreviousTab, "", "Ctrl+Shift+Tab",
        &MainFrame::PreviousTabCommand},
-      {"&Go", CommandId::kReveal, "", "", &MainFrame::RevealCommand},
-      {"&Help", CommandId::kAbout, "", "", &MainFrame::AboutCommand},
+      {Mark("&Go"), CommandId::kReveal, "", "", &MainFrame::RevealCommand},
+      {Mark("&Help"), CommandId::kAbout, "", "", &MainFrame::AboutCommand},
   };
   static_assert(HasAllCommands(
       [](CommandId id) {
@@ -178,7 +192,7 @@ void MainFrame::BuildMenus() {
     if (name != command.menu) {
       name = command.menu;
       menu = new wxMenu;
-      bar->Append(menu, name);
+      bar->Append(menu, Tr(name));
     }
     if (!command.id) {
       menu->AppendSeparator();
@@ -220,7 +234,7 @@ std::vector<ListItem> MainFrame::CommandItems(const std::string& query) {
   std::vector<std::string> titles;
   for (const Command& command : Commands()) {
     if (command.id && command.id != CommandId::kPalette) {
-      titles.emplace_back(CommandTitle(*command.id));
+      titles.push_back(mandua::Tr(CommandTitle(*command.id)));
     }
   }
   std::vector<ListItem> items;
@@ -339,7 +353,7 @@ void MainFrame::CutCommand() {
 void MainFrame::CopyCommand() {
   if (auto* reader = ActiveReader()) {
     const wxString selected = reader->SelectionToText();
-    if (!selected.empty()) CopyText(selected, "Copied");
+    if (!selected.empty()) CopyText(selected, Tr("Copied"));
   } else if (auto* document = Current()) {
     document->Text().Copy();
   }
@@ -384,7 +398,7 @@ void MainFrame::DiagramsCommand() {
   if (document == nullptr) return;
   auto diagrams =
       markdown::DiagramsIn(markdown::Parse(document->Text().Bytes()));
-  if (diagrams.empty()) return Report("This note has no diagrams");
+  if (diagrams.empty()) return Report(Tr("This note has no diagrams"));
   ShowDiagrams(this, std::move(diagrams), 0);
   document->Focus();
 }
@@ -396,7 +410,7 @@ void MainFrame::FollowLinkCommand() {
   if (const auto target = editor.LinkAt(editor.GetCurrentPos())) {
     Follow(*document, "wiki:" + *target);
   } else {
-    Report("No link at the cursor");
+    Report(Tr("No link at the cursor"));
   }
 }
 
@@ -468,7 +482,8 @@ void MainFrame::ApplyFormat(markdown::Format format) {
 void MainFrame::LivePreviewCommand() {
   settings_.live_preview = !settings_.live_preview;
   ChangeSettings();
-  Report(settings_.live_preview ? "Live preview on" : "Live preview off");
+  Report(Tr(settings_.live_preview ? Mark("{0} on") : Mark("{0} off"),
+            Tr("Live preview")));
 }
 
 void MainFrame::FormatBarCommand() {
@@ -479,7 +494,8 @@ void MainFrame::FormatBarCommand() {
 void MainFrame::VimCommand() {
   settings_.vim_mode = !settings_.vim_mode;
   ChangeSettings();
-  Report(settings_.vim_mode ? "Vim mode on" : "Vim mode off");
+  Report(Tr(settings_.vim_mode ? Mark("{0} on") : Mark("{0} off"),
+            Tr("Vim mode")));
 }
 
 void MainFrame::ThemeCommand() {
@@ -528,7 +544,7 @@ void MainFrame::OpenPalette(const wxString& initial) {
     bool by_text = false;
     for (const auto& note : found) {
       if (note.by_text && !std::exchange(by_text, true)) {
-        items.push_back({ListItem::Kind::kHeading, "", "In the text", ""});
+        items.push_back({ListItem::Kind::kHeading, "", Tr("In the text"), ""});
       }
       ListItem item;
       item.key = Utf(note.id);
@@ -547,12 +563,13 @@ void MainFrame::OpenPalette(const wxString& initial) {
     if (!finder->Exists(query.utf8_string()) &&
         !query.Strip(wxString::both).empty()) {
       items.push_back({ListItem::Kind::kCreate, query,
-                       "Create \"" + query + "\"", "", 0, true});
+                       Tr("Create \"{0}\"", query), "", 0, true});
     }
     return items;
   };
   Palette palette(
-      this, "Find or create a note, or type > for commands", provide, initial,
+      this, Tr("Find or create a note, or type > for commands"), provide,
+      initial,
       Palette::Preview{root_, settings_,
                        [this](MarkdownView& view, const ListItem& item) {
                          Peek(view, item);
@@ -581,7 +598,7 @@ void MainFrame::Peek(MarkdownView& view, const ListItem& item) {
           workspace_.Read(item.key.utf8_string()).value_or(std::string());
       source = IsValidUtf8(contents)
                    ? PreviewSource(contents, item.at.value_or(0))
-                   : "*This file is not UTF-8 text.*";
+                   : mandua::Tr("*This file is not UTF-8 text.*");
     });
   }
   view.Render(item.key.utf8_string(), source, Px(this, 18));
@@ -607,7 +624,7 @@ void MainFrame::RevealCommand() {
 
 void MainFrame::CopyPath(const std::string& id) {
   const auto path = HostPath(root_, PathFromUtf8(id + ".md"));
-  CopyText(Utf(path.string()), "Path copied");
+  CopyText(Utf(path.string()), Tr("Path copied"));
 }
 
 void MainFrame::CopyText(const wxString& text, const wxString& message) {

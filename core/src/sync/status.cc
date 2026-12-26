@@ -3,6 +3,8 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/language.h"
+
 namespace mandua::sync {
 namespace {
 
@@ -14,26 +16,22 @@ std::string Name(const std::string& path) {
   return name;
 }
 
-// Names one file, or counts several.
-void Add(std::string& text, const std::string& what, const Paths& paths) {
+// Names one file, or counts several. After another it goes on a sentence.
+void Add(std::string& text, const char* first, const char* next,
+         const Paths& paths) {
   if (paths.empty()) return;
-  if (!text.empty()) text += ", ";
-  // Only the first word starts with a capital.
-  text += text.empty()
-              ? what
-              : std::string(1, static_cast<char>(what[0] - 'A' + 'a')) +
-                    what.substr(1);
-  text += ' ' + (paths.size() == 1 ? Name(paths[0])
-                                   : std::to_string(paths.size()) + " files");
+  text +=
+      Tr(text.empty() ? first : next,
+         paths.size() == 1 ? Name(paths[0]) : Tr("{0} files", paths.size()));
 }
 
 std::string Ago(std::chrono::system_clock::duration passed) {
   using std::chrono::duration_cast;
   const auto seconds = duration_cast<std::chrono::seconds>(passed).count();
-  if (seconds < 10) return "just now";
-  if (seconds < 60) return std::to_string(seconds / 10 * 10) + " s ago";
-  if (seconds < 3600) return std::to_string(seconds / 60) + " min ago";
-  return std::to_string(seconds / 3600) + " h ago";
+  if (seconds < 10) return Tr("Synced just now");
+  if (seconds < 60) return Tr("Synced {0} s ago", seconds / 10 * 10);
+  if (seconds < 3600) return Tr("Synced {0} min ago", seconds / 60);
+  return Tr("Synced {0} h ago", seconds / 3600);
 }
 
 }  // namespace
@@ -42,21 +40,24 @@ std::string StatusLabel(const AutoStatus& status, bool automatic,
                         std::chrono::system_clock::time_point now) {
   switch (status.state) {
     case AutoState::kOff:
-      return status.finished ? "On this computer only" : "";
+      return status.finished ? Tr("On this computer only") : "";
     case AutoState::kSyncing:
-      return "Syncing…";
+      return Tr("Syncing…");
     case AutoState::kFailed:
-      return std::string(status.unreachable ? "Offline" : "Sync error") +
-             (status.unsent ? ", changes to send" : "");
+      if (status.unsent) {
+        return status.unreachable ? Tr("Offline, changes to send")
+                                  : Tr("Sync error, changes to send");
+      }
+      return status.unreachable ? Tr("Offline") : Tr("Sync error");
     case AutoState::kIdle:
       break;
   }
-  if (status.unsent) return "Changes to send";
-  if (!automatic) return "Auto sync off";
-  std::string text = "Synced";
-  if (status.synced_at) text += " " + Ago(now - *status.synced_at);
+  if (status.unsent) return Tr("Changes to send");
+  if (!automatic) return Tr("Auto sync off");
+  std::string text =
+      status.synced_at ? Ago(now - *status.synced_at) : Tr("Synced");
   if (const auto left = status.report.pending.size(); left > 0) {
-    text += ", " + std::to_string(left) + " left for later";
+    text += Tr(", {0} left for later", left);
   }
   return text;
 }
@@ -67,29 +68,33 @@ SyncMessage SyncNews::Read(const AutoStatus& status) {
   const Report& report = status.report;
   if (status.state == AutoState::kFailed) {
     // Retries stay quiet unless somebody is waiting for the answer.
-    if (!failed_ || asked_) message.text = "Sync failed: " + status.error;
+    if (!failed_ || asked_) message.text = Tr("Sync failed: {0}", status.error);
     message.warning = true;
     failed_ = true;
     asked_ = false;
   } else if (status.state == AutoState::kIdle) {
     const bool back = std::exchange(failed_, false);
-    Add(message.text, "Received", report.downloaded);
-    Add(message.text, "Merged", report.merged);
-    Add(message.text, "Removed", report.trashed);
+    Add(message.text, Mark("Received {0}"), Mark(", received {0}"),
+        report.downloaded);
+    Add(message.text, Mark("Merged {0}"), Mark(", merged {0}"), report.merged);
+    Add(message.text, Mark("Removed {0}"), Mark(", removed {0}"),
+        report.trashed);
     if (message.text.empty() && asked_ && report.conflicts.empty()) {
-      message.text = "Synced, " + std::to_string(report.uploaded.size()) +
-                     " sent and nothing new";
+      message.text =
+          Tr("Synced, {0} sent and nothing new", report.uploaded.size());
     }
     // Replaces the failure still on screen.
-    if (message.text.empty() && back) message.text = "Synced again";
+    if (message.text.empty() && back) message.text = Tr("Synced again");
     asked_ = false;
     if (report.conflicts.size() == 1) {
-      message.notice = "Edited on two devices: your version is in " +
-                       Name(report.conflicts[0]) + " (Esc to dismiss)";
+      message.notice =
+          Tr("Edited on two devices: your version is in {0} (Esc to dismiss)",
+             Name(report.conflicts[0]));
     } else if (!report.conflicts.empty()) {
-      message.notice = std::to_string(report.conflicts.size()) +
-                       " files were edited on two devices: your versions end "
-                       "in -conflict (Esc to dismiss)";
+      message.notice =
+          Tr("{0} files were edited on two devices: your versions end in "
+             "-conflict (Esc to dismiss)",
+             report.conflicts.size());
     }
   }
   return message;

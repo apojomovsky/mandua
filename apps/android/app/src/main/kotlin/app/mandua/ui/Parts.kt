@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.mandua.R
+import app.mandua.core.tr
 
 /** What goes at the top of a screen. */
 @Composable
@@ -44,7 +45,7 @@ fun Bar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) SignButton(R.drawable.icon_back, "Back", onClick = onBack)
+        if (onBack != null) SignButton(R.drawable.icon_back, tr("Back"), onClick = onBack)
         else Spacer(Modifier.width(16.dp))
         Text(
             title,
@@ -101,7 +102,7 @@ fun NameDialog(
             LaunchedEffect(Unit) { focus.requestFocus() }
         },
         confirmButton = { TextButton(::done, enabled = good) { Text(action) } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -118,7 +119,7 @@ fun ConfirmDialog(question: String, action: String, onDismiss: () -> Unit, onYes
                 Text(action)
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
     )
 }
 

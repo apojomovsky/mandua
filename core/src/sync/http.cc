@@ -21,6 +21,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mandua/language.h"
+
 #include "sync/crypto.h"
 #include "sync/tls.h"
 
@@ -65,7 +67,7 @@ std::int64_t Number(const std::string& text) {
   const auto* end = text.data() + text.size();
   const auto [stop, error] = std::from_chars(text.data(), end, value);
   if (error != std::errc() || stop != end || value < 0) {
-    throw std::runtime_error("Invalid revision");
+    throw std::runtime_error(Tr("Invalid revision"));
   }
   return value;
 }
@@ -84,12 +86,23 @@ void SurviveClosedConnections() {
 #endif
 }
 
+// What httplib says when a server is out of reach.
+[[maybe_unused]] constexpr const char* kReasons[] = {
+    Mark("Could not establish connection"),
+    Mark("Connection timed out"),
+    Mark("Failed to read connection"),
+    Mark("Failed to write connection"),
+    Mark("SSL connection failed"),
+    Mark("SSL server verification failed"),
+};
+
 class HttpRemote : public Remote {
  public:
   HttpRemote(const std::string& origin, std::string prefix,
              const std::string& token, std::string fingerprint)
       : client_(origin), prefix_(std::move(prefix)) {
-    if (!client_.is_valid()) throw std::invalid_argument("Invalid server URL");
+    if (!client_.is_valid())
+      throw std::invalid_argument(Tr("Invalid server URL"));
     SurviveClosedConnections();
     client_.set_bearer_token_auth(token);
     client_.set_keep_alive(true);
@@ -175,7 +188,8 @@ class HttpRemote : public Remote {
 
  private:
   httplib::Client& Ready() {
-    if (cancelled_) throw std::runtime_error("Synchronization was cancelled");
+    if (cancelled_)
+      throw std::runtime_error(Tr("Synchronization was cancelled"));
     return client_;
   }
 
@@ -187,22 +201,22 @@ class HttpRemote : public Remote {
                           std::initializer_list<int> expected) const {
     if (!result && stranger_) {
       throw std::runtime_error(
-          "Another server answers at this address. If yours was installed "
-          "anew, connect to it again with its new code");
+          Tr("Another server answers at this address. If yours was installed "
+             "anew, connect to it again with its new code"));
     }
     if (!result) {
-      throw Unreachable("Cannot reach the server: " +
-                        httplib::to_string(result.error()));
+      throw Unreachable(Tr("Cannot reach the server: {0}",
+                           Tr(httplib::to_string(result.error()))));
     }
     for (const int status : expected) {
       if (result->status == status) return *result;
     }
     if (result->status == 401) {
       throw std::runtime_error(
-          "The server rejected the token. Connect again with its current code");
+          Tr("The server rejected the token. Connect again with its current "
+             "code"));
     }
-    throw std::runtime_error("The server answered " +
-                             std::to_string(result->status));
+    throw std::runtime_error(Tr("The server answered {0}", result->status));
   }
 
   httplib::Client client_;
@@ -240,7 +254,7 @@ HttpServer::HttpServer(Remote& storage, const Identity& identity)
            SSL_CTX_use_PrivateKey(&context, ReadKey(identity.key).get()) == 1;
   });
   if (!impl_->server->is_valid()) {
-    throw std::runtime_error("The server's certificate cannot be used");
+    throw std::runtime_error(Tr("The server's certificate cannot be used"));
   }
   Prepare(storage, identity.token);
 }
@@ -253,7 +267,7 @@ HttpServer::HttpServer(Remote& storage, const std::string& token)
 
 void HttpServer::Prepare(Remote& storage, const std::string& token) {
   if (token.size() < 16) {
-    throw std::invalid_argument("The token needs at least 16 characters");
+    throw std::invalid_argument(Tr("The token needs at least 16 characters"));
   }
   auto& server = *impl_->server;
   server.set_payload_max_length(kMaxObjectBytes);
@@ -349,7 +363,7 @@ int HttpServer::Bind(const std::string& host, int port) {
   } else if (!impl_->server->bind_to_port(host, port)) {
     port = -1;
   }
-  if (port < 0) throw std::runtime_error("Cannot listen on " + host);
+  if (port < 0) throw std::runtime_error(Tr("Cannot listen on {0}", host));
   return port;
 }
 
@@ -377,7 +391,7 @@ std::unique_ptr<Remote> Connect(const ServerAccess& access) {
   if (scheme_end == std::string::npos ||
       (scheme != "http" && scheme != "https") ||
       url.find_first_of("@?# ") != std::string::npos) {
-    throw std::invalid_argument("Use an http:// or https:// server URL");
+    throw std::invalid_argument(Tr("Use an http:// or https:// server URL"));
   }
   const auto start = scheme_end + 3;
   const auto slash = url.find('/', start);
@@ -389,10 +403,11 @@ std::unique_ptr<Remote> Connect(const ServerAccess& access) {
   const std::string host = authority.starts_with('[')
                                ? authority.substr(0, authority.find(']') + 1)
                                : authority.substr(0, authority.find(':'));
-  if (host.empty()) throw std::invalid_argument("The server URL has no host");
+  if (host.empty())
+    throw std::invalid_argument(Tr("The server URL has no host"));
   if (scheme == "http" && !access.allow_http && !IsLoopback(host)) {
     throw std::invalid_argument(
-        "Plain HTTP would expose the token; use https:// or --allow-http");
+        Tr("Plain HTTP would expose the token; use https:// or --allow-http"));
   }
   return std::make_unique<HttpRemote>(origin, std::move(prefix), access.token,
                                       access.fingerprint);

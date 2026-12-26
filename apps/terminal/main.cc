@@ -17,6 +17,7 @@
 
 #include <ftxui/component/screen_interactive.hpp>
 
+#include "mandua/language.h"
 #include "mandua/notes_folder.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
@@ -203,7 +204,7 @@ class NoFlowControl {
 int main(int argc, char** argv) {
   mandua::SetPlaces(mandua::PlacesOfUser());
   if (argc > 2) {
-    std::cerr << "Usage: mandua-tui [<notes-directory>]\n";
+    std::cerr << "mandua-tui [<folder>]\n";
     return 2;
   }
   if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
@@ -233,6 +234,7 @@ int main(int argc, char** argv) {
     });
     clock.Start(kClockPause);
     mandua::AdoptSettings(root);
+    mandua::Speak(mandua::LoadSettings(root).language);
     const bool automatic = mandua::LoadSettings(root).auto_sync;
     label.SetAutomatic(automatic);
     if (!mandua::sync::DeviceJob(root).ready()) {

@@ -17,6 +17,7 @@
 
 #include "mandua/about.h"
 
+#include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/theme.h"
 
@@ -27,11 +28,11 @@ using Rows = std::vector<std::pair<wxString, wxString>>;
 
 Rows Build() {
   const BuildInfo build = AboutBuild();
-  return {{"Version", wxString::FromUTF8(build.version)},
-          {"Commit", wxString::FromUTF8(build.commit)},
-          {"Build", wxString::FromUTF8(build.type)},
-          {"Compiler", wxString::FromUTF8(build.compiler)},
-          {"System", wxGetOsDescription()}};
+  return {{Tr("Version"), wxString::FromUTF8(build.version)},
+          {Tr("Commit"), wxString::FromUTF8(build.commit)},
+          {Tr("Build"), wxString::FromUTF8(build.type)},
+          {Tr("Compiler"), wxString::FromUTF8(build.compiler)},
+          {Tr("System"), wxGetOsDescription()}};
 }
 
 Rows Libraries() {
@@ -57,7 +58,7 @@ Rows Libraries() {
 }  // namespace
 
 AboutDialog::AboutDialog(wxWindow* parent)
-    : wxDialog(parent, wxID_ANY, "About Mandu'a") {
+    : wxDialog(parent, wxID_ANY, Tr("About Mandu'a")) {
   // Controls created below inherit it.
   SetFont(UiFont(10));
   auto* column = new wxBoxSizer(wxVERTICAL);
@@ -83,7 +84,7 @@ AboutDialog::AboutDialog(wxWindow* parent)
   const Rows libraries = Libraries();
   auto* name = new wxBoxSizer(wxVERTICAL);
   line(name, "Mandu'a", UiFont(18, wxFONTWEIGHT_BOLD), Colours().bright, 2);
-  line(name, "your second brain", UiFont(10), Colours().muted, 0);
+  line(name, Tr("your second brain"), UiFont(10), Colours().muted, 0);
   auto* heading = new wxBoxSizer(wxHORIZONTAL);
   const int side = Px(this, 56);
   heading->Add(new wxStaticBitmap(this, wxID_ANY,
@@ -92,10 +93,11 @@ AboutDialog::AboutDialog(wxWindow* parent)
   heading->Add(name, 0, wxALIGN_CENTER_VERTICAL);
   column->Add(heading, 0, wxBOTTOM, Px(this, 20));
   table(build);
-  line(column, "Libraries", UiFont(10, wxFONTWEIGHT_BOLD), Colours().bright, 8);
+  line(column, Tr("Libraries"), UiFont(10, wxFONTWEIGHT_BOLD), Colours().bright,
+       8);
   table(libraries);
 
-  auto* copy = new wxButton(this, wxID_ANY, "Copy");
+  auto* copy = new wxButton(this, wxID_ANY, Tr("Copy"));
   copy->Bind(wxEVT_BUTTON, [copy, build, libraries](wxCommandEvent&) {
     wxString text = "Mandu'a\n";
     for (const auto* rows : {&build, &libraries}) {
@@ -106,10 +108,10 @@ AboutDialog::AboutDialog(wxWindow* parent)
     if (wxTheClipboard->Open()) {
       wxTheClipboard->SetData(new wxTextDataObject(text));
       wxTheClipboard->Close();
-      copy->SetLabel("Copied");
+      copy->SetLabel(Tr("Copied"));
     }
   });
-  auto* close = new wxButton(this, wxID_CANCEL, "Close");
+  auto* close = new wxButton(this, wxID_CANCEL, Tr("Close"));
   close->SetDefault();
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
   buttons->AddStretchSpacer(1);

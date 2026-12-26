@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/places.h"
 
 namespace mandua {
@@ -35,7 +36,7 @@ void RememberNotesFolder(const std::filesystem::path& folder) {
   }
   const auto text = path.generic_u8string();
   if (text.find(u8'\n') != std::u8string::npos) {
-    throw std::invalid_argument("The name of the folder has a line break");
+    throw std::invalid_argument(Tr("The name of the folder has a line break"));
   }
   std::string contents(kNotes);
   contents.append(text.begin(), text.end());

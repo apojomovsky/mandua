@@ -60,6 +60,12 @@ struct FoldedText {
  */
 [[nodiscard]] bool StartsWord(const std::u32string& letters, std::size_t at);
 
+/** @brief Counts characters, as a column of text does.
+ * @param text UTF-8 text without anything wide or combined.
+ * @return Number of characters.
+ */
+[[nodiscard]] std::size_t CountCharacters(std::string_view text);
+
 /** @brief Counts words, leaving out Markdown punctuation on its own.
  * @param text UTF-8 text.
  * @return Number of words.

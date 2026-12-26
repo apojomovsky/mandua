@@ -55,6 +55,7 @@ constexpr Number kNumbers[] = {
 
 const Name kNames[] = {
     {"accent", &Settings::accent},
+    {"language", &Settings::language},
     {"font", &Settings::editor_font},
 };
 

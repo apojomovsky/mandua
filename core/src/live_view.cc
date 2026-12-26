@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "mandua/language.h"
 #include "mandua/markdown.h"
 #include "mandua/text.h"
 
@@ -383,7 +384,7 @@ LiveView ViewLive(std::string_view source) {
   parser.text = Text;
   if (md_parse(source.data(), static_cast<MD_SIZE>(source.size()), &parser,
                &styler) != 0) {
-    throw std::runtime_error("cannot read Markdown");
+    throw std::runtime_error(Tr("cannot read Markdown"));
   }
   for (std::size_t begin = 0; begin < source.size();) {
     const auto stop = std::min(source.find('\n', begin), source.size());

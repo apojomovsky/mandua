@@ -8,6 +8,7 @@
 #include <tuple>
 
 #include "mandua/attachments.h"
+#include "mandua/language.h"
 
 namespace mandua {
 
@@ -28,8 +29,8 @@ std::vector<FolderEntry> ListFolder(const std::filesystem::path& folder) {
     entries.push_back(std::move(found));
   }
   if (failure) {
-    throw std::runtime_error("Cannot open " + folder.string() + ": " +
-                             failure.message());
+    throw std::runtime_error(
+        Tr("Cannot open {0}: {1}", folder.string(), failure.message()));
   }
   std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
     return std::tie(b.folder, a.name) < std::tie(a.folder, b.name);
@@ -40,14 +41,14 @@ std::vector<FolderEntry> ListFolder(const std::filesystem::path& folder) {
 std::string ReadForNote(const std::filesystem::path& file) {
   // Reading anything else, such as a pipe, may never end.
   if (!std::filesystem::is_regular_file(file)) {
-    throw std::runtime_error("Not a file: " + file.string());
+    throw std::runtime_error(Tr("Not a file: {0}", file.string()));
   }
   if (std::filesystem::file_size(file) > kMaxAttachmentBytes) {
-    throw std::runtime_error("Attachments are limited to 32 MiB");
+    throw std::runtime_error(Tr("Attachments are limited to 32 MiB"));
   }
   std::ifstream input(file, std::ios::binary);
   std::string bytes{std::istreambuf_iterator<char>(input), {}};
-  if (!input) throw std::runtime_error("Cannot read " + file.string());
+  if (!input) throw std::runtime_error(Tr("Cannot read {0}", file.string()));
   return bytes;
 }
 

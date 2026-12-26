@@ -13,6 +13,7 @@
 #include "mandua/wiki_links.h"
 
 #include "desktop/diagram_view.h"
+#include "desktop/language.h"
 #include "desktop/marks.h"
 #include "desktop/theme.h"
 
@@ -542,13 +543,13 @@ wxString Editor::ModeName() const {
   if (!vim_enabled_) return "";
   switch (vim_.Mode()) {
     case VimMode::kInsert:
-      return "INSERT";
+      return Tr("INSERT");
     case VimMode::kVisual:
-      return "VISUAL";
+      return Tr("VISUAL");
     case VimMode::kVisualLine:
-      return "VISUAL LINE";
+      return Tr("VISUAL LINE");
     default:
-      return "NORMAL";
+      return Tr("NORMAL");
   }
 }
 

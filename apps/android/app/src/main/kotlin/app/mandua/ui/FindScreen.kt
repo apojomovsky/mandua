@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import app.mandua.R
 import app.mandua.core.Found
 import app.mandua.core.Marked
+import app.mandua.core.tr
 
 /** Finds a note by its name or what it says, or creates it. */
 @Composable
@@ -63,7 +64,7 @@ fun FindScreen(actions: Actions) {
             Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SignButton(R.drawable.icon_back, "Back") { actions.places.back() }
+            SignButton(R.drawable.icon_back, tr("Back")) { actions.places.back() }
             TextField(
                 query,
                 {
@@ -71,7 +72,7 @@ fun FindScreen(actions: Actions) {
                     model.find(it)
                 },
                 Modifier.weight(1f).focusRequester(focus).testTag("query"),
-                placeholder = { Text("Find or create a note") },
+                placeholder = { Text(tr("Find or create a note")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions =
@@ -90,7 +91,7 @@ fun FindScreen(actions: Actions) {
                     ),
             )
             if (query.isNotEmpty()) {
-                SignButton(R.drawable.icon_close, "Clear") {
+                SignButton(R.drawable.icon_close, tr("Clear")) {
                     query = ""
                     model.find("")
                 }
@@ -98,9 +99,9 @@ fun FindScreen(actions: Actions) {
         }
         val (texts, names) = found.notes.partition { it.byText }
         LazyColumn(Modifier.weight(1f).testTag("found")) {
-            if (name.isEmpty() && names.isNotEmpty()) item { Heading("Recent") }
+            if (name.isEmpty() && names.isNotEmpty()) item { Heading(tr("Recent")) }
             items(names, { "n/" + it.id }) { note -> FoundRow(note) { open(note) } }
-            if (texts.isNotEmpty()) item { Heading("In the text") }
+            if (texts.isNotEmpty()) item { Heading(tr("In the text")) }
             items(texts, { "t/" + it.id }) { note -> FoundRow(note) { open(note) } }
             if (creates) {
                 item {
@@ -112,7 +113,7 @@ fun FindScreen(actions: Actions) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Sign(R.drawable.icon_add, tint = MaterialTheme.colorScheme.primary)
-                        Text("Create \"$name\"", Modifier.padding(start = 12.dp))
+                        Text(tr("Create \"{0}\"", name), Modifier.padding(start = 12.dp))
                     }
                 }
             }

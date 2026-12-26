@@ -15,6 +15,8 @@ struct Settings {
   bool vim_mode = false;
   /** @brief Whether the light theme is used instead of the dark one. */
   bool light_theme = false;
+  /** @brief Language of the texts: `system`, `en` or `es`. */
+  std::string language = "system";
   /** @brief Accent colour name: `violet`, `blue`, `green` or `orange`. */
   std::string accent = "violet";
   /** @brief Interface zoom steps; zero is the normal size. */

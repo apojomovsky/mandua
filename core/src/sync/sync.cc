@@ -13,6 +13,7 @@
 #include <stdexcept>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/merge.h"
 
 #include "sqlite.h"
@@ -79,7 +80,7 @@ Content ReadFile(const fs::path& root, std::string_view path) {
   std::string bytes((std::istreambuf_iterator<char>(input)),
                     std::istreambuf_iterator<char>());
   if (!input || input.bad()) {
-    throw std::runtime_error("Cannot read " + std::string(path));
+    throw std::runtime_error(Tr("Cannot read {0}", path));
   }
   return bytes;
 }
@@ -121,14 +122,14 @@ struct Version {
 
 Version Unpack(std::string_view payload) {
   if (payload.size() < 6 || payload[0] != '\1') {
-    throw std::runtime_error("Content needs a newer version of Mandu'a");
+    throw std::runtime_error(Tr("Content needs a newer version of Mandu'a"));
   }
   std::uint32_t length = 0;
   for (std::size_t i = 2; i < 6; ++i) {
     length = (length << 8U) | static_cast<unsigned char>(payload[i]);
   }
   if (length > payload.size() - 6) {
-    throw std::runtime_error("The server returned malformed content");
+    throw std::runtime_error(Tr("The server returned malformed content"));
   }
   Version version{std::string(payload.substr(6, length)), std::nullopt};
   if (payload[1] == '\0') version.content = payload.substr(6 + length);
@@ -140,7 +141,7 @@ sql::Database Lock(const fs::path& root) {
   auto database = sql::Open(root / ".mandua" / "sync.lock");
   if (sqlite3_exec(database.get(), "BEGIN EXCLUSIVE", nullptr, nullptr,
                    nullptr) != SQLITE_OK) {
-    throw Busy("Another synchronization is running");
+    throw Busy(Tr("Another synchronization is running"));
   }
   return database;
 }
@@ -159,7 +160,7 @@ class Run {
     const auto vault = remote_.Vault();
     if (!vault || vault->id != key_.vault_id) {
       throw std::runtime_error(
-          "The server holds another vault; run sync setup again");
+          Tr("The server holds another vault; run sync setup again"));
     }
     RefuseEmptied();
     for (const auto& object : remote_.List()) {
@@ -190,7 +191,7 @@ class Run {
     }
     if (synchronized > 1) {
       throw std::runtime_error(
-          "Every synchronized file is gone; is this the right directory?");
+          Tr("Every synchronized file is gone; is this the right directory?"));
     }
   }
 
@@ -217,7 +218,7 @@ class Run {
       const Version version = Unpack(Unseal(key_, id, blob->data));
       if (!IsSafeRelativePath(version.path) ||
           ObjectId(key_, version.path) != id) {
-        throw std::runtime_error("The server returned an unsafe file name");
+        throw std::runtime_error(Tr("The server returned an unsafe file name"));
       }
       handled_.insert(version.path);
       Reconcile(version.path, blob->revision, version.content);
@@ -264,7 +265,8 @@ class Run {
   void Reconcile(const std::string& path, std::int64_t revision,
                  const Content& remote) {
     if (Inspect(root_, path) == Kind::kSkipped) {
-      report_.pending.push_back(path + ": something else is in its place");
+      report_.pending.push_back(
+          Tr("{0}: something else is in its place", path));
       return;
     }
     const Content local = ReadFile(root_, path);
@@ -334,7 +336,7 @@ class Run {
     try {
       const std::lock_guard lock(FilesMutex());
       if (ReadFile(root_, path) != expected) {
-        report_.pending.push_back(path + ": changed while synchronizing");
+        report_.pending.push_back(Tr("{0}: changed while synchronizing", path));
         return false;
       }
       const auto file = root_ / PathFromUtf8(path);
@@ -368,7 +370,8 @@ class Run {
     const auto revision =
         remote_.Put(id, base, Seal(key_, id, Pack(path, content)));
     if (!revision) {
-      report_.pending.push_back(path + ": changed on the server meanwhile");
+      report_.pending.push_back(
+          Tr("{0}: changed on the server meanwhile", path));
       return;
     }
     // Otherwise somebody else sent something in between.

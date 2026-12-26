@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.core.tr
 
 /** While it is there the screen is left out of pictures and of the list of recent apps. */
 @Composable
@@ -122,25 +123,25 @@ fun SetupScreen(actions: Actions) {
             when (state.step) {
                 "server" ->
                     if (advanced) {
-                        Field("Server address", url, !state.busy, secret = false)
-                        Field("Server token", token, !state.busy, onDone = ::next)
-                        Check("Allow unencrypted HTTP (trusted networks only)", allowHttp) {
+                        Field(tr("Server address"), url, !state.busy, secret = false)
+                        Field(tr("Server token"), token, !state.busy, onDone = ::next)
+                        Check(tr("Allow unencrypted HTTP (trusted networks only)"), allowHttp) {
                             allowHttp = it
                         }
                     } else {
-                        Field("Connection code", code, !state.busy, onDone = ::next)
+                        Field(tr("Connection code"), code, !state.busy, onDone = ::next)
                     }
                 "unlock" ->
                     Field(
-                        "Passphrase or recovery key",
+                        tr("Passphrase or recovery key"),
                         secret,
                         !state.busy,
                         onDone = ::next,
                     )
                 "create" -> {
-                    Field("Passphrase", passphrase, !state.busy)
+                    Field(tr("Passphrase"), passphrase, !state.busy)
                     Field(
-                        "Repeat the passphrase",
+                        tr("Repeat the passphrase"),
                         repeated,
                         !state.busy,
                         onDone = ::next,
@@ -158,9 +159,9 @@ fun SetupScreen(actions: Actions) {
                         )
                     }
                     TextButton({ actions.copy(state.recoveryKey, secret = true) }) {
-                        Text("Copy")
+                        Text(tr("Copy"))
                     }
-                    Check("I saved the recovery key", saved) { saved = it }
+                    Check(tr("I saved the recovery key"), saved) { saved = it }
                 }
                 else ->
                     Text(
@@ -173,7 +174,7 @@ fun SetupScreen(actions: Actions) {
             }
             Gap(8)
             if (state.busy) {
-                Text("Contacting the server\u2026", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Contacting the server\u2026"), style = MaterialTheme.typography.bodyMedium)
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
             } else if (state.error.isNotEmpty()) {
                 Text(
@@ -191,17 +192,17 @@ fun SetupScreen(actions: Actions) {
         ) {
             if (state.step == "server") {
                 TextButton({ advanced = !advanced }, enabled = !state.busy) {
-                    Text(if (advanced) "Use a Code" else "Advanced")
+                    Text(if (advanced) tr("Use a Code") else tr("Advanced"))
                 }
             }
             Spacer(Modifier.weight(1f))
             Button(::next, enabled = ready) {
                 Text(
                     when (state.step) {
-                        "unlock" -> "Connect"
-                        "create" -> "Encrypt and Connect"
-                        "done" -> "Close"
-                        else -> "Continue"
+                        "unlock" -> tr("Connect")
+                        "create" -> tr("Encrypt and Connect")
+                        "done" -> tr("Close")
+                        else -> tr("Continue")
                     }
                 )
             }
@@ -214,12 +215,11 @@ fun SetupScreen(actions: Actions) {
 fun HomeBlocked(actions: Actions, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(
-            "Android does not let Mandu'a reach computers of your own network. If your " +
-                "server is there, allow access to nearby devices.",
+            tr("Android does not let Mandu'a reach computers of your own network. If your server is there, allow access to nearby devices."),
             Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextButton(actions::allowHome) { Text("Allow Access") }
+        TextButton(actions::allowHome) { Text(tr("Allow Access")) }
     }
 }
 
@@ -253,7 +253,7 @@ private fun Field(
         enabled,
         label = { Text(name) },
         trailingIcon = {
-            TextButton({ shown = !shown }) { Text(if (shown) "Hide" else "Show") }
+            TextButton({ shown = !shown }) { Text(if (shown) tr("Hide") else tr("Show")) }
         },
         textObfuscationMode =
             if (shown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
@@ -291,9 +291,7 @@ fun AddDeviceScreen(actions: Actions) {
         Bar(Command.AddDevice.title.removeSuffix("..."), actions::back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text(
-                "On the other device choose Connect to Server and paste this code. It will " +
-                    "also ask for the passphrase, or the recovery key.\n\n" +
-                    "The code gives access to the server: send it only to yourself.",
+                tr("On the other device choose Connect to Server and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code gives access to the server: send it only to yourself."),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Gap(20)
@@ -304,8 +302,8 @@ fun AddDeviceScreen(actions: Actions) {
                     MaterialTheme.typography.bodyMedium.copy(fontFamily = LocalFonts.current.code),
             )
             Row {
-                TextButton({ shown = !shown }) { Text(if (shown) "Hide" else "Show") }
-                TextButton({ actions.copy(secret, secret = true) }) { Text("Copy") }
+                TextButton({ shown = !shown }) { Text(if (shown) tr("Hide") else tr("Show")) }
+                TextButton({ actions.copy(secret, secret = true) }) { Text(tr("Copy")) }
             }
         }
     }

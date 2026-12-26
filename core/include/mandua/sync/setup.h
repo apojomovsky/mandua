@@ -9,6 +9,7 @@
 #include <string_view>
 #include <thread>
 
+#include "mandua/language.h"
 #include "mandua/sync/sync.h"
 
 namespace mandua::sync {
@@ -48,7 +49,7 @@ struct SetupState {
 /** @brief What to tell the user in a step. */
 struct StepText {
   /** @brief Heading. */
-  std::string_view title;
+  std::string title;
   /** @brief What is asked for, and why. */
   std::string explanation;
 };
@@ -59,12 +60,11 @@ struct StepText {
  */
 [[nodiscard]] StepText TextOf(const SetupState& state);
 
-/** @brief What to do with the code of DeviceCode(). */
-inline constexpr std::string_view kDeviceHelp =
-    "On the other device, open Connect to Server and paste this code, then "
-    "enter "
-    "your passphrase. Treat it like a password: send it only through something "
-    "you trust.";
+/** @brief What to do with the code of DeviceCode(); translated by Tr(). */
+inline constexpr const char* kDeviceHelp = Mark(
+    "On the other device, open Connect to Server and paste this code, "
+    "then enter your passphrase. Treat it like a password: send it only "
+    "through something you trust.");
 
 /** @brief Takes a folder through being connected to a server.
  *

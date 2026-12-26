@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 
+#include "mandua/language.h"
 #include "mandua/sync/http.h"
 
 namespace mandua::sync {
@@ -22,7 +23,7 @@ struct Connection {
 Remote& Use(Connection& connection, std::unique_ptr<Remote> remote) {
   const std::lock_guard lock(connection.mutex);
   if (connection.cancelled) {
-    throw std::runtime_error("Synchronization was cancelled");
+    throw std::runtime_error(Tr("Synchronization was cancelled"));
   }
   connection.remote = std::move(remote);
   return *connection.remote;
@@ -44,7 +45,7 @@ Job DeviceJob(const std::filesystem::path& root) {
           [root, connection](const ProgressListener& progress) {
             const auto config = LoadConfig(root);
             if (!config)
-              throw std::runtime_error("Synchronization is not set up");
+              throw std::runtime_error(Tr("Synchronization is not set up"));
             return Synchronize(root, Use(*connection, Connect(config->server)),
                                config->key, progress);
           },
@@ -67,27 +68,28 @@ Job DeviceJob(const std::filesystem::path& root) {
 
 std::string Describe(const AutoStatus& status) {
   const auto count = [](std::size_t files) {
-    return std::to_string(files) + (files == 1 ? " file" : " files");
+    return Trn(files, "{0} file", "{0} files");
   };
   const Report& report = status.report;
   if (status.state == AutoState::kFailed) {
-    return "Sync failed: " + status.error + ". It will be tried again.";
+    return Tr("Sync failed: {0}. It will be tried again.", status.error);
   }
   if (status.state != AutoState::kIdle) {
-    if (!status.progress) return "Contacting the server…";
-    return std::string(status.progress->sending ? "Sending " : "Receiving ") +
-           std::to_string(status.progress->done) + " of " +
-           count(status.progress->total) + "…";
+    if (!status.progress) return Tr("Contacting the server…");
+    return Tr(status.progress->sending ? Mark("Sending {0} of {1}…")
+                                       : Mark("Receiving {0} of {1}…"),
+              status.progress->done, count(status.progress->total));
   }
-  std::string text = "Synchronized: " + count(report.downloaded.size()) +
-                     " received, " + std::to_string(report.uploaded.size()) +
-                     " sent.";
+  std::string text =
+      Tr("Synchronized: {0} received, {1} sent.",
+         count(report.downloaded.size()), report.uploaded.size());
   if (!report.conflicts.empty()) {
-    text += " Both versions were kept of " + count(report.conflicts.size()) +
-            " that differed.";
+    text += ' ' + Tr("Both versions were kept of {0} that differed.",
+                     count(report.conflicts.size()));
   }
   if (!report.pending.empty()) {
-    text += " Left for the next time: " + count(report.pending.size()) + ".";
+    text +=
+        ' ' + Tr("Left for the next time: {0}.", count(report.pending.size()));
   }
   return text;
 }

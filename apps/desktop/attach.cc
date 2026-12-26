@@ -13,6 +13,7 @@
 
 #include "mandua/files.h"
 
+#include "desktop/language.h"
 #include "desktop/main_frame.h"
 
 namespace mandua::gui {
@@ -22,16 +23,16 @@ std::string Contents(const wxString& file) {
   const auto path = PathFromUtf8(file.utf8_string());
   if (!std::filesystem::is_regular_file(path)) {
     throw std::runtime_error(
-        "Not a file the app can see: " + std::string(file.utf8_string()) +
-        " (add its folder to FILES)");
+        mandua::Tr("Not a file the app can see: {0} (add its folder to FILES)",
+                   file.utf8_string()));
   }
   if (std::filesystem::file_size(path) > kMaxAttachmentBytes) {
-    throw std::runtime_error("Attachments are limited to 32 MiB");
+    throw std::runtime_error(mandua::Tr("Attachments are limited to 32 MiB"));
   }
   std::ifstream input(path, std::ios::binary);
   std::string bytes{std::istreambuf_iterator<char>(input), {}};
   if (!input) {
-    throw std::runtime_error("Cannot read " + std::string(file.utf8_string()));
+    throw std::runtime_error(mandua::Tr("Cannot read {0}", file.utf8_string()));
   }
   return bytes;
 }
@@ -47,7 +48,7 @@ void MainFrame::Insert(Document& document, const std::string& markdown) {
 void MainFrame::AttachFiles(Document& document, const wxArrayString& files) {
   Guard([&] {
     if (document.Session().ReadOnly()) {
-      throw std::runtime_error("This note is read-only");
+      throw std::runtime_error(mandua::Tr("This note is read-only"));
     }
     std::string markdown;
     for (const auto& file : files) {
@@ -81,11 +82,11 @@ bool MainFrame::PasteAttachment(Document& document) {
   if (!picture.IsOk()) return false;
   Guard([&] {
     if (document.Session().ReadOnly()) {
-      throw std::runtime_error("This note is read-only");
+      throw std::runtime_error(mandua::Tr("This note is read-only"));
     }
     wxMemoryOutputStream png;
     if (!picture.ConvertToImage().SaveFile(png, wxBITMAP_TYPE_PNG)) {
-      throw std::runtime_error("Cannot read the picture");
+      throw std::runtime_error(mandua::Tr("Cannot read the picture"));
     }
     std::string bytes(png.GetSize(), '\0');
     png.CopyTo(bytes.data(), bytes.size());
@@ -103,7 +104,8 @@ void MainFrame::InsertFileCommand() {
   if (document == nullptr) return;
   wxString folder;
   wxGetEnv("MANDUA_FILES", &folder);
-  wxFileDialog dialog(this, "Insert File", folder, "", "All files|*",
+  wxFileDialog dialog(this, Tr("Insert File"), folder, "",
+                      Tr("All files") + "|*",
                       wxFD_OPEN | wxFD_FILE_MUST_EXIST | wxFD_MULTIPLE);
   if (dialog.ShowModal() != wxID_OK) return;
   wxArrayString files;

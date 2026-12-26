@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "desktop/language.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {

@@ -4,6 +4,8 @@
 
 #include <stdexcept>
 
+#include "mandua/language.h"
+
 #include "sync/crypto.h"
 
 namespace mandua::sync {
@@ -41,7 +43,7 @@ std::string ConnectionCode(const ServerAccess& server) {
   if (!server.url.starts_with(kHttps) ||
       server.fingerprint.size() != kFingerprintBytes ||
       token.size() != kTokenBytes) {
-    throw std::invalid_argument("This server has no connection code");
+    throw std::invalid_argument(Tr("This server has no connection code"));
   }
   const std::string secret = server.fingerprint + token;
   std::string letters(kSecretLetters + 1, '\0');
@@ -59,7 +61,7 @@ std::string ConnectionCode(const ServerAccess& server) {
 ServerAccess ParseConnectionCode(std::string_view code) {
   code = Trim(code);
   if (!code.starts_with(kScheme)) {
-    throw std::invalid_argument("A connection code starts with mandua://");
+    throw std::invalid_argument(Tr("A connection code starts with mandua://"));
   }
   code.remove_prefix(kScheme.size());
   const auto mark = code.find('#');
@@ -77,7 +79,7 @@ ServerAccess ParseConnectionCode(std::string_view code) {
                         kAlphabet) != 0 ||
       size != kSecretBytes) {
     throw std::invalid_argument(
-        "The connection code is not complete; copy all of it");
+        Tr("The connection code is not complete; copy all of it"));
   }
   return {std::string(kHttps) + std::string(address),
           Hex(std::string_view(secret).substr(kFingerprintBytes)), false,

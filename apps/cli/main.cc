@@ -18,10 +18,12 @@
 
 #include "mandua/about.h"
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/markdown_store.h"
 #include "mandua/notes_folder.h"
 #include "mandua/places.h"
 #include "mandua/search_index.h"
+#include "mandua/settings.h"
 #include "mandua/sync/sync.h"
 #include "mandua/workspace.h"
 
@@ -30,11 +32,13 @@
 
 namespace {
 
+using mandua::Mark;
+using mandua::Tr;
 namespace fs = std::filesystem;
 
 using Words = std::vector<std::string>;
 
-constexpr const char* kUsage =
+constexpr const char* kUsage = Mark(
     R"(Mandu'a keeps your notes as Markdown files, on your computers only.
 
   mandua [folder]               Open the terminal app; also mandua tui
@@ -60,15 +64,15 @@ constexpr const char* kUsage =
 For scripts:
   mandua <folder> list|show|put|delete|search [<note or phrase>]
   mandua <folder> sync [setup [<url> [--allow-http]]]
-)";
+)");
 
 int Usage() {
-  std::cerr << kUsage;
+  std::cerr << Tr(kUsage);
   return 2;
 }
 
 int Wrong(const std::string& what) {
-  std::cerr << "mandua: " << what << "\nSee mandua help.\n";
+  std::cerr << "mandua: " << what << '\n' << Tr("See mandua help.") << '\n';
   return 2;
 }
 
@@ -106,20 +110,21 @@ int Become(const fs::path& program, const Words& arguments) {
   for (auto& word : all) raw.push_back(word.data());
   raw.push_back(nullptr);
   execv(program.c_str(), raw.data());
-  throw std::runtime_error("Cannot start " + program.string() + ": " +
-                           std::strerror(errno));
+  throw std::runtime_error(
+      Tr("Cannot start {0}: {1}", program.string(), std::strerror(errno)));
 }
 
 // Opens the desktop app and gives the terminal back.
 int OpenDesktop(const fs::path& folder) {
   if (std::getenv("DISPLAY") == nullptr &&
       std::getenv("WAYLAND_DISPLAY") == nullptr) {
-    return Wrong("the desktop app needs a graphical session");
+    return Wrong(Tr("the desktop app needs a graphical session"));
   }
   const auto program = Beside("mandua-gui");
-  if (!fs::exists(program)) return Wrong("the desktop app is not installed");
+  if (!fs::exists(program))
+    return Wrong(Tr("the desktop app is not installed"));
   const pid_t child = fork();
-  if (child < 0) throw std::runtime_error("Cannot start the desktop app");
+  if (child < 0) throw std::runtime_error(Tr("Cannot start the desktop app"));
   if (child > 0) return 0;
   setsid();
   const int nowhere = open("/dev/null", O_RDWR);
@@ -131,15 +136,20 @@ int OpenDesktop(const fs::path& folder) {
 
 int Connect(const fs::path& folder) {
   const auto shown = mandua::ShortPath(fs::absolute(folder));
-  std::cout << "Connecting " << shown << " to your server.\n"
-            << "The connection code is the one that installing the server "
-               "printed. To see it\nagain: mandua server code you@host, or Add "
-               "Another Device in an app.\n"
+  std::cout << Tr("Connecting {0} to your server.", shown) << '\n'
+            << Tr("The connection code is the one that installing the server "
+                  "printed. To see it\nagain: mandua server code you@host, or "
+                  "Add Another Device in an app.")
+            << '\n'
             << std::flush;
   const int result = mandua::SyncCommand(folder, {"setup"});
   if (mandua::sync::LoadConfig(folder)) {
-    std::cout << "\nConnected. From now on " << shown
-              << " synchronizes by itself while an app is open.\n";
+    std::cout
+        << '\n'
+        << Tr("Connected. From now on {0} synchronizes by itself while an "
+              "app is open.",
+              shown)
+        << '\n';
   }
   return result;
 }
@@ -153,15 +163,17 @@ int Folder(const Words& words) {
   fs::create_directories(words[0]);
   mandua::RememberNotesFolder(words[0]);
   const auto now = mandua::NotesFolder();
-  std::cout << "Your notes are now those in " << mandua::ShortPath(now)
-            << ".\n";
+  std::cout << Tr("Your notes are now those in {0}.", mandua::ShortPath(now))
+            << '\n';
   if (now != before && fs::exists(before)) {
-    std::cout << "Nothing was moved: the ones in " << mandua::ShortPath(before)
-              << " are still there.\n";
+    std::cout << Tr("Nothing was moved: the ones in {0} are still there.",
+                    mandua::ShortPath(before))
+              << '\n';
   }
   if (!mandua::sync::LoadConfig(now)) {
-    std::cout << "They are on this computer only. To connect them: mandua "
-                 "connect\n";
+    std::cout
+        << Tr("They are on this computer only. To connect them: mandua connect")
+        << '\n';
   }
   return 0;
 }
@@ -176,7 +188,7 @@ int Manage(const std::string& what, Words words) {
       agent ? Words{"install", "uninstall"}
             : Words{"install", "code", "backup", "restore", "uninstall"};
   if (std::find(actions.begin(), actions.end(), action) == actions.end()) {
-    return Wrong("there is no `" + what + ' ' + action + '`');
+    return Wrong(Tr("there is no `{0} {1}`", what, action));
   }
   const Words flags = agent ? Words{"read-only", "setup", "yes"} : Words{"yes"};
   const Words values =
@@ -203,17 +215,17 @@ int Manage(const std::string& what, Words words) {
     const auto name = word.starts_with("--") ? word.substr(2) : "";
     if (name.empty()) {
       if (!target.empty() || word.starts_with("-")) {
-        return Wrong("what is `" + word + "`?");
+        return Wrong(Tr("what is `{0}`?", word));
       }
       target = word;
     } else if (std::find(flags.begin(), flags.end(), name) != flags.end()) {
       set(name, "1");
     } else if (std::find(values.begin(), values.end(), name) != values.end()) {
-      if (++i == words.size()) return Wrong(word + " needs a value");
+      if (++i == words.size()) return Wrong(Tr("{0} needs a value", word));
       if (name == "dir") directory = words[i];
       set(name, words[i]);
     } else {
-      return Wrong("there is no option " + word);
+      return Wrong(Tr("there is no option {0}", word));
     }
   }
   auto notes = mandua::NotesFolder();
@@ -230,13 +242,15 @@ int Manage(const std::string& what, Words words) {
   setenv("CONNECT", "\"$MANDUA_COMMAND\" connect \"$NOTES\"", 1);
   const auto script = Beside("scripts") / (what + ".sh");
   if (!fs::exists(script)) {
-    return Wrong("this needs the whole program, as it is installed");
+    return Wrong(Tr("this needs the whole program, as it is installed"));
   }
   Words arguments = {script.string(), action};
   return Become("/bin/sh", arguments);
 }
 
 int Mcp(Words words) {
+  // For programs, which report what is said here.
+  mandua::Speak("en");
   Words options;
   for (auto word = words.begin(); word != words.end();) {
     if (*word == "--read-only") {
@@ -265,7 +279,7 @@ std::optional<int> RunCommand(const Words& words) {
   const auto& name = words[0];
   const Words rest(words.begin() + 1, words.end());
   if (name == "help" || name == "--help" || name == "-h") {
-    std::cout << kUsage;
+    std::cout << Tr(kUsage);
     return 0;
   }
   if (name == "version" || name == "--version") {
@@ -280,7 +294,7 @@ std::optional<int> RunCommand(const Words& words) {
   if (!known) {
     if (words.size() > 1) return std::nullopt;
     if (!fs::is_directory(name)) {
-      return Wrong('`' + name + "` is neither a command nor a folder");
+      return Wrong(Tr("`{0}` is neither a command nor a folder", name));
     }
     return Become(Beside("mandua-tui"), {name});
   }
@@ -302,6 +316,8 @@ int Run(int argc, char** argv) {
   if (command == "sync") {
     return mandua::SyncCommand(argv[1], {argv + 3, argv + argc});
   }
+  // The others are for scripts, which may read what is said.
+  mandua::Speak("en");
   if ((command == "list" && argc != 3) ||
       ((command == "show" || command == "put" || command == "delete" ||
         command == "search") &&
@@ -343,6 +359,7 @@ int Run(int argc, char** argv) {
 int main(int argc, char** argv) {
   try {
     mandua::SetPlaces(mandua::PlacesOfUser());
+    mandua::Speak(mandua::LoadSettings(mandua::NotesFolder()).language);
     return Run(argc, argv);
   } catch (const std::exception& error) {
     std::cerr << "mandua: " << error.what() << '\n';

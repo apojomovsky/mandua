@@ -9,15 +9,12 @@
 #include <map>
 #include <utility>
 
+#include "desktop/language.h"
 #include "desktop/tab_pane.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
 namespace {
-
-wxString Utf(const std::string& text) {
-  return wxString::FromUTF8(text.data(), text.size());
-}
 
 // Translucent rectangle drawn over the panes during a drag.
 class Highlight : public wxWindow {
@@ -180,10 +177,11 @@ int Document::Above() const {
 void Document::Render() {
   if (view_ == View::kSource) return;
   // Only files that are not UTF-8 are opened read-only.
-  reader_->Render(
-      Id(),
-      session_.ReadOnly() ? "*This file is not UTF-8 text.*" : editor_->Bytes(),
-      Above());
+  reader_->Render(Id(),
+                  session_.ReadOnly()
+                      ? mandua::Tr("*This file is not UTF-8 text.*")
+                      : editor_->Bytes(),
+                  Above());
 }
 
 void Document::Focus() {

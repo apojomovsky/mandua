@@ -14,6 +14,8 @@ import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
 import app.mandua.core.Tree
+import app.mandua.core.tr
+import app.mandua.core.trn
 import java.io.Closeable
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -161,7 +163,7 @@ class Model(
     fun createFolder(name: String) = change {
         val path = core { createFolder(name) }
         loadTree(path)
-        say("Created folder $path")
+        say(tr("Created folder {0}", path))
     }
 
     fun duplicate(id: String) = change {
@@ -184,13 +186,16 @@ class Model(
             reload()
         }
         loadTree(moved.id)
-        val links =
-            when (moved.relinked) {
-                0 -> ""
-                1 -> ", with the links of 1 note"
-                else -> ", with the links of ${moved.relinked} notes"
-            }
-        say("Now it is ${moved.id}$links")
+        say(
+            if (moved.relinked == 0) tr("Now it is {0}", moved.id)
+            else
+                trn(
+                    moved.relinked,
+                    "Now it is {1}, with the links of {0} note",
+                    "Now it is {1}, with the links of {0} notes",
+                    moved.id,
+                )
+        )
     }
 
     fun trash(path: String, folder: Boolean) = change {
@@ -201,7 +206,7 @@ class Model(
         core { if (folder) trashFolder(path) else trash(path) }
         if (within) forget()
         loadTree()
-        say("Moved to the trash: $path")
+        say(tr("Moved to the trash: {0}", path))
     }
 
     // Finding.
@@ -230,7 +235,7 @@ class Model(
         }
         if (read == null) {
             forget()
-            return say("No such note: $id", warning = true)
+            return say(tr("No such note: {0}", id), warning = true)
         }
         edited = null
         _note.value = OpenNote(read.id, read.text, read.readOnly, ++loads, at)
@@ -296,7 +301,7 @@ class Model(
             try {
                 core { save(open.id, open.base, typed) }
             } catch (error: CoreException) {
-                say("Save failed: ${error.message}", warning = true)
+                say(tr("Save failed: {0}", error.message), warning = true)
                 return false
             }
         _note.value = open.copy(id = saved.id, base = typed)
@@ -309,7 +314,7 @@ class Model(
             core { show(saved.id) }
             loadTree(saved.id)
             say(
-                "${open.name} changed somewhere else. What you wrote is in ${saved.id}",
+                tr("{0} changed somewhere else. What you wrote is in {1}", open.name, saved.id),
                 warning = true,
                 lasting = true,
             )
@@ -324,7 +329,7 @@ class Model(
         if (edited != null || _note.value != open) return
         if (read == null) {
             forget()
-            return say("${open.name} was deleted or renamed somewhere else", lasting = true)
+            return say(tr("{0} was deleted or renamed somewhere else", open.name), lasting = true)
         }
         if (read.text != open.base || read.readOnly != open.readOnly) {
             _note.value =
@@ -373,13 +378,13 @@ class Model(
 
     // Quick enough to wait for, as they answer to keys.
     fun format(command: Command, text: String, begin: Int, end: Int) =
-        notebook.format(command.title, text, begin, end)
+        notebook.format(command.english, text, begin, end)
 
     fun newLine(text: String, cursor: Int) = notebook.newLine(text, cursor)
 
     fun styleAt(text: String, at: Int): Command {
         val title = notebook.styleAt(text, at)
-        return Command.entries.first { it.title == title }
+        return Command.entries.first { it.english == title }
     }
 
     fun linkAt(text: String, at: Int): Link? = notebook.linkAt(text, at)
@@ -391,6 +396,16 @@ class Model(
         _settings.value = now
         _colours.value = core { colours() }
         readLinks()
+        readSync()
+    }
+
+    /** The language changed. @param setting what to store, or null to keep it. */
+    fun follow(setting: String?) = change {
+        val now = _settings.value
+        if (setting != null && setting != now.language) {
+            _settings.value = core { changeSettings(now.copy(language = setting)) }
+        }
+        // It has texts of the core.
         readSync()
     }
 

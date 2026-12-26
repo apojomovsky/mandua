@@ -115,6 +115,7 @@ data class Settings(
     val formatBar: Boolean = true,
     val backlinks: Boolean = false,
     val autoSync: Boolean = true,
+    val language: String = "system",
     val autosaveMs: Long = 800,
 )
 

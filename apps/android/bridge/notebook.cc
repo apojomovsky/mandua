@@ -18,6 +18,7 @@
 #include "mandua/finder.h"
 #include "mandua/format.h"
 #include "mandua/fuzzy.h"
+#include "mandua/language.h"
 #include "mandua/live_view.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
@@ -185,6 +186,7 @@ Json Told(const Settings& settings) {
           {"formatBar", settings.format_bar},
           {"backlinks", settings.backlinks},
           {"autoSync", settings.auto_sync},
+          {"language", settings.language},
           {"autosaveMs", settings.autosave_ms}};
 }
 
@@ -438,7 +440,7 @@ class Notebook::Impl {
 
   Json Attach(const Json& input) {
     std::ifstream file(PathFromUtf8(Text(input, "path")), std::ios::binary);
-    if (!file) throw std::runtime_error("The file cannot be read");
+    if (!file) throw std::runtime_error(Tr("The file cannot be read"));
     std::string bytes;
     // Not whole if it is too large to be accepted anyway.
     std::vector<char> piece(1U << 16U);
@@ -474,7 +476,7 @@ class Notebook::Impl {
     if (const auto file = LinkedFile(root_, from, target)) {
       return {{"file", file->string()}};
     }
-    throw std::runtime_error("No such note: " + *path);
+    throw std::runtime_error(Tr("No such note: {0}", *path));
   }
 
   // The best names for what was typed after `[[`.
@@ -585,6 +587,7 @@ class Notebook::Impl {
     change("formatBar", settings_.format_bar);
     change("backlinks", settings_.backlinks);
     change("autoSync", settings_.auto_sync);
+    change("language", settings_.language);
     SaveSettings(root_, settings_);
     if (sync_) sync_->SetEnabled(settings_.auto_sync);
     return Told(settings_);
@@ -662,7 +665,7 @@ class Notebook::Impl {
                   {"label", connected ? sync::StatusLabel(
                                             status_, settings_.auto_sync,
                                             std::chrono::system_clock::now())
-                                      : "On this phone only"},
+                                      : Tr("On this phone only")},
                   {"progress", progress_},
                   {"error", status_.error},
                   {"good", idle && !status_.unsent && settings_.auto_sync},

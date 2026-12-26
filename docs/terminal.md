@@ -20,7 +20,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `z` | Show the diagrams of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
-| `,` | Settings: Vim mode, theme, accent colour and more |
+| `,` | Settings: language, Vim mode, theme, accent colour and more |
 | `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
 | `w`, `Ctrl+W` | Close the tab |
 | `t` | Reopen the last closed tab |

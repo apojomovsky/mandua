@@ -26,6 +26,7 @@
 #include "mandua/text.h"
 
 #include "desktop/device_dialog.h"
+#include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/palette.h"
 #include "desktop/sync_dialog.h"
@@ -34,15 +35,23 @@
 namespace mandua::gui {
 namespace {
 
-wxString Utf(const std::string& text) {
-  return wxString::FromUTF8(text.data(), text.size());
-}
-
 // Completes a report with the notes whose links were rewritten.
 wxString Relinked(std::size_t notes) {
   if (notes == 0) return {};
-  return wxString::Format(", updated links in %zu %s", notes,
-                          notes == 1 ? "note" : "notes");
+  return Tr(", updated links in {0}", Trn(notes, "{0} note", "{0} notes"));
+}
+
+// Asks with buttons in the language of the app, not in that of GTK.
+bool Confirmed(wxMessageDialog& question) {
+  question.SetYesNoLabels(Tr("&Yes"), Tr("&No"));
+  return question.ShowModal() == wxID_YES;
+}
+
+bool Discards(wxWindow* window) {
+  wxMessageDialog question(
+      window, Tr("Your last edits could not be saved. Discard them?"),
+      "Mandu'a", wxYES_NO | wxNO_DEFAULT);
+  return Confirmed(question);
 }
 
 // Turns Ctrl+scroll anywhere in a window into zoom steps. The editor would
@@ -189,13 +198,15 @@ MainFrame::MainFrame(const std::filesystem::path& root)
          message_.clear();
        },
        [this](const std::string& copy) {
-         notice_ = "This note changed on disk. Your version is in \"" +
-                   Utf(copy) + "\" (Esc to dismiss)";
+         notice_ =
+             Tr("This note changed on disk. Your version is in \"{0}\" (Esc to "
+                "dismiss)",
+                Utf(copy));
          Report("");
          RefreshSidebar();
        },
        [this](const std::string& reason) {
-         Report("Save failed: " + Utf(reason), /*warning=*/true);
+         Report(Tr("Save failed: {0}", Utf(reason)), /*warning=*/true);
        },
        [this](Document& document) {
          documents_->Close(document);
@@ -285,7 +296,7 @@ void MainFrame::ReadServer() {
     const auto config = sync::LoadConfig(root_);
     server_ = config ? Utf(config->server.url) : wxString();
   } catch (const std::exception&) {
-    server_ = "the server";
+    server_ = Tr("the server");
   }
 }
 
@@ -295,9 +306,9 @@ void MainFrame::ShowConnection() {
   const wxString folder = Utf(ShortPath(HostPath(root_, {}))) + "    ";
   if (server_.empty()) {
     item.colour = colours.muted;
-    item.text = folder + "On this computer only";
+    item.text = folder + Tr("On this computer only");
     item.hint =
-        "These notes are not connected to a server\nClick to connect them";
+        Tr("These notes are not connected to a server\nClick to connect them");
     return status_->SetItem(std::move(item));
   }
   item.colour = colours.muted;
@@ -306,7 +317,7 @@ void MainFrame::ShowConnection() {
   item.hint = server_;
   switch (connection_.state) {
     case sync::AutoState::kSyncing:
-      item.hint = "Synchronizing with " + server_;
+      item.hint = Tr("Synchronizing with {0}", server_);
       item.colour = colours.accent;
       break;
     case sync::AutoState::kFailed:
@@ -317,21 +328,21 @@ void MainFrame::ShowConnection() {
       if (connection_.unsent) {
         item.colour = colours.accent;
       } else if (settings_.auto_sync) {
-        item.hint = "Connected to " + server_;
+        item.hint = Tr("Connected to {0}", server_);
         item.colour = colours.good;
       }
       break;
     case sync::AutoState::kOff:
-      item.text = settings_.auto_sync ? "Connecting" : "Auto sync off";
+      item.text = settings_.auto_sync ? Tr("Connecting") : Tr("Auto sync off");
       break;
   }
   if (connection_.synced_at) {
     const wxDateTime at(
         std::chrono::system_clock::to_time_t(*connection_.synced_at));
-    item.hint += "\nLast synchronized at " + at.FormatISOTime();
+    item.hint += "\n" + Tr("Last synchronized at {0}", at.FormatISOTime());
   }
   if (connection_.state != sync::AutoState::kSyncing) {
-    item.hint += "\nClick to synchronize now";
+    item.hint += "\n" + Tr("Click to synchronize now");
   }
   item.text = folder + item.text;
   status_->SetItem(std::move(item));
@@ -377,7 +388,7 @@ void MainFrame::OfferSetup() {
 
 void MainFrame::RequestSync() {
   news_.Ask();
-  Report(wxString::FromUTF8("Syncing\xe2\x80\xa6"));
+  Report(Tr("Syncing…"));
   sync_->Request();
 }
 
@@ -388,14 +399,14 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
       [this] {
         NewNote();
       },
-      "New note (Ctrl+N)");
+      Tr("New note (Ctrl+N)"));
   title_->OnItemClick([this] {
     NewFolder();
   });
 
   search_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition,
                            wxDefaultSize, wxTE_PROCESS_ENTER);
-  search_->SetHint("Search notes");
+  search_->SetHint(Tr("Search notes"));
   search_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     Guard([this] {
       const auto ids = workspace_.Notes(search_->GetValue().utf8_string());
@@ -467,7 +478,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   find_bar_ = new wxPanel(panel);
   find_ = new wxTextCtrl(find_bar_, wxID_ANY, "", wxDefaultPosition,
                          wxDefaultSize, wxTE_PROCESS_ENTER);
-  find_->SetHint("Find in note");
+  find_->SetHint(Tr("Find in note"));
   find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
     // Typing refines the current match instead of jumping to the next one.
     if (auto* document = Current()) {
@@ -548,7 +559,7 @@ void MainFrame::RefreshBacklinks() {
   }
   if (items.empty()) {
     ListItem none;
-    none.label = "No links to this note";
+    none.label = Tr("No links to this note");
     items.push_back(std::move(none));
   }
   backlinks_title_->SetRight(wxString::Format("%zu", links.size()),
@@ -579,11 +590,12 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
       top += dc.GetCharHeight() + Px(panel, 10);
     };
     line("Mandu'a", 24, wxFONTWEIGHT_BOLD, colours.bright);
-    line("your second brain", 12, wxFONTWEIGHT_NORMAL, colours.muted);
+    line(Tr("your second brain"), 12, wxFONTWEIGHT_NORMAL, colours.muted);
     if (welcome_->IsShown()) return;
     top += Px(panel, 20);
-    for (const char* hint : {"Ctrl+N   new note", "Ctrl+P   quick open",
-                             "Ctrl+Shift+P   commands", "Ctrl+,   settings"}) {
+    for (const auto& hint :
+         {"Ctrl+N   " + Tr("new note"), "Ctrl+P   " + Tr("quick open"),
+          "Ctrl+Shift+P   " + Tr("commands"), "Ctrl+,   " + Tr("settings")}) {
       line(hint, 11, wxFONTWEIGHT_NORMAL, colours.muted);
     }
   });
@@ -603,8 +615,8 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
     });
     choices->Add(button, 0, wxEXPAND | wxBOTTOM, Px(this, 10));
   };
-  choice("Start Fresh", &MainFrame::StartFresh);
-  choice("Connect to Server", &MainFrame::SetUpSyncCommand);
+  choice(Tr("Start Fresh"), &MainFrame::StartFresh);
+  choice(Tr("Connect to Server"), &MainFrame::SetUpSyncCommand);
   welcome_->SetSizer(choices);
   welcome_->Hide();
   // Below the name, which is drawn from the middle too.
@@ -637,14 +649,14 @@ void MainFrame::ApplyAppearance() {
   title_->SetPicture(Logo(24));
   title_->SetLeft("Mandu'a", colours.bright);
   title_->SetRight("+", colours.accent);
-  title_->SetItem(
-      Bar::Item{Bar::Item::Icon::kNewFolder, colours.muted, "", "New folder"});
+  title_->SetItem(Bar::Item{Bar::Item::Icon::kNewFolder, colours.muted, "",
+                            Tr("New folder")});
   status_->Restyle();
   ShowConnection();
   tree_->Restyle();
   backlinks_->SetBackgroundColour(colours.border);
   backlinks_title_->Restyle();
-  backlinks_title_->SetLeft("Backlinks", colours.bright);
+  backlinks_title_->SetLeft(Tr("Backlinks"), colours.bright);
   backlink_list_->Restyle();
   documents_->Restyle();
   sidebar_->Layout();
@@ -663,7 +675,7 @@ void MainFrame::ChangeSettings() {
 void MainFrame::SetZoom(int zoom) {
   settings_.zoom = std::clamp(zoom, kMinZoom, kMaxZoom);
   ChangeSettings();
-  Report(wxString::Format("Zoom %+d", settings_.zoom));
+  Report(Tr("Zoom {0}", wxString::Format("%+d", settings_.zoom)));
 }
 
 void MainFrame::RefreshSidebar() {
@@ -700,7 +712,7 @@ void MainFrame::ShowCurrent() {
   if (document != nullptr) {
     tree_->Select(Utf(document->Id()));
     if (document->Session().ReadOnly()) {
-      message_ = "Read-only: this file is not UTF-8 text";
+      message_ = Tr("Read-only: this file is not UTF-8 text");
       warning_ = true;
     }
   }
@@ -729,11 +741,11 @@ void MainFrame::UpdateState() {
     return;
   }
   Editor& editor = document->Text();
-  wxString state = "Saved";
+  wxString state = Tr("Saved");
   if (document->Session().ReadOnly()) {
-    state = "Read-only";
+    state = Tr("Read-only");
   } else if (editor.GetModify()) {
-    state = "Editing";
+    state = Tr("Editing");
   }
   if (!editor.VimPrompt().empty()) {
     status_->SetLeft(editor.VimPrompt() + wxString::FromUTF8("\xe2\x96\x8f"),
@@ -744,17 +756,14 @@ void MainFrame::UpdateState() {
   const int position = editor.GetCurrentPos();
   wxString mode = editor.ModeName();
   if (!mode.empty()) mode += "    ";
-  wxString place =
-      wxString::Format("Ln %d, Col %d", editor.LineFromPosition(position) + 1,
-                       editor.GetColumn(position) + 1);
+  wxString place = Tr("Ln {0}, Col {1}", editor.LineFromPosition(position) + 1,
+                      editor.GetColumn(position) + 1);
   if (document->Showing() == View::kReading) {
     mode.clear();
-    place = "Reading";
+    place = Tr("Reading");
   }
-  status_->SetRight(mode +
-                        wxString::Format("%s    %zu %s    ", state, words_,
-                                         words_ == 1 ? "word" : "words") +
-                        place,
+  status_->SetRight(mode + state + "    " +
+                        Trn(words_, "{0} word", "{0} words") + "    " + place,
                     Colours().muted);
   SetTitle(Utf(document->Id()) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
@@ -850,18 +859,18 @@ void MainFrame::CreateNote(const std::string& name) {
     RefreshSidebar();
     if (document == nullptr) return;
     document->Text().DocumentEnd();
-    Report("Created " + Utf(id));
+    Report(Tr("Created {0}", Utf(id)));
   });
 }
 
 void MainFrame::NewNote(const std::string& folder) {
   Palette palette(
-      this, "Name the new note, e.g. projects/Roadmap",
+      this, Tr("Name the new note, e.g. projects/Roadmap"),
       [&folder](const wxString& query) {
         std::vector<ListItem> items;
         if (!query.Strip(wxString::both).empty() && query != Utf(folder)) {
           items.push_back({ListItem::Kind::kCreate, query,
-                           "Create \"" + query + "\"", "", 0, true});
+                           Tr("Create \"{0}\"", query), "", 0, true});
         }
         return items;
       },
@@ -874,12 +883,12 @@ void MainFrame::NewNote(const std::string& folder) {
 
 void MainFrame::NewFolder(const std::string& folder) {
   Palette palette(
-      this, "Name the new folder, e.g. projects/2027",
+      this, Tr("Name the new folder, e.g. projects/2027"),
       [&folder](const wxString& query) {
         std::vector<ListItem> items;
         if (!query.Strip(wxString::both).empty() && query != Utf(folder)) {
           items.push_back({ListItem::Kind::kCreate, query,
-                           "Create folder \"" + query + "\"", "", 0, true});
+                           Tr("Create folder \"{0}\"", query), "", 0, true});
         }
         return items;
       },
@@ -893,7 +902,7 @@ void MainFrame::NewFolder(const std::string& folder) {
     RevealPath(collapsed_, path);
     RefreshSidebar();
     tree_->Select(Utf(path), ListItem::Kind::kFolder);
-    Report("Created folder " + Utf(path));
+    Report(Tr("Created folder {0}", Utf(path)));
   });
 }
 
@@ -902,7 +911,7 @@ void MainFrame::RemoveFolder(const std::string& path) {
     workspace_.RemoveFolder(path);
     collapsed_.erase(path);
     RefreshSidebar();
-    Report("Removed folder " + Utf(path));
+    Report(Tr("Removed folder {0}", Utf(path)));
   });
 }
 
@@ -916,12 +925,12 @@ void MainFrame::Reveal(const std::string& path, gui::Reveal how) {
 
 std::optional<std::string> MainFrame::AskName(const std::string& current) {
   Palette palette(
-      this, "New name",
+      this, Tr("New name"),
       [](const wxString& query) {
         std::vector<ListItem> items;
         if (!query.Strip(wxString::both).empty()) {
           items.push_back({ListItem::Kind::kCreate, query,
-                           "Rename to \"" + query + "\"", "", 0, true});
+                           Tr("Rename to \"{0}\"", query), "", 0, true});
         }
         return items;
       },
@@ -953,7 +962,7 @@ void MainFrame::MoveFolder(const std::string& path, const std::string& name) {
     RefreshSidebar();
     tree_->Select(Utf(move.path), ListItem::Kind::kFolder);
     UpdateState();
-    Report("Moved to " + Utf(move.path) + Relinked(move.relinked.size()));
+    Report(Tr("Moved to {0}", Utf(move.path)) + Relinked(move.relinked.size()));
   });
 }
 
@@ -969,18 +978,17 @@ void MainFrame::DeleteFolder(const std::string& path) {
           return id.starts_with(path + "/");
         });
     wxMessageDialog confirm(
-        this, "Move the folder \"" + Utf(path) + "\" to the trash?", "Mandu'a",
+        this, Tr("Move the folder \"{0}\" to the trash?", Utf(path)), "Mandu'a",
         wxYES_NO | wxNO_DEFAULT);
-    confirm.SetExtendedMessage(wxString::Format(
-        "It holds %d %s. Everything in it is kept in the "
-        ".trash folder.",
-        static_cast<int>(notes), notes == 1 ? "note" : "notes"));
-    if (confirm.ShowModal() != wxID_YES) return;
+    confirm.SetExtendedMessage(
+        Tr("It holds {0}. Everything in it is kept in the .trash folder.",
+           Trn(static_cast<std::size_t>(notes), "{0} note", "{0} notes")));
+    if (!Confirmed(confirm)) return;
     if (!documents_->SaveAll()) return;
     workspace_.TrashFolder(path);
     documents_->DiscardFolder(path);
     RefreshSidebar();
-    Report("Moved to .trash: " + Utf(path));
+    Report(Tr("Moved to .trash: {0}", Utf(path)));
   });
 }
 
@@ -1002,7 +1010,7 @@ void MainFrame::MoveNote(const std::string& id, const std::string& name) {
     documents_->Reload();
     RefreshSidebar();
     UpdateState();
-    Report("Renamed to " + Utf(renamed) + Relinked(relinked.size()));
+    Report(Tr("Renamed to {0}", Utf(renamed)) + Relinked(relinked.size()));
   });
 }
 
@@ -1017,17 +1025,17 @@ void MainFrame::DuplicateNote(const std::string& id) {
 }
 
 void MainFrame::TrashNote(const std::string& id) {
-  wxMessageDialog confirm(this, "Move \"" + Utf(id) + "\" to the trash?",
+  wxMessageDialog confirm(this, Tr("Move \"{0}\" to the trash?", Utf(id)),
                           "Mandu'a", wxYES_NO | wxNO_DEFAULT);
-  confirm.SetExtendedMessage("The file is kept in the .trash folder.");
-  if (confirm.ShowModal() != wxID_YES) return;
+  confirm.SetExtendedMessage(Tr("The file is kept in the .trash folder."));
+  if (!Confirmed(confirm)) return;
   Guard([&] {
     auto* document = documents_->FindNote(id);
     if (document != nullptr && !documents_->Save(*document)) return;
     if (!workspace_.Trash(id)) return;
     if (document != nullptr) documents_->Discard(*document);
     RefreshSidebar();
-    Report("Moved to .trash: " + Utf(id));
+    Report(Tr("Moved to .trash: {0}", Utf(id)));
   });
 }
 
@@ -1065,165 +1073,166 @@ void MainFrame::Popup(const std::vector<Choice>& choices) {
 
 void MainFrame::SidebarMenu(const ListItem* item) {
   if (item == nullptr) {
-    return Popup({{"New Note",
+    return Popup({{Tr("New Note"),
                    [this] {
                      NewNote();
                    }},
-                  {"New Folder",
+                  {Tr("New Folder"),
                    [this] {
                      NewFolder();
                    }},
                   {"", nullptr},
-                  {"Open Notes Folder", [this] {
+                  {Tr("Open Notes Folder"), [this] {
                      Reveal("", gui::Reveal::kFolder);
                    }}});
   }
   const std::string key = item->key.utf8_string();
   if (item->kind == ListItem::Kind::kFolder) {
     const ListItem folder = *item;
-    std::vector<Choice> choices = {{"New Note Here",
-                                    [this, key] {
-                                      NewNote(key + "/");
-                                    }},
-                                   {"New Folder Here",
-                                    [this, key] {
-                                      NewFolder(key + "/");
-                                    }},
-                                   {"", nullptr},
-                                   {item->expanded ? "Collapse" : "Expand",
-                                    [this, folder] {
-                                      Activate(folder);
-                                    }},
-                                   {"Open Folder", [this, key] {
-                                      Reveal(key, gui::Reveal::kFolder);
-                                    }}};
+    std::vector<Choice> choices = {
+        {Tr("New Note Here"),
+         [this, key] {
+           NewNote(key + "/");
+         }},
+        {Tr("New Folder Here"),
+         [this, key] {
+           NewFolder(key + "/");
+         }},
+        {"", nullptr},
+        {item->expanded ? Tr("Collapse") : Tr("Expand"),
+         [this, folder] {
+           Activate(folder);
+         }},
+        {Tr("Open Folder"), [this, key] {
+           Reveal(key, gui::Reveal::kFolder);
+         }}};
     std::error_code gone;
     const bool empty =
         std::filesystem::is_empty(root_ / PathFromUtf8(key), gone) && !gone;
     choices.insert(
         choices.end(),
         {{"", nullptr},
-         {"Rename...",
+         {Tr("Rename..."),
           [this, key] {
             RenameFolder(key);
           }},
-         {empty ? "Remove Empty Folder" : "Move to Trash", [this, key] {
+         {empty ? Tr("Remove Empty Folder") : Tr("Move to Trash"), [this, key] {
             DeleteFolder(key);
           }}});
     return Popup(choices);
   }
-  Popup({{"Open",
+  Popup({{Tr("Open"),
           [this, key] {
             OpenNote(key);
           }},
-         {"Open to the Side",
+         {Tr("Open to the Side"),
           [this, key] {
             if (OpenNote(key)) documents_->SplitCurrent(DropZone::kRight);
           }},
          {"", nullptr},
-         {"Rename...",
+         {Tr("Rename..."),
           [this, key] {
             RenameNote(key);
           }},
-         {"Duplicate",
+         {Tr("Duplicate"),
           [this, key] {
             DuplicateNote(key);
           }},
-         {"Copy Path",
+         {Tr("Copy Path"),
           [this, key] {
             CopyPath(key);
           }},
-         {"Open Containing Folder",
+         {Tr("Open Containing Folder"),
           [this, key] {
             ShowNote(key);
           }},
          {"", nullptr},
-         {"Move to Trash", [this, key] {
+         {Tr("Move to Trash"), [this, key] {
             TrashNote(key);
           }}});
 }
 
 void MainFrame::TabMenu(Document&) {
-  Popup({{"Close",
+  Popup({{Tr("Close"),
           [this] {
             CloseTabCommand();
           }},
-         {"Close Others",
+         {Tr("Close Others"),
           [this] {
             CloseOthersCommand();
           }},
-         {"Close to the Right",
+         {Tr("Close to the Right"),
           [this] {
             CloseRightCommand();
           }},
-         {"Close All",
+         {Tr("Close All"),
           [this] {
             CloseAllCommand();
           }},
          {"", nullptr},
-         {"Split Right",
+         {Tr("Split Right"),
           [this] {
             SplitRightCommand();
           }},
-         {"Split Down",
+         {Tr("Split Down"),
           [this] {
             SplitDownCommand();
           }},
          {"", nullptr},
-         {"Copy Path",
+         {Tr("Copy Path"),
           [this] {
             CopyPathCommand();
           }},
-         {"Open Containing Folder",
+         {Tr("Open Containing Folder"),
           [this] {
             ContainingFolderCommand();
           }},
-         {"Reveal in Sidebar", [this] {
+         {Tr("Reveal in Sidebar"), [this] {
             RevealCommand();
           }}});
 }
 
 void MainFrame::EditorMenu(Document& document) {
   documents_->ShowTab(document);
-  Popup({{"Undo",
+  Popup({{Tr("Undo"),
           [this] {
             UndoCommand();
           }},
-         {"Redo",
+         {Tr("Redo"),
           [this] {
             RedoCommand();
           }},
          {"", nullptr},
-         {"Cut",
+         {Tr("Cut"),
           [this] {
             CutCommand();
           }},
-         {"Copy",
+         {Tr("Copy"),
           [this] {
             CopyCommand();
           }},
-         {"Paste",
+         {Tr("Paste"),
           [this] {
             PasteCommand();
           }},
-         {"Insert File...",
+         {Tr("Insert File..."),
           [this] {
             InsertFileCommand();
           }},
-         {"Select All",
+         {Tr("Select All"),
           [this] {
             SelectAllCommand();
           }},
          {"", nullptr},
-         {"Rename Note...",
+         {Tr("Rename Note..."),
           [this] {
             RenameCommand();
           }},
-         {"Copy Note Path",
+         {Tr("Copy Note Path"),
           [this] {
             CopyPathCommand();
           }},
-         {"Open Containing Folder", [this] {
+         {Tr("Open Containing Folder"), [this] {
             ContainingFolderCommand();
           }}});
 }
@@ -1232,24 +1241,24 @@ void MainFrame::ReaderMenu(Document& document) {
   documents_->ShowTab(document);
   // Choosing an item must not depend on where the focus went meanwhile.
   document.Reader()->SetFocus();
-  Popup({{"Copy",
+  Popup({{Tr("Copy"),
           [this] {
             CopyCommand();
           }},
-         {"Select All",
+         {Tr("Select All"),
           [this] {
             SelectAllCommand();
           }},
          {"", nullptr},
-         {"Edit Source",
+         {Tr("Edit Source"),
           [this] {
             if (auto* current = Current()) ShowAs(*current, View::kSource);
           }},
-         {"Copy Note Path",
+         {Tr("Copy Note Path"),
           [this] {
             CopyPathCommand();
           }},
-         {"Open Containing Folder", [this] {
+         {Tr("Open Containing Folder"), [this] {
             ContainingFolderCommand();
           }}});
 }
@@ -1267,16 +1276,16 @@ void MainFrame::Follow(Document& from, const std::string& target) {
   auto path = markdown::LinkedPath(from.Id(), target);
   if (!path) {
     return CopyText(wxString::FromUTF8(target.data(), target.size()),
-                    "Link copied");
+                    Tr("Link copied"));
   }
   if (path->ends_with(".md")) path->resize(path->size() - 3);
   if (!workspace_.Read(*path)) {
     if (LinkedFile(root_, from.Id(), target)) {
       return CopyText(wxString::FromUTF8(path->data(), path->size()),
-                      "File path copied");
+                      Tr("File path copied"));
     }
     return Report(
-        "No such note: " + wxString::FromUTF8(path->data(), path->size()),
+        Tr("No such note: {0}", wxString::FromUTF8(path->data(), path->size())),
         /*warning=*/true);
   }
   if (Document* opened = OpenNote(*path)) ShowAs(*opened, view);
@@ -1289,7 +1298,7 @@ void MainFrame::Find(bool forward) {
   if (document->Text().Find(needle, forward) || needle.empty()) {
     Report("");
   } else {
-    Report("No matches", /*warning=*/true);
+    Report(Tr("No matches"), /*warning=*/true);
   }
 }
 
@@ -1407,9 +1416,7 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
 }
 
 void MainFrame::HandleClose(wxCloseEvent& event) {
-  if (!documents_->SaveAll() && event.CanVeto() &&
-      wxMessageBox("Your last edits could not be saved. Discard them?",
-                   "Mandu'a", wxYES_NO | wxNO_DEFAULT, this) != wxYES) {
+  if (!documents_->SaveAll() && event.CanVeto() && !Discards(this)) {
     event.Veto();
     return;
   }

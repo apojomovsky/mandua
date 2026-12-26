@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "mandua/language.h"
 #include "mandua/text.h"
 
 namespace mandua::markdown {
@@ -544,7 +545,7 @@ std::vector<Block> Parse(std::string_view source) {
   builder.source = source;
   if (md_parse(source.data(), static_cast<MD_SIZE>(source.size()), &parser,
                &builder) != 0) {
-    throw std::runtime_error("Cannot read this Markdown");
+    throw std::runtime_error(Tr("Cannot read this Markdown"));
   }
   return std::move(builder.root.children);
 }

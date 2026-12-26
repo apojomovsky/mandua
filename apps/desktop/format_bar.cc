@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "desktop/language.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -15,15 +16,15 @@ namespace {
 using markdown::Format;
 
 constexpr std::pair<Format, const char*> kStyles[] = {
-    {Format::kText, "Text"},
-    {Format::kTitle, "Title"},
-    {Format::kSubtitle, "Subtitle"},
-    {Format::kSection, "Section"},
+    {Format::kText, Mark("Text")},
+    {Format::kTitle, Mark("Title")},
+    {Format::kSubtitle, Mark("Subtitle")},
+    {Format::kSection, Mark("Section")},
 };
 
-const char* NameOf(Format style) {
+wxString NameOf(Format style) {
   for (const auto& [format, name] : kStyles) {
-    if (format == style) return name;
+    if (format == style) return Tr(name);
   }
   return "";
 }
@@ -32,18 +33,18 @@ const char* NameOf(Format style) {
 
 const std::vector<FormatBar::Button>& FormatBar::Buttons() {
   static const std::vector<Button> buttons = {
-      {Format::kText, "Text style"},
+      {Format::kText, Mark("Text style")},
       {Format::kText, nullptr},
-      {Format::kBold, "Bold"},
-      {Format::kItalic, "Italic"},
+      {Format::kBold, Mark("Bold")},
+      {Format::kItalic, Mark("Italic")},
       {Format::kText, nullptr},
-      {Format::kBullets, "Bulleted list"},
-      {Format::kNumbers, "Numbered list"},
-      {Format::kTasks, "Checklist"},
+      {Format::kBullets, Mark("Bulleted list")},
+      {Format::kNumbers, Mark("Numbered list")},
+      {Format::kTasks, Mark("Checklist")},
       {Format::kText, nullptr},
-      {Format::kQuote, "Quote"},
-      {Format::kCode, "Code"},
-      {Format::kLink, "Link"},
+      {Format::kQuote, Mark("Quote")},
+      {Format::kCode, Mark("Code")},
+      {Format::kLink, Mark("Link")},
   };
   return buttons;
 }
@@ -62,7 +63,7 @@ FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply)
     if (index == hovered_) return;
     hovered_ = index;
     if (index >= 0) {
-      SetToolTip(Buttons()[static_cast<std::size_t>(index)].tip);
+      SetToolTip(Tr(Buttons()[static_cast<std::size_t>(index)].tip));
     } else {
       UnsetToolTip();
     }
@@ -146,7 +147,7 @@ int FormatBar::At(const wxPoint& point) const {
 void FormatBar::ChooseStyle() {
   wxMenu menu;
   for (const auto& [format, name] : kStyles) {
-    auto* item = menu.AppendCheckItem(wxID_ANY, name);
+    auto* item = menu.AppendCheckItem(wxID_ANY, Tr(name));
     item->Check(format == style_);
     menu.Bind(
         wxEVT_MENU,

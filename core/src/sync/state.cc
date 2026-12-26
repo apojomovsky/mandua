@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/places.h"
 #include "mandua/sync/sync.h"
 
@@ -264,8 +265,8 @@ void Keep(const fs::path& root, const DeviceConfig& config, bool moving) {
 void SaveConfig(const fs::path& root, const DeviceConfig& config) {
   if (!KeepsSecrets()) {
     throw std::runtime_error(
-        "There is no lasting place here for the key to the notes. Start "
-        "Mandu'a with its own commands");
+        Tr("There is no lasting place here for the key to the notes. Start "
+           "Mandu'a with its own commands"));
   }
   Keep(root, config, false);
 }

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
 #include "mandua/wiki_links.h"
@@ -51,7 +52,7 @@ std::string TrimParts(std::string_view name) {
   while (true) {
     const auto end = name.find('/');
     const auto part = Trim(name.substr(0, end));
-    if (part.empty()) throw std::invalid_argument("The name is incomplete");
+    if (part.empty()) throw std::invalid_argument(Tr("The name is incomplete"));
     id += part;
     if (end == std::string_view::npos) return id;
     id += '/';
@@ -182,7 +183,7 @@ std::optional<std::string> Workspace::Read(std::string_view id) const {
 std::string Workspace::Create(std::string_view name) {
   const auto id = TrimParts(name);
   if (store_.Read(id)) {
-    throw std::invalid_argument("A note named " + id + " already exists");
+    throw std::invalid_argument(Tr("A note named {0} already exists", id));
   }
   {
     const std::lock_guard lock(FilesMutex());
@@ -245,7 +246,7 @@ std::vector<std::string> Workspace::Relink(const std::vector<std::string>& ids,
 std::string Workspace::Rename(std::string_view id, std::string_view name,
                               std::vector<std::string>* relinked) {
   if (!store_.Read(id)) {
-    throw std::invalid_argument("Note not found: " + std::string(id));
+    throw std::invalid_argument(Tr("Note not found: {0}", id));
   }
   auto renamed = TrimParts(name);
   if (renamed != id) {
@@ -268,10 +269,10 @@ std::string Workspace::Rename(std::string_view id, std::string_view name,
 std::filesystem::path Workspace::MovableFolder(std::string_view path) const {
   auto folder = store_.FolderPath(path);
   if (path == "assets") {
-    throw std::invalid_argument("The assets folder holds the attachments");
+    throw std::invalid_argument(Tr("The assets folder holds the attachments"));
   }
   if (!std::filesystem::exists(folder)) {
-    throw std::invalid_argument("Folder not found: " + std::string(path));
+    throw std::invalid_argument(Tr("Folder not found: {0}", path));
   }
   return folder;
 }
@@ -283,12 +284,12 @@ FolderMove Workspace::RenameFolder(std::string_view path,
   if (move.path == path) return move;
   const std::string inside = std::string(path) + "/";
   if (move.path.starts_with(inside)) {
-    throw std::invalid_argument("A folder cannot go inside itself");
+    throw std::invalid_argument(Tr("A folder cannot go inside itself"));
   }
   const auto destination = store_.FolderPath(move.path);
   if (move.path == "assets" || std::filesystem::exists(destination)) {
-    throw std::invalid_argument("A folder named " + move.path +
-                                " already exists");
+    throw std::invalid_argument(
+        Tr("A folder named {0} already exists", move.path));
   }
   {
     const std::lock_guard lock(FilesMutex());
@@ -328,9 +329,9 @@ std::filesystem::path Workspace::TrashPath(std::string_view path,
 std::string Workspace::Duplicate(std::string_view id) {
   const auto contents = store_.Read(id);
   if (!contents) {
-    throw std::invalid_argument("Note not found: " + std::string(id));
+    throw std::invalid_argument(Tr("Note not found: {0}", id));
   }
-  const auto base = std::string(id) + " copy";
+  const auto base = Tr("{0} copy", id);
   auto name = base;
   for (int n = 2; store_.Read(name); ++n) {
     name = base + " " + std::to_string(n);

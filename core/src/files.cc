@@ -9,6 +9,7 @@
 #include <windows.h>
 #endif
 
+#include "mandua/language.h"
 #include "mandua/places.h"
 #include "mandua/text.h"
 
@@ -35,7 +36,7 @@ class TemporaryDirectory {
                       std::to_string(random()));
       if (std::filesystem::create_directory(path_)) return;
     }
-    throw std::runtime_error("Could not create temporary note directory");
+    throw std::runtime_error(Tr("Could not create temporary note directory"));
   }
   ~TemporaryDirectory() {
     std::error_code error;
@@ -53,7 +54,7 @@ void ReplaceFile(const std::filesystem::path& source,
   if (!MoveFileExW(source.c_str(), destination.c_str(),
                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
     throw std::filesystem::filesystem_error(
-        "Cannot replace note", source, destination,
+        Tr("Cannot replace note"), source, destination,
         std::error_code(static_cast<int>(GetLastError()),
                         std::system_category()));
   }
@@ -124,10 +125,10 @@ void WriteFileAtomically(const std::filesystem::path& destination,
   const TemporaryDirectory temporary(destination.parent_path());
   const auto source = temporary.Path() / "note";
   std::ofstream output(source, std::ios::binary | std::ios::trunc);
-  if (!output) throw std::runtime_error("Cannot create temporary note");
+  if (!output) throw std::runtime_error(Tr("Cannot create temporary note"));
   output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
   output.close();
-  if (!output) throw std::runtime_error("Cannot write temporary note");
+  if (!output) throw std::runtime_error(Tr("Cannot write temporary note"));
   ReplaceFile(source, destination);
 }
 

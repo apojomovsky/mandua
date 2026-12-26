@@ -10,13 +10,15 @@
 #include <gio/gio.h>
 #endif
 
+#include "desktop/language.h"
+
 namespace mandua::gui {
 namespace {
 
 constexpr const char* kHostNotes = "MANDUA_HOST_NOTES";
 
 wxString Unavailable() {
-  return "No file manager could be reached";
+  return Tr("No file manager could be reached");
 }
 
 // Opens the folder with whatever the system uses, without selecting anything.

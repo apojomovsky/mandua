@@ -184,7 +184,7 @@ class Editor : public ftxui::ComponentBase {
   /** @brief Gets the mode to show.
    * @return Mode name.
    */
-  [[nodiscard]] std::string_view ModeName() const;
+  [[nodiscard]] std::string ModeName() const;
 
   /** @brief Gets what is being typed after `/`, `?` or `:`.
    * @return The whole prompt, or empty when there is none.

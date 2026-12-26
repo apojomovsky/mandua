@@ -39,6 +39,10 @@ says() {
 # Docker finds its configuration through the home directory, which changes here.
 DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.docker}
 HOME="$work/a home"
+# What is said is compared below.
+unset LC_ALL LC_MESSAGES
+LANG=C.UTF-8
+export LANG
 unset XDG_CONFIG_HOME MANDUA_HOST_NOTES MANDUA_HOST_HOME NOTES DISPLAY WAYLAND_DISPLAY
 mkdir -p "$HOME/.local/bin" "$work/bin"
 export HOME
@@ -99,6 +103,20 @@ if mandua status >"$work/log"; then fail "all fine without a server"; fi
 says "Fix: mandua connect$" "did not say how to connect"
 if mandua sttus >"$work/log" 2>&1; then fail "accepted a mistyped command"; fi
 says "neither a command nor a folder" "did not explain the mistake"
+
+# In the language of the system, unless the settings have another. What scripts
+# read does not change.
+if LC_ALL=es_PY.UTF-8 mandua status >"$work/log"; then fail "all fine without a server"; fi
+says "Solución: mandua connect$" "did not speak Spanish"
+LC_ALL=es_PY.UTF-8 mandua help >"$work/log"
+says "Abrir la aplicación de escritorio" "the help is not in Spanish"
+if LC_ALL=es_PY.UTF-8 mandua "$HOME/my notes" show none 2>"$work/log"; then fail "no such note"; fi
+says "Note not found: none" "scripts got another language"
+mkdir -p "$HOME/my notes/.mandua"
+echo "language=en" >"$HOME/my notes/.mandua/settings"
+if LC_ALL=es_PY.UTF-8 mandua status >"$work/log"; then fail "all fine without a server"; fi
+says "Fix: mandua connect$" "the setting did not win over the system"
+rm "$HOME/my notes/.mandua/settings"
 
 "$prefix/lib/mandua/mandua-server" "$work/server" --port $port >/dev/null 2>&1 &
 server=$!

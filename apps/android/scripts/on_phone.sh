@@ -33,7 +33,7 @@ fail() {
 
 # The output has to be read: adb ends well also when tests fail.
 instrument() {
-  adb shell am instrument -w -r "$@" >"$work/log" 2>&1 || true
+  timeout 400 adb shell am instrument -w -r "$@" >"$work/log" 2>&1 || true
   if ! grep -q '^OK (' "$work/log"; then
     grep -vE 'INSTRUMENTATION_STATUS: (id|numtests|current|class|stream=$)' "$work/log" |
       tail -60 >&2
@@ -44,6 +44,18 @@ instrument() {
 
 mkdir -p "$pictures"
 sh "$here/emulator.sh" "tests-$part" -no-window -no-snapshot -wipe-data -gpu swiftshader_indirect
+if [ "$part" = connected ]; then
+  # In Spanish, where the journeys that are not about that ask for English. The option of
+  # the emulator restarts Android without saying when it is ready, and leaves no network.
+  adb shell "su root sh -c 'setprop persist.sys.locale es-PY; setprop sys.boot_completed 0'"
+  adb reboot
+  tries=120
+  until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || { echo "Android did not start in Spanish" >&2; exit 1; }
+    sleep 1
+  done
+fi
 adb shell "for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   settings put global \$scale 0; done
   settings put secure show_ime_with_hard_keyboard 0
@@ -103,6 +115,10 @@ on_computer() {
 }
 test_app_connected() {
   install_app
+  echo "In Spanish:"
+  journey -e class app.mandua.journeys.SpanishTest
+  adb shell pm clear $app >/dev/null
+  adb shell cmd locale set-app-locales $app --user 0 --locales en
   echo "Journeys with a server:"
   serve
   MANDUA_CODE=$("$host/mandua-server" "$work/server" code --address 127.0.0.1:18787)

@@ -35,6 +35,7 @@
 #include "mandua/files.h"
 #include "mandua/finder.h"
 #include "mandua/fuzzy.h"
+#include "mandua/language.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
 #include "mandua/pane_layout.h"
@@ -92,18 +93,18 @@ struct FormatKey {
   markdown::Format format;
 };
 constexpr FormatKey kFormats[] = {
-    {"text", '0', markdown::Format::kText},
-    {"title", '1', markdown::Format::kTitle},
-    {"subtitle", '2', markdown::Format::kSubtitle},
-    {"section", '3', markdown::Format::kSection},
-    {"bold", 'b', markdown::Format::kBold},
-    {"italic", 'i', markdown::Format::kItalic},
-    {"list", 'l', markdown::Format::kBullets},
-    {"numbers", 'n', markdown::Format::kNumbers},
-    {"checklist", 'c', markdown::Format::kTasks},
-    {"quote", 'q', markdown::Format::kQuote},
-    {"code", 'k', markdown::Format::kCode},
-    {"link", 'w', markdown::Format::kLink},
+    {Mark("text"), '0', markdown::Format::kText},
+    {Mark("title"), '1', markdown::Format::kTitle},
+    {Mark("subtitle"), '2', markdown::Format::kSubtitle},
+    {Mark("section"), '3', markdown::Format::kSection},
+    {Mark("bold"), 'b', markdown::Format::kBold},
+    {Mark("italic"), 'i', markdown::Format::kItalic},
+    {Mark("list"), 'l', markdown::Format::kBullets},
+    {Mark("numbers"), 'n', markdown::Format::kNumbers},
+    {Mark("checklist"), 'c', markdown::Format::kTasks},
+    {Mark("quote"), 'q', markdown::Format::kQuote},
+    {Mark("code"), 'k', markdown::Format::kCode},
+    {Mark("link"), 'w', markdown::Format::kLink},
 };
 
 // Terminals send this byte for Ctrl+].
@@ -134,11 +135,11 @@ std::string FolderOf(const std::string& path) {
 }
 
 std::string Notes(std::size_t count) {
-  return std::to_string(count) + (count == 1 ? " note" : " notes");
+  return Trn(count, "{0} note", "{0} notes");
 }
 
 std::string Relinked(std::size_t notes) {
-  return notes == 0 ? "" : ", updated links in " + Notes(notes);
+  return notes == 0 ? "" : Tr(", updated links in {0}", Notes(notes));
 }
 
 // Rows that the wheel moves by.
@@ -230,7 +231,7 @@ template <bool Settings::* flag>
 constexpr Option Flag(const char* name) {
   return {name,
           [](const Settings& settings) {
-            return std::string(settings.*flag ? "on" : "off");
+            return settings.*flag ? Tr("on") : Tr("off");
           },
           [](Settings& settings, int) {
             settings.*flag = !(settings.*flag);
@@ -238,17 +239,17 @@ constexpr Option Flag(const char* name) {
 }
 
 constexpr Option kOptions[] = {
-    Flag<&Settings::vim_mode>("Vim mode"),
-    {"Theme",
+    Flag<&Settings::vim_mode>(Mark("Vim mode")),
+    {Mark("Theme"),
      [](const Settings& settings) {
-       return std::string(settings.light_theme ? "light" : "dark");
+       return settings.light_theme ? Tr("light") : Tr("dark");
      },
      [](Settings& settings, int) {
        settings.light_theme = !settings.light_theme;
      }},
-    {"Accent colour",
+    {Mark("Accent colour"),
      [](const Settings& settings) {
-       return settings.accent;
+       return Tr(settings.accent);
      },
      [](Settings& settings, int step) {
        const auto count = std::ssize(kAccentNames);
@@ -257,10 +258,10 @@ constexpr Option kOptions[] = {
                         std::begin(kAccentNames);
        settings.accent = kAccentNames[(now % count + step + count) % count];
      }},
-    Flag<&Settings::live_preview>("Live preview"),
-    Flag<&Settings::line_numbers>("Line numbers"),
-    Flag<&Settings::word_wrap>("Word wrap"),
-    {"Tab width",
+    Flag<&Settings::live_preview>(Mark("Live preview")),
+    Flag<&Settings::line_numbers>(Mark("Line numbers")),
+    Flag<&Settings::word_wrap>(Mark("Word wrap")),
+    {Mark("Tab width"),
      [](const Settings& settings) {
        return std::to_string(settings.tab_width);
      },
@@ -269,7 +270,7 @@ constexpr Option kOptions[] = {
            step > 0 ? settings.tab_width * 2 : settings.tab_width / 2;
        settings.tab_width = width > 8 ? 2 : width < 2 ? 8 : width;
      }},
-    {"Autosave delay (ms)",
+    {Mark("Autosave delay (ms)"),
      [](const Settings& settings) {
        return std::to_string(settings.autosave_ms);
      },
@@ -277,15 +278,28 @@ constexpr Option kOptions[] = {
        settings.autosave_ms =
            std::clamp(settings.autosave_ms + 100 * step, 200, 10000);
      }},
-    Flag<&Settings::sidebar_visible>("List beside the editor"),
-    Flag<&Settings::mouse>("Mouse"),
-    Flag<&Settings::auto_sync>("Automatic sync"),
+    Flag<&Settings::sidebar_visible>(Mark("List beside the editor")),
+    Flag<&Settings::mouse>(Mark("Mouse")),
+    Flag<&Settings::auto_sync>(Mark("Automatic sync")),
+    {Mark("Language"),
+     [](const Settings& settings) {
+       return LanguageName(settings.language);
+     },
+     [](Settings& settings, int step) {
+       const auto count = std::ssize(kLanguages);
+       const auto now = std::find(std::begin(kLanguages), std::end(kLanguages),
+                                  settings.language) -
+                        std::begin(kLanguages);
+       settings.language = kLanguages[(now % count + step + count) % count];
+       Speak(settings.language);
+     }},
 };
 // After those, a row that opens the setup.
 constexpr std::size_t kSetupRow = std::size(kOptions);
 
 // The choices of a new folder.
-constexpr const char* kWelcome[] = {"Start Fresh", "Connect to Server"};
+constexpr const char* kWelcome[] = {Mark("Start Fresh"),
+                                    Mark("Connect to Server")};
 
 // Gives everything the colours of the theme, where nothing else was chosen.
 class Canvas : public ftxui::Node {
@@ -428,7 +442,7 @@ class Tui : public ftxui::ComponentBase {
   Element OnRender() override {
     tab_->editor->SetEditing(Editing());
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
-    Element top = text(" Notes") | bold;
+    Element top = text(" " + Tr("Notes")) | bold;
     if (mode_ == Mode::kSearch || !query_.empty()) {
       auto search = mode_ == Mode::kSearch ? Field(search_) : search_->Render();
       top = hbox({text(" / ") | color(Colours().accent), search | flex});
@@ -448,34 +462,53 @@ class Tui : public ftxui::ComponentBase {
 
     Element prompt = text(" " + Printable(status_)) | color(Colours().accent);
     Element hints;
-    std::string keys =
-        preview_ ? "p source  PgUp/PgDn scroll  z diagrams" : "p preview";
-    keys += "  l links  Ctrl+P open  > commands  q quit";
-    if (host_.status && !host_.status().empty()) {
-      keys += Connected() ? "  s sync" : "  s connect";
-    }
+    std::string keys;
+    const auto fits = [&keys] {
+      // Between a frame, and after a blank.
+      return string_width(keys) + 3 <= Terminal::Size().dimx;
+    };
+    // Shorter in a narrow window, as programs for terminals write them.
+    const auto shorten = [&] {
+      for (std::size_t at = 0; !fits();) {
+        at = keys.find("Ctrl+", at);
+        if (at == std::string::npos) return;
+        keys.replace(at, 5, "^");
+      }
+    };
+    const auto list_keys = [&](const std::string& about_note) {
+      keys = about_note + "  " + Tr("l links  Ctrl+P open  > commands  q quit");
+      if (host_.status && !host_.status().empty()) {
+        keys += "  " + (Connected() ? Tr("s sync") : Tr("s connect"));
+      }
+      shorten();
+    };
+    list_keys(preview_ ? Tr("p source  PgUp/PgDn scroll  z diagrams")
+                       : Tr("p preview"));
+    if (preview_ && !fits()) list_keys(Tr("p source  z diagrams"));
     // Two rows, unless there is something to say.
     if (mode_ == Mode::kList && status_.empty()) {
-      prompt = text(chosen_.folder ? " ⏎ ←→ fold  n new note here  f new folder"
-                                     "  r rename or move  d trash  / search"
-                                   : " ⏎ edit  n new  f folder  r rename or "
-                                     "move  c copy  d trash  / search") |
+      prompt = text(chosen_.folder
+                        ? " " + Tr("⏎ ←→ fold  n new note here  f new folder  "
+                                   "r rename or move  d trash  / search")
+                        : " " + Tr("⏎ edit  n new  f folder  r rename or move  "
+                                   "c copy  d trash  / search")) |
                color(Colours().muted);
     }
     if (mode_ == Mode::kList && offers_setup_ && status_.empty()) {
-      prompt = text(" Keep these notes here, or on a server of yours too.") |
+      prompt = text(" " +
+                    Tr("Keep these notes here, or on a server of yours too.")) |
                color(Colours().muted);
-      keys = "↑↓ select  ⏎ accept  n new note  q quit";
+      keys = Tr("↑↓ select  ⏎ accept  n new note  q quit");
     }
     if (mode_ == Mode::kEditor) {
       const bool typing = tab_->editor->Typing();
       const bool plain = !settings_.vim_mode && !tab_->session.ReadOnly();
-      keys = std::string(typing  ? "Esc stop editing"
-                         : plain ? "i edit  Esc back"
-                                 : "Esc back") +
-             "  Ctrl+P open  Ctrl+F find  Ctrl+T format  " +
-             (root_->tabs.empty() ? "F6 pane" : "Ctrl+] link") +
-             "  Ctrl+Q quit";
+      keys = (typing  ? Tr("Esc stop editing")
+              : plain ? Tr("i edit  Esc back")
+                      : Tr("Esc back")) +
+             "  " + Tr("Ctrl+P open  Ctrl+F find  Ctrl+T format") + "  " +
+             (root_->tabs.empty() ? Tr("F6 pane") : Tr("Ctrl+] link")) + "  " +
+             Tr("Ctrl+Q quit");
       if (!tab_->editor->VimPrompt().empty()) {
         prompt = hbox({text(" " + Printable(tab_->editor->VimPrompt())),
                        text(" ") | inverted});
@@ -484,9 +517,9 @@ class Tui : public ftxui::ComponentBase {
                  color(Colours().accent);
       }
     } else if (mode_ == Mode::kFind) {
-      prompt = hbox({text(" Find: ") | color(Colours().accent),
+      prompt = hbox({text(" " + Tr("Find:") + " ") | color(Colours().accent),
                      Field(find_) | flex, text(status_)});
-      keys = "⏎ next  ↑↓ previous, next  Esc back to the note";
+      keys = Tr("⏎ next  ↑↓ previous, next  Esc back to the note");
     } else if (mode_ == Mode::kFormat) {
       // Two rows, so that all of it fits in 80 columns.
       Elements rows[2];
@@ -494,58 +527,65 @@ class Tui : public ftxui::ComponentBase {
         auto& row = rows[&choice - kFormats < std::ssize(kFormats) / 2 ? 0 : 1];
         row.push_back(hbox({text(" " + std::string(1, choice.key)) | bold |
                                 color(Colours().accent),
-                            text(" " + std::string(choice.name) + " ")}) |
+                            text(" " + Tr(choice.name) + " ")}) |
                       reflect(format_boxes_[&choice - kFormats]));
       }
-      rows[1].push_back(
-          hbox({text(" x") | bold | color(Colours().accent), text(" tick")}) |
-          reflect(format_boxes_[std::size(kFormats)]));
+      rows[1].push_back(hbox({text(" x") | bold | color(Colours().accent),
+                              text(" " + Tr("tick"))}) |
+                        reflect(format_boxes_[std::size(kFormats)]));
       prompt = hbox(std::move(rows[0]));
       hints = hbox(std::move(rows[1]));
     } else if (mode_ == Mode::kLinks) {
-      keys = "↑↓ select  ⏎ open  Esc back";
+      keys = Tr("↑↓ select  ⏎ open  Esc back");
     } else if (mode_ == Mode::kPalette) {
-      keys = "type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close";
+      keys =
+          Tr("type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kFiles) {
-      keys = "type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close";
+      keys = Tr("type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close");
     } else if (mode_ == Mode::kSettings) {
-      keys = "↑↓ select  ←→ ⏎ change  Esc close";
+      keys = Tr("↑↓ select  ←→ ⏎ change  Esc close");
     } else if (mode_ == Mode::kSetup) {
-      keys = "Tab ↑↓ move  ⏎ accept  Esc close";
+      keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kAbout) {
-      keys = "any key goes back";
+      keys = Tr("any key goes back");
     } else if (mode_ == Mode::kDiagram) {
-      prompt = text(" Diagram " + std::to_string(diagram_ + 1) + " of " +
-                    std::to_string(diagram_sources_.size())) |
+      prompt = text(" " + Tr("Diagram {0} of {1}", diagram_ + 1,
+                             diagram_sources_.size())) |
                color(Colours().muted);
       keys = diagram_sources_.size() > 1
-                 ? "←↑↓→ move  Tab next diagram  Esc back"
-                 : "←↑↓→ move  Esc back";
+                 ? Tr("←↑↓→ move  Tab next diagram  Esc back")
+                 : Tr("←↑↓→ move  Esc back");
     } else if (mode_ == Mode::kSearch) {
-      keys = "type to filter  ↑↓ select  ⏎ keep  Esc clear";
+      keys = Tr("type to filter  ↑↓ select  ⏎ keep  Esc clear");
     } else if (mode_ == Mode::kName) {
       const bool rename = naming_ == Naming::kRename;
-      const char* label = rename                       ? " New name: "
-                          : naming_ == Naming::kFolder ? " New folder: "
-                                                       : " New note: ";
+      const auto label = rename ? " " + Tr("New name:") + " "
+                         : naming_ == Naming::kFolder
+                             ? " " + Tr("New folder:") + " "
+                             : " " + Tr("New note:") + " ";
       prompt = hbox({text(label) | color(Colours().accent), Field(name_) | flex,
                      text(Printable(status_))});
-      keys = rename ? "⏎ rename  / moves to a folder  Esc cancel"
-                    : "⏎ create  / puts it in a folder  Esc cancel";
+      keys = rename ? Tr("⏎ rename  / moves to a folder  Esc cancel")
+                    : Tr("⏎ create  / puts it in a folder  Esc cancel");
     } else if (mode_ == Mode::kDelete) {
-      prompt = text(" Move " + Printable(target_.path) +
-                    (target_.folder ? " with " + Notes(target_notes_) : "") +
-                    " to trash? (y/N)") |
+      prompt = text(" " +
+                    (target_.folder
+                         ? Tr("Move {0} with {1} to trash?",
+                              Printable(target_.path), Notes(target_notes_))
+                         : Tr("Move {0} to trash?", Printable(target_.path))) +
+                    " " + Tr("(y/N)")) |
                bold;
-      keys = "y confirm  any other key cancels";
+      keys = Tr("y confirm  any other key cancels");
     }
     if (ShowsNotice()) {
       prompt = text(" " + Printable(notice_)) | color(Colours().accent) | bold;
     }
+    shorten();
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
     auto screen =
         vbox({hbox({text(" Mandu'a ") | bold | color(Colours().accent),
-                    text(open.empty() ? "your second brain" : Printable(open)) |
+                    text(open.empty() ? Tr("your second brain")
+                                      : Printable(open)) |
                         color(Colours().muted),
                     filler(), WhereNotesAre(open)}),
               separator(),
@@ -609,7 +649,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   bool NoteOpen() {
-    if (tab_->session.Id().empty()) status_ = "No note is open";
+    if (tab_->session.Id().empty()) status_ = Tr("No note is open");
     return !tab_->session.Id().empty();
   }
 
@@ -626,8 +666,8 @@ class Tui : public ftxui::ComponentBase {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     list_box_ = box;
     if (rows_.empty()) {
-      return text(query_.empty() ? " No notes yet. Press n."
-                                 : " No matching notes") |
+      return text(query_.empty() ? " " + Tr("No notes yet. Press n.")
+                                 : " " + Tr("No matching notes")) |
              color(Colours().muted);
     }
     const auto height =
@@ -925,8 +965,8 @@ class Tui : public ftxui::ComponentBase {
     drop_ = DropFolder(x, y);
     status_ = "";
     if (drop_) {
-      status_ = "Move " + grabbed_->path + " to " +
-                (drop_->empty() ? "the top" : *drop_ + "/");
+      status_ = Tr("Move {0} to {1}", grabbed_->path,
+                   drop_->empty() ? Tr("the top") : *drop_ + "/");
     }
   }
 
@@ -1031,7 +1071,8 @@ class Tui : public ftxui::ComponentBase {
       Reload();
     }
     RefreshOthers();
-    if (path != item.path) status_ = "Moved to " + path + Relinked(relinked);
+    if (path != item.path)
+      status_ = Tr("Moved to {0}", path) + Relinked(relinked);
   }
 
   // Shows the note as it now is on disk, without losing the place.
@@ -1053,7 +1094,7 @@ class Tui : public ftxui::ComponentBase {
     for (std::size_t i = 0; i < targets.tasks.size(); ++i) {
       if (!targets.tasks[i].Contain(x, y)) continue;
       if (tab_->editor->TickTask(i, targets.tasks.size())) return SaveTick();
-      status_ = "This task can only be ticked in the editor";
+      status_ = Tr("This task can only be ticked in the editor");
       return;
     }
     for (const auto& link : targets.links) {
@@ -1110,10 +1151,10 @@ class Tui : public ftxui::ComponentBase {
     if (!tab_->editor->ModeName().empty()) {
       state += std::string(tab_->editor->ModeName()) + "  ";
     }
-    state += tab_->session.ReadOnly() ? "Read-only"
-             : Dirty()                ? "Unsaved"
-                                      : "Saved";
-    state += "  " + std::to_string(words_) + (words_ == 1 ? " word" : " words");
+    state += tab_->session.ReadOnly() ? Tr("Read-only")
+             : Dirty()                ? Tr("Unsaved")
+                                      : Tr("Saved");
+    state += "  " + Trn(words_, "{0} word", "{0} words");
     return ftxui::text(state + "  " + tab_->editor->Place() + " ") |
            ftxui::color(Colours().muted);
   }
@@ -1160,7 +1201,10 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kDelete) {
       mode_ = back_;
-      if (event == Event::Character('y')) Trash();
+      if (event == Event::Character('y') ||
+          (Spoken() == Language::kSpanish && event == Event::Character('s'))) {
+        Trash();
+      }
       return;
     }
     if (mode_ == Mode::kName) return HandleName(std::move(event));
@@ -1237,7 +1281,7 @@ class Tui : public ftxui::ComponentBase {
       tab_->kept = true;
       Edit();
     }
-    if (status_.empty()) status_ = "Opened " + id;
+    if (status_.empty()) status_ = Tr("Opened {0}", id);
   }
 
   bool FollowAt(std::size_t position) {
@@ -1263,7 +1307,7 @@ class Tui : public ftxui::ComponentBase {
     mode_ = Mode::kEditor;
     // Before any key arrives, as several can come between two frames.
     tab_->editor->SetEditing(true);
-    status_ = tab_->session.ReadOnly() ? "Read-only: not a text note" : "";
+    status_ = tab_->session.ReadOnly() ? Tr("Read-only: not a text note") : "";
     // A folder may have been selected while this note was shown.
     if (chosen_.folder || chosen_.path != tab_->session.Id()) {
       RevealPath(collapsed_, tab_->session.Id());
@@ -1282,7 +1326,8 @@ class Tui : public ftxui::ComponentBase {
     Elements rows;
     link_boxes_.assign(links_.size(), {0, -1, 0, -1});
     for (const bool backlinks : {true, false}) {
-      rows.push_back(text(backlinks ? " Linked from" : " Links to") | bold);
+      rows.push_back(
+          text(" " + (backlinks ? Tr("Linked from") : Tr("Links to"))) | bold);
       const auto before = rows.size();
       for (std::size_t i = 0; i < links_.size(); ++i) {
         if (links_[i].backlink != backlinks) continue;
@@ -1291,7 +1336,7 @@ class Tui : public ftxui::ComponentBase {
         rows.push_back(row | reflect(link_boxes_[i]));
       }
       if (rows.size() == before) {
-        rows.push_back(text("   Nothing") | color(Colours().muted));
+        rows.push_back(text("   " + Tr("Nothing")) | color(Colours().muted));
       }
       rows.push_back(text(""));
     }
@@ -1383,7 +1428,7 @@ class Tui : public ftxui::ComponentBase {
       Drop(*tab_);
       strayed_ = strayed_ && pane_->tabs.empty();
       Reload();
-      status_ = "Removed elsewhere: " + id;
+      status_ = Tr("Removed elsewhere: {0}", id);
     } else if (changed) {
       LoadAgain(*tab_);
       tab_->editor->SetEditing(Editing());
@@ -1447,7 +1492,7 @@ class Tui : public ftxui::ComponentBase {
       stay = true;
     }
     const bool found = tab_->editor->Find(needle_, forward, stay);
-    status_ = found ? "" : "Not found ";
+    status_ = found ? "" : Tr("Not found") + " ";
   }
 
   void Paste(std::string text) {
@@ -1534,7 +1579,7 @@ class Tui : public ftxui::ComponentBase {
       chosen_ = {path, true};
       list_follow_ = true;
       Reload();
-      status_ = "Created folder " + path;
+      status_ = Tr("Created folder {0}", path);
     } else if (event == Event::Return && naming_ == Naming::kRename) {
       status_.clear();
       try {
@@ -1573,14 +1618,14 @@ class Tui : public ftxui::ComponentBase {
     tab_->kept = true;
     Edit();
     tab_->editor->SetCursor(tab_->editor->Text().size());
-    status_ = "Created " + id;
+    status_ = Tr("Created {0}", id);
   }
 
   // What a command about notes means: the one being edited, or the selection.
   bool Target() {
     target_ = Editing() ? Item{tab_->session.Id(), false} : chosen_;
     if (Editing() || !rows_.empty()) return true;
-    status_ = "Nothing is selected";
+    status_ = Tr("Nothing is selected");
     return false;
   }
 
@@ -1595,7 +1640,7 @@ class Tui : public ftxui::ComponentBase {
         workspace_.RemoveFolder(target_.path);
         collapsed_.erase(target_.path);
         Reload();
-        status_ = "Removed folder " + target_.path;
+        status_ = Tr("Removed folder {0}", target_.path);
         return;
       }
       const auto notes = workspace_.Notes();
@@ -1627,7 +1672,7 @@ class Tui : public ftxui::ComponentBase {
       if (auto* tab = TabOf(path)) Drop(*tab);
     }
     Reload();
-    status_ = "Moved to .trash: " + path;
+    status_ = Tr("Moved to .trash: {0}", path);
   }
 
   void StartSearch() {
@@ -1647,14 +1692,14 @@ class Tui : public ftxui::ComponentBase {
 
   void SaveNote() {
     if (NoteOpen() && Save() && status_.empty()) {
-      status_ = "Saved " + tab_->session.Id();
+      status_ = Tr("Saved {0}", tab_->session.Id());
     }
   }
 
   void Duplicate() {
     if (!Target()) return;
     if (target_.folder) {
-      status_ = "Only notes can be copied";
+      status_ = Tr("Only notes can be copied");
       return;
     }
     if (!Save()) return;
@@ -1665,7 +1710,7 @@ class Tui : public ftxui::ComponentBase {
     Show(copy);
     tab_->kept = true;
     if (edit) Edit();
-    status_ = "Created " + copy;
+    status_ = Tr("Created {0}", copy);
   }
 
   // Whether the folder was synchronized, or tried.
@@ -1683,7 +1728,7 @@ class Tui : public ftxui::ComponentBase {
     Elements parts;
     // With the border, the name of the app and the spaces between them.
     const int needed =
-        string_width(open.empty() ? "your second brain" : Printable(open)) +
+        string_width(open.empty() ? Tr("your second brain") : Printable(open)) +
         string_width(folder) + string_width(status) + 16;
     if (needed <= columns) parts.push_back(text(" " + folder + " "));
     if (!status.empty()) {
@@ -1735,11 +1780,13 @@ class Tui : public ftxui::ComponentBase {
   Element WelcomeView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Elements rows{
-        text("Welcome to Mandu'a") | bold | color(Colours().accent) | hcenter,
-        text("your second brain") | color(Colours().muted) | hcenter, text("")};
+        text(Tr("Welcome to Mandu'a")) | bold | color(Colours().accent) |
+            hcenter,
+        text(Tr("your second brain")) | color(Colours().muted) | hcenter,
+        text("")};
     for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
-      auto row =
-          text(std::string(i == welcome_ ? " › " : "   ") + kWelcome[i] + " ");
+      auto row = text(std::string(i == welcome_ ? " › " : "   ") +
+                      Tr(kWelcome[i]) + " ");
       if (i == welcome_) row = row | bold | bgcolor(Colours().raised);
       rows.push_back(row | reflect(welcome_boxes_[i]));
     }
@@ -1751,7 +1798,7 @@ class Tui : public ftxui::ComponentBase {
     const auto path =
         HostPath(workspace_.Root(), PathFromUtf8(tab_->session.Id() + ".md"));
     if (host_.copy) host_.copy(path.string());
-    status_ = "Path copied";
+    status_ = Tr("Path copied");
   }
 
   // Sends the editor the key that stands for a command.
@@ -1808,7 +1855,8 @@ class Tui : public ftxui::ComponentBase {
     if (!NoteOpen()) return;
     // Without a cursor, one of all the links is picked.
     if (!Editing()) return ShowLinks();
-    if (!FollowAt(tab_->editor->Cursor())) status_ = "No link at the cursor";
+    if (!FollowAt(tab_->editor->Cursor()))
+      status_ = Tr("No link at the cursor");
   }
 
   void Links() {
@@ -1821,14 +1869,19 @@ class Tui : public ftxui::ComponentBase {
     ChangeSettings([setting](Settings& settings) {
       settings.*setting = !(settings.*setting);
     });
-    status_ = std::string(name) + (settings_.*setting ? " on" : " off");
+    status_ =
+        Tr(settings_.*setting ? Mark("{0} on") : Mark("{0} off"), Tr(name));
   }
-  void ToggleVim() { ToggleSetting(&Settings::vim_mode, "Vim mode"); }
-  void ToggleLive() { ToggleSetting(&Settings::live_preview, "Live preview"); }
+  void ToggleVim() { ToggleSetting(&Settings::vim_mode, Mark("Vim mode")); }
+  void ToggleLive() {
+    ToggleSetting(&Settings::live_preview, Mark("Live preview"));
+  }
 
-  void ToggleTheme() { ToggleSetting(&Settings::light_theme, "Light theme"); }
+  void ToggleTheme() {
+    ToggleSetting(&Settings::light_theme, Mark("Light theme"));
+  }
   void ToggleSidebar() {
-    ToggleSetting(&Settings::sidebar_visible, "List beside the editor");
+    ToggleSetting(&Settings::sidebar_visible, Mark("List beside the editor"));
   }
 
   // Changes only what was asked for, whatever the desktop stored meanwhile.
@@ -1896,17 +1949,18 @@ class Tui : public ftxui::ComponentBase {
   Element SettingsView() {
     std::vector<Offer> rows;
     for (const auto& option : kOptions) {
-      rows.push_back({Offer::Kind::kCommand, "", option.name,
+      rows.push_back({Offer::Kind::kCommand, "", Tr(option.name),
                       "‹ " + option.value(settings_) + " ›"});
     }
-    rows.push_back({Offer::Kind::kCommand, "", "Sync server", "set up…"});
-    return Overlay(ftxui::text("Settings") | ftxui::bold, std::move(rows),
+    rows.push_back(
+        {Offer::Kind::kCommand, "", Tr("Sync server"), Tr("set up…")});
+    return Overlay(ftxui::text(Tr("Settings")) | ftxui::bold, std::move(rows),
                    option_);
   }
 
   void ToggleMouse() {
-    ToggleSetting(&Settings::mouse, "Mouse");
-    if (!settings_.mouse) status_ += ": the terminal has it";
+    ToggleSetting(&Settings::mouse, Mark("Mouse"));
+    if (!settings_.mouse) status_ = Tr("Mouse off: the terminal has it");
   }
 
   void About() {
@@ -1922,7 +1976,7 @@ class Tui : public ftxui::ComponentBase {
     diagram_sources_ =
         markdown::DiagramsIn(markdown::Parse(Printable(tab_->editor->Text())));
     if (diagram_sources_.empty()) {
-      status_ = "This note has no diagrams";
+      status_ = Tr("This note has no diagrams");
       return;
     }
     if (Editing()) Leave();
@@ -1986,11 +2040,15 @@ class Tui : public ftxui::ComponentBase {
       if (!libraries.empty()) libraries += ", ";
       libraries += library.name + " " + library.version;
     }
+    const auto fact = [](const std::string& name, const std::string& value) {
+      const auto used = std::min<std::size_t>(CountCharacters(name), 11);
+      return text(name + std::string(12 - used, ' ') + value);
+    };
     return vbox(
         {text("Mandu'a " + build.version) | bold | color(Colours().accent),
-         text(""), text("Commit    " + build.commit),
-         text("Build     " + build.type), text("Compiler  " + build.compiler),
-         text(""), text("Libraries") | bold, paragraph(libraries)});
+         text(""), fact(Tr("Commit"), build.commit),
+         fact(Tr("Build"), build.type), fact(Tr("Compiler"), build.compiler),
+         text(""), text(Tr("Libraries")) | bold, paragraph(libraries)});
   }
 
   // A command of this app, with the key that runs it from the list.
@@ -2183,7 +2241,7 @@ class Tui : public ftxui::ComponentBase {
                                          ReadForNote(folder_ / offer.key));
     mode_ = back_;
     tab_->editor->Paste(added.markdown);
-    status_ = "Added " + added.path;
+    status_ = Tr("Added {0}", added.path);
   }
 
   Element FilesView() {
@@ -2206,7 +2264,7 @@ class Tui : public ftxui::ComponentBase {
       std::vector<std::string> titles;
       for (const auto& action : Actions()) {
         if (action.id != CommandId::kPalette) {
-          titles.emplace_back(CommandTitle(action.id));
+          titles.push_back(Tr(CommandTitle(action.id)));
         }
       }
       for (const auto& title :
@@ -2219,7 +2277,7 @@ class Tui : public ftxui::ComponentBase {
     bool by_text = false;
     for (auto& note : finder_->Find(wanted_)) {
       if (note.by_text && !std::exchange(by_text, true)) {
-        offers_.push_back({Offer::Kind::kHeading, "", "In the text", ""});
+        offers_.push_back({Offer::Kind::kHeading, "", Tr("In the text"), ""});
       }
       Offer offer{Offer::Kind::kNote, std::move(note.id),
                   std::move(note.name.text), ""};
@@ -2235,7 +2293,7 @@ class Tui : public ftxui::ComponentBase {
     if (!finder_->Exists(wanted_) &&
         wanted_.find_first_not_of(' ') != std::string::npos) {
       offers_.push_back(
-          {Offer::Kind::kCreate, wanted_, "Create \"" + wanted_ + "\"", ""});
+          {Offer::Kind::kCreate, wanted_, Tr("Create \"{0}\"", wanted_), ""});
     }
     if (!offers_.empty() && IsHeading(0)) StepOffer(1);
   }
@@ -2259,7 +2317,7 @@ class Tui : public ftxui::ComponentBase {
     const auto actions = Actions();
     return &*std::find_if(actions.begin(), actions.end(),
                           [title](const Action& action) {
-                            return CommandTitle(action.id) == title;
+                            return Tr(CommandTitle(action.id)) == title;
                           });
   }
 
@@ -2348,7 +2406,7 @@ class Tui : public ftxui::ComponentBase {
       peek_blocks_ = markdown::Parse(
           IsValidUtf8(contents)
               ? Printable(PreviewSource(contents, offer->at.value_or(0)))
-              : "*This file is not UTF-8 text.*");
+              : Tr("*This file is not UTF-8 text.*"));
     }
     peek_targets_ = {};
     return RenderMarkdown(peek_blocks_, peek_targets_, diagrams_, PeekRoom()) |
@@ -2395,7 +2453,8 @@ class Tui : public ftxui::ComponentBase {
             offers_top_ = selected - height + 1;
           Elements rows;
           if (offers.empty()) {
-            rows.push_back(text(" Nothing matches") | color(Colours().muted));
+            rows.push_back(text(" " + Tr("Nothing matches")) |
+                           color(Colours().muted));
           }
           const auto last = std::min(offers.size(), offers_top_ + height);
           for (std::size_t i = offers_top_; i < last; ++i) {
@@ -2433,7 +2492,7 @@ class Tui : public ftxui::ComponentBase {
       return quit_();
     }
     quit_armed_ = true;
-    status_ += " - Ctrl+Q again discards your edits";
+    status_ += " - " + Tr("Ctrl+Q again discards your edits");
   }
 
   bool Dirty() const {
@@ -2448,12 +2507,12 @@ class Tui : public ftxui::ComponentBase {
       if (result && result->conflict) {
         if (!chosen_.folder) chosen_.path = result->id;
         Relist();
-        notice_ = "Changed on disk! Your version is in " + result->id +
-                  " (Esc to dismiss)";
+        notice_ = Tr("Changed on disk! Your version is in {0} (Esc to dismiss)",
+                     result->id);
       }
       return true;
     } catch (const std::exception& error) {
-      status_ = std::string("Save failed: ") + error.what();
+      status_ = Tr("Save failed: {0}", error.what());
       return false;
     }
   }
@@ -2665,7 +2724,7 @@ class Tui : public ftxui::ComponentBase {
   void StepPane(std::ptrdiff_t step) {
     const auto panes = Leaves(*root_);
     if (panes.size() < 2) {
-      status_ = "There is only one pane";
+      status_ = Tr("There is only one pane");
       return;
     }
     const auto here = std::find(panes.begin(), panes.end(), pane_);
@@ -2678,9 +2737,9 @@ class Tui : public ftxui::ComponentBase {
   void Split(DropZone side) {
     if (!NoteOpen()) return;
     if (pane_->tabs.size() < 2) {
-      status_ = "Open another note first: splitting moves the tab shown";
+      status_ = Tr("Open another note first: splitting moves the tab shown");
     } else if (!CanSplit(*pane_, side)) {
-      status_ = "There is no room for another pane";
+      status_ = Tr("There is no room for another pane");
     } else {
       Place(tab_->session.Id(), {pane_, side, 0, {}});
     }
@@ -2736,7 +2795,7 @@ class Tui : public ftxui::ComponentBase {
       tab_->kept = true;
       return ShowTab();
     }
-    status_ = "No closed tab to reopen";
+    status_ = Tr("No closed tab to reopen");
   }
 
   // Makes the panes of an arrangement and opens their notes.
@@ -2927,8 +2986,8 @@ class Tui : public ftxui::ComponentBase {
       if (offers_setup_) {
         return mode_ == Mode::kSetup ? text("") : WelcomeView();
       }
-      return text(entries_.empty() ? "Press n to write your first note"
-                                   : "Select a note to read it") |
+      return text(entries_.empty() ? Tr("Press n to write your first note")
+                                   : Tr("Select a note to read it")) |
              color(Colours().muted) | center;
     }
     Tab& tab = *pane.shown;

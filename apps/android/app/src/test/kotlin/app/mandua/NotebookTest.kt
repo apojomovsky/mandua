@@ -144,7 +144,7 @@ class NotebookTest : RealCore() {
     @Test
     fun `the app has every command that a phone should`() {
         notebook().use {
-            assertEquals(it.commands().toSortedSet(), Command.entries.map(Command::title).toSortedSet())
+            assertEquals(it.commands().toSortedSet(), Command.entries.map(Command::english).toSortedSet())
         }
     }
 }

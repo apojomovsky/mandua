@@ -52,6 +52,7 @@ import app.mandua.R
 import app.mandua.core.Inset
 import app.mandua.core.Link
 import app.mandua.core.TextEdit
+import app.mandua.core.tr
 import app.mandua.editor.EditorHost
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.Picture
@@ -138,7 +139,7 @@ fun NoteScreen(actions: Actions) {
                     model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
                 Command.Diagrams -> {
                     val (sources, at) = view?.diagrams() ?: (emptyList<String>() to 0)
-                    if (sources.isEmpty()) model.say("There are no diagrams in this note")
+                    if (sources.isEmpty()) model.say(tr("There are no diagrams in this note"))
                     else actions.places.go(Place.Diagram(sources, at))
                 }
                 Command.FollowLink ->
@@ -175,7 +176,7 @@ fun NoteScreen(actions: Actions) {
                     .testTag("backlinks")
             ) {
                 Text(
-                    "Linked from",
+                    tr("Linked from"),
                     Modifier.padding(start = 20.dp, top = 8.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -207,16 +208,16 @@ fun NoteScreen(actions: Actions) {
         Asked.Rename ->
             NameDialog(
                 Command.Rename.title,
-                "Rename",
+                tr("Rename"),
                 note.id,
-                "Another folder before the / moves it",
+                tr("Another folder before the / moves it"),
                 { asked = null },
             ) {
                 model.rename(note.id, false, it)
             }
         Asked.Trash ->
             ConfirmDialog(
-                "Move \"${note.id}\" to the trash?",
+                tr("Move \"{0}\" to the trash?", note.id),
                 Command.Trash.title,
                 { asked = null },
             ) {
@@ -232,12 +233,12 @@ private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
     Bar(name, actions::back) {
         SignButton(
             if (actions.reading) R.drawable.icon_edit else R.drawable.icon_read,
-            if (actions.reading) "Edit" else "Preview",
+            if (actions.reading) tr("Edit") else tr("Preview"),
         ) {
             actions.run(Command.Preview)
         }
         Box {
-            SignButton(R.drawable.icon_more, "More") { menu = true }
+            SignButton(R.drawable.icon_more, tr("More")) { menu = true }
             DropdownMenu(menu, { menu = false }) {
                 @Composable
                 fun item(command: Command, title: String = command.title.removeSuffix("...")) =
@@ -253,11 +254,11 @@ private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
                 if (!readOnly && !actions.reading) item(Command.InsertFile)
                 item(Command.Diagrams)
                 val shown = actions.model.settings.collectAsState().value.backlinks
-                item(Command.Backlinks, if (shown) "Hide Backlinks" else "Show Backlinks")
+                item(Command.Backlinks, if (shown) tr("Hide Backlinks") else tr("Show Backlinks"))
                 HorizontalDivider()
                 item(Command.Rename)
                 item(Command.Duplicate)
-                item(Command.Reveal, "Show in List")
+                item(Command.Reveal, tr("Show in List"))
                 item(Command.Trash)
                 HorizontalDivider()
                 item(Command.Sync)
@@ -296,7 +297,7 @@ private fun Editor(actions: Actions, editing: Editing) {
     AndroidView(
         { context ->
             val editor = NoteEditor(context, editing)
-            editor.contentDescription = "Note"
+            editor.contentDescription = tr("Note")
             val side = (20 * density.density).toInt()
             // Room below, so that the last line can be away from the keyboard.
             editor.setPadding(side, side / 4, side, side * 6)
@@ -397,7 +398,7 @@ private fun Helpers(actions: Actions, editing: Editing) {
         link?.let {
             AssistChip(
                 { actions.run(Command.FollowLink) },
-                { Text("Open ${it.target}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                { Text(tr("Open {0}", it.target), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Sign(R.drawable.icon_link) },
             )
         }
@@ -517,14 +518,14 @@ private fun FindBar(editing: Editing, onClose: () -> Unit) {
         )
         if (query.isNotEmpty()) {
             Text(
-                if (matches.isEmpty()) "No matches" else "${current + 1} of ${matches.size}",
+                if (matches.isEmpty()) tr("No matches") else tr("{0} of {1}", current + 1, matches.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        SignButton(R.drawable.icon_up, "Previous", enabled = matches.isNotEmpty()) { previous() }
-        SignButton(R.drawable.icon_down, "Next", enabled = matches.isNotEmpty()) { next() }
-        SignButton(R.drawable.icon_close, "Close", onClick = onClose)
+        SignButton(R.drawable.icon_up, tr("Previous"), enabled = matches.isNotEmpty()) { previous() }
+        SignButton(R.drawable.icon_down, tr("Next"), enabled = matches.isNotEmpty()) { next() }
+        SignButton(R.drawable.icon_close, tr("Close"), onClick = onClose)
     }
 }
 

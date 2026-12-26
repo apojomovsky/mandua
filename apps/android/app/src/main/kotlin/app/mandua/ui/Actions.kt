@@ -9,6 +9,7 @@ import app.mandua.Model
 import app.mandua.Pictures
 import app.mandua.core.Destination
 import app.mandua.core.Link
+import app.mandua.core.tr
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -35,6 +36,9 @@ interface Outside {
 
     /** As [askForHome], or shows where to allow it once Android does not ask any more. */
     fun allowHome()
+
+    /** Changes the language, also in the settings of Android. */
+    fun speak(language: String)
 }
 
 /** What the commands do, whatever screen they come from. */
@@ -98,7 +102,7 @@ class Actions(
         val address = to.address
         val opened =
             if (file != null) outside.open(File(file)) else address != null && outside.open(address)
-        if (!opened) model.say("Nothing here opens ${address ?: file}", warning = true)
+        if (!opened) model.say(tr("Nothing here opens {0}", address ?: file), warning = true)
     }
 
     fun copy(text: String, secret: Boolean = false) = outside.copy(text, secret)
@@ -109,6 +113,8 @@ class Actions(
     fun askForHome(then: () -> Unit) = outside.askForHome(then)
 
     fun allowHome() = outside.allowHome()
+
+    fun speak(language: String) = outside.speak(language)
 
     fun back() {
         if (places.here == Place.Setup) return leaveSetup()
@@ -134,7 +140,7 @@ class Actions(
     private fun leaveSetup() {
         val setup = model.setup.value
         if (setup != null && !setup.mayLeave) {
-            if (!setup.busy) model.say("Save the recovery key first, and say so.", warning = true)
+            if (!setup.busy) model.say(tr("Save the recovery key first, and say so."), warning = true)
             return
         }
         model.endSetup()

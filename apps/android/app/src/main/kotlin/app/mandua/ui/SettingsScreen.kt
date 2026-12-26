@@ -32,9 +32,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.LanguageSettings
 import app.mandua.R
 import app.mandua.core.About
 import app.mandua.core.Settings
+import app.mandua.core.tr
+import app.mandua.languageName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -49,42 +52,57 @@ fun SettingsScreen(actions: Actions) {
     Column(Modifier.fillMaxSize()) {
         Bar(Command.Settings.title, actions::back)
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Heading("Appearance")
-            Switched("Light theme", "", settings.light) { actions.run(Command.Theme) }
+            Heading(tr("Appearance"))
+            Switched(tr("Light theme"), "", settings.light) { actions.run(Command.Theme) }
             Row(Modifier.padding(horizontal = 20.dp)) {
                 for (accent in Accents) {
                     FilterChip(
                         settings.accent == accent,
                         { change(settings.copy(accent = accent)) },
-                        { Text(accent.replaceFirstChar(Char::uppercase)) },
+                        { Text(tr(accent).replaceFirstChar(Char::uppercase)) },
                         Modifier.padding(end = 8.dp),
                     )
                 }
             }
-            Heading("Notes")
-            Switched("Live preview", "Hide Markdown symbols away from the cursor", settings.livePreview) {
+            Text(
+                tr("Language"),
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Row(Modifier.padding(horizontal = 20.dp)) {
+                for (language in LanguageSettings) {
+                    FilterChip(
+                        settings.language == language,
+                        { actions.speak(language) },
+                        { Text(languageName(language)) },
+                        Modifier.padding(end = 8.dp),
+                    )
+                }
+            }
+            Heading(tr("Notes"))
+            Switched(tr("Live preview"), tr("Hide Markdown symbols away from the cursor"), settings.livePreview) {
                 actions.run(Command.LivePreview)
             }
-            Switched("Formatting bar", "", settings.formatBar) { actions.run(Command.FormatBar) }
-            Switched("Backlinks", "Notes that link to the open one", settings.backlinks) {
+            Switched(tr("Formatting bar"), "", settings.formatBar) { actions.run(Command.FormatBar) }
+            Switched(tr("Backlinks"), tr("Notes that link to the open one"), settings.backlinks) {
                 actions.run(Command.Backlinks)
             }
-            Heading("Synchronization")
+            Heading(tr("Synchronization"))
             Switched(
-                "Automatic",
-                "While the app is open, and every now and then when it is not",
+                tr("Automatic"),
+                tr("While the app is open, and every now and then when it is not"),
                 settings.autoSync,
             ) {
                 change(settings.copy(autoSync = it))
             }
             Chosen(
-                if (sync.connected) "Change Server" else "Connect to Server",
-                if (sync.connected) sync.told else "For the same notes on every device",
+                if (sync.connected) tr("Change Server") else tr("Connect to Server"),
+                if (sync.connected) sync.told else tr("For the same notes on every device"),
             ) {
                 actions.run(Command.SetUpSync)
             }
             if (sync.connected) {
-                Chosen("Add Another Device", "Show the code that connects it") {
+                Chosen(tr("Add Another Device"), tr("Show the code that connects it")) {
                     actions.run(Command.AddDevice)
                 }
             }
@@ -159,14 +177,14 @@ fun AboutScreen(actions: Actions) {
             val told = about ?: return@Column
             Text("Mandu'a ${told.version}", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Your notes, on your devices, encrypted end to end.\nCommit ${told.commit}",
+                tr("Your notes, on your devices, encrypted end to end.") + "\nCommit ${told.commit}",
                 Modifier.padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            TextButton({ actions.places.go(Place.Licences) }) { Text("Licences") }
-            Text("Made with", style = MaterialTheme.typography.labelLarge)
+            TextButton({ actions.places.go(Place.Licences) }) { Text(tr("Licences")) }
+            Text(tr("Made with"), style = MaterialTheme.typography.labelLarge)
             Text(
-                (told.libraries + "Jetpack Compose, AndroidX and Kotlin").joinToString("\n"),
+                (told.libraries + tr("Jetpack Compose, AndroidX and Kotlin")).joinToString("\n"),
                 Modifier.padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -187,7 +205,7 @@ fun LicencesScreen(actions: Actions) {
                 }
         }
     Column(Modifier.fillMaxSize()) {
-        Bar("Licences", actions::back)
+        Bar(tr("Licences"), actions::back)
         LazyColumn(Modifier.padding(horizontal = 24.dp)) {
             items(lines) { Text(it, style = MaterialTheme.typography.bodySmall) }
         }

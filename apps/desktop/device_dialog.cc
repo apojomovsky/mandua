@@ -8,6 +8,7 @@
 
 #include "mandua/sync/setup.h"
 
+#include "desktop/language.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -18,37 +19,35 @@ constexpr int kWidth = 480;
 }  // namespace
 
 DeviceDialog::DeviceDialog(wxWindow* parent, const std::string& code)
-    : wxDialog(parent, wxID_ANY, "Add Another Device") {
+    : wxDialog(parent, wxID_ANY, Tr("Add Another Device")) {
   // Controls created below inherit it.
   SetFont(UiFont(10));
   const auto text = wxString::FromUTF8(code.data(), code.size());
   const auto hidden =
       "mandua://" + wxString(wxUniChar(0x2022), 24);  // Bullets.
-  auto* title = new wxStaticText(this, wxID_ANY, "Add another device");
+  auto* title = new wxStaticText(this, wxID_ANY, Tr("Add another device"));
   title->SetFont(UiFont(14, wxFONTWEIGHT_BOLD));
-  auto* help = new wxStaticText(
-      this, wxID_ANY,
-      wxString::FromUTF8(sync::kDeviceHelp.data(), sync::kDeviceHelp.size()));
+  auto* help = new wxStaticText(this, wxID_ANY, Tr(sync::kDeviceHelp));
   help->Wrap(Px(this, kWidth));
   auto* field = new wxTextCtrl(this, wxID_ANY, hidden, wxDefaultPosition,
                                wxSize(-1, Px(this, 60)),
                                wxTE_READONLY | wxTE_MULTILINE | wxTE_CHARWRAP);
 
-  auto* show = new wxButton(this, wxID_ANY, "Show");
+  auto* show = new wxButton(this, wxID_ANY, Tr("Show"));
   show->Bind(wxEVT_BUTTON, [show, field, text, hidden](wxCommandEvent&) {
     const bool shown = field->GetValue() == text;
     field->SetValue(shown ? hidden : text);
-    show->SetLabel(shown ? "Show" : "Hide");
+    show->SetLabel(shown ? Tr("Show") : Tr("Hide"));
   });
-  auto* copy = new wxButton(this, wxID_ANY, "Copy");
+  auto* copy = new wxButton(this, wxID_ANY, Tr("Copy"));
   copy->Bind(wxEVT_BUTTON, [copy, text](wxCommandEvent&) {
     if (wxTheClipboard->Open()) {
       wxTheClipboard->SetData(new wxTextDataObject(text));
       wxTheClipboard->Close();
-      copy->SetLabel("Copied");
+      copy->SetLabel(Tr("Copied"));
     }
   });
-  auto* close = new wxButton(this, wxID_CANCEL, "Close");
+  auto* close = new wxButton(this, wxID_CANCEL, Tr("Close"));
 
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
   buttons->Add(show);

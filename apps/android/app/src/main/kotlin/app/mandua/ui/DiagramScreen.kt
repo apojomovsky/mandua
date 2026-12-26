@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.mandua.R
+import app.mandua.core.tr
 
 /** One diagram, to zoom and move with the fingers. */
 @Composable
@@ -34,13 +35,13 @@ fun DiagramScreen(actions: Actions, place: Place.Diagram) {
     val (sources, at) = place
     actions.pictures.version.collectAsState().value
     Column(Modifier.fillMaxSize()) {
-        val title = if (sources.size > 1) "Diagram ${at + 1} of ${sources.size}" else "Diagram"
+        val title = if (sources.size > 1) tr("Diagram {0} of {1}", at + 1, sources.size) else tr("Diagram")
         Bar(title, actions::back) {
             if (sources.size > 1) {
-                SignButton(R.drawable.icon_up, "Previous", enabled = at > 0) {
+                SignButton(R.drawable.icon_up, tr("Previous"), enabled = at > 0) {
                     actions.places.replace(place.copy(at = at - 1))
                 }
-                SignButton(R.drawable.icon_down, "Next", enabled = at + 1 < sources.size) {
+                SignButton(R.drawable.icon_down, tr("Next"), enabled = at + 1 < sources.size) {
                     actions.places.replace(place.copy(at = at + 1))
                 }
             }
@@ -70,7 +71,7 @@ fun DiagramScreen(actions: Actions, place: Place.Diagram) {
             }
             Image(
                 bitmap.asImageBitmap(),
-                "Diagram",
+                tr("Diagram"),
                 Modifier.fillMaxSize()
                     .pointerInput(at, room) {
                         detectTransformGestures { centre, pan, change, _ ->

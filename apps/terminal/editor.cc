@@ -11,6 +11,7 @@
 #include <ftxui/screen/string.hpp>
 
 #include "mandua/fuzzy.h"
+#include "mandua/language.h"
 #include "mandua/text.h"
 
 #include "terminal/colours.h"
@@ -215,8 +216,7 @@ std::string Editor::Place() const {
       text_.begin() + static_cast<std::ptrdiff_t>(cursor_), [](char c) {
         return !Continuation(c);
       });
-  return "Ln " + std::to_string(line + 1) + ", Col " +
-         std::to_string(column + 1);
+  return Tr("Ln {0}, Col {1}", line + 1, column + 1);
 }
 
 // Layout --------------------------------------------------------------------
@@ -773,7 +773,7 @@ void Editor::Break() {
 void Editor::Paste(std::string_view text) {
   offered_.clear();
   if (read_only_) {
-    message_ = "Read-only: not a text note";
+    message_ = Tr("Read-only: not a text note");
     return;
   }
   std::string converted;
@@ -858,7 +858,7 @@ void Editor::ToggleTask() {
                      cursor_, Kind::kOther);
     }
   }
-  message_ = "No task on this line";
+  message_ = Tr("No task on this line");
 }
 
 // Moving --------------------------------------------------------------------
@@ -1162,7 +1162,7 @@ bool Editor::OnEvent(Event event) {
                      event == Event::Tab || event == Event::TabReverse;
   if (!types || !Inserting()) return false;
   if (read_only_) {
-    message_ = "Read-only: not a text note";
+    message_ = Tr("Read-only: not a text note");
   } else if (event == Event::Return) {
     Break();
   } else if (event == Event::Backspace || event == Event::Delete) {
@@ -1186,11 +1186,11 @@ bool Editor::HandleNavigation(const Event& event) {
     return false;
   }
   if (read_only_) {
-    message_ = "Read-only: not a text note";
+    message_ = Tr("Read-only: not a text note");
   } else if (edits) {
     navigating_ = false;
   } else {
-    message_ = "Press i to edit";
+    message_ = Tr("Press i to edit");
   }
   return true;
 }
@@ -1236,7 +1236,7 @@ bool Editor::FeedVim(std::string_view key) {
   const VimMode mode = vim_.Mode();
   if (read_only_ && (result.edit || mode == VimMode::kInsert)) {
     vim_.Reset();
-    message_ = "Read-only: not a text note";
+    message_ = Tr("Read-only: not a text note");
     return true;
   }
   // Entering Insert mode and everything typed in it undo as one step.
@@ -1255,17 +1255,17 @@ bool Editor::FeedVim(std::string_view key) {
   return true;
 }
 
-std::string_view Editor::ModeName() const {
-  if (!settings_.vim_mode) return Navigating() ? "NAVIGATE" : "EDIT";
+std::string Editor::ModeName() const {
+  if (!settings_.vim_mode) return Navigating() ? Tr("NAVIGATE") : Tr("EDIT");
   switch (vim_.Mode()) {
     case VimMode::kInsert:
-      return "INSERT";
+      return Tr("INSERT");
     case VimMode::kVisual:
-      return "VISUAL";
+      return Tr("VISUAL");
     case VimMode::kVisualLine:
-      return "VISUAL LINE";
+      return Tr("VISUAL LINE");
     default:
-      return "NORMAL";
+      return Tr("NORMAL");
   }
 }
 

@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/language.h"
 #include "mandua/text.h"
 
 namespace mandua {
@@ -280,7 +281,7 @@ class VimCommand {
       result_ = {};
       result_.handled = true;
       result_.cursor = cursor_;
-      result_.message = "Only the clipboard register, \"+, is available";
+      result_.message = Tr("Only the clipboard register, \"+, is available");
     } else if (parsed == Parse::kDone && !repeated_) {
       Remember();
     }
@@ -299,7 +300,7 @@ class VimCommand {
     const auto ex = ParseRange(typed);
     Enter(VimMode::kNormal);
     if (!ex) {
-      result_.message = "Not a command: " + std::string(typed);
+      result_.message = Tr("Not a command: {0}", typed);
     } else if (ex->command.empty()) {
       result_.cursor = text_.Clamp(text_.FirstNonBlank(ex->last));
     } else if (ex->command.size() > 2 && ex->command.front() == 's' &&
@@ -312,7 +313,7 @@ class VimCommand {
                !ex->ranged) {
       result_.action = VimResult::Action::kClose;
     } else {
-      result_.message = "Not a command: " + std::string(typed);
+      result_.message = Tr("Not a command: {0}", typed);
     }
     Select();
     return std::move(result_);
@@ -452,11 +453,11 @@ class VimCommand {
     }
     const auto& [old, with, flags] = parts;
     if (const auto at = flags.find_first_not_of("gi"); at != kNone) {
-      result_.message = "Only the flags g and i are available";
+      result_.message = Tr("Only the flags g and i are available");
       return;
     }
     if (old.empty()) {
-      result_.message = "Nothing to replace";
+      result_.message = Tr("Nothing to replace");
       return;
     }
     const bool all = flags.find('g') != kNone;
@@ -486,7 +487,7 @@ class VimCommand {
       at = haystack.find(needle, from);
     }
     if (count == 0) {
-      result_.message = "Not found: " + old;
+      result_.message = Tr("Not found: {0}", old);
       return;
     }
     replaced += original.substr(copied);
@@ -494,8 +495,7 @@ class VimCommand {
     after.replace(ex.first, end - ex.first, replaced);
     const auto cursor = Text{after}.FirstNonBlank(ex.first + last_line);
     Edit(ex.first, end, std::move(replaced), cursor);
-    result_.message =
-        std::to_string(count) + (count == 1 ? " replacement" : " replacements");
+    result_.message = Trn(count, "{0} replacement", "{0} replacements");
   }
 
   bool Done() const { return at_ >= vim_.pending_.size(); }
@@ -728,7 +728,7 @@ class VimCommand {
         wrapped = true;
       } while (true);
       if (at == kNone) {
-        result_.message = "Not found: " + search.text;
+        result_.message = Tr("Not found: {0}", search.text);
         return std::nullopt;
       }
       p = at;

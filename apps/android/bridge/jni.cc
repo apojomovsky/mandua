@@ -13,7 +13,9 @@
 
 #include "mandua/diagram.h"
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/places.h"
+#include "mandua/settings.h"
 
 #include "android/bridge/notebook.h"
 
@@ -146,6 +148,32 @@ JNIEXPORT void JNICALL Java_app_mandua_core_Bridge_prepare(JNIEnv* env,
       Fonts().push_back(mandua::PathFromUtf8(FromBytes(env, font)));
     }
     return 0;
+  });
+}
+
+// The texts too, as the screens are not made here: each and its translation.
+JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_speak(
+    JNIEnv* env, jobject /*self*/, jbyteArray root, jbyteArray locale,
+    jbyteArray setting) {
+  return Guard(env, jobjectArray{nullptr}, [&] {
+    auto chosen = FromBytes(env, setting);
+    if (chosen.empty()) {
+      chosen = mandua::LoadSettings(mandua::PathFromUtf8(FromBytes(env, root)))
+                   .language;
+    }
+    mandua::Speak(chosen, FromBytes(env, locale));
+    const auto texts = mandua::Translations();
+    jobjectArray all = env->NewObjectArray(static_cast<jsize>(2 * texts.size()),
+                                           env->FindClass("[B"), nullptr);
+    jsize next = 0;
+    for (const auto& [english, other] : texts) {
+      for (const auto text : {english, other}) {
+        jbyteArray bytes = ToBytes(env, text);
+        env->SetObjectArrayElement(all, next++, bytes);
+        env->DeleteLocalRef(bytes);
+      }
+    }
+    return all;
   });
 }
 

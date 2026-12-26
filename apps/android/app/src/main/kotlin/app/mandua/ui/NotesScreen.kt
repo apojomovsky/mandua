@@ -45,6 +45,7 @@ import app.mandua.Command
 import app.mandua.R
 import app.mandua.core.Row as NoteRow
 import app.mandua.core.SyncState
+import app.mandua.core.tr
 import kotlinx.coroutines.delay
 
 /** What a dialog of the list of notes is about. */
@@ -77,7 +78,7 @@ fun NotesScreen(actions: Actions) {
     Box(Modifier.fillMaxSize().background(LocalColours.current.sidebar.shown)) {
         Column {
             Bar("Mandu'a", onBack = null) {
-                SignButton(R.drawable.icon_search, "Find") { actions.run(Command.QuickOpen) }
+                SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
                 SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
                     asking = Asking.NewFolder("")
                 }
@@ -92,7 +93,7 @@ fun NotesScreen(actions: Actions) {
             if (sync.offersSetup) Offer(actions)
             if (tree.rows.isEmpty()) {
                 Text(
-                    "There are no notes yet.",
+                    tr("There are no notes yet."),
                     Modifier.fillMaxWidth().padding(32.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -132,9 +133,9 @@ fun NotesScreen(actions: Actions) {
         is Asking.NewNote ->
             NameDialog(
                 Command.NewNote.title,
-                "Create",
+                tr("Create"),
                 now.folder,
-                "A / makes folders, as in work/Plan",
+                tr("A / makes folders, as in work/Plan"),
                 { asking = null },
             ) {
                 actions.showNote(model.create(it))
@@ -142,7 +143,7 @@ fun NotesScreen(actions: Actions) {
         is Asking.NewFolder ->
             NameDialog(
                 Command.NewFolder.title,
-                "Create",
+                tr("Create"),
                 now.folder,
                 onDismiss = { asking = null },
             ) {
@@ -150,17 +151,18 @@ fun NotesScreen(actions: Actions) {
             }
         is Asking.Rename ->
             NameDialog(
-                if (now.row.folder) "Rename Folder" else Command.Rename.title,
-                "Rename",
+                if (now.row.folder) tr("Rename Folder") else Command.Rename.title,
+                tr("Rename"),
                 now.row.path,
-                "Another folder before the / moves it",
+                tr("Another folder before the / moves it"),
                 { asking = null },
             ) {
                 model.rename(now.row.path, now.row.folder, it)
             }
         is Asking.Trash ->
             ConfirmDialog(
-                "Move ${if (now.row.folder) "the folder " else ""}\"${now.row.path}\" to the trash?",
+                if (now.row.folder) tr("Move the folder \"{0}\" to the trash?", now.row.path)
+                else tr("Move \"{0}\" to the trash?", now.row.path),
                 Command.Trash.title,
                 { asking = null },
             ) {
@@ -219,20 +221,19 @@ private fun Offer(actions: Actions) {
             .padding(16.dp)
     ) {
         Text(
-            "Your notes on every device",
+            tr("Your notes on every device"),
             style = MaterialTheme.typography.titleSmall,
             color = LocalColours.current.bright.shown,
         )
         Text(
-            "Connect to your own server. Until then they are only on this phone, and " +
-                "removing the app removes them.",
+            tr("Connect to your own server. Until then they are only on this phone, and removing the app removes them."),
             Modifier.padding(vertical = 6.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
         Row {
-            Button({ actions.run(Command.SetUpSync) }) { Text("Connect to Server") }
+            Button({ actions.run(Command.SetUpSync) }) { Text(tr("Connect to Server")) }
             TextButton({ actions.model.startFresh() }, Modifier.padding(start = 8.dp)) {
-                Text("Not Now")
+                Text(tr("Not Now"))
             }
         }
     }
@@ -255,14 +256,14 @@ private fun TreeRow(
             Modifier.fillMaxWidth()
                 .background(if (marked) colours.selection.shown else colours.sidebar.shown)
                 .combinedClickable(
-                    onLongClickLabel = "More",
+                    onLongClickLabel = tr("More"),
                     onLongClick = { menu = true },
                 ) {
                     if (row.folder) model.fold(row.path) else actions.showNote(model.open(row.path))
                 }
                 .heightIn(min = 46.dp)
                 .padding(start = (16 + 18 * row.depth).dp, end = 16.dp)
-                .semantics { if (row.folder) stateDescription = if (open) "Open" else "Closed" },
+                .semantics { if (row.folder) stateDescription = if (open) tr("Expanded") else tr("Collapsed") },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (row.folder) {
@@ -294,9 +295,9 @@ private fun TreeRow(
                     },
                 )
             if (row.folder) {
-                item("New Note Here") { ask(Asking.NewNote("${row.path}/")) }
-                item("New Folder Here") { ask(Asking.NewFolder("${row.path}/")) }
-                item("Rename Folder") { ask(Asking.Rename(row)) }
+                item(tr("New Note Here")) { ask(Asking.NewNote("${row.path}/")) }
+                item(tr("New Folder Here")) { ask(Asking.NewFolder("${row.path}/")) }
+                item(tr("Rename Folder")) { ask(Asking.Rename(row)) }
             } else {
                 item(Command.Rename.title) { ask(Asking.Rename(row)) }
                 item(Command.Duplicate.title) {

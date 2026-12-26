@@ -10,6 +10,8 @@
 #include <ftxui/component/component_options.hpp>
 #include <ftxui/screen/string.hpp>
 
+#include "mandua/language.h"
+
 #include "terminal/colours.h"
 
 namespace mandua {
@@ -135,15 +137,15 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
     Leave();
   };
   if (purpose_ == Purpose::kShare) {
-    return {button("Copy",
+    return {button(Tr("Copy"),
                    [this] {
                      Copy(shared_);
                    }),
-            button(shown_ ? "Hide the code" : "Show the code",
+            button(shown_ ? Tr("Hide the code") : Tr("Show the code"),
                    [this] {
                      shown_ = !shown_;
                    }),
-            button("Close", leave)};
+            button(Tr("Close"), leave)};
   }
   const auto swap = [this] {
     advanced_ = !advanced_;
@@ -153,34 +155,34 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
   switch (state.step) {
     case SetupStep::kServer:
       if (advanced_) {
-        return {field("Server address", url_input_, &url_),
-                field("Server token", token_input_, &token_),
-                toggle("Allow unencrypted HTTP (trusted networks only)",
+        return {field(Tr("Server address"), url_input_, &url_),
+                field(Tr("Server token"), token_input_, &token_),
+                toggle(Tr("Allow unencrypted HTTP (trusted networks only)"),
                        &allow_http_),
-                button("Continue", submit),
-                button("Use a connection code instead", swap)};
+                button(Tr("Continue"), submit),
+                button(Tr("Use a connection code instead"), swap)};
       }
-      return {field("Connection code", code_input_, &code_),
-              button("Continue", submit),
-              button("Advanced: use an address and token", swap)};
+      return {field(Tr("Connection code"), code_input_, &code_),
+              button(Tr("Continue"), submit),
+              button(Tr("Advanced: use an address and token"), swap)};
     case SetupStep::kUnlock:
-      return {field("Passphrase or recovery key", secret_input_, &secret_),
-              button("Connect", submit)};
+      return {field(Tr("Passphrase or recovery key"), secret_input_, &secret_),
+              button(Tr("Connect"), submit)};
     case SetupStep::kCreate:
-      return {field("Passphrase", passphrase_input_, &passphrase_),
-              field("Repeat the passphrase", repeated_input_, &repeated_),
-              button("Encrypt and Connect", submit)};
+      return {field(Tr("Passphrase"), passphrase_input_, &passphrase_),
+              field(Tr("Repeat the passphrase"), repeated_input_, &repeated_),
+              button(Tr("Encrypt and Connect"), submit)};
     case SetupStep::kRecovery:
-      return {button("Copy",
+      return {button(Tr("Copy"),
                      [this] {
                        Copy(setup_.State().recovery_key);
                      }),
-              toggle("I saved the recovery key", &saved_),
-              button("Continue", submit)};
+              toggle(Tr("I saved the recovery key"), &saved_),
+              button(Tr("Continue"), submit)};
     case SetupStep::kDone:
       break;
   }
-  return {button("Close", leave)};
+  return {button(Tr("Close"), leave)};
 }
 
 void SetupPanel::Refresh() {
@@ -207,8 +209,8 @@ void SetupPanel::Leave() {
     closed_ = true;
   } else {
     message_ = setup_.State().busy
-                   ? "Your notes are being encrypted, one moment."
-                   : "Save the recovery key first, and say so below.";
+                   ? Tr("Your notes are being encrypted, one moment.")
+                   : Tr("Save the recovery key first, and say so below.");
   }
 }
 
@@ -216,9 +218,11 @@ void SetupPanel::Copy(const std::string& text) {
   if (!host_.copy) return;
   host_.copy(text);
   message_ =
-      "Sent to the clipboard. If your terminal does not allow it, " +
-      std::string(purpose_ == Purpose::kShare ? "show the code and " : "") +
-      "select it holding Shift.";
+      purpose_ == Purpose::kShare
+          ? Tr("Sent to the clipboard. If your terminal does not allow it, "
+               "show the code and select it holding Shift.")
+          : Tr("Sent to the clipboard. If your terminal does not allow it, "
+               "select it holding Shift.");
 }
 
 void SetupPanel::Submit() {
@@ -324,10 +328,10 @@ Element SetupPanel::Draw(int columns) {
   const int width = std::min(share && shown_ ? kWideWidth : kWidth, room);
 
   const auto told = sync::TextOf(state);
-  Elements rows{text(share ? "Add another device" : std::string(told.title)) |
-                    bold | color(Colours().accent),
+  Elements rows{text(share ? Tr("Add another device") : told.title) | bold |
+                    color(Colours().accent),
                 text(""),
-                Text(share ? sync::kDeviceHelp : told.explanation, width),
+                Text(share ? Tr(sync::kDeviceHelp) : told.explanation, width),
                 text("")};
   if (share) {
     rows.push_back(shown_ ? Text(shared_, width) | bold
@@ -371,9 +375,9 @@ Element SetupPanel::Draw(int columns) {
   const std::string& problem = message_.empty() ? state.error : message_;
   if (state.busy || !problem.empty()) {
     rows.push_back(text(""));
-    rows.push_back(state.busy
-                       ? text("Contacting the server…") | color(Colours().muted)
-                       : Text(problem, width) | color(Colours().accent));
+    rows.push_back(state.busy ? text(Tr("Contacting the server…")) |
+                                    color(Colours().muted)
+                              : Text(problem, width) | color(Colours().accent));
   }
   Elements padded;
   for (auto& row : rows) {

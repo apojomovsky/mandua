@@ -11,6 +11,8 @@
 #include <ftxui/screen/screen.hpp>
 #include <ftxui/util/autoreset.hpp>
 
+#include "mandua/language.h"
+
 #include "terminal/colours.h"
 
 namespace mandua {
@@ -223,7 +225,7 @@ Element Diagram(const Block& block, Page& page) {
                ftxui::reflect(page.targets.diagrams.back().box);
   if (drawing->columns <= page.columns) return lines;
   return ftxui::vbox(
-      {Note("Wider than this window: z shows it whole"), std::move(lines)});
+      {Note(Tr("Wider than this window: z shows it whole")), std::move(lines)});
 }
 
 Element Table(const Block& table) {

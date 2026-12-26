@@ -18,6 +18,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mandua/language.h"
 #include "mandua/text.h"
 
 namespace mandua {
@@ -63,7 +64,7 @@ const MermanNativeApi& Api() {
     MermanNativeApi found{};
     found.struct_size = MERMAN_NATIVE_STRUCT_SIZE(MermanNativeApi);
     if (merman_get_native_api(&request, &found) != MERMAN_NATIVE_STATUS_OK) {
-      throw std::runtime_error("Diagrams are not available");
+      throw std::runtime_error(Tr("Diagrams are not available"));
     }
     return found;
   }();
@@ -100,7 +101,7 @@ class Deadline {
     Result result;
     if (Api().operation_control_new(milliseconds, 1, &token_, result.Raw()) !=
         MERMAN_NATIVE_STATUS_OK) {
-      throw std::runtime_error("Diagrams are not available");
+      throw std::runtime_error(Tr("Diagrams are not available"));
     }
   }
   ~Deadline() { Api().operation_control_release(token_); }
@@ -131,7 +132,7 @@ std::string Explain(MermanNativeStatus status, const Json& details,
                     const std::string& source) {
   if (status == MERMAN_NATIVE_STATUS_CANCELLED ||
       status == MERMAN_NATIVE_STATUS_RESOURCE_LIMIT_EXCEEDED) {
-    return "This diagram is too large to draw";
+    return Tr("This diagram is too large to draw");
   }
   const Json diagnostic =
       details.is_object()
@@ -139,12 +140,12 @@ std::string Explain(MermanNativeStatus status, const Json& details,
           : Json::object();
   if (status == MERMAN_NATIVE_STATUS_NO_DIAGRAM ||
       diagnostic.value("code", Json()) == "merman.parse.no_diagram_detected") {
-    return "This is not a kind of diagram that Mermaid has";
+    return Tr("This is not a kind of diagram that Mermaid has");
   }
   if (status != MERMAN_NATIVE_STATUS_PARSE_ERROR) {
-    return "This diagram cannot be drawn";
+    return Tr("This diagram cannot be drawn");
   }
-  std::string text = "Not a valid diagram";
+  std::string text = Tr("Not a valid diagram");
   const auto start = diagnostic.value("/span/start"_json_pointer, Json());
   if (start.is_number_unsigned()) {
     const auto at = std::min(start.get<std::size_t>(), source.size());
@@ -152,7 +153,7 @@ std::string Explain(MermanNativeStatus status, const Json& details,
         std::count(source.begin(),
                    source.begin() + static_cast<std::ptrdiff_t>(at), '\n') +
         1;
-    text += ", line " + std::to_string(line);
+    text = Tr("Not a valid diagram, line {0}", line);
   }
   // What the engine says, without the kind of diagram and the first line only.
   const Json message =
@@ -306,7 +307,7 @@ class Diagrams::Engine {
       status = Api().engine_new_with_fonts(&config, &token_, result.Raw());
     }
     if (status != MERMAN_NATIVE_STATUS_OK) {
-      throw std::runtime_error("Diagrams are not available");
+      throw std::runtime_error(Tr("Diagrams are not available"));
     }
   }
   ~Engine() { Api().engine_try_close(token_); }
@@ -402,7 +403,7 @@ template <typename Draw>
 std::shared_ptr<const Drawing> Diagrams::Remember(const Key& key, Draw draw) {
   if (auto known = memory_->Find(key)) return known;
   if (std::get<0>(key).size() > kLongestSource) {
-    return memory_->Keep(key, {{}, 0, "This diagram is too large to draw"});
+    return memory_->Keep(key, {{}, 0, Tr("This diagram is too large to draw")});
   }
   Drawing drawing;
   try {

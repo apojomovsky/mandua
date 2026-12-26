@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import app.mandua.core.Block
 import app.mandua.core.Link
 import app.mandua.core.Span
+import app.mandua.core.tr
 
 /**
  * The open note, formatted.
@@ -223,9 +224,9 @@ private fun Diagram(source: String, block: Block, actions: Actions) {
         if (bitmap != null) {
             Image(
                 bitmap.asImageBitmap(),
-                "Diagram",
+                tr("Diagram"),
                 Modifier.size(with(density) { picture.width.toDp() }, with(density) { picture.height.toDp() })
-                    .clickable(onClickLabel = "Open") {
+                    .clickable(onClickLabel = tr("Open")) {
                         actions.places.go(Place.Diagram(listOf(source), 0))
                     },
             )

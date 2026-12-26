@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "desktop/language.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -15,10 +16,6 @@ namespace {
 using sync::SetupStep;
 
 constexpr int kWidth = 480;
-
-wxString Utf(std::string_view text) {
-  return wxString::FromUTF8(text.data(), text.size());
-}
 
 std::string Trimmed(const wxTextCtrl& field) {
   return field.GetValue().Strip(wxString::both).utf8_string();
@@ -47,7 +44,7 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 
 SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
                        std::function<void()> configured)
-    : wxDialog(parent, wxID_ANY, "Connect to Server"),
+    : wxDialog(parent, wxID_ANY, Tr("Connect to Server")),
       configured_(std::move(configured)),
       setup_(root, [this] {
         // Called on another thread.
@@ -62,24 +59,25 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   explanation_ = new wxStaticText(this, wxID_ANY, "");
 
   code_page_ = Page(this);
-  code_ = Field(code_page_, "Connection code", wxTE_PASSWORD);
+  code_ = Field(code_page_, Tr("Connection code"), wxTE_PASSWORD);
   code_->SetHint("mandua://...");
 
   address_page_ = Page(this);
-  url_ = Field(address_page_, "Server address");
+  url_ = Field(address_page_, Tr("Server address"));
   url_->SetHint("https://notes.example.org");
-  token_ = Field(address_page_, "Server token", wxTE_PASSWORD);
+  token_ = Field(address_page_, Tr("Server token"), wxTE_PASSWORD);
   allow_http_ =
       new wxCheckBox(address_page_, wxID_ANY,
-                     "Allow unencrypted HTTP (trusted networks only)");
+                     Tr("Allow unencrypted HTTP (trusted networks only)"));
   address_page_->GetSizer()->Add(allow_http_, 0, wxBOTTOM, Px(this, 14));
 
   unlock_page_ = Page(this);
-  secret_ = Field(unlock_page_, "Passphrase or recovery key", wxTE_PASSWORD);
+  secret_ =
+      Field(unlock_page_, Tr("Passphrase or recovery key"), wxTE_PASSWORD);
 
   create_page_ = Page(this);
-  passphrase_ = Field(create_page_, "Passphrase", wxTE_PASSWORD);
-  repeated_ = Field(create_page_, "Repeat the passphrase", wxTE_PASSWORD);
+  passphrase_ = Field(create_page_, Tr("Passphrase"), wxTE_PASSWORD);
+  repeated_ = Field(create_page_, Tr("Repeat the passphrase"), wxTE_PASSWORD);
 
   recovery_page_ = Page(this);
   recovery_ =
@@ -87,28 +85,29 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
                      wxSize(-1, Px(this, 60)), wxTE_READONLY | wxTE_MULTILINE);
   recovery_page_->GetSizer()->Add(recovery_, 0, wxEXPAND | wxBOTTOM,
                                   Px(this, 8));
-  auto* copy = new wxButton(recovery_page_, wxID_ANY, "Copy");
+  auto* copy = new wxButton(recovery_page_, wxID_ANY, Tr("Copy"));
   copy->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     if (wxTheClipboard->Open()) {
       wxTheClipboard->SetData(new wxTextDataObject(recovery_->GetValue()));
       wxTheClipboard->Close();
-      Say("Recovery key copied", /*warning=*/false);
+      Say(Tr("Recovery key copied"), /*warning=*/false);
     }
   });
   recovery_page_->GetSizer()->Add(copy, 0, wxBOTTOM, Px(this, 14));
-  saved_ = new wxCheckBox(recovery_page_, wxID_ANY, "I saved the recovery key");
+  saved_ =
+      new wxCheckBox(recovery_page_, wxID_ANY, Tr("I saved the recovery key"));
   saved_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
     next_->Enable(saved_->GetValue());
   });
   recovery_page_->GetSizer()->Add(saved_, 0, wxBOTTOM, Px(this, 14));
 
   status_ = new wxStaticText(this, wxID_ANY, "");
-  swap_ = new wxButton(this, wxID_ANY, "Advanced");
+  swap_ = new wxButton(this, wxID_ANY, Tr("Advanced"));
   swap_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     Swap();
   });
-  cancel_ = new wxButton(this, wxID_CANCEL, "Cancel");
-  next_ = new wxButton(this, wxID_OK, "Continue");
+  cancel_ = new wxButton(this, wxID_CANCEL, Tr("Cancel"));
+  next_ = new wxButton(this, wxID_OK, Tr("Continue"));
   next_->SetDefault();
   next_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     Next();
@@ -174,12 +173,12 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   recovery_page_->Show(step_ == SetupStep::kRecovery);
   recovery_->SetValue(Utf(state.recovery_key));
   swap_->Show(server);
-  swap_->SetLabel(advanced_ ? "Use a Code" : "Advanced");
+  swap_->SetLabel(advanced_ ? Tr("Use a Code") : Tr("Advanced"));
   cancel_->Show(step_ != SetupStep::kRecovery && !done);
-  next_->SetLabel(step_ == SetupStep::kUnlock   ? "Connect"
-                  : step_ == SetupStep::kCreate ? "Encrypt and Connect"
-                  : done                        ? "Close"
-                                                : "Continue");
+  next_->SetLabel(step_ == SetupStep::kUnlock   ? Tr("Connect")
+                  : step_ == SetupStep::kCreate ? Tr("Encrypt and Connect")
+                  : done                        ? Tr("Close")
+                                                : Tr("Continue"));
   next_->Enable(step_ != SetupStep::kRecovery || saved_->GetValue());
   if (done) {
     ShowProgress(progress_);
@@ -234,7 +233,7 @@ void SyncDialog::Leave() {
   if (state.may_leave) {
     EndModal(state.configured ? wxID_OK : wxID_CANCEL);
   } else if (!state.busy) {
-    Say("Save the recovery key first, and say so above.", /*warning=*/true);
+    Say(Tr("Save the recovery key first, and say so above."), /*warning=*/true);
   }
 }
 
@@ -257,7 +256,7 @@ void SyncDialog::Follow() {
     focused_->SetFocus();
   }
   if (busy_) {
-    Say(wxString::FromUTF8("Contacting the server…"), /*warning=*/false);
+    Say(wxString::FromUTF8(Tr("Contacting the server…")), /*warning=*/false);
   } else if (!state.error.empty()) {
     Say(Utf(state.error), /*warning=*/true);
   }

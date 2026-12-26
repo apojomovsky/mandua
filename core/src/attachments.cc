@@ -8,6 +8,7 @@
 #include <system_error>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/markdown.h"
 #include "mandua/text.h"
 
@@ -92,17 +93,17 @@ bool IsPicture(std::string extension) {
 Attachment SaveAttachment(const fs::path& root, std::string_view note_id,
                           std::string_view name, std::string_view bytes) {
   if (!IsSafeRelativePath(note_id)) {
-    throw std::invalid_argument("Unsafe note id");
+    throw std::invalid_argument(Tr("Unsafe note id"));
   }
   if (bytes.size() > kMaxAttachmentBytes) {
-    throw std::invalid_argument("Attachments are limited to 32 MiB");
+    throw std::invalid_argument(Tr("Attachments are limited to 32 MiB"));
   }
   const Name split = Split(CleanName(name));
   const std::lock_guard lock(FilesMutex());
   const auto folder = root / "assets";
   const auto status = fs::symlink_status(folder);
   if (fs::exists(status) && !fs::is_directory(status)) {
-    throw std::runtime_error("assets is not a folder");
+    throw std::runtime_error(Tr("assets is not a folder"));
   }
   std::string filename = split.stem + split.extension;
   for (int number = 2;; ++number) {

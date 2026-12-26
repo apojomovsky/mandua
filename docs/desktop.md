@@ -44,7 +44,7 @@ file manager. See the [folders specification](../specs/0016-folders.md). *About 
 the Help menu shows the build and the library versions.
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
-your main one. They cover Vim mode, dark or light theme, accent colour, zoom, editor font
+your main one. They cover the language, Vim mode, dark or light theme, accent colour, zoom, editor font
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
 autosave delay and automatic sync. *Sync Now* is in the File menu and the command palette.
 

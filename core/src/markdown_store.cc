@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 
 namespace mandua {
 namespace {
@@ -41,14 +42,14 @@ MarkdownStore::MarkdownStore(std::filesystem::path root)
   std::filesystem::create_directories(root_);
   if (!std::filesystem::is_directory(root_)) {
     throw std::filesystem::filesystem_error(
-        "Note root is not a directory", root_,
+        Tr("Note root is not a directory"), root_,
         std::make_error_code(std::errc::not_a_directory));
   }
 }
 
 std::filesystem::path MarkdownStore::NotePath(std::string_view id) const {
   if (!IsSafeRelativePath(id))
-    throw std::invalid_argument("Invalid note identifier");
+    throw std::invalid_argument(Tr("Invalid note identifier"));
   const auto relative = PathFromUtf8(std::string(id) + ".md");
   auto parent = root_;
   for (const auto& part : relative.parent_path()) {
@@ -56,8 +57,8 @@ std::filesystem::path MarkdownStore::NotePath(std::string_view id) const {
     const auto status = std::filesystem::symlink_status(parent);
     if (std::filesystem::exists(status) &&
         !std::filesystem::is_directory(status)) {
-      throw std::runtime_error("Note folder is not a directory: " +
-                               parent.string());
+      throw std::runtime_error(
+          Tr("Note folder is not a directory: {0}", parent.string()));
     }
   }
   return root_ / relative;
@@ -68,13 +69,15 @@ std::optional<std::string> MarkdownStore::Read(std::string_view id) const {
   const auto status = std::filesystem::symlink_status(path);
   if (!std::filesystem::exists(status)) return std::nullopt;
   if (!std::filesystem::is_regular_file(status))
-    throw std::runtime_error("Note is not a regular file: " + path.string());
+    throw std::runtime_error(
+        Tr("Note is not a regular file: {0}", path.string()));
   std::ifstream input(path, std::ios::binary);
-  if (!input) throw std::runtime_error("Cannot open note: " + path.string());
+  if (!input)
+    throw std::runtime_error(Tr("Cannot open note: {0}", path.string()));
   std::string contents((std::istreambuf_iterator<char>(input)),
                        std::istreambuf_iterator<char>());
   if (input.bad())
-    throw std::runtime_error("Cannot read note: " + path.string());
+    throw std::runtime_error(Tr("Cannot read note: {0}", path.string()));
   return contents;
 }
 
@@ -140,8 +143,7 @@ std::vector<std::string> MarkdownStore::EmptyFolders() const {
 
 std::filesystem::path MarkdownStore::FolderPath(std::string_view path) const {
   if (!IsSafeRelativePath(path)) {
-    throw std::invalid_argument("Not a usable folder name: " +
-                                std::string(path));
+    throw std::invalid_argument(Tr("Not a usable folder name: {0}", path));
   }
   // Checks that nothing on the way is a link or a file.
   return NotePath(std::string(path) + "/note").parent_path();
@@ -150,8 +152,7 @@ std::filesystem::path MarkdownStore::FolderPath(std::string_view path) const {
 void MarkdownStore::CreateFolder(std::string_view path) const {
   const auto folder = FolderPath(path);
   if (std::filesystem::exists(folder)) {
-    throw std::invalid_argument("A folder named " + std::string(path) +
-                                " already exists");
+    throw std::invalid_argument(Tr("A folder named {0} already exists", path));
   }
   std::filesystem::create_directories(folder);
 }
@@ -159,11 +160,10 @@ void MarkdownStore::CreateFolder(std::string_view path) const {
 void MarkdownStore::RemoveFolder(std::string_view path) const {
   const auto folder = FolderPath(path);
   if (!std::filesystem::exists(folder)) {
-    throw std::invalid_argument("Folder not found: " + std::string(path));
+    throw std::invalid_argument(Tr("Folder not found: {0}", path));
   }
   if (!std::filesystem::is_empty(folder)) {
-    throw std::invalid_argument("The folder " + std::string(path) +
-                                " is not empty");
+    throw std::invalid_argument(Tr("The folder {0} is not empty", path));
   }
   // Fails rather than lose a file that appeared meanwhile.
   std::filesystem::remove(folder);
@@ -174,7 +174,8 @@ bool MarkdownStore::Remove(std::string_view id) const {
   const auto status = std::filesystem::symlink_status(path);
   if (!std::filesystem::exists(status)) return false;
   if (!std::filesystem::is_regular_file(status))
-    throw std::runtime_error("Note is not a regular file: " + path.string());
+    throw std::runtime_error(
+        Tr("Note is not a regular file: {0}", path.string()));
   return std::filesystem::remove(path);
 }
 
@@ -182,8 +183,7 @@ void MarkdownStore::Rename(std::string_view from, std::string_view to) const {
   const auto source = NotePath(from);
   const auto destination = NotePath(to);
   if (std::filesystem::exists(std::filesystem::symlink_status(destination))) {
-    throw std::invalid_argument("A note named " + std::string(to) +
-                                " already exists");
+    throw std::invalid_argument(Tr("A note named {0} already exists", to));
   }
   std::filesystem::create_directories(destination.parent_path());
   std::filesystem::rename(source, destination);

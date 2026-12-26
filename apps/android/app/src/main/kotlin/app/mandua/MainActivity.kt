@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
+import app.mandua.core.tr
 import app.mandua.ui.Actions
 import app.mandua.ui.App
 import app.mandua.ui.Outside
@@ -73,6 +75,14 @@ class MainActivity : ComponentActivity(), Outside {
         readPermission()
     }
 
+    override fun speak(language: String) = (application as MainApplication).languages.choose(language)
+
+    // Also when the language is changed in the settings of Android.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        (application as MainApplication).languages.follow()
+    }
+
     override fun askForHome(then: () -> Unit) {
         readPermission()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || reachesHome) return then()
@@ -99,6 +109,7 @@ class MainActivity : ComponentActivity(), Outside {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        (application as MainApplication).languages.follow()
         val places = Places(savedInstanceState?.getString(PLACES))
         actions = Actions(model, places, Pictures(model, lifecycleScope), lifecycleScope, this)
         restore(places, savedInstanceState?.getString(NOTE))
@@ -171,7 +182,7 @@ class MainActivity : ComponentActivity(), Outside {
                     nameOf(uri)
                 }
             } catch (error: IOException) {
-                return model.say("Cannot read the file: ${error.message}", warning = true)
+                return model.say(tr("Cannot read the file: {0}", error.message), warning = true)
             }
         val markdown = model.attach(name, copy)
         copy.delete()
@@ -192,7 +203,7 @@ class MainActivity : ComponentActivity(), Outside {
                 }
         }
         getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        model.say("Copied")
+        model.say(tr("Copied"))
     }
 
     private companion object {

@@ -5,6 +5,8 @@
 
 #include <stdexcept>
 
+#include "mandua/language.h"
+
 #include "sync/crypto.h"
 #include "sync/tls.h"
 
@@ -12,7 +14,7 @@ namespace mandua::sync {
 namespace {
 
 void Require(bool done) {
-  if (!done) throw std::runtime_error("Cannot make or read a certificate");
+  if (!done) throw std::runtime_error(Tr("Cannot make or read a certificate"));
 }
 
 // Calls an OpenSSL encoder twice: for the size and for the bytes.
