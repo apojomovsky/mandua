@@ -296,7 +296,12 @@ private fun formatted(spans: List<Span>, actions: Actions) = buildAnnotatedStrin
     for (span in spans) {
         val look =
             SpanStyle(
-                color = if (span.code) colours.code.shown else androidx.compose.ui.graphics.Color.Unspecified,
+                color =
+                    when {
+                        span.code -> colours.code.shown
+                        span.done -> colours.muted.shown
+                        else -> androidx.compose.ui.graphics.Color.Unspecified
+                    },
                 fontWeight = if (span.bold) FontWeight.Bold else null,
                 fontStyle = if (span.italic) FontStyle.Italic else null,
                 fontFamily = if (span.code) fonts.code else null,

@@ -562,6 +562,9 @@ TEST_CASE("terminal: symbols show only on the line being edited") {
   CHECK(screen.PixelAt(32, 6).bold);
   CHECK(screen.PixelAt(37, 7).bold);
   CHECK_FALSE(screen.PixelAt(32, 7).bold);
+  CHECK(screen.PixelAt(34, 8).strikethrough);
+  CHECK_FALSE(screen.PixelAt(32, 8).strikethrough);
+  CHECK_FALSE(screen.PixelAt(34, 9).strikethrough);
   bench.Press(Event::ArrowDown);
   CHECK(bench.Screen()[1] == "# Big");
   bench.Press(Event::ArrowDown);
@@ -573,6 +576,25 @@ TEST_CASE("terminal: symbols show only on the line being edited") {
 
   Bench plain("\n# Big\n", "live_preview=off\n");
   CHECK(plain.Screen()[1] == "# Big");
+}
+
+TEST_CASE("terminal: finished tasks are struck through, also when reading") {
+  Bench bench("- [x] done **now**\n  - [ ] inside\n- [ ] open\n\nend\n");
+  const auto struck = [&] {
+    std::string text;
+    const auto screen = bench.Frame();
+    for (int y = 0; y < screen.dimy(); ++y) {
+      for (int x = 0; x < screen.dimx(); ++x) {
+        const auto& pixel = screen.PixelAt(x, y);
+        if (pixel.strikethrough) text += pixel.character;
+      }
+    }
+    return text;
+  };
+  bench.Press(Event::Escape, 2);
+  CHECK(struck() == "done now");
+  Type(bench.tui, "p");
+  CHECK(struck() == "done now");
 }
 
 TEST_CASE("terminal: tabs and control characters are shown safely and kept") {

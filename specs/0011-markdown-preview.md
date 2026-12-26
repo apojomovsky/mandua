@@ -16,6 +16,9 @@ syntax highlighting, math and ticking tasks from the preview.
 Lines of a paragraph stay apart, as they are written and as the editor shows them,
 although strict Markdown would join them.
 
+The text of a finished task is struck through and muted, but not that of the items inside
+it, nor code, tables and images. The file only has the `[x]`.
+
 ## Desktop
 
 - `Ctrl+Shift+V` switches the current tab between source and preview.

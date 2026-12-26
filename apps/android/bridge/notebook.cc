@@ -120,6 +120,7 @@ Json Told(const markdown::Span& span) {
   if (span.bold) told["bold"] = true;
   if (span.italic) told["italic"] = true;
   if (span.strike) told["strike"] = true;
+  if (span.done) told["done"] = true;
   if (span.code) told["code"] = true;
   if (!span.link.empty()) told["link"] = span.link;
   if (span.wiki) told["wiki"] = true;

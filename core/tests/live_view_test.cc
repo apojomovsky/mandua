@@ -47,6 +47,28 @@ TEST_CASE("Styles are recorded for each byte") {
   CHECK_FALSE(view.bytes[7].bold);
 }
 
+TEST_CASE("The text of a finished task is struck through") {
+  const std::string source =
+      "- [x] a **b**\n  - [ ] c\n  - d\n- [X] e\n\n  ```\n  f\n  ```\n- [ ] "
+      "g\n";
+  const auto view = ViewLive(source);
+  const auto look = [&](char letter) {
+    return view.bytes[source.find(letter)];
+  };
+  for (const char done : {'a', 'b', 'e'}) {
+    CAPTURE(done);
+    CHECK(look(done).strike);
+    CHECK(look(done).look == Look::kMuted);
+  }
+  for (const char open : {'c', 'd', 'f', 'g'}) {
+    CAPTURE(open);
+    CHECK_FALSE(look(open).strike);
+  }
+  // Only its text, not the box.
+  CHECK_FALSE(view.bytes[0].strike);
+  CHECK_FALSE(view.bytes[3].strike);
+}
+
 TEST_CASE("What cannot be drawn stays as source") {
   CHECK(Looks("![a](b)") == "--t----");
   CHECK(Looks("x ![](b) y") == "tt------tt");

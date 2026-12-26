@@ -113,6 +113,9 @@ class NotebookTest : RealCore() {
             assertEquals("flowchart LR", blocks[3].diagram!!.trim())
             assertTrue(blocks[2].children[0].header)
             assertTrue(blocks[2].children[1].children[0].spans[0].italic)
+            val done = blocks[1].children[1].spans.single()
+            assertTrue(done.done && done.strike)
+            assertFalse(blocks[1].children[0].spans.single().strike)
         }
     }
 
@@ -125,6 +128,8 @@ class NotebookTest : RealCore() {
         val tick = look.glyphs.single { it.kind == Glyph.Kind.Task }
         assertTrue(tick.done)
         assertEquals("[x]", text.substring(tick.begin, tick.end))
+        val struck = look.runs.single { it.strike }
+        assertEquals("done", text.substring(struck.begin, struck.end))
     }
 
     @Test

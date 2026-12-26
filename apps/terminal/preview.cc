@@ -107,6 +107,7 @@ Element Styled(const std::string& text, const Span& span, Page& page) {
   if (span.bold) element = element | ftxui::bold;
   if (span.italic) element = element | ftxui::italic;
   if (span.strike) element = element | ftxui::strikethrough;
+  if (span.done) element = element | ftxui::color(Colours().muted);
   if (span.code) element = element | ftxui::color(Colours().code);
   if (!span.link.empty()) {
     element = element | ftxui::underlined | ftxui::color(Colours().accent);

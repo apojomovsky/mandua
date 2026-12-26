@@ -85,6 +85,7 @@ data class Span(
     val bold: Boolean = false,
     val italic: Boolean = false,
     val strike: Boolean = false,
+    val done: Boolean = false,
     val code: Boolean = false,
     val link: String? = null,
     val wiki: Boolean = false,

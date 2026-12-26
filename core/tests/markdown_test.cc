@@ -103,6 +103,23 @@ TEST_CASE("the preview avoids layouts the viewer draws badly") {
   REQUIRE(Contains(Html("~~gone~~\n"), "<del>gone</del>"));
 }
 
+TEST_CASE("the text of a finished task is struck through") {
+  const auto html = Html(
+      "- [x] a [b](b.md)\n  - [ ] c\n  - d\n- [x] e\n\n  ```\n  f\n  ```\n");
+  const std::string muted = "<font color=\"#666666\">";
+  CHECK(Contains(html, muted + "<del>a </del></font>"));
+  CHECK(Contains(html, muted + "<a href=\"b.md\"><del>b</del></a></font>"));
+  CHECK(Contains(html, muted + "<del>e</del></font>"));
+  for (const std::string open : {"c", "d", "f"}) {
+    CAPTURE(open);
+    CHECK_FALSE(Contains(html, "<del>" + open));
+  }
+  // Without the colour of what is finished.
+  const auto spans = Parse("~~a~~").at(0).spans;
+  CHECK(spans.at(0).strike);
+  CHECK_FALSE(spans.at(0).done);
+}
+
 TEST_CASE("the preview has the marks of the editor") {
   const auto html =
       Html("- a\n- [x] b\n- [ ] c\n\n4. d\n\n---\n\n### e\n\n##### f\n");

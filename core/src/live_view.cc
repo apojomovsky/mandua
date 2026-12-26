@@ -41,6 +41,12 @@ struct Styler {
   bool diagram = false;
   std::string block;
 
+  // Whether this is the text of a task that is done. Those inside it are apart.
+  [[nodiscard]] bool Finished() const {
+    return !done.empty() && done.back() && table == 0 &&
+           style.look != Look::kCodeBlock;
+  }
+
   [[nodiscard]] Look Current() const {
     if (style.look == Look::kCodeBlock || table > 0) {
       return table > 0 ? Look::kTable : Look::kCodeBlock;
@@ -51,8 +57,7 @@ struct Styler {
              : heading == 2 ? Look::kHeading2
                             : Look::kHeading3;
     }
-    const bool finished = !done.empty() && done.back();
-    return quote > 0 || strike > 0 || finished ? Look::kMuted : Look::kText;
+    return quote > 0 || strike > 0 || Finished() ? Look::kMuted : Look::kText;
   }
 
   void Add(std::size_t begin, std::size_t size) {
@@ -60,7 +65,7 @@ struct Styler {
     current.look = Current();
     current.bold = bold > 0;
     current.italic = italic > 0;
-    current.strike = strike > 0;
+    current.strike = strike > 0 || Finished();
     for (std::size_t i = begin; i < begin + size; ++i) {
       view.bytes[i] = current;
       text[i] = true;

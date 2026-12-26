@@ -92,12 +92,23 @@ struct Builder {
     return block.children.back().spans;
   }
 
+  // Whether this is the text of a task that is done. Those inside it are apart.
+  [[nodiscard]] bool Finished() const {
+    for (auto block = open.rbegin(); block != open.rend(); ++block) {
+      const Kind kind = (*block)->kind;
+      if (kind == Kind::kCode || kind == Kind::kTable) return false;
+      if (kind == Kind::kItem) return (*block)->task.value_or(false);
+    }
+    return false;
+  }
+
   void Add(std::string text) {
     Span span = style;
     span.text = std::move(text);
     span.bold = bold > 0;
     span.italic = italic > 0;
-    span.strike = strike > 0;
+    span.done = span.image.empty() && Finished();
+    span.strike = strike > 0 || span.done;
     auto& spans = Spans();
     // Pieces of one image description or code block belong together.
     if (!spans.empty() && !spans.back().line_break &&
@@ -492,6 +503,7 @@ class Html {
         open += start;
         close.insert(0, end);
       };
+      if (span.done) wrap("<font color=\"" + style_.muted + "\">", "</font>");
       if (!span.link.empty()) {
         const std::string scheme = span.wiki ? "wiki:" : "";
         wrap("<a href=\"" + scheme + Escape(span.link) + "\">", "</a>");

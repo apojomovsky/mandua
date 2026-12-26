@@ -21,7 +21,8 @@ app follows [spec 0017](0017-terminal-editor.md), and the Android app
   keyboard focus nothing is revealed, unless text is selected.
 - List markers, quotes, checkboxes and rules are drawn. Their source shows when
   the cursor is inside them, or on the line of a rule.
-- Clicking a checkbox ticks or unticks it, as one undo step.
+- Clicking a checkbox ticks or unticks it, as one undo step. The text of a ticked one is
+  struck through and muted, as in the [formatted view](0011-markdown-preview.md).
 - Code blocks have a background. Tables use the code font.
 - Tables, link definitions and code fences stay as source. The formatted view shows
   those.

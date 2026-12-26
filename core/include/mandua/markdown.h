@@ -17,8 +17,10 @@ struct Span {
   bool bold = false;
   /** @brief Emphasis. */
   bool italic = false;
-  /** @brief Struck through. */
+  /** @brief Struck through, as the text of a finished task also is. */
   bool strike = false;
+  /** @brief Whether it is the text of a finished task. */
+  bool done = false;
   /** @brief Inline code. */
   bool code = false;
   /** @brief Link target, when part of a link. */
