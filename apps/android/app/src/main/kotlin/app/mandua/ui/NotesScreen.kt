@@ -86,6 +86,9 @@ fun NotesScreen(actions: Actions) {
                 }
             }
             SyncRow(sync) { actions.run(Command.Sync) }
+            if (sync.state == "failed" && !actions.reachesHome) {
+                HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
+            }
             if (sync.offersSetup) Offer(actions)
             if (tree.rows.isEmpty()) {
                 Text(

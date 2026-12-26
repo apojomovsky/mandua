@@ -6,7 +6,7 @@ The first release.
 
 - Desktop app for Linux: tabs, split panes, formatting while you type, diagrams, backlinks.
 - Terminal app with the same features, for keyboard and mouse.
-- Android app, run only in an emulator so far.
+- Android app, tested in an emulator. It asks for access to nearby devices, to reach your server.
 - A server of your own with end-to-end encryption, installed with one command.
 - An MCP server for AI agents, which can be read-only.
 

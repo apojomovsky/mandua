@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- From Android 17 on, a server at home is out of reach without it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- Plain HTTP is for a server at home, and only if the user allows it; the core
          refuses it otherwise. -->

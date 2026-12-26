@@ -29,7 +29,9 @@ Tabs, panes, the command palette and Vim mode are only on a computer.
 ## Synchronizing
 
 Choose *Connect to Server* and paste the code of your [server](sync.md), which the phone has
-to reach: at home through its network, elsewhere through a VPN. While the app is open changes
+to reach: at home through its network, elsewhere through a VPN. From Android 17 on, the phone
+asks whether the app may find *nearby devices*: allow it, as a server at home is one of them,
+and is out of reach otherwise. While the app is open changes
 arrive at once. Otherwise they do when Android allows it, every 15 minutes at best.
 
 **Removing the app deletes the notes that were not synchronized.** The app leaves them out of

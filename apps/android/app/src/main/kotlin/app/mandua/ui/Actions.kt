@@ -26,6 +26,15 @@ interface Outside {
 
     /** @param secret whether the system should not show it. */
     fun copy(text: String, secret: Boolean)
+
+    /** Whether Android lets the app reach other computers of the same network. */
+    val reachesHome: Boolean
+
+    /** Asks the user for that if it is needed, and goes on whatever the answer. */
+    fun askForHome(then: () -> Unit)
+
+    /** As [askForHome], or shows where to allow it once Android does not ask any more. */
+    fun allowHome()
 }
 
 /** What the commands do, whatever screen they come from. */
@@ -93,6 +102,13 @@ class Actions(
     }
 
     fun copy(text: String, secret: Boolean = false) = outside.copy(text, secret)
+
+    val reachesHome
+        get() = outside.reachesHome
+
+    fun askForHome(then: () -> Unit) = outside.askForHome(then)
+
+    fun allowHome() = outside.allowHome()
 
     fun back() {
         if (places.here == Place.Setup) return leaveSetup()

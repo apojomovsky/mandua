@@ -118,6 +118,9 @@ test_app_connected() {
   on_computer show "From the phone" | grep -q "Hello, computer" ||
     fail "nothing came from the phone"
 
+  adb shell pm revoke $app android.permission.ACCESS_LOCAL_NETWORK
+  journey -e class app.mandua.journeys.SyncTest#isBlocked
+
   (
     tries=300
     until adb shell "[ -f $there/listening ]"; do

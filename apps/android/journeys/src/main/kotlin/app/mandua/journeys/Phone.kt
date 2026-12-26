@@ -63,16 +63,20 @@ open class Phone {
         if (!device.wait(Until.gone(what), 15_000)) throw AssertionError("$what is still there")
     }
 
-    protected fun tap(what: BySelector) {
+    protected fun tap(what: BySelector) = touch(what) { click() }
+
+    protected fun hold(what: BySelector) = touch(what) { longClick() }
+
+    private fun touch(what: BySelector, how: UiObject2.() -> Unit) {
         // It may move between seeing and touching it.
         repeat(3) {
             try {
-                return see(what).click()
+                return see(what).how()
             } catch (_: StaleObjectException) {
                 device.waitForIdle()
             }
         }
-        see(what).click()
+        see(what).how()
     }
 
     protected fun tap(text: String) = tap(By.text(text))

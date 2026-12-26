@@ -1,20 +1,28 @@
 package app.mandua
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
@@ -40,6 +48,54 @@ class MainActivity : ComponentActivity(), Outside {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) lifecycleScope.launch { insert(uri) }
         }
+
+    override var reachesHome by mutableStateOf(true)
+        private set
+
+    private var afterAsking: () -> Unit = {}
+    private val asking =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            readPermission()
+            afterAsking()
+            afterAsking = {}
+        }
+
+    private fun readPermission() {
+        reachesHome =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+                checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+                    PackageManager.PERMISSION_GRANTED
+    }
+
+    // The user may have changed it in the settings of Android.
+    override fun onResume() {
+        super.onResume()
+        readPermission()
+    }
+
+    override fun askForHome(then: () -> Unit) {
+        readPermission()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || reachesHome) return then()
+        afterAsking = then
+        asking.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
+
+    override fun allowHome() {
+        val asked = SystemClock.elapsedRealtime()
+        askForHome {
+            // An answer that comes at once is not of the user: Android asks only twice.
+            val answered = SystemClock.elapsedRealtime() - asked > 500
+            if (!reachesHome && !answered) {
+                start(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null),
+                    )
+                )
+            }
+            if (reachesHome && model.sync.value.connected) model.synchronize {}
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

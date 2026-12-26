@@ -2,6 +2,7 @@ package app.mandua.journeys
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -17,7 +18,12 @@ class SyncTest : Phone() {
         tap("Connect to Server")
         see(By.res("Connection code")).text = "mandua://nothing"
         tap("Continue")
+        // Android asks before it lets the app reach the server.
+        tap(REFUSE)
         see(By.res("error"))
+        tap("Allow Access")
+        tap(ALLOW)
+        gone(By.text("Allow Access"))
         see(By.res("Connection code")).text = argument("code")
         tap("Continue")
         see(By.res("Passphrase or recovery key")).text = "wrong"
@@ -38,6 +44,17 @@ class SyncTest : Phone() {
         press("Back")
         see(By.textStartsWith("Changes to send"))
         see(By.textStartsWith("Synced"))
+    }
+
+    /** As after an update of a connected app, or when Android takes the permission back. */
+    @Test
+    fun isBlocked() {
+        see(By.textStartsWith("Offline"), 60)
+        picture("home_blocked")
+        tap("Allow Access")
+        tap(ALLOW)
+        see(By.textStartsWith("Synced"), 30)
+        gone(By.text("Allow Access"))
     }
 
     /** A change of the computer comes while the note is open. */
@@ -61,5 +78,10 @@ class SyncTest : Phone() {
         // Ends the process, but not what it left to do.
         device.executeShellCommand("am kill $APP")
         until("the app is gone") { device.executeShellCommand("pidof $APP").isBlank() }
+    }
+
+    private companion object {
+        val ALLOW: BySelector = By.res("com.android.permissioncontroller", "permission_allow_button")
+        val REFUSE: BySelector = By.res("com.android.permissioncontroller", "permission_deny_button")
     }
 }

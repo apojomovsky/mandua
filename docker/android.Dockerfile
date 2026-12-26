@@ -29,8 +29,8 @@ ADD --checksum=sha256:753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fc
     https://dl.google.com/android/repository/android-ndk-r30-linux.zip /sdk/ndk/30.0.16248370/archive.zip
 ADD --checksum=sha256:a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26 \
     https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip /sdk/emulator/archive.zip
-ADD --checksum=sha256:e1b9d9fb665001ef27b16e57d8762a2d54aec6bff617e17506edb8676667b9da \
-    https://dl.google.com/android/repository/sys-img/android/x86_64-36_r02.zip /sdk/system-images/android-36/default/x86_64/archive.zip
+ADD --checksum=sha256:a80ad9f0f8b487df146df1c1412ee4744ba95dde471b601843b8039616be28d2 \
+    https://dl.google.com/android/repository/sys-img/android/x86_64-37.0_r06.zip /sdk/system-images/android-37.0/default/x86_64/archive.zip
 RUN cd /sdk && find . -name archive.zip -printf '%h\n' | while read -r part; do \
       mkdir -p "/opt/android/$(dirname "$part")" /unpacked \
       && unzip -q "$part/archive.zip" -d /unpacked \

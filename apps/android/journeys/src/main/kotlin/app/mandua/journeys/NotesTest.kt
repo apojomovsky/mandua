@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NotesTest : Phone() {
     private fun menuOf(name: String, item: String) {
-        see(By.text(name)).longClick()
+        hold(By.text(name))
         tap(item)
     }
 

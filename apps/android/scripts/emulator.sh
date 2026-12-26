@@ -7,6 +7,8 @@ set -eu
 name=$1
 shift
 phone=${ANDROID_AVD_HOME:?}/$name.avd
+# The first that blocks the home network until the user allows it.
+system=android-37.0
 if [ ! -f "$phone/config.ini" ]; then
   mkdir -p "$phone"
   cat >"$phone/config.ini" <<END
@@ -28,10 +30,10 @@ hw.lcd.height=2400
 hw.lcd.width=1080
 hw.mainKeys=no
 hw.ramSize=2048
-image.sysdir.1=system-images/android-36/default/x86_64/
+image.sysdir.1=system-images/$system/default/x86_64/
 tag.id=default
 END
-  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$phone" \
+  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$phone" "$system" \
     >"$ANDROID_AVD_HOME/$name.ini"
 fi
 
@@ -43,6 +45,9 @@ if ! flock -n 9; then
   exit 1
 fi
 rm -f -- "${phone:?}"/*.lock
+# A phone made with an earlier system gets the new one, as real ones do.
+sed -i "s|^image.sysdir.1.*|image.sysdir.1=system-images/$system/default/x86_64/|" "$phone/config.ini"
+sed -i "s|^target=.*|target=$system|" "$ANDROID_AVD_HOME/$name.ini"
 
 log=$ANDROID_AVD_HOME/$name.log
 emulator -avd "$name" -no-boot-anim -no-metrics -no-audio "$@" >"$log" 2>&1 &

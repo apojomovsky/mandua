@@ -88,12 +88,14 @@ fun SetupScreen(actions: Actions) {
         if (!ready) return
         when (state.step) {
             "server" ->
-                if (advanced) {
-                    model.continueSetup {
-                        connect(url.told().trim(), token.told().trim(), allowHttp)
+                actions.askForHome {
+                    if (advanced) {
+                        model.continueSetup {
+                            connect(url.told().trim(), token.told().trim(), allowHttp)
+                        }
+                    } else {
+                        model.continueSetup { join(code.told()) }
                     }
-                } else {
-                    model.continueSetup { join(code.told()) }
                 }
             "unlock" -> model.continueSetup { unlock(secret.told()) }
             "create" -> model.continueSetup { createVault(passphrase.told(), repeated.told()) }
@@ -180,6 +182,7 @@ fun SetupScreen(actions: Actions) {
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (!actions.reachesHome) HomeBlocked(actions)
             }
         }
         Row(
@@ -203,6 +206,20 @@ fun SetupScreen(actions: Actions) {
                 )
             }
         }
+    }
+}
+
+/** Why a server at home may be out of reach, and the way out. */
+@Composable
+fun HomeBlocked(actions: Actions, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            "Android does not let Mandu'a reach computers of your own network. If your " +
+                "server is there, allow access to nearby devices.",
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(actions::allowHome) { Text("Allow Access") }
     }
 }
 

@@ -89,6 +89,9 @@ and undo are those of the system.
   exact versions. Building it accepts the licence of the Android SDK.
 - CMake builds the bridge and the core as for the other programs. Gradle only builds
   the app.
+- From Android 17 on, a server on the same network is out of reach until the user allows it.
+  The app asks when it connects and goes on whatever the answer, as a server elsewhere needs
+  none. While it is refused, a failure explains it and offers to allow it.
 - Android 11 or newer, on 64-bit ARM; also x86-64, for the emulator.
 
 ## Tests
