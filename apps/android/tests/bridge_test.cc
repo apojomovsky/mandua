@@ -1,0 +1,341 @@
+#include <chrono>
+#include <condition_variable>
+#include <fstream>
+#include <mutex>
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <nlohmann/json.hpp>
+
+#include "mandua/commands.h"
+#include "mandua/sync/connection.h"
+
+#include "android/bridge/notebook.h"
+#include "android/bridge/units.h"
+#include "test_directory.h"
+#include "test_server.h"
+
+namespace {
+
+using Json = nlohmann::json;
+using mandua::android::LookOf;
+using mandua::android::Notebook;
+using mandua::android::Units;
+
+class Phone {
+ public:
+  Phone()
+      : notebook_(directory_.Path() / "notes", [this](std::string_view) {
+          const std::lock_guard lock(mutex_);
+          ++events_;
+          heard_.notify_all();
+        }) {}
+
+  Json operator()(std::string_view action,
+                  const Json& details = Json::object()) {
+    return Json::parse(notebook_.Call(action, details.dump()));
+  }
+
+  // Waits for the answer to `action` to be as wanted.
+  template <typename Test>
+  Json Until(std::string_view action, Test test) {
+    const auto end =
+        std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (true) {
+      auto answer = (*this)(action);
+      if (test(answer)) return answer;
+      std::unique_lock lock(mutex_);
+      if (heard_.wait_until(lock,
+                            std::min(end, std::chrono::steady_clock::now() +
+                                              std::chrono::milliseconds(50))) ==
+              std::cv_status::timeout &&
+          std::chrono::steady_clock::now() >= end) {
+        FAIL("Still " << answer.dump());
+      }
+    }
+  }
+
+  std::filesystem::path Root() const { return directory_.Path() / "notes"; }
+
+ private:
+  TemporaryDirectory directory_;
+  std::mutex mutex_;
+  std::condition_variable heard_;
+  int events_ = 0;
+  Notebook notebook_;
+};
+
+std::string Disk(const Phone& phone, const std::string& name) {
+  std::ifstream file(phone.Root() / name, std::ios::binary);
+  return {std::istreambuf_iterator<char>(file), {}};
+}
+
+}  // namespace
+
+TEST_CASE("units: places are the same in plain text") {
+  const Units units("plain");
+  CHECK(units.FromByte(3) == 3);
+  CHECK(units.ToByte(3) == 3);
+  CHECK(units.FromByte(99) == 5);
+  CHECK(units.ToByte(99) == 5);
+}
+
+TEST_CASE("units: letters take one unit and emoji two") {
+  // n-tilde has 2 bytes and 1 unit, the euro 3 and 1, the emoji 4 and 2.
+  const std::string text = "\xc3\xb1\xe2\x82\xac\xf0\x9f\x98\x80x";
+  const Units units(text);
+  CHECK(units.FromByte(0) == 0);
+  CHECK(units.FromByte(2) == 1);
+  CHECK(units.FromByte(5) == 2);
+  CHECK(units.FromByte(9) == 4);
+  CHECK(units.FromByte(10) == 5);
+  CHECK(units.ToByte(1) == 2);
+  CHECK(units.ToByte(2) == 5);
+  CHECK(units.ToByte(4) == 9);
+  CHECK(units.ToByte(5) == 10);
+  // Inside of a character is its start.
+  CHECK(units.FromByte(3) == 1);
+  CHECK(units.ToByte(3) == 5);
+}
+
+TEST_CASE("look: places are units") {
+  const auto look = LookOf("\xf0\x9f\x98\x80 **b**\n");
+  REQUIRE(look.runs.size() >= 9);
+  // The first symbols, hidden; the emoji and the space take three units.
+  CHECK(look.runs[0] == 3);
+  CHECK(look.runs[1] == 5);
+  CHECK((look.runs[2] & 15) == 9);
+  CHECK(look.runs[3] == 5);
+  CHECK(look.runs[4] == 6);
+  CHECK((look.runs[5] & 16) != 0);
+}
+
+TEST_CASE("look: tasks, pictures and their sources") {
+  const auto look =
+      LookOf("- [x] done\n\n```mermaid\npie\n```\n\n![](a.png)\n");
+  REQUIRE(look.glyphs.size() == 5);
+  CHECK(look.glyphs[0] == 1);
+  CHECK(look.glyphs[4] == 1);
+  REQUIRE(look.insets.size() == 6);
+  CHECK(look.insets[0] == 0);
+  CHECK(look.insets[1] == 12);
+  CHECK(look.insets[3] == 1);
+  REQUIRE(look.sources.size() == 2);
+  CHECK(look.sources[0].starts_with("pie"));
+  CHECK(look.sources[1] == "a.png");
+}
+
+// Saves over what is there now.
+Json Write(Phone& phone, const std::string& id, const std::string& text) {
+  const auto base = phone("read", {{"id", id}})["text"];
+  return phone("save", {{"id", id}, {"base", base}, {"text", text}});
+}
+
+TEST_CASE("notebook: notes are created, edited and listed") {
+  Phone phone;
+  CHECK(phone("create", {{"name", "work/plan"}}) == "work/plan");
+  const auto note = phone("read", {{"id", "work/plan"}});
+  CHECK(note["text"] == "# plan\n\n");
+  CHECK(note["readOnly"] == false);
+  const auto saved = Write(phone, "work/plan", "# plan\n\n\xf0\x9f\x98\x80");
+  CHECK(saved["id"] == "work/plan");
+  CHECK(saved["conflict"] == false);
+  CHECK(Disk(phone, "work/plan.md") == "# plan\n\n\xf0\x9f\x98\x80");
+  const auto tree = phone("tree");
+  REQUIRE(tree["rows"].size() == 2);
+  CHECK(tree["rows"][0]["folder"] == true);
+  CHECK(tree["rows"][1]["path"] == "work/plan");
+  CHECK(phone("tree", {{"collapsed", {"work"}}})["rows"].size() == 1);
+  CHECK(
+      phone("tree", {{"collapsed", {"work"}}, {"reveal", "work/plan"}})["rows"]
+          .size() == 2);
+  CHECK(phone("trash", {{"id", "work/plan"}}) == true);
+  CHECK(phone("read", {{"id", "work/plan"}}).is_null());
+}
+
+TEST_CASE("notebook: what changed elsewhere is kept as a conflict") {
+  Phone phone;
+  phone("create", {{"name", "a"}});
+  std::ofstream(phone.Root() / "a.md") << "elsewhere";
+  const auto saved =
+      phone("save", {{"id", "a"}, {"base", "# a\n\n"}, {"text", "here"}});
+  CHECK(saved["conflict"] == true);
+  CHECK(saved["id"] != "a");
+  CHECK(Disk(phone, "a.md") == "elsewhere");
+  CHECK(Disk(phone, saved["id"].get<std::string>() + ".md") == "here");
+}
+
+TEST_CASE("notebook: what is not text cannot be edited") {
+  Phone phone;
+  std::ofstream(phone.Root() / "a.md") << "\xff\xfe";
+  CHECK(phone("read", {{"id", "a"}})["readOnly"] == true);
+}
+
+TEST_CASE("notebook: moving tells where notes went") {
+  Phone phone;
+  phone("create", {{"name", "x/a"}});
+  phone("create", {{"name", "b"}});
+  Write(phone, "b", "[[a]]");
+  auto moved = phone("rename", {{"id", "x/a"}, {"name", "x/c"}});
+  CHECK(moved["id"] == "x/c");
+  CHECK(moved["relinked"] == 1);
+  CHECK(Disk(phone, "b.md") == "[[c]]");
+  moved = phone("renameFolder", {{"path", "x"}, {"name", "y"}});
+  CHECK(moved["id"] == "y");
+  CHECK(moved["moved"]["x/c"] == "y/c");
+  phone("trashFolder", {{"path", "y"}});
+  CHECK(phone("read", {{"id", "y/c"}}).is_null());
+}
+
+TEST_CASE("notebook: finding marks letters in units") {
+  Phone phone;
+  phone("create", {{"name", "\xf0\x9f\x98\x80 trip"}});
+  phone("create", {{"name", "other"}});
+  Write(phone, "other", "\xf0\x9f\x98\x80 about the trip\n");
+  const auto found = phone("find", {{"query", "trip"}, {"fresh", true}});
+  REQUIRE(found["notes"].size() == 2);
+  CHECK(found["exists"] == false);
+  CHECK(found["notes"][0]["name"]["marks"] == Json({{3, 7}}));
+  CHECK(found["notes"][1]["byText"] == true);
+  CHECK(found["notes"][1]["at"] == 13);
+}
+
+TEST_CASE("notebook: formats and lists work in units") {
+  Phone phone;
+  const std::string text = "\xf0\x9f\x98\x80 word";
+  auto edit = phone(
+      "format", {{"format", "Bold"}, {"text", text}, {"begin", 3}, {"end", 7}});
+  CHECK(edit["begin"].get<int>() <= 3);
+  CHECK(edit["selectionBegin"] == 5);
+  CHECK(edit["selectionEnd"] == 9);
+  edit = phone("newLine", {{"text", "- [ ] \xc3\xb1"}, {"cursor", 7}});
+  CHECK(edit["text"] == "\n- [ ] ");
+  CHECK(phone("newLine", {{"text", "plain"}, {"cursor", 5}}).is_null());
+  CHECK(phone("styleAt", {{"text", "## \xc3\xb1"}, {"at", 4}}) == "Subtitle");
+  CHECK_THROWS(phone(
+      "format", {{"format", "Blink"}, {"text", ""}, {"begin", 0}, {"end", 0}}));
+}
+
+TEST_CASE("notebook: links lead to notes, files and addresses") {
+  Phone phone;
+  phone("create", {{"name", "a"}});
+  phone("create", {{"name", "b"}});
+  CHECK(phone("linkAt", {{"text", "\xf0\x9f\x98\x80 [[b]]"},
+                         {"at", 6}})["target"] == "b");
+  const auto link = phone("linkAt", {{"text", "x\n[t](b.md) y"}, {"at", 5}});
+  CHECK(link["target"] == "b.md");
+  CHECK(link["wiki"] == false);
+  CHECK(phone("linkAt", {{"text", "x\n[t](b.md) y"}, {"at", 13}}).is_null());
+  CHECK(phone("linkAt", {{"text", "\xf0\x9f\x98\x80 [[b]]"}, {"at", 1}})
+            .is_null());
+  CHECK(phone("openLink", {{"from", "a"}, {"target", "new"}}) == "new");
+  CHECK(phone("follow", {{"from", "a"}, {"target", "b.md"}})["note"] == "b");
+  CHECK(phone("follow",
+              {{"from", "a"}, {"target", "https://x.org"}})["address"] ==
+        "https://x.org");
+  CHECK_THROWS(phone("follow", {{"from", "a"}, {"target", "none.md"}}));
+  const auto picked = phone.Root().parent_path() / "picked";
+  std::ofstream(picked) << "bytes";
+  CHECK(phone("attach",
+              {{"id", "a"}, {"name", "c.png"}, {"path", picked.string()}}) ==
+        "![c](assets/c.png)");
+  CHECK(Disk(phone, "assets/c.png") == "bytes");
+  const auto file =
+      phone("linkedFile", {{"from", "a"}, {"target", "assets/c.png"}});
+  CHECK(file.get<std::string>().ends_with("assets/c.png"));
+  CHECK(
+      phone("linkedFile", {{"from", "a"}, {"target", "../picked"}}).is_null());
+}
+
+TEST_CASE("notebook: the formatted note") {
+  Phone phone;
+  const auto blocks = phone(
+      "parse",
+      {{"text", "# \xc3\xb1 **b**\n\n- [x] t\n\n```mermaid\npie\n```\n"}});
+  REQUIRE(blocks.size() == 3);
+  CHECK(blocks[0]["kind"] == "heading");
+  CHECK(blocks[0]["spans"][1]["bold"] == true);
+  CHECK(blocks[1]["children"][0]["task"] == true);
+  CHECK(blocks[2]["diagram"].get<std::string>().starts_with("pie"));
+}
+
+TEST_CASE("notebook: settings keep those of other apps") {
+  Phone phone;
+  std::filesystem::create_directories(phone.Root() / ".mandua");
+  std::ofstream(phone.Root() / ".mandua/settings") << "vim=on\ntab_width=2\n";
+  const auto now =
+      phone("changeSettings", {{"light", true}, {"accent", "green"}});
+  CHECK(now["light"] == true);
+  CHECK(phone("colours")["accent"] == 0x1f8a55);
+  const auto file = Disk(phone, ".mandua/settings");
+  CHECK(file.find("vim=on") != std::string::npos);
+  CHECK(file.find("tab_width=2") != std::string::npos);
+  CHECK(file.find("light=on") != std::string::npos);
+}
+
+TEST_CASE("notebook: commands are those of a phone") {
+  Phone phone;
+  const auto commands = phone("commands");
+  CHECK(std::find(commands.begin(), commands.end(), "New Note") !=
+        commands.end());
+  CHECK(std::find(commands.begin(), commands.end(), "Split Right") ==
+        commands.end());
+  CHECK_THROWS(phone("nothing"));
+}
+
+TEST_CASE("notebook: two phones share notes through a server") {
+  const TestServer server;
+  Phone first;
+  Phone second;
+  const auto step = [](const char* wanted) {
+    return [wanted](const Json& state) {
+      return state["busy"] == false && state["step"] == wanted;
+    };
+  };
+  first("create", {{"name", "plan"}});
+  CHECK(first("syncState")["connected"] == false);
+  CHECK(first("requestSync") == false);
+  first("startSync");
+  first("beginSetup");
+  first("join", {{"code", server.Code()}});
+  first.Until("setupState", step("create"));
+  first("createVault", {{"passphrase", "correct horse battery"},
+                        {"repeated", "correct horse battery"}});
+  const auto created = first.Until("setupState", step("recovery"));
+  CHECK_FALSE(created["recoveryKey"].get<std::string>().empty());
+  first("confirmSaved");
+  CHECK(first("setupState")["step"] == "done");
+  first("endSetup");
+  CHECK(first("requestSync") == true);
+  first.Until("syncState", [](const Json& state) {
+    return state["good"] == true;
+  });
+
+  second("beginSetup");
+  second("join", {{"code", first("deviceCode")}});
+  second.Until("setupState", step("unlock"));
+  second("unlock", {{"secret", "wrong"}});
+  const auto refused = second.Until("setupState", step("unlock"));
+  CHECK_FALSE(refused["error"].get<std::string>().empty());
+  second("unlock", {{"secret", "correct horse battery"}});
+  second.Until("setupState", step("done"));
+  second("endSetup");
+  // In the background, with no screen.
+  CHECK(mandua::android::SynchronizeOnce(second.Root()));
+  CHECK(Disk(second, "plan.md") == "# plan\n\n");
+  // Then live.
+  second("startSync");
+  Write(first, "plan", "changed");
+  bool told = false;
+  second.Until("syncState", [&](const Json& state) {
+    told = told || state["changedFiles"] == true;
+    return told;
+  });
+  CHECK(Disk(second, "plan.md") == "changed");
+}
+
+TEST_CASE("notebook: a folder without a server has nothing to synchronize") {
+  const Phone phone;
+  CHECK_FALSE(mandua::android::SynchronizeOnce(phone.Root()));
+}

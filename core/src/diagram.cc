@@ -29,7 +29,8 @@ using Json = nlohmann::json;
 constexpr std::size_t kLongestSource = 50000;
 // Drawing holds up the app, so it gives up early.
 constexpr std::uint64_t kMostMilliseconds = 1500;
-constexpr const char* kFontFamily = "Inter, sans-serif";
+// Android has Roboto, and no font that is the usual one without a name.
+constexpr const char* kFontFamily = "Inter, Roboto, sans-serif";
 // The first picture also reads the fonts, which may take long on a busy disk.
 constexpr std::uint64_t kMostMillisecondsToLoad = 20000;
 constexpr std::size_t kRemembered = 64;

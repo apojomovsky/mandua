@@ -1,0 +1,541 @@
+package app.mandua.ui
+
+import android.content.Context
+import android.view.ViewGroup
+import android.widget.ScrollView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import app.mandua.Command
+import app.mandua.R
+import app.mandua.core.Inset
+import app.mandua.core.Link
+import app.mandua.core.TextEdit
+import app.mandua.editor.EditorHost
+import app.mandua.editor.NoteEditor
+import app.mandua.editor.Picture
+import app.mandua.editor.Style
+import kotlinx.coroutines.delay
+
+/** Size of a diagram beside the text of a note. */
+internal const val DIAGRAM = 0.9f
+
+/** Keeps the cursor in sight when the keyboard takes part of the screen. */
+private class Scroller(context: Context) : ScrollView(context) {
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight)
+        val editor = getChildAt(0) as? NoteEditor ?: return
+        if (height < oldHeight && editor.isFocused) {
+            post { editor.bringPointIntoView(editor.selectionEnd.coerceAtLeast(0)) }
+        }
+    }
+}
+
+/** What Compose knows about the text field, which is a view of Android. */
+private class Editing(private val actions: Actions) : EditorHost {
+    var view: NoteEditor? = null
+    var moves by mutableIntStateOf(0)
+    var focused by mutableStateOf(false)
+    var loaded = -1
+    var scale = 1f
+
+    override fun onEdit(text: String) = actions.model.edit(text)
+
+    override fun onCursor() {
+        ++moves
+    }
+
+    override fun picture(inset: Inset, width: Int): Picture? =
+        if (inset.diagram) {
+            actions.pictures.changing(inset.source, inset.begin, width, scale * DIAGRAM)
+        } else {
+            actions.pictures.image(inset.source, width, scale)
+        }
+
+    override fun onDiagram(source: String) {
+        actions.places.go(Place.Diagram(listOf(source), 0))
+    }
+
+    override fun newLine(text: String, cursor: Int): TextEdit? =
+        actions.model.newLine(text, cursor)
+
+    fun format(command: Command) {
+        val view = view ?: return
+        val edit =
+            actions.model.format(command, view.contents, view.selectionStart, view.selectionEnd)
+        if (edit != null) view.change(edit)
+    }
+}
+
+private enum class Asked { Rename, Trash }
+
+/** The open note. */
+@Composable
+fun NoteScreen(actions: Actions) {
+    val model = actions.model
+    val open by model.note.collectAsState()
+    val settings by model.settings.collectAsState()
+    val backlinks by model.backlinks.collectAsState()
+    val note = open ?: return
+    val editing = remember { Editing(actions) }
+    var asked by remember { mutableStateOf<Asked?>(null) }
+    var finding by remember { mutableStateOf(false) }
+
+    DisposableEffect(editing) {
+        actions.editing = { command ->
+            val view = editing.view
+            when (command) {
+                Command.Undo -> view?.undo()
+                Command.Redo -> view?.redo()
+                Command.Find -> {
+                    actions.reading = false
+                    finding = true
+                }
+                Command.Rename -> asked = Asked.Rename
+                Command.Trash -> asked = Asked.Trash
+                Command.Duplicate ->
+                    model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
+                Command.Diagrams -> {
+                    val (sources, at) = view?.diagrams() ?: (emptyList<String>() to 0)
+                    if (sources.isEmpty()) model.say("There are no diagrams in this note")
+                    else actions.places.go(Place.Diagram(sources, at))
+                }
+                Command.FollowLink ->
+                    view?.let { model.linkAt(it.contents, it.selectionEnd) }
+                        ?.let(actions::follow)
+                Command.NewNote,
+                Command.NewFolder -> Unit
+                else -> editing.format(command)
+            }
+        }
+        actions.insert = { editing.view?.insert(it) }
+        onDispose {
+            actions.editing = null
+            actions.insert = null
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        NoteBar(note.name, actions, note.readOnly)
+        if (finding && !actions.reading) FindBar(editing) { finding = false }
+        Box(Modifier.weight(1f)) {
+            if (actions.reading) {
+                Reader(actions, actions.place) { actions.place = it }
+            } else {
+                Editor(actions, editing)
+            }
+        }
+        if (settings.backlinks && backlinks.isNotEmpty() && !editing.focused) {
+            HorizontalDivider()
+            Column(
+                Modifier.fillMaxWidth()
+                    .heightIn(max = 180.dp)
+                    .verticalScroll(rememberScrollState())
+                    .testTag("backlinks")
+            ) {
+                Text(
+                    "Linked from",
+                    Modifier.padding(start = 20.dp, top = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                for (link in backlinks) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clickable { actions.openBacklink(link.id, link.line) }
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                    ) {
+                        Text(link.id, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            link.text,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        if (!actions.reading && !note.readOnly) {
+            Helpers(actions, editing)
+            if (settings.formatBar && !finding) Formats(actions, editing)
+        }
+    }
+    when (asked) {
+        Asked.Rename ->
+            NameDialog(
+                Command.Rename.title,
+                "Rename",
+                note.id,
+                "Another folder before the / moves it",
+                { asked = null },
+            ) {
+                model.rename(note.id, false, it)
+            }
+        Asked.Trash ->
+            ConfirmDialog(
+                "Move \"${note.id}\" to the trash?",
+                Command.Trash.title,
+                { asked = null },
+            ) {
+                model.trash(note.id, false)
+            }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
+    var menu by remember { mutableStateOf(false) }
+    Bar(name, actions::back) {
+        SignButton(
+            if (actions.reading) R.drawable.icon_edit else R.drawable.icon_read,
+            if (actions.reading) "Edit" else "Preview",
+        ) {
+            actions.run(Command.Preview)
+        }
+        Box {
+            SignButton(R.drawable.icon_more, "More") { menu = true }
+            DropdownMenu(menu, { menu = false }) {
+                @Composable
+                fun item(command: Command, title: String = command.title.removeSuffix("...")) =
+                    DropdownMenuItem(
+                        { Text(title) },
+                        {
+                            menu = false
+                            actions.run(command)
+                        },
+                    )
+                item(Command.QuickOpen)
+                item(Command.Find)
+                if (!readOnly && !actions.reading) item(Command.InsertFile)
+                item(Command.Diagrams)
+                val shown = actions.model.settings.collectAsState().value.backlinks
+                item(Command.Backlinks, if (shown) "Hide Backlinks" else "Show Backlinks")
+                HorizontalDivider()
+                item(Command.Rename)
+                item(Command.Duplicate)
+                item(Command.Reveal, "Show in List")
+                item(Command.Trash)
+                HorizontalDivider()
+                item(Command.Sync)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Editor(actions: Actions, editing: Editing) {
+    val model = actions.model
+    val note = model.note.collectAsState().value ?: return
+    val settings by model.settings.collectAsState()
+    val version by actions.pictures.version.collectAsState()
+    val colours = LocalColours.current
+    val fonts = LocalFonts.current
+    val density = LocalDensity.current
+    val style =
+        remember(colours, fonts, density) {
+            fun Int.solid() = this or (0xFF shl 24)
+            Style(
+                colours.text.solid(),
+                colours.bright.solid(),
+                colours.muted.solid(),
+                colours.accent.solid(),
+                colours.code.solid(),
+                colours.raised.solid(),
+                colours.surface.solid(),
+                colours.selection.solid(),
+                fonts.body,
+                fonts.mono,
+                density.density,
+            )
+        }
+    editing.scale = density.density * density.fontScale
+    AndroidView(
+        { context ->
+            val editor = NoteEditor(context, editing)
+            editor.contentDescription = "Note"
+            val side = (20 * density.density).toInt()
+            // Room below, so that the last line can be away from the keyboard.
+            editor.setPadding(side, side / 4, side, side * 6)
+            editor.setOnFocusChangeListener { _, focused -> editing.focused = focused }
+            editing.view = editor
+            editing.loaded = -1
+            Scroller(context).apply {
+                isFillViewport = true
+                addView(
+                    editor,
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+            }
+        },
+        // A view of Android draws what it scrolls also outside of its place.
+        Modifier.fillMaxSize().clipToBounds().testTag("editor"),
+        onRelease = {
+            actions.place = editing.view?.placeAt(it.scrollY) ?: 0
+            editing.view = null
+            editing.focused = false
+        },
+    ) { scroller ->
+        // Read here, so that a new one gets here.
+        version
+        val editor = scroller.getChildAt(0) as NoteEditor
+        editor.apply(style, settings.livePreview)
+        if (editing.loaded != note.loaded) {
+            val first = editing.loaded == -1
+            val again = first && actions.place > 0
+            editing.loaded = note.loaded
+            // It may have been typed in a view that is no longer there.
+            editor.load(model.text, if (again) actions.place else note.at, note.readOnly)
+            if (note.at != null || again) {
+                val at = if (again) actions.place else editor.selectionStart
+                actions.place = 0
+                scroller.post {
+                    scroller.scrollTo(0, if (at == 0) 0 else editor.yOf(at) - scroller.height / 4)
+                    // One that was just created is to be written.
+                    if (note.at == Int.MAX_VALUE && first) editor.showKeyboard()
+                }
+            }
+        } else {
+            editor.picturesChanged()
+        }
+    }
+}
+
+/** What can be done where the cursor is: opening its link, or completing one. */
+@Composable
+private fun Helpers(actions: Actions, editing: Editing) {
+    var link by remember { mutableStateOf<Link?>(null) }
+    var names by remember { mutableStateOf(emptyList<String>()) }
+    var typed by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(editing.moves, editing.focused) {
+        // Not at every key.
+        delay(60)
+        val view = editing.view
+        val at = view?.selectionEnd ?: -1
+        if (view == null || !editing.focused || at < 0 || at != view.selectionStart) {
+            link = null
+            names = emptyList()
+            return@LaunchedEffect
+        }
+        val text = view.contents
+        val begin = linkBeingTyped(text, at)
+        typed = begin
+        names =
+            if (begin < 0) emptyList() else actions.model.linkNames(text.substring(begin, at))
+        link = if (begin < 0) actions.model.linkAt(text, at) else null
+    }
+    if (link == null && names.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp)
+            .testTag("helpers")
+    ) {
+        for (name in names) {
+            AssistChip(
+                {
+                    val view = editing.view ?: return@AssistChip
+                    val end = view.selectionEnd
+                    if (typed < 0 || typed > end) return@AssistChip
+                    val text = view.contents
+                    val closed = text.startsWith("]]", end)
+                    val cursor = typed + name.length + 2
+                    view.change(
+                        TextEdit(typed, if (closed) end + 2 else end, "$name]]", cursor, cursor)
+                    )
+                },
+                { Text(name) },
+                Modifier.padding(end = 8.dp),
+            )
+        }
+        link?.let {
+            AssistChip(
+                { actions.run(Command.FollowLink) },
+                { Text("Open ${it.target}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Sign(R.drawable.icon_link) },
+            )
+        }
+    }
+}
+
+/** @return where the name begins in `[[na`, with the cursor at its end, or -1. */
+internal fun linkBeingTyped(text: String, cursor: Int): Int {
+    var at = cursor
+    while (at > 0 && text[at - 1] !in "[]\n|#") --at
+    val opened = at >= 2 && text[at - 1] == '[' && text[at - 2] == '['
+    return if (opened) at else -1
+}
+
+private val Styles =
+    listOf(Command.Text, Command.Title, Command.Subtitle, Command.Section)
+
+/** The row above the keyboard. */
+@Composable
+private fun Formats(actions: Actions, editing: Editing) {
+    var style by remember { mutableStateOf(Command.Text) }
+    var menu by remember { mutableStateOf(false) }
+    LaunchedEffect(editing.moves) {
+        delay(60)
+        val view = editing.view ?: return@LaunchedEffect
+        style = actions.model.styleAt(view.contents, view.selectionEnd.coerceAtLeast(0))
+    }
+    HorizontalDivider()
+    Row(
+        Modifier.fillMaxWidth()
+            .background(LocalColours.current.sidebar.shown)
+            .horizontalScroll(rememberScrollState())
+            .testTag("formats"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            TextButton({ menu = true }) {
+                Text(style.title)
+                Sign(R.drawable.icon_down, Modifier.padding(start = 4.dp))
+            }
+            DropdownMenu(menu, { menu = false }) {
+                for (command in Styles) {
+                    DropdownMenuItem(
+                        { Text(command.title) },
+                        {
+                            menu = false
+                            actions.run(command)
+                        },
+                    )
+                }
+            }
+        }
+        for ((command, icon) in
+            listOf(
+                Command.Bold to R.drawable.icon_bold,
+                Command.Italic to R.drawable.icon_italic,
+                Command.Code to R.drawable.icon_code,
+                Command.Link to R.drawable.icon_link,
+                Command.Bullets to R.drawable.icon_bullets,
+                Command.Numbers to R.drawable.icon_numbers,
+                Command.Tasks to R.drawable.icon_tasks,
+                Command.Quote to R.drawable.icon_quote,
+                Command.InsertFile to R.drawable.icon_attach,
+                Command.Undo to R.drawable.icon_undo,
+                Command.Redo to R.drawable.icon_redo,
+            )) {
+            SignButton(icon, command.title.removeSuffix("...")) { actions.run(command) }
+        }
+    }
+}
+
+/** Finds text in the open note. */
+@Composable
+private fun FindBar(editing: Editing, onClose: () -> Unit) {
+    val typed = rememberTextFieldState()
+    val query = typed.text.toString()
+    val focus = remember { FocusRequester() }
+    val matches = remember(query, editing.moves) { matches(editing.view?.contents.orEmpty(), query) }
+    val at = editing.view?.selectionStart ?: 0
+    val current = matches.indexOf(at)
+    fun select(match: Int) {
+        val view = editing.view ?: return
+        val scroller = view.parent as? ScrollView
+        view.setSelection(match, match + query.length)
+        scroller?.smoothScrollTo(0, view.yOf(match) - scroller.height / 3)
+    }
+    fun next() {
+        (matches.firstOrNull { it > at } ?: matches.firstOrNull())?.let(::select)
+    }
+    fun previous() {
+        (matches.lastOrNull { it < at } ?: matches.lastOrNull())?.let(::select)
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(query) { (matches.firstOrNull { it >= at } ?: matches.firstOrNull())?.let(::select) }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            typed,
+            Modifier.weight(1f).focusRequester(focus).testTag("find"),
+            textStyle =
+                MaterialTheme.typography.bodyLarge.copy(MaterialTheme.colorScheme.onSurface),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            onKeyboardAction = { next() },
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorator = { field ->
+                if (query.isEmpty()) {
+                    Text(
+                        Command.Find.title,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                field()
+            },
+        )
+        if (query.isNotEmpty()) {
+            Text(
+                if (matches.isEmpty()) "No matches" else "${current + 1} of ${matches.size}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        SignButton(R.drawable.icon_up, "Previous", enabled = matches.isNotEmpty()) { previous() }
+        SignButton(R.drawable.icon_down, "Next", enabled = matches.isNotEmpty()) { next() }
+        SignButton(R.drawable.icon_close, "Close", onClick = onClose)
+    }
+}
+
+/** @return where [query] is in [text], whatever the case. */
+internal fun matches(text: String, query: String): List<Int> {
+    if (query.isEmpty()) return emptyList()
+    val all = mutableListOf<Int>()
+    var at = text.indexOf(query, ignoreCase = true)
+    while (at >= 0) {
+        all += at
+        at = text.indexOf(query, at + query.length, ignoreCase = true)
+    }
+    return all
+}

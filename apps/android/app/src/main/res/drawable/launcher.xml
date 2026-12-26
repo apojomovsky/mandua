@@ -1,0 +1,130 @@
+<!-- From assets/icon.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.0381"
+        android:scaleY="0.0381"
+        android:translateX="25.35"
+        android:translateY="31.7">
+        <path
+            android:pathData="M1179 336C1179 468 1072 670 1072 830C1072 943 1132 1021 1216 1021C1292 1021 1359 958 1359 828C1359 671 1286 383 1151 212"
+            android:strokeWidth="97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="0"
+                    android:endY="520"
+                    android:startX="0"
+                    android:startY="220"
+                    android:type="linear">
+                    <item
+                        android:color="#b98c5d"
+                        android:offset="0" />
+                    <item
+                        android:color="#deb47f"
+                        android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M610 838C610 586 835 149 1025 149"
+            android:strokeWidth="97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="0"
+                    android:endY="620"
+                    android:startX="0"
+                    android:startY="250"
+                    android:type="linear">
+                    <item
+                        android:color="#fb6a4c"
+                        android:offset="0" />
+                    <item
+                        android:color="#dd5a42"
+                        android:offset="0.45" />
+                    <item
+                        android:color="#fb6a4c"
+                        android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M879 714C888 758 893 800 893 838C893 944 835 1021 752 1021C668 1021 610 944 610 838C610 808 614 775 620 740"
+            android:strokeWidth="97"
+            android:strokeColor="#fb6a4c" />
+        <path
+            android:pathData="M880 221C928 176 977 149 1025 149C1124 149 1179 212 1179 336C1179 352 1178 369 1175 387"
+            android:strokeWidth="97"
+            android:strokeColor="#fb6a4c" />
+        <path
+            android:pathData="M1179 336C1179 468 1072 670 1072 830"
+            android:strokeWidth="97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="0"
+                    android:endY="800"
+                    android:startX="0"
+                    android:startY="430"
+                    android:type="linear">
+                    <item
+                        android:color="#fb6a4c"
+                        android:offset="0" />
+                    <item
+                        android:color="#deb47f"
+                        android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M353 212C218 383 145 671 145 828C145 958 211 1021 288 1021"
+            android:strokeWidth="97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="0"
+                    android:endY="480"
+                    android:startX="0"
+                    android:startY="230"
+                    android:type="linear">
+                    <item
+                        android:color="#14234a"
+                        android:offset="0" />
+                    <item
+                        android:color="#1c3258"
+                        android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M145 828C145 958 211 1021 288 1021C371 1021 431 943 431 830C431 670 324 468 324 336C324 212 380 149 479 149C498 149 517 153 537 161"
+            android:strokeWidth="97"
+            android:strokeColor="#1c3258" />
+        <path
+            android:pathData="M479 149C669 149 893 586 893 838"
+            android:strokeWidth="97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="0"
+                    android:endY="830"
+                    android:startX="0"
+                    android:startY="380"
+                    android:type="linear">
+                    <item
+                        android:color="#1c3258"
+                        android:offset="0" />
+                    <item
+                        android:color="#7d4058"
+                        android:offset="0.5" />
+                    <item
+                        android:color="#d2564f"
+                        android:offset="0.82" />
+                    <item
+                        android:color="#fb6a4c"
+                        android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

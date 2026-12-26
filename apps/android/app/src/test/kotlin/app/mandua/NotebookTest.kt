@@ -1,0 +1,150 @@
+package app.mandua
+
+import app.mandua.core.CoreException
+import app.mandua.core.Glyph
+import app.mandua.core.Look
+import app.mandua.core.Notebook
+import app.mandua.core.What
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Kotlin and the core understand each other. */
+class NotebookTest : RealCore() {
+    // Not all of it can be written in the encoding that JNI uses for strings.
+    private val odd = "\u00e1 \u00f1 \ud83d\ude00 \u0000 fin"
+
+    @Test
+    fun `text comes back as it went`() {
+        notebook().use {
+            val id = it.create("\u00f1and\u00fa \ud83d\ude00")
+            assertEquals("\u00f1and\u00fa \ud83d\ude00", id)
+            val base = it.read(id)!!.text
+            assertFalse(it.save(id, base, odd.replace("\u0000", "")).conflict)
+            assertEquals(odd.replace("\u0000", ""), it.read(id)!!.text)
+        }
+    }
+
+    @Test
+    fun `every answer can be read`() {
+        write("work/plan", "# Plan\n[[other]] and [web](https://example.org)\n![p](assets/a.png)")
+        write("other", "Hello [[plan]]")
+        File(root, "work/assets").mkdirs()
+        File(root, "work/assets/a.png").writeText("x")
+        notebook().use {
+            assertEquals(3, it.tree(emptySet()).rows.size)
+            assertEquals(setOf("work"), it.tree(setOf("work")).collapsed)
+            assertEquals("work/plan", it.find("plan", true).notes.first().id)
+            assertEquals("other", it.backlinks("work/plan").single().id)
+            assertEquals("other", it.openLink("work/plan", "other"))
+            assertTrue("other" in it.linkNames("work/plan", "oth"))
+            assertEquals("https://example.org", it.follow("other", "https://example.org").address)
+            assertEquals("other", it.follow("work/plan", "../other.md").note)
+            assertTrue(it.linkedFile("work/plan", "assets/a.png")!!.exists())
+            assertNull(it.linkedFile("work/plan", "../../../etc/passwd"))
+            assertEquals("work/plan 2", it.duplicate("work/plan").replace(" copy", " 2"))
+            assertEquals("b", it.createFolder("b"))
+            assertTrue(it.about().libraries.isNotEmpty())
+            assertFalse(it.syncState().connected)
+            assertFalse(it.requestSync())
+            assertEquals("server", it.beginSetup().step)
+            assertEquals("server", it.setupState().step)
+            assertTrue(it.endSetup())
+            assertNull(it.read("nothing"))
+            assertFalse(Notebook.synchronizeOnce(root))
+        }
+    }
+
+    @Test
+    fun `an attachment is linked`() {
+        write("a", "")
+        val file = File(home, "chosen").apply { writeText("data") }
+        notebook().use {
+            val markdown = it.attach("a", "my file.txt", file)
+            assertEquals("[my-file.txt](assets/my-file.txt)", markdown)
+            assertEquals("data", File(root, "assets/my-file.txt").readText())
+        }
+    }
+
+    @Test
+    fun `failures are told`() {
+        notebook().use { notebook ->
+            notebook.create("a")
+            val error = assertThrows(CoreException::class.java) { notebook.create("a") }
+            assertTrue(error.message!!.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `settings and colours are kept`() {
+        notebook().use {
+            val dark = it.colours()
+            val changed = it.settings().copy(light = true, accent = "green", backlinks = true)
+            assertEquals(changed, it.changeSettings(changed))
+            assertTrue(dark != it.colours())
+        }
+        notebook().use { assertEquals("green", it.settings().accent) }
+    }
+
+    @Test
+    fun `text is changed by formats`() {
+        notebook().use {
+            val bold = it.format("Bold", "\ud83d\ude00 word", 3, 7)!!
+            assertEquals("**word**", bold.text)
+            assertEquals("- ", it.newLine("- a", 3)!!.text.trimStart('\n'))
+            assertNull(it.newLine("a", 1))
+            assertEquals("Title", it.styleAt("# a", 2))
+            assertEquals("b", it.linkAt("[[b]]", 3)!!.target)
+            assertNull(it.linkAt("b", 1))
+        }
+    }
+
+    @Test
+    fun `a note is parsed`() {
+        notebook().use {
+            val blocks =
+                it.parse("# T\n\n1. a\n2. [x] b\n\n|a|\n|-|\n|*b*|\n\n```mermaid\nflowchart LR\n```\n")
+            assertEquals(listOf("heading", "list", "table", "code"), blocks.map { b -> b.kind })
+            assertTrue(blocks[1].ordered)
+            assertEquals("flowchart LR", blocks[3].diagram!!.trim())
+            assertTrue(blocks[2].children[0].header)
+            assertTrue(blocks[2].children[1].children[0].spans[0].italic)
+        }
+    }
+
+    @Test
+    fun `positions of the look are those of Kotlin`() {
+        val text = "\ud83d\ude00 **bold**\n- [x] done\n"
+        val look = Look.of(text)
+        val bold = look.runs.single { it.bold && it.what != What.Hidden && it.what != What.Syntax }
+        assertEquals("bold", text.substring(bold.begin, bold.end))
+        val tick = look.glyphs.single { it.kind == Glyph.Kind.Task }
+        assertTrue(tick.done)
+        assertEquals("[x]", text.substring(tick.begin, tick.end))
+    }
+
+    @Test
+    fun `diagrams are drawn, or say why not`() {
+        notebook().use {
+            val colours = it.colours()
+            val file = Notebook.picture("flowchart LR\nA-->B", colours, false, 2.0, 800)
+            assertEquals("PNG", String(file, 1, 3, Charsets.US_ASCII))
+            val error =
+                assertThrows(CoreException::class.java) {
+                    Notebook.picture("flowchart LR\nA--", colours, false, 1.0, 0)
+                }
+            assertTrue(error.message!!.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `the app has every command that a phone should`() {
+        notebook().use {
+            assertEquals(it.commands().toSortedSet(), Command.entries.map(Command::title).toSortedSet())
+        }
+    }
+}

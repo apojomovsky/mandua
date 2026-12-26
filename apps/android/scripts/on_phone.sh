@@ -1,0 +1,159 @@
+#!/bin/sh
+# Tests on an emulated phone, inside the image of the app: those of the core, those of
+# the editor, and journeys through the app with a server and a computer.
+# Usage: on_phone.sh alone|connected <folder of the Android build> \
+#          <folder of the build for computers> <screenshots>
+# The first is the core, and one phone with nothing else.
+set -eu
+
+part=$1
+build=$2
+host=$3
+pictures=$4
+here=$(dirname "$0")
+work=$(mktemp -d)
+there=/data/local/tmp/mandua
+server_pid=
+cleanup() {
+  [ -z "$server_pid" ] || kill "$server_pid" 2>/dev/null || true
+  adb emu kill >/dev/null 2>&1 || true
+  rm -rf -- "${work:?}"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "test on the phone: $1" >&2
+  adb exec-out screencap -p >"$pictures/failure.png" 2>/dev/null || true
+  adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F 2>/dev/null | tail -40 >&2
+  exit 1
+}
+
+# The output has to be read: adb ends well also when tests fail.
+instrument() {
+  adb shell am instrument -w -r "$@" >"$work/log" 2>&1 || true
+  if ! grep -q '^OK (' "$work/log"; then
+    grep -vE 'INSTRUMENTATION_STATUS: (id|numtests|current|class|stream=$)' "$work/log" |
+      tail -60 >&2
+    fail "$*"
+  fi
+  sed -n 's/^OK (/  passed (/p' "$work/log"
+}
+
+mkdir -p "$pictures"
+sh "$here/emulator.sh" "tests-$part" -no-window -no-snapshot -wipe-data -gpu swiftshader_indirect
+adb shell "for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+  settings put global \$scale 0; done
+  settings put secure show_ime_with_hard_keyboard 0
+  mkdir -p $there/home $there/pictures; chmod 777 $there"
+
+picture=$work/picture.png
+convert -size 300x200 gradient:orange-purple "$picture"
+
+# The app as it is given to people.
+install_app() {
+  adb install "$build/apk/mandua-emulator.apk" >/dev/null
+  adb install "$build/apk/journeys.apk" >/dev/null
+}
+journey() {
+  instrument "$@" app.mandua.journeys/androidx.test.runner.AndroidJUnitRunner
+}
+
+test_app_alone() {
+  install_app
+  echo "Journeys of one phone:"
+  adb push "$picture" "/sdcard/Download/A picture.png" >/dev/null
+  adb shell 'content call --uri content://media --method scan_volume --arg external_primary' >/dev/null
+  journey -e class app.mandua.journeys.NotesTest
+}
+
+test_core() {
+  echo "The core:"
+  adb push "$build/x86_64/mandua_core_tests" "$build/jniLibs/x86_64/libmerman_ffi.so" \
+    "$build/assets/fonts" $there >/dev/null
+  adb shell "cd $there && LD_LIBRARY_PATH=. TMPDIR=$there/home ./mandua_core_tests" \
+    >"$work/core.log" 2>&1 || { tail -60 "$work/core.log" >&2; fail "the core"; }
+  tail -2 "$work/core.log"
+}
+
+test_editor() {
+  echo "The editor:"
+  adb install "$build/apk/debug.apk" >/dev/null
+  adb install "$build/apk/debug-tests.apk" >/dev/null
+  instrument app.mandua.test/androidx.test.runner.AndroidJUnitRunner
+  adb uninstall app.mandua.test >/dev/null
+  adb uninstall app.mandua >/dev/null
+}
+
+export MANDUA_PASSPHRASE="correct horse battery"
+serve() {
+  "$host/mandua-server" "$work/server" --port 18787 >"$work/server.log" 2>&1 &
+  server_pid=$!
+  tries=50
+  until curl -sk -o /dev/null https://127.0.0.1:18787; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "the server did not start"
+    sleep 0.1
+  done
+}
+on_computer() {
+  "$host/mandua" "$work/computer" "$@"
+}
+test_app_connected() {
+  install_app
+  echo "Journeys with a server:"
+  serve
+  MANDUA_CODE=$("$host/mandua-server" "$work/server" code --address 127.0.0.1:18787)
+  export MANDUA_CODE
+  mkdir "$work/computer"
+  printf 'Hello, phone\n\n![A picture](assets/picture.png)\n' |
+    on_computer put "From the computer"
+  mkdir "$work/computer/assets"
+  cp "$picture" "$work/computer/assets/picture.png"
+  on_computer sync setup >/dev/null
+  # What the phone calls this computer.
+  code=$("$host/mandua-server" "$work/server" code --address 10.0.2.2:18787)
+  journey -e class app.mandua.journeys.SyncTest#a_connects -e code "'$code'"
+  on_computer sync >/dev/null
+  on_computer show "From the phone" | grep -q "Hello, computer" ||
+    fail "nothing came from the phone"
+
+  (
+    tries=300
+    until adb shell "[ -f $there/listening ]"; do
+      tries=$((tries - 1))
+      [ "$tries" -gt 0 ] || exit 1
+      sleep 0.1
+    done
+    printf '# From the phone\n\nHello again\n' | on_computer put "From the phone"
+    on_computer sync >/dev/null
+  ) &
+  computer=$!
+  journey -e class app.mandua.journeys.SyncTest#b_hears
+  wait "$computer" || fail "the computer could not send its change"
+
+  kill "$server_pid"
+  wait "$server_pid" || true
+  server_pid=
+  journey -e class app.mandua.journeys.SyncTest#c_leavesWithoutNetwork
+  # Nobody opens the app from here on.
+  serve
+  tries=90
+  until on_computer sync >/dev/null && on_computer list | grep -q Alone &&
+    on_computer show Alone | grep -q "Written alone"; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "nothing was sent from the background"
+    sleep 1
+  done
+  if grep -rq "Written alone" "$work/server"; then fail "plaintext on the server"; fi
+}
+
+case $part in
+  alone) test_app_alone ;;
+  connected)
+    test_core
+    test_editor
+    test_app_connected
+    ;;
+esac
+adb pull $there/pictures/. "$pictures" >/dev/null
+echo "tests of the phone passed: $part"

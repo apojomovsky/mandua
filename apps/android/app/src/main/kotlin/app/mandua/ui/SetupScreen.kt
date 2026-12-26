@@ -1,0 +1,295 @@
+package app.mandua.ui
+
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.mandua.Command
+
+/** While it is there the screen is left out of pictures and of the list of recent apps. */
+@Composable
+fun Private() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+}
+
+/** Connects the notes to a server, step by step. */
+@Composable
+fun SetupScreen(actions: Actions) {
+    val model = actions.model
+    val setup by model.setup.collectAsState()
+    val sync by model.sync.collectAsState()
+    val state = setup ?: return
+    var advanced by remember { mutableStateOf(false) }
+    // Not kept by Android for later, as they are secrets.
+    val code = remember { TextFieldState() }
+    val url = remember { TextFieldState() }
+    val token = remember { TextFieldState() }
+    var allowHttp by remember { mutableStateOf(false) }
+    val secret = remember { TextFieldState() }
+    val passphrase = remember { TextFieldState() }
+    val repeated = remember { TextFieldState() }
+    var saved by remember { mutableStateOf(false) }
+    Private()
+
+    val ready =
+        when (state.step) {
+            "server" ->
+                if (advanced) url.text.isNotBlank() && token.text.isNotBlank()
+                else code.text.isNotBlank()
+            "unlock" -> secret.text.isNotEmpty()
+            "create" -> passphrase.text.isNotEmpty() && repeated.text.isNotEmpty()
+            "recovery" -> saved
+            else -> true
+        } && !state.busy
+    fun TextFieldState.told() = text.toString()
+    fun next() {
+        if (!ready) return
+        when (state.step) {
+            "server" ->
+                if (advanced) {
+                    model.continueSetup {
+                        connect(url.told().trim(), token.told().trim(), allowHttp)
+                    }
+                } else {
+                    model.continueSetup { join(code.told()) }
+                }
+            "unlock" -> model.continueSetup { unlock(secret.told()) }
+            "create" -> model.continueSetup { createVault(passphrase.told(), repeated.told()) }
+            "recovery" -> model.continueSetup { confirmSaved() }
+            else -> actions.back()
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Bar(Command.SetUpSync.title.removeSuffix("..."), actions::back)
+        Column(
+            Modifier.weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+        ) {
+            Text(
+                state.title,
+                Modifier.padding(vertical = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                color = LocalColours.current.bright.shown,
+            )
+            Text(state.explanation, style = MaterialTheme.typography.bodyMedium)
+            Gap(20)
+            when (state.step) {
+                "server" ->
+                    if (advanced) {
+                        Field("Server address", url, !state.busy, secret = false)
+                        Field("Server token", token, !state.busy, onDone = ::next)
+                        Check("Allow unencrypted HTTP (trusted networks only)", allowHttp) {
+                            allowHttp = it
+                        }
+                    } else {
+                        Field("Connection code", code, !state.busy, onDone = ::next)
+                    }
+                "unlock" ->
+                    Field(
+                        "Passphrase or recovery key",
+                        secret,
+                        !state.busy,
+                        onDone = ::next,
+                    )
+                "create" -> {
+                    Field("Passphrase", passphrase, !state.busy)
+                    Field(
+                        "Repeat the passphrase",
+                        repeated,
+                        !state.busy,
+                        onDone = ::next,
+                    )
+                }
+                "recovery" -> {
+                    SelectionContainer {
+                        Text(
+                            state.recoveryKey,
+                            Modifier.testTag("recovery"),
+                            style =
+                                MaterialTheme.typography.bodyLarge.copy(
+                                    fontFamily = LocalFonts.current.code
+                                ),
+                        )
+                    }
+                    TextButton({ actions.copy(state.recoveryKey, secret = true) }) {
+                        Text("Copy")
+                    }
+                    Check("I saved the recovery key", saved) { saved = it }
+                }
+                else ->
+                    Text(
+                        listOf(sync.told, sync.progress).filter(String::isNotEmpty)
+                            .joinToString(" "),
+                        color =
+                            if (sync.state == "failed") MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+            }
+            Gap(8)
+            if (state.busy) {
+                Text("Contacting the server\u2026", style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+            } else if (state.error.isNotEmpty()) {
+                Text(
+                    state.error,
+                    Modifier.testTag("error"),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(24.dp, 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.step == "server") {
+                TextButton({ advanced = !advanced }, enabled = !state.busy) {
+                    Text(if (advanced) "Use a Code" else "Advanced")
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Button(::next, enabled = ready) {
+                Text(
+                    when (state.step) {
+                        "unlock" -> "Connect"
+                        "create" -> "Encrypt and Connect"
+                        "done" -> "Close"
+                        else -> "Continue"
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Field(
+    name: String,
+    value: TextFieldState,
+    enabled: Boolean,
+    secret: Boolean = true,
+    onDone: (() -> Unit)? = null,
+) {
+    val modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag(name)
+    val action = if (onDone == null) ImeAction.Next else ImeAction.Done
+    val act = onDone?.let { KeyboardActionHandler { _ -> it() } }
+    if (!secret) {
+        OutlinedTextField(
+            value,
+            modifier,
+            enabled,
+            label = { Text(name) },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = action),
+            onKeyboardAction = act,
+        )
+        return
+    }
+    var shown by remember { mutableStateOf(false) }
+    OutlinedSecureTextField(
+        value,
+        modifier,
+        enabled,
+        label = { Text(name) },
+        trailingIcon = {
+            TextButton({ shown = !shown }) { Text(if (shown) "Hide" else "Show") }
+        },
+        textObfuscationMode =
+            if (shown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+        // So that the keyboard does not learn it.
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = action),
+        onKeyboardAction = act,
+    )
+}
+
+@Composable
+private fun Check(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value, role = Role.Checkbox, onValueChange = onChange)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(value, null, Modifier.padding(end = 12.dp))
+        Text(name, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Shows the code that connects another device. */
+@Composable
+fun AddDeviceScreen(actions: Actions) {
+    var code by remember { mutableStateOf<String?>(null) }
+    var shown by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        code = actions.model.deviceCode()
+        if (code == null) actions.places.back()
+    }
+    Private()
+    val secret = code ?: return
+    Column(Modifier.fillMaxSize()) {
+        Bar(Command.AddDevice.title.removeSuffix("..."), actions::back)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+            Text(
+                "On the other device choose Connect to Server and paste this code. It will " +
+                    "also ask for the passphrase, or the recovery key.\n\n" +
+                    "The code gives access to the server: send it only to yourself.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Gap(20)
+            Text(
+                if (shown) secret else "mandua://" + "\u2022".repeat(24),
+                Modifier.testTag("code"),
+                style =
+                    MaterialTheme.typography.bodyMedium.copy(fontFamily = LocalFonts.current.code),
+            )
+            Row {
+                TextButton({ shown = !shown }) { Text(if (shown) "Hide" else "Show") }
+                TextButton({ actions.copy(secret, secret = true) }) { Text("Copy") }
+            }
+        }
+    }
+}

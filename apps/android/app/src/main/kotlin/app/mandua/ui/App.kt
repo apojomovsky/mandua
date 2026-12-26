@@ -1,0 +1,106 @@
+package app.mandua.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+/** Everything in the window. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun App(actions: Actions) {
+    val model = actions.model
+    val settings by model.settings.collectAsState()
+    val colours by model.colours.collectAsState()
+    val note by model.note.collectAsState()
+    val message by model.message.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+    val places = actions.places
+    val focus = LocalFocusManager.current
+
+    LaunchedEffect(note == null) {
+        // It was deleted somewhere else, or by the user.
+        if (note == null && places.has(Place.Note)) places.home()
+    }
+    LaunchedEffect(message) {
+        val now = message ?: return@LaunchedEffect
+        val long = if (now.warning) SnackbarDuration.Long else SnackbarDuration.Short
+        snackbar.showSnackbar(
+            now.text,
+            withDismissAction = now.lasting,
+            duration = if (now.lasting) SnackbarDuration.Indefinite else long,
+        )
+        model.told(now)
+    }
+    LaunchedEffect(Unit) {
+        // It tells how long ago it was.
+        while (true) {
+            delay(30_000)
+            model.readSync()
+        }
+    }
+    BackHandler(places.canLeave) {
+        focus.clearFocus()
+        actions.back()
+    }
+    Look(colours, settings.light) {
+        val under = if (places.here == Place.Notes) colours.sidebar else colours.surface
+        CompositionLocalProvider(LocalContentColor provides colours.text.shown) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(under.shown)
+                    .safeDrawingPadding()
+                    .semantics { testTagsAsResourceId = true }
+            ) {
+                AnimatedContent(
+                    places.here,
+                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) },
+                    contentKey = { it::class },
+                    label = "screen",
+                ) { place ->
+                    when (place) {
+                        Place.Notes -> NotesScreen(actions)
+                        Place.Find -> FindScreen(actions)
+                        Place.Note -> NoteScreen(actions)
+                        Place.Setup -> SetupScreen(actions)
+                        Place.AddDevice -> AddDeviceScreen(actions)
+                        Place.Settings -> SettingsScreen(actions)
+                        Place.About -> AboutScreen(actions)
+                        Place.Licences -> LicencesScreen(actions)
+                        is Place.Diagram -> DiagramScreen(actions, place)
+                    }
+                }
+                SnackbarHost(
+                    snackbar,
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = if (places.here == Place.Notes) 92.dp else 56.dp),
+                )
+            }
+        }
+    }
+}

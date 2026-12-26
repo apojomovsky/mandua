@@ -215,8 +215,13 @@ TEST_CASE("Diagrams cannot read files") {
 }
 
 TEST_CASE("Other alphabets are drawn with the fonts of the system") {
+#ifdef __ANDROID__
+  // Beside the tests; the others are those of the phone.
+  const std::filesystem::path inter = "fonts/Inter-Regular.otf";
+#else
   const std::filesystem::path inter =
       "/usr/share/fonts/opentype/inter/Inter-Regular.otf";
+#endif
   if (!std::filesystem::exists(inter)) SKIP("Inter is not installed here");
   Diagrams own({inter});
   Diagrams system;

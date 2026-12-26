@@ -215,6 +215,33 @@ regular expressions, named registers or macros. In the terminal, copying to the
 clipboard needs a terminal that allows it (OSC 52). See the
 [Vim mode specification](specs/0007-vim-mode.md) for the supported keys.
 
+## Android app
+
+The same notes on a phone with Android 11 or newer: folders, search, editing with
+formats and diagrams drawn in place, the formatted view and synchronization. To try it
+in an emulated phone, with nothing to install but Docker:
+
+```sh
+make android        # Build it and open it; close the window to finish
+make android-apk    # Only build it, into .build/android/apk/mandua.apk
+make android-reset  # Forget the emulated phone with its notes
+```
+
+The first time it builds an image of about 16 GB, which **accepts the licences of the
+Android SDK** for you. The emulator needs an x86_64 computer with `/dev/kvm`. Its notes
+stay from one time to the next.
+
+To synchronize, choose *Connect to Server* and paste the code of your
+[server](#sync). The phone must reach its address; from the emulator, this
+computer is `10.0.2.2`. While the app is open changes arrive at once, and otherwise when
+Android allows it, every 15 minutes at best.
+
+To use it on a real phone, copy the file there and open it, or `adb install` it. It is
+signed with a key that is made once in `.cache/android/key.p12`. **Keep that file**: with
+another key Android does not update the app, and removing it first also removes the notes
+that were not synchronized. The app leaves them out of Android's own backups, which
+would not be encrypted by you.
+
 ## Use from agents (MCP)
 
 ```sh
@@ -359,6 +386,10 @@ make check      # Format check, docs, tests, clang-tidy and the smoke tests.
 make run ARGS=".notes list"
 ```
 
+`make android-check` runs the tests of the Android app, which `make check` does not: its
+screens, the core on Android, and the app in emulated phones with a server and a second
+device. Screenshots are left in `.build/screenshots/android`.
+
 Everything also runs from the source, in Docker, on the same folder of notes or on
 `NOTES=dir`: `make gui`, `make tui`, `make sync`, `make sync-setup`, `make mcp-config`
 and `make server-install` or `make agent-install` with `HOST=you@host`.
@@ -395,8 +426,8 @@ only `.build`; `.cache` retains downloaded packages and vcpkg binary artifacts.
 Building a new development image removes older `mandua-dev` images; no volume or
 worktree pruning is performed.
 
-Linux is the only development target currently validated. Windows, macOS,
-ARM64, native packaging and cross-compilation remain unverified. Notes are
+Linux is the only development target currently validated, and Android only in an
+emulator, which is x86-64. Windows, macOS, ARM64 on Linux, native packaging and cross-compilation remain unverified. Notes are
 plaintext on each device.
 
 Run `make bootstrap` in each clone to configure Git hooks and the requested

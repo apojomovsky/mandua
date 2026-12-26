@@ -1,0 +1,65 @@
+package app.mandua.journeys
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * A phone, a server and a computer. `on_phone.sh` runs these one by one, and does in between
+ * what the computer does.
+ */
+@RunWith(AndroidJUnit4::class)
+class SyncTest : Phone() {
+    /** The computer already has a vault there. */
+    @Test
+    fun a_connects() {
+        tap("Connect to Server")
+        see(By.res("Connection code")).text = "mandua://nothing"
+        tap("Continue")
+        see(By.res("error"))
+        see(By.res("Connection code")).text = argument("code")
+        tap("Continue")
+        see(By.res("Passphrase or recovery key")).text = "wrong"
+        tap("Connect")
+        see(By.res("error"))
+        see(By.res("Passphrase or recovery key")).text = "correct horse battery"
+        tap("Connect")
+        tap("Close")
+        tap("From the computer")
+        says("Hello, phone")
+        press("Preview")
+        see(By.desc("A picture"))
+        press("Edit")
+        press("Back")
+        see(By.textStartsWith("Synced"))
+        newNote("From the phone")
+        type("Hello, computer")
+        press("Back")
+        see(By.textStartsWith("Changes to send"))
+        see(By.textStartsWith("Synced"))
+    }
+
+    /** A change of the computer comes while the note is open. */
+    @Test
+    fun b_hears() {
+        tap("From the phone")
+        says("Hello, computer")
+        device.executeShellCommand("touch $FOLDER/listening")
+        until("the change comes", 30) { "Hello again" in editor.text }
+    }
+
+    /** The server is not there, and Android ends the app before it is again. */
+    @Test
+    fun c_leavesWithoutNetwork() {
+        newNote("Alone")
+        type("Written alone")
+        press("Back")
+        see(By.textStartsWith("Offline"), 60)
+        device.pressHome()
+        Thread.sleep(1000)
+        // Ends the process, but not what it left to do.
+        device.executeShellCommand("am kill $APP")
+        until("the app is gone") { device.executeShellCommand("pidof $APP").isBlank() }
+    }
+}

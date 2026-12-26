@@ -1,0 +1,239 @@
+// What Kotlin calls; see Bridge.kt. Text goes as UTF-8 bytes, since the strings
+// of JNI have an encoding of their own that cannot hold every character.
+#include <jni.h>
+
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "mandua/diagram.h"
+#include "mandua/files.h"
+#include "mandua/places.h"
+
+#include "android/bridge/notebook.h"
+
+namespace {
+
+using mandua::android::Notebook;
+
+JavaVM* machine = nullptr;
+
+std::string FromBytes(JNIEnv* env, jbyteArray bytes) {
+  std::string text(static_cast<std::size_t>(env->GetArrayLength(bytes)), '\0');
+  env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(text.size()),
+                          reinterpret_cast<jbyte*>(text.data()));
+  return text;
+}
+
+jbyteArray ToBytes(JNIEnv* env, std::string_view text) {
+  const auto size = static_cast<jsize>(text.size());
+  jbyteArray bytes = env->NewByteArray(size);
+  if (bytes != nullptr) {
+    env->SetByteArrayRegion(bytes, 0, size,
+                            reinterpret_cast<const jbyte*>(text.data()));
+  }
+  return bytes;
+}
+
+jintArray ToInts(JNIEnv* env, const std::vector<std::int32_t>& numbers) {
+  const auto size = static_cast<jsize>(numbers.size());
+  jintArray array = env->NewIntArray(size);
+  if (array != nullptr) env->SetIntArrayRegion(array, 0, size, numbers.data());
+  return array;
+}
+
+void Throw(JNIEnv* env, std::string_view message) {
+  jclass type = env->FindClass("app/mandua/core/CoreException");
+  if (type == nullptr) return;
+  const jmethodID create = env->GetMethodID(type, "<init>", "([B)V");
+  jobject error = env->NewObject(type, create, ToBytes(env, message));
+  if (error != nullptr) env->Throw(static_cast<jthrowable>(error));
+}
+
+// No exception of C++ may reach Java.
+template <typename Result, typename Work>
+Result Guard(JNIEnv* env, Result otherwise, Work work) {
+  try {
+    return work();
+  } catch (const std::exception& error) {
+    Throw(env, error.what());
+  } catch (...) {
+    Throw(env, "Something failed");
+  }
+  return otherwise;
+}
+
+// An object of Kotlin that hears about events on any thread.
+class Ear {
+ public:
+  Ear(JNIEnv* env, jobject listener)
+      : listener_(env->NewGlobalRef(listener)),
+        method_(env->GetMethodID(env->GetObjectClass(listener), "onEvent",
+                                 "([B)V")) {}
+  ~Ear() {
+    WithThread([this](JNIEnv* env) {
+      env->DeleteGlobalRef(listener_);
+    });
+  }
+  Ear(const Ear&) = delete;
+  Ear& operator=(const Ear&) = delete;
+
+  void Tell(std::string_view event) const {
+    WithThread([&](JNIEnv* env) {
+      jbyteArray bytes = ToBytes(env, event);
+      env->CallVoidMethod(listener_, method_, bytes);
+      if (env->ExceptionCheck() == JNI_TRUE) env->ExceptionClear();
+      env->DeleteLocalRef(bytes);
+    });
+  }
+
+ private:
+  template <typename Work>
+  static void WithThread(Work work) {
+    JNIEnv* env = nullptr;
+    if (machine->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) ==
+        JNI_OK) {
+      return work(env);
+    }
+#ifdef __ANDROID__
+    const jint attached = machine->AttachCurrentThread(&env, nullptr);
+#else
+    const jint attached =
+        machine->AttachCurrentThread(reinterpret_cast<void**>(&env), nullptr);
+#endif
+    if (attached != JNI_OK) return;
+    work(env);
+    machine->DetachCurrentThread();
+  }
+
+  jobject listener_;
+  jmethodID method_;
+};
+
+std::vector<std::filesystem::path>& Fonts() {
+  static std::vector<std::filesystem::path> fonts;
+  return fonts;
+}
+
+}  // namespace
+
+extern "C" {
+
+JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
+  machine = vm;
+  return JNI_VERSION_1_6;
+}
+
+JNIEXPORT void JNICALL Java_app_mandua_core_Bridge_prepare(JNIEnv* env,
+                                                           jobject /*self*/,
+                                                           jbyteArray home,
+                                                           jobjectArray fonts) {
+  Guard(env, 0, [&] {
+    mandua::Places places;
+    places.home = mandua::PathFromUtf8(FromBytes(env, home));
+    places.config = places.home / "config";
+    places.state = places.home / "state";
+    mandua::SetPlaces(places);
+    Fonts().clear();
+    for (jsize i = 0; i < env->GetArrayLength(fonts); ++i) {
+      auto* const font =
+          static_cast<jbyteArray>(env->GetObjectArrayElement(fonts, i));
+      Fonts().push_back(mandua::PathFromUtf8(FromBytes(env, font)));
+    }
+    return 0;
+  });
+}
+
+JNIEXPORT jlong JNICALL Java_app_mandua_core_Bridge_open(JNIEnv* env,
+                                                         jobject /*self*/,
+                                                         jbyteArray root,
+                                                         jobject listener) {
+  return Guard(env, jlong{0}, [&] {
+    auto ear = std::make_shared<Ear>(env, listener);
+    auto notebook =
+        std::make_unique<Notebook>(mandua::PathFromUtf8(FromBytes(env, root)),
+                                   [ear](std::string_view event) {
+                                     ear->Tell(event);
+                                   });
+    return reinterpret_cast<jlong>(notebook.release());
+  });
+}
+
+JNIEXPORT void JNICALL Java_app_mandua_core_Bridge_close(JNIEnv* /*env*/,
+                                                         jobject /*self*/,
+                                                         jlong handle) {
+  delete reinterpret_cast<Notebook*>(handle);
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_app_mandua_core_Bridge_call(JNIEnv* env, jobject /*self*/, jlong handle,
+                                 jbyteArray action, jbyteArray details) {
+  return Guard(env, jbyteArray{nullptr}, [&] {
+    return ToBytes(env, reinterpret_cast<Notebook*>(handle)->Call(
+                            FromBytes(env, action), FromBytes(env, details)));
+  });
+}
+
+JNIEXPORT jboolean JNICALL Java_app_mandua_core_Bridge_synchronizeOnce(
+    JNIEnv* env, jobject /*self*/, jbyteArray root) {
+  return Guard(env, jboolean{JNI_FALSE}, [&] {
+    return static_cast<jboolean>(mandua::android::SynchronizeOnce(
+        mandua::PathFromUtf8(FromBytes(env, root))));
+  });
+}
+
+// Three arrays of numbers and one with sources; see Appearance.
+JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_look(
+    JNIEnv* env, jobject /*self*/, jbyteArray text) {
+  return Guard(env, jobjectArray{nullptr}, [&] {
+    const auto look = mandua::android::LookOf(FromBytes(env, text));
+    jobjectArray sources = env->NewObjectArray(
+        static_cast<jsize>(look.sources.size()), env->FindClass("[B"), nullptr);
+    for (std::size_t i = 0; i < look.sources.size(); ++i) {
+      jbyteArray source = ToBytes(env, look.sources[i]);
+      env->SetObjectArrayElement(sources, static_cast<jsize>(i), source);
+      env->DeleteLocalRef(source);
+    }
+    jobjectArray all =
+        env->NewObjectArray(4, env->FindClass("java/lang/Object"), nullptr);
+    env->SetObjectArrayElement(all, 0, ToInts(env, look.runs));
+    env->SetObjectArrayElement(all, 1, ToInts(env, look.glyphs));
+    env->SetObjectArrayElement(all, 2, ToInts(env, look.insets));
+    env->SetObjectArrayElement(all, 3, sources);
+    return all;
+  });
+}
+
+// A PNG file; if it cannot be drawn, throws the reason.
+JNIEXPORT jbyteArray JNICALL Java_app_mandua_core_Bridge_picture(
+    JNIEnv* env, jobject /*self*/, jbyteArray source, jboolean dark,
+    jdouble scale, jint width, jobjectArray colours) {
+  return Guard(env, jbyteArray{nullptr}, [&] {
+    static std::mutex mutex;
+    const std::lock_guard lock(mutex);
+    static mandua::Diagrams diagrams(Fonts());
+    const auto colour = [&](jsize i) {
+      return FromBytes(
+          env, static_cast<jbyteArray>(env->GetObjectArrayElement(colours, i)));
+    };
+    mandua::PictureLook look;
+    look.dark = dark == JNI_TRUE;
+    look.scale = scale;
+    look.width = width;
+    look.colours = mandua::DiagramColours{colour(0), colour(1), colour(2),
+                                          colour(3), colour(4)};
+    const auto drawing = diagrams.Picture(FromBytes(env, source), look);
+    if (drawing->content.empty()) {
+      Throw(env, drawing->problem);
+      return jbyteArray{nullptr};
+    }
+    return ToBytes(env, drawing->content);
+  });
+}
+
+}  // extern "C"
