@@ -230,6 +230,9 @@ class NotesTest : Phone() {
         newNote("With a picture")
         press("More")
         tap("Insert File")
+        // Android opens this on the recent files, which it does not always list.
+        press("Show roots")
+        tap("Downloads")
         tap(By.textStartsWith("A picture"))
         says("![")
         press("Preview")

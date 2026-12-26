@@ -25,6 +25,8 @@ trap cleanup EXIT
 fail() {
   echo "test on the phone: $1" >&2
   adb exec-out screencap -p >"$pictures/failure.png" 2>/dev/null || true
+  # Each journey leaves how it ended.
+  adb pull $there/pictures/. "$pictures" >/dev/null 2>&1 || true
   adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F 2>/dev/null | tail -40 >&2
   exit 1
 }
