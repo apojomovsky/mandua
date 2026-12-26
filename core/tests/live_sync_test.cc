@@ -184,6 +184,10 @@ TEST_CASE("live: a change reaches the other device without polling") {
       return std::string(std::istreambuf_iterator<char>(input), {}) == text;
     }));
   }
+  // A run ends after its notes are written, later on a busy disk.
+  CHECK(Eventually([&] {
+    return sending.Finished() >= 3 && receiving.Finished() >= 3;
+  }));
   Settle();
   // Neither wakes up for what it did itself.
   CHECK(sending.Finished() == 3);
