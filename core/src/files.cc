@@ -1,6 +1,5 @@
 #include "mandua/files.h"
 
-#include <cstdlib>
 #include <fstream>
 #include <random>
 #include <stdexcept>
@@ -10,6 +9,7 @@
 #include <windows.h>
 #endif
 
+#include "mandua/places.h"
 #include "mandua/text.h"
 
 namespace mandua {
@@ -83,9 +83,8 @@ std::filesystem::path PathFromUtf8(std::string_view text) {
 
 std::filesystem::path HostPath(const std::filesystem::path& root,
                                const std::filesystem::path& relative) {
-  const char* host = std::getenv("MANDUA_HOST_NOTES");
-  const auto base = host != nullptr ? std::filesystem::path(host)
-                                    : std::filesystem::absolute(root);
+  const auto& shown = CurrentPlaces().shown_notes;
+  const auto base = shown.empty() ? std::filesystem::absolute(root) : shown;
   return relative.empty() ? base : base / relative;
 }
 
@@ -93,9 +92,10 @@ std::string ShortPath(const std::filesystem::path& path) {
   const auto text = path.lexically_normal().generic_u8string();
   std::string shown(text.begin(), text.end());
   while (shown.size() > 1 && shown.ends_with('/')) shown.pop_back();
-  const char* home = std::getenv("MANDUA_HOST_HOME");
-  if (home == nullptr) home = std::getenv("HOME");
-  std::string_view base = home == nullptr ? "" : home;
+  const auto& places = CurrentPlaces();
+  const std::string home =
+      (places.shown_home.empty() ? places.home : places.shown_home).string();
+  std::string_view base = home;
   while (base.ends_with('/')) base.remove_suffix(1);
   if (base.empty() || !shown.starts_with(base)) return shown;
   if (shown.size() > base.size() && shown[base.size()] != '/') return shown;

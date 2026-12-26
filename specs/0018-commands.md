@@ -4,8 +4,8 @@ Status: accepted
 
 ## Scope
 
-The desktop and terminal apps offer the same commands under the same names, so
-that neither falls behind unnoticed.
+The apps, on the desktop, in a terminal and on a phone, offer the same commands
+under the same names, so that none falls behind unnoticed.
 
 ## One list
 

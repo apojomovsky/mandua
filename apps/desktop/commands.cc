@@ -165,7 +165,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
                                return command.id == id;
                              });
       },
-      &CommandInfo::not_on_desktop));
+      App::kDesktop));
   return table;
 }
 

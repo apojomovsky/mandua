@@ -18,6 +18,7 @@
 #include <ftxui/component/screen_interactive.hpp>
 
 #include "mandua/notes_folder.h"
+#include "mandua/places.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
@@ -200,6 +201,7 @@ class NoFlowControl {
 }  // namespace
 
 int main(int argc, char** argv) {
+  mandua::SetPlaces(mandua::PlacesOfUser());
   if (argc > 2) {
     std::cerr << "Usage: mandua-tui [<notes-directory>]\n";
     return 2;

@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/places.h"
 #include "mandua/sync/connection.h"
 #include "mandua/sync/data_directory.h"
 #include "mandua/sync/http.h"
@@ -151,6 +152,7 @@ int Run(int argc, char** argv) {
 
 int main(int argc, char** argv) {
   try {
+    mandua::SetPlaces(mandua::PlacesOfUser());
     return Run(argc, argv);
   } catch (const std::exception& error) {
     std::cerr << "mandua-server: " << error.what() << '\n';

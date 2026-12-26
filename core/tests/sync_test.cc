@@ -13,6 +13,7 @@
 
 #include "mandua/files.h"
 #include "mandua/notes_folder.h"
+#include "mandua/places.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/server_store.h"
 
@@ -310,7 +311,7 @@ std::vector<fs::path> Connections() {
   std::vector<fs::path> found;
   std::error_code ignored;
   for (const auto& entry : fs::directory_iterator(
-           mandua::StateDirectory() / "connections", ignored)) {
+           mandua::CurrentPlaces().state / "connections", ignored)) {
     found.push_back(entry.path());
   }
   return found;
@@ -433,7 +434,9 @@ TEST_CASE("the secrets of an earlier version are moved out of the folder") {
 TEST_CASE("a container without a place for secrets moves none") {
   const TemporaryDirectory directory;
   KeepAsBefore(directory.Path());
-  setenv("MANDUA_HOST_NOTES", "/home/ana/notes", 1);
+  auto places = mandua::CurrentPlaces();
+  places.keeps_state = false;
+  mandua::SetPlaces(places);
   const auto loaded = mandua::sync::LoadConfig(directory.Path());
   std::string error;
   try {
@@ -441,7 +444,6 @@ TEST_CASE("a container without a place for secrets moves none") {
   } catch (const std::exception& problem) {
     error = problem.what();
   }
-  unsetenv("MANDUA_HOST_NOTES");
   REQUIRE(loaded);
   REQUIRE(error.find("lasting place") != std::string::npos);
   REQUIRE(Connections().empty());

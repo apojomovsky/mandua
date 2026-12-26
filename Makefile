@@ -219,7 +219,7 @@ run: build
 	docker run --rm -i $(DOCKER_OPTIONS) $(IMAGE) .build/mandua $(ARGS)
 
 test: build
-	$(DOCKER_RUN) ctest --test-dir .build --output-on-failure
+	$(DOCKER_RUN) ctest --test-dir .build --output-on-failure -j8
 
 lint: image
 	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'

@@ -13,6 +13,7 @@
 #endif
 
 #include "mandua/notes_folder.h"
+#include "mandua/places.h"
 #include "mandua/settings.h"
 
 #include "desktop/main_frame.h"
@@ -70,6 +71,7 @@ class Application : public wxApp {
 wxIMPLEMENT_APP_NO_MAIN(Application);
 
 int main(int argc, char** argv) {
+  mandua::SetPlaces(mandua::PlacesOfUser());
 #ifdef __WXGTK__
   // Menus, drags and pop-ups are placed by position, which Wayland refuses.
   if (std::getenv("DISPLAY") != nullptr) setenv("GDK_BACKEND", "x11", 0);

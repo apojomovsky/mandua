@@ -20,6 +20,7 @@
 #include "mandua/files.h"
 #include "mandua/markdown_store.h"
 #include "mandua/notes_folder.h"
+#include "mandua/places.h"
 #include "mandua/search_index.h"
 #include "mandua/sync/sync.h"
 #include "mandua/workspace.h"
@@ -326,6 +327,7 @@ int Run(int argc, char** argv) {
 
 int main(int argc, char** argv) {
   try {
+    mandua::SetPlaces(mandua::PlacesOfUser());
     return Run(argc, argv);
   } catch (const std::exception& error) {
     std::cerr << "mandua: " << error.what() << '\n';

@@ -15,7 +15,9 @@ them need belongs to the core.
 ## Rules
 
 - The core knows no toolkit and no app. It never asks which app uses it: apps
-  tell it what differs, such as where to keep files.
+  tell it what differs. Each program starts by telling where to keep files
+  (`mandua/places.h`), and only the list of commands names the apps, to compare
+  them ([commands](0018-commands.md)).
 - An app draws, and turns what the user does into calls to the core. Rules about
   notes, Markdown, encryption and synchronization live only in the core.
 - An app never includes files of another app.
