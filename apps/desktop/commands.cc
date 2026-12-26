@@ -223,6 +223,13 @@ void MainFrame::Run(const Command& command) {
   });
 }
 
+void MainFrame::RunTyped(const TypedCommand& typed) {
+  if (!typed.argument.empty()) return OpenPalette(Utf(typed.argument));
+  for (const Command& command : Commands()) {
+    if (command.id == typed.id) return Run(command);
+  }
+}
+
 const MainFrame::Command* MainFrame::CommandNamed(const wxString& title) {
   for (const Command& command : Commands()) {
     if (command.id && Title(command) == title) return &command;

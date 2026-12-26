@@ -37,7 +37,8 @@ a real keyboard.
 | History | `u`, `Ctrl+R` |
 | Selection | `v`, `V`, `o`, `J` |
 | Clipboard | `"+` or `"*` before `y d c x p` and the like |
-| Commands | `:w :q :wq :x`, `:12`, `:s` |
+| Commands | `:w :q :wq :x`, `:12`, `:s` and those below, `ZZ` |
+| Notes | `gt gT` for tabs, `gf gd` to follow a link |
 
 Counts work before commands and motions. Insert mode and everything typed in it
 undo as one step. CRLF notes keep CRLF line endings. As in Vim, a final line
@@ -69,8 +70,26 @@ As in Vim, motions, undo and `:` commands are not repeated.
 
 ### Commands
 
-- `:w` saves. `:q` closes the note, saving it as closing always does; in the
-  terminal it returns to the list. `:wq` and `:x` do the same.
+- `:` also runs commands of the app, by the names they have in Vim, short or whole:
+
+  | Typed | Does |
+  | --- | --- |
+  | `:w :wa :up` | Save |
+  | `:q :wq :x :bd :close`, `ZZ` | Close the note, saving it as closing always does; in the terminal it returns to the list |
+  | `:qa :wqa :xa` | Quit |
+  | `:only` | Close the other tabs |
+  | `:e name`, `:find name`, `:b name`, `:ls` | Open or create a note, through the finder |
+  | `:new`, `:enew`, `:tabnew` | New note |
+  | `:bn :bp`, `:tabn :tabp` | Next and previous tab |
+  | `:sp :vs` | Split |
+  | `:u :red` | Undo, redo |
+  | `:help` | Every command |
+  | `:preview`, `:sync`, `:settings` | What Vim lacks |
+
+- A final `!` changes nothing, except in `:q!`, `:qa!`, `:e!` and `ZQ`. Those mean to
+  throw edits away, but notes save themselves, so they say so and do nothing.
+- In the terminal, `:` works in the list of notes too, as those used to Vim press
+  `Esc` once more than needed. `:q` quits there.
 - `:s/old/new/` replaces the first match of the line, and with `g` all of them.
   `:%s` covers the note, `:2,5s` those lines, and `:` in a selection its lines.
   `.` and `$` name the current and last line. Text is plain and case matters;
@@ -80,7 +99,8 @@ As in Vim, motions, undo and `:` commands are not repeated.
 
 ## Not included
 
-Regular expressions, macros, marks, named registers and other `:` commands.
+Regular expressions, macros, marks, named registers, `:w` with another name and other
+`:` commands.
 Unsupported keys in Normal mode do nothing.
 
 ## Acceptance criteria

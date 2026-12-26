@@ -211,6 +211,9 @@ MainFrame::MainFrame(const std::filesystem::path& root)
        [this](Document& document) {
          documents_->Close(document);
        },
+       [this](const TypedCommand& command) {
+         RunTyped(command);
+       },
        [this](Document& document) {
          TabMenu(document);
        },

@@ -672,7 +672,7 @@ bool Editor::Feed(std::string_view key) {
   }
   if (before == VimMode::kInsert && mode != VimMode::kInsert) EndUndoAction();
   ShowMode();
-  if (result.action != VimResult::Action::kNone && act_) act_(result.action);
+  if (result.command && act_) act_(*result.command);
   return true;
 }
 

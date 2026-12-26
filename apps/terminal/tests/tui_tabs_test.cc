@@ -110,6 +110,39 @@ TEST_CASE("tabs: Vim closes them, and what it copied goes along") {
   CHECK(Tabs(bench).empty());
 }
 
+TEST_CASE("tabs: Vim commands work in the note and in the list") {
+  Bench bench("one\n", "vim=on\n");
+  Write(bench, "b.md", "b\n");
+  CHECK(Says(bench, "Alt+V"));
+  Type(bench.tui, "x:w");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench) == "ne\n");
+  CHECK(Says(bench, "Saved n"));
+  // Another note, by its name.
+  Type(bench.tui, ":e b");
+  bench.Press(Event::Return).Press(Event::Return);
+  CHECK(Tabs(bench).find("b ×") != std::string::npos);
+  Type(bench.tui, "gT:q!");
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "Notes save"));
+  Type(bench.tui, "x");
+  // Esc once more than needed leads to the list, where they work too.
+  bench.Press(Event::Escape, 2);
+  Type(bench.tui, ":w");
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "Saved n"));
+  CHECK(Disk(bench) == "e\n");
+  Type(bench.tui, ":frob");
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "Not a command: frob"));
+  Type(bench.tui, ":q");
+  bench.Press(Event::Escape);
+  CHECK(bench.quits == 0);
+  Type(bench.tui, ":wq");
+  bench.Press(Event::Return);
+  CHECK(bench.quits == 1);
+}
+
 TEST_CASE("tabs: they follow renames, trash and changes from elsewhere") {
   Bench bench("n\n");
   Write(bench, "f/a.md", "a [[n]]\n");

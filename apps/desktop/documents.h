@@ -169,6 +169,8 @@ class Documents : public wxPanel {
     std::function<void(const std::string& reason)> failed;
     /** @brief The user asked to close a tab. */
     std::function<void(Document&)> close;
+    /** @brief Vim asked for a command about the current tab. */
+    std::function<void(const TypedCommand&)> command;
     /** @brief A context menu was requested for a tab. */
     std::function<void(Document&)> tab_menu;
     /** @brief A context menu was requested in an editor. */

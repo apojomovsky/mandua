@@ -28,8 +28,8 @@ struct EditorHost {
   std::function<void(const std::string&)> copy;
   /** @brief The text changed. */
   std::function<void()> changed;
-  /** @brief Vim asked to save or close the note. */
-  std::function<void(VimResult::Action)> act;
+  /** @brief Vim asked for a command of the app. */
+  std::function<void(const TypedCommand&)> run;
 };
 
 /** @brief Markdown editor drawn with terminal cells.

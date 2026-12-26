@@ -55,7 +55,8 @@ the [attachments specification](../specs/0013-attachments.md).
 
 For the desktop and terminal apps. Off by default; the choice is kept with the notes, so
 both share it. It covers the everyday motions, operators, text objects, visual selection and
-undo, `.` to repeat, `/` to search, the clipboard as `"+`, and `:w`, `:q` and `:s`, but not
+undo, `.` to repeat, `/` to search, the clipboard as `"+`, and commands such as `:w`, `:q`, `:e name`,
+`:vs`, `:preview` and `:s`, but not
 regular expressions, named registers or macros. In the terminal, copying to the clipboard
 needs a terminal that allows it (OSC 52). See the [Vim mode
 specification](../specs/0007-vim-mode.md) for the supported keys.

@@ -423,14 +423,9 @@ void Documents::Watch(Document& document) {
   editor.OnModeChange([this, page] {
     if (page == Current() && handlers_.changed) handlers_.changed();
   });
-  editor.OnVimAction([this, page](VimResult::Action action) {
-    CallAfter([this, page, action] {
-      if (!Contains(page)) return;
-      if (action == VimResult::Action::kSave) {
-        Save(*page);
-      } else if (handlers_.close) {
-        handlers_.close(*page);
-      }
+  editor.OnVimCommand([this, page](const TypedCommand& command) {
+    CallAfter([this, page, command] {
+      if (Contains(page) && handlers_.command) handlers_.command(command);
     });
   });
   editor.OnLinks(

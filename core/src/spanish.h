@@ -49,6 +49,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Allow Access", "Permitir acceso"},
     {"Allow unencrypted HTTP (trusted networks only)",
      "Permitir HTTP sin cifrar (solo en redes de confianza)"},
+    {"Alt+V preview", "Alt+V vista previa"},
     {"Android does not let Mandu'a reach computers of your own network. If "
      "your server is there, allow access to nearby devices.",
      "Android no permite que Mandu'a se conecte a las computadoras de tu "
@@ -261,33 +262,23 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Live preview", "Vista previa en vivo"},
     {"Ln {0}, Col {1}", "Lín {0}, Col {1}"},
     {"Made with", "Hecho con"},
-    {"Mandu'a keeps your notes as Markdown files, on your computers only.\n"
-     "\n"
-     "  mandua [folder]               Open the terminal app; also mandua tui\n"
-     "  mandua gui [folder]           Open the desktop app\n"
-     "  mandua folder [folder]        Show or choose the folder of your notes\n"
-     "  mandua connect [folder]       Connect it to your server\n"
-     "  mandua sync [folder]          Synchronize now\n"
-     "  mandua status [folder]        Tell how everything is\n"
-     "\n"
-     "  mandua agent install          Let AI agents of this computer use the "
-     "notes\n"
-     "  mandua agent install you@host    or those of another\n"
-     "      --read-only  --dir <folder there>  --setup  --yes\n"
-     "  mandua agent uninstall [you@host]\n"
-     "\n"
-     "  mandua server install you@host   Install or update a server\n"
-     "      --dir <folder there>  --address <host>  --port <n>  --listen "
-     "<address>\n"
-     "  mandua server code|backup|restore|uninstall [you@host]\n"
-     "      --file <copy>\n"
-     "\n"
-     "  mandua mcp [--read-only] [folder]  The MCP server, which agents start\n"
-     "  mandua version\n"
-     "\n"
-     "For scripts:\n"
-     "  mandua <folder> list|show|put|delete|search [<note or phrase>]\n"
-     "  mandua <folder> sync [setup [<url> [--allow-http]]]\n",
+    {"Mandu'a keeps your notes as Markdown files, on your computers only.\n\n  "
+     "mandua [folder]               Open the terminal app; also mandua tui\n  "
+     "mandua gui [folder]           Open the desktop app\n  mandua folder "
+     "[folder]        Show or choose the folder of your notes\n  mandua "
+     "connect [folder]       Connect it to your server\n  mandua sync [folder] "
+     "         Synchronize now\n  mandua status [folder]        Tell how "
+     "everything is\n\n  mandua agent install          Let AI agents of this "
+     "computer use the notes\n  mandua agent install you@host    or those of "
+     "another\n      --read-only  --dir <folder there>  --setup  --yes\n  "
+     "mandua agent uninstall [you@host]\n\n  mandua server install you@host   "
+     "Install or update a server\n      --dir <folder there>  --address <host> "
+     " --port <n>  --listen <address>\n  mandua server "
+     "code|backup|restore|uninstall [you@host]\n      --file <copy>\n\n  "
+     "mandua mcp [--read-only] [folder]  The MCP server, which agents start\n  "
+     "mandua version\n\nFor scripts:\n  mandua <folder> "
+     "list|show|put|delete|search [<note or phrase>]\n  mandua <folder> sync "
+     "[setup [<url> [--allow-http]]]\n",
      "Mandu'a guarda tus notas como archivos Markdown, solo en tus "
      "computadoras.\n\n  mandua [carpeta]              Abrir la aplicación de "
      "terminal (o mandua tui)\n  mandua gui [carpeta]          Abrir la "
@@ -370,6 +361,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Note root is not a directory",
      "La ubicación de las notas no es una carpeta"},
     {"Notes", "Notas"},
+    {"Notes save themselves: u undoes, and :q closes",
+     "Las notas se guardan solas: u deshace y :q cierra"},
     {"Notes that link to the open one",
      "Notas que enlazan a la que está abierta"},
     {"Nothing", "Nada"},
@@ -390,9 +383,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Offline", "Sin conexión"},
     {"Offline, changes to send", "Sin conexión, cambios por enviar"},
     {"On the other device choose Connect to Server and paste this code. It "
-     "will also ask for the passphrase, or the recovery key.\n"
-     "\n"
-     "The code gives access to the server: send it only to yourself.",
+     "will also ask for the passphrase, or the recovery key.\n\nThe code gives "
+     "access to the server: send it only to yourself.",
      "En el otro dispositivo, elige \"Conectar al servidor\" y pega este "
      "código. También te pedirá la frase de contraseña o la clave de "
      "recuperación.\n\nEl código da acceso al servidor: envíatelo solo a ti."},
@@ -551,8 +543,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"The connection code is not complete; copy all of it",
      "El código de conexión no está completo; cópialo entero"},
     {"The connection code is the one that installing the server printed. To "
-     "see it\n"
-     "again: mandua server code you@host, or Add Another Device in an app.",
+     "see it\nagain: mandua server code you@host, or Add Another Device in an "
+     "app.",
      "El código de conexión es el que apareció al instalar el servidor. Para "
      "verlo\notra vez: mandua server code usuario@equipo, o \"Agregar otro "
      "dispositivo\"\nen una aplicación."},
@@ -592,10 +584,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "Mandu'a con sus propios comandos"},
     {"There is no room for another pane", "No hay lugar para otro panel"},
     {"There is only one pane", "Hay un solo panel"},
-    {"These notes are not connected to a server\n"
-     "Click to connect them",
-     "Estas notas no están conectadas a un servidor\n"
-     "Haz clic para conectarlas"},
+    {"These notes are not connected to a server\nClick to connect them",
+     "Estas notas no están conectadas a un servidor\nHaz clic para "
+     "conectarlas"},
     {"These notes are not connected to a server yet. To do it: mandua connect",
      "Estas notas aún no están conectadas a un servidor. Para hacerlo: mandua "
      "connect"},
@@ -824,6 +815,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "⏎ siguiente  ↑↓ anterior, siguiente  Esc volver a la nota"},
     {"⏎ rename  / moves to a folder  Esc cancel",
      "⏎ renombrar  / mueve a una carpeta  Esc cancelar"},
+    {"⏎ run  e name  vs split  preview  qa quit  Esc cancel",
+     "⏎ ejecutar  e nombre  vs dividir  preview  qa salir  Esc cancelar"},
     {"⏎ ←→ fold  n new note here  f new folder  r rename or move  d trash  / "
      "search",
      "⏎ ←→ plegar  n nota aquí  f carpeta  r renombrar  d papelera  / buscar"},

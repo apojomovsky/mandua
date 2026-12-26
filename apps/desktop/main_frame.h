@@ -68,6 +68,7 @@ class MainFrame : public wxFrame {
   void Peek(MarkdownView& view, const ListItem& item);
   void BuildMenus();
   void Run(const Command& command);
+  void RunTyped(const TypedCommand& typed);
   wxWindow* BuildSidebar(wxWindow* parent);
   wxWindow* BuildContent(wxWindow* parent);
   wxWindow* BuildEmptyState(wxWindow* parent);

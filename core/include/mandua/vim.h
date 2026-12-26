@@ -7,6 +7,8 @@
 #include <string_view>
 #include <utility>
 
+#include "mandua/commands.h"
+
 namespace mandua {
 
 /** @brief Modal editing state. */
@@ -22,12 +24,18 @@ struct TextEdit {
   std::string text;
 };
 
+/** @brief Command of the app that was typed, as in `:e plan`. */
+struct TypedCommand {
+  /** @brief The command. */
+  CommandId id = CommandId::kSave;
+  /** @brief What it is about; usually empty. */
+  std::string argument = {};
+};
+
 /** @brief What the editor must do after a key. */
 struct VimResult {
   /** @brief Request for the editor's own undo history. */
   enum class History { kNone, kUndo, kRedo };
-  /** @brief Request about the note as a whole. Closing also saves. */
-  enum class Action { kNone, kSave, kClose };
 
   /** @brief False if the editor should process the key itself. */
   bool handled = false;
@@ -41,11 +49,18 @@ struct VimResult {
   std::size_t selection_end = 0;
   /** @brief Undo or redo request. */
   History history = History::kNone;
-  /** @brief Request to save or close the note. */
-  Action action = Action::kNone;
+  /** @brief Request for a command of the app. Closing also saves. */
+  std::optional<TypedCommand> command;
   /** @brief Why nothing happened, or what did; usually empty. */
   std::string message;
 };
+
+/** @brief Finds the command of the app that Vim users call by another name.
+ * @param typed What follows `:`, such as `wq` or `e name`.
+ * @return The command, or nothing if there is none.
+ * @throws std::invalid_argument if it cannot be done here, saying why.
+ */
+[[nodiscard]] std::optional<TypedCommand> CommandTyped(std::string_view typed);
 
 /** @brief Vim key handling over a UTF-8 buffer owned by the caller.
  *

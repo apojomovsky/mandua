@@ -363,15 +363,46 @@ TEST_CASE("Vim reaches the clipboard only when asked to") {
 }
 
 TEST_CASE("Vim commands save, close and replace text") {
-  using Action = mandua::VimResult::Action;
+  using mandua::CommandId;
   Editor editor("|abc");
-  CHECK(editor.Type(":w<CR>").last.action == Action::kSave);
-  for (const auto* keys : {":q<CR>", ":wq<CR>", ":x<CR>"}) {
-    CHECK(editor.Type(keys).last.action == Action::kClose);
+  const auto asked = [&](const std::string& keys) {
+    const auto& command = editor.Type(keys).last.command;
+    REQUIRE(command);
+    CHECK(editor.last.message.empty());
+    return command->id;
+  };
+  for (const auto* keys : {":w<CR>", ":w!<CR>", ":wa<CR>", ": w <CR>"}) {
+    CHECK(asked(keys) == CommandId::kSave);
   }
+  for (const auto* keys :
+       {":q<CR>", ":wq<CR>", ":x<CR>", ":wq!<CR>", ":bd<CR>", "ZZ"}) {
+    CHECK(asked(keys) == CommandId::kCloseTab);
+  }
+  CHECK(asked(":qa<CR>") == CommandId::kQuit);
+  CHECK(asked(":wqa<CR>") == CommandId::kQuit);
+  CHECK(asked(":vs<CR>") == CommandId::kSplitRight);
+  CHECK(asked(":preview<CR>") == CommandId::kPreview);
+  CHECK(asked("gt") == CommandId::kNextTab);
+  CHECK(asked("gT") == CommandId::kPreviousTab);
+  CHECK(asked("gf") == CommandId::kFollowLink);
+  CHECK(asked(":e  my plan <CR>") == CommandId::kQuickOpen);
+  CHECK(editor.last.command->argument == "my plan");
+  // Every edit is saved, so none can be thrown away by leaving.
+  for (const auto* keys : {":q!<CR>", ":qa!<CR>", ":e!<CR>", "ZQ"}) {
+    editor.Type(keys);
+    CHECK_FALSE(editor.last.command);
+    CHECK(editor.last.message.starts_with("Notes save themselves"));
+  }
+  for (const auto* keys : {":w other<CR>", ":2w<CR>", ":!<CR>"}) {
+    editor.Type(keys);
+    CHECK_FALSE(editor.last.command);
+    CHECK(editor.last.message.starts_with("Not a command"));
+  }
+  CHECK(editor.Type("Zx").Marked() == "|abc");
+  CHECK(Run("a\n|b", "gg") == "|a\nb");
   editor.Type(":frob<CR>");
   CHECK(editor.last.message == "Not a command: frob");
-  CHECK(editor.last.action == Action::kNone);
+  CHECK_FALSE(editor.last.command);
   CHECK(editor.Marked() == "|abc");
 
   CHECK(Run("|a\nb\nc", ":2<CR>") == "a\n|b\nc");

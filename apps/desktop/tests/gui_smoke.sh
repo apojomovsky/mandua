@@ -171,6 +171,7 @@ grep -q "chipa" "$notes/Groceries.md" || fail "quit did not save"
 
 # Vim mode: enabled from settings, applied to the real file and remembered.
 printf 'uno dos\ntres\n' >"$notes/vim.md"
+printf 'extra\n' >"$notes/extra.md"
 start
 key ctrl+comma
 shot 08-settings
@@ -211,6 +212,16 @@ text ":w"
 key Return
 sleep 0.4
 printf 'ch3 dos\ntr3s\n' | cmp - "$notes/vim.md" || fail "Vim replace failed"
+# Commands of the app by their names in Vim: another note, and back.
+text ":e extra"
+key Return
+shot 09-vim-open
+key Return
+text "x:w"
+key Return
+sleep 0.4
+grep -q "^xtra$" "$notes/extra.md" || fail "Vim did not open another note"
+text "gT"
 key ctrl+u
 text "ux."
 text "uu:q"

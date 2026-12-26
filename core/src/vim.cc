@@ -165,6 +165,75 @@ struct Motion {
   bool inclusive = false;
 };
 
+struct ExName {
+  std::string_view name;
+  CommandId id;
+};
+// The names of Vim, whole and as short as people type them.
+constexpr ExName kExNames[] = {
+    {"w", CommandId::kSave},
+    {"write", CommandId::kSave},
+    {"up", CommandId::kSave},
+    {"update", CommandId::kSave},
+    {"wa", CommandId::kSave},
+    {"wall", CommandId::kSave},
+    {"q", CommandId::kCloseTab},
+    {"quit", CommandId::kCloseTab},
+    {"wq", CommandId::kCloseTab},
+    {"x", CommandId::kCloseTab},
+    {"xit", CommandId::kCloseTab},
+    {"clo", CommandId::kCloseTab},
+    {"close", CommandId::kCloseTab},
+    {"bd", CommandId::kCloseTab},
+    {"bdelete", CommandId::kCloseTab},
+    {"tabc", CommandId::kCloseTab},
+    {"tabclose", CommandId::kCloseTab},
+    {"on", CommandId::kCloseOthers},
+    {"only", CommandId::kCloseOthers},
+    {"tabo", CommandId::kCloseOthers},
+    {"tabonly", CommandId::kCloseOthers},
+    {"qa", CommandId::kQuit},
+    {"qall", CommandId::kQuit},
+    {"wqa", CommandId::kQuit},
+    {"wqall", CommandId::kQuit},
+    {"xa", CommandId::kQuit},
+    {"xall", CommandId::kQuit},
+    {"e", CommandId::kQuickOpen},
+    {"edit", CommandId::kQuickOpen},
+    {"fin", CommandId::kQuickOpen},
+    {"find", CommandId::kQuickOpen},
+    {"b", CommandId::kQuickOpen},
+    {"buffer", CommandId::kQuickOpen},
+    {"ls", CommandId::kQuickOpen},
+    {"buffers", CommandId::kQuickOpen},
+    {"ene", CommandId::kNewNote},
+    {"enew", CommandId::kNewNote},
+    {"new", CommandId::kNewNote},
+    {"tabnew", CommandId::kNewNote},
+    {"bn", CommandId::kNextTab},
+    {"bnext", CommandId::kNextTab},
+    {"tabn", CommandId::kNextTab},
+    {"tabnext", CommandId::kNextTab},
+    {"bp", CommandId::kPreviousTab},
+    {"bprevious", CommandId::kPreviousTab},
+    {"tabp", CommandId::kPreviousTab},
+    {"tabprevious", CommandId::kPreviousTab},
+    {"sp", CommandId::kSplitDown},
+    {"split", CommandId::kSplitDown},
+    {"vs", CommandId::kSplitRight},
+    {"vsplit", CommandId::kSplitRight},
+    {"u", CommandId::kUndo},
+    {"undo", CommandId::kUndo},
+    {"red", CommandId::kRedo},
+    {"redo", CommandId::kRedo},
+    {"h", CommandId::kPalette},
+    {"help", CommandId::kPalette},
+    // What Vim lacks.
+    {"preview", CommandId::kPreview},
+    {"sync", CommandId::kSync},
+    {"settings", CommandId::kSettings},
+};
+
 enum class Parse { kIncomplete, kInvalid, kDone };
 
 std::optional<Range> Word(const Text& text, std::size_t p, bool around) {
@@ -306,14 +375,8 @@ class VimCommand {
     } else if (ex->command.size() > 2 && ex->command.front() == 's' &&
                std::ispunct(static_cast<unsigned char>(ex->command[1]))) {
       Substitute(*ex);
-    } else if (ex->command == "w" && !ex->ranged) {
-      result_.action = VimResult::Action::kSave;
-    } else if ((ex->command == "q" || ex->command == "wq" ||
-                ex->command == "x") &&
-               !ex->ranged) {
-      result_.action = VimResult::Action::kClose;
     } else {
-      result_.message = Tr("Not a command: {0}", typed);
+      RunTyped(ex->ranged ? "" : ex->command, typed);
     }
     Select();
     return std::move(result_);
@@ -433,6 +496,17 @@ class VimCommand {
       }
     }
     return ex;
+  }
+
+  void RunTyped(std::string_view command, std::string_view typed) {
+    try {
+      result_.command = CommandTyped(command);
+      if (!result_.command) {
+        result_.message = Tr("Not a command: {0}", typed);
+      }
+    } catch (const std::invalid_argument& error) {
+      result_.message = error.what();
+    }
   }
 
   // `s/old/new/flags`, where any punctuation can stand for the slash.
@@ -1087,6 +1161,21 @@ class VimCommand {
       case ':':
         vim_.prompt_ = ":";
         break;
+      case 'Z': {
+        if (Done()) return Parse::kIncomplete;
+        const auto next = Read();
+        if (next != "Z" && next != "Q") return Parse::kInvalid;
+        RunTyped(next == "Z" ? "x" : "q!", "ZQ");
+        break;
+      }
+      case 'g':
+        if (Done()) return Parse::kIncomplete;
+        if (const auto id = AfterG(vim_.pending_[at_])) {
+          Read();
+          result_.command = TypedCommand{*id};
+          break;
+        }
+        return MoveBy(key, count);
       case 'u':
         result_.history = VimResult::History::kUndo;
         break;
@@ -1095,15 +1184,25 @@ class VimCommand {
         vim_.anchor_ = vim_.cursor_ = text_.Clamp(cursor_);
         Enter(c == 'v' ? VimMode::kVisual : VimMode::kVisualLine);
         break;
-      default: {
-        Motion motion;
-        const auto parsed = Move(key, cursor_, count, 0, motion);
-        if (parsed != Parse::kDone) return parsed;
-        result_.cursor = text_.Clamp(motion.target);
-        break;
-      }
+      default:
+        return MoveBy(key, count);
     }
     return Parse::kDone;
+  }
+
+  Parse MoveBy(const std::string& key, std::size_t count) {
+    Motion motion;
+    const auto parsed = Move(key, cursor_, count, 0, motion);
+    if (parsed == Parse::kDone) result_.cursor = text_.Clamp(motion.target);
+    return parsed;
+  }
+
+  // What `g` starts, other than motions.
+  static std::optional<CommandId> AfterG(char next) {
+    if (next == 't') return CommandId::kNextTab;
+    if (next == 'T') return CommandId::kPreviousTab;
+    if (next == 'f' || next == 'd') return CommandId::kFollowLink;
+    return std::nullopt;
   }
 
   void MeasureSelection() {
@@ -1314,6 +1413,34 @@ void Vim::RememberInserted(std::string_view text) {
     while (tail > 0 && Continuation(text[text.size() - tail])) --tail;
   }
   change_.inserted = text.substr(begin, text.size() - tail - begin);
+}
+
+std::optional<TypedCommand> CommandTyped(std::string_view typed) {
+  const auto trim = [](std::string_view text) {
+    const auto first = text.find_first_not_of(' ');
+    if (first == std::string_view::npos) return std::string_view();
+    return text.substr(first, text.find_last_not_of(' ') - first + 1);
+  };
+  typed = trim(typed);
+  const auto end = typed.find(' ');
+  auto name = typed.substr(0, end);
+  const auto argument =
+      end == std::string_view::npos ? "" : trim(typed.substr(end));
+  const bool forced = name.ends_with('!');
+  if (forced) name.remove_suffix(1);
+  const auto* const found = std::find_if(
+      std::begin(kExNames), std::end(kExNames), [&](const ExName& known) {
+        return known.name == name;
+      });
+  if (found == std::end(kExNames)) return std::nullopt;
+  if (forced && (name.starts_with('q') || name == "e" || name == "edit")) {
+    throw std::invalid_argument(
+        Tr("Notes save themselves: u undoes, and :q closes"));
+  }
+  const bool takes =
+      found->id == CommandId::kQuickOpen || found->id == CommandId::kNewNote;
+  if (!argument.empty() && !takes) return std::nullopt;
+  return TypedCommand{found->id, std::string(argument)};
 }
 
 VimResult Vim::Select(std::string_view text, std::size_t anchor,

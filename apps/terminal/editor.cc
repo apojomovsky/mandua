@@ -1251,7 +1251,7 @@ bool Editor::FeedVim(std::string_view key) {
   select_end_ = result.selection_end;
   if (result.history == VimResult::History::kUndo) Undo();
   if (result.history == VimResult::History::kRedo) Redo();
-  if (result.action != VimResult::Action::kNone) host_.act(result.action);
+  if (result.command) host_.run(*result.command);
   return true;
 }
 

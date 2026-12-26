@@ -96,7 +96,7 @@ class Editor : public wxStyledTextCtrl {
   /** @brief Sets what `:w` and `:q` do.
    * @param act Receives the request; must not destroy the editor at once.
    */
-  void OnVimAction(std::function<void(VimResult::Action)> act) {
+  void OnVimCommand(std::function<void(const TypedCommand&)> act) {
     act_ = std::move(act);
   }
 
@@ -203,7 +203,7 @@ class Editor : public wxStyledTextCtrl {
   Vim vim_;
   bool vim_enabled_ = false;
   wxString message_;
-  std::function<void(VimResult::Action)> act_;
+  std::function<void(const TypedCommand&)> act_;
   bool restoring_ = false;
   int restored_at_ = -1;
   std::function<void()> mode_changed_;

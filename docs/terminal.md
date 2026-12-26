@@ -27,12 +27,13 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `b`, `Ctrl+B` | Hide the list while editing, or show it |
 | `Ctrl+\` | Split: move the tab to a new pane on the right |
 | `F6`, `Shift+F6` | Next and previous pane |
-| `v`, `Alt+V` | Show the formatted note beside its source |
+| `v`, `Alt+V` | Show the formatted note, with its diagrams, beside its source |
 | `m` | Turn mouse support off, or on again |
 | `s` | Sync now |
 | `Ctrl+S` | Save |
 | `Esc` | Save and stop editing; press it again to return to the list |
 | `i`, `Enter` | Edit again after `Esc` |
+| `:` | A command as in [Vim](writing.md#vim-mode), such as `:e name`, `:vs`, `:preview` or `:q` |
 | `q`, `Ctrl+Q` | Save and quit; `Ctrl+C` too, from the list |
 
 While editing, notes look formatted as on the desktop: symbols show only on the

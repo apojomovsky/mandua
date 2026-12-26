@@ -127,7 +127,7 @@ struct Item {
 };
 
 // What a name is asked for.
-enum class Naming { kNote, kFolder, kRename };
+enum class Naming { kNote, kFolder, kRename, kCommand };
 
 std::string FolderOf(const std::string& path) {
   const auto slash = path.find_last_of('/');
@@ -503,12 +503,21 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kEditor) {
       const bool typing = tab_->editor->Typing();
       const bool plain = !settings_.vim_mode && !tab_->session.ReadOnly();
-      keys = (typing  ? Tr("Esc stop editing")
-              : plain ? Tr("i edit  Esc back")
-                      : Tr("Esc back")) +
-             "  " + Tr("Ctrl+P open  Ctrl+F find  Ctrl+T format") + "  " +
-             (root_->tabs.empty() ? Tr("F6 pane") : Tr("Ctrl+] link")) + "  " +
-             Tr("Ctrl+Q quit");
+      const std::string first = typing  ? Tr("Esc stop editing")
+                                : plain ? Tr("i edit  Esc back")
+                                        : Tr("Esc back");
+      // The preview is where diagrams are seen, so it goes before the rest.
+      const std::string preview = "  " + Tr("Alt+V preview");
+      const std::string rest =
+          "  " + Tr("Ctrl+P open  Ctrl+F find  Ctrl+T format") + "  " +
+          (root_->tabs.empty() ? Tr("F6 pane") : Tr("Ctrl+] link")) + "  " +
+          Tr("Ctrl+Q quit");
+      keys = first + preview + rest;
+      shorten();
+      if (!fits()) {
+        keys = first + rest;
+        shorten();
+      }
       if (!tab_->editor->VimPrompt().empty()) {
         prompt = hbox({text(" " + Printable(tab_->editor->VimPrompt())),
                        text(" ") | inverted});
@@ -560,13 +569,16 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kName) {
       const bool rename = naming_ == Naming::kRename;
       const auto label = rename ? " " + Tr("New name:") + " "
+                         : naming_ == Naming::kCommand ? std::string(" :")
                          : naming_ == Naming::kFolder
                              ? " " + Tr("New folder:") + " "
                              : " " + Tr("New note:") + " ";
       prompt = hbox({text(label) | color(Colours().accent), Field(name_) | flex,
                      text(Printable(status_))});
-      keys = rename ? Tr("⏎ rename  / moves to a folder  Esc cancel")
-                    : Tr("⏎ create  / puts it in a folder  Esc cancel");
+      keys = naming_ == Naming::kCommand
+                 ? Tr("⏎ run  e name  vs split  preview  qa quit  Esc cancel")
+             : rename ? Tr("⏎ rename  / moves to a folder  Esc cancel")
+                      : Tr("⏎ create  / puts it in a folder  Esc cancel");
     } else if (mode_ == Mode::kDelete) {
       prompt = text(" " +
                     (target_.folder
@@ -1382,6 +1394,8 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::Escape && !query_.empty()) {
       query_.clear();
       Reload();
+    } else if (event == Event::Character(':')) {
+      AskCommand();
     } else if (event.is_character()) {
       for (const auto& action : Actions()) {
         if (action.key != 0 && event.input() == std::string(1, action.key)) {
@@ -1452,7 +1466,7 @@ class Tui : public ftxui::ComponentBase {
       }
     }
     // Only now, as the editor that asked goes away with its tab.
-    if (std::exchange(closing_, false)) CloseCurrent();
+    if (const auto typed = std::exchange(typed_, std::nullopt)) Run(*typed);
   }
 
   void HandleFormat(const Event& event) {
@@ -1589,6 +1603,9 @@ class Tui : public ftxui::ComponentBase {
         mode_ = Mode::kName;
         throw;
       }
+    } else if (event == Event::Return && naming_ == Naming::kCommand) {
+      mode_ = back_;
+      RunFromList(name_text_);
     } else if (event == Event::Return) {
       CreateNote(name_text_);
     } else {
@@ -1609,6 +1626,36 @@ class Tui : public ftxui::ComponentBase {
     mode_ = Mode::kName;
     status_.clear();
     line_cursor_ = static_cast<int>(name_text_.size());
+  }
+
+  void Run(const TypedCommand& command) {
+    if (!command.argument.empty()) return OpenPalette(command.argument);
+    const auto actions = Actions();
+    const auto action =
+        std::find_if(actions.begin(), actions.end(), [&](const Action& known) {
+          return known.id == command.id;
+        });
+    if (action != actions.end()) (this->*action->run)();
+  }
+
+  // Those used to Vim press Esc once more than needed, and then `:`.
+  void AskCommand() {
+    AskName(Naming::kCommand);
+    name_text_.clear();
+    line_cursor_ = 0;
+  }
+
+  void RunFromList(const std::string& typed) {
+    status_.clear();
+    if (typed.empty()) return;
+    auto command = CommandTyped(typed);
+    if (!command) {
+      status_ = Tr("Not a command: {0}", typed);
+      return;
+    }
+    // There is no note to close here, only the app.
+    if (command->id == CommandId::kCloseTab) command->id = CommandId::kQuit;
+    Run(*command);
   }
 
   void CreateNote(const std::string& name) {
@@ -2556,8 +2603,8 @@ class Tui : public ftxui::ComponentBase {
       tab_->kept = true;
       if (host_.schedule) host_.schedule(settings_.autosave_ms);
     };
-    callbacks.act = [this](VimResult::Action action) {
-      if (Save()) closing_ = action == VimResult::Action::kClose;
+    callbacks.run = [this](const TypedCommand& command) {
+      typed_ = command;
     };
     auto tab = std::make_unique<Tab>(
         workspace_, ftxui::Make<Editor>(settings_, std::move(callbacks)));
@@ -3094,7 +3141,7 @@ class Tui : public ftxui::ComponentBase {
   // What is listed to insert, and the folder it is in.
   std::filesystem::path folder_;
   std::vector<FolderEntry> files_;
-  bool closing_ = false;
+  std::optional<TypedCommand> typed_;
   bool quit_done_ = false;
   // Whether the selection moved by itself, away from the note shown.
   bool strayed_ = false;
