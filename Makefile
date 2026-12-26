@@ -58,7 +58,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help install uninstall program-test print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-connected test lint format tidy docs check clean FORCE
+.PHONY: help install uninstall program-test print-image image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -69,6 +69,10 @@ help:
 	  'android-reset    Forget the emulated phone with its notes' \
 	  'android-check    Run every test of the Android app' \
 	  'android-image    Build its image if absent, which accepts the licences of the Android SDK' \
+	  'release    Build the files that people download, into .build/release' \
+	  'release-test     Try them on several distributions, and the app on Android' \
+	  'release-publish  Put them on GitHub, asking first' \
+	  'pictures   Take the pictures of the documentation again' \
 	  'mcp-config Print the MCP client configuration (NOTES=dir, READ_ONLY=1)' \
 	  'agent-install    Let agents of a computer use the notes (HOST=you@host, DIR=, READ_ONLY=1, SETUP=1, YES=1)' \
 	  'agent-uninstall  Remove that, keeping the notes (HOST=)' \
@@ -334,6 +338,45 @@ android-reset:
 	@[ ! -e .cache/android/avd/mine.running ] || flock -n .cache/android/avd/mine.running true || \
 	  { echo 'Close the emulated phone first.' >&2; exit 1; }
 	rm -rf -- .cache/android/avd/mine.avd .cache/android/avd/mine.ini
+
+RELEASE_IMAGE := mandua-release:$(shell sha256sum docker/release.Dockerfile | cut -c1-16)
+VERSION := $(shell awk '/^project/ { print $$3 }' CMakeLists.txt)
+
+# What people download. The key that signs the app is only on the computer of the author.
+release:
+	@[ -z "$$(git status --porcelain)" ] || { echo 'Commit the changes first: the files say which commit they are.' >&2; exit 1; }
+	@[ -f .cache/android/key.p12 ] || { echo 'The key of the Android app is not here, .cache/android/key.p12: nobody could update it.' >&2; exit 1; }
+	@$(MAKE) --no-print-directory .build/stage android-apk
+	@docker image inspect $(RELEASE_IMAGE) >/dev/null 2>&1 || \
+	  docker build -t $(RELEASE_IMAGE) - <docker/release.Dockerfile
+	docker run --rm $(DOCKER_OPTIONS) $(RELEASE_IMAGE) sh scripts/release.sh .build/stage \
+	  $(ANDROID_APK) $(VERSION) "$$(git log -1 --format=%ct)" .build/release
+	@git rev-parse HEAD >.build/release/commit
+	@ls -lh .build/release
+
+# The Android app is the one that android-check tries, so that has to be of this commit too.
+release-test: android-image
+	@sh tests/release.sh $(VERSION) $(IMAGE) $(ANDROID_IMAGE)
+	@$(MAKE) --no-print-directory android-check
+	@cp .build/release/commit .build/release/tested
+
+# The pictures of the documentation, when the apps look different.
+pictures: .build/stage android-apk
+	@docker image inspect $(RELEASE_IMAGE) >/dev/null 2>&1 || \
+	  docker build -t $(RELEASE_IMAGE) - <docker/release.Dockerfile
+	@$(MAKE) --no-print-directory -j3 pictures-desktop pictures-terminal pictures-phone
+
+pictures-desktop: PICTURES_RUN = --tmpfs /tmp:exec,mode=1777 $(DOCKER_OPTIONS) $(IMAGE) \
+	  xvfb-run -a -s "-screen 0 2560x1600x24"
+pictures-terminal: PICTURES_RUN = --tmpfs /tmp:exec,mode=1777 $(DOCKER_OPTIONS) $(RELEASE_IMAGE) \
+	  xvfb-run -a -s "-screen 0 2560x1600x24"
+pictures-phone: PICTURES_RUN = $(ANDROID_OPTIONS) $(ANDROID_PHONE) $(ANDROID_IMAGE)
+pictures-desktop pictures-terminal pictures-phone: pictures-%:
+	docker run --rm --init $(PICTURES_RUN) timeout 120 sh scripts/pictures.sh $* .build/stage docs/pictures/notes \
+	  docs/pictures .build/android/apk/mandua-emulator.apk
+
+release-publish:
+	@sh scripts/publish.sh $(VERSION)
 
 # One after the other, as both build with Gradle.
 android-check: android-unit-test

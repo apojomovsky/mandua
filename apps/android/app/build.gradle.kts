@@ -7,16 +7,25 @@ plugins {
 // Made by CMake and copied there by `make`: the library for each processor and the fonts.
 val native = rootProject.file(providers.gradleProperty("mandua.build").get())
 
+// One version for every program.
+val numbers =
+    Regex("""project\(mandua VERSION (\d+)\.(\d+)\.(\d+)""")
+        .find(rootProject.file("../../CMakeLists.txt").readText())!!
+        .groupValues
+        .drop(1)
+        .map(String::toInt)
+
 android {
     namespace = "app.mandua"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "app.mandua"
+        // Belongs to who publishes it, and can never change.
+        applicationId = "io.github.apojomovsky.mandua"
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = numbers[0] * 10000 + numbers[1] * 100 + numbers[2]
+        versionName = numbers.joinToString(".")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets["main"].jniLibs.directories.add(native.resolve("jniLibs").path)

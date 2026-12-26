@@ -37,7 +37,7 @@ using Words = std::vector<std::string>;
 constexpr const char* kUsage =
     R"(Mandu'a keeps your notes as Markdown files, on your computers only.
 
-  mandua [folder]               Open the terminal app
+  mandua [folder]               Open the terminal app; also mandua tui
   mandua gui [folder]           Open the desktop app
   mandua folder [folder]        Show or choose the folder of your notes
   mandua connect [folder]       Connect it to your server
@@ -80,10 +80,22 @@ fs::path Beside(const char* name) {
 // How to call this program from anywhere: the link, if it is to this one.
 fs::path Command() {
   const auto self = fs::read_symlink("/proc/self/exe");
+  // An AppImage is mounted at another place each time. Others may have started
+  // this program, so it has to be the one that it is in.
+  const char* image = std::getenv("APPIMAGE");
+  const char* mounted = std::getenv("APPDIR");
+  if (image != nullptr && mounted != nullptr && *mounted != '\0' &&
+      self.string().starts_with(std::string(mounted) + '/')) {
+    return image;
+  }
   const char* home = std::getenv("HOME");
-  const auto link = fs::path(home == nullptr ? "" : home) / ".local/bin/mandua";
   std::error_code ignored;
-  return fs::equivalent(link, self, ignored) ? link : self;
+  for (const auto& link :
+       {fs::path(home == nullptr ? "" : home) / ".local/bin/mandua",
+        fs::path("/usr/bin/mandua")}) {
+    if (fs::equivalent(link, self, ignored)) return link;
+  }
+  return self;
 }
 
 // Becomes another program; returns only if that fails.
@@ -218,7 +230,7 @@ int Manage(const std::string& what, Words words) {
   setenv("CONNECT", "\"$MANDUA_COMMAND\" connect \"$NOTES\"", 1);
   const auto script = Beside("scripts") / (what + ".sh");
   if (!fs::exists(script)) {
-    return Wrong("this needs the installed program: make install");
+    return Wrong("this needs the whole program, as it is installed");
   }
   Words arguments = {script.string(), action};
   return Become("/bin/sh", arguments);
@@ -263,8 +275,8 @@ std::optional<int> RunCommand(const Words& words) {
   }
   if (name == "agent" || name == "server") return Manage(name, rest);
   if (name == "mcp") return Mcp(rest);
-  const bool known = name == "gui" || name == "folder" || name == "connect" ||
-                     name == "sync" || name == "status";
+  const bool known = name == "gui" || name == "tui" || name == "folder" ||
+                     name == "connect" || name == "sync" || name == "status";
   if (!known) {
     if (words.size() > 1) return std::nullopt;
     if (!fs::is_directory(name)) {
@@ -276,6 +288,9 @@ std::optional<int> RunCommand(const Words& words) {
   if (name == "folder") return Folder(rest);
   const auto folder = rest.empty() ? mandua::NotesFolder() : fs::path(rest[0]);
   if (name == "gui") return OpenDesktop(folder);
+  if (name == "tui") {
+    return Become(Beside("mandua-tui"), {folder.string()});
+  }
   if (name == "connect") return Connect(folder);
   if (name == "status") return mandua::StatusCommand(folder);
   return mandua::SyncCommand(folder, {});

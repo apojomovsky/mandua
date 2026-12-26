@@ -10,7 +10,7 @@ if ! { [ -w /dev/dri/renderD128 ] && sh "$here/emulator.sh" mine -gpu host 2>/de
   sh "$here/emulator.sh" mine -gpu swiftshader_indirect
 fi
 adb install -r "$1" >/dev/null
-adb shell am start -n app.mandua/.MainActivity >/dev/null
+adb shell am start -n io.github.apojomovsky.mandua/app.mandua.MainActivity >/dev/null
 echo "Mandu'a is open. Close the window of the phone to finish; its notes stay."
 echo "For the phone, this computer is 10.0.2.2."
 while adb get-state >/dev/null 2>&1; do sleep 1; done

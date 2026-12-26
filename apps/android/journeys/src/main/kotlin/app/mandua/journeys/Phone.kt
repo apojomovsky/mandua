@@ -126,7 +126,7 @@ open class Phone {
     }
 
     companion object {
-        const val APP = "app.mandua"
+        const val APP = "io.github.apojomovsky.mandua"
         const val FOLDER = "/data/local/tmp/mandua"
         val FIELD: BySelector = By.clazz("android.widget.EditText")
     }
