@@ -82,6 +82,13 @@ install install "$stage" "$prefix" || fail "could not install"
 says "mandua status" "did not say what to do next"
 install install "$stage" "$prefix" || fail "could not update"
 
+# A download installs itself, without being told what or where.
+sh "$prefix/lib/mandua/install.sh" uninstall >"$work/log" 2>&1 || fail "could not remove itself"
+[ ! -e "$prefix/lib/mandua" ] && [ ! -L "$prefix/bin/mandua" ] || fail "did not remove itself"
+sh "$stage/install.sh" >"$work/log" 2>&1 || fail "the download could not install itself"
+if sh "$prefix/lib/mandua/install.sh" >"$work/log" 2>&1; then fail "installed over itself"; fi
+says "installed already" "did not say that it is installed"
+
 # One folder for everything.
 [ "$(mandua folder)" = "$HOME/mandua-notes" ] || fail "another folder by default"
 mandua folder "$HOME/my notes" >"$work/log"
@@ -213,6 +220,8 @@ says "┌" "the terminal app does not draw diagrams"
 says "Second" "the terminal app does not draw diagrams"
 timeout 3 script -qec "mandua" /dev/null </dev/null >"$work/log" 2>&1 || true
 says "my notes" "the terminal app does not run"
+timeout 3 script -qec "mandua tui '$work/drawings'" /dev/null </dev/null >"$work/log" 2>&1 || true
+says "Second" "mandua tui does not open another folder"
 
 # Other computers: the installed program makes the images it sends by itself.
 SERVER_NAME=$screen-server

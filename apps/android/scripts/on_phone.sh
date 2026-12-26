@@ -13,6 +13,7 @@ pictures=$4
 here=$(dirname "$0")
 work=$(mktemp -d)
 there=/data/local/tmp/mandua
+app=io.github.apojomovsky.mandua
 server_pid=
 cleanup() {
   [ -z "$server_pid" ] || kill "$server_pid" 2>/dev/null || true
@@ -79,9 +80,9 @@ test_editor() {
   echo "The editor:"
   adb install "$build/apk/debug.apk" >/dev/null
   adb install "$build/apk/debug-tests.apk" >/dev/null
-  instrument app.mandua.test/androidx.test.runner.AndroidJUnitRunner
-  adb uninstall app.mandua.test >/dev/null
-  adb uninstall app.mandua >/dev/null
+  instrument $app.test/androidx.test.runner.AndroidJUnitRunner
+  adb uninstall $app.test >/dev/null
+  adb uninstall $app >/dev/null
 }
 
 export MANDUA_PASSPHRASE="correct horse battery"

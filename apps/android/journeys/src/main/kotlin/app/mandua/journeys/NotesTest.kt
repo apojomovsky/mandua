@@ -251,7 +251,7 @@ class NotesTest : Phone() {
         tap("Light theme")
         tap("Violet")
         tap("About Mandu'a")
-        text("Mandu'a 0.1.0")
+        see(By.textStartsWith("Mandu'a 0."))
         tap("Licences")
         see(By.textContains("MIT License"))
     }

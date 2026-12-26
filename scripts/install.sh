@@ -1,6 +1,7 @@
 #!/bin/sh
 # Installs the program for this user, or removes it. Never touches notes.
-# Usage: install.sh install <stage> <prefix> | install.sh uninstall <prefix>
+# Usage: install.sh [uninstall], as part of a download or of the installed program
+#        install.sh install <stage> <prefix> | install.sh uninstall <prefix>
 set -eu
 
 fail() {
@@ -8,7 +9,13 @@ fail() {
   exit 1
 }
 
+here=$(cd "$(dirname "$0")" && pwd)
+case $# in
+  0) set -- install "$here" "$HOME/.local" ;;
+  1) set -- "$1" "$HOME/.local" ;;
+esac
 action=$1
+case $action in install | uninstall) ;; *) fail "Usage: install.sh [uninstall]" ;; esac
 if [ "$action" = install ]; then
   stage=$2
   shift
@@ -39,6 +46,8 @@ if [ "$action" = uninstall ]; then
   exit
 fi
 
+[ -f "$stage/mandua-gui" ] || fail "The program is not in $stage."
+[ "$stage" != "$program" ] || fail "This one is installed already."
 [ "$(uname -m)" = x86_64 ] || fail "Mandu'a only runs on x86_64 for now."
 version=$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d' ' -f2)
 [ "$(printf '2.38\n%s\n' "${version:-0}" | sort -V | head -n 1)" = 2.38 ] ||
@@ -60,7 +69,7 @@ Name=Mandu'a
 Comment=Your second brain
 Exec="$program/mandua-gui"
 Icon=$icon
-Categories=Office;Utility;
+Categories=Office;
 StartupWMClass=mandua-gui
 Terminal=false
 END
@@ -71,12 +80,13 @@ echo
 missing=$(ldd "$program/mandua-gui" | sed -n 's/^[[:space:]]*\([^ ]*\) => not found.*/\1/p')
 if [ -n "$missing" ]; then
   echo "The desktop app lacks some libraries of this system:" $missing
-  echo "They usually come with GTK 3: sudo apt install libgtk-3-0t64"
+  echo "They usually come with GTK 3: sudo apt install libgtk-3-0t64, or gtk3 elsewhere"
   echo
 fi
 echo "Open Mandu'a from the applications menu, or run: mandua"
 echo "Your notes: $("$link" folder)"
 echo "To see how everything is: mandua status"
+echo "To remove it: $program/install.sh uninstall"
 case :$PATH: in
   *":$prefix/bin:"*) ;;
   *)

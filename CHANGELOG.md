@@ -1,0 +1,18 @@
+# Changes
+
+## 0.1.0
+
+The first release.
+
+- Desktop app for Linux: tabs, split panes, formatting while you type, diagrams, backlinks.
+- Terminal app with the same features, for keyboard and mouse.
+- Android app, run only in an emulator so far.
+- A server of your own with end-to-end encryption, installed with one command.
+- An MCP server for AI agents, which can be read-only.
+
+This is early software: keep a backup of your notes. The encryption design has had no security
+audit, so do not expose the server to the internet.
+
+On Debian 13, Ubuntu 24.04 or newer, take the `.deb`. On other distributions with glibc 2.38 or
+newer, take the AppImage, or the `tar.gz` to install it in your home directory. All are for
+x86_64. The `.apk` is for Android 11 or newer.

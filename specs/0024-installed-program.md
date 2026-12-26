@@ -86,7 +86,9 @@ Accepted costs: the programs need x86_64 and glibc 2.38, which installing checks
 MCP server loses the isolation of a container, though it still reaches only the
 folder it is given.
 
-Not included: packages to download, choosing the folder from the apps, connecting a
+Packages to download are in [spec 0029](0029-releases.md).
+
+Not included: choosing the folder from the apps, connecting a
 device without the passphrase, a list of devices.
 
 ## Acceptance criteria
