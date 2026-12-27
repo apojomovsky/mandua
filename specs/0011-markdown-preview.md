@@ -26,7 +26,7 @@ it, nor code, tables and images. The file only has the `[x]`.
 - Theme, accent, zoom, fonts and column width apply to the preview.
 - It looks like the editor with live preview: the same height of rows, sizes of
   headings, column, marks of lists and tasks, colours of code and links, and one row
-  between blocks. Tables, images and diagrams are what it adds.
+  between blocks.
 - Switching keeps the place: what was at the top stays there, and going back without
   having scrolled returns to exactly where the editor was.
 - Clicking a link to another note opens it. Other addresses are copied to the

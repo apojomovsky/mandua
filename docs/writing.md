@@ -10,9 +10,21 @@ and clicking a checkbox ticks it, which strikes its text through. *Toggle Live P
 switches to plain source. A row of buttons above the note sets the text style and adds bold,
 italic, lists, checklists, quotes, code and links; the same actions are in the Format menu and
 the palette, and *Toggle Formatting Bar* hides the row. `Enter` continues a list. An image
-alone on its line is shown as a picture; move the cursor to it to see its Markdown. Tables are
-drawn only in the formatted note, which looks the same otherwise and opens at the place where
-you were. See the [live editing specification](../specs/0015-live-editing.md).
+alone on its line is shown as a picture; move the cursor to it to see its Markdown. The
+formatted note looks the same and opens at the place where you were. See the [live editing specification](../specs/0015-live-editing.md).
+
+## Tables
+
+A Markdown table is drawn as a table while you write, in every app:
+
+    | Day     | Where | Cost |
+    | ------- | ----- | ---: |
+    | Monday  | Beach |   40 |
+
+Click a cell to write in it: its Markdown shows, with the table below. Long text is wrapped so
+that the table fits in the note, and colons in the line of dashes choose the side of a column.
+The columns of the Markdown need not be aligned. In the terminal app, `z` shows whole a table
+that is wider than the window. See the [tables specification](../specs/0034-tables.md).
 
 ## Links between notes
 

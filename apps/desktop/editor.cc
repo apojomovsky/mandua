@@ -252,7 +252,7 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
     if (TickAt(event.GetPosition())) return;
     if (event.ControlDown() && OpenDiagram(event.GetPosition())) return;
     if (event.ControlDown() && follow_) {
-      if (const auto target = LinkAt(event.GetPosition())) {
+      if (const auto target = NoteAt(event.GetPosition())) {
         return follow_(*target);
       }
     }
@@ -261,6 +261,12 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
         vim_.Mode() == VimMode::kVisualLine) {
       vim_.Reset();
       ShowMode();
+    }
+    const auto cell =
+        event.ShiftDown() ? std::nullopt : TableAt(event.GetPosition());
+    if (cell) {
+      SetFocus();
+      return GotoPos(static_cast<int>(cell->begin));
     }
     event.Skip();
   });
@@ -295,7 +301,11 @@ std::optional<std::string> Editor::LinkAt(int position) {
   return std::nullopt;
 }
 
-std::optional<std::string> Editor::LinkAt(const wxPoint& point) {
+std::optional<std::string> Editor::NoteAt(const wxPoint& point) {
+  if (auto spot = TableAt(point)) {
+    if (spot->link.empty()) return std::nullopt;
+    return std::move(spot->link);
+  }
   const int position = PositionFromPointClose(point.x, point.y);
   return position < 0 ? std::nullopt : LinkAt(position);
 }
@@ -411,16 +421,16 @@ void Editor::ShowLive() {
   const bool visual =
       vim_.Mode() == VimMode::kVisual || vim_.Mode() == VimMode::kVisualLine;
   insets_.Arrange(
-      {.focused = HasFocus(),
-       .extend = !visual,
-       .width = std::min(Px(this, line_width_),
-                         GetClientSize().GetWidth() - 2 * Indent())});
+      {.focused = HasFocus(), .extend = !visual, .width = InsetWidth()});
 }
 
 wxBitmap Editor::DrawInset(const markdown::Inset& inset, int width,
                            std::string& problem) {
   if (inset.kind == markdown::Inset::Kind::kDiagram) {
     return DrawDiagram(this, inset.source, font_size_, width, problem);
+  }
+  if (inset.kind == markdown::Inset::Kind::kTable) {
+    return TableView(this, table_font_).Draw(*inset.table, width);
   }
   wxImage image = find_image_ ? find_image_(inset.source) : wxImage();
   if (!image.IsOk()) return {};
@@ -430,6 +440,22 @@ wxBitmap Editor::DrawInset(const markdown::Inset& inset, int width,
     image.Rescale(width, std::max(height, 1), wxIMAGE_QUALITY_HIGH);
   }
   return wxBitmap(image);
+}
+
+std::optional<TableSpot> Editor::TableAt(const wxPoint& point) const {
+  const auto* inset = insets_.Under(point);
+  if (inset == nullptr || inset->kind != markdown::Inset::Kind::kTable) {
+    return std::nullopt;
+  }
+  auto spot = TableView(this, table_font_)
+                  .At(*inset->table, InsetWidth(), insets_.Inside(point));
+  if (spot) spot->begin += inset->begin;
+  return spot;
+}
+
+int Editor::InsetWidth() const {
+  return std::min(Px(this, line_width_),
+                  GetClientSize().GetWidth() - 2 * Indent());
 }
 
 bool Editor::OpenDiagram(const wxPoint& point) {
@@ -616,15 +642,16 @@ bool Editor::TickAt(const wxPoint& point) {
 }
 
 void Editor::ShowPointer(const wxPoint& point, bool control) {
-  const auto pictures = insets_.All();
-  const std::size_t picture = insets_.At(point);
-  const bool diagram =
-      picture < pictures.size() &&
-      pictures[picture].kind == markdown::Inset::Kind::kDiagram;
+  using Kind = markdown::Inset::Kind;
+  const auto* picture = insets_.Under(point);
+  const bool diagram = picture != nullptr && picture->kind == Kind::kDiagram;
   int pointer = wxSTC_CURSORNORMAL;
-  if (picture < pictures.size()) pointer = wxSTC_CURSORARROW;
+  // A click on a cell is to write in it.
+  if (picture != nullptr && picture->kind != Kind::kTable) {
+    pointer = wxSTC_CURSORARROW;
+  }
   if (TaskAt(point) != nullptr ||
-      (control && (diagram || (follow_ && LinkAt(point))))) {
+      (control && (diagram || (follow_ && NoteAt(point))))) {
     // Scintilla has a hand too, which wxWidgets gives no name.
     pointer = 8;
   }
@@ -959,6 +986,7 @@ void Editor::ApplyStyles(const Settings& settings) {
   styles_.assign(static_cast<std::size_t>(GetTextLength()), kNoStyle);
   font_size_ = settings.font_size;
   baseline_ = Baseline();
+  table_font_ = body;
   insets_.SetLook(kHiddenStyle, UiFont(settings.font_size - 1));
   insets_.Clear();
   stale_ = true;

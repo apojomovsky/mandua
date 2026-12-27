@@ -17,9 +17,9 @@ belong to the terminal, and are left out.
 - Live preview follows [spec 0015](0015-live-editing.md): symbols show only on
   the lines being edited, and bullets, checkboxes, quotes and rules are drawn.
   Headings are bold and coloured, since a terminal has one size of text.
-- Diagrams are drawn in place of their lines, with the rules for pictures of that
+- Diagrams and [tables](0034-tables.md) are drawn in place of their lines, with the rules for pictures of that
   spec. With the cursor inside, the lines show with the drawing below, which
-  follows each key. `Ctrl`+click on a drawing shows it whole, as `z` does. One
+  follows each key. `Ctrl`+click on a diagram shows it whole, as `z` does. One
   that is too wide is cut and says so.
 - Tabs keep their width, and control characters appear as a dot. Neither is
   changed in the file, and nothing in a note reaches the terminal as a command.

@@ -1,5 +1,5 @@
 find_package(ftxui CONFIG REQUIRED)
-add_library(mandua_tui_lib colours.cc editor.cc folder.cc panes.cc preview.cc setup_panel.cc tui.cc)
+add_library(mandua_tui_lib colours.cc editor.cc folder.cc panes.cc preview.cc setup_panel.cc table_text.cc tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC ..)
 target_link_libraries(mandua_tui_lib PUBLIC mandua_shared mandua_diagram ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui main.cc)
@@ -16,6 +16,7 @@ if(BUILD_TESTING)
                  tests/tui_panes_test.cc
                  tests/tui_setup_test.cc
                  tests/tui_spanish_test.cc
+                 tests/tui_tables_test.cc
                  tests/tui_tabs_test.cc
                  tests/tui_test.cc)
   target_link_libraries(mandua_terminal_tests PRIVATE mandua_tui_lib)

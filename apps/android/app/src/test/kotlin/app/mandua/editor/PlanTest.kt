@@ -1,7 +1,9 @@
 package app.mandua.editor
 
 import app.mandua.RealCore
+import app.mandua.core.Block
 import app.mandua.core.Glyph
+import app.mandua.core.Inset
 import app.mandua.core.Look
 import app.mandua.core.What
 import org.junit.Assert.assertEquals
@@ -53,6 +55,20 @@ class PlanTest : RealCore() {
         // All of it selected, with more, is only passing by.
         assertEquals(Showing.Instead, plan(text, 0..text.length).shows(inset, drawn = true))
         assertEquals(Showing.Not, plan(text, null, live = false).shows(inset, drawn = true))
+    }
+
+    @Test
+    fun `a table is in place of its lines, with the place of each cell`() {
+        val text = "a\n\n| x | y |\n|---|--:|\n| 1 | |\n"
+        val inset = Look.of(text).insets.single()
+        assertEquals(Inset.Kind.Table, inset.kind)
+        assertEquals(Showing.Instead, plan(text, 0..0).shows(inset, drawn = true))
+        assertEquals(Showing.Below, plan(text, 5..5).shows(inset, drawn = true))
+        val table = Block.of(inset.source)
+        val cells = table.children.flatMap { it.children }
+        assertEquals(listOf("x", "y", "1", ""), cells.map { it.spans.firstOrNull()?.text.orEmpty() })
+        assertEquals(text.indexOf("y"), inset.begin + cells[1].begin!!)
+        assertEquals("right", cells[1].side)
     }
 
     @Test

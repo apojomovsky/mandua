@@ -11,7 +11,7 @@ configure_file(logo.h.in generated/mandua_logo.h @ONLY)
 add_executable(mandua-gui about_dialog.cc attach.cc bar.cc commands.cc documents.cc editor.cc export.cc file_manager.cc format_bar.cc insets.cc logo.cc main.cc
                main_frame.cc markdown_view.cc marks.cc page.cc note_list.cc question.cc palette.cc
                scroll.cc settings_dialog.cc strike.cc device_dialog.cc diagram_view.cc sync_dialog.cc
-               tab_art.cc tab_pane.cc theme.cc)
+               tab_art.cc tab_pane.cc table_view.cc theme.cc)
 target_include_directories(mandua-gui PRIVATE .. "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
 target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})

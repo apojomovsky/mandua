@@ -138,6 +138,8 @@ Json Told(const std::vector<markdown::Block>& blocks, const Units& units) {
     if (!block.language.empty()) told["language"] = block.language;
     if (block.ordered) told["ordered"] = true;
     if (block.header) told["header"] = true;
+    if (block.side == markdown::Side::kRight) told["side"] = "right";
+    if (block.side == markdown::Side::kCentre) told["side"] = "centre";
     if (block.task) told["task"] = *block.task;
     if (block.begin) told["begin"] = units.FromByte(*block.begin);
     if (markdown::IsDiagram(block)) told["diagram"] = markdown::CodeOf(block);
@@ -233,7 +235,11 @@ Appearance LookOf(std::string_view text) {
     look.insets.insert(look.insets.end(),
                        {static_cast<std::int32_t>(inset.kind), at(inset.begin),
                         at(inset.end)});
-    look.sources.push_back(inset.source);
+    look.sources.push_back(
+        inset.table ? Told({*inset.table}, Units(inset.source))
+                          .at(0)
+                          .dump(-1, ' ', false, Json::error_handler_t::replace)
+                    : inset.source);
   }
   return look;
 }

@@ -61,7 +61,7 @@ formulas, PDF and JPEG.
 - One that is too wide is made compact, and then, if it goes from side to side, drawn from
   top to bottom. If it is still too wide, it is cut and says so.
 - `z`, or clicking it, opens the diagrams of the note one at a time, whole, and the arrows
-  move around.
+  move around. [Tables](0034-tables.md) that are cut are among them.
 
 ## Agents
 

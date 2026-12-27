@@ -14,6 +14,7 @@
 #include "mandua/fuzzy.h"
 #include "mandua/language.h"
 #include "mandua/text.h"
+#include "mandua/wiki_links.h"
 
 #include "terminal/colours.h"
 #include "terminal/preview.h"
@@ -390,7 +391,7 @@ const Inset* Editor::InsetOf(std::size_t line) const {
         return candidate.end < lines_[line];
       });
   const bool found = inset != live_.insets.end() &&
-                     inset->kind == Inset::Kind::kDiagram &&
+                     inset->kind != Inset::Kind::kImage &&
                      inset->begin <= lines_[line];
   return found ? &*inset : nullptr;
 }
@@ -410,6 +411,7 @@ std::shared_ptr<const Editor::Figure> Editor::FigureOf(
   auto& kept = figures_[static_cast<std::size_t>(&inset - live_.insets.data())];
   const bool open = Opened(inset);
   if (kept && kept->open == open) return kept;
+  if (inset.kind == Inset::Kind::kTable) return kept = TableOf(inset, open);
   auto drawing = host_.draw(inset.source, width);
   const std::string problem = drawing->problem;
   auto figure = std::make_shared<Figure>();
@@ -438,6 +440,69 @@ std::shared_ptr<const Editor::Figure> Editor::FigureOf(
   }
   kept = std::move(figure);
   return kept;
+}
+
+std::shared_ptr<const Editor::Figure> Editor::TableOf(const Inset& inset,
+                                                      bool open) const {
+  auto figure = std::make_shared<Figure>();
+  figure->open = open;
+  figure->whole = true;
+  figure->table = DrawTable(*inset.table, TextWidth());
+  if (figure->table.columns > TextWidth()) {
+    figure->rows.push_back(
+        {ftxui::Utf8ToGlyphs(Tr("Wider than this window: z shows it whole")),
+         true});
+  }
+  figure->from = figure->rows.size();
+  for (const auto& line : figure->table.lines) {
+    auto& row = figure->rows.emplace_back();
+    for (const auto& run : line.runs) {
+      Paint paint;
+      if (run.look == nullptr) {
+        paint.colour = Colours().muted;
+      } else {
+        const auto& look = *run.look;
+        paint.colour = look.code ? Colours().code : Colours().text;
+        paint.bold = look.bold || run.header;
+        paint.italic = look.italic;
+        paint.strike = look.strike;
+        if (!look.link.empty()) {
+          paint.colour = Colours().accent;
+          paint.underline = true;
+        }
+      }
+      for (auto& glyph : ftxui::Utf8ToGlyphs(run.text)) {
+        row.glyphs.push_back(std::move(glyph));
+        row.paints.push_back(paint);
+      }
+    }
+  }
+  return figure;
+}
+
+std::optional<std::size_t> Editor::CellIn(const Line& line, std::size_t row,
+                                          int x) {
+  const auto& figure = *line.figure;
+  const auto* inset = line.inset;
+  if (inset->kind != Inset::Kind::kTable || row < figure.from) {
+    return std::nullopt;
+  }
+  const std::size_t at = row - figure.from;
+  const auto* cell = CellAt(*inset->table, figure.table, at, x);
+  if (cell == nullptr || !cell->begin) return std::nullopt;
+  int column = 0;
+  for (const auto& run : figure.table.lines[at].runs) {
+    column += ftxui::string_width(run.text);
+    if (column <= x) continue;
+    if (run.look == nullptr || !run.look->wiki) break;
+    for (const auto& link : FindWikiLinks(inset->source)) {
+      if (link.begin >= *cell->begin && link.target == run.look->link) {
+        return inset->begin + link.begin;
+      }
+    }
+    break;
+  }
+  return inset->begin + *cell->begin;
 }
 
 Editor::Line Editor::Lay(std::size_t index, bool folds) const {
@@ -488,7 +553,8 @@ Editor::Spot Editor::Locate(const Line& line, std::size_t index,
 Editor::Hit Editor::HitIn(const Line& line, std::size_t index, int x) {
   if (index >= line.rows.size()) {
     // A drawing is all of its lines.
-    return {line.inset->begin, line.inset->end, line.inset};
+    return {line.inset->begin, line.inset->end, line.inset,
+            CellIn(line, index - line.rows.size(), x)};
   }
   const auto& row = line.rows[index];
   int at = row.indent;
@@ -551,7 +617,7 @@ void Editor::SettleTop() {
 void Editor::KeepRow() {
   const bool changed = std::any_of(live_.insets.begin(), live_.insets.end(),
                                    [&](const Inset& inset) {
-                                     if (inset.kind != Inset::Kind::kDiagram)
+                                     if (inset.kind == Inset::Kind::kImage)
                                        return false;
                                      const bool open = Opened(inset);
                                      held_ = drawn_;
@@ -696,7 +762,7 @@ void Editor::DrawRow(ftxui::Screen& screen, const Line& line, const Row& row,
 
 void Editor::DrawFigure(ftxui::Screen& screen, const Line& line,
                         std::size_t row, int x, int y) const {
-  const auto& [glyphs, muted] = line.figure->rows[row];
+  const auto& [glyphs, muted, paints] = line.figure->rows[row];
   const auto& inset = *line.inset;
   const bool selected = select_begin_ < select_end_ && line.rows.empty() &&
                         select_begin_ <= inset.begin &&
@@ -708,6 +774,14 @@ void Editor::DrawFigure(ftxui::Screen& screen, const Line& line,
     pixel.foreground_color = muted                      ? Colours().muted
                              : IsDiagramLine(glyphs[i]) ? Colours().accent
                                                         : Colours().text;
+    if (!paints.empty()) {
+      const Paint& paint = paints[i];
+      pixel.foreground_color = paint.colour;
+      pixel.bold = paint.bold;
+      pixel.italic = paint.italic;
+      pixel.strikethrough = paint.strike;
+      pixel.underlined = paint.underline;
+    }
     pixel.inverted = selected;
   }
 }
@@ -1177,13 +1251,16 @@ Editor::Hit Editor::HitAt(int x, int y) const {
 
 std::size_t Editor::PositionAt(int x, int y) {
   Sync();
-  return HitAt(x, y).begin;
+  const auto hit = HitAt(x, y);
+  return hit.cell.value_or(hit.begin);
 }
 
 std::optional<std::string> Editor::DiagramAt(int x, int y) {
   Sync();
   const auto* inset = Contains(x, y) ? HitAt(x, y).inset : nullptr;
-  if (inset == nullptr) return std::nullopt;
+  if (inset == nullptr || inset->kind != Inset::Kind::kDiagram) {
+    return std::nullopt;
+  }
   return inset->source;
 }
 
@@ -1256,8 +1333,8 @@ void Editor::Press(int x, int y, bool word) {
     return Drag(x, y);
   }
   if (!Inserting()) vim_.Reset();
-  Select(Inserting() ? pressed_.begin : Vim::Rest(text_, pressed_.begin),
-         false);
+  const auto at = pressed_.cell.value_or(pressed_.begin);
+  Select(Inserting() ? at : Vim::Rest(text_, at), false);
 }
 
 void Editor::Drag(int x, int y) {
@@ -1269,6 +1346,8 @@ void Editor::Drag(int x, int y) {
   }
   // The characters at both ends are included, as terminals do.
   const auto hit = HitAt(x, y);
+  // Within a table, the pointer only shook.
+  if (hit.cell && hit.inset == pressed_.inset) return;
   const auto begin = std::min(hit.begin, pressed_.begin);
   const auto end = std::max(hit.end, pressed_.end);
   const bool back = hit.begin < pressed_.begin;

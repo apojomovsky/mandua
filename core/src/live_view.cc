@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/table.h"
 #include "mandua/text.h"
 
 namespace mandua::markdown {
@@ -40,6 +42,12 @@ struct Styler {
   // Whether it is a diagram, and its text.
   bool diagram = false;
   std::string block;
+  // Lines of the current table before its first text, and its rows so far.
+  std::size_t table_begin = std::string_view::npos;
+  std::size_t row = 0;
+  // Tables outside of quotes, and those of them that can be drawn.
+  std::size_t tables = 0;
+  std::vector<std::size_t> drawn;
 
   // Whether this is the text of a task that is done. Those inside it are apart.
   [[nodiscard]] bool Finished() const {
@@ -71,9 +79,25 @@ struct Styler {
       text[i] = true;
       image[i] = images > 0;
     }
+    if (table > 0 && table_begin == std::string_view::npos) FindTable(begin);
     if (style.look == Look::kCodeBlock) {
       block_begin = std::min(block_begin, begin);
       block_end = std::max(block_end, begin + size);
+    }
+  }
+
+  // Finds where the table begins from the first text that it has.
+  void FindTable(std::size_t at) {
+    const auto start = [&](std::size_t place) {
+      const auto stop =
+          place == 0 ? std::string_view::npos : source.rfind('\n', place - 1);
+      return stop == std::string_view::npos ? 0 : stop + 1;
+    };
+    table_begin = start(at);
+    // The dashes go between the header and the others.
+    for (std::size_t above = row > 1 ? row : 0; above > 0; --above) {
+      if (table_begin == 0) return;
+      table_begin = start(table_begin - 1);
     }
   }
 
@@ -88,6 +112,8 @@ struct Styler {
   }
 
   void AddDiagram();
+  void AddTable();
+  void ReadTables();
   void AddImage(std::size_t begin, std::size_t end);
   void Line(std::size_t begin, std::size_t end);
   std::size_t Prefix(std::size_t begin, std::size_t end);
@@ -97,7 +123,12 @@ struct Styler {
 int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
   auto& styler = *static_cast<Styler*>(data);
   if (type == MD_BLOCK_QUOTE) ++styler.quote;
-  if (type == MD_BLOCK_TABLE) ++styler.table;
+  if (type == MD_BLOCK_TABLE) {
+    ++styler.table;
+    styler.table_begin = std::string_view::npos;
+    styler.row = 0;
+  }
+  if (type == MD_BLOCK_TR) ++styler.row;
   if (type == MD_BLOCK_H) {
     styler.heading =
         static_cast<int>(static_cast<MD_BLOCK_H_DETAIL*>(detail)->level);
@@ -122,7 +153,10 @@ int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
 int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
   auto& styler = *static_cast<Styler*>(data);
   if (type == MD_BLOCK_QUOTE) --styler.quote;
-  if (type == MD_BLOCK_TABLE) --styler.table;
+  if (type == MD_BLOCK_TABLE) {
+    --styler.table;
+    if (styler.quote == 0) styler.AddTable();
+  }
   if (type == MD_BLOCK_H) styler.heading = 0;
   if (type == MD_BLOCK_LI) styler.done.pop_back();
   if (type == MD_BLOCK_CODE) {
@@ -212,6 +246,44 @@ void Styler::AddDiagram() {
                            carriage ? end - 1 : end, std::move(block)});
     return;
   }
+}
+
+// Adds the current table, if it has any text.
+void Styler::AddTable() {
+  const std::size_t number = tables++;
+  if (table_begin == std::string_view::npos) return;
+  std::size_t end = table_begin;
+  // One line more than rows, as that of the dashes is none.
+  for (std::size_t i = 0; i <= row; ++i) {
+    if (i > 0) ++end;
+    end = std::min(source.find('\n', end), source.size());
+    if (end == source.size() && i < row) return;
+  }
+  if (end > table_begin && source[end - 1] == '\r') --end;
+  view.insets.push_back(
+      {Inset::Kind::kTable, table_begin, end,
+       std::string(source.substr(table_begin, end - table_begin))});
+  drawn.push_back(number);
+}
+
+// Gets what the cells have, once it is known that there are tables.
+void Styler::ReadTables() {
+  if (drawn.empty()) return;
+  const auto blocks = Parse(source);
+  const auto all = TablesIn(blocks);
+  std::size_t next = 0;
+  for (Inset& inset : view.insets) {
+    if (inset.kind != Inset::Kind::kTable) continue;
+    const std::size_t number = drawn[next++];
+    if (all.size() != tables) continue;
+    auto read = std::make_shared<Block>(*all[number]);
+    PlaceCells(*read, inset.source);
+    inset.table = std::move(read);
+  }
+  // Blocks nested too deeply are read as text.
+  std::erase_if(view.insets, [](const Inset& inset) {
+    return inset.kind == Inset::Kind::kTable && inset.table == nullptr;
+  });
 }
 
 void Styler::AddImage(std::size_t begin, std::size_t end) {
@@ -391,6 +463,7 @@ LiveView ViewLive(std::string_view source) {
                &styler) != 0) {
     throw std::runtime_error(Tr("cannot read Markdown"));
   }
+  styler.ReadTables();
   for (std::size_t begin = 0; begin < source.size();) {
     const auto stop = std::min(source.find('\n', begin), source.size());
     styler.Line(begin, stop);

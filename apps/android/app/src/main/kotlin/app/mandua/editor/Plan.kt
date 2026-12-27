@@ -78,7 +78,7 @@ internal class Plan(
         val covered = mutableListOf<IntRange>()
         for (inset in if (live) look.insets else emptyList()) {
             val shown = picture(inset)
-            when (shows(inset, shown?.bitmap != null && shown.problem.isEmpty())) {
+            when (shows(inset, shown?.there == true && shown.problem.isEmpty())) {
                 Showing.Not ->
                     if (shown != null && shown.problem.isNotEmpty()) {
                         placed += below(style, width, inset, shown)

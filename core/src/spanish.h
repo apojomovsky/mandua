@@ -607,6 +607,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Tab width", "Ancho de tabulación"},
     {"Tab ↑↓ move  ⏎ accept  Esc close", "Tab ↑↓ mover  ⏎ aceptar  Esc cerrar"},
     {"Table of contents", "Índice"},
+    {"Table {0} of {1}", "Tabla {0} de {1}"},
     {"Text", "Texto"},
     {"Text size", "Tamaño del texto"},
     {"Text style", "Estilo de texto"},
@@ -697,6 +698,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "Esta nota cambió en el disco. Tu versión está en \"{0}\" (Esc para "
      "cerrar)"},
     {"This note has no diagrams", "Esta nota no tiene diagramas"},
+    {"This note has no diagrams or wide tables",
+     "Esta nota no tiene diagramas ni tablas anchas"},
     {"This note is no longer there", "Esta nota ya no está"},
     {"This note is read-only", "Esta nota es de solo lectura"},
     {"This server already holds notes. Enter their passphrase to add this "
@@ -899,8 +902,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{1}, 1 page", "{1}, 1 página"},
     {"{1}, {0} pages", "{1}, {0} páginas"},
     {"←↑↓→ move  Esc back", "←↑↓→ mover  Esc volver"},
-    {"←↑↓→ move  Tab next diagram  Esc back",
-     "←↑↓→ mover  Tab diagrama siguiente  Esc volver"},
+    {"←↑↓→ move  Tab next one  Esc back",
+     "←↑↓→ mover  Tab el siguiente  Esc volver"},
     {"←→ menu  ↑↓ select  ⏎ accept  Esc close",
      "←→ menú  ↑↓ elegir  ⏎ aceptar  Esc cerrar"},
     {"↑↓ select  ←→ ⏎ change  Esc close",

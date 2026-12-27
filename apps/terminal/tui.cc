@@ -605,12 +605,14 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kAbout) {
       keys = Tr("any key goes back");
     } else if (mode_ == Mode::kDiagram) {
-      prompt = text(" " + Tr("Diagram {0} of {1}", diagram_ + 1,
-                             diagram_sources_.size())) |
+      prompt = text(" " +
+                    (figures_[diagram_].table
+                         ? Tr("Table {0} of {1}", diagram_ + 1, figures_.size())
+                         : Tr("Diagram {0} of {1}", diagram_ + 1,
+                              figures_.size()))) |
                color(Colours().muted);
-      keys = diagram_sources_.size() > 1
-                 ? Tr("←↑↓→ move  Tab next diagram  Esc back")
-                 : Tr("←↑↓→ move  Esc back");
+      keys = figures_.size() > 1 ? Tr("←↑↓→ move  Tab next one  Esc back")
+                                 : Tr("←↑↓→ move  Esc back");
     } else if (mode_ == Mode::kSearch) {
       keys = Tr("type to filter  ↑↓ select  ⏎ keep  Esc clear");
     } else if (mode_ == Mode::kName) {
@@ -1170,7 +1172,10 @@ class Tui : public ftxui::ComponentBase {
     for (std::size_t i = 0; i < targets.diagrams.size(); ++i) {
       if (!targets.diagrams[i].box.Contain(x, y)) continue;
       const std::size_t which = targets.diagrams[i].index;
-      return ShowDiagrams(which);
+      return ShowFigures(false, which);
+    }
+    for (const auto& table : targets.tables) {
+      if (table.box.Contain(x, y)) return ShowFigures(true, table.index);
     }
   }
 
@@ -2338,18 +2343,28 @@ class Tui : public ftxui::ComponentBase {
     mode_ = Mode::kAbout;
   }
 
-  void ShowDiagrams() { ShowDiagrams(0); }
+  void ShowDiagrams() { ShowFigures(false, 0); }
 
-  void ShowDiagrams(std::size_t first) {
+  // Shows whole what may not fit, beginning with a diagram or a table.
+  void ShowFigures(bool table, std::size_t index) {
     if (!NoteOpen() || !Save()) return;
-    diagram_sources_ =
-        markdown::DiagramsIn(markdown::Parse(Printable(tab_->editor->Text())));
-    if (diagram_sources_.empty()) {
-      status_ = Tr("This note has no diagrams");
+    const auto& box = tab_->view_box;
+    const int columns =
+        Reading(*tab_) ? box.x_max - box.x_min + 1 : tab_->editor->Room();
+    figures_ = FiguresIn(markdown::Parse(Printable(tab_->editor->Text())),
+                         columns, table ? std::optional(index) : std::nullopt);
+    if (figures_.empty()) {
+      status_ = Tr("This note has no diagrams or wide tables");
       return;
     }
+    const auto found = std::find_if(
+        figures_.begin(), figures_.end(), [&](const WholeFigure& one) {
+          return one.table.has_value() == table && one.index == index;
+        });
     if (Editing()) Leave();
-    ShowDiagram(std::min(first, diagram_sources_.size() - 1));
+    ShowDiagram(found == figures_.end()
+                    ? 0
+                    : static_cast<std::size_t>(found - figures_.begin()));
   }
 
   // Shows one of the note by what it says.
@@ -2363,7 +2378,7 @@ class Tui : public ftxui::ComponentBase {
         std::find_if(all.begin(), all.end(), [&](const std::string& one) {
           return body(one) == body(source);
         });
-    ShowDiagrams(static_cast<std::size_t>(found - all.begin()));
+    ShowFigures(false, static_cast<std::size_t>(found - all.begin()));
   }
 
   void ShowDiagram(std::size_t which) {
@@ -2388,10 +2403,9 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::Home) {
       diagram_x_ = diagram_y_ = 0;
     } else if (event == Event::Tab) {
-      ShowDiagram((diagram_ + 1) % diagram_sources_.size());
+      ShowDiagram((diagram_ + 1) % figures_.size());
     } else if (event == Event::TabReverse) {
-      ShowDiagram((diagram_ + diagram_sources_.size() - 1) %
-                  diagram_sources_.size());
+      ShowDiagram((diagram_ + figures_.size() - 1) % figures_.size());
     } else if (event == Event::Escape || key == "q" || key == "z") {
       mode_ = Mode::kList;
     }
@@ -2400,18 +2414,25 @@ class Tui : public ftxui::ComponentBase {
   // The part of the diagram that fits, which the arrows move over it.
   Element DiagramView(const ftxui::Box& box) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
-    const auto drawing = diagrams_.Text(diagram_sources_[diagram_], 0);
+    const auto& figure = figures_[diagram_];
+    diagram_rows_ = box.y_max - box.y_min + 1;
+    const int columns = box.x_max - box.x_min + 1;
+    const auto keep_inside = [&](int wide, int tall) {
+      diagram_x_ = std::clamp(diagram_x_, 0, std::max(0, wide - columns));
+      diagram_y_ = std::clamp(diagram_y_, 0, std::max(0, tall - diagram_rows_));
+    };
+    if (figure.table) {
+      const auto table = DrawTable(*figure.table, 0);
+      keep_inside(table.columns, static_cast<int>(table.lines.size()));
+      return TableLines(table, diagram_x_, diagram_y_);
+    }
+    const auto drawing = diagrams_.Text(figure.diagram, 0);
     if (!drawing->problem.empty()) {
       return text(drawing->problem) | color(Colours().muted) | center;
     }
     const int rows = static_cast<int>(
         std::count(drawing->content.begin(), drawing->content.end(), '\n'));
-    diagram_rows_ = box.y_max - box.y_min + 1;
-    const int columns = box.x_max - box.x_min + 1;
-    diagram_x_ =
-        std::clamp(diagram_x_, 0, std::max(0, drawing->columns - columns));
-    diagram_y_ =
-        std::clamp(diagram_y_, 0, std::max(0, rows + 1 - diagram_rows_));
+    keep_inside(drawing->columns, rows + 1);
     return DiagramLines(drawing->content, diagram_x_, diagram_y_);
   }
 
@@ -3536,7 +3557,8 @@ class Tui : public ftxui::ComponentBase {
   PreviewTargets peek_targets_;
   Diagrams diagrams_;
   // The diagrams of the note, while shown one at a time.
-  std::vector<std::string> diagram_sources_;
+  // What is shown whole, one at a time.
+  std::vector<WholeFigure> figures_;
   std::size_t diagram_ = 0;
   int diagram_x_ = 0;
   int diagram_y_ = 0;

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -348,6 +349,13 @@ private fun Table(table: Block, style: TextStyle, actions: Actions) {
                         // Images are named only: their size is not known before the table's.
                         Text(
                             formatted(cell?.spans.orEmpty(), actions),
+                            Modifier.fillMaxWidth(),
+                            textAlign =
+                                when (cell?.side) {
+                                    "right" -> TextAlign.End
+                                    "centre" -> TextAlign.Center
+                                    else -> TextAlign.Start
+                                },
                             style = if (header) style.copy(fontWeight = FontWeight.Bold) else style,
                         )
                     }

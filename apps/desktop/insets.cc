@@ -174,7 +174,8 @@ void Insets::Arrange(const Layout& layout) {
   const auto from = static_cast<std::size_t>(editor_.GetSelectionStart());
   const auto to = static_cast<std::size_t>(editor_.GetSelectionEnd());
   for (auto& item : items_) {
-    const auto& [kind, begin, end, source] = item.inset;
+    const std::size_t begin = item.inset.begin;
+    const std::size_t end = item.inset.end;
     const bool inside = selected ? from < end && to > begin && !Covered(item)
                                  : from >= begin && from <= end;
     item.open = inside && (layout.focused || selected || item.open);
@@ -271,6 +272,30 @@ std::size_t Insets::At(const wxPoint& point) const {
   return static_cast<std::size_t>(found - items_.begin());
 }
 
+const markdown::Inset* Insets::Under(const wxPoint& point) const {
+  const std::size_t at = At(point);
+  return at < items_.size() ? &items_[at].inset : nullptr;
+}
+
+wxPoint Insets::Inside(const wxPoint& point) const {
+  const Item& item = items_[At(point)];
+  return point - Corner(item, Room(item));
+}
+
+wxRect Insets::Room(const Item& item) const {
+  wxRect room = Area(item);
+  if (!item.problem.empty()) room.height -= editor_.TextHeight(0);
+  return room;
+}
+
+wxPoint Insets::Corner(const Item& item, const wxRect& room) {
+  const wxSize size = item.picture.GetScaledSize();
+  // As in the formatted note.
+  const bool centred = item.inset.kind == markdown::Inset::Kind::kDiagram;
+  return {room.x + (centred ? (room.width - size.x) / 2 : 0),
+          room.y + (room.height - size.y) / 2};
+}
+
 void Insets::Paint(wxDC& dc) {
   const Theme& colours = Colours();
   const int height = editor_.GetClientSize().GetHeight();
@@ -285,9 +310,8 @@ void Insets::Paint(wxDC& dc) {
     dc.SetBrush(wxBrush(item.Rests() && Covered(item) ? colours.selection
                                                       : colours.surface));
     dc.DrawRectangle(area);
-    wxRect room = area;
+    const wxRect room = Room(item);
     if (!item.problem.empty()) {
-      room.height -= row;
       dc.SetFont(font_);
       dc.SetTextForeground(colours.muted);
       const auto reason = wxControl::Ellipsize(
@@ -297,13 +321,8 @@ void Insets::Paint(wxDC& dc) {
                   room.GetBottom() + 1 + (row - dc.GetCharHeight()) / 2);
     }
     if (!item.picture.IsOk() || room.height <= 0) continue;
-    const wxSize size = item.picture.GetScaledSize();
-    // As in the formatted note.
-    const bool centred = item.inset.kind == markdown::Inset::Kind::kDiagram;
     const wxDCClipper clip(dc, room);
-    dc.DrawBitmap(item.picture,
-                  room.x + (centred ? (room.width - size.x) / 2 : 0),
-                  room.y + (room.height - size.y) / 2, /*useMask=*/true);
+    dc.DrawBitmap(item.picture, Corner(item, room), /*useMask=*/true);
     if (!item.problem.empty()) {
       const wxColour& over = colours.surface;
       dc.SetBrush(

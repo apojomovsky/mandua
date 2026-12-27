@@ -401,6 +401,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         val end = layout.getLineEnd(line)
         val glyph = isEnabled && tick(x - paddingLeft, start, end)
         if (glyph) return true
+        if (isEnabled && enterTable(x - paddingLeft, y - paddingTop, line)) return true
         // The picture below what is being edited.
         for ((place, span) in placed) {
             val below = place.decoration as? PictureBelow ?: continue
@@ -409,6 +410,38 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             val at = text.getSpanEnd(span)
             val inset = look.insets.firstOrNull { it.end == at } ?: continue
             host.onDiagram(inset.source)
+            return true
+        }
+        return false
+    }
+
+    // Puts the cursor in the cell of a drawn table.
+    private fun enterTable(x: Float, y: Float, line: Int): Boolean {
+        for ((place, span) in placed) {
+            val at = text.getSpanStart(span)
+            if (at < 0) continue
+            val inset: Inset?
+            val table: TableDrawing
+            val top: Int
+            when (val shown = place.decoration) {
+                is PictureLine -> {
+                    table = shown.picture.table ?: continue
+                    if (layout.getLineForOffset(at) != line) continue
+                    inset = look.insets.firstOrNull { it.begin == at }
+                    top = layout.getLineTop(line) + shown.pad
+                }
+                is PictureBelow -> {
+                    table = shown.picture.table ?: continue
+                    val end = text.getSpanEnd(span)
+                    top = layout.getLineBottom(line) - shown.room + shown.pad
+                    if (layout.getLineForOffset(end) != line || y < top - shown.pad) continue
+                    inset = look.insets.firstOrNull { it.end == end }
+                }
+                else -> continue
+            }
+            if (inset == null) continue
+            showKeyboard()
+            setSelection((inset.begin + table.placeAt(x, y - top)).coerceAtMost(length()))
             return true
         }
         return false

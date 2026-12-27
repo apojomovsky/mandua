@@ -80,6 +80,18 @@ class Insets {
    */
   [[nodiscard]] std::size_t At(const wxPoint& point) const;
 
+  /** @brief Finds what the picture at a point shows.
+   * @param point Point of the editor.
+   * @return Picture, or null if there is none.
+   */
+  [[nodiscard]] const markdown::Inset* Under(const wxPoint& point) const;
+
+  /** @brief Gets a point of a picture.
+   * @param point Point of the editor with a picture under it.
+   * @return The point from the top left corner of the picture.
+   */
+  [[nodiscard]] wxPoint Inside(const wxPoint& point) const;
+
   /** @brief Gets the pictures.
    * @return What the text describes, in order.
    */
@@ -125,6 +137,9 @@ class Insets {
   void MakeRoom();
   [[nodiscard]] bool Placed() const;
   [[nodiscard]] wxRect Area(const Item& item) const;
+  // Its area without the row that says what is wrong.
+  [[nodiscard]] wxRect Room(const Item& item) const;
+  [[nodiscard]] static wxPoint Corner(const Item& item, const wxRect& room);
 
   wxStyledTextCtrl& editor_;
   SmoothView& scroller_;

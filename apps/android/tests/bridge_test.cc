@@ -126,6 +126,21 @@ TEST_CASE("look: tasks, pictures and their sources") {
   CHECK(look.sources[1] == "a.png");
 }
 
+TEST_CASE("look: a table is told whole, with places in units of the phone") {
+  const auto look = LookOf("ñ\n\n| ñandú | b |\n|---|--:|\n| | 𝄞 x |\n");
+  REQUIRE(look.insets.size() == 3);
+  CHECK(look.insets[0] == 2);
+  CHECK(look.insets[1] == 3);
+  const auto table = Json::parse(look.sources[0]);
+  CHECK(table["kind"] == "table");
+  const auto& header = table["children"][0];
+  CHECK(header["header"] == true);
+  CHECK(header["children"][0]["begin"] == 2);
+  CHECK(header["children"][1]["begin"] == 10);
+  CHECK(header["children"][1]["side"] == "right");
+  CHECK(table["children"][1]["children"][1]["spans"][0]["text"] == "𝄞 x");
+}
+
 // Saves over what is there now.
 Json Write(Phone& phone, const std::string& id, const std::string& text) {
   const auto base = phone("read", {{"id", id}})["text"];

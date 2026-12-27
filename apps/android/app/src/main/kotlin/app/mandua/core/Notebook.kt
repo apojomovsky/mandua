@@ -105,12 +105,19 @@ data class Block(
     val language: String = "",
     val ordered: Boolean = false,
     val header: Boolean = false,
+    /** Of a cell: `right`, `centre`, or nothing. */
+    val side: String = "",
     val task: Boolean? = null,
     val begin: Int? = null,
     val diagram: String? = null,
     val spans: List<Span> = emptyList(),
     val children: List<Block> = emptyList(),
-)
+) {
+    companion object {
+        /** Reads one as the core tells it. */
+        fun of(told: String): Block = json.decodeFromString(told)
+    }
+}
 
 @Serializable
 data class Settings(

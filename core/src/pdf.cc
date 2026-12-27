@@ -20,6 +20,7 @@
 #include "mandua/language.h"
 #include "mandua/markdown.h"
 #include "mandua/settings.h"
+#include "mandua/table.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
 
@@ -1113,40 +1114,7 @@ class Layout {
                                      double size) {
     const auto count = static_cast<double>(least.size());
     const double room = std::max(width - padding * count, count);
-    double all = 0;
-    double needed = 0;
-    for (std::size_t i = 0; i < least.size(); ++i) {
-      all += most[i];
-      needed += least[i];
-    }
-    std::vector<double> widths = most;
-    // Shares what there is: those that ask for less than the others get it
-    // all, and leave more for the rest.
-    const auto share = [&](const std::vector<double>& wanted, double left) {
-      std::vector<std::size_t> order(wanted.size());
-      for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
-      std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-        return wanted[a] < wanted[b];
-      });
-      std::vector<double> given(wanted.size());
-      for (std::size_t i = 0; i < order.size(); ++i) {
-        given[order[i]] = std::min(
-            wanted[order[i]], left / static_cast<double>(order.size() - i));
-        left -= given[order[i]];
-      }
-      return given;
-    };
-    if (all > room && needed > room) {
-      // Not even the longest words fit.
-      widths = share(least, room);
-    } else if (all > room) {
-      std::vector<double> more(least.size());
-      for (std::size_t i = 0; i < more.size(); ++i)
-        more[i] = most[i] - least[i];
-      more = share(more, room - needed);
-      for (std::size_t i = 0; i < more.size(); ++i)
-        widths[i] = least[i] + more[i];
-    }
+    std::vector<double> widths = markdown::ShareColumns(least, most, room);
     for (double& one : widths) {
       // A little more, as the parts of a line are not measured together.
       one = std::max(one + 0.5, std::min(size, room / count)) + padding;

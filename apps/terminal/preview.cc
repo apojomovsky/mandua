@@ -58,6 +58,7 @@ struct Page {
   Diagrams& diagrams;
   int columns;
   std::size_t diagrams_seen = 0;
+  std::size_t tables_seen = 0;
 };
 
 // Leaves less room for what is inside something, while it lives.
@@ -75,7 +76,8 @@ class Indented {
   int columns_;
 };
 
-Element Styled(const std::string& text, const Span& span, Page& page) {
+Element Styled(const std::string& text, const Span& span,
+               PreviewTargets& targets) {
   auto element = ftxui::text(text);
   if (span.bold) element = element | ftxui::bold;
   if (span.italic) element = element | ftxui::italic;
@@ -88,8 +90,8 @@ Element Styled(const std::string& text, const Span& span, Page& page) {
       element = ftxui::hyperlink(PrintableLine(span.link), element);
     }
     if (span.wiki) {
-      page.targets.links.push_back({{0, -1, 0, -1}, span.link});
-      element = element | ftxui::reflect(page.targets.links.back().box);
+      targets.links.push_back({{0, -1, 0, -1}, span.link});
+      element = element | ftxui::reflect(targets.links.back().box);
     }
   }
   return element;
@@ -131,7 +133,8 @@ Element Flow(const std::vector<Span>& spans, Page& page) {
           i + 1 != text.size()) {
         continue;
       }
-      word.push_back(Styled(text.substr(start, i + 1 - start), span, page));
+      word.push_back(
+          Styled(text.substr(start, i + 1 - start), span, page.targets));
       if (space || length >= kLongestPiece) end_word();
       start = i + 1;
       length = 0;
@@ -202,20 +205,34 @@ Element Diagram(const Block& block, Page& page) {
       {Note(Tr("Wider than this window: z shows it whole")), std::move(lines)});
 }
 
-Element Table(const Block& table) {
-  std::vector<Elements> grid;
-  for (const Block& row : table.children) {
-    Elements cells;
-    for (const Block& cell : row.children) {
-      std::string content;
-      for (const Span& span : cell.spans) content += span.text;
-      auto element = ftxui::text(" " + PrintableLine(content) + "  ");
-      if (row.header) element = element | ftxui::bold | ftxui::underlined;
-      cells.push_back(std::move(element));
+Element Rows(const TableText& text, PreviewTargets& targets) {
+  Elements lines;
+  for (const auto& line : text.lines) {
+    Elements runs;
+    for (const auto& run : line.runs) {
+      if (run.look == nullptr) {
+        runs.push_back(ftxui::text(run.text) | ftxui::color(Colours().muted));
+      } else {
+        auto element = Styled(run.text, *run.look, targets);
+        runs.push_back(run.header ? element | ftxui::bold : element);
+      }
     }
-    grid.push_back(std::move(cells));
+    lines.push_back(ftxui::hbox(std::move(runs)));
   }
-  return ftxui::hbox({ftxui::gridbox(std::move(grid)), ftxui::filler()});
+  return ftxui::vbox(std::move(lines));
+}
+
+Element Table(const Block& table, Page& page) {
+  const std::size_t index = page.tables_seen++;
+  const auto text = DrawTable(table, page.columns);
+  auto lines = Rows(text, page.targets);
+  if (text.columns <= page.columns) {
+    return ftxui::hbox({std::move(lines), ftxui::filler()});
+  }
+  page.targets.tables.push_back({{0, -1, 0, -1}, index});
+  return ftxui::vbox({Note(Tr("Wider than this window: z shows it whole")),
+                      std::make_shared<Shifted>(std::move(lines), 0, 0) |
+                          ftxui::reflect(page.targets.tables.back().box)});
 }
 
 Element One(const Block& block, Page& page) {
@@ -239,9 +256,26 @@ Element One(const Block& block, Page& page) {
     case Kind::kRule:
       return ftxui::separator() | ftxui::color(Colours().muted);
     case Kind::kTable:
-      return Table(block);
+      return Table(block, page);
     default:
       return Body(block, page);
+  }
+}
+
+void Collect(const std::vector<Block>& blocks, int columns,
+             std::optional<std::size_t> wanted, std::size_t& diagrams,
+             std::size_t& tables, std::vector<WholeFigure>& found) {
+  for (const Block& block : blocks) {
+    if (markdown::IsDiagram(block)) {
+      found.push_back({diagrams++, CodeOf(block), std::nullopt});
+    } else if (block.kind == Kind::kTable) {
+      const std::size_t index = tables++;
+      if (index == wanted || DrawTable(block, columns).columns > columns) {
+        found.push_back({index, "", block});
+      }
+    } else {
+      Collect(block.children, columns, wanted, diagrams, tables, found);
+    }
   }
 }
 
@@ -274,6 +308,23 @@ std::string PrintableLine(const std::string& text) {
     }
   }
   return out;
+}
+
+std::vector<WholeFigure> FiguresIn(const std::vector<Block>& blocks,
+                                   int columns,
+                                   std::optional<std::size_t> wanted) {
+  std::vector<WholeFigure> found;
+  std::size_t diagrams = 0;
+  std::size_t tables = 0;
+  Collect(blocks, columns, wanted, diagrams, tables, found);
+  return found;
+}
+
+ftxui::Element TableLines(const TableText& text, int x, int y) {
+  // Nothing in it can be clicked.
+  PreviewTargets none;
+  auto lines = Rows(text, none);
+  return std::make_shared<Shifted>(std::move(lines), x, y);
 }
 
 // U+2500 to U+25FF.

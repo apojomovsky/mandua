@@ -20,6 +20,8 @@
 #include "mandua/settings.h"
 #include "mandua/vim.h"
 
+#include "terminal/table_text.h"
+
 namespace mandua {
 
 /** @brief What the terminal editor asks of the application. */
@@ -136,7 +138,8 @@ class Editor : public ftxui::ComponentBase {
   /** @brief Finds what is drawn at a place.
    * @param x Column of the screen.
    * @param y Row of the screen.
-   * @return Byte offset of the nearest character.
+   * @return Byte offset of the nearest character, or of the link to a note in a
+   * drawn table.
    */
   [[nodiscard]] std::size_t PositionAt(int x, int y);
 
@@ -146,6 +149,11 @@ class Editor : public ftxui::ComponentBase {
    * @return Its source, or nothing.
    */
   [[nodiscard]] std::optional<std::string> DiagramAt(int x, int y);
+
+  /** @brief Gets how wide the note is.
+   * @return Columns for its text.
+   */
+  [[nodiscard]] int Room() const { return TextWidth(); }
 
   /** @brief Starts editing where the pointer was pressed.
    * @param x Column of the screen.
@@ -259,6 +267,8 @@ class Editor : public ftxui::ComponentBase {
     // One for each column.
     std::vector<std::string> glyphs;
     bool muted = false;
+    // The same for tables, and otherwise empty.
+    std::vector<Paint> paints = {};
   };
 
   // Rows of a drawing, or of what there is to say about it.
@@ -268,6 +278,9 @@ class Editor : public ftxui::ComponentBase {
     bool whole = false;
     // Whether it was made for when the source shows.
     bool open = false;
+    // Of a table, which begins at a row.
+    TableText table = {};
+    std::size_t from = 0;
   };
 
   // A line of the note, wrapped. A diagram takes the rows of its first line,
@@ -302,6 +315,8 @@ class Editor : public ftxui::ComponentBase {
     std::size_t begin = 0;
     std::size_t end = 0;
     const markdown::Inset* inset = nullptr;
+    // Where the text of a cell begins, in a drawn table.
+    std::optional<std::size_t> cell = std::nullopt;
   };
 
   struct Spot {
@@ -352,11 +367,17 @@ class Editor : public ftxui::ComponentBase {
   void Sync();
   [[nodiscard]] Paint PaintOf(std::size_t position, bool revealed) const;
   [[nodiscard]] Line Lay(std::size_t index, bool folds = true) const;
-  // The diagram that a line is part of, if any.
+  // The diagram or table that a line is part of, if any.
   [[nodiscard]] const markdown::Inset* InsetOf(std::size_t line) const;
   [[nodiscard]] bool Opened(const markdown::Inset& inset) const;
   [[nodiscard]] std::shared_ptr<const Figure> FigureOf(
       const markdown::Inset& inset) const;
+  [[nodiscard]] std::shared_ptr<const Figure> TableOf(
+      const markdown::Inset& inset, bool open) const;
+  // The text of the cell that a figure has at a place, or its link to a note.
+  [[nodiscard]] static std::optional<std::size_t> CellIn(const Line& line,
+                                                         std::size_t row,
+                                                         int x);
   [[nodiscard]] std::size_t RowsDownTo(const Spot& spot) const;
   void KeepRow();
   void SettleTop();

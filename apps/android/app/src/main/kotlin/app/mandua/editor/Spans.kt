@@ -214,12 +214,21 @@ internal data class CodeLines(val style: Style) : LineBackgroundSpan, Decoration
 }
 
 /** A picture, or why there is none. @property scale pixels of the screen for each one. */
-class Picture(val bitmap: Bitmap?, val problem: String = "", val scale: Float = 1f) {
+class Picture(
+    val bitmap: Bitmap?,
+    val problem: String = "",
+    val scale: Float = 1f,
+    /** What is drawn instead of a bitmap. */
+    val table: TableDrawing? = null,
+) {
+    val there
+        get() = bitmap != null || table != null
+
     val width
-        get() = ((bitmap?.width ?: 0) * scale).toInt()
+        get() = table?.width ?: ((bitmap?.width ?: 0) * scale).toInt()
 
     val height
-        get() = ((bitmap?.height ?: 0) * scale).toInt()
+        get() = table?.height ?: ((bitmap?.height ?: 0) * scale).toInt()
 }
 
 /** The first line of a picture, which has all of it. The text of the line is not seen. */
@@ -229,7 +238,7 @@ internal data class PictureLine(
     val width: Int,
     val centred: Boolean,
 ) : ReplacementSpan(), LineHeightSpan, Decoration {
-    private val pad = (6 * style.density).toInt()
+    val pad = (6 * style.density).toInt()
 
     override fun getSize(
         paint: Paint,
@@ -294,7 +303,7 @@ internal data class PictureBelow(
     val width: Int,
     val centred: Boolean,
 ) : LineHeightSpan, LineBackgroundSpan, UpdateLayout, Decoration {
-    private val pad = (6 * style.density).toInt()
+    val pad = (6 * style.density).toInt()
     private val words = if (picture.problem.isEmpty()) 0 else (20 * style.density).toInt()
     val room = (if (picture.height > 0) picture.height + 2 * pad else 0) + words
 
@@ -369,6 +378,7 @@ private fun drawPicture(
     centred: Boolean,
     dim: Int?,
 ) {
+    if (picture.table != null) return picture.table.draw(canvas, x, y)
     val bitmap = picture.bitmap ?: return
     val left = if (centred) x + (room - picture.width) / 2f else x
     val area = RectF(left, y, left + picture.width, y + picture.height)

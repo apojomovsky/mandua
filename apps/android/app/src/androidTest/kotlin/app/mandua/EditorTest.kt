@@ -3,17 +3,20 @@ package app.mandua
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.mandua.core.Block
 import app.mandua.core.Inset
 import app.mandua.core.TextEdit
 import app.mandua.editor.EditorHost
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.Picture
 import app.mandua.editor.Style
+import app.mandua.editor.TableDrawing
 import app.mandua.ui.FontFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,6 +33,7 @@ class EditorTest : EditorHost {
     private lateinit var editor: NoteEditor
     private val edits = mutableListOf<String>()
     private var problem = ""
+    private lateinit var style: Style
 
     override fun onEdit(text: String) {
         edits += text
@@ -42,7 +46,11 @@ class EditorTest : EditorHost {
 
     override fun picture(inset: Inset, width: Int) =
         pictures.getOrPut(inset.source) {
-            Picture(Bitmap.createBitmap(300, HEIGHT, Bitmap.Config.ARGB_8888), problem)
+            if (inset.kind == Inset.Kind.Table) {
+                Picture(null, table = TableDrawing(Block.of(inset.source), style, editor.textSize, width))
+            } else {
+                Picture(Bitmap.createBitmap(300, HEIGHT, Bitmap.Config.ARGB_8888), problem)
+            }
         }
 
     override fun onDiagram(source: String) = Unit
@@ -65,13 +73,15 @@ class EditorTest : EditorHost {
             under.addView(scroller)
             it.setContentView(under)
             val black = 0xFF shl 24
-            editor.apply(
+            style =
                 Style(
                     -1, -1, -1, -1, -1, black, black, 0x55555555,
                     FontFiles.family(it.assets, "Inter"),
                     FontFiles.family(it.assets, "JetBrainsMono"),
                     it.resources.displayMetrics.density,
-                ),
+                )
+            editor.apply(
+                style,
                 live = true,
             )
         }
@@ -156,6 +166,35 @@ class EditorTest : EditorHost {
         assertEquals(0, lineHeight(inside))
     }
 
+    private fun tap(x: Float, y: Float) {
+        val place = IntArray(2)
+        on { editor.getLocationOnScreen(place) }
+        val now = SystemClock.uptimeMillis()
+        for ((action, at) in listOf(MotionEvent.ACTION_DOWN to now, MotionEvent.ACTION_UP to now + 50)) {
+            instrumentation.sendPointerSync(
+                MotionEvent.obtain(now, at, action, place[0] + x, place[1] + y, 0)
+            )
+        }
+        settle()
+    }
+
+    @Test
+    fun aTapOnACellWritesInIt() {
+        load(TABLE)
+        val first = TABLE.indexOf("| Day")
+        assertTrue(lineHeight(first) > editor.textSize * 3)
+        assertEquals(0, lineHeight(TABLE.indexOf("| Mon")))
+        // The last cell is empty.
+        val line = editor.layout.getLineForOffset(first)
+        val drawn = picture(app.mandua.core.Look.of(TABLE).insets.single(), editor.width).table!!
+        tap(drawn.width - 20f, editor.layout.getLineBottom(line) - 30f)
+        assertTrue(editor.isFocused)
+        press(KeyEvent.KEYCODE_7)
+        assertEquals(TABLE.replace("| [[Ana]] |  |", "| [[Ana]] | 7 |"), editor.contents)
+        // The cursor is inside, so the lines show with the table below.
+        assertTrue(lineHeight(editor.contents.indexOf("| Day")) in 10..200)
+    }
+
     @Test
     fun whatIsWrongIsToldBelow() {
         problem = "It is wrong"
@@ -219,6 +258,7 @@ class EditorTest : EditorHost {
 
     private companion object {
         const val HEIGHT = 400
+        const val TABLE = "a\n\n| Day | Who | Cost |\n|---|---|--:|\n| Mon | [[Ana]] |  |\n\nafter"
         const val DIAGRAM = "before\n\n```mermaid\nflowchart LR\n```\nafter\n"
     }
 }

@@ -17,6 +17,7 @@
 
 #include "desktop/insets.h"
 #include "desktop/scroll.h"
+#include "desktop/table_view.h"
 
 namespace mandua::gui {
 
@@ -192,7 +193,12 @@ class Editor : public wxStyledTextCtrl {
   // The checkbox at a place, if a click would tick it.
   const markdown::Glyph* TaskAt(const wxPoint& point);
   bool TickAt(const wxPoint& point);
-  std::optional<std::string> LinkAt(const wxPoint& point);
+  // The note that a link at a place goes to.
+  std::optional<std::string> NoteAt(const wxPoint& point);
+  // The cell of a drawn table at a place.
+  [[nodiscard]] std::optional<TableSpot> TableAt(const wxPoint& point) const;
+  // Widest that pictures can be.
+  [[nodiscard]] int InsetWidth() const;
   void ShowPointer(const wxPoint& point, bool control);
   void CentreColumn();
   void OfferNames();
@@ -207,6 +213,7 @@ class Editor : public wxStyledTextCtrl {
   SmoothView* scroller_;
   Insets insets_;
   int font_size_ = 0;
+  wxFont table_font_;
   std::function<wxImage(const std::string&)> find_image_;
   // Width the column was centred in.
   int centred_ = -1;

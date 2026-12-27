@@ -18,6 +18,7 @@
 #include "mandua/pdf.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
+#include "mandua/table.h"
 
 #include "android/bridge/notebook.h"
 
@@ -235,6 +236,26 @@ JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_look(
     env->SetObjectArrayElement(all, 1, ToInts(env, look.glyphs));
     env->SetObjectArrayElement(all, 2, ToInts(env, look.insets));
     env->SetObjectArrayElement(all, 3, sources);
+    return all;
+  });
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_mandua_core_Bridge_columns(
+    JNIEnv* env, jobject /*self*/, jdoubleArray least, jdoubleArray most,
+    jdouble room) {
+  return Guard(env, jdoubleArray{nullptr}, [&] {
+    const auto read = [env](jdoubleArray from) {
+      std::vector<double> all(
+          static_cast<std::size_t>(env->GetArrayLength(from)));
+      env->GetDoubleArrayRegion(from, 0, static_cast<jsize>(all.size()),
+                                all.data());
+      return all;
+    };
+    const auto widths =
+        mandua::markdown::ShareColumns(read(least), read(most), room);
+    jdoubleArray all = env->NewDoubleArray(static_cast<jsize>(widths.size()));
+    env->SetDoubleArrayRegion(all, 0, static_cast<jsize>(widths.size()),
+                              widths.data());
     return all;
   });
 }

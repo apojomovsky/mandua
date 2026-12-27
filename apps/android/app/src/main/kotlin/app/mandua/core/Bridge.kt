@@ -31,6 +31,9 @@ internal object Bridge {
 
     external fun look(text: ByteArray): Array<Any>
 
+    /** Widths of the columns of a table; see `markdown::ShareColumns`. */
+    external fun columns(least: DoubleArray, most: DoubleArray, room: Double): DoubleArray
+
     external fun picture(
         source: ByteArray,
         dark: Boolean,

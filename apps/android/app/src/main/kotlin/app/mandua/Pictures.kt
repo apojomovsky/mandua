@@ -2,11 +2,15 @@ package app.mandua
 
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import app.mandua.core.Block
 import app.mandua.core.Colours
 import app.mandua.core.CoreException
+import app.mandua.core.Inset
 import app.mandua.core.Notebook
 import app.mandua.core.tr
 import app.mandua.editor.Picture
+import app.mandua.editor.Style
+import app.mandua.editor.TableDrawing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,22 +23,24 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Diagrams and images of notes, drawn or read once for each look and size. */
+/** Diagrams, images and tables of notes, drawn or read once for each look and size. */
 class Pictures(private val model: Model, private val scope: CoroutineScope) {
     private data class Key(
-        val diagram: Boolean,
+        val kind: Inset.Kind,
         val source: String,
         /** Images are found from their note. */
         val note: String,
         val width: Int,
         val scale: Float,
         val colours: Colours,
+        /** Only for tables. */
+        val style: Style? = null,
     )
 
     private val ready =
         object : LruCache<Key, Picture>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
             override fun sizeOf(key: Key, value: Picture) =
-                1024 + (value.bitmap?.allocationByteCount ?: 0)
+                1024 + (value.bitmap?.allocationByteCount ?: 0) + 20 * key.source.length
         }
     private val coming = mutableMapOf<Key, Job>()
     private val one = Mutex()
@@ -47,35 +53,47 @@ class Pictures(private val model: Model, private val scope: CoroutineScope) {
 
     /** Files may be others now. */
     fun forgetImages() {
-        ready.snapshot().keys.filter { !it.diagram }.forEach(ready::remove)
+        ready.snapshot().keys.filter { it.kind == Inset.Kind.Image }.forEach(ready::remove)
     }
 
     fun image(target: String, width: Int, density: Float): Picture? {
         val note = model.note.value?.id ?: return null
-        return find(Key(false, target, note, width, density, model.colours.value), 0)
+        return find(Key(Inset.Kind.Image, target, note, width, density, model.colours.value), 0)
     }
 
     /** @param scale pixels for each unit of a diagram. */
     fun diagram(source: String, width: Int, scale: Float): Picture? =
-        find(Key(true, source, "", width, scale, model.colours.value), 0)
+        find(Key(Inset.Kind.Diagram, source, "", width, scale, model.colours.value), 0)
 
     /** Like [diagram], for one that may be changing at [place] of the open note. */
-    fun changing(source: String, place: Int, width: Int, scale: Float): Picture? {
+    fun changing(source: String, place: Int, width: Int, scale: Float): Picture? =
+        changing(Key(Inset.Kind.Diagram, source, "", width, scale, model.colours.value), place)
+
+    /** The same for a table. @param size height of its text, in pixels. */
+    fun table(source: String, place: Int, width: Int, size: Float, style: Style): Picture? =
+        changing(
+            Key(Inset.Kind.Table, source, "", width, size, model.colours.value, style),
+            place,
+        )
+
+    private fun changing(key: Key, place: Int): Picture? {
         val at = model.note.value?.id.orEmpty() to place
-        val key = Key(true, source, "", width, scale, model.colours.value)
         val before = last[at]
         val found = find(key, if (before == null) 0 else PAUSE)
-        if (found?.bitmap != null) {
+        if (found?.there == true) {
             last[at] = key to found
             return found
         }
         if (before == null || !alike(before.first, key)) return found
-        return Picture(before.second.bitmap, found?.problem.orEmpty(), before.second.scale)
+        val old = before.second
+        return Picture(old.bitmap, found?.problem.orEmpty(), old.scale, old.table)
     }
 
     // Another diagram may have come to the same place.
     private fun alike(one: Key, other: Key) =
-        one.width == other.width &&
+        one.kind == other.kind &&
+            one.width == other.width &&
+            one.style == other.style &&
             one.colours == other.colours &&
             one.source.take(4) == other.source.take(4)
 
@@ -86,7 +104,7 @@ class Pictures(private val model: Model, private val scope: CoroutineScope) {
         }
         if (pause > 0) {
             // Only the last version of what is being typed is worth drawing.
-            coming.filterKeys { it.diagram && it != key }.forEach { (old, job) ->
+            coming.filterKeys { it.kind == key.kind && it != key }.forEach { (old, job) ->
                 job.cancel()
                 coming.remove(old)
             }
@@ -94,7 +112,14 @@ class Pictures(private val model: Model, private val scope: CoroutineScope) {
         coming.getOrPut(key) {
             scope.launch {
                 delay(pause)
-                val picture = one.withLock { if (key.diagram) draw(key) else read(key) }
+                val picture =
+                    one.withLock {
+                        when (key.kind) {
+                            Inset.Kind.Diagram -> draw(key)
+                            Inset.Kind.Image -> read(key)
+                            Inset.Kind.Table -> layOut(key)
+                        }
+                    }
                 coming.remove(key)
                 ready.put(key, picture)
                 ++_version.value
@@ -119,6 +144,12 @@ class Pictures(private val model: Model, private val scope: CoroutineScope) {
             } catch (error: CoreException) {
                 Picture(null, error.message.orEmpty().ifEmpty { tr("It cannot be drawn") })
             }
+        }
+
+    private suspend fun layOut(key: Key): Picture =
+        withContext(Dispatchers.Default) {
+            val table = TableDrawing(Block.of(key.source), key.style!!, key.scale, key.width)
+            Picture(null, table = table)
         }
 
     private suspend fun read(key: Key): Picture {

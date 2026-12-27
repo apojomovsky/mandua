@@ -85,6 +85,7 @@ private class Editing(private val actions: Actions) : EditorHost {
     var focused by mutableStateOf(false)
     var loaded = -1
     var scale = 1f
+    var style: Style? = null
 
     override fun onEdit(text: String) = actions.model.edit(text)
 
@@ -93,10 +94,15 @@ private class Editing(private val actions: Actions) : EditorHost {
     }
 
     override fun picture(inset: Inset, width: Int): Picture? =
-        if (inset.diagram) {
-            actions.pictures.changing(inset.source, inset.begin, width, scale * DIAGRAM)
-        } else {
-            actions.pictures.image(inset.source, width, scale)
+        when (inset.kind) {
+            Inset.Kind.Diagram ->
+                actions.pictures.changing(inset.source, inset.begin, width, scale * DIAGRAM)
+            Inset.Kind.Image -> actions.pictures.image(inset.source, width, scale)
+            Inset.Kind.Table ->
+                style?.let {
+                    val size = NoteEditor.SIZE * scale
+                    actions.pictures.table(inset.source, inset.begin, width, size, it)
+                }
         }
 
     override fun onDiagram(source: String) {
@@ -351,6 +357,7 @@ private fun Editor(actions: Actions, editing: Editing) {
             )
         }
     editing.scale = density.density * density.fontScale
+    editing.style = style
     AndroidView(
         { context ->
             val editor = NoteEditor(context, editing)

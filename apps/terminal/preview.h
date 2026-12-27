@@ -1,6 +1,7 @@
 #pragma once
 
 #include <deque>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,6 +11,8 @@
 
 #include "mandua/diagram.h"
 #include "mandua/markdown.h"
+
+#include "terminal/table_text.h"
 
 namespace mandua {
 
@@ -29,6 +32,13 @@ struct PreviewTargets {
     /** @brief Which one of the note it is, from 0. */
     std::size_t index = 0;
   };
+  /** @brief A table that was cut, as it is wider than its place. */
+  struct Table {
+    /** @brief Where it is on the screen. */
+    ftxui::Box box;
+    /** @brief Which one of all tables it is, from 0. */
+    std::size_t index = 0;
+  };
   // Drawing keeps references, which these containers do not move.
   /** @brief Checkboxes, in the order of the note. */
   std::deque<ftxui::Box> tasks;
@@ -36,6 +46,8 @@ struct PreviewTargets {
   std::deque<Link> links;
   /** @brief Diagrams, in the order of the note. */
   std::deque<Figure> diagrams;
+  /** @brief Tables that were cut, in the order of the note. */
+  std::deque<Table> tables;
 };
 
 /** @brief Makes text safe to show, as a terminal acts on control characters.
@@ -60,6 +72,34 @@ struct PreviewTargets {
 [[nodiscard]] ftxui::Element RenderMarkdown(
     const std::vector<markdown::Block>& blocks, PreviewTargets& targets,
     Diagrams& diagrams, int columns);
+
+/** @brief A diagram or table to be shown whole. */
+struct WholeFigure {
+  /** @brief Which one of its kind it is in the note, from 0. */
+  std::size_t index = 0;
+  /** @brief Mermaid source, if it is a diagram. */
+  std::string diagram;
+  /** @brief The table, if it is one. */
+  std::optional<markdown::Block> table;
+};
+
+/** @brief Lists what a note has that may not fit.
+ * @param blocks Parsed note.
+ * @param columns Width of the place the note is shown in.
+ * @param wanted A table to list even if it fits, counting all, or none.
+ * @return Its diagrams, and the tables that are wider than that, in order.
+ */
+[[nodiscard]] std::vector<WholeFigure> FiguresIn(
+    const std::vector<markdown::Block>& blocks, int columns,
+    std::optional<std::size_t> wanted = std::nullopt);
+
+/** @brief Lays out a drawn table.
+ * @param text The table.
+ * @param x Columns to skip.
+ * @param y Lines to skip.
+ * @return Element that is cut where its place ends.
+ */
+[[nodiscard]] ftxui::Element TableLines(const TableText& text, int x, int y);
 
 /** @brief Lays out lines of a diagram, telling its lines from its text.
  * @param drawing Lines given by Diagrams::Text().

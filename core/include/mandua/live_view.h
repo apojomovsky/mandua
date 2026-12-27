@@ -2,9 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "mandua/markdown.h"
 
 namespace mandua::markdown {
 
@@ -80,6 +83,8 @@ struct Inset {
     kDiagram,
     /** @brief An image with nothing else on its line. */
     kImage,
+    /** @brief A table. */
+    kTable,
   };
   /** @brief What the picture shows. */
   Kind kind;
@@ -87,8 +92,12 @@ struct Inset {
   std::size_t begin;
   /** @brief End of the last line, before its line break. */
   std::size_t end;
-  /** @brief Mermaid source, or address of the image as written. */
+  /** @brief Mermaid source, address of the image as written, or the lines of
+   * the table. */
   std::string source;
+  /** @brief The table, whose cells have the places of their text from the
+   * beginning of `source`; null for the others. */
+  std::shared_ptr<const Block> table = nullptr;
 };
 
 /** @brief Appearance of a note while it is edited. */
@@ -97,7 +106,7 @@ struct LiveView {
   std::vector<ByteStyle> bytes;
   /** @brief Symbols to draw, in order. */
   std::vector<Glyph> glyphs;
-  /** @brief Diagrams and images outside of quotes, in order. */
+  /** @brief Diagrams, images and tables outside of quotes, in order. */
   std::vector<Inset> insets;
 };
 

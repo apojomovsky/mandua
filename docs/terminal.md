@@ -19,7 +19,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `d` | Move a note or folder to `.trash/` (asks first) |
 | `u` | Restore what was last moved to `.trash/`; again, the one before |
 | `p`, `Alt+P` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
-| `z` | Show the diagrams of the note whole, one at a time; the arrows move around |
+| `z` | Show the diagrams and wide tables of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
 | `,` | Settings: language, Vim mode, theme, accent colour and more |

@@ -19,7 +19,13 @@ data class Glyph(val kind: Kind, val begin: Int, val end: Int, val lead: Int, va
 }
 
 /** Whole lines that a picture stands for. */
-data class Inset(val diagram: Boolean, val begin: Int, val end: Int, val source: String)
+data class Inset(val kind: Kind, val begin: Int, val end: Int, val source: String) {
+    /** In the order of the core. The source of a table is itself, as the core tells it. */
+    enum class Kind { Diagram, Image, Table }
+
+    val diagram
+        get() = kind == Kind.Diagram
+}
 
 /** How a note looks while it is edited. */
 class Look(val runs: List<Run>, val glyphs: List<Glyph>, val insets: List<Inset>) {
@@ -56,7 +62,7 @@ class Look(val runs: List<Run>, val glyphs: List<Glyph>, val insets: List<Inset>
                 },
                 List(insets.size / 3) {
                     Inset(
-                        insets[3 * it] == 0,
+                        Inset.Kind.entries[insets[3 * it]],
                         insets[3 * it + 1],
                         insets[3 * it + 2],
                         (sources[it] as ByteArray).decodeToString(),

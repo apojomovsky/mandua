@@ -23,10 +23,10 @@ app follows [spec 0017](0017-terminal-editor.md), and the Android app
   the cursor is inside them, or on the line of a rule.
 - Clicking a checkbox ticks or unticks it, as one undo step. The text of a ticked one is
   struck through and muted, as in the [formatted view](0011-markdown-preview.md).
-- Code blocks have a background. Tables use the code font.
-- Tables, link definitions and code fences stay as source. The formatted view shows
+- Code blocks have a background. The source of tables uses the code font.
+- Link definitions and code fences stay as source. The formatted view shows
   those.
-- Diagrams and images are drawn; see below.
+- Diagrams, images and [tables](0034-tables.md) are drawn; see below.
 - All lines have the same height, so headings are at most 1.4 times the text.
 - Text does not move while a mouse button is down.
 - A lone `-` under a paragraph starts a list item here, although Markdown would
@@ -36,8 +36,8 @@ app follows [spec 0017](0017-terminal-editor.md), and the Android app
 
 ## Pictures
 
-A code block marked `mermaid`, and an image alone on its line, are shown as a picture in
-place of their lines, unless they are quoted.
+A code block marked `mermaid`, a table, and an image alone on its line are shown as a picture
+in place of their lines, unless they are quoted.
 
 - When the cursor or part of a selection is inside, their lines show, with the picture
   below. They stay so when the app loses the keyboard focus, so nothing jumps.
