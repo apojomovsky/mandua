@@ -3,7 +3,12 @@
 #include <wx/aui/auibook.h>
 
 #include <functional>
+#include <map>
 #include <vector>
+
+#include "mandua/scroll_motion.h"
+
+#include "desktop/frames.h"
 
 namespace mandua::gui {
 
@@ -75,6 +80,10 @@ class TabPane : public wxAuiNotebook {
    */
   void Move(Document& document, int delta);
 
+  /** @brief Lets the tabs glide from where they are to where they will be; to
+   * be called before a change. */
+  void GlideTabs();
+
   /** @brief Adopts the current theme and zoom. */
   void Restyle();
 
@@ -89,7 +98,14 @@ class TabPane : public wxAuiNotebook {
   void HandleWheel(wxMouseEvent& event);
   void HandleCaptureLost(wxMouseCaptureLostEvent& event);
 
+  int PlaceOf(const wxWindow* page, int x);
+
   Handlers handlers_;
+  // Where tabs were drawn last, and where they glide from.
+  std::map<const wxWindow*, int> drawn_;
+  std::map<const wxWindow*, int> from_;
+  ScrollMotion motion_;
+  Frames frames_{this};
 };
 
 }  // namespace mandua::gui

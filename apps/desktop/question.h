@@ -1,16 +1,49 @@
 #pragma once
 
-#include <wx/msgdlg.h>
+#include <wx/button.h>
+
+#include "desktop/popup.h"
 
 namespace mandua::gui {
 
-/** @brief Asks with buttons that say what they do.
- * @param question Dialog with the styles of a question.
- * @param yes Name of the button that goes on.
- * @param no Name of the button that does not.
- * @return Whether to go on.
+/** @brief A question with two buttons that say what they do.
+ *
+ * `Enter` presses the one with the keyboard, which `Tab` and the arrows move,
+ * and `Esc` is for not going on.
  */
-bool Confirmed(wxMessageDialog& question, const wxString& yes,
-               const wxString& no);
+class Question : public Popup {
+ public:
+  /** @brief What it says. */
+  struct Words {
+    /** @brief What is asked. */
+    wxString question;
+    /** @brief What there is to know before; may be empty. */
+    wxString details;
+    /** @brief Name of the button that goes on. */
+    wxString yes;
+    /** @brief Name of the button that does not. */
+    wxString no;
+  };
+
+  /** @brief Creates a question, not shown yet.
+   * @param parent Window it is about.
+   * @param title Name for the desktop.
+   * @param words What it says.
+   * @param harmless Whether the keyboard starts at the button that goes on.
+   */
+  Question(wxWindow* parent, const wxString& title, const Words& words,
+           bool harmless = false);
+
+  /** @brief Asks and waits.
+   * @return Whether to go on.
+   */
+  bool Ask();
+
+ private:
+  void HandleKey(wxKeyEvent& event);
+
+  wxButton* yes_;
+  wxButton* no_;
+};
 
 }  // namespace mandua::gui

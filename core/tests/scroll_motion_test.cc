@@ -26,6 +26,18 @@ TEST_CASE("a glide slows down and ends exactly where it should") {
   CHECK(motion.At(9999) == 20);
 }
 
+TEST_CASE("a glide takes as long as it is told") {
+  ScrollMotion motion;
+  motion.Start(0, 1, 1000, 200);
+  CHECK_FALSE(motion.Done(1199));
+  CHECK(motion.At(1100) == 0.875);
+  CHECK(motion.At(1199) < 1);
+  CHECK(motion.Done(1200));
+  // The next one is as usual again.
+  motion.Start(0, 1, 2000);
+  CHECK(motion.Done(2000 + ScrollMotion::kDuration));
+}
+
 TEST_CASE("a glide can be sent further before it ends") {
   ScrollMotion motion;
   motion.Start(0, 80, 0);

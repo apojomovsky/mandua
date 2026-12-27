@@ -7,7 +7,7 @@ namespace mandua {
 
 double ScrollMotion::At(double now) const {
   if (Done(now)) return to_;
-  const double left = 1 - std::max(now - start_, 0.0) / kDuration;
+  const double left = 1 - std::max(now - start_, 0.0) / duration_;
   return to_ - (to_ - from_) * left * left * left;
 }
 

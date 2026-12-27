@@ -24,6 +24,7 @@
 
 #include "desktop/main_frame.h"
 #include "desktop/menus.h"
+#include "desktop/theme.h"
 
 namespace {
 
@@ -156,6 +157,16 @@ class Application : public wxApp {
 #endif
     return true;
   }
+
+#ifndef __WXGTK__
+  // Dialogs get our colours before they are seen.
+  int FilterEvent(wxEvent& event) override {
+    if (event.GetEventType() == wxEVT_INIT_DIALOG) {
+      mandua::gui::Dress(static_cast<wxWindow*>(event.GetEventObject()));
+    }
+    return Event_Skip;
+  }
+#endif
 
  private:
   wxFrame* frame_ = nullptr;

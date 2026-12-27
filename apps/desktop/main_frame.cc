@@ -45,10 +45,10 @@ wxString Relinked(std::size_t notes) {
 }
 
 bool Discards(wxWindow* window) {
-  wxMessageDialog question(
-      window, Tr("Your last edits could not be saved. Discard them?"),
-      "Mandu'a", wxYES_NO | wxNO_DEFAULT);
-  return Confirmed(question, Tr("&Discard"), Tr("&Keep Editing"));
+  return Question(window, "Mandu'a",
+                  {Tr("Your last edits could not be saved. Discard them?"), "",
+                   Tr("&Discard"), Tr("&Keep Editing")})
+      .Ask();
 }
 
 // Turns Ctrl+scroll anywhere in a window into zoom steps. The editor would
@@ -735,6 +735,10 @@ void MainFrame::ApplyAppearance() {
   backlinks_title_->SetLeft(Tr("Backlinks"), colours.bright);
   backlink_list_->Restyle();
   documents_->Restyle();
+#ifndef __WXGTK__
+  // Also the dialog that chose the theme.
+  for (auto* window : wxTopLevelWindows) Dress(window);
+#endif
   sidebar_->Layout();
   LayoutContent();
   Refresh();
@@ -1079,13 +1083,13 @@ void MainFrame::DeleteFolder(const std::string& path) {
         std::count_if(ids.begin(), ids.end(), [&](const auto& id) {
           return id.starts_with(path + "/");
         });
-    wxMessageDialog confirm(
-        this, Tr("Move the folder \"{0}\" to the trash?", Utf(path)), "Mandu'a",
-        wxYES_NO | wxNO_DEFAULT);
-    confirm.SetExtendedMessage(
-        Tr("It holds {0}. Everything in it is kept in the .trash folder.",
-           Trn(static_cast<std::size_t>(notes), "{0} note", "{0} notes")));
-    if (!Confirmed(confirm, Tr("&Move to Trash"), Tr("&Cancel"))) return;
+    Question question(
+        this, "Mandu'a",
+        {Tr("Move the folder \"{0}\" to the trash?", Utf(path)),
+         Tr("It holds {0}. Everything in it is kept in the .trash folder.",
+            Trn(static_cast<std::size_t>(notes), "{0} note", "{0} notes")),
+         Tr("&Move to Trash"), Tr("&Cancel")});
+    if (!question.Ask()) return;
     if (!documents_->SaveAll()) return;
     workspace_.TrashFolder(path);
     documents_->DiscardFolder(path);
@@ -1126,11 +1130,13 @@ void MainFrame::DuplicateNote(const std::string& id) {
   });
 }
 
-void MainFrame::TrashNote(const std::string& id) {
-  wxMessageDialog confirm(this, Tr("Move \"{0}\" to the trash?", Utf(id)),
-                          "Mandu'a", wxYES_NO | wxNO_DEFAULT);
-  confirm.SetExtendedMessage(Tr("The file is kept in the .trash folder."));
-  if (!Confirmed(confirm, Tr("&Move to Trash"), Tr("&Cancel"))) return;
+// By value, as the name may be that of a tab that is about to close.
+void MainFrame::TrashNote(std::string id) {
+  Question question(this, "Mandu'a",
+                    {Tr("Move \"{0}\" to the trash?", Utf(id)),
+                     Tr("The file is kept in the .trash folder."),
+                     Tr("&Move to Trash"), Tr("&Cancel")});
+  if (!question.Ask()) return;
   Guard([&] {
     auto* document = documents_->FindNote(id);
     if (document != nullptr && !documents_->Save(*document)) return;

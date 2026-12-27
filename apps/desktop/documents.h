@@ -14,11 +14,13 @@
 
 #include "mandua/edit_session.h"
 #include "mandua/pane_layout.h"
+#include "mandua/scroll_motion.h"
 #include "mandua/settings.h"
 #include "mandua/workspace.h"
 
 #include "desktop/editor.h"
 #include "desktop/format_bar.h"
+#include "desktop/frames.h"
 #include "desktop/markdown_view.h"
 
 namespace mandua::gui {
@@ -390,10 +392,13 @@ class Documents : public wxPanel {
   TabPane* NewPane();
   std::vector<TabPane*> Panes() const;
   TabPane* PaneOf(const Document& document) const;
-  Node* Find(Node& node, const std::function<bool(const Node&)>& test) const;
+  Node* Find(Node& node, const std::function<bool(Node&)>& test) const;
   TabPane* Split(TabPane& pane, DropZone side);
   void Collapse(TabPane& pane);
   void Arrange();
+  // The same, but the panes glide there; a new one comes from its side.
+  void Glide(const TabPane* added = nullptr, DropZone side = DropZone::kCenter);
+  void PutPanes(double progress);
   void Arrange(Node& node, const wxRect& area);
   void DrawDividers(wxDC& dc, const Node& node) const;
   PaneLayout Describe(const Node& node) const;
@@ -420,6 +425,9 @@ class Documents : public wxPanel {
   Drag drag_ = Drag::kNone;
   wxTimer escape_;
   wxWindow* highlight_ = nullptr;
+  ScrollMotion motion_;
+  bool begins_ = false;
+  Frames frames_{this};
   // The divider under the pointer.
   Node* divider_ = nullptr;
   // Whether it moved since the button went down.

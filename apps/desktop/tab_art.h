@@ -25,10 +25,14 @@ class TabArt : public wxAuiGenericTabArt {
   /** @brief Asks for the state of the tab showing a page. */
   using State = std::function<TabState(const wxWindow* page)>;
 
+  /** @brief Asks where to draw a tab that belongs at x, as it may be moving. */
+  using Place = std::function<int(const wxWindow* page, int x)>;
+
   /** @brief Creates the art provider.
    * @param state Source of tab states.
+   * @param place Source of their places.
    */
-  explicit TabArt(State state);
+  TabArt(State state, Place place);
 
   /** @brief The buttons at the end of the tabs. */
   enum Button {
@@ -57,6 +61,7 @@ class TabArt : public wxAuiGenericTabArt {
 
  private:
   State state_;
+  Place place_;
   int view_ = 0;
 };
 

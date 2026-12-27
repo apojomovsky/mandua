@@ -10,6 +10,7 @@
 
 #include "desktop/language.h"
 #include "desktop/theme.h"
+#include "desktop/top_row.h"
 
 namespace mandua::gui {
 namespace {
@@ -20,6 +21,7 @@ constexpr int kWidth = 480;
 
 DeviceDialog::DeviceDialog(wxWindow* parent, const std::string& code)
     : wxDialog(parent, wxID_ANY, Tr("Add Another Device")) {
+  MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
   const auto text = wxString::FromUTF8(code.data(), code.size());

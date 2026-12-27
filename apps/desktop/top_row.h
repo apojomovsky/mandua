@@ -1,5 +1,6 @@
 #pragma once
 
+#include <wx/dialog.h>
 #include <wx/frame.h>
 
 #include <functional>
@@ -65,5 +66,11 @@ class TopRow {
   struct Parts;
   std::unique_ptr<Parts> parts_;
 };
+
+/** @brief Gives a dialog a title bar like the one of its window, if that has
+ * its own.
+ * @param dialog Dialog that was just created, with a title and a parent.
+ */
+void MatchTitleBar(wxDialog* dialog);
 
 }  // namespace mandua::gui

@@ -1,7 +1,6 @@
 #include "desktop/scroll.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -17,36 +16,9 @@ namespace {
 // About three lines of text, as is usual for one step of a wheel.
 constexpr int kNotch = 80;
 
-#ifndef __WXGTK__
-
-double Now() {
-  using Clock = std::chrono::steady_clock;
-  return std::chrono::duration<double, std::milli>(
-             Clock::now().time_since_epoch())
-      .count();
-}
-
-bool Animated() {
-  return true;
-}
-
-void HideBar(wxWindow*) {}
-
-#else
-
-double Now() {
-  return static_cast<double>(g_get_monotonic_time()) / 1000;
-}
-
-bool Animated() {
-  gboolean enabled = TRUE;
-  g_object_get(gtk_settings_get_default(), "gtk-enable-animations", &enabled,
-               nullptr);
-  return enabled != FALSE;
-}
-
 // The toolkit shows the bar of a page again whenever that is laid out.
 void HideBar(wxWindow* window) {
+#ifdef __WXGTK__
   auto* widget = static_cast<GtkWidget*>(window->GetHandle());
   if (!GTK_IS_SCROLLED_WINDOW(widget)) return;
   auto* scrolled = GTK_SCROLLED_WINDOW(widget);
@@ -56,25 +28,19 @@ void HideBar(wxWindow* window) {
   if (across == GTK_POLICY_EXTERNAL && down == GTK_POLICY_EXTERNAL) return;
   gtk_scrolled_window_set_policy(scrolled, GTK_POLICY_EXTERNAL,
                                  GTK_POLICY_EXTERNAL);
-}
-
+#else
+  static_cast<void>(window);
 #endif
+}
 
 }  // namespace
 
 Glide::Glide(wxWindow* window, Target target)
-    : window_(window), target_(std::move(target)) {
+    : window_(window), target_(std::move(target)), frames_(window) {
   Listen(window);
-#ifndef __WXGTK__
-  timer_.Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
-    if (!Step(Now())) timer_.Stop();
-  });
-#endif
 }
 
-Glide::~Glide() {
-  Stop();
-}
+Glide::~Glide() = default;
 
 void Glide::Listen(wxWindow* window) {
   window->Bind(wxEVT_MOUSEWHEEL, &Glide::Turn, this);
@@ -101,62 +67,36 @@ void Glide::Turn(wxMouseEvent& event) {
 
 void Glide::By(double pixels) {
   const double from = target_.position();
-  const double to = std::clamp((tick_ != 0 ? motion_.Target() : from) + pixels,
-                               0.0, std::max<double>(target_.limit(), 0));
+  const double to =
+      std::clamp((frames_.Running() ? motion_.Target() : from) + pixels, 0.0,
+                 std::max<double>(target_.limit(), 0));
   rest_ = 0;
-  if (!Animated()) return target_.move(static_cast<int>(std::lround(to)));
-  motion_.Start(from, to, Now());
-  if (tick_ != 0 || from == to) return;
-#ifndef __WXGTK__
-  tick_ = 1;
-  timer_.Start(10);
-#else
-  // Called once for each frame the screen shows.
-  tick_ = gtk_widget_add_tick_callback(
-      static_cast<GtkWidget*>(window_->GetHandle()),
-      [](GtkWidget*, GdkFrameClock* clock, gpointer self) -> gboolean {
-        const auto now =
-            static_cast<double>(gdk_frame_clock_get_frame_time(clock)) / 1000;
-        return static_cast<Glide*>(self)->Step(now) ? G_SOURCE_CONTINUE
-                                                    : G_SOURCE_REMOVE;
-      },
-      this, nullptr);
-#endif
-}
-
-bool Glide::Step(double now) {
-  const unsigned tick = tick_;
-  // The content may have become shorter meanwhile.
-  target_.move(std::clamp(static_cast<int>(std::lround(motion_.At(now))), 0,
-                          std::max(target_.limit(), 0)));
-  // Moving may have stopped it, which removed the callback already.
-  if (tick_ != tick) return true;
-  if (!motion_.Done(now)) return true;
-  tick_ = 0;
-  return false;
+  if (!Frames::Wanted()) return target_.move(static_cast<int>(std::lround(to)));
+  motion_.Start(from, to, Frames::Now());
+  if (frames_.Running() || from == to) return;
+  frames_.Start([this](double now) {
+    // The content may have become shorter meanwhile.
+    target_.move(std::clamp(static_cast<int>(std::lround(motion_.At(now))), 0,
+                            std::max(target_.limit(), 0)));
+    return !motion_.Done(now);
+  });
 }
 
 void Glide::Shift(int pixels) {
-  const double left = tick_ != 0 ? motion_.Target() - target_.position() : 0;
+  const double left =
+      frames_.Running() ? motion_.Target() - target_.position() : 0;
   target_.move(
       std::clamp(target_.position() + pixels, 0, std::max(target_.limit(), 0)));
-  if (tick_ == 0 || pixels == 0) return;
+  if (!frames_.Running() || pixels == 0) return;
   const double from = target_.position();
   motion_.Start(
       from, std::clamp(from + left, 0.0, std::max<double>(target_.limit(), 0)),
-      Now());
+      Frames::Now());
 }
 
 void Glide::Stop() {
   rest_ = 0;
-  if (tick_ == 0) return;
-#ifndef __WXGTK__
-  tick_ = 0;
-  timer_.Stop();
-#else
-  gtk_widget_remove_tick_callback(static_cast<GtkWidget*>(window_->GetHandle()),
-                                  std::exchange(tick_, 0));
-#endif
+  frames_.Stop();
 }
 
 SmoothView::SmoothView(wxWindow* parent)

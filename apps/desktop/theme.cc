@@ -1,13 +1,28 @@
 #include "desktop/theme.h"
 
+#include <wx/button.h>
+#include <wx/checkbox.h>
+#include <wx/choice.h>
+#include <wx/dialog.h>
+#include <wx/panel.h>
+#include <wx/spinctrl.h>
+#include <wx/stattext.h>
 #include <wx/string.h>
+#include <wx/textctrl.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #ifdef __WXGTK__
 #include <gtk/gtk.h>
+#endif
+#ifdef __WXMSW__
+#include <windows.h>
+// After the one that it needs.
+#include <uxtheme.h>
 #endif
 
 #include "mandua/theme.h"
@@ -196,6 +211,47 @@ void ApplyTheme(const Settings& settings) {
   ApplyGtkStyle(light);
 #endif
 }
+
+#ifndef __WXGTK__
+void Dress(wxWindow* window) {
+  // Those given here before, which are not the choice of a window.
+  static std::vector<wxColour> given;
+  const auto free = [](bool chosen, const wxColour& colour) {
+    return !chosen ||
+           std::find(given.begin(), given.end(), colour) != given.end();
+  };
+  const auto dress = [&free](const auto& self, wxWindow* each) -> void {
+    const bool field = wxDynamicCast(each, wxTextCtrl) != nullptr ||
+                       wxDynamicCast(each, wxChoice) != nullptr ||
+                       wxDynamicCast(each, wxSpinCtrl) != nullptr;
+    const bool button = wxDynamicCast(each, wxButton) != nullptr;
+    const bool text = wxDynamicCast(each, wxStaticText) != nullptr ||
+                      wxDynamicCast(each, wxCheckBox) != nullptr;
+    const bool ground = wxDynamicCast(each, wxDialog) != nullptr ||
+                        wxDynamicCast(each, wxPanel) != nullptr;
+#ifdef __WXMSW__
+    // As Windows draws them, they are always light.
+    if (wxDynamicCast(each, wxChoice) != nullptr) {
+      SetWindowTheme(each->GetHWND(), L"", L"");
+    }
+#endif
+    if ((field || button || text) &&
+        free(each->UseForegroundColour(), each->GetForegroundColour())) {
+      each->SetForegroundColour(theme.text);
+    }
+    if ((field || button || ground) &&
+        free(each->UseBackgroundColour(), each->GetBackgroundColour())) {
+      each->SetBackgroundColour(field    ? theme.surface
+                                : button ? theme.raised
+                                         : theme.popup);
+    }
+    for (auto* child : each->GetChildren()) self(self, child);
+    each->Refresh();
+  };
+  dress(dress, window);
+  given = {theme.text, theme.surface, theme.raised, theme.popup};
+}
+#endif
 
 wxFont UiFont(double points, wxFontWeight weight) {
   return wxFont(wxFontInfo(points * scale).FaceName("Inter").Weight(weight));

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <wx/dialog.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 #include <wx/timer.h>
@@ -14,12 +13,13 @@
 
 #include "desktop/markdown_view.h"
 #include "desktop/note_list.h"
+#include "desktop/popup.h"
 #include "desktop/scroll.h"
 
 namespace mandua::gui {
 
 /** @brief Keyboard-first overlay: a query box above matching rows. */
-class Palette : public wxDialog {
+class Palette : public Popup {
  public:
   /** @brief Produces the rows for a query. */
   using Provider = std::function<std::vector<ListItem>(const wxString&)>;

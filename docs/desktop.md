@@ -12,7 +12,11 @@ In the sidebar, the arrows move, `→` opens a folder and `←` closes it. When 
 for every tab, scroll over them or use the arrows at their ends.
 Right-click the sidebar, a tab or the text for common actions. Open tabs and panes are
 restored on the next start. Shortcuts follow VS Code, and those of the
-terminal app work too:
+terminal app work too: Tabs and panes glide
+to their new place, unless the desktop has its animations turned off.
+
+Quick Open, the date form and questions close with a click outside, as with `Esc`, and nothing
+changes. *Settings* and the forms to connect stay until they are closed.
 
 | Key | Action |
 | --- | --- |

@@ -2,12 +2,13 @@
 
 #include <wx/scrolbar.h>
 #include <wx/scrolwin.h>
-#include <wx/timer.h>
 #include <wx/window.h>
 
 #include <functional>
 
 #include "mandua/scroll_motion.h"
+
+#include "desktop/frames.h"
 
 namespace mandua::gui {
 
@@ -56,19 +57,13 @@ class Glide {
 
  private:
   void Turn(wxMouseEvent& event);
-  // Moves on; false once there.
-  bool Step(double now);
 
   wxWindow* window_;
   Target target_;
   ScrollMotion motion_;
   // Part of a pixel that a touchpad moved.
   double rest_ = 0;
-  // Not 0 while gliding.
-  unsigned tick_ = 0;
-#ifndef __WXGTK__
-  wxTimer timer_;
-#endif
+  Frames frames_;
 };
 
 /** @brief Describes a window that scrolls by single pixels itself.

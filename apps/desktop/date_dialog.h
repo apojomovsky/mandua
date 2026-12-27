@@ -1,6 +1,5 @@
 #pragma once
 
-#include <wx/dialog.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
@@ -9,11 +8,12 @@
 #include "mandua/date_picker.h"
 
 #include "desktop/note_list.h"
+#include "desktop/popup.h"
 
 namespace mandua::gui {
 
 /** @brief Asks when a task is due: a field, a list, a calendar and a time. */
-class DateDialog : public wxDialog {
+class DateDialog : public Popup {
  public:
   /** @brief Creates the form near the top of its parent.
    * @param parent Window to cover.

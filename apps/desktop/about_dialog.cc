@@ -20,6 +20,7 @@
 #include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/theme.h"
+#include "desktop/top_row.h"
 
 namespace mandua::gui {
 namespace {
@@ -59,6 +60,7 @@ Rows Libraries() {
 
 AboutDialog::AboutDialog(wxWindow* parent)
     : wxDialog(parent, wxID_ANY, Tr("About Mandu'a")) {
+  MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
   auto* column = new wxBoxSizer(wxVERTICAL);

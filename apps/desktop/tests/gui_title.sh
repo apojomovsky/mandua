@@ -145,6 +145,18 @@ middle=$(($1 + $3 / 2))
   fail "Quick Open is not in the middle: $*"
 key Escape
 
+# Dialogs have the same title bar, and a button to close them.
+key ctrl+comma
+shot settings
+dialog=$(xdotool getactivewindow)
+xprop -id "$dialog" _NET_FRAME_EXTENTS | grep -q '[1-9]' &&
+  fail "the desktop frames the dialog"
+set -- $(xdotool getwindowgeometry --shell "$dialog" | sed -n 's/^WIDTH=//p')
+xdotool mousemove --window "$dialog" $(($1 - 22)) 18 click 1
+sleep 0.5
+[ -z "$(xdotool search --onlyvisible --name '^Settings$')" ] ||
+  fail "its button does not close the dialog"
+
 # Its button closes the window, which saves the note.
 key ctrl+End
 xdotool type --delay 30 " typed"

@@ -22,6 +22,7 @@
 
 #include "desktop/language.h"
 #include "desktop/theme.h"
+#include "desktop/top_row.h"
 
 namespace mandua::gui {
 
@@ -33,6 +34,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
       body_(new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition,
                                  wxDefaultSize, wxVSCROLL | wxBORDER_NONE)),
       glide_(new Glide(body_, ScrolledTarget(body_))) {
+  MatchTitleBar(this);
   auto* grid = new wxFlexGridSizer(2, Px(this, 10), Px(this, 24));
   grid->AddGrowableCol(1);
   const auto row = [&](const wxString& label, wxWindow* control) {

@@ -5,6 +5,7 @@
 #include <wx/sizer.h>
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <map>
 #include <utility>
@@ -213,6 +214,9 @@ struct Documents::Node {
   Node* parent = nullptr;
   wxRect area;
   wxRect divider;
+  // Where a pane glides from, and whether its end shows first.
+  wxRect from;
+  bool from_end = false;
 };
 
 Documents::Documents(wxWindow* parent, Workspace& workspace,
@@ -228,7 +232,8 @@ Documents::Documents(wxWindow* parent, Workspace& workspace,
 
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     event.Skip();
-    Arrange();
+    // GTK also tells about sizes that are as before, also amid a glide.
+    if (GetClientSize() != root_->area.GetSize()) Arrange();
   });
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
     // Only the dividers are visible between the panes.
@@ -237,7 +242,7 @@ Documents::Documents(wxWindow* parent, Workspace& workspace,
     dc.Clear();
     dc.SetPen(*wxTRANSPARENT_PEN);
     dc.SetBrush(wxBrush(Colours().border));
-    DrawDividers(dc, *root_);
+    if (!frames_.Running()) DrawDividers(dc, *root_);
     if (divider_ != nullptr) {
       dc.SetPen(*wxTRANSPARENT_PEN);
       dc.SetBrush(wxBrush(Colours().accent));
@@ -315,7 +320,11 @@ TabPane* Documents::NewPane() {
   handlers.focused = [this](const TabPane& pane) {
     return &pane == active_ && root_->pane == nullptr;
   };
-  return new TabPane(this, std::move(handlers));
+  // It shows a part of the pane while that glides, which has its size already.
+  auto* frame = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                            wxBORDER_NONE);
+  frame->SetBackgroundColour(Colours().surface);
+  return new TabPane(frame, std::move(handlers));
 }
 
 void Documents::Activate(TabPane& pane) {
@@ -525,6 +534,7 @@ void Documents::Discard(Document& document) {
   const bool focused = document.Focused();
   moving_ = true;
   last_ = nullptr;
+  pane->GlideTabs();
   pane->DeletePage(static_cast<std::size_t>(pane->GetPageIndex(&document)));
   if (pane->GetPageCount() == 0) Collapse(*pane);
   moving_ = false;
@@ -651,7 +661,10 @@ void Documents::RefreshDates() {
 
 void Documents::Restyle() {
   SetBackgroundColour(Colours().surface);
-  for (auto* pane : Panes()) pane->Restyle();
+  for (auto* pane : Panes()) {
+    pane->GetParent()->SetBackgroundColour(Colours().surface);
+    pane->Restyle();
+  }
   for (auto* document : All()) document->Restyle();
   // The dividers scale with the zoom.
   Arrange();
@@ -666,8 +679,8 @@ void Documents::RepaintTabs() {
   for (auto* document : All()) document->UpdateFormats(document == current);
 }
 
-Documents::Node* Documents::Find(
-    Node& node, const std::function<bool(const Node&)>& test) const {
+Documents::Node* Documents::Find(Node& node,
+                                 const std::function<bool(Node&)>& test) const {
   if (test(node)) return &node;
   if (node.pane != nullptr) return nullptr;
   auto* found = Find(*node.first, test);
@@ -706,7 +719,7 @@ TabPane* Documents::Split(TabPane& pane, DropZone side) {
   node->share = 500;
   node->first = std::move(before ? added : old);
   node->second = std::move(before ? old : added);
-  Arrange();
+  Glide(created, side);
   return created;
 }
 
@@ -730,11 +743,12 @@ void Documents::Collapse(TabPane& pane) {
                 return candidate.pane != nullptr;
               })->pane;
   }
-  pane.Hide();
-  CallAfter([closed = &pane] {
-    closed->Destroy();
+  auto* frame = pane.GetParent();
+  frame->Hide();
+  CallAfter([frame] {
+    frame->Destroy();
   });
-  Arrange();
+  Glide();
 }
 
 // A line in the middle of the room that can be grabbed.
@@ -751,16 +765,72 @@ void Documents::DrawDividers(wxDC& dc, const Node& node) const {
 }
 
 void Documents::Arrange() {
+  frames_.Stop();
   Arrange(*root_, GetClientRect());
+  PutPanes(1);
   Refresh();
+}
+
+void Documents::Glide(const TabPane* added, DropZone side) {
+  if (!Frames::Wanted() || !IsShownOnScreen()) return Arrange();
+  Arrange(*root_, GetClientRect());
+  Find(*root_, [&](Node& node) {
+    if (node.pane == nullptr) return false;
+    // From where it is seen now, also on the way somewhere else.
+    node.from = node.pane->GetParent()->GetRect();
+    if (node.pane != added) return false;
+    node.from = node.area;
+    node.from_end = side == DropZone::kLeft || side == DropZone::kTop;
+    if (side == DropZone::kLeft || side == DropZone::kRight) {
+      if (side == DropZone::kRight) node.from.x += node.area.width;
+      node.from.width = 0;
+    } else {
+      if (side == DropZone::kBottom) node.from.y += node.area.height;
+      node.from.height = 0;
+    }
+    return false;
+  });
+  PutPanes(0);
+  Refresh();
+  // From the first frame, as there may be more to do before that.
+  begins_ = true;
+  frames_.Start([this](double now) {
+    if (std::exchange(begins_, false)) {
+      motion_.Start(0, 1, now, ScrollMotion::kLonger);
+    }
+    PutPanes(motion_.At(now));
+    const bool more = !motion_.Done(now);
+    // The lines between them come last.
+    if (!more) Refresh();
+    return more;
+  });
+}
+
+void Documents::PutPanes(double progress) {
+  Find(*root_, [&](Node& node) {
+    if (node.pane == nullptr) return false;
+    const auto between = [&](int from, int to) {
+      return from + static_cast<int>(std::lround((to - from) * progress));
+    };
+    const wxRect& to = node.area;
+    const wxPoint start(between(node.from.x, to.x), between(node.from.y, to.y));
+    const wxPoint end(
+        between(node.from.x + node.from.width, to.x + to.width),
+        between(node.from.y + node.from.height, to.y + to.height));
+    const wxSize seen(end.x - start.x, end.y - start.y);
+    node.pane->GetParent()->SetSize(wxRect(start, seen));
+    const wxPoint hidden = node.from_end
+                               ? wxPoint(seen.x - to.width, seen.y - to.height)
+                               : wxPoint();
+    node.pane->SetSize(wxRect(hidden, to.GetSize()));
+    if (progress >= 1) node.from_end = false;
+    return false;
+  });
 }
 
 void Documents::Arrange(Node& node, const wxRect& area) {
   node.area = area;
-  if (node.pane != nullptr) {
-    node.pane->SetSize(area);
-    return;
-  }
+  if (node.pane != nullptr) return;
   const int gap = Px(this, 4);
   const int space =
       std::max(0, (node.columns ? area.width : area.height) - gap);
@@ -817,7 +887,7 @@ void Documents::DragDivider(wxMouseEvent& event) {
   if (divider_ == nullptr) return;
   if (event.LeftDClick()) {
     divider_->share = 500;
-    Arrange();
+    Glide();
   } else if (event.LeftDown()) {
     resized_ = false;
     CaptureMouse();

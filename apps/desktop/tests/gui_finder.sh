@@ -99,6 +99,17 @@ key ctrl+s
 eventually grep -q '^On the old Dmap, a road.$' "$notes/Trip.md"
 [ ! -e "$notes/map road.md" ] || fail "a note was created"
 
+# A click outside closes it and does nothing else: the cursor stays.
+key ctrl+p
+text "unwanted"
+xdotool mousemove 800 700 click 1
+sleep 0.4
+shot 5-outside
+text "E"
+key ctrl+s
+eventually grep -q '^On the old DEmap, a road.$' "$notes/Trip.md"
+[ ! -e "$notes/unwanted.md" ] || fail "a click outside created a note"
+
 # Up from the first row reaches the last, which creates.
 key ctrl+p
 text "new idea"

@@ -117,6 +117,13 @@ key ctrl+s
 has Plan "- [ ] Someday due:$(day 8) at:08:00"
 key ctrl+e
 key Escape
+# So does a click outside, whatever was typed.
+key ctrl+e
+text "tomorrow"
+xdotool mousemove 800 700 click 1
+sleep 0.4
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:08:00"
 key ctrl+e
 key Delete
 key ctrl+s

@@ -3,6 +3,7 @@
 #include <wx/image.h>
 #include <wx/menu.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdlib>
@@ -244,6 +245,39 @@ void TopRow::Restyle() {
   }
 }
 
+void MatchTitleBar(wxDialog* dialog) {
+  auto* behind = wxGetTopLevelParent(dialog->GetParent());
+  if (behind == nullptr ||
+      gtk_window_get_titlebar(GTK_WINDOW(behind->GetHandle())) == nullptr) {
+    return;
+  }
+  auto* window = static_cast<GtkWidget*>(dialog->GetHandle());
+  auto* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_style_context_add_class(gtk_widget_get_style_context(row), "mandua-row");
+  gtk_widget_set_hexpand(row, TRUE);
+  const auto sides = WindowButtons();
+  const auto add_close = [&](const std::vector<Icon>& icons) {
+    if (std::find(icons.begin(), icons.end(), Icon::kClose) == icons.end()) {
+      return;
+    }
+    auto* close = AddButton(row, Hint(Icon::kClose));
+    SetPicture(gtk_button_get_image(GTK_BUTTON(close)),
+               IconPicture(dialog, Icon::kClose, Colours().muted));
+    g_signal_connect(close, "clicked", G_CALLBACK(Close), window);
+  };
+  add_close(sides[0]);
+  auto* name = gtk_label_new(dialog->GetTitle().utf8_str());
+  gtk_box_pack_start(GTK_BOX(row), name, TRUE, TRUE, 0);
+  add_close(sides[1]);
+  auto* bar = gtk_header_bar_new();
+  gtk_header_bar_set_custom_title(GTK_HEADER_BAR(bar), row);
+  gtk_window_set_titlebar(GTK_WINDOW(window), bar);
+  // Any size with room for it, until the dialog gets its own; see above.
+  GtkAllocation area = {0, 0, 400, 300};
+  gtk_widget_set_allocation(window, &area);
+  gtk_widget_show_all(bar);
+}
+
 #else
 
 struct TopRow::Parts {};
@@ -261,6 +295,8 @@ void TopRow::SetName(const wxString&) {}
 void TopRow::SetOn(std::size_t, bool) {}
 
 void TopRow::Restyle() {}
+
+void MatchTitleBar(wxDialog*) {}
 
 #endif
 

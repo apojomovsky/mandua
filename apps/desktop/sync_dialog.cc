@@ -9,6 +9,7 @@
 
 #include "desktop/language.h"
 #include "desktop/theme.h"
+#include "desktop/top_row.h"
 
 namespace mandua::gui {
 namespace {
@@ -52,6 +53,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
           Follow();
         });
       }) {
+  MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
   title_ = new wxStaticText(this, wxID_ANY, "");
@@ -276,7 +278,7 @@ void SyncDialog::ShowProgress(const sync::AutoStatus& status) {
 }
 
 void SyncDialog::Say(const wxString& text, bool warning) {
-  status_->SetForegroundColour(warning ? Colours().warning : wxNullColour);
+  status_->SetForegroundColour(warning ? Colours().warning : Colours().text);
   status_->SetLabel(text);
   status_->Wrap(Px(this, kWidth));
   Layout();

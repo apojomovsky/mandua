@@ -3,6 +3,7 @@
 #include <wx/aui/dockart.h>
 #include <wx/dcclient.h>
 
+#include <cmath>
 #include <utility>
 
 #include "desktop/documents.h"
@@ -18,13 +19,16 @@ TabPane::TabPane(wxWindow* parent, Handlers handlers)
                         wxAUI_NB_MIDDLE_CLICK_CLOSE | wxAUI_NB_SCROLL_BUTTONS |
                         wxBORDER_NONE),
       handlers_(std::move(handlers)) {
-  SetArtProvider(new TabArt([this](const wxWindow* page) {
+  const auto state = [this](const wxWindow* page) {
     auto* document = static_cast<Document*>(const_cast<wxWindow*>(page));
     return TabState{document->Preview(), document->Text().GetModify(),
                     handlers_.focused(*this),
                     document->Showing() == View::kReading ? TabArt::kPreview
                     : document->Showing() == View::kSplit ? TabArt::kSidePreview
                                                           : 0};
+  };
+  SetArtProvider(new TabArt(state, [this](const wxWindow* page, int x) {
+    return PlaceOf(page, x);
   }));
   Restyle();
 
@@ -75,6 +79,10 @@ TabPane::TabPane(wxWindow* parent, Handlers handlers)
   });
   Bind(wxEVT_AUINOTEBOOK_DRAG_MOTION, [this](wxAuiNotebookEvent& event) {
     event.Skip();
+    // The notebook changes their order after this.
+    CallAfter([this, before = All()] {
+      if (All() != before) GlideTabs();
+    });
     if (auto* document = At(event.GetSelection())) {
       handlers_.drag(*document, wxGetMousePosition());
     }
@@ -127,9 +135,31 @@ void TabPane::Move(Document& document, int delta) {
   if (tabs == nullptr) return;
   const int to = tabs->GetIdxFromWindow(&document) + delta;
   if (to < 0 || to >= static_cast<int>(tabs->GetPageCount())) return;
+  GlideTabs();
   tabs->MovePage(&document, static_cast<std::size_t>(to));
   tabs->SetActivePage(&document);
   ShowActive();
+}
+
+void TabPane::GlideTabs() {
+  if (!Frames::Wanted() || !IsShownOnScreen()) return;
+  from_ = drawn_;
+  drawn_.clear();
+  motion_.Start(0, 1, Frames::Now(), ScrollMotion::kLonger);
+  frames_.Start([this](double now) {
+    const bool more = !motion_.Done(now);
+    if (!more) from_.clear();
+    if (auto* tabs = Tabs()) tabs->Refresh();
+    return more;
+  });
+}
+
+int TabPane::PlaceOf(const wxWindow* page, int x) {
+  if (const auto from = from_.find(page); from != from_.end()) {
+    x = from->second + static_cast<int>(std::lround((x - from->second) *
+                                                    motion_.At(Frames::Now())));
+  }
+  return drawn_[page] = x;
 }
 
 void TabPane::ShowActive() {
@@ -235,7 +265,7 @@ void TabPane::Restyle() {
   const Theme& colours = Colours();
   SetTabCtrlHeight(Px(this, 36));
   wxAuiDockArt* art = m_mgr.GetArtProvider();
-  art->SetColour(wxAUI_DOCKART_BACKGROUND_COLOUR, colours.border);
+  art->SetColour(wxAUI_DOCKART_BACKGROUND_COLOUR, colours.surface);
   art->SetColour(wxAUI_DOCKART_SASH_COLOUR, colours.border);
   art->SetMetric(wxAUI_DOCKART_PANE_BORDER_SIZE, 0);
   SetBackgroundColour(colours.surface);

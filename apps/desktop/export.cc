@@ -88,11 +88,11 @@ std::optional<std::pair<fs::path, pdf::Profile>> MainFrame::AskExport(
   }
   auto path = pdf::PathOf(typed.utf8_string(), id);
   if (Exists(path)) {
-    wxMessageDialog question(this, Tr("Replace {0}?", ShortPath(path)),
-                             Tr("Export to PDF"), wxYES_NO | wxNO_DEFAULT);
-    question.SetExtendedMessage(Tr("The file that is there will be lost."));
-    if (!Confirmed(question, Tr("&Replace"), Tr("&Cancel")))
-      return std::nullopt;
+    Question question(this, Tr("Export to PDF"),
+                      {Tr("Replace {0}?", ShortPath(path)),
+                       Tr("The file that is there will be lost."),
+                       Tr("&Replace"), Tr("&Cancel")});
+    if (!question.Ask()) return std::nullopt;
   }
   return std::pair(std::move(path), pdf::ProfileOf(choice->key.utf8_string()));
 }
@@ -117,17 +117,14 @@ void MainFrame::ExportPdfCommand() {
     RememberExportFolder(path.parent_path());
     RememberExportProfile(pdf::NameOf(profile).key);
     Report(Tr("Exported to {0}", ShortPath(path)));
-    wxMessageDialog done(
-        this, Tr("Exported to {0}", ShortPath(path)), Tr("Export to PDF"),
-        wxOK | wxCANCEL |
-            (made.problems.empty() ? wxICON_NONE : wxICON_WARNING));
     wxString details =
         Trn(static_cast<std::size_t>(made.pages), "{0} page", "{0} pages");
     for (const auto& problem : made.problems) details += "\n" + Utf(problem);
-    done.SetExtendedMessage(details);
-    done.SetOKCancelLabels(Tr("Open"), Tr("Close"));
-    if (done.ShowModal() == wxID_OK &&
-        !wxLaunchDefaultApplication(Utf(path.string()))) {
+    Question done(this, Tr("Export to PDF"),
+                  {Tr("Exported to {0}", ShortPath(path)), details, Tr("Open"),
+                   Tr("Close")},
+                  /*harmless=*/true);
+    if (done.Ask() && !wxLaunchDefaultApplication(Utf(path.string()))) {
       Report(Tr("No app could open {0}", ShortPath(path)), /*warning=*/true);
     }
   });

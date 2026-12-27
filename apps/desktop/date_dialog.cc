@@ -152,9 +152,7 @@ class DateDialog::Calendar : public wxWindow {
 
 DateDialog::DateDialog(wxWindow* parent, const Moment& now,
                        const std::optional<Due>& before)
-    : wxDialog(parent, wxID_ANY, Tr("Set date"), wxDefaultPosition,
-               wxDefaultSize, wxBORDER_NONE),
-      picker_(now, before) {
+    : Popup(parent, Tr("Set date")), picker_(now, before) {
   SetBackgroundColour(Colours().outline);
   auto* panel = new wxPanel(this);
   panel->SetBackgroundColour(Colours().popup);
@@ -229,11 +227,6 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   follow(calendar_, Part::kCalendar);
   follow(time_, Part::kTime);
   Bind(wxEVT_CHAR_HOOK, &DateDialog::HandleKey, this);
-  // GTK gives a form the clicks that go to the window below.
-  Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
-    if (!GetClientRect().Contains(event.GetPosition())) EndModal(wxID_CANCEL);
-    event.Skip();
-  });
   ShowRows();
   query_->SetFocus();
 }

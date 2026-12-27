@@ -5,21 +5,25 @@
 
 namespace mandua {
 
-/** @brief Glides from one scroll position to another, slowing down. */
+/** @brief Glides from one position to another, slowing down. */
 class ScrollMotion {
  public:
-  /** @brief How long a glide takes, in milliseconds. */
+  /** @brief How long scrolling glides, in milliseconds. */
   static constexpr double kDuration = 125;
+  /** @brief How long tabs and panes do, which are followed with the eyes. */
+  static constexpr double kLonger = 180;
 
   /** @brief Starts a glide, replacing the one under way.
    * @param from Position now, in pixels.
    * @param to Position to end at.
    * @param now Time in milliseconds.
+   * @param duration How long it takes.
    */
-  void Start(double from, double to, double now) {
+  void Start(double from, double to, double now, double duration = kDuration) {
     from_ = from;
     to_ = to;
     start_ = now;
+    duration_ = duration;
   }
 
   /** @brief Gets where the glide ends.
@@ -38,13 +42,14 @@ class ScrollMotion {
    * @return True from the end on.
    */
   [[nodiscard]] bool Done(double now) const {
-    return now - start_ >= kDuration;
+    return now - start_ >= duration_;
   }
 
  private:
   double from_ = 0;
   double to_ = 0;
   double start_ = 0;
+  double duration_ = kDuration;
 };
 
 /** @brief Finds the same place in something laid out in another way.

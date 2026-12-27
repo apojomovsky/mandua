@@ -19,8 +19,7 @@ constexpr int kPause = 60;
 
 Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
                  const wxString& initial, std::optional<Preview> preview)
-    : wxDialog(parent, wxID_ANY, Tr("Quick open"), wxDefaultPosition,
-               wxDefaultSize, wxBORDER_NONE),
+    : Popup(parent, Tr("Quick open")),
       provider_(std::move(provider)),
       preview_(std::move(preview)),
       pause_(this) {

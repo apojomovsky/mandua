@@ -126,7 +126,7 @@ class MainFrame : public wxFrame {
   void MoveFolder(const std::string& path, const std::string& name);
   void DeleteFolder(const std::string& path);
   void DuplicateNote(const std::string& id);
-  void TrashNote(const std::string& id);
+  void TrashNote(std::string id);
   void CopyPath(const std::string& id);
   void NewFolder(const std::string& folder = "");
   void RemoveFolder(const std::string& path);

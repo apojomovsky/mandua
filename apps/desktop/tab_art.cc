@@ -21,10 +21,11 @@ void Fill(wxDC& dc, const wxRect& area, const wxColour& colour) {
 
 }  // namespace
 
-TabArt::TabArt(State state) : state_(std::move(state)) {}
+TabArt::TabArt(State state, Place place)
+    : state_(std::move(state)), place_(std::move(place)) {}
 
 wxAuiTabArt* TabArt::Clone() {
-  return new TabArt(state_);
+  return new TabArt(state_, place_);
 }
 
 void TabArt::DrawBorder(wxDC&, wxWindow*, const wxRect&) {}
@@ -58,7 +59,9 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
   const TabState state = state_(page.window);
   const wxSize size = GetTabSize(dc, window, page.caption, wxBitmapBundle(),
                                  page.active, close_state, extent);
-  const wxRect tab(area.x, area.y, size.x, area.height);
+  const wxRect home(area.x, area.y, size.x, area.height);
+  wxRect tab = home;
+  tab.x = place_(page.window, home.x);
   Fill(dc, tab, colours.surface);
   // The buttons are drawn after the tabs.
   if (page.active) view_ = state.view;
@@ -86,8 +89,8 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
               tab.y + (tab.height - dc.GetCharHeight()) / 2);
 
   const int box = Px(window, 20);
-  const wxRect close(tab.GetRight() - box - Px(window, 8),
-                     tab.y + (tab.height - box) / 2, box, box);
+  wxRect close(tab.GetRight() - box - Px(window, 8),
+               tab.y + (tab.height - box) / 2, box, box);
   const bool hovered = close_state == wxAUI_BUTTON_STATE_HOVER ||
                        close_state == wxAUI_BUTTON_STATE_PRESSED;
   const wxPoint middle(close.x + box / 2, close.y + box / 2);
@@ -104,7 +107,9 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
     DrawIcon(dc, window, Icon::kClose, close,
              hovered ? colours.bright : colours.muted, 14);
   }
-  if (tab_area != nullptr) *tab_area = tab;
+  if (tab_area != nullptr) *tab_area = home;
+  // Clicks are for where it is going.
+  close.x += home.x - tab.x;
   if (close_area != nullptr) *close_area = close;
 }
 

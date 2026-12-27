@@ -85,7 +85,13 @@ export_note
 shot replace
 key Return
 shot question
-key Escape
+# It is in front and has the keyboard, and a click outside is a no.
+[ "$(xdotool getwindowname "$(xdotool getwindowfocus)")" = "Export to PDF" ] ||
+  fail "the question has no keyboard"
+xdotool mousemove 1100 650 click 1
+sleep 0.5
+[ "$(xdotool search --onlyvisible --name '^Export to PDF$' | wc -l)" -eq 0 ] ||
+  fail "a click outside does not close the question"
 [ "$(cat "$HOME/Documents/Plan.pdf")" = mine ] || fail "it replaced a file"
 # The keyboard goes through the two buttons only, in both directions.
 export_note

@@ -63,6 +63,15 @@ const Theme& Colours();
  */
 void ApplyTheme(const Settings& settings);
 
+#ifndef __WXGTK__
+/** @brief Gives native controls our colours, where there is no style sheet.
+ *
+ * What has chosen a colour itself keeps it.
+ * @param window Window to go through, with everything in it.
+ */
+void Dress(wxWindow* window);
+#endif
+
 /** @brief How much larger than the text the title of a note is. */
 inline constexpr double kTitleScale = 1.6;
 /** @brief The same for subtitles. */
