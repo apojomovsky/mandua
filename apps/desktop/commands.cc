@@ -81,34 +81,35 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kFind, "Ctrl+F", "", &MainFrame::FindCommand},
       {CommandId::kSearch, "Ctrl+Shift+F", "", &MainFrame::SearchCommand},
       {CommandId::kCopyPath, "", "", &MainFrame::CopyPathCommand},
-      {CommandId::kText, "", "",
+      {CommandId::kText, "", "Ctrl+T 0",
        &MainFrame::FormatCommand<markdown::Format::kText>},
-      {CommandId::kTitle, "", "",
+      {CommandId::kTitle, "", "Ctrl+T 1",
        &MainFrame::FormatCommand<markdown::Format::kTitle>},
-      {CommandId::kSubtitle, "", "",
+      {CommandId::kSubtitle, "", "Ctrl+T 2",
        &MainFrame::FormatCommand<markdown::Format::kSubtitle>},
-      {CommandId::kSection, "", "",
+      {CommandId::kSection, "", "Ctrl+T 3",
        &MainFrame::FormatCommand<markdown::Format::kSection>},
-      {CommandId::kBold, "", "",
+      {CommandId::kBold, "", "Ctrl+T B",
        &MainFrame::FormatCommand<markdown::Format::kBold>},
-      {CommandId::kItalic, "", "",
+      {CommandId::kItalic, "", "Ctrl+T I",
        &MainFrame::FormatCommand<markdown::Format::kItalic>},
-      {CommandId::kCode, "", "",
+      {CommandId::kCode, "", "Ctrl+T K",
        &MainFrame::FormatCommand<markdown::Format::kCode>},
-      {CommandId::kLink, "", "",
+      {CommandId::kLink, "", "Ctrl+T W",
        &MainFrame::FormatCommand<markdown::Format::kLink>},
-      {CommandId::kBullets, "", "",
+      {CommandId::kBullets, "", "Ctrl+T L",
        &MainFrame::FormatCommand<markdown::Format::kBullets>},
-      {CommandId::kNumbers, "", "",
+      {CommandId::kNumbers, "", "Ctrl+T N",
        &MainFrame::FormatCommand<markdown::Format::kNumbers>},
-      {CommandId::kTasks, "", "",
+      {CommandId::kTasks, "", "Ctrl+T C",
        &MainFrame::FormatCommand<markdown::Format::kTasks>},
       {CommandId::kSetDate, "Ctrl+E", "", &MainFrame::SetDateCommand},
-      {CommandId::kQuote, "", "",
+      {CommandId::kQuote, "", "Ctrl+T Q",
        &MainFrame::FormatCommand<markdown::Format::kQuote>},
+      {CommandId::kToggleTask, "", "Ctrl+T X", &MainFrame::ToggleTaskCommand},
       {CommandId::kPalette, "Ctrl+Shift+P", "", &MainFrame::PaletteCommand},
       {CommandId::kPreview, "Alt+P", "", &MainFrame::PreviewCommand},
-      {CommandId::kSidePreview, "", "Ctrl+K V", &MainFrame::SidePreviewCommand},
+      {CommandId::kSidePreview, "Alt+V", "", &MainFrame::SidePreviewCommand},
       {CommandId::kDiagrams, "", "", &MainFrame::DiagramsCommand},
       {CommandId::kToggleSidebar, "Ctrl+B", "",
        &MainFrame::ToggleSidebarCommand},
@@ -230,6 +231,28 @@ void MainFrame::Run(const Command& command) {
   Guard([this, &command] {
     (this->*command.run)();
   });
+}
+
+wxString MainFrame::FormatKeys() {
+  wxString keys;
+  for (const Command& command : Commands()) {
+    const wxString shown(command.keys);
+    wxString key;
+    if (!shown.StartsWith(kFormatChord, &key)) continue;
+    if (!keys.empty()) keys += "   ";
+    keys += key + " " + Title(command);
+  }
+  return keys;
+}
+
+void MainFrame::RunFormat(int key) {
+  for (const Command& command : Commands()) {
+    if (key > ' ' && key < WXK_DELETE &&
+        wxString(command.keys) ==
+            wxString(kFormatChord) + static_cast<char>(key)) {
+      return Run(command);
+    }
+  }
 }
 
 void MainFrame::RunTyped(const TypedCommand& typed) {
@@ -469,6 +492,12 @@ void MainFrame::SetDateCommand() {
   const auto answer = DateDialog(this, Now(), editor.DueHere()).Ask();
   if (answer) editor.SetDate(answer->due);
   document->Focus();
+}
+
+void MainFrame::ToggleTaskCommand() {
+  auto* document = Editable();
+  if (document == nullptr || document->Session().ReadOnly()) return;
+  if (!document->Text().ToggleTask()) Report(Tr("No task on this line"));
 }
 
 void MainFrame::ToggleBacklinksCommand() {

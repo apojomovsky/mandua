@@ -11,7 +11,8 @@ preview tab (italic) that the next one reuses; editing or double-clicking keeps 
 In the sidebar, the arrows move, `→` opens a folder and `←` closes it. When there is no room
 for every tab, scroll over them or use the arrows at their ends.
 Right-click the sidebar, a tab or the text for common actions. Open tabs and panes are
-restored on the next start. Shortcuts follow VS Code:
+restored on the next start. Shortcuts follow VS Code, and those of the
+terminal app work too:
 
 | Key | Action |
 | --- | --- |
@@ -19,18 +20,19 @@ restored on the next start. Shortcuts follow VS Code:
 | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
-| `F12`, `Ctrl+click` | Follow the wiki link |
+| `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
+| `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, ticking a task and more. The letters are shown below |
 | `Ctrl+E` | Set or remove the [date of a task](writing.md#tasks-with-a-date) |
 | `Ctrl+G` | *Today*: what is due in all notes |
 | `Ctrl+Shift+B` | Show or hide backlinks |
 | `Alt+P` | Switch between the source and the formatted note |
-| `Ctrl+K V` | Show the formatted note beside the source |
+| `Alt+V`, `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
 | `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
 | `Ctrl+W`, `Ctrl+Shift+W` | Close this tab; `Ctrl+K Ctrl+W` closes all |
 | `Ctrl+Shift+T` | Reopen a closed tab |
-| `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab; also `Ctrl+Tab`, and `Alt+1` to `9` |
-| `Ctrl+Shift+PageDown`, `Ctrl+Shift+PageUp` | Move the tab to the right or left |
+| `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab; also `Alt+Right`, `Alt+Left`, `Ctrl+Tab`, and `Alt+1` to `9` |
+| `Ctrl+Shift+PageDown`, `Ctrl+Shift+PageUp` | Move the tab to the right or left; also `Alt+Shift` with the arrows |
 | `Ctrl+Shift+C`, `Ctrl+Shift+V` | Copy and paste, as in a terminal; also without `Shift` |
 | `Ctrl+\` | Split to the right |
 | `Ctrl+B` | Show or hide the sidebar |

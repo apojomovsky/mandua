@@ -257,6 +257,17 @@ TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   REQUIRE(quits == 1);
 }
 
+TEST_CASE("F12 follows a link, as on the desktop") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  std::ofstream(temporary.Path() / "a.md") << "[[b]]\n";
+  auto tui = mandua::MakeTui(workspace, [] {});
+  tui->OnEvent(Event::Return);
+  tui->OnEvent(Event::F12);
+  CHECK(workspace.Read("b") == "# b\n\n");
+}
+
 TEST_CASE("wiki links are followed and listed") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

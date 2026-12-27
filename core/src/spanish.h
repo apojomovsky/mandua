@@ -186,7 +186,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Ctrl+Q again discards your edits",
      "Ctrl+Q otra vez descarta tus cambios"},
     {"Ctrl+Q quit", "Ctrl+Q salir"},
-    {"Ctrl+] link", "Ctrl+] enlace"},
     {"Custom", "Personalizado"},
     {"Cut", "Cortar"},
     {"Dark", "Oscuro"},
@@ -241,6 +240,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Mostrar un formato para empezar\n\nLa nota es su nombre o un archivo "
      "Markdown de cualquier carpeta.\n"},
     {"F&ormat", "F&ormato"},
+    {"F12 link", "F12 enlace"},
     {"F6 pane", "F6 panel"},
     {"Failed to read connection", "No se pudo leer de la conexión"},
     {"Failed to write connection", "No se pudo escribir en la conexión"},

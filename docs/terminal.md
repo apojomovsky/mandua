@@ -21,7 +21,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `p`, `Alt+P` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
 | `z` | Show the diagrams and wide tables of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
-| `Ctrl+]` | In the editor, follow the link at the cursor |
+| `F12`, `Ctrl+]` | In the editor, follow the link at the cursor |
 | `g`, `Ctrl+G` | *Today*: what is due in all notes |
 | `,` | Settings: language, Vim mode, theme, accent colour and more |
 | `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |

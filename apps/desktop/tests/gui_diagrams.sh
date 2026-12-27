@@ -30,6 +30,8 @@ eventually() {
   done
 }
 
+. "$(dirname "$0")/window.sh"
+
 key() {
   xdotool key --delay 60 "$@"
   sleep 0.3
@@ -83,7 +85,7 @@ pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui
 window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
 xdotool windowactivate --sync "$window"
-xdotool windowsize "$window" 1280 760
+resize 1280 760
 sleep 1
 
 note=900x560+320+130

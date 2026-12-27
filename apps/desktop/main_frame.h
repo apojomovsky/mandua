@@ -62,7 +62,13 @@ class MainFrame : public wxFrame {
   /** @brief A context menu entry; an empty label is a separator. */
   using Choice = std::pair<wxString, std::function<void()>>;
 
+  // Before the letter of a format, in what is shown.
+  static constexpr const char* kFormatChord = "Ctrl+T ";
+
   static std::span<const Command> Commands();
+  // The letters that go after it, with what they do.
+  static wxString FormatKeys();
+  void RunFormat(int key);
   static wxString Title(const Command& command);
   static const Command& CommandOf(CommandId id);
   [[nodiscard]] bool IsOn(CommandId id) const;
@@ -87,6 +93,7 @@ class MainFrame : public wxFrame {
   void UndoToday();
   void TodayCommand();
   void SetDateCommand();
+  void ToggleTaskCommand();
   void Popup(const std::vector<Choice>& choices);
 
   void ApplyAppearance();
@@ -264,6 +271,8 @@ class MainFrame : public wxFrame {
   wxString notice_;
   std::set<std::string> collapsed_;
   bool chord_ = false;
+  // After Ctrl+T, until the next key.
+  bool formatting_ = false;
   // What the last contact with the server was like.
   sync::AutoStatus connection_;
   // Address of the server; empty if there is none.

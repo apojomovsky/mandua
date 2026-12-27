@@ -32,6 +32,8 @@ eventually() {
   done
 }
 
+. "$(dirname "$0")/window.sh"
+
 key() {
   xdotool key --delay 60 "$@"
   sleep 0.2
@@ -99,7 +101,7 @@ pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui
 window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
 xdotool windowactivate --sync "$window"
-xdotool windowsize "$window" 1280 760
+resize 1280 760
 sleep 1
 
 # Centres of the buttons.
@@ -144,6 +146,28 @@ click $tasks $row
 click $quote $row
 click $code $row
 expect "several lines become a block" '```' one two end '```'
+
+# The same with the keys of the terminal app.
+clear
+text "a word"
+key ctrl+t
+shot format-keys
+key b
+text "s"
+expect "Ctrl+T B is bold" "a **words**"
+key ctrl+t b
+clear
+text "one"
+key ctrl+t c
+key ctrl+t x
+expect "Ctrl+T C and X make a task and tick it" "- [x] one"
+key ctrl+t x
+key ctrl+t Escape
+text "!"
+expect "the next key is only a letter again" "- [ ] one!"
+key ctrl+t j
+text "?"
+expect "a letter without a format does nothing" "- [ ] one!?"
 
 clear
 text "site"

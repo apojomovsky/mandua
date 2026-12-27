@@ -591,7 +591,7 @@ class Tui : public ftxui::ComponentBase {
       const std::string preview = "  " + Tr("Alt+V preview");
       const std::string rest =
           "  " + Tr("Ctrl+P open  Ctrl+F find  Ctrl+T format") + "  " +
-          (root_->tabs.empty() ? Tr("F6 pane") : Tr("Ctrl+] link")) + "  " +
+          (root_->tabs.empty() ? Tr("F6 pane") : Tr("F12 link")) + "  " +
           Tr("Ctrl+Q quit");
       keys = first + preview + rest;
       shorten();
@@ -1603,7 +1603,7 @@ class Tui : public ftxui::ComponentBase {
 
   void HandleEditor(const Event& event) {
     status_.clear();
-    if (event == kFollow) {
+    if (event == kFollow || event == Event::F12) {
       FollowLink();
     } else if (event == Event::CtrlS) {
       SaveNote();
@@ -2649,7 +2649,7 @@ class Tui : public ftxui::ComponentBase {
         {"m", &Tui::ToggleMouse, CommandId::kMouse, 'm'},
         {"Ctrl+P", &Tui::QuickOpen, CommandId::kQuickOpen, 0},
         {"Ctrl+G", &Tui::Today, CommandId::kToday, 'g'},
-        {"Ctrl+]", &Tui::FollowLink, CommandId::kFollowLink, 0},
+        {"F12", &Tui::FollowLink, CommandId::kFollowLink, 0},
         {"", &Tui::Reveal, CommandId::kReveal, 0},
         {"", &Tui::About, CommandId::kAbout, 0},
     };

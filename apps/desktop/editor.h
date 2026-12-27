@@ -163,6 +163,11 @@ class Editor : public wxStyledTextCtrl {
    */
   void OnDate(std::function<void()> ask) { ask_date_ = std::move(ask); }
 
+  /** @brief Ticks the task on the line of the cursor, or unticks it.
+   * @return False if there is none.
+   */
+  bool ToggleTask();
+
   /** @brief Sets what is told when a task that repeats is done.
    * @param tell Called with its next date.
    */
@@ -247,6 +252,7 @@ class Editor : public wxStyledTextCtrl {
   // The checkbox at a place, if a click would tick it.
   const markdown::Glyph* TaskAt(const wxPoint& point);
   bool TickAt(const wxPoint& point);
+  bool Tick(std::size_t position);
   // The note that a link at a place goes to.
   std::optional<std::string> NoteAt(const wxPoint& point);
   // The cell of a drawn table at a place.

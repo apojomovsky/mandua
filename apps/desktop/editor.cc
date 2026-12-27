@@ -846,9 +846,18 @@ const markdown::Glyph* Editor::TaskAt(const wxPoint& point) {
 bool Editor::TickAt(const wxPoint& point) {
   const auto* task = TaskAt(point);
   if (task == nullptr) return false;
+  Tick(task->begin);
+  return true;
+}
+
+bool Editor::ToggleTask() {
+  return !GetReadOnly() && Tick(static_cast<std::size_t>(GetCurrentPos()));
+}
+
+bool Editor::Tick(std::size_t position) {
   const Moment now = Now();
-  const auto tick = TickTask(Contents(), task->begin, now.day);
-  if (!tick) return true;
+  const auto tick = TickTask(Contents(), position, now.day);
+  if (!tick) return false;
   // Vim keeps its place, as little changes.
   SetTargetStart(static_cast<int>(tick->edit.begin));
   SetTargetEnd(static_cast<int>(tick->edit.end));

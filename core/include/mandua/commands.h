@@ -208,7 +208,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kQuote, "Quote"},
     {CommandId::kToggleTask,
      "Tick or Untick Task",
-     {App::kDesktop | App::kPhone, "Checkboxes are clicked there"}},
+     {App::kPhone, "Checkboxes are tapped there"}},
     {CommandId::kPalette,
      "Command Palette",
      {App::kPhone, "Without a keyboard, menus are faster"}},

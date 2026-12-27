@@ -36,6 +36,8 @@ eventually() {
   done
 }
 
+. "$(dirname "$0")/window.sh"
+
 key() {
   xdotool key --delay 60 "$@"
   sleep 0.3
@@ -54,7 +56,7 @@ start() {
   eventually xdotool search --onlyvisible --class mandua-gui
   window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
   xdotool windowactivate --sync "$window"
-  xdotool windowsize "$window" 1280 760
+  resize 1280 760
   sleep 0.5
   xdotool windowmove "$window" 0 20
   sleep 0.7
@@ -266,10 +268,10 @@ many() {
   shown "the first"
   key alt+9
   shown "the ninth"
-  xdotool windowsize "$window" 700 500
+  resize 700 500
   shot 08-narrow
   shown "in a narrow window"
-  xdotool windowsize "$window" 1280 760
+  resize 1280 760
   sleep 0.3
   key ctrl+shift+Tab ctrl+shift+Tab
   shown "two before it"

@@ -31,6 +31,8 @@ eventually() {
   done
 }
 
+. "$(dirname "$0")/window.sh"
+
 key() {
   xdotool key --delay 60 "$@"
   sleep 0.3
@@ -71,16 +73,7 @@ pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui
 window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
 xdotool windowactivate --sync "$window"
-# The app may still be giving the window its own size.
-sized() {
-  xdotool windowsize "$window" 1280 760
-  sleep 0.5
-  xdotool getwindowgeometry "$window" | grep -q 'Geometry: 1280x'
-}
-sleep 0.5
-eventually sized
-sleep 0.5
-sized || fail "the window does not keep its size"
+resize 1280 760
 xdotool mousemove 700 400 click 1
 # Without the cursor, which would show the symbols of its line.
 key ctrl+End

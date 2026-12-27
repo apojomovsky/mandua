@@ -280,6 +280,20 @@ key ctrl+End
 text "before"
 key ctrl+s
 grep -q "lastbefore" "$notes/beta.md" || fail "the tab did not move to the end"
+# The arrows do the same with Alt.
+key alt+shift+Left alt+shift+Left alt+shift+Left
+key alt+Right alt+Left
+key ctrl+End
+text "arrows"
+key ctrl+s
+grep -q "lastbeforearrows" "$notes/beta.md" || fail "Alt and the arrows left the tab"
+key alt+Right
+key ctrl+End
+text "beside"
+key ctrl+s
+if grep -q "beside" "$notes/beta.md"; then fail "Alt+Right did not change tab"; fi
+key alt+Left
+key alt+shift+Right alt+shift+Right alt+shift+Right
 key alt+3
 key ctrl+End
 text "two"
@@ -432,7 +446,7 @@ text "back in the source"
 key ctrl+s
 eventually grep -q "back in the source" "$notes/preview.md"
 
-key ctrl+k v
+key alt+v
 text " and beside it"
 sleep 0.5
 shot 20-side-by-side
@@ -537,7 +551,7 @@ key Return
 key ctrl+s
 grep -q 'see \[\[Zebra\]\]' "$notes/links.md" || fail "link was not completed"
 key Left Left Left
-key F12
+key ctrl+bracketright
 key ctrl+End
 text "followed"
 key ctrl+s

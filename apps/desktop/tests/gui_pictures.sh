@@ -30,6 +30,8 @@ eventually() {
   done
 }
 
+. "$(dirname "$0")/window.sh"
+
 key() {
   xdotool key --delay 60 "$@"
   sleep 0.3
@@ -76,7 +78,7 @@ pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui
 window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
 xdotool windowactivate --sync "$window"
-xdotool windowsize "$window" 1280 760
+resize 1280 760
 sleep 1
 
 text=800x560+390+140
@@ -185,10 +187,10 @@ shot end
 key ctrl+Home
 
 # Narrower, the picture is drawn again to fit.
-xdotool windowsize "$window" 800 760
+resize 800 760
 sleep 1
 shot narrow
-xdotool windowsize "$window" 1280 760
+resize 1280 760
 sleep 1
 shot wide
 equal rest wide "$text" 100 "the size was not restored"

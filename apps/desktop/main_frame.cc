@@ -1406,6 +1406,13 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
     return event.Skip();
   }
   auto* document = Current();
+  if (std::exchange(formatting_, false)) {
+    Report("");
+    if (document != nullptr && document->Text().HasFocus() &&
+        !event.ControlDown() && !event.AltDown()) {
+      return RunFormat(key);
+    }
+  }
   if (key == WXK_ESCAPE) {
     if (documents_->CancelDrag()) return;
     if (document && document->Text().HasFocus() &&
@@ -1441,6 +1448,12 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       return Run(command);
     }
   }
+  if (event.AltDown() && !event.ControlDown() &&
+      (key == WXK_LEFT || key == WXK_RIGHT)) {
+    const int step = key == WXK_RIGHT ? 1 : -1;
+    event.ShiftDown() ? documents_->MoveTab(step) : documents_->Step(step);
+    return;
+  }
   if (event.AltDown() && !event.ControlDown() && key >= '1' && key <= '9' &&
       document != nullptr) {
     const auto pane = documents_->Pane(*document);
@@ -1464,6 +1477,17 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
   const bool shift = event.ShiftDown();
   if (key == 'K' && !shift) {
     chord_ = true;
+  } else if (key == 'T' && !shift) {
+    if (document == nullptr || !document->Text().HasFocus() ||
+        document->Session().ReadOnly()) {
+      return;
+    }
+    formatting_ = true;
+    Report(FormatKeys());
+  } else if (key == ']' && !shift) {
+    Guard([this] {
+      FollowLinkCommand();
+    });
   } else if (shift && (key == 'C' || key == 'V')) {
     // As in terminals, for hands that are used to them.
     CopyOrPaste(key == 'V');
