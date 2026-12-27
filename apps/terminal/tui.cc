@@ -1,6 +1,7 @@
 #include "terminal/tui.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <deque>
@@ -120,6 +121,13 @@ const Event kFollow = Event::Special("\x1d");
 const Event kMenuKey = Event::Special("\x1bm");
 const Event kReadKey = Event::Special("\x1bp");
 // Around what is pasted into the terminal.
+// Ctrl+Shift+P, for the terminals that tell it from Ctrl+P, and F1.
+bool AsksForCommands(const Event& event) {
+  const auto& code = event.input();
+  return event == Event::F1 || code == "\x1b[112;6u" || code == "\x1b[80;6u" ||
+         code == "\x1b[27;6;80~" || code == "\x1b[27;6;112~";
+}
+
 const Event kPasteBegin = Event::Special("\x1b[200~");
 const Event kPasteEnd = Event::Special("\x1b[201~");
 
@@ -955,13 +963,7 @@ class Tui : public ftxui::ComponentBase {
       if (grabbed_) DragItem(mouse.x, mouse.y);
       return;
     }
-    const auto now = std::chrono::steady_clock::now();
-    const bool twice = now - clicked_ < kDoubleClick && clicked_x_ == mouse.x &&
-                       clicked_y_ == mouse.y;
-    // A third click starts again.
-    clicked_ = twice ? std::chrono::steady_clock::time_point() : now;
-    clicked_x_ = mouse.x;
-    clicked_y_ = mouse.y;
+    const bool twice = Twice(mouse);
     quit_armed_ = false;
     grabbed_.reset();
     if (mode_ == Mode::kAbout) mode_ = Mode::kList;
@@ -1379,6 +1381,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kToday && HandleToday(event)) return;
     if (event == kReadKey) return SwitchPreview();
     if (event == Event::CtrlP) return QuickOpen();
+    if (AsksForCommands(event)) return CommandPalette();
     if (event == Event::CtrlW) return CloseCurrent();
     if (event == Event::CtrlB) return ToggleSidebar();
     if (code == "\x1b[6;5~" || code == "\x1b[1;3C") return NextTab();
@@ -2640,7 +2643,7 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+E", &Tui::SetDate, CommandId::kSetDate, 0},
         {"Ctrl+T q", &Tui::Format<Format::kQuote>, CommandId::kQuote, 0},
         {"Ctrl+T x", &Tui::ToggleTask, CommandId::kToggleTask, 0},
-        {">", &Tui::CommandPalette, CommandId::kPalette, '>'},
+        {"F1", &Tui::CommandPalette, CommandId::kPalette, '>'},
         {"Alt+P", &Tui::TogglePreview, CommandId::kPreview, 'p'},
         {"Esc", &Tui::FocusList, CommandId::kFocusSidebar, 0},
         {"l", &Tui::Links, CommandId::kBacklinks, 'l'},
@@ -2737,6 +2740,10 @@ class Tui : public ftxui::ComponentBase {
       const int step = event == Event::ArrowUp ? -1 : 1;
       if (calendar) picker_->MoveDay(7 * step);
       if (part == Part::kList) picker_->Step(step);
+      if (part == Part::kTime) {
+        picker_->StepTime(step);
+        ShowTime();
+      }
     } else if (calendar) {
       if (event == Event::ArrowLeft) picker_->MoveDay(-1);
       if (event == Event::ArrowRight) picker_->MoveDay(1);
@@ -2752,6 +2759,13 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
+  void ShowTime() {
+    hour_text_ = picker_->Time();
+    if (picker_->Where() == DatePicker::Part::kTime) {
+      line_cursor_ = static_cast<int>(hour_text_.size());
+    }
+  }
+
   void AcceptDate() {
     if (const auto answer = picker_->Answer()) return FinishForm(*answer);
     if (!picker_->TimeIsValid()) GoToPart(DatePicker::Part::kTime);
@@ -2763,6 +2777,18 @@ class Tui : public ftxui::ComponentBase {
     EditToday([&] {
       return today_.Move(today_at_, answer.due, Now());
     });
+  }
+
+  // Whether a click is the second one at the same place.
+  bool Twice(const ftxui::Mouse& mouse) {
+    const auto now = std::chrono::steady_clock::now();
+    const bool twice = now - clicked_ < kDoubleClick && clicked_x_ == mouse.x &&
+                       clicked_y_ == mouse.y;
+    // A third click starts again.
+    clicked_ = twice ? std::chrono::steady_clock::time_point() : now;
+    clicked_x_ = mouse.x;
+    clicked_y_ = mouse.y;
+    return twice;
   }
 
   void PointDate(const ftxui::Mouse& mouse) {
@@ -2783,6 +2809,12 @@ class Tui : public ftxui::ComponentBase {
       picker_->Select(i);
       return AcceptDate();
     }
+    if (in(set_box_)) return AcceptDate();
+    for (std::size_t i = 0; i < kUsualTimes.size(); ++i) {
+      if (!in(time_boxes_[i])) continue;
+      picker_->ToggleTime(kUsualTimes[i]);
+      return ShowTime();
+    }
     if (in(hour_box_)) return GoToPart(DatePicker::Part::kTime);
     if (!HasCalendar()) return;
     if (in(month_boxes_[0])) return picker_->MoveMonth(-1);
@@ -2790,8 +2822,10 @@ class Tui : public ftxui::ComponentBase {
     const auto page = CalendarPage(picker_->Month());
     for (std::size_t i = 0; i < page.size(); ++i) {
       if (!in(day_boxes_[i])) continue;
+      // An hour may follow, so the first click only chooses it.
       picker_->Pick(page[i]);
-      return AcceptDate();
+      if (Twice(mouse)) AcceptDate();
+      return;
     }
   }
 
@@ -2832,12 +2866,41 @@ class Tui : public ftxui::ComponentBase {
         vbox({hbox({text(" "), std::move(query) | flex, std::move(hint)}),
               separator(), std::move(middle) | size(HEIGHT, EQUAL, 8),
               separator(),
-              hbox({text(" " + Tr("Time") + "  "), std::move(time) | flex}) |
-                  reflect(hour_box_)}) |
+              hbox({hbox({text(" " + Tr("Time") + "  "),
+                          std::move(time) | flex}) |
+                        reflect(hour_box_) | flex,
+                    TimesView()}),
+              separator(),
+              hbox({text(" " + picker_->Summary()) | bold |
+                        color(picker_->Answer() ? Colours().bright
+                                                : Colours().warning),
+                    filler(),
+                    text(" " + SetTitle() + " ") | Picked() | bold |
+                        reflect(set_box_),
+                    text(" ")})}) |
         border |
         size(WIDTH, EQUAL, HasCalendar() ? kCalendarWidth - 4 : kDateWidth) |
         bgcolor(Colours().sidebar) | clear_under | reflect(date_box_);
     return vbox({text(""), hbox({filler(), std::move(box), filler()})});
+  }
+
+  static std::string SetTitle() {
+    std::string title = Tr(CommandTitle(CommandId::kSetDate));
+    return title.substr(0, title.find("..."));
+  }
+
+  Element TimesView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const auto chosen = picker_->ChosenTime();
+    Elements times;
+    for (std::size_t i = 0; i < kUsualTimes.size(); ++i) {
+      auto time = text(WriteTime(kUsualTimes[i]));
+      time = chosen == kUsualTimes[i] ? time | inverted
+                                      : time | color(Colours().accent);
+      times.push_back(time | reflect(time_boxes_[i]));
+      times.push_back(text(" "));
+    }
+    return hbox(std::move(times));
   }
 
   Element CalendarView() {
@@ -3017,7 +3080,7 @@ class Tui : public ftxui::ComponentBase {
     } else if (!key.empty()) {
       return true;
     } else {
-      if (event == Event::CtrlP) return false;
+      if (event == Event::CtrlP || AsksForCommands(event)) return false;
       mode_ = Mode::kList;
       return false;
     }
@@ -3292,7 +3355,17 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void HandlePalette(Event event) {
-    if (event == Event::Escape || event == Event::CtrlP) {
+    const bool to_commands = AsksForCommands(event);
+    if (to_commands || event == Event::CtrlP) {
+      // The key of what is shown closes it, and the other one goes there.
+      if (mode_ == Mode::kFiles || to_commands == wanted_.starts_with('>')) {
+        mode_ = back_;
+        return;
+      }
+      wanted_ = to_commands ? ">" : "";
+      line_cursor_ = static_cast<int>(wanted_.size());
+      FillPalette();
+    } else if (event == Event::Escape) {
       mode_ = back_;
     } else if (event == Event::ArrowUp) {
       StepOffer(-1);
@@ -4113,6 +4186,8 @@ class Tui : public ftxui::ComponentBase {
   std::optional<DatePicker> picker_;
   ftxui::Box date_box_{0, -1, 0, -1};
   ftxui::Box hour_box_{0, -1, 0, -1};
+  std::array<ftxui::Box, kUsualTimes.size()> time_boxes_;
+  ftxui::Box set_box_{0, -1, 0, -1};
   std::deque<ftxui::Box> choice_boxes_;
   ftxui::Box month_boxes_[2];
   ftxui::Box day_boxes_[kCalendarDays];

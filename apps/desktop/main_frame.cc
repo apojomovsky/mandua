@@ -1492,6 +1492,7 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
   if ((key == WXK_RETURN || key == WXK_NUMPAD_ENTER) && find_->HasFocus()) {
     return Find(!event.ShiftDown());
   }
+  if (AsksForCommands(event)) return PaletteCommand();
   // Dispatched here because a focused control may bind the same keys and
   // swallow them before the menu bar sees them.
   for (const Command& command : Commands()) {

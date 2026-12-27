@@ -77,6 +77,7 @@ class MainFrame : public wxFrame {
   [[nodiscard]] bool IsOn(CommandId id) const;
   static const Command* CommandNamed(const wxString& title);
   static std::vector<ListItem> CommandItems(const std::string& query);
+  static bool AsksForCommands(const wxKeyEvent& key);
   void OpenPalette(const wxString& initial);
   void Peek(MarkdownView& view, const ListItem& item);
   void BuildMenus();

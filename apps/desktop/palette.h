@@ -60,6 +60,16 @@ class Palette : public Popup {
    */
   std::optional<ListItem> Choose();
 
+  /** @brief Goes between two kinds of things with keys.
+   * @param other Gets what to ask for after a key, given what is asked now:
+   * nothing if the key is not for that, and the same if it closes the pop-up.
+   */
+  void SwitchWith(std::function<std::optional<wxString>(const wxKeyEvent& key,
+                                                        const wxString& query)>
+                      other) {
+    other_ = std::move(other);
+  }
+
  private:
   void RefreshRows();
   void Step(int delta);
@@ -80,6 +90,8 @@ class Palette : public Popup {
   // Formatting waits for a pause, so that arrowing through the list is fast.
   wxTimer pause_;
   std::optional<ListItem> choice_;
+  std::function<std::optional<wxString>(const wxKeyEvent&, const wxString&)>
+      other_;
 };
 
 }  // namespace mandua::gui

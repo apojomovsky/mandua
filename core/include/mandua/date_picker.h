@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -38,6 +39,11 @@ struct DateChoice {
  */
 [[nodiscard]] std::optional<DayTime> ReadTimeField(std::string_view text,
                                                    const Moment& now);
+
+/** @brief The hours to offer, from the morning to the evening. */
+inline constexpr std::array<DayTime, 4> kUsualTimes = {
+    std::chrono::hours(9), std::chrono::hours(13), std::chrono::hours(18),
+    std::chrono::hours(21)};
 
 /** @brief How many days a page of the calendar has. */
 inline constexpr std::size_t kCalendarDays = 42;
@@ -82,6 +88,27 @@ class DatePicker {
    * @return Text, possibly empty.
    */
   [[nodiscard]] const std::string& Time() const { return time_; }
+
+  /** @brief Changes the time to one of the usual ones, or takes it off if it is
+   * that one already.
+   * @param time Time to choose.
+   */
+  void ToggleTime(DayTime time);
+
+  /** @brief Goes to the next usual time; past the ends there is none.
+   * @param delta 1 for a later one, or -1.
+   */
+  void StepTime(int delta);
+
+  /** @brief Gets the time that would be set, wherever it was typed.
+   * @return The time, or an empty optional.
+   */
+  [[nodiscard]] std::optional<DayTime> ChosenTime() const;
+
+  /** @brief Says what accepting the form means, or why it means nothing.
+   * @return Such as `Fri 1 Jan 2027, 21:00`.
+   */
+  [[nodiscard]] std::string Summary() const;
 
   /** @brief Tells whether that text can be used.
    * @return False if it is not a time.
@@ -173,6 +200,8 @@ class DatePicker {
   Day day_;
   Day month_;
   std::string time_;
+  // Whether it was changed after what the list says.
+  bool time_last_ = false;
 };
 
 }  // namespace mandua

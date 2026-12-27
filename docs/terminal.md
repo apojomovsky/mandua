@@ -10,7 +10,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `←` `→` | Fold and unfold folders |
 | `Ctrl+P` | Open or create a note by some letters of its name |
 | `Alt+M`, `F10` | Open the menus, which have every command |
-| `>` | Find any command, also as the first letter after `Ctrl+P` |
+| `F1`, `Ctrl+Shift+P` | Find any command; also `>` in the list, or as the first letter after `Ctrl+P` |
 | `n`, `Ctrl+N` | New note |
 | `f` | New folder |
 | `r`, `F2` | Rename; `/` in the name moves it to another folder |
@@ -81,3 +81,10 @@ mouse off. Inside tmux this needs `set -g mouse on`.
 with your terminal's own shortcut. Notes are saved
 after a pause in typing, and when you leave them or quit. See the
 [terminal editor specification](../specs/0017-terminal-editor.md).
+
+## Ctrl+Shift+P in a terminal
+
+Most terminals send the same for `Ctrl+P` and `Ctrl+Shift+P`, so use `F1` there. In kitty it
+works once kitty does not take it for its own shortcuts. Add this to `kitty.conf`:
+
+    map ctrl+shift+p

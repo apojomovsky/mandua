@@ -115,6 +115,31 @@ key Return
 key ctrl+s
 # A time alone keeps the day.
 has Plan "- [ ] Someday due:$(day 8) at:08:00"
+# The hours are one click away. A click on a day chooses it, and the hour may
+# follow; the button, or a second click, sets both.
+key ctrl+e
+xdotool mousemove 670 239 click 1
+sleep 0.5
+hours=460
+xdotool mousemove 850 $hours click 1
+sleep 0.3
+shot hour
+xdotool mousemove 1 1
+key Return
+key ctrl+s
+sleep 0.3
+grep -q '^- \[ \] Someday due:.* at:21:00$' "$notes/Plan.md" ||
+  fail "no hour: $(cat "$notes/Plan.md")"
+key ctrl+z
+key ctrl+e
+key Tab Tab Down
+shot next-hour
+key Return
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:09:00"
+key ctrl+z
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:08:00"
 key ctrl+e
 key Escape
 # So does a click outside, whatever was typed.

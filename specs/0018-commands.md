@@ -33,9 +33,11 @@ a phone. One that is still to be done has to say so with *so far*; today there i
 - `Ctrl+P`, or the magnifying glass of a phone, [finds notes](0022-finder.md) and opens the
   chosen one for editing. A name that no note has can be created.
 - `>` as the first letter lists commands instead, with their keys. A phone has menus for
-  that. On the desktop
-  `Ctrl+Shift+P` goes there directly; in the terminal, which cannot tell that
-  from `Ctrl+P`, `>` in the note list does.
+  that. `Ctrl+Shift+P` and `F1` go there directly. Most terminals cannot tell
+  `Ctrl+Shift+P` from `Ctrl+P`, or keep it for themselves; `F1`, and `>` in the note list,
+  work in all of them.
+- While it is open, `Ctrl+P` and `Ctrl+Shift+P` go from commands to notes and back, and the
+  key of what is shown closes it.
 - Arrows choose, `Enter` accepts and `Esc` closes. With the mouse, a click accepts
   and one outside closes.
 - Commands act on the note being edited, or on what is selected in the list, and

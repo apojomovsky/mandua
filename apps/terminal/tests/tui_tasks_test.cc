@@ -119,17 +119,38 @@ TEST_CASE("tasks: the calendar works with keys and with the mouse") {
   Click(bench, " > ");
   auto at = Where(bench, WeekdayLetters(0) + " " + WeekdayLetters(1));
   at.y += 3;
+  // An hour may follow, so a click only chooses the day.
   Click(bench, at);
+  CHECK(Says(bench, "This weekend"));
+  Click(bench, "18:00");
+  Click(bench, at);
+  Click(bench, "18:00");
+  Click(bench, "13:00");
+  CHECK(Says(bench, ", 13:00"));
+  Click(bench, "Set Date");
   const auto saved = bench.Saved();
   const auto due = ReadDay(saved.substr(saved.find("due:") + 4, 10));
   REQUIRE(due);
   CHECK(due->month() == AddMonths(AddDays(Now().day, 1), 1).month());
   CHECK(WeekdayOf(*due) == 0);
+  CHECK(saved.find(" at:13:00\n") != std::string::npos);
+  // A second click on a day sets it.
+  bench.Press(Event::CtrlE);
+  Click(bench, " > ");
+  Click(bench, at);
+  Click(bench, at);
+  CHECK(!Says(bench, "This weekend"));
+  // The usual hours with keys.
+  bench.Press(Event::CtrlE).Press(Event::TabReverse);
+  bench.Press(Event::ArrowDown).Press(Event::Return);
+  CHECK(bench.Saved().find(" at:18:00\n") != std::string::npos);
+  bench.Press(Event::CtrlZ);
   // A click outside changes nothing.
+  const auto kept = bench.Saved();
   bench.Press(Event::CtrlE);
   Click(bench, Pointer{1, 18});
   CHECK(!Says(bench, "This weekend"));
-  CHECK(bench.Saved() == saved);
+  CHECK(bench.Saved() == kept);
 }
 
 TEST_CASE("tasks: a narrow terminal has the form without the calendar") {

@@ -42,14 +42,21 @@ not a task it makes it one, as a single step to undo; with several selected, all
     |   No date                Del |  14 15 16 17 18 19 20   |
     |                              |  21 22 23 24 25 26 27   |
     |                              |  28[29]30 31  1  2  3   |
+    |                              |  Time  none             |
+    |                              |  09:00 13:00 18:00 21:00|
     |--------------------------------------------------------|
-    | Time  none                                             |
+    | Tue 29 Dec 2026                             [Set Date] |
     +--------------------------------------------------------+
 
 - The field has the focus and *Today* is chosen: `Ctrl+E` `Enter` is due today, `Ctrl+E`
   `Down` `Enter` tomorrow. Typing filters the list, and a date it understands goes first.
 - `Tab` goes to the calendar and then the time. `Del` in the empty field removes the date.
-  `Esc` or a click outside changes nothing. A click on a day or a row sets it.
+  `Esc` or a click outside changes nothing.
+- A click on a row sets it. One on a day only chooses it, as an hour may follow; a double
+  click, `Enter` or the button sets it. The last line says what would be set.
+- The usual hours are one click away; a click on the chosen one takes it off. `Up` and `Down` go
+  through them while the keyboard is in the time, where any other can be typed. Of an hour in
+  the first field and one chosen here, the last one counts.
 - A time alone keeps the day of the task, or is the next time that hour comes.
 - The terminal has the same; under 60 columns, without the calendar.
 - On the phone, *Today*, *Tomorrow* and *Date...* are above the keyboard while the cursor is

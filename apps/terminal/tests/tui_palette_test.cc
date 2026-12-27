@@ -44,6 +44,33 @@ TEST_CASE("palette: notes are found, opened and created") {
   CHECK(Disk(bench, "new/idea.md") == "# idea\n\nstill typing");
 }
 
+TEST_CASE("palette: the keys of notes and commands go to and fro") {
+  Bench bench("n\n");
+  // As kitty writes Ctrl+Shift+P, as xterm does, and for all others F1.
+  for (const auto& key : {Event::Special("\x1b[112;6u"),
+                          Event::Special("\x1b[27;6;80~"), Event::F1}) {
+    INFO(key.input());
+    bench.Press(key);
+    Type(bench.tui, "splri");
+    CHECK(Says(bench, "Split Right"));
+    bench.Press(Event::CtrlP);
+    CHECK_FALSE(Says(bench, "Split Right"));
+    Type(bench.tui, "zz");
+    CHECK(Says(bench, "Create \"zz\""));
+    bench.Press(key);
+    CHECK(Says(bench, "New Note"));
+    CHECK_FALSE(Says(bench, "Create"));
+    // The same again closes it.
+    bench.Press(key);
+    CHECK_FALSE(Says(bench, "New Note"));
+  }
+  // Also from the view of what is due.
+  bench.Press(Event::CtrlG).Press(Event::F1);
+  CHECK(Says(bench, "New Note"));
+  bench.Press(Event::Escape);
+  CHECK(bench.Saved() == "n\n");
+}
+
 TEST_CASE("palette: every command of the terminal app is listed") {
   Bench bench("n\n");
   bench.Press(Event::Escape, 2);

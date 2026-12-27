@@ -36,6 +36,8 @@ You need not write those words. In every app:
 
 - *Set Date* (`Ctrl+E`, or the calendar button) asks for it: `Enter` is today, or type
   something like `fri 9pm`, `in 3 days` or `14 jan`. A line that is not a task becomes one.
+  For the hour with the mouse, click a day, then one of the usual hours or type another below
+  the calendar, and *Set Date*; the last line says what will be set.
 - Or end a task with the date, as in "Pay rent friday 9pm". The words are underlined, and
   become a date on `Enter` or when you leave the line. Undo brings them back for good.
 - With live preview, the date shows as *Today, 21:00* or *Overdue 27 Dec*. Click or tap it to

@@ -293,6 +293,14 @@ std::vector<ListItem> MainFrame::CommandItems(const std::string& query) {
   return items;
 }
 
+// As in VS Code.
+bool MainFrame::AsksForCommands(const wxKeyEvent& key) {
+  return key.GetKeyCode() == WXK_F1
+             ? key.GetModifiers() == wxMOD_NONE
+             : key.GetKeyCode() == 'P' &&
+                   key.GetModifiers() == (wxMOD_CONTROL | wxMOD_SHIFT);
+}
+
 void MainFrame::PaletteCommand() {
   OpenPalette(">");
 }
@@ -669,6 +677,16 @@ void MainFrame::OpenPalette(const wxString& initial) {
                          Peek(view, item);
                        }});
   palette.ContinueTyping();
+  // The key of what is shown closes it, and the other one goes there.
+  palette.SwitchWith([](const wxKeyEvent& key,
+                        const wxString& query) -> std::optional<wxString> {
+    const bool to_commands = AsksForCommands(key);
+    const bool to_notes =
+        key.GetKeyCode() == 'P' && key.GetModifiers() == wxMOD_CONTROL;
+    if (!to_commands && !to_notes) return std::nullopt;
+    if (to_commands == query.StartsWith(">")) return query;
+    return to_commands ? wxString(">") : wxString();
+  });
   const auto choice = palette.Choose();
   if (!choice) return;
   if (commands) {

@@ -172,6 +172,11 @@ class NotebookTest : RealCore() {
             assertEquals(day.plusDays(1).toString(), it.chooseDate(1).answer!!.day)
             assertEquals("21:00", it.typeTime("9pm").answer!!.time)
             assertNull(it.typeTime("x").answer)
+            it.typeTime("")
+            val evening = it.toggleTime("21:00")
+            assertEquals(listOf("21:00"), evening.times.filter { one -> one.chosen }.map { one -> one.time })
+            assertTrue(evening.summary.endsWith(", 21:00"))
+            assertEquals("", it.toggleTime("21:00").time)
             assertEquals("2031-02-03", it.pickDay("2031-02-03").also { now ->
                 assertEquals(-1, now.selected)
             }.days.single { cell -> cell.chosen }.day)

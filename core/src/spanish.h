@@ -416,6 +416,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"No notes yet. Press n.", "Aún no hay notas. Presiona n."},
     {"No such date", "No existe esa fecha"},
     {"No such note: {0}", "No existe la nota: {0}"},
+    {"No such time", "No existe esa hora"},
     {"No task on this line", "No hay ninguna tarea en esta línea"},
     {"Nobody told where to keep files",
      "Nadie indicó dónde guardar los archivos"},

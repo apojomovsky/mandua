@@ -1,5 +1,6 @@
 #pragma once
 
+#include <wx/button.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
@@ -30,9 +31,11 @@ class DateDialog : public Popup {
 
  private:
   class Calendar;
+  class Hours;
 
   void ShowRows();
   void ShowPicked();
+  void ShowTime();
   void Go(DatePicker::Part part);
   void Accept();
   void HandleKey(wxKeyEvent& event);
@@ -43,6 +46,9 @@ class DateDialog : public Popup {
   NoteList* list_;
   Calendar* calendar_;
   wxTextCtrl* time_;
+  Hours* hours_;
+  wxStaticText* summary_;
+  wxButton* set_;
 };
 
 }  // namespace mandua::gui

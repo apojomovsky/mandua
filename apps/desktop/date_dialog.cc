@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/commands.h"
+
 #include "desktop/icons.h"
 #include "desktop/language.h"
 #include "desktop/theme.h"
@@ -67,9 +69,17 @@ class DateDialog::Calendar : public wxWindow {
         return changed();
       }
       if (cell < 0) return;
+      // An hour may follow, so the first click only chooses it.
       picker_.Pick(
           CalendarPage(picker_.Month())[static_cast<std::size_t>(cell)]);
-      accept();
+      changed();
+    });
+    Bind(wxEVT_LEFT_DCLICK, [this, changed, accept](wxMouseEvent& event) {
+      const int cell = At(event.GetPosition());
+      if (cell >= 0) return accept();
+      if (cell == kNowhere) return;
+      picker_.MoveMonth(cell == kNext ? 1 : -1);
+      changed();
     });
   }
 
@@ -150,6 +160,85 @@ class DateDialog::Calendar : public wxWindow {
   int hover_ = kNowhere;
 };
 
+// The usual hours, one click each.
+class DateDialog::Hours : public wxWindow {
+ public:
+  Hours(wxWindow* parent, DatePicker& picker, std::function<void()> changed)
+      : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                 wxBORDER_NONE),
+        picker_(picker) {
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    SetFont(UiFont(9.5));
+    SetMinSize(wxSize(Px(this, 262), Px(this, 28)));
+    SetCursor(wxCursor(wxCURSOR_HAND));
+    Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+      Paint();
+    });
+    Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
+      Hover(At(event.GetPosition()));
+    });
+    Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) {
+      Hover(kUsualTimes.size());
+    });
+    const auto choose = [this, changed](wxMouseEvent& event) {
+      const std::size_t at = At(event.GetPosition());
+      if (at >= kUsualTimes.size()) return;
+      picker_.ToggleTime(kUsualTimes[at]);
+      changed();
+    };
+    Bind(wxEVT_LEFT_DOWN, choose);
+    Bind(wxEVT_LEFT_DCLICK, choose);
+  }
+
+  // The keyboard stays where it is.
+  bool AcceptsFocus() const override { return false; }
+
+ private:
+  [[nodiscard]] wxRect Area(std::size_t index) const {
+    const wxSize size = GetClientSize();
+    const int count = static_cast<int>(kUsualTimes.size());
+    const int gap = Px(this, 6);
+    const int width = (size.x - (count - 1) * gap) / count;
+    return {static_cast<int>(index) * (width + gap), 0, width, size.y};
+  }
+
+  [[nodiscard]] std::size_t At(const wxPoint& point) const {
+    std::size_t at = 0;
+    while (at < kUsualTimes.size() && !Area(at).Contains(point)) ++at;
+    return at;
+  }
+
+  void Hover(std::size_t at) {
+    if (at == hover_) return;
+    hover_ = at;
+    Refresh();
+  }
+
+  void Paint() {
+    wxAutoBufferedPaintDC buffer(this);
+    const Theme& colours = Colours();
+    buffer.SetBackground(wxBrush(colours.popup));
+    buffer.Clear();
+    wxGCDC dc(buffer);
+    dc.SetFont(GetFont());
+    const auto chosen = picker_.ChosenTime();
+    for (std::size_t i = 0; i < kUsualTimes.size(); ++i) {
+      const bool on = chosen == kUsualTimes[i];
+      dc.SetPen(on ? *wxTRANSPARENT_PEN : wxPen(colours.outline));
+      dc.SetBrush(wxBrush(on            ? colours.accent
+                          : i == hover_ ? colours.raised
+                                        : colours.popup));
+      const wxRect area = Area(i);
+      dc.DrawRoundedRectangle(area, Px(this, 6));
+      dc.SetTextForeground(on ? colours.surface : colours.text);
+      dc.DrawLabel(Utf(WriteTime(kUsualTimes[i])), area, wxALIGN_CENTER);
+    }
+  }
+
+  DatePicker& picker_;
+  std::size_t hover_ = kUsualTimes.size();
+};
+
 DateDialog::DateDialog(wxWindow* parent, const Moment& now,
                        const std::optional<Due>& before)
     : Popup(parent, Tr("Set date")), picker_(now, before) {
@@ -184,16 +273,41 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   time_->SetFont(UiFont(10.5));
   time_->SetHint(Tr("none"));
 
+  hours_ = new Hours(panel, picker_, [this] {
+    ShowTime();
+  });
+  auto* line = new wxWindow(panel, wxID_ANY, wxDefaultPosition, wxSize(1, 1),
+                            wxBORDER_NONE);
+  line->SetBackgroundColour(Colours().border);
+  summary_ = new wxStaticText(panel, wxID_ANY, "", wxDefaultPosition,
+                              wxDefaultSize, wxST_NO_AUTORESIZE);
+  summary_->SetFont(UiFont(10.5, wxFONTWEIGHT_BOLD));
+  set_ = new wxButton(panel, wxID_ANY,
+                      Tr(CommandTitle(CommandId::kSetDate)).BeforeFirst('.'));
+  set_->SetFont(UiFont(10.5));
+  set_->SetMinSize(wxSize(Px(this, 110), Px(this, 34)));
+  set_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    Accept();
+  });
+
+  auto* hour = new wxBoxSizer(wxHORIZONTAL);
+  hour->Add(label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 12));
+  hour->Add(time_, 1, wxALIGN_CENTER_VERTICAL);
+  auto* right = new wxBoxSizer(wxVERTICAL);
+  right->Add(calendar_, 0, wxEXPAND);
+  right->Add(hour, 0, wxEXPAND | wxTOP, Px(this, 10));
+  right->Add(hours_, 0, wxEXPAND | wxTOP, Px(this, 8));
   auto* middle = new wxBoxSizer(wxHORIZONTAL);
   middle->Add(list_, 1, wxEXPAND);
-  middle->Add(calendar_, 0, wxEXPAND | wxLEFT | wxRIGHT, Px(this, 12));
+  middle->Add(right, 0, wxEXPAND | wxLEFT | wxRIGHT, Px(this, 12));
   auto* bottom = new wxBoxSizer(wxHORIZONTAL);
-  bottom->Add(label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 12));
-  bottom->Add(time_, 0, wxALIGN_CENTER_VERTICAL);
+  bottom->Add(summary_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 12));
+  bottom->Add(set_, 0, wxALIGN_CENTER_VERTICAL);
   auto* inner = new wxBoxSizer(wxVERTICAL);
   inner->Add(query_, 0, wxEXPAND | wxALL, Px(this, 10));
   inner->Add(hint, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, Px(this, 12));
   inner->Add(middle, 1, wxEXPAND);
+  inner->Add(line, 0, wxEXPAND | wxTOP, Px(this, 12));
   inner->Add(bottom, 0, wxEXPAND | wxALL, Px(this, 12));
   panel->SetSizer(inner);
   auto* outer = new wxBoxSizer(wxVERTICAL);
@@ -214,6 +328,7 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
     picker_.SetTime(time_->GetValue().utf8_string());
     time_->SetForegroundColour(picker_.TimeIsValid() ? Colours().text
                                                      : Colours().warning);
+    ShowPicked();
   });
   // A click brings the keyboard along.
   const auto follow = [this](wxWindow* window, Part part) {
@@ -263,6 +378,18 @@ void DateDialog::ShowPicked() {
     list_->Select(wxString::Format("%zu", picker_.Selected()));
   }
   calendar_->Refresh();
+  hours_->Refresh();
+  const bool valid = picker_.Answer().has_value();
+  summary_->SetForegroundColour(valid ? Colours().bright : Colours().warning);
+  summary_->SetLabelText(Utf(picker_.Summary()));
+  set_->Enable(valid);
+}
+
+void DateDialog::ShowTime() {
+  time_->ChangeValue(Utf(picker_.Time()));
+  time_->SetForegroundColour(Colours().text);
+  if (picker_.Where() == Part::kTime) time_->SelectAll();
+  ShowPicked();
 }
 
 void DateDialog::Go(Part part) {
@@ -310,7 +437,10 @@ void DateDialog::HandleKey(wxKeyEvent& event) {
     case WXK_DOWN: {
       const int step = event.GetKeyCode() == WXK_UP ? -1 : 1;
       if (calendar) return move(step * kDays);
-      if (part == Part::kTime) return event.Skip();
+      if (part == Part::kTime) {
+        picker_.StepTime(step);
+        return ShowTime();
+      }
       picker_.Step(step);
       return ShowPicked();
     }

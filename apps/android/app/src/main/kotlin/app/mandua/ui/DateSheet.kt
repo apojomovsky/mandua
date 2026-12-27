@@ -2,6 +2,7 @@ package app.mandua.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,13 +15,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +52,8 @@ import app.mandua.core.tr
 import kotlinx.coroutines.launch
 
 /**
- * Asks from below when a task is due. A tap on a row or a day answers.
+ * Asks from below when a task is due. A tap on a row answers; one on a day or an hour only chooses
+ * it, as the other may follow.
  *
  * @param before the date that there is.
  * @param onDue called with the new one, which may be none.
@@ -69,10 +72,11 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
     var time by remember { mutableStateOf(before.time) }
     LaunchedEffect(before) { form = actions.model.askDate { openDateForm(before) } }
 
-    fun step(answer: Boolean = false, work: Notebook.() -> DateForm) {
+    fun step(answer: Boolean = false, retime: Boolean = false, work: Notebook.() -> DateForm) {
         scope.launch {
             val now = actions.model.askDate(work) ?: return@launch
             form = now
+            if (retime) time = now.time
             if (!answer) return@launch
             val due = now.answer ?: return@launch
             onDismiss()
@@ -91,10 +95,10 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
         val now = form ?: return@ModalBottomSheet
         // A sheet is a window of its own.
         Column(
-            Modifier.semantics { testTagsAsResourceId = true }
+            Modifier.weight(1f, fill = false)
+                .semantics { testTagsAsResourceId = true }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp)
         ) {
             OutlinedTextField(
                 query,
@@ -120,30 +124,52 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
             }
             if (query.isEmpty()) {
                 Calendar(now, { months -> step { turnMonth(months) } }) { day ->
-                    step(answer = true) { pickDay(day) }
+                    step { pickDay(day) }
                 }
             }
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    time,
-                    {
-                        time = it
-                        step { typeTime(it) }
-                    },
-                    Modifier.weight(1f).testTag("time"),
-                    label = { Text(tr("Time")) },
-                    isError = !now.timeIsValid,
-                    singleLine = true,
-                    keyboardOptions = keys,
-                    keyboardActions = done,
-                )
-                TextButton(
-                    { step(answer = true) { typeTime(time) } },
-                    Modifier.padding(start = 12.dp),
-                    enabled = now.answer != null,
-                ) {
-                    Text(Command.SetDate.title.removeSuffix("..."))
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                for (usual in now.times) {
+                    FilterChip(
+                        usual.chosen,
+                        { step(retime = true) { toggleTime(usual.time) } },
+                        { Text(usual.time) },
+                    )
                 }
+            }
+            OutlinedTextField(
+                time,
+                {
+                    time = it
+                    step { typeTime(it) }
+                },
+                Modifier.fillMaxWidth().testTag("time"),
+                label = { Text(tr("Time")) },
+                isError = !now.timeIsValid,
+                singleLine = true,
+                keyboardOptions = keys,
+                keyboardActions = done,
+            )
+        }
+        // Always in sight.
+        Row(
+            Modifier.semantics { testTagsAsResourceId = true }
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                now.summary,
+                Modifier.weight(1f).testTag("summary"),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Button(
+                { step(answer = true) { typeTime(time) } },
+                Modifier.padding(start = 12.dp).testTag("set"),
+                enabled = now.answer != null,
+            ) {
+                Text(Command.SetDate.title.removeSuffix("..."))
             }
         }
     }

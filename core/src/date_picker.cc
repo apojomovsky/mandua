@@ -85,11 +85,53 @@ void DatePicker::SetQuery(std::string_view query) {
   choices_ = DateChoices(query, now_, before_);
   Select(0);
   settled_ = !query.empty();
+  time_last_ = false;
 }
 
 void DatePicker::SetTime(std::string_view text) {
-  if (!settled_ && before_ && text != time_) Pick(before_->day);
+  if (text == time_) return;
   time_ = text;
+  time_last_ = true;
+  if (settled_) return;
+  if (before_) {
+    Pick(before_->day);
+  } else if (const auto time = ReadTimeField(time_, now_);
+             time && *time < now_.time) {
+    Pick(AddDays(now_.day, 1));
+  } else {
+    Select(0);
+  }
+  // The day still follows the time while that is being typed.
+  settled_ = false;
+}
+
+void DatePicker::ToggleTime(DayTime time) {
+  SetTime(ChosenTime() == time ? "" : WriteTime(time));
+  // Also if the field was empty, and the time from the list.
+  time_last_ = true;
+}
+
+void DatePicker::StepTime(int delta) {
+  const auto now = ChosenTime();
+  std::optional<DayTime> next;
+  for (const DayTime time : kUsualTimes) {
+    if (delta > 0 && !next && (!now || time > *now)) next = time;
+    if (delta < 0 && (!now || time < *now)) next = time;
+  }
+  SetTime(next ? WriteTime(*next) : "");
+  time_last_ = true;
+}
+
+std::optional<DayTime> DatePicker::ChosenTime() const {
+  const auto answer = Answer();
+  return answer && answer->due ? answer->due->time : std::nullopt;
+}
+
+std::string DatePicker::Summary() const {
+  if (!TimeIsValid()) return Tr("No such time");
+  const auto answer = Answer();
+  if (!answer) return Tr("No such date");
+  return answer->due ? FullDate(*answer->due) : Tr("No date");
 }
 
 bool DatePicker::TimeIsValid() const {
@@ -148,7 +190,7 @@ std::optional<DateAnswer> DatePicker::Answer() const {
   if (picked_) return DateAnswer{Due{day_, time}};
   if (selected_ >= choices_.size()) return std::nullopt;
   auto due = choices_[selected_].due;
-  if (due && !due->time) due->time = time;
+  if (due && (time_last_ || !due->time)) due->time = time;
   return DateAnswer{due};
 }
 

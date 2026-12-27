@@ -121,11 +121,17 @@ data class DateForm(
     val weekdays: List<String>,
     val days: List<Cell>,
     val time: String,
+    /** The hours to offer. */
+    val times: List<Time>,
     val timeIsValid: Boolean,
+    /** Says what [answer] is, or why there is none. */
+    val summary: String,
     /** What accepting it means, or null while it means nothing. */
     val answer: Due? = null,
 ) {
     @Serializable data class Choice(val label: String, val detail: String)
+
+    @Serializable data class Time(val time: String, val chosen: Boolean)
 
     @Serializable
     data class Cell(
@@ -511,6 +517,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun queryDate(text: String): DateForm = call("dateForm") { put("query", text) }
 
     fun typeTime(text: String): DateForm = call("dateForm") { put("time", text) }
+
+    /** Chooses one of the hours, or takes it off. */
+    fun toggleTime(time: String): DateForm = call("dateForm") { put("toggle", time) }
 
     fun chooseDate(choice: Int): DateForm = call("dateForm") { put("choose", choice) }
 

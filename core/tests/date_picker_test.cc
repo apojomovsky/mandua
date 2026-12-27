@@ -148,3 +148,71 @@ TEST_CASE("date picker: the time is kept unless another is typed") {
   picker.SetQuery("no date");
   CHECK(Written(picker) == "no date");
 }
+
+TEST_CASE("date picker: the usual times are chosen and taken off") {
+  DatePicker picker(kNow);
+  CHECK(picker.Summary() == "Tue 29 Dec 2026");
+  picker.ToggleTime(DayTime(21 * 60));
+  CHECK(picker.Time() == "21:00");
+  CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00");
+  picker.Pick(*ReadDay("2027-01-01"));
+  CHECK(Written(picker) == "2027-01-01 21:00");
+  picker.ToggleTime(DayTime(18 * 60));
+  CHECK(Written(picker) == "2027-01-01 18:00");
+  picker.ToggleTime(DayTime(18 * 60));
+  CHECK(Written(picker) == "2027-01-01");
+  // With keys, and with none past the ends.
+  picker.StepTime(1);
+  CHECK(picker.Time() == "09:00");
+  picker.StepTime(-1);
+  CHECK(picker.Time().empty());
+  picker.StepTime(-1);
+  CHECK(picker.Time() == "21:00");
+  picker.SetTime("14:30");
+  picker.StepTime(-1);
+  CHECK(picker.Time() == "13:00");
+  picker.StepTime(1);
+  picker.StepTime(1);
+  picker.StepTime(1);
+  CHECK(picker.Time().empty());
+  picker.SetTime("late");
+  CHECK(picker.Summary() == "No such time");
+  picker.SetTime("");
+  picker.SetQuery("zzz");
+  CHECK(picker.Summary() == "No such date");
+  picker.SetQuery("no date");
+  CHECK(picker.Summary() == "No date");
+  CHECK_FALSE(picker.ChosenTime());
+}
+
+TEST_CASE("date picker: the last time that was said counts") {
+  DatePicker picker(kNow);
+  picker.SetQuery("fri 9pm");
+  CHECK(picker.ChosenTime() == DayTime(21 * 60));
+  picker.ToggleTime(DayTime(13 * 60));
+  CHECK(Written(picker) == "2027-01-01 13:00");
+  picker.SetQuery("sat 9pm");
+  CHECK(Written(picker) == "2027-01-02 21:00");
+  // Taking off the one that was typed in the list.
+  picker.SetTime("");
+  picker.SetQuery("sat 9pm");
+  picker.ToggleTime(DayTime(21 * 60));
+  CHECK(Written(picker) == "2027-01-02");
+}
+
+TEST_CASE("date picker: a time alone is the next time that it comes") {
+  DatePicker picker(kNow);
+  // It is ten; nine is tomorrow, also while it is being typed.
+  picker.SetTime("2");
+  CHECK(Written(picker) == "2026-12-30 02:00");
+  picker.SetTime("21");
+  CHECK(Written(picker) == "2026-12-29 21:00");
+  CHECK(picker.Listed());
+  picker.ToggleTime(DayTime(9 * 60));
+  CHECK(Written(picker) == "2026-12-30 09:00");
+  // A day that was chosen stays.
+  picker.Select(0);
+  picker.ToggleTime(DayTime(13 * 60));
+  picker.ToggleTime(DayTime(9 * 60));
+  CHECK(Written(picker) == "2026-12-29 09:00");
+}

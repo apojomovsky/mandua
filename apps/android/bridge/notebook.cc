@@ -765,6 +765,11 @@ class Notebook::Impl {
     if (!picker_) throw std::logic_error("No date is being asked for");
     if (input.contains("query")) picker_->SetQuery(Text(input, "query"));
     if (input.contains("time")) picker_->SetTime(Text(input, "time"));
+    if (input.contains("toggle")) {
+      if (const auto time = ReadTimeField(Text(input, "toggle"), Now())) {
+        picker_->ToggleTime(*time);
+      }
+    }
     if (input.contains("choose")) picker_->Select(Number(input, "choose"));
     if (input.contains("months")) {
       picker_->MoveMonth(input.at("months").get<int>());
@@ -787,8 +792,15 @@ class Notebook::Impl {
     }
     Json weekdays = Json::array();
     for (int i = 0; i < 7; ++i) weekdays.push_back(WeekdayLetters(i));
+    Json times = Json::array();
+    for (const DayTime time : kUsualTimes) {
+      times.push_back({{"time", WriteTime(time)},
+                       {"chosen", picker_->ChosenTime() == time}});
+    }
     const auto answer = picker_->Answer();
     return {{"choices", choices},
+            {"times", times},
+            {"summary", picker_->Summary()},
             {"selected",
              picker_->Listed() ? static_cast<int>(picker_->Selected()) : -1},
             {"month", MonthName(picker_->Month())},

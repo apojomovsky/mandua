@@ -75,6 +75,15 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
     list_->Activate();
   });
   Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& event) {
+    if (other_) {
+      const wxString now = query_->GetValue();
+      if (const auto query = other_(event, now)) {
+        if (*query == now) return EndModal(wxID_CANCEL);
+        query_->SetValue(*query);
+        query_->SetInsertionPointEnd();
+        return;
+      }
+    }
     if (event.GetKeyCode() == WXK_ESCAPE) {
       EndModal(wxID_CANCEL);
     } else if (event.GetKeyCode() == WXK_UP) {

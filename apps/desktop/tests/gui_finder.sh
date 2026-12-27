@@ -99,12 +99,31 @@ key ctrl+s
 eventually grep -q '^On the old Dmap, a road.$' "$notes/Trip.md"
 [ ! -e "$notes/map road.md" ] || fail "a note was created"
 
+# Notes and commands, each with its key, going to and fro in the same box.
+key ctrl+p
+text "zz"
+key ctrl+shift+p
+text "duplnote"
+shot 5-commands
+key Return
+eventually test -e "$notes/Trip copy.md"
+key ctrl+w
+key F1
+text "zz"
+key ctrl+p
+text "trip"
+key Return
+key ctrl+shift+p ctrl+shift+p
+sleep 0.3
+[ "$(xdotool search --onlyvisible --name '^Quick open$' | wc -l)" -eq 0 ] ||
+  fail "the same key does not close it"
+
 # A click outside closes it and does nothing else: the cursor stays.
 key ctrl+p
 text "unwanted"
 xdotool mousemove 800 700 click 1
 sleep 0.4
-shot 5-outside
+shot 6-outside
 text "E"
 key ctrl+s
 eventually grep -q '^On the old DEmap, a road.$' "$notes/Trip.md"

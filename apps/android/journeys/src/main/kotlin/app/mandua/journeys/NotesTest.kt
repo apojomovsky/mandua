@@ -82,14 +82,18 @@ class NotesTest : Phone() {
         see(By.res("date"))
         picture("aDateIsAsked")
         tap(By.res(today.plusDays(1).toString()))
+        // An hour may follow.
+        tap("21:00")
+        picture("anHourIsChosen")
+        tap(By.res("set"))
         gone(By.res("date"))
-        says("- [ ] Sow due:${today.plusDays(1)}")
+        says("- [ ] Sow due:${today.plusDays(1)} at:21:00")
         // The one that is there can be changed.
         val last = see(By.desc("Checklist")).visibleBounds
         device.swipe(last.centerX(), last.centerY(), last.left / 3, last.centerY(), 20)
         press("Set Date")
         tap("Today")
-        says("- [ ] Sow due:$today")
+        says("- [ ] Sow due:$today at:21:00")
         press("Back")
 
         tap("Today")
@@ -102,7 +106,7 @@ class NotesTest : Phone() {
         see(By.checked(true).desc("Sow"))
         picture("today")
         tap("Sow")
-        says("- [x] Sow due:$today")
+        says("- [x] Sow due:$today at:21:00")
         // Back to where it was opened, and then to the list.
         press("Back")
         see(By.res("tasks"))

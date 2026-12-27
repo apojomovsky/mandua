@@ -21,7 +21,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | Key | Action |
 | --- | --- |
 | `Ctrl+P` | Find a note by name or text, or create it; `>` lists commands |
-| `Ctrl+Shift+P` | Command palette |
+| `Ctrl+Shift+P`, `F1` | Find a command by some letters of its name, and run it |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
 | `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
