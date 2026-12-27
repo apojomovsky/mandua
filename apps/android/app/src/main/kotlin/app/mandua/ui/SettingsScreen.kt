@@ -49,7 +49,7 @@ import app.mandua.languageName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val Accents = listOf("violet", "blue", "green", "orange")
+private val Accents = listOf("coral", "violet", "blue", "green", "orange")
 
 @Composable
 fun SettingsScreen(actions: Actions) {

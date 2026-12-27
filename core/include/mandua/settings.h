@@ -19,8 +19,9 @@ struct Settings {
   bool light_theme = false;
   /** @brief Language of the texts: `system`, `en` or `es`. */
   std::string language = "system";
-  /** @brief Accent colour name: `violet`, `blue`, `green` or `orange`. */
-  std::string accent = "violet";
+  /** @brief Accent colour name: `coral`, `violet`, `blue`, `green` or `orange`.
+   */
+  std::string accent = "coral";
   /** @brief Interface zoom steps; zero is the normal size. */
   int zoom = 0;
   /** @brief Editor font family. */

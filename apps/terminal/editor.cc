@@ -264,7 +264,7 @@ Editor::Paint Editor::PaintOf(std::size_t position, bool revealed) const {
       break;
   }
   if (style.link && style.look != Look::kHidden) {
-    paint.colour = Colours().accent;
+    paint.colour = Colours().link;
     paint.underline = true;
   }
   return paint;
@@ -296,8 +296,8 @@ void Editor::AddCells(Line& line, bool revealed) const {
       Cell cell{"", 1, at, date->end, {}};
       cell.paint.colour = date->done || date->due.day > now.day
                               ? Colours().muted
-                          : date->due.day < now.day ? Colours().warning
-                                                    : Colours().accent;
+                          : date->due.day < now.day ? Colours().overdue
+                                                    : Colours().date;
       for (const auto& letter : ftxui::Utf8ToGlyphs(WithRepeat(
                DateLabel(date->due, now, date->done), date->repeat))) {
         cell.glyph = letter;
@@ -501,7 +501,7 @@ std::shared_ptr<const Editor::Figure> Editor::TableOf(const Inset& inset,
         paint.italic = look.italic;
         paint.strike = look.strike;
         if (!look.link.empty()) {
-          paint.colour = Colours().accent;
+          paint.colour = Colours().link;
           paint.underline = true;
         }
       }

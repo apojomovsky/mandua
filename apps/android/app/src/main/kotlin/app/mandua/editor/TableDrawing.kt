@@ -118,7 +118,7 @@ class TableDrawing(private val table: Block, private val style: Style, size: Flo
             if (span.strike) look(StrikethroughSpan())
             val colour =
                 when {
-                    !span.link.isNullOrEmpty() -> style.accent
+                    !span.link.isNullOrEmpty() -> style.link
                     span.code -> style.code
                     span.strike -> style.muted
                     bold -> style.bright

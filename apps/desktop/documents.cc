@@ -233,8 +233,11 @@ Documents::Documents(wxWindow* parent, Workspace& workspace,
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
     // Only the dividers are visible between the panes.
     wxAutoBufferedPaintDC dc(this);
-    dc.SetBackground(wxBrush(Colours().border));
+    dc.SetBackground(wxBrush(Colours().surface));
     dc.Clear();
+    dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.SetBrush(wxBrush(Colours().border));
+    DrawDividers(dc, *root_);
     if (divider_ != nullptr) {
       dc.SetPen(*wxTRANSPARENT_PEN);
       dc.SetBrush(wxBrush(Colours().accent));
@@ -305,7 +308,7 @@ TabPane* Documents::NewPane() {
     EndDrag();
   };
   handlers.focused = [this](const TabPane& pane) {
-    return &pane == active_;
+    return &pane == active_ && root_->pane == nullptr;
   };
   return new TabPane(this, std::move(handlers));
 }
@@ -727,6 +730,19 @@ void Documents::Collapse(TabPane& pane) {
     closed->Destroy();
   });
   Arrange();
+}
+
+// A line in the middle of the room that can be grabbed.
+void Documents::DrawDividers(wxDC& dc, const Node& node) const {
+  if (node.pane != nullptr) return;
+  const wxRect& room = node.divider;
+  if (node.columns) {
+    dc.DrawRectangle(room.x + room.width / 2, room.y, 1, room.height);
+  } else {
+    dc.DrawRectangle(room.x, room.y + room.height / 2, room.width, 1);
+  }
+  DrawDividers(dc, *node.first);
+  DrawDividers(dc, *node.second);
 }
 
 void Documents::Arrange() {

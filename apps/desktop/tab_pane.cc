@@ -189,6 +189,7 @@ void TabPane::Restyle() {
   wxAuiDockArt* art = m_mgr.GetArtProvider();
   art->SetColour(wxAUI_DOCKART_BACKGROUND_COLOUR, colours.border);
   art->SetColour(wxAUI_DOCKART_SASH_COLOUR, colours.border);
+  art->SetMetric(wxAUI_DOCKART_PANE_BORDER_SIZE, 0);
   SetBackgroundColour(colours.surface);
   m_mgr.Update();
   ShowActive();

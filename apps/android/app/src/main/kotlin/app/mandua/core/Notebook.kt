@@ -188,7 +188,7 @@ data class Block(
 @Serializable
 data class Settings(
     val light: Boolean = false,
-    val accent: String = "violet",
+    val accent: String = "coral",
     val livePreview: Boolean = true,
     val formatBar: Boolean = true,
     val backlinks: Boolean = false,
@@ -244,6 +244,9 @@ data class Colours(
     val bright: Int,
     val muted: Int,
     val accent: Int,
+    val link: Int,
+    val date: Int,
+    val overdue: Int,
     val selection: Int,
     val warning: Int,
     val good: Int,

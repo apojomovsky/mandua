@@ -37,8 +37,7 @@ int TabArt::GetIndentSize() {
 }
 
 void TabArt::DrawBackground(wxDC& dc, wxWindow*, const wxRect& area) {
-  Fill(dc, area, Colours().sidebar);
-  Fill(dc, wxRect(area.x, area.GetBottom(), area.width, 1), Colours().border);
+  Fill(dc, area, Colours().surface);
 }
 
 wxSize TabArt::GetTabSize(wxDC& dc, wxWindow* window, const wxString& caption,
@@ -59,13 +58,18 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
   const wxSize size = GetTabSize(dc, window, page.caption, wxBitmapBundle(),
                                  page.active, close_state, extent);
   const wxRect tab(area.x, area.y, size.x, area.height);
-  Fill(dc, tab, page.active ? colours.surface : colours.sidebar);
-  Fill(dc, wxRect(tab.GetRight(), tab.y, 1, tab.height), colours.border);
+  Fill(dc, tab, colours.surface);
   if (page.active) {
-    Fill(dc, wxRect(tab.x, tab.y, tab.width, Px(window, 2)),
-         state.focused ? colours.accent : colours.border);
-  } else {
-    Fill(dc, wxRect(tab.x, tab.GetBottom(), tab.width, 1), colours.border);
+    wxRect pill = tab;
+    pill.Deflate(Px(window, 2), Px(window, 4));
+    dc.SetBrush(wxBrush(colours.raised));
+    dc.DrawRoundedRectangle(pill, Px(window, 8));
+    if (state.focused) {
+      Fill(dc,
+           wxRect(tab.x + Px(window, 14), pill.GetBottom() - Px(window, 2) + 1,
+                  tab.width - 2 * Px(window, 14), Px(window, 2)),
+           colours.accent);
+    }
   }
 
   wxFont font = UiFont(10);
@@ -86,7 +90,7 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
   const wxPoint middle(close.x + box / 2, close.y + box / 2);
   if (hovered) {
     dc.SetPen(*wxTRANSPARENT_PEN);
-    dc.SetBrush(wxBrush(colours.selection));
+    dc.SetBrush(wxBrush(colours.outline));
     dc.DrawRoundedRectangle(close, Px(window, 4));
   }
   if (state.dirty && !hovered) {
@@ -114,12 +118,11 @@ void TabArt::DrawButton(wxDC& dc, wxWindow* window, const wxRect& area,
   const wxRect place(
       orientation == wxLEFT ? area.x : area.GetRight() - width + 1, area.y,
       width, area.height);
-  Fill(dc, place, colours.sidebar);
-  Fill(dc, wxRect(place.x, place.GetBottom(), width, 1), colours.border);
+  Fill(dc, place, colours.surface);
   const bool off = (state & wxAUI_BUTTON_STATE_DISABLED) != 0;
   const bool hovered =
       (state & (wxAUI_BUTTON_STATE_HOVER | wxAUI_BUTTON_STATE_PRESSED)) != 0;
-  dc.SetPen(wxPen(off       ? colours.border
+  dc.SetPen(wxPen(off       ? colours.outline
                   : hovered ? colours.bright
                             : colours.muted,
                   std::max(1, Px(window, 2))));

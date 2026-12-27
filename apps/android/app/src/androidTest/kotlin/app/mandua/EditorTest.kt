@@ -89,7 +89,7 @@ class EditorTest : EditorHost {
             val black = 0xFF shl 24
             style =
                 Style(
-                    -1, -1, -1, -1, -1, black, black, 0x55555555, -1,
+                    -1, -1, -1, -1, -1, -1, -1, -1, black, black, 0x55555555,
                     FontFiles.family(it.assets, "Inter"),
                     FontFiles.family(it.assets, "JetBrainsMono"),
                     it.resources.displayMetrics.density,

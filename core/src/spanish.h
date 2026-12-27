@@ -828,6 +828,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"code", "código"},
     {"commands", "comandos"},
     {"conflict", "conflicto"},
+    {"coral", "coral"},
     {"dark", "oscuro"},
     {"does not use Mandu'a (mandua agent install adds it)",
      "no usa Mandu'a (mandua agent install lo agrega)"},

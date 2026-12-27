@@ -857,12 +857,14 @@ class Notebook::Impl {
 
   Json ReadColours(const Json& /*input*/) {
     const auto colours = ColoursOf(settings_);
-    return {{"sidebar", colours.sidebar},     {"surface", colours.surface},
-            {"raised", colours.raised},       {"border", colours.border},
-            {"text", colours.text},           {"bright", colours.bright},
-            {"muted", colours.muted},         {"accent", colours.accent},
-            {"selection", colours.selection}, {"warning", colours.warning},
-            {"good", colours.good},           {"code", colours.code}};
+    return {{"sidebar", colours.sidebar}, {"surface", colours.surface},
+            {"raised", colours.raised},   {"border", colours.border},
+            {"text", colours.text},       {"bright", colours.bright},
+            {"muted", colours.muted},     {"accent", colours.accent},
+            {"link", colours.link},       {"date", colours.date},
+            {"overdue", colours.overdue}, {"selection", colours.selection},
+            {"warning", colours.warning}, {"good", colours.good},
+            {"code", colours.code}};
   }
 
   Json About(const Json& /*input*/) {

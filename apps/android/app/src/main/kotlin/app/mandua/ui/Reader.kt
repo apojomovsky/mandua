@@ -316,7 +316,7 @@ private fun formatted(spans: List<Span>, actions: Actions) = buildAnnotatedStrin
                 withLink(
                     LinkAnnotation.Clickable(
                         target,
-                        TextLinkStyles(SpanStyle(colours.accent.shown)),
+                        TextLinkStyles(SpanStyle(colours.link.shown)),
                     ) {
                         actions.follow(Link(target, span.wiki))
                     }

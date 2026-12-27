@@ -155,8 +155,10 @@ struct HtmlStyle {
   std::string bright = "#000000";
   /** @brief Quote and secondary text colour. */
   std::string muted = "#666666";
-  /** @brief Link colour and quote bar. */
+  /** @brief Marks and quote bar. */
   std::string accent = "#6d28d9";
+  /** @brief Link colour. */
+  std::string link = "#6d28d9";
   /** @brief Background of code blocks and header rows. */
   std::string raised = "#eeeeee";
   /** @brief Table lines. */

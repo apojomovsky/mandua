@@ -96,7 +96,7 @@ class DateDialog::Calendar : public wxWindow {
   void Paint() {
     wxAutoBufferedPaintDC buffer(this);
     const Theme& colours = Colours();
-    buffer.SetBackground(wxBrush(colours.sidebar));
+    buffer.SetBackground(wxBrush(colours.popup));
     buffer.Clear();
     wxGCDC dc(buffer);
     dc.SetFont(GetFont());
@@ -160,16 +160,16 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
     : wxDialog(parent, wxID_ANY, Tr("Set date"), wxDefaultPosition,
                wxDefaultSize, wxBORDER_NONE),
       picker_(now, before) {
-  SetBackgroundColour(Colours().border);
+  SetBackgroundColour(Colours().outline);
   auto* panel = new wxPanel(this);
-  panel->SetBackgroundColour(Colours().sidebar);
+  panel->SetBackgroundColour(Colours().popup);
   query_ = new wxTextCtrl(panel, wxID_ANY, "");
   query_->SetFont(UiFont(12));
   auto* hint = new wxStaticText(
       panel, wxID_ANY, Tr("Type a date, such as fri 9pm, in 3 days or 14 jan"));
   hint->SetFont(UiFont(9.5));
   hint->SetForegroundColour(Colours().muted);
-  list_ = new NoteList(panel, &Theme::sidebar);
+  list_ = new NoteList(panel, &Theme::popup);
   list_->SetHandlers({nullptr,
                       [this](const ListItem& item) {
                         picker_.Select(

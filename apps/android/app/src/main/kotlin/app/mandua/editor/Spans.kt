@@ -25,11 +25,13 @@ data class Style(
     val bright: Int,
     val muted: Int,
     val accent: Int,
+    val link: Int,
+    val date: Int,
+    val overdue: Int,
     val code: Int,
     val raised: Int,
     val surface: Int,
     val selection: Int,
-    val warning: Int,
     val body: Typeface,
     val mono: Typeface,
     val density: Float,
@@ -76,7 +78,7 @@ internal data class TextLook(
         updateMeasureState(paint)
         paint.color =
             when {
-                link -> style.accent
+                link -> style.link
                 what in What.Heading1..What.Heading3 || bold -> style.bright
                 what == What.Code || what == What.CodeBlock -> style.code
                 what == What.Text || what == What.Table -> style.text
@@ -204,8 +206,8 @@ internal data class DateLabel(
         brush.textSize = paint.textSize * 0.86f
         brush.color =
             when (state) {
-                DateWords.State.Overdue -> style.warning
-                DateWords.State.Today -> style.accent
+                DateWords.State.Overdue -> style.overdue
+                DateWords.State.Today -> style.date
                 else -> style.muted
             }
         return brush

@@ -387,7 +387,7 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   pill.Deflate(Px(this, 8), Px(this, 1));
   if (selected || static_cast<int>(row) == hover_) {
     dc.SetPen(*wxTRANSPARENT_PEN);
-    dc.SetBrush(wxBrush(selected ? Colours().selection : Colours().raised));
+    dc.SetBrush(wxBrush(selected ? Colours().row : Colours().raised));
     // Which list has the keyboard is told by a line around the row.
     if (selected && HasFocus()) dc.SetPen(wxPen(Colours().accent));
     dc.DrawRoundedRectangle(pill, Px(this, 6));

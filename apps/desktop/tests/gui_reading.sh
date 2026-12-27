@@ -118,7 +118,7 @@ key v
 sleep 1.5
 shot beside
 convert "$shots/beside.png" -crop 400x600+310+130 +repage "$shots/left.png"
-convert "$shots/beside.png" -crop 400x600+807+130 +repage "$shots/right.png"
+convert "$shots/beside.png" -crop 400x600+808+130 +repage "$shots/right.png"
 same_side=$(changed left right 400x600+0+0)
 [ "$same_side" -lt 3000 ] || fail "both sides show another place: $same_side"
 

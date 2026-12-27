@@ -13,20 +13,34 @@ struct ThemeColours {
   std::uint32_t sidebar;
   /** @brief Writing surface background. */
   std::uint32_t surface;
-  /** @brief Raised elements such as hovered rows. */
+  /** @brief Raised elements such as hovered rows and code. */
   std::uint32_t raised;
+  /** @brief Selected row. */
+  std::uint32_t row;
+  /** @brief Background of menus and dialogs. */
+  std::uint32_t popup;
   /** @brief Hairline separators. */
   std::uint32_t border;
+  /** @brief Border of fields, buttons and empty checkboxes. */
+  std::uint32_t outline;
+  /** @brief Scroll bars. */
+  std::uint32_t thumb;
   /** @brief Primary text. */
   std::uint32_t text;
   /** @brief Strong text such as headings. */
   std::uint32_t bright;
   /** @brief Secondary text. */
   std::uint32_t muted;
-  /** @brief Links, markers and what is active. */
+  /** @brief Markers, the caret and what is active or done. */
   std::uint32_t accent;
-  /** @brief Selected row and text selection background. */
+  /** @brief What can be followed. */
+  std::uint32_t link;
+  /** @brief Background of selected text. */
   std::uint32_t selection;
+  /** @brief Today, in a task. */
+  std::uint32_t date;
+  /** @brief A task that is late. */
+  std::uint32_t overdue;
   /** @brief Warnings such as conflicts and failed saves. */
   std::uint32_t warning;
   /** @brief Things in order, such as a working connection. */
@@ -36,8 +50,8 @@ struct ThemeColours {
 };
 
 /** @brief Accent colours to choose from, the default first. */
-inline constexpr std::string_view kAccentNames[] = {"violet", "blue", "green",
-                                                    "orange"};
+inline constexpr std::string_view kAccentNames[] = {"coral", "violet", "blue",
+                                                    "green", "orange"};
 
 /** @brief Works out the colours of the chosen theme.
  * @param settings Preferences holding the theme and accent.

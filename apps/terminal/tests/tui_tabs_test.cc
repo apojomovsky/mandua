@@ -262,7 +262,7 @@ TEST_CASE("settings: each one changes at once and is stored") {
   CHECK(stored.zoom == 5);
   CHECK(stored.vim_mode);
   CHECK(stored.light_theme);
-  CHECK(stored.accent == "blue");
+  CHECK(stored.accent == "violet");
   CHECK_FALSE(stored.live_preview);
   CHECK(stored.line_numbers);
   CHECK_FALSE(stored.word_wrap);

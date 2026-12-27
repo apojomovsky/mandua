@@ -100,14 +100,14 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
     return name.Left(1).Upper() + name.Mid(1);
   };
   wxArrayString accents;
-  for (const char* name :
-       {Mark("violet"), Mark("blue"), Mark("green"), Mark("orange")}) {
+  for (const char* name : {Mark("coral"), Mark("violet"), Mark("blue"),
+                           Mark("green"), Mark("orange")}) {
     accents.Add(capital(Tr(name)));
   }
   choice(Tr("Accent colour"), accents, capital(Tr(settings.accent)),
          [&settings](int index, const wxString&) {
            settings.accent =
-               std::array{"violet", "blue", "green",
+               std::array{"coral", "violet", "blue", "green",
                           "orange"}[static_cast<std::size_t>(index)];
          });
   wxArrayString zooms;

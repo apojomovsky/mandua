@@ -240,16 +240,16 @@ restore() {
   expect "restoring missing notes" beta beta
 }
 
-# How much of the accent line over the shown tab is on the screen.
-accent() {
+# How much of the shown tab is on the screen.
+tab() {
   import -window root "$notes/screen.png"
-  convert "$notes/screen.png" -crop 1004x40+276+50 +repage -fill black \
-    +opaque '#a78bfa' -fill white -opaque '#a78bfa' -format '%[fx:mean*w*h]' info:
+  convert "$notes/screen.png" -crop 1004x36+276+50 +repage -fill black \
+    +opaque '#2a2627' -fill white -opaque '#2a2627' -format '%[fx:mean*w*h]' info:
 }
 
 shown() {
   sleep 0.4
-  [ "$(accent | cut -d. -f1)" -gt 150 ] || fail "the shown tab is hidden: $1"
+  [ "$(tab | cut -d. -f1)" -gt 1200 ] || fail "the shown tab is hidden: $1"
 }
 
 many() {

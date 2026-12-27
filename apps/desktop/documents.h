@@ -391,6 +391,7 @@ class Documents : public wxPanel {
   void Collapse(TabPane& pane);
   void Arrange();
   void Arrange(Node& node, const wxRect& area);
+  void DrawDividers(wxDC& dc, const Node& node) const;
   PaneLayout Describe(const Node& node) const;
   void Build(Node& node, const PaneLayout& layout,
              std::vector<std::pair<TabPane*, const PaneLayout*>>& panes);

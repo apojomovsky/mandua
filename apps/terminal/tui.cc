@@ -3093,7 +3093,7 @@ class Tui : public ftxui::ComponentBase {
                   std::move(title),
                   text(std::string(static_cast<std::size_t>(2 + blanks), ' ')),
                   text(row.when) |
-                      color(row.overdue ? Colours().warning : Colours().muted),
+                      color(row.overdue ? Colours().overdue : Colours().muted),
                   text("  " + Shorten(Printable(row.note), note_width)) |
                       color(Colours().muted),
                   filler()});

@@ -25,6 +25,89 @@ wxColour Rgb(std::uint32_t value) {
 }
 
 #ifdef __WXGTK__
+// Names between at signs are colours, and lengths that follow the zoom.
+constexpr const char* kStyle =
+    R"(window.background, dialog.background, tooltip.background {
+  background-color: @popup@; color: @text@; font-family: Inter;
+}
+window.background { background-color: @sidebar@; }
+window.question.background, dialog.background,
+messagedialog.background { background-color: @popup@; }
+messagedialog box, messagedialog .dialog-action-area, dialog .dialog-vbox,
+filechooser box, filechooser stack, filechooser actionbar,
+filechooser actionbar box, filechooser placessidebar,
+filechooser placessidebar list, filechooser scrolledwindow {
+  background-image: none; background-color: transparent; border-color: @border@;
+}
+tooltip, messagedialog, filechooser { font-size: @10pt@; font-family: Inter; }
+tooltip.background {
+  background-image: none; border: 1px solid @outline@; border-radius: 6px;
+}
+tooltip * { background-color: transparent; color: @text@; }
+check, radio {
+  min-width: @14px@; min-height: @14px@;
+  background-image: none; background-color: transparent;
+  border: 1px solid @muted@; box-shadow: none;
+}
+check { border-radius: @4px@; }
+check:checked, radio:checked, check:indeterminate {
+  background-color: @accent@; border-color: @accent@; color: @surface@;
+}
+entry, spinbutton {
+  background-image: none; background-color: @surface@; color: @text@;
+  border: 1px solid @outline@; border-radius: 8px; box-shadow: none;
+  min-height: @30px@; caret-color: @accent@;
+}
+entry { padding: 0 10px; }
+textview, textview text { background-color: @surface@; color: @text@; }
+selection, entry selection { background-color: @selection@; color: @bright@; }
+treeview.view, treeview.view header button {
+  background-color: @surface@; color: @text@; border-color: @border@;
+}
+treeview.view:selected, row:selected {
+  background-color: @row@; color: @bright@;
+}
+button {
+  background-image: none; background-color: @raised@; color: @text@;
+  border: 1px solid @outline@; border-radius: 8px;
+  box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
+}
+button:hover { background-color: @row@; color: @bright@; }
+button:focus { border-color: @accent@; outline: none; }
+button:disabled { color: @muted@; }
+button.default, button.suggested-action {
+  background-color: @accent@; border-color: @accent@; color: @surface@;
+}
+messagedialog .dialog-action-area { padding: 0 12px 12px 12px; }
+messagedialog .dialog-action-area button { margin: 0 4px; }
+messagedialog button.default {
+  background-color: @raised@; border-color: @outline@; color: @text@;
+}
+messagedialog button.default:focus { border-color: @accent@; }
+spinbutton button, combobox entry button {
+  background-color: transparent; border-color: transparent;
+}
+entry:focus, spinbutton:focus-within { border-color: @accent@; }
+menubar, menu { color: @text@; font-family: Inter; font-size: @10pt@; }
+menubar { background-color: @sidebar@; border: none; box-shadow: none; }
+menubar > menuitem { padding: 4px 8px; border-radius: 6px; }
+menubar > menuitem:hover {
+  background-color: @raised@; color: @bright@; box-shadow: none;
+}
+menu {
+  background-color: @popup@; border: 1px solid @outline@; padding: 4px;
+}
+menu menuitem { padding: 4px 10px; border-radius: 6px; }
+menu menuitem:hover { background-color: @row@; color: @bright@; }
+menu separator { background-color: @outline@; min-height: 1px; margin: 4px 6px; }
+menu accelerator { color: @muted@; }
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider {
+  background-color: @thumb@; border: 2px solid transparent;
+  border-radius: 8px; min-width: 6px; min-height: 40px;
+}
+)";
+
 void ApplyGtkStyle(bool light) {
   const auto css = [](const wxColour& colour) {
     return colour.GetAsString(wxC2S_HTML_SYNTAX).ToStdString();
@@ -33,82 +116,31 @@ void ApplyGtkStyle(bool light) {
   const auto pixels = [](double length) {
     return std::to_string(std::lround(length * scale)) + "px";
   };
-  const std::string style =
-      "window, dialog { background-color: " + css(theme.sidebar) +
-      "; color: " + css(theme.text) +
-      "; }\n"
-      "tooltip, messagedialog, filechooser { font-size: " +
-      points +
-      "pt; }\n"
-      "check, radio { min-width: " +
-      pixels(14) + "; min-height: " + pixels(14) +
-      "; }\n"
-      "entry, spinbutton {\n"
-      "  background-image: none; background-color: " +
-      css(theme.raised) + "; color: " + css(theme.text) +
-      ";\n  border: 1px solid " + css(theme.border) +
-      "; border-radius: 8px; box-shadow: none;\n"
-      "  min-height: " +
-      pixels(30) + "; caret-color: " + css(theme.accent) +
-      ";\n}\n"
-      "entry { padding: 0 10px; }\n"
-      "check:checked, radio:checked, check:indeterminate {\n"
-      "  background-image: none; background-color: " +
-      css(theme.accent) + "; border-color: " + css(theme.accent) +
-      "; color: " + css(theme.surface) +
-      ";\n}\n"
-      "selection, entry selection { background-color: " +
-      css(theme.selection) + "; color: " + css(theme.bright) +
-      "; }\n"
-      "treeview.view { background-color: " +
-      css(theme.raised) + "; color: " + css(theme.text) +
-      "; }\n"
-      "treeview.view:selected { background-color: " +
-      css(theme.selection) + "; color: " + css(theme.bright) +
-      "; }\n"
-      "button {\n"
-      "  background-image: none; background-color: " +
-      css(theme.raised) + "; color: " + css(theme.text) +
-      ";\n  border: 1px solid " + css(theme.border) +
-      "; box-shadow: none; text-shadow: none;\n}\n"
-      "button:hover { background-color: " +
-      css(theme.selection) + "; color: " + css(theme.bright) +
-      "; }\n"
-      "button:focus { border-color: " +
-      css(theme.accent) +
-      "; outline: none; }\n"
-      "button:disabled { color: " +
-      css(theme.muted) +
-      "; }\n"
-      "button.default, button.suggested-action { background-color: " +
-      css(theme.accent) + "; color: " + css(theme.surface) +
-      "; }\n"
-      "spinbutton button, combobox entry button { background-color: "
-      "transparent; border-color: transparent; }\n"
-      "entry:focus, spinbutton:focus-within { border-color: " +
-      css(theme.accent) +
-      "; }\n"
-      "menubar, menu { background-color: " +
-      css(theme.sidebar) + "; color: " + css(theme.text) +
-      "; font-size: " + points +
-      "pt; }\n"
-      "menubar { border-bottom: 1px solid " +
-      css(theme.border) +
-      "; }\n"
-      "menu { border: 1px solid " +
-      css(theme.border) +
-      "; padding: 4px 0; }\n"
-      "menuitem { padding: 4px 10px; }\n"
-      "menuitem:hover { background-color: " +
-      css(theme.selection) + "; color: " + css(theme.bright) +
-      "; }\n"
-      "scrollbar, scrollbar trough { background-color: transparent; "
-      "border: none; }\n"
-      "scrollbar slider {\n"
-      "  background-color: " +
-      css(theme.border) +
-      "; border: 2px solid transparent;\n"
-      "  border-radius: 8px; min-width: 6px; min-height: 40px;\n}\n";
+  std::string style = kStyle;
+  const auto put = [&style](const std::string& name, const std::string& value) {
+    const std::string mark = "@" + name + "@";
+    for (auto at = style.find(mark); at != std::string::npos;
+         at = style.find(mark, at + value.size())) {
+      style.replace(at, mark.size(), value);
+    }
+  };
+  put("10pt", points + "pt");
+  for (const int length : {4, 14, 30}) {
+    put(std::to_string(length) + "px", pixels(length));
+  }
+  put("sidebar", css(theme.sidebar));
+  put("surface", css(theme.surface));
+  put("raised", css(theme.raised));
+  put("row", css(theme.row));
+  put("popup", css(theme.popup));
+  put("border", css(theme.border));
+  put("outline", css(theme.outline));
+  put("thumb", css(theme.thumb));
+  put("text", css(theme.text));
+  put("bright", css(theme.bright));
+  put("muted", css(theme.muted));
+  put("accent", css(theme.accent));
+  put("selection", css(theme.selection));
 
   static GtkCssProvider* provider = nullptr;
   if (provider == nullptr) {
@@ -134,10 +166,13 @@ const Theme& Colours() {
 void ApplyTheme(const Settings& settings) {
   const bool light = settings.light_theme;
   const auto from = ColoursOf(settings);
-  theme = {Rgb(from.sidebar), Rgb(from.surface), Rgb(from.raised),
-           Rgb(from.border),  Rgb(from.text),    Rgb(from.bright),
-           Rgb(from.muted),   Rgb(from.accent),  Rgb(from.selection),
-           Rgb(from.warning), Rgb(from.good),    Rgb(from.code)};
+  theme = {Rgb(from.sidebar), Rgb(from.surface),   Rgb(from.raised),
+           Rgb(from.row),     Rgb(from.popup),     Rgb(from.border),
+           Rgb(from.outline), Rgb(from.thumb),     Rgb(from.text),
+           Rgb(from.bright),  Rgb(from.muted),     Rgb(from.accent),
+           Rgb(from.link),    Rgb(from.selection), Rgb(from.date),
+           Rgb(from.overdue), Rgb(from.warning),   Rgb(from.good),
+           Rgb(from.code)};
   scale = ZoomPercent(settings.zoom) / 100.0;
 #ifdef __WXGTK__
   ApplyGtkStyle(light);

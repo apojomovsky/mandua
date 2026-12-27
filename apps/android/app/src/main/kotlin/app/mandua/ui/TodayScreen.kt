@@ -142,7 +142,7 @@ private fun TaskRow(row: DueRow, onTick: () -> Unit, onMove: () -> Unit, onOpen:
             TextButton(onMove) {
                 Text(
                     row.`when`,
-                    color = if (row.overdue) colours.warning.shown else colours.muted.shown,
+                    color = if (row.overdue) colours.overdue.shown else colours.muted.shown,
                 )
             }
         }

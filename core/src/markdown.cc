@@ -330,7 +330,7 @@ class Html {
 
   std::string Page(const std::vector<Block>& blocks) {
     out_ = "<html><body bgcolor=\"" + style_.background + "\" text=\"" +
-           style_.text + "\" link=\"" + style_.accent + "\">" +
+           style_.text + "\" link=\"" + style_.link + "\">" +
            Room(style_.above) + "<center><table width=\"" +
            std::to_string(style_.width) +
            "\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>";

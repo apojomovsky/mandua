@@ -15,20 +15,34 @@ struct Theme {
   wxColour sidebar;
   /** @brief Writing surface background. */
   wxColour surface;
-  /** @brief Raised elements such as hovered rows. */
+  /** @brief Raised elements such as hovered rows and code. */
   wxColour raised;
+  /** @brief Selected row. */
+  wxColour row;
+  /** @brief Background of menus and dialogs. */
+  wxColour popup;
   /** @brief Hairline separators. */
   wxColour border;
+  /** @brief Border of fields, buttons and empty checkboxes. */
+  wxColour outline;
+  /** @brief Scroll bars. */
+  wxColour thumb;
   /** @brief Primary text. */
   wxColour text;
   /** @brief Strong text such as headings. */
   wxColour bright;
   /** @brief Secondary text. */
   wxColour muted;
-  /** @brief Accent used for the caret, links and markers. */
+  /** @brief Markers, the caret and what is active or done. */
   wxColour accent;
-  /** @brief Selected row and text selection background. */
+  /** @brief What can be followed. */
+  wxColour link;
+  /** @brief Background of selected text. */
   wxColour selection;
+  /** @brief Today, in a task. */
+  wxColour date;
+  /** @brief A task that is late. */
+  wxColour overdue;
   /** @brief Warnings such as conflicts and failed saves. */
   wxColour warning;
   /** @brief Things in order, such as a working connection. */

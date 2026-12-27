@@ -493,8 +493,8 @@ void Editor::DrawDates(wxGraphicsContext& gc) {
     gc.DrawRoundedRectangle(at.x, top, label.width, height + Px(this, 2),
                             Px(this, 5));
     write(label.text, at.x + Px(this, 7), at.y,
-          label.late    ? colours.warning
-          : label.today ? colours.accent
+          label.late    ? colours.overdue
+          : label.today ? colours.date
                         : colours.muted);
   }
   if (pending_ && pending_->end <= styles_.size()) {
@@ -1142,9 +1142,9 @@ void Editor::ApplyAppearance(const Settings& settings) {
   SetCaretWidth(Px(this, 2));
   SetSelBackground(true, Colours().selection);
   IndicatorSetStyle(kLinkIndicator, wxSTC_INDIC_TEXTFORE);
-  IndicatorSetForeground(kLinkIndicator, Colours().accent);
+  IndicatorSetForeground(kLinkIndicator, Colours().link);
   IndicatorSetStyle(kDateIndicator, wxSTC_INDIC_DOTS);
-  IndicatorSetForeground(kDateIndicator, Colours().accent);
+  IndicatorSetForeground(kDateIndicator, Colours().date);
   ApplyStyles(settings);
   CentreColumn();
 }

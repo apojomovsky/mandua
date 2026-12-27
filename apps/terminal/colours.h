@@ -22,8 +22,14 @@ struct TerminalColours {
   ftxui::Color bright;
   /** @brief Secondary text. */
   ftxui::Color muted;
-  /** @brief What is active or can be followed. */
+  /** @brief What is active or done. */
   ftxui::Color accent;
+  /** @brief What can be followed. */
+  ftxui::Color link;
+  /** @brief Today, in a task. */
+  ftxui::Color date;
+  /** @brief A task that is late. */
+  ftxui::Color overdue;
   /** @brief Background of where something dragged would go. */
   ftxui::Color selection;
   /** @brief What went wrong. */

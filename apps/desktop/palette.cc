@@ -24,9 +24,9 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
       provider_(std::move(provider)),
       preview_(std::move(preview)),
       pause_(this) {
-  SetBackgroundColour(Colours().border);
+  SetBackgroundColour(Colours().outline);
   auto* panel = new wxPanel(this);
-  panel->SetBackgroundColour(Colours().sidebar);
+  panel->SetBackgroundColour(Colours().popup);
   query_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
                           wxTE_PROCESS_ENTER);
   query_->SetFont(UiFont(12));
@@ -34,7 +34,7 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
   hint_ = new wxStaticText(panel, wxID_ANY, hint);
   hint_->SetFont(UiFont(9.5));
   hint_->SetForegroundColour(Colours().muted);
-  list_ = new NoteList(panel, &Theme::sidebar);
+  list_ = new NoteList(panel, &Theme::popup);
   list_->SetHandlers({nullptr,
                       [this](const ListItem& item) {
                         choice_ = item;

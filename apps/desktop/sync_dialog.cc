@@ -83,7 +83,10 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   recovery_ =
       new wxTextCtrl(recovery_page_, wxID_ANY, "", wxDefaultPosition,
                      wxSize(-1, Px(this, 60)), wxTE_READONLY | wxTE_MULTILINE);
-  recovery_->SetFont(wxFont(UiFont(11)).MakeStrikethrough().Strikethrough());
+  // It may be copied by hand, and there each letter is unlike any digit.
+  wxFont plain = UiFont(11);
+  plain.SetFaceName("JetBrains Mono");
+  recovery_->SetFont(plain);
   // There is a button to copy it.
   recovery_->DisableFocusFromKeyboard();
   recovery_page_->GetSizer()->Add(recovery_, 0, wxEXPAND | wxBOTTOM,

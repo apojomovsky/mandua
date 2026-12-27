@@ -286,7 +286,7 @@ TEST_CASE("notebook: settings keep those of other apps") {
   const auto now =
       phone("changeSettings", {{"light", true}, {"accent", "green"}});
   CHECK(now["light"] == true);
-  CHECK(phone("colours")["accent"] == 0x18744a);
+  CHECK(phone("colours")["accent"] == 0x1f673f);
   const auto file = Disk(phone, ".mandua/settings");
   CHECK(file.find("vim=on") != std::string::npos);
   CHECK(file.find("tab_width=2") != std::string::npos);

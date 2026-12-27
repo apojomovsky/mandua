@@ -36,8 +36,8 @@ TEST_CASE("tasks: a date is drawn as a label unless the cursor is in it") {
   CHECK(bench.Screen()[1] == "☐ Rent Today, 21:00");
   CHECK(bench.Screen()[2].starts_with("☐ Late Overdue "));
   CHECK(bench.Screen()[3].find("Overdue") == std::string::npos);
-  CHECK(Drawn(bench, "Overdue").foreground_color == Colours().warning);
-  CHECK(Drawn(bench, "Today, 21").foreground_color == Colours().accent);
+  CHECK(Drawn(bench, "Overdue").foreground_color == Colours().overdue);
+  CHECK(Drawn(bench, "Today, 21").foreground_color == Colours().date);
 
   // At its end the label stays; one step into the words shows them.
   bench.Press(Event::ArrowDown).Press(Event::End);

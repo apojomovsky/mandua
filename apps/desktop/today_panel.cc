@@ -326,7 +326,7 @@ void TodayPanel::DrawRow(wxDC& dc, wxGraphicsContext& gc, int index, int top) {
   if (selected || index == hover_) {
     wxRect pill(column.x, top, column.width, height);
     pill.Inflate(Px(this, 8), -Px(this, 1));
-    dc.SetBrush(wxBrush(selected ? colours.selection : colours.raised));
+    dc.SetBrush(wxBrush(selected ? colours.row : colours.raised));
     dc.SetPen(selected && list_->HasFocus() ? wxPen(colours.accent)
                                             : *wxTRANSPARENT_PEN);
     dc.DrawRoundedRectangle(pill, Px(this, 6));
@@ -362,7 +362,7 @@ void TodayPanel::DrawRow(wxDC& dc, wxGraphicsContext& gc, int index, int top) {
   }
   const wxString when = Utf(row.when);
   write(when, when_right - dc.GetTextExtent(when).x, when_right,
-        row.overdue ? colours.warning : muted);
+        row.overdue ? colours.overdue : muted);
   write(Utf(row.note), when_right + Px(this, 16), column.GetRight(), muted);
 }
 

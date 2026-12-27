@@ -47,6 +47,9 @@ void DetachDialogs() {
     auto* widget = GTK_WIDGET(g_value_get_object(values));
     if (GTK_IS_WINDOW(widget) && gtk_window_get_modal(GTK_WINDOW(widget))) {
       gdk_window_set_modal_hint(gtk_widget_get_window(widget), FALSE);
+      // Tells them apart in the style sheet.
+      gtk_style_context_add_class(gtk_widget_get_style_context(widget),
+                                  "question");
     }
     return TRUE;
   };

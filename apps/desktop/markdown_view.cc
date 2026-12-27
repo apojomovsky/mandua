@@ -149,6 +149,7 @@ void MarkdownView::Refill(int above) {
   style.bright = Hex(colours.bright);
   style.muted = Hex(colours.muted);
   style.accent = Hex(colours.accent);
+  style.link = Hex(colours.link);
   style.raised = Hex(colours.raised);
   style.border = Hex(colours.border);
   style.code = Hex(colours.code);
