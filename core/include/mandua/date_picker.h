@@ -60,11 +60,21 @@ struct DateAnswer {
   std::optional<Due> due;
 };
 
+/** @brief A reminder to choose. */
+struct RemindChoice {
+  /** @brief What it is called. */
+  std::string label;
+  /** @brief What it means; empty for the usual one. */
+  std::optional<Remind> remind;
+  /** @brief Whether it is the chosen one. */
+  bool chosen = false;
+};
+
 /** @brief The state of the form that asks for a date, in any interface. */
 class DatePicker {
  public:
   /** @brief Where the keyboard is. */
-  enum class Part { kList, kCalendar, kTime };
+  enum class Part { kList, kCalendar, kTime, kRemind };
 
   /** @brief Opens it with today chosen.
    * @param now The time of the device.
@@ -104,6 +114,22 @@ class DatePicker {
    * @return The time, or an empty optional.
    */
   [[nodiscard]] std::optional<DayTime> ChosenTime() const;
+
+  /** @brief Lists the reminders to offer, which depend on whether there is a
+   * time. One that the task had already is among them.
+   * @return Choices, or none if there is no date.
+   */
+  [[nodiscard]] std::vector<RemindChoice> Reminders() const;
+
+  /** @brief Chooses a reminder.
+   * @param index Its index in Reminders().
+   */
+  void ChooseRemind(std::size_t index);
+
+  /** @brief Chooses the next reminder, up to the ends.
+   * @param delta 1 for the next one, or -1.
+   */
+  void StepRemind(int delta);
 
   /** @brief Says what accepting the form means, or why it means nothing.
    * @return Such as `Fri 1 Jan 2027, 21:00`.
@@ -202,6 +228,9 @@ class DatePicker {
   std::string time_;
   // Whether it was changed after what the list says.
   bool time_last_ = false;
+  // When to remind if there is a time, and if there is none.
+  std::optional<Remind> remind_timed_;
+  std::optional<Remind> remind_day_;
 };
 
 }  // namespace mandua

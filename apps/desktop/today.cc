@@ -28,10 +28,7 @@ wxWindow* MainFrame::BuildToday(wxWindow* parent) {
   };
   handlers.open = [this](std::size_t row) {
     const DueTask due = today_view_.Rows().at(row).task;
-    auto* document = OpenNote(due.id);
-    if (document == nullptr) return;
-    if (document->Showing() == View::kReading) ShowAs(*document, View::kSource);
-    document->Text().Uncover(EndOfTask(document->Text().Bytes(), due.task));
+    GoToTask(due);
   };
   handlers.fold = [this] {
     today_view_.Fold(Now());

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tests on an emulated phone, inside the image of the app: those of the core, those of
 # the editor, and journeys through the app with a server and a computer.
-# Usage: on_phone.sh alone|connected <folder of the Android build> \
+# Usage: on_phone.sh alone|reminders|connected <folder of the Android build> \
 #          <folder of the build for computers> <screenshots>
 # The first is the core, and one phone with nothing else.
 set -eu
@@ -43,6 +43,15 @@ instrument() {
   sed -n 's/^OK (/  passed (/p' "$work/log"
 }
 
+wait_for_phone() {
+  tries=120
+  until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || { echo "Android did not start again" >&2; exit 1; }
+    sleep 1
+  done
+}
+
 mkdir -p "$pictures"
 sh "$here/emulator.sh" "tests-$part" -no-window -no-snapshot -wipe-data -gpu swiftshader_indirect
 if [ "$part" = connected ]; then
@@ -50,12 +59,7 @@ if [ "$part" = connected ]; then
   # the emulator restarts Android without saying when it is ready, and leaves no network.
   adb shell "su root sh -c 'setprop persist.sys.locale es-PY; setprop sys.boot_completed 0'"
   adb reboot
-  tries=120
-  until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-    tries=$((tries - 1))
-    [ "$tries" -gt 0 ] || { echo "Android did not start in Spanish" >&2; exit 1; }
-    sleep 1
-  done
+  wait_for_phone
 fi
 adb shell "for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   settings put global \$scale 0; done
@@ -77,12 +81,30 @@ journey() {
 test_app_alone() {
   install_app
   echo "Journeys of one phone:"
+  # Asking for it has a journey of its own.
+  adb shell pm grant $app android.permission.POST_NOTIFICATIONS
   adb push "$picture" "/sdcard/Download/A picture.png" >/dev/null
   adb shell 'content call --uri content://media --method scan_volume --arg external_primary' >/dev/null
   journey -e class app.mandua.journeys.NotesTest
   stored=$(adb shell 'find /sdcard/Download /sdcard/Documents -name "For Ana.pdf"' | head -1 | tr -d '\r')
   adb pull "$stored" "$work/stored.pdf" >/dev/null || fail "the PDF file was not stored"
   pdftotext "$work/stored.pdf" - | grep -q "The plan" || fail "the PDF file lacks the text"
+}
+
+test_reminders() {
+  install_app
+  echo "Reminders:"
+  # The alarm would otherwise be minutes late, as Android may choose.
+  adb shell appops set $app SCHEDULE_EXACT_ALARM allow
+  journey -e class app.mandua.journeys.RemindersTest#a_remindsWithTheAppClosed
+  journey -e class app.mandua.journeys.RemindersTest#b_isSetBeforeRestarting
+  adb shell setprop sys.boot_completed 0 2>/dev/null || true
+  adb reboot
+  sleep 5
+  adb wait-for-device
+  wait_for_phone
+  adb shell 'wm dismiss-keyguard' || true
+  journey -e class app.mandua.journeys.RemindersTest#c_remindsAfterRestarting
 }
 
 test_core() {
@@ -175,6 +197,7 @@ test_app_connected() {
 
 case $part in
   alone) test_app_alone ;;
+  reminders) test_reminders ;;
   connected)
     test_core
     test_editor

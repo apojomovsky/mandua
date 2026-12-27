@@ -52,6 +52,7 @@ constexpr const char* kUsage = Mark(
   mandua pdf <note> [file]      Export a note; see mandua pdf help
   mandua today                  List what is due
   mandua add <task>             Add a task, such as "Pay rent friday 9pm"
+  mandua remind on|off          Remind of tasks also with Mandu'a closed
 
   mandua agent install          Let AI agents of this computer use the notes
   mandua agent install you@host    or those of another
@@ -312,7 +313,9 @@ int Add(const Words& words) {
       mandua::Workspace(folder).AddTask(note, text, mandua::Now());
   const auto due = mandua::DueAt(line, 0);
   std::cout << Tr("Added to {0}: {1}", note,
-                  due ? mandua::DateLabel(*due, mandua::Now()) : line)
+                  due ? mandua::WithRemind(
+                            mandua::DateLabel(*due, mandua::Now()), *due)
+                      : line)
             << '\n';
   return 0;
 }
@@ -337,6 +340,7 @@ std::optional<int> RunCommand(const Words& words) {
   if (name == "mcp") return Mcp(rest);
   if (name == "today" && rest.empty()) return Today();
   if (name == "add" && !rest.empty()) return Add(rest);
+  if (name == "remind") return Become(Beside("mandua-remind"), rest);
   if (name == "pdf") return Become(Beside("mandua-pdf"), rest);
   if (name == "today" || name == "add") return Usage();
   const bool known = name == "gui" || name == "tui" || name == "folder" ||

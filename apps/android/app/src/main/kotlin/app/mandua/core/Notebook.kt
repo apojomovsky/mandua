@@ -73,7 +73,7 @@ data class TextEdit(
 
 /** When a task is due; both are empty if it is not. */
 @Serializable
-data class Due(val day: String = "", val time: String = "") {
+data class Due(val day: String = "", val time: String = "", val remind: String = "") {
     val there
         get() = day.isNotEmpty()
 }
@@ -111,6 +111,26 @@ data class DueList(
     val found: Boolean = true,
 )
 
+/** A notification to show. */
+@Serializable
+data class Reminder(
+    val tag: String,
+    val title: String,
+    val body: String,
+    /** Whether it is about one task, which can be done from it. */
+    val alone: Boolean,
+)
+
+/** What there is to do about reminders. */
+@Serializable
+data class ReminderCheck(
+    val show: List<Reminder> = emptyList(),
+    /** Tags of those to take away. */
+    val remove: List<String> = emptyList(),
+    /** When to look again, in milliseconds since 1970, or 0. */
+    val next: Long = 0,
+)
+
 /** The form that asks for a date, as it is after each step. */
 @Serializable
 data class DateForm(
@@ -123,6 +143,8 @@ data class DateForm(
     val time: String,
     /** The hours to offer. */
     val times: List<Time>,
+    /** The reminders to offer; none without a date. */
+    val reminders: List<Reminder>,
     val timeIsValid: Boolean,
     /** Says what [answer] is, or why there is none. */
     val summary: String,
@@ -132,6 +154,8 @@ data class DateForm(
     @Serializable data class Choice(val label: String, val detail: String)
 
     @Serializable data class Time(val time: String, val chosen: Boolean)
+
+    @Serializable data class Reminder(val label: String, val chosen: Boolean)
 
     @Serializable
     data class Cell(
@@ -199,6 +223,8 @@ data class Settings(
     val formatBar: Boolean = true,
     val backlinks: Boolean = false,
     val autoSync: Boolean = true,
+    /** Whether tasks remind on this phone. */
+    val reminders: Boolean = true,
     val language: String = "system",
     /** The note for tasks that are added without one. */
     val taskNote: String = "Tasks",
@@ -469,6 +495,7 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("end", end)
             put("day", due.day)
             put("time", due.time)
+            put("remind", due.remind)
         }
 
     /** Ticks the task on the line at [at], or unticks it. */
@@ -500,6 +527,7 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             which(row, task)
             put("day", due.day)
             put("time", due.time)
+            put("remind", due.remind)
         }
 
     fun addTask(text: String): DueList = call("addTask") { put("text", text) }
@@ -518,6 +546,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun typeTime(text: String): DateForm = call("dateForm") { put("time", text) }
 
+    /** Chooses one of [DateForm.reminders]. */
+    fun chooseReminder(index: Int): DateForm = call("dateForm") { put("remind", index) }
+
     /** Chooses one of the hours, or takes it off. */
     fun toggleTime(time: String): DateForm = call("dateForm") { put("toggle", time) }
 
@@ -531,6 +562,20 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     /** Titles of the commands that a phone has. */
     fun commands(): List<String> = call("commands")
+
+    /** Finds what to tell now, and takes it as told. */
+    fun remind(): ReminderCheck = call("remind")
+
+    /** Ticks the task of a notification. @return false if it is not as it was. */
+    fun remindDone(tag: String): Boolean = call("remindDone") { put("tag", tag) }
+
+    /** Tells it again in an hour. */
+    fun remindLater(tag: String) {
+        ask("remindLater", buildJsonObject { put("tag", tag) })
+    }
+
+    /** @return the task of a notification, or null if it is about several. */
+    fun reminded(tag: String): DueRow? = callOrNull("reminded") { put("tag", tag) }
 
     fun settings(): Settings = call("settings")
 

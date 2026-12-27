@@ -44,6 +44,9 @@ EXCUSED = [
     r"^Cannot (read standard input|write standard output)$",
     r"^mandua-tui: an interactive terminal is required",
     r"</?(td|font|div|diagram)\b",
+    # What the message bus of a Linux desktop calls things, and one of its files.
+    r"^(Reminders|App|Open|Notify|GetCapabilities|RequestName|ActionInvoked|ActivationToken)$",
+    r"^(Close)?Notification(Closed)?$|^\n(Exec|Icon)=",
     r"^(Clang |Inter, Roboto, sans-serif|Cache-Control|ShowFolders|ShowItems)$",
     # The folder of documents where none is configured, and part of the name of a font.
     r"^(Documents|Mono)$",
@@ -53,7 +56,7 @@ EXCUSED = [
     r"^(Mon?|Tue?|Wed?|Thu?|Fri?|Sat?|Sun?|January|February|March|April|May|June|July)$",
     r"^(August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct)$",
     r"^(Nov|Dec)$",
-    r"^(UnsafeDynamicallyLoadedCode|ViewConstructor)$",
+    r"^(UnsafeDynamicallyLoadedCode|ViewConstructor|MissingPermission)$",
 ]
 CALLS = {"Tr", "Mark", "tr"}
 COUNTED = {"Trn", "trn"}
@@ -138,6 +141,7 @@ def main():
     files = [
         path
         for folder in ("core", "apps/cli", "apps/terminal", "apps/desktop", "apps/pdf",
+                       "apps/remind",
                        "apps/android/bridge", KOTLIN)
         for path in sorted((ROOT / folder).rglob("*"))
         if path.suffix in (".cc", ".h", ".kt") and "tests" not in path.parts

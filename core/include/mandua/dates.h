@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "mandua/language.h"
+#include "mandua/remind.h"
 
 namespace mandua {
 
@@ -30,6 +31,9 @@ struct Due {
   Day day;
   /** @brief The time, if it matters. */
   std::optional<DayTime> time = std::nullopt;
+  /** @brief When to remind, if not as usual. One that counts back from a time
+   * is never here without one. */
+  std::optional<Remind> remind = std::nullopt;
 
   /** @brief Compares two dates.
    * @param other Date to compare with.
@@ -146,6 +150,45 @@ struct TypedDate {
  * @return Such as `Fri 1 Jan 2027, 21:00`.
  */
 [[nodiscard]] std::string FullDate(const Due& due);
+
+/** @brief Adds when a task reminds to the name of its date.
+ * @param date The name of the date.
+ * @param due The date.
+ * @return Such as `Today, 21:00, reminds 1 hour before`; the name alone if it
+ * reminds as usual.
+ */
+[[nodiscard]] std::string WithRemind(std::string date, const Due& due);
+
+/** @brief Gets the reminder that a date can have.
+ * @param due The date, with or without a time.
+ * @param remind A reminder.
+ * @return It, or an empty optional if it needs a time and there is none.
+ */
+[[nodiscard]] std::optional<Remind> RemindFor(
+    const Due& due, const std::optional<Remind>& remind);
+
+/** @brief A minute of the world, wherever the device is. */
+using Instant = std::chrono::sys_time<std::chrono::minutes>;
+
+/** @brief Gets when a time comes where the device is.
+ * @param day The day.
+ * @param time The time; it may be before that day or after it.
+ * @return That minute. One that is skipped when the clocks change is an hour
+ * later.
+ */
+[[nodiscard]] Instant InstantOf(Day day, DayTime time);
+
+/** @brief Gets the time of the device at some minute.
+ * @param instant The minute.
+ * @return Its day and time in the zone of the device.
+ */
+[[nodiscard]] Moment MomentOf(Instant instant);
+
+/** @brief Finds when a task reminds.
+ * @param due When it is due.
+ * @return The minute, or an empty optional if it does not.
+ */
+[[nodiscard]] std::optional<Instant> RemindsAt(const Due& due);
 
 /** @brief Names a day of this week or the next ones, such as `Fri 1 Jan`.
  * @param day The day.

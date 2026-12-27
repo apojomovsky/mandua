@@ -468,6 +468,31 @@ TEST_CASE("agents list, add, tick and move tasks") {
                  {"done", true}}));
   CHECK(again.at("next") == day(1));
   CHECK(workspace.Read("plan") == "- [ ] Rent due:" + day(1) + " every:day\n");
+
+  // When to remind, alone or with the date.
+  json remind = {{"id", "plan"},
+                 {"line", 1},
+                 {"text", "- [ ] Rent due:" + day(1) + " every:day"},
+                 {"remind", "1h"}};
+  CHECK(Failed(Call(server, "change_task", remind)));
+  remind["due"] = "tomorrow 9pm";
+  Data(Call(server, "change_task", remind));
+  const auto reminding = "- [ ] Rent due:" + day(1) + " at:21:00 remind:1h";
+  CHECK(workspace.Read("plan") == reminding + " every:day\n");
+  list = Data(Call(server, "list_tasks"));
+  CHECK(list.dump().find(R"("remind":"1h")") != std::string::npos);
+  remind.erase("due");
+  remind["text"] = reminding + " every:day";
+  remind["remind"] = "often";
+  CHECK(Failed(Call(server, "change_task", remind)));
+  remind["remind"] = "default";
+  Data(Call(server, "change_task", remind));
+  CHECK(workspace.Read("plan") ==
+        "- [ ] Rent due:" + day(1) + " at:21:00 every:day\n");
+  CHECK(
+      Data(Call(server, "add_task", {{"text", "Call tomorrow 9pm remind:10m"}}))
+          .at("text") == "- [ ] Call due:" + day(1) + " at:21:00 remind:10m");
+
   change["due"] = "some day";
   CHECK(Failed(Call(server, "change_task", change)));
 }

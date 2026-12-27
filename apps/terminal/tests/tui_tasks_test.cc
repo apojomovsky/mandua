@@ -80,13 +80,13 @@ TEST_CASE("tasks: the form sets, moves and removes a date") {
   bench.Press(Event::Return);
   CHECK(bench.Saved() == "- [ ] Pay rent " + DueIn(3) + " at:21:00\nother\n");
   // The time is kept, and can be changed alone.
-  bench.Press(Event::CtrlE).Press(Event::TabReverse);
+  bench.Press(Event::CtrlE).Press(Event::TabReverse, 2);
   bench.Press(Event::Backspace, 5);
   Type(bench.tui, "8:30");
   bench.Press(Event::Return);
   CHECK(bench.Saved() == "- [ ] Pay rent " + DueIn(3) + " at:08:30\nother\n");
   // What is not a time is not accepted.
-  bench.Press(Event::CtrlE).Press(Event::TabReverse);
+  bench.Press(Event::CtrlE).Press(Event::TabReverse, 2);
   Type(bench.tui, "x");
   bench.Press(Event::Return);
   CHECK(Says(bench, "Time"));
@@ -141,7 +141,7 @@ TEST_CASE("tasks: the calendar works with keys and with the mouse") {
   Click(bench, at);
   CHECK(!Says(bench, "This weekend"));
   // The usual hours with keys.
-  bench.Press(Event::CtrlE).Press(Event::TabReverse);
+  bench.Press(Event::CtrlE).Press(Event::TabReverse, 2);
   bench.Press(Event::ArrowDown).Press(Event::Return);
   CHECK(bench.Saved().find(" at:18:00\n") != std::string::npos);
   bench.Press(Event::CtrlZ);
@@ -151,6 +151,31 @@ TEST_CASE("tasks: the calendar works with keys and with the mouse") {
   Click(bench, Pointer{1, 18});
   CHECK(!Says(bench, "This weekend"));
   CHECK(bench.Saved() == kept);
+}
+
+TEST_CASE("tasks: the form says when to remind, with keys and the mouse") {
+  Bench bench("- [ ] a " + DueIn(1) + "\n");
+  bench.Press(Event::CtrlE);
+  CHECK(Says(bench, "At 09:00"));
+  bench.Press(Event::TabReverse).Press(Event::ArrowDown);
+  CHECK(Says(bench, ", reminds at 09:00"));
+  bench.Press(Event::Return);
+  CHECK(bench.Saved() == "- [ ] a " + DueIn(1) + " remind:09:00\n");
+  bench.Press(Event::CtrlE);
+  Click(bench, "18:00");
+  CHECK(Says(bench, "At the time"));
+  Click(bench, "1 hour");
+  CHECK(Says(bench, "reminds 1 hour"));
+  bench.Press(Event::ArrowRight).Press(Event::ArrowLeft);
+  Click(bench, "Set Date");
+  CHECK(bench.Saved() == "- [ ] a " + DueIn(1) + " at:18:00 remind:1h\n");
+  // Without a date there is nothing to choose, nor to go to.
+  bench.Press(Event::CtrlE);
+  Type(bench.tui, "no date");
+  CHECK(!Says(bench, "At the time"));
+  bench.Press(Event::TabReverse).Press(Event::ArrowDown);
+  CHECK(bench.Press(Event::Escape).Saved().find("remind:1h") !=
+        std::string::npos);
 }
 
 TEST_CASE("tasks: a narrow terminal has the form without the calendar") {
@@ -173,7 +198,9 @@ TEST_CASE("tasks: a narrow terminal has the form without the calendar") {
     bench.tui->OnEvent(Event::Character(letter));
   }
   bench.Press(Event::Return);
-  CHECK(bench.Saved() == "- [ ] a " + DueIn(0) + " at:21:00\n");
+  // An hour that is over today is that of tomorrow.
+  const int days = Now().time < std::chrono::hours(21) ? 0 : 1;
+  CHECK(bench.Saved() == "- [ ] a " + DueIn(days) + " at:21:00\n");
 }
 
 TEST_CASE("tasks: words become a date on leaving the line, once") {

@@ -52,6 +52,8 @@ struct Settings {
   bool backlinks = false;
   /** @brief Whether a set up folder is synchronized without asking. */
   bool auto_sync = true;
+  /** @brief Whether tasks remind on this device. */
+  bool reminders = true;
   /** @brief Whether the terminal interface takes the mouse. */
   bool mouse = true;
   /** @brief Note where tasks go when they are added without choosing one. */

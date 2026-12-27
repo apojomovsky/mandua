@@ -27,7 +27,7 @@ add_executable(mandua-gui about_dialog.cc attach.cc bar.cc commands.cc date_dial
                main_frame.cc markdown_view.cc marks.cc menus.cc page.cc note_list.cc popup.cc question.cc palette.cc
                scroll.cc settings_dialog.cc sheet.cc strike.cc device_dialog.cc diagram_view.cc sync_dialog.cc
                tab_art.cc tab_pane.cc table_view.cc theme.cc top_row.cc
-               today.cc today_panel.cc)
+               reminders.cc today.cc today_panel.cc)
 target_include_directories(mandua-gui PRIVATE .. "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
 target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
@@ -45,5 +45,5 @@ if(UNIX AND NOT APPLE)
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
   pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
-  target_link_libraries(mandua-gui PRIVATE PkgConfig::GTK PkgConfig::FONTCONFIG)
+  target_link_libraries(mandua-gui PRIVATE PkgConfig::GTK PkgConfig::FONTCONFIG mandua_remind_lib)
 endif()

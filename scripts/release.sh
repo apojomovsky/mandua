@@ -32,9 +32,11 @@ mkdir -p "$app/usr/lib"
 cp -R "$stage" "$app/usr/lib/mandua"
 cat >"$app/AppRun" <<'END'
 #!/bin/sh
-# Opened from a desktop it is the desktop app; with arguments, `mandua`.
+# Opened from a desktop or a reminder it is the desktop app; with arguments, `mandua`.
 program=$(dirname "$(readlink -f "$0")")/usr/lib/mandua
-if [ $# = 0 ]; then exec "$program/mandua-gui"; fi
+case "${1:-}" in
+  "" | --reminder=*) exec "$program/mandua-gui" "$@" ;;
+esac
 exec "$program/mandua" "$@"
 END
 chmod 755 "$app/AppRun"

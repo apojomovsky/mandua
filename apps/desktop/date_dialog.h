@@ -13,7 +13,8 @@
 
 namespace mandua::gui {
 
-/** @brief Asks when a task is due: a field, a list, a calendar and a time. */
+/** @brief Asks when a task is due: a field, a list, a calendar, a time and a
+ * reminder. */
 class DateDialog : public Popup {
  public:
   /** @brief Creates the form near the top of its parent.
@@ -31,7 +32,7 @@ class DateDialog : public Popup {
 
  private:
   class Calendar;
-  class Hours;
+  class Chips;
 
   void ShowRows();
   void ShowPicked();
@@ -46,7 +47,9 @@ class DateDialog : public Popup {
   NoteList* list_;
   Calendar* calendar_;
   wxTextCtrl* time_;
-  Hours* hours_;
+  Chips* hours_;
+  wxStaticText* remind_label_;
+  Chips* remind_;
   wxStaticText* summary_;
   wxButton* set_;
 };

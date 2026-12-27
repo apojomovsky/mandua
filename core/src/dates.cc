@@ -567,10 +567,16 @@ std::string WriteTime(DayTime time) {
 }
 
 Due Phrase::When(const Moment& now, const std::optional<Due>& before) const {
-  if (day) return {*day, time};
-  if (before) return {before->day, time};
-  const bool today = !time || *time > now.time;
-  return {today ? now.day : AddDays(now.day, 1), time};
+  Due due{now.day, time};
+  if (day) {
+    due.day = *day;
+  } else if (before) {
+    due.day = before->day;
+  } else if (time && *time <= now.time) {
+    due.day = AddDays(now.day, 1);
+  }
+  if (before) due.remind = RemindFor(due, before->remind);
+  return due;
 }
 
 std::optional<Phrase> ReadPhrase(std::string_view text, const Moment& now) {
@@ -624,6 +630,74 @@ std::string FullDate(const Due& due) {
   return WithTime(ShortDay(due.day) + " " +
                       std::to_string(static_cast<int>(due.day.year())),
                   due);
+}
+
+std::string WithRemind(std::string date, const Due& due) {
+  if (due.remind) date += ", " + RemindName(*due.remind);
+  return date;
+}
+
+std::optional<Remind> RemindFor(const Due& due,
+                                const std::optional<Remind>& remind) {
+  if (remind && remind->kind == Remind::Kind::kBefore && !due.time) {
+    return std::nullopt;
+  }
+  return remind;
+}
+
+Instant InstantOf(Day day, DayTime time) {
+  const auto count = [&](std::chrono::minutes later) {
+    std::tm local{};
+    local.tm_year = static_cast<int>(day.year()) - 1900;
+    local.tm_mon = static_cast<int>(static_cast<unsigned>(day.month())) - 1;
+    local.tm_mday = static_cast<int>(static_cast<unsigned>(day.day()));
+    local.tm_min = static_cast<int>((time + later).count());
+    // Whether it is summer time is for the zone to say.
+    local.tm_isdst = -1;
+    return std::mktime(&local);
+  };
+  auto seconds = count({});
+  // Android refuses an hour that summer time skips; others take the next one.
+  if (seconds == -1) seconds = count(std::chrono::hours(1));
+  return std::chrono::floor<std::chrono::minutes>(
+      std::chrono::system_clock::from_time_t(seconds));
+}
+
+Moment MomentOf(Instant instant) {
+  const std::time_t time = std::chrono::system_clock::to_time_t(instant);
+  std::tm local{};
+#ifdef _WIN32
+  localtime_s(&local, &time);
+#else
+  localtime_r(&time, &local);
+#endif
+  return {Day(std::chrono::year(local.tm_year + 1900),
+              std::chrono::month(static_cast<unsigned>(local.tm_mon + 1)),
+              std::chrono::day(static_cast<unsigned>(local.tm_mday))),
+          DayTime(local.tm_hour * 60 + local.tm_min)};
+}
+
+std::optional<Instant> RemindsAt(const Due& due) {
+  if (!due.remind) {
+    if (!due.time) return std::nullopt;
+    return InstantOf(due.day, *due.time);
+  }
+  switch (due.remind->kind) {
+    case Remind::Kind::kAt:
+      return InstantOf(due.day, due.remind->amount);
+    case Remind::Kind::kBefore: {
+      if (!due.time) return std::nullopt;
+      // Days are those of the calendar, and hours those of a clock.
+      const auto days =
+          std::chrono::duration_cast<std::chrono::days>(due.remind->amount);
+      return InstantOf(AddDays(due.day, -static_cast<int>(days.count())),
+                       *due.time) -
+             (due.remind->amount - days);
+    }
+    case Remind::Kind::kNever:
+      break;
+  }
+  return std::nullopt;
 }
 
 std::string MonthName(Day day) {

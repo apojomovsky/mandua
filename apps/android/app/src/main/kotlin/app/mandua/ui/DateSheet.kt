@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -152,6 +153,23 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
                 keyboardOptions = keys,
                 keyboardActions = done,
             )
+            if (now.reminders.isNotEmpty()) {
+                Text(
+                    tr("Remind"),
+                    Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((i, one) in now.reminders.withIndex()) {
+                        FilterChip(
+                            one.chosen,
+                            { step { chooseReminder(i) } },
+                            { Text(one.label) },
+                            Modifier.testTag("remind$i"),
+                        )
+                    }
+                }
+            }
         }
         // Always in sight.
         Row(

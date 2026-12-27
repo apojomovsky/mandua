@@ -142,6 +142,17 @@ key ctrl+s
 has Plan "- [ ] Someday due:$(day 8) at:08:00"
 key ctrl+e
 key Escape
+# When to remind is after the hour, and goes with it.
+key ctrl+e
+key Tab Tab Tab Right Right
+shot remind
+key Return
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:08:00 remind:1h"
+shot reminds
+key ctrl+z
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:08:00"
 # So does a click outside, whatever was typed.
 key ctrl+e
 text "tomorrow"

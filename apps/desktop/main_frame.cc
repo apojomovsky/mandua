@@ -763,6 +763,7 @@ void MainFrame::ChangeSettings() {
   RefreshBacklinks();
   SaveSettings(root_, settings_);
   sync_->SetEnabled(settings_.auto_sync);
+  CheckReminders();
 }
 
 void MainFrame::SetZoom(int zoom) {

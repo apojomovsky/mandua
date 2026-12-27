@@ -38,7 +38,7 @@ std::string LiteralPhrase(std::string_view phrase) {
 }
 
 // Bump the version, and drop the old tables, when the layout changes.
-constexpr int kLayout = 4;
+constexpr int kLayout = 5;
 constexpr std::size_t kLineLimit = 200;
 
 // The line starting before `at`, without cutting a UTF-8 sequence in half.
@@ -78,7 +78,7 @@ void Migrate(sqlite3* database) {
           "DROP TABLE IF EXISTS tasks;"
           "CREATE TABLE tasks(row INTEGER NOT NULL, line INTEGER NOT NULL,"
           " day TEXT NOT NULL, time TEXT NOT NULL, source TEXT NOT NULL,"
-          " title TEXT NOT NULL);"
+          " title TEXT NOT NULL, remind TEXT NOT NULL);"
           "CREATE INDEX tasks_row ON tasks(row);"
           "CREATE INDEX tasks_day ON tasks(day);"
           "CREATE TABLE links(row INTEGER NOT NULL, target TEXT NOT NULL,"
@@ -88,7 +88,7 @@ void Migrate(sqlite3* database) {
           " modified INTEGER NOT NULL, size INTEGER NOT NULL);"
           "CREATE VIRTUAL TABLE bodies USING fts5("
           "id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2');"
-          "PRAGMA user_version = 4");
+          "PRAGMA user_version = 5");
 }
 
 std::unordered_map<std::string, Entry> Indexed(sqlite3* database) {
@@ -148,7 +148,7 @@ std::vector<std::string> SearchIndex::Refresh(const MarkdownStore& store) {
     auto forget_tasks = Prepare(database, "DELETE FROM tasks WHERE row = ?");
     auto put_task = Prepare(database,
                             "INSERT INTO tasks(row, line, day, time, source, "
-                            "title) VALUES(?, ?, ?, ?, ?, ?)");
+                            "title, remind) VALUES(?, ?, ?, ?, ?, ?, ?)");
     // A file written this recently may change again within its timestamp.
     const auto recent =
         std::filesystem::file_time_type::clock::now() - std::chrono::seconds(2);
@@ -205,6 +205,8 @@ std::vector<std::string> SearchIndex::Refresh(const MarkdownStore& store) {
              task.due->time ? WriteTime(*task.due->time) : std::string());
         Bind(database, put_task.get(), 5, task.source);
         Bind(database, put_task.get(), 6, task.title);
+        Bind(database, put_task.get(), 7,
+             task.due->remind ? WriteRemind(*task.due->remind) : std::string());
         Run(database, put_task.get());
       }
     }
@@ -295,7 +297,7 @@ std::vector<DueTask> SearchIndex::Tasks(Day last) const {
   sqlite3* database = impl_->database.get();
   auto query = Prepare(database,
                        "SELECT files.id, tasks.day, tasks.time, tasks.source, "
-                       "tasks.title, tasks.line FROM tasks "
+                       "tasks.title, tasks.line, tasks.remind FROM tasks "
                        "JOIN files ON files.row = tasks.row "
                        "WHERE tasks.day <= ?");
   Bind(database, query.get(), 1, WriteDay(last));
@@ -305,7 +307,8 @@ std::vector<DueTask> SearchIndex::Tasks(Day last) const {
     if (!day) continue;
     DueTask one;
     one.id = sql::Column(query.get(), 0);
-    one.task.due = Due{*day, ReadTime(sql::Column(query.get(), 2))};
+    one.task.due = Due{*day, ReadTime(sql::Column(query.get(), 2)),
+                       ReadRemind(sql::Column(query.get(), 6))};
     one.task.source = sql::Column(query.get(), 3);
     one.task.title = sql::Column(query.get(), 4);
     one.task.line =

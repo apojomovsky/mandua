@@ -1,0 +1,135 @@
+# 0036: Reminders
+
+Status: accepted
+
+The third step of [tasks with dates](0032-tasks.md): being told when a task is due, on the
+phone and on Linux, also while the app is closed.
+
+## When
+
+- A task with an hour reminds at that hour, with nothing else to write.
+- A task with only a day does not, unless it asks for it.
+- One word in the task changes that. There is one reminder for each task.
+
+| Word | Meaning |
+| --- | --- |
+| none, with `at:21:00` | At 21:00 |
+| none, without `at:` | No reminder |
+| `remind:10m`, `remind:1h`, `remind:1d` | That long before the hour; needs `at:` |
+| `remind:09:00` | At that time of the day when it is due |
+| `remind:no` | Never |
+
+- What is not understood is ordinary text, as with the other words. Earlier versions of the
+  app leave the word alone.
+- A task that repeats keeps its word, and the next one reminds in the same way.
+- The hour is that of the device, so one that travels reminds at 21:00 of where it is.
+
+## In the date form
+
+A line *Remind* below the hours, in the three apps:
+
+- With an hour: *At the time*, *10 min*, *1 hour* and *1 day* before, or *No*.
+- Without one: *No*, or *At 09:00*.
+- `Tab` goes there after the time, and `Up` and `Down` choose.
+- The last line says it when it is not the usual: "Fri 1 Jan 2027, 21:00, reminds 1 hour
+  before". So does the label in the note.
+- Typing any other length in the note works too.
+
+## The notification
+
+    Pay rent
+    Today, 21:00 - Tasks                       [Done]  [In an hour]
+
+- A click opens the note at the task.
+- *Done* ticks it by the same rules as *Today*: if the task is no longer as it was, nothing
+  is written, and the app opens there instead. One that repeats moves to its next date. On
+  the phone, where a button may not open an app, a notification says that it changed.
+- *In an hour* reminds again on this device only, and changes nothing in the note. Moving or
+  ticking the task forgets it.
+- Ticking, moving or removing the task takes the notification away. On another device, that
+  happens once it synchronizes.
+- Several at the same minute are one for each task up to three, and then one that says how
+  many and opens *Today*.
+
+## What was missed
+
+- If the device was off, asleep or without the app running, what was missed in the last 12
+  hours is told on coming back: one task by its name, several in one notification that opens
+  *Today*.
+- Older ones are not told: *Today* has them as overdue.
+- Each reminder is told once by each device. What was told is kept in that device and is not
+  synchronized.
+
+## Each device by itself
+
+The server cannot read the notes, so it cannot remind. A phone and a computer that are both
+on will both remind. *Settings > Reminders* turns them off on one device.
+
+## On the phone
+
+- On by default. It asks for permission to notify when the first task with a reminder is
+  there, not before, and says why. If denied, the settings say so and offer to change it.
+- Android may delay them, by more while the phone sleeps. *On the minute* in the settings
+  leads to the permission for exact alarms, which only the user can give.
+- They are set again after a restart, an update of the app, or a change of the hour or zone.
+- With the phone locked, it says only that a task is due, unless the phone is set to show
+  everything.
+- The phone synchronizes in the background now and then, so tasks added elsewhere are known
+  some time later.
+
+## On Linux
+
+- While the desktop app is open, it reminds.
+- *Also when Mandu'a is closed* is off until the user turns it on. It adds a small program,
+  `mandua-remind`, to those that start with the session, and starts it. Turning it off, or
+  uninstalling, stops it and removes it.
+- That program has no window. It sleeps until the next reminder or until a note changes, and
+  writes only when *Done* is pressed. The test for it limits it to 15 MB of memory of its
+  own, and to no work while nothing happens.
+- Only one of the two reminds when both run.
+- It does **not** synchronize: a task added on the phone is known here after the app
+  synchronizes. The phone reminds of it meanwhile.
+- The notifications are those of the desktop, through D-Bus, with GIO, which GTK already
+  brings. Without buttons, as in some desktops, a click still opens the note.
+
+## The other parts
+
+- The terminal app has the line in its form, and does not notify by itself: the program above
+  does.
+- `mandua add "Pay rent friday 9pm remind:1h"` works. Agents see the reminder of each task,
+  and can set it with the date, by the same rules.
+
+## Approaches considered
+
+| | For | Against |
+| --- | --- | --- |
+| **A program of its own on Linux** (chosen) | Small, no window, ends with the session | One more file to install |
+| The desktop app hidden in the tray | Nothing new to install | Tens of megabytes all day; GNOME has no tray |
+| A systemd timer for each reminder | Nothing runs meanwhile | Not on every system; a timer to rewrite at each change |
+| Asking the server to send them | Reaches a phone that sleeps | It would have to read the notes |
+
+## Steps
+
+1. The words, the form in the three apps, agents and the command line.
+2. The phone.
+3. Linux.
+
+They are released together, as a form that promises a reminder must have one.
+
+## Not included
+
+- Windows: with its installer.
+- Several reminders for a task, sounds of our own, and quiet hours: the phone and the desktop
+  have *Do not disturb*.
+- Reminding by place.
+
+## Acceptance criteria
+
+- The time of each reminder is tested in the core: before the hour, across midnight, a change
+  of zone and of summer time, repeated tasks, and what was missed.
+- On an emulator: a reminder arrives with the app closed and after a restart; *Done* ticks the
+  note; *In an hour* comes again; ticking the task takes the notification away.
+- On Linux, with a stand-in for the desktop on a private bus: the same, with the app open,
+  closed, and both programs running, where only one reminds.
+- Turning it off leaves no program running and no file behind.
+- Starting the desktop app takes no longer than before.

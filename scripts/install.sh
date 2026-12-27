@@ -26,6 +26,7 @@ program=$prefix/lib/mandua
 link=$prefix/bin/mandua
 entry=$prefix/share/applications/mandua.desktop
 icon=$prefix/share/icons/hicolor/scalable/apps/mandua.svg
+reminding=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/mandua-remind.desktop
 
 ours() {
   [ -L "$link" ] && [ "$(readlink "$link")" = "$program/mandua" ]
@@ -39,6 +40,10 @@ fi
 
 if [ "$action" = uninstall ]; then
   [ -e "$program" ] || fail "Mandu'a is not installed in $prefix."
+  # The reminders of this program, and not those of another one.
+  if grep -qsF "$program/" "$reminding"; then
+    "$program/mandua-remind" off >/dev/null 2>&1 || rm -f -- "$reminding"
+  fi
   rm -rf -- "$program"
   rm -f -- "$link" "$entry" "$icon"
   echo "Removed Mandu'a. Your notes, preferences and connection are still there."
@@ -76,6 +81,10 @@ END
 
 "$link" version >/dev/null || fail "It was installed, but does not start."
 echo "Installed $("$link" version)."
+# The new one takes the place of the one that runs.
+if grep -qsF "$program/" "$reminding"; then
+  "$program/mandua-remind" on >/dev/null 2>&1 || true
+fi
 echo
 missing=$(ldd "$program/mandua-gui" | sed -n 's/^[[:space:]]*\([^ ]*\) => not found.*/\1/p')
 if [ -n "$missing" ]; then

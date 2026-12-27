@@ -178,5 +178,22 @@ here "$image" agent install --yes </dev/null >"$work/agent.log" 2>&1 || {
   fail "no agent from the AppImage"
 }
 grep -qF "$image" "$work/claude.log" || { cat "$work/claude.log" >&2; fail "the agent gets a passing path"; }
+# So do the reminders, on a bus of their own and not on the desktop of who runs this.
+cat >"$work/remind.sh" <<'END'
+set -eu
+entry=$HOME/.config/autostart/mandua-remind.desktop
+state=$HOME/mandua-notes/.mandua/reminders
+"$1" remind on >/dev/null
+grep -qxF "Exec=\"$1\" \"remind\" \"run\"" "$entry"
+tries=100
+until [ -s "$state" ]; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || exit 1
+  sleep 0.1
+done
+"$1" remind off >/dev/null
+[ ! -e "$entry" ]
+END
+here dbus-run-session -- sh "$work/remind.sh" "$image" || fail "no reminders from the AppImage"
 echo "  passed: mounted AppImage"
 echo "release test passed"

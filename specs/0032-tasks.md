@@ -19,8 +19,8 @@ done in three steps, each useful alone:
 | `at:21:00` | The time, of 24 hours, in whatever zone the device is | 1 |
 | `every:day`, `every:2weeks`, `every:month` | Repeats, counted from its date | 2 |
 | `after:3days` | Repeats, counted from when it is done | 2 |
-| `remind:30m`, `remind:1h`, `remind:1d` | Reminds that long before | 3 |
-| `remind:09:00` | Reminds at that time of the day, for tasks without `at:` | 3 |
+| `remind:10m`, `remind:1h`, `remind:1d` | Reminds that long before; with `at:` alone, at the time | 3 |
+| `remind:09:00`, `remind:no` | Reminds at that time of the day, or never | 3 |
 
 - They are plain words, in any order, anywhere in the text of the task. The apps write them
   at the end. They mean nothing in code, or outside a checklist.
@@ -124,15 +124,7 @@ click, `Ctrl+G`, or `g` in the list of the terminal.
 
 ## Step 3: reminders
 
-- Each device reminds by itself from its own notes, as the server cannot read them. What
-  was added elsewhere is known only after synchronizing.
-- Android asks for permission to notify with the first one. They may be late unless the user
-  also allows exact alarms, which the settings offer. They are set again after a restart.
-- On Linux something has to run while the app is closed. It is off until the user turns
-  *Remind me when Mandu'a is closed* on, starts with the session, and only reads.
-- One per task, with *Done* and *In an hour*. Ticking it on any device cancels it on the
-  others, once they synchronize.
-- The details are agreed before that step begins.
+In [a specification of its own](0036-reminders.md).
 
 ## Commands and agents
 

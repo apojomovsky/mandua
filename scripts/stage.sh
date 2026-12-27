@@ -9,7 +9,7 @@ system=/usr/lib/x86_64-linux-gnu
 rm -rf -- "$stage"
 mkdir -p "$stage/lib" "$stage/fonts" "$stage/images" "$stage/scripts" "$stage/licences"
 
-for program in mandua mandua-tui mandua-gui mandua-pdf mandua-mcp mandua-server; do
+for program in mandua mandua-tui mandua-gui mandua-pdf mandua-mcp mandua-server mandua-remind; do
   llvm-strip-22 -o "$stage/$program" "$build/$program"
   # Libraries are only looked for beside it, and not where they are in this image.
   printf 'file(RPATH_SET FILE "%s" NEW_RPATH "$ORIGIN/lib")\n' "$stage/$program" >"$stage/rpath"

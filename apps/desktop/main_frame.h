@@ -35,6 +35,10 @@
 #include "desktop/sheet.h"
 #include "desktop/top_row.h"
 
+#ifdef __WXGTK__
+#include "remind/notifier.h"
+#endif
+
 namespace mandua::gui {
 
 class SyncDialog;
@@ -48,6 +52,14 @@ class MainFrame : public wxFrame {
    * @throws std::filesystem::filesystem_error on filesystem errors.
    */
   explicit MainFrame(const std::filesystem::path& root);
+
+  /** @brief Shows the task of a notification, or what is due if there is none.
+   * @param tag Tag of the notification; see Reminders.
+   */
+  void OpenReminder(const std::string& tag);
+
+  /** @brief Begins to tell when tasks are due. */
+  void StartReminding();
 
  private:
   /** @brief One entry of the menu bar and the command palette. */
@@ -96,6 +108,8 @@ class MainFrame : public wxFrame {
   void MoveTask(std::size_t row);
   void UndoToday();
   void TodayCommand();
+  void GoToTask(const DueTask& due);
+  void CheckReminders();
   void SetDateCommand();
   void ToggleTaskCommand();
   void Popup(const std::vector<Choice>& choices);
@@ -297,6 +311,9 @@ class MainFrame : public wxFrame {
   wxString passing_;
   // Last, so that it stops before what it reports to goes away.
   std::unique_ptr<sync::AutoSync> sync_;
+#ifdef __WXGTK__
+  std::unique_ptr<remind::Notifier> notifier_;
+#endif
 };
 
 }  // namespace mandua::gui

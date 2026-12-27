@@ -427,8 +427,8 @@ const Editor::Label& Editor::LabelOf(const markdown::DateWords& date) {
       labels_.try_emplace(words + (date.done ? "x" : ""));
   Label& label = found->second;
   if (!added) return label;
-  label.text =
-      Utf(WithRepeat(DateLabel(date.due, now, date.done), date.repeat));
+  label.text = Utf(WithRemind(
+      WithRepeat(DateLabel(date.due, now, date.done), date.repeat), date.due));
   label.late = !date.done && date.due.day < now.day;
   label.today = !date.done && date.due.day == now.day;
   GetTextExtent(label.text, &label.width, nullptr, nullptr, nullptr,

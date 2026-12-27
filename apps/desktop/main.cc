@@ -122,6 +122,10 @@ void SkipTextsOfQuestions() {
 class Application : public wxApp {
  public:
   bool OnInit() override {
+    // As the program that reminds starts it.
+    wxString reminder;
+    const bool reminded =
+        argc == 2 && wxString(argv[1]).StartsWith("--reminder=", &reminder);
     if (argc > 2) {
       wxMessageOutput::Get()->Printf("mandua-gui [<folder>]\n");
       return false;
@@ -137,11 +141,18 @@ class Application : public wxApp {
     SkipTextsOfQuestions();
 #endif
     try {
-      const auto root = argc == 2 ? mandua::PathFromUtf8(argv[1].utf8_string())
-                                  : mandua::NotesFolder();
+      const auto root = argc == 2 && !reminded
+                            ? mandua::PathFromUtf8(argv[1].utf8_string())
+                            : mandua::NotesFolder();
       mandua::AdoptSettings(root);
       mandua::Speak(mandua::LoadSettings(root).language);
-      frame_ = new mandua::gui::MainFrame(root);
+      auto* frame = new mandua::gui::MainFrame(root);
+      frame_ = frame;
+      frame->CallAfter([frame, reminder, reminded] {
+        // First, as it would not find what the other forgets.
+        if (reminded) frame->OpenReminder(reminder.utf8_string());
+        frame->StartReminding();
+      });
     } catch (const std::exception& error) {
       wxMessageBox(wxString::FromUTF8(error.what()), "Mandu'a");
       return false;

@@ -176,12 +176,44 @@ class NotebookTest : RealCore() {
             val evening = it.toggleTime("21:00")
             assertEquals(listOf("21:00"), evening.times.filter { one -> one.chosen }.map { one -> one.time })
             assertTrue(evening.summary.endsWith(", 21:00"))
+            assertEquals("remind:1h", it.chooseReminder(2).answer!!.remind)
+            it.chooseReminder(0)
             assertEquals("", it.toggleTime("21:00").time)
             assertEquals("2031-02-03", it.pickDay("2031-02-03").also { now ->
                 assertEquals(-1, now.selected)
             }.days.single { cell -> cell.chosen }.day)
             assertEquals(42, it.turnMonth(1).days.size)
             assertFalse(it.queryDate("nothing like that").choices.any { one -> one.detail.isNotEmpty() })
+        }
+    }
+
+    @Test
+    fun `a task reminds once, and can be done or told later`() {
+        val now = java.time.LocalDateTime.now()
+        fun at(minutes: Long) =
+            now.plusMinutes(minutes).let { "due:${it.toLocalDate()} at:%02d:%02d".format(it.hour, it.minute) }
+        notebook().use {
+            write("a", "- [ ] Later ${at(30)} remind:10m\n")
+            val first = it.remind()
+            assertTrue(first.show.isEmpty())
+            assertTrue(first.next > System.currentTimeMillis() + 18 * 60_000)
+            write("a", "- [ ] Rent ${at(0)}\n- [ ] Sow ${at(0)}\n")
+            val told = it.remind()
+            assertEquals(listOf("Rent", "Sow"), told.show.map { one -> one.title })
+            assertTrue(told.show.all { one -> one.alone })
+            assertTrue(it.remind().show.isEmpty())
+            val (rent, sow) = told.show.map { one -> one.tag }
+            assertEquals("a", it.reminded(rent)!!.id)
+            assertTrue(it.remindDone(rent))
+            assertEquals("- [x] Rent ${at(0)}\n- [ ] Sow ${at(0)}\n", read("a"))
+            assertFalse(it.remindDone(rent))
+            it.remindLater(sow)
+            val later = it.remind()
+            assertEquals(listOf(rent), later.remove)
+            assertTrue(later.next > System.currentTimeMillis() + 58 * 60_000)
+            assertNull(it.reminded(sow))
+            it.changeSettings(it.settings().copy(reminders = false))
+            assertEquals(0L, it.remind().next)
         }
     }
 

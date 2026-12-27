@@ -14,10 +14,12 @@ port=18794
 real_path=$PATH
 app=
 server=
+bus=
 
 cleanup() {
   [ -z "$app" ] || kill "$app" 2>/dev/null || true
   [ -z "$server" ] || kill "$server" 2>/dev/null || true
+  [ -z "$bus" ] || kill "$bus" 2>/dev/null || true
   PATH=$real_path
   docker rm -f "$screen" "$screen-server" >/dev/null 2>&1 || true
   docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$screen-" |
@@ -72,6 +74,17 @@ esac
 END
 chmod 755 "$work/bin/docker" "$work/bin/claude"
 PATH=$work/bin:$HOME/.local/bin:/usr/bin:/bin
+# A bus of its own, so that nothing shows up on the desktop of who runs this.
+dbus-daemon --session --nofork --print-address >"$work/bus" 2>/dev/null &
+bus=$!
+tries=50
+until [ -s "$work/bus" ]; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || fail "no message bus"
+  sleep 0.1
+done
+DBUS_SESSION_BUS_ADDRESS=$(cat "$work/bus")
+export DBUS_SESSION_BUS_ADDRESS
 
 install() {
   sh scripts/install.sh "$@" >"$work/log" 2>&1
@@ -186,6 +199,34 @@ says "another folder" "did not explain that the agent is elsewhere"
 mandua folder "$HOME/my notes" >/dev/null
 mandua agent uninstall --yes >"$work/log" 2>&1 || fail "could not remove the agent"
 [ ! -f "$HOME/.claude.json" ] || fail "still in Claude Code"
+
+# Reminders with no app open go with the program, also if it is updated.
+reminding=$HOME/.config/autostart/mandua-remind.desktop
+reminds() {
+  for each in /proc/[0-9]*; do
+    [ "$(readlink "$each/exe" 2>/dev/null)" = "$prefix/lib/mandua/mandua-remind" ] || continue
+    echo "${each#/proc/}"
+  done
+}
+now_reminds() {
+  tries=50
+  until [ "$(reminds | wc -l)" = "$1" ]; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "$2"
+    sleep 0.1
+  done
+}
+mandua remind on >"$work/log" || fail "no reminders"
+[ -f "$reminding" ] || fail "reminders do not start with the session"
+now_reminds 1 "the program that reminds does not run"
+install install "$stage" "$prefix" || fail "could not update"
+[ -f "$reminding" ] || fail "updating turned the reminders off"
+now_reminds 1 "the new program that reminds does not run"
+sh "$prefix/lib/mandua/install.sh" uninstall >"$work/log" 2>&1 || fail "could not remove itself"
+[ ! -e "$reminding" ] || fail "removing left the reminders behind"
+now_reminds 0 "removing left a program running"
+install install "$stage" "$prefix" || fail "could not install again"
+[ ! -e "$reminding" ] || fail "reminders came back by themselves"
 
 # Each program carrying its own copy of everything would take several times this.
 size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua*.so | wc -c)

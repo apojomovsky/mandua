@@ -22,7 +22,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -31,7 +33,29 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.core.tr
 import kotlinx.coroutines.delay
+
+/** Asks to allow notifications once there is something to remind of, and nothing is being typed. */
+@Composable
+private fun AskToNotify(actions: Actions) {
+    val reminds by actions.model.reminds.collectAsState()
+    val settings by actions.model.settings.collectAsState()
+    var asked by remember { mutableStateOf(actions.askedToNotify) }
+    val calm = actions.places.here == Place.Notes || actions.places.here == Place.Today
+    if (!reminds || !settings.reminders || actions.notifies || asked || !calm) return
+    ConfirmDialog(
+        tr("You have tasks with an hour. Let Mandu'a remind you of them?"),
+        tr("Allow Notifications"),
+        onDismiss = {
+            asked = true
+            actions.askedToNotify = true
+        },
+    ) {
+        asked = true
+        actions.allowNotifications()
+    }
+}
 
 /** Everything in the window. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -102,6 +126,7 @@ fun App(actions: Actions) {
                         is Place.Diagram -> DiagramScreen(actions, place)
                     }
                 }
+                AskToNotify(actions)
                 SnackbarHost(
                     snackbar,
                     Modifier.align(Alignment.BottomCenter).padding(bottom = if (places.here == Place.Notes) 92.dp else 56.dp),

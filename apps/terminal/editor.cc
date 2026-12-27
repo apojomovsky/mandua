@@ -298,8 +298,9 @@ void Editor::AddCells(Line& line, bool revealed) const {
                               ? Colours().muted
                           : date->due.day < now.day ? Colours().overdue
                                                     : Colours().date;
-      for (const auto& letter : ftxui::Utf8ToGlyphs(WithRepeat(
-               DateLabel(date->due, now, date->done), date->repeat))) {
+      for (const auto& letter : ftxui::Utf8ToGlyphs(WithRemind(
+               WithRepeat(DateLabel(date->due, now, date->done), date->repeat),
+               date->due))) {
         cell.glyph = letter;
         line.cells.push_back(cell);
         ++column;

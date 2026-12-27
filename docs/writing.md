@@ -54,6 +54,34 @@ Ticking it moves it to that date instead, and says which. `every:` skips the dat
 missed. If you use several devices, update Mandu'a on all of them first: an older version
 ticks such a task for good.
 
+### Reminders
+
+A task with an hour reminds you then, with a notification on the phone and on Linux. *Remind*,
+below the hours in the date form, changes that. So do these words:
+
+| Word | Reminds |
+| --- | --- |
+| `remind:10m`, `remind:1h`, `remind:1d` | That long before the hour |
+| `remind:09:00` | At that time of the day when it is due, also without an hour |
+| `remind:no` | Never |
+
+*Done* in the notification ticks the task, and *In an hour* tells you again. Touch or click
+the notification to open the note there. What you missed in the last 12 hours is told when the
+device is on again.
+
+Each device reminds by itself, of the tasks that it knows: one added on the phone is known on
+the computer after synchronizing. *Reminders* in the settings turns them off on that device.
+
+- On the phone, the app asks to send notifications when you have a task that reminds. Android
+  may delay them; *On the minute* in the settings avoids that.
+- On Linux, they come while the desktop app is open. To have them always, turn on *Also when
+  Mandu'a is closed* in its settings, or run `mandua remind on`. It starts a small program with
+  your session, which does not synchronize. `mandua remind off` removes it.
+
+See the [reminders specification](../specs/0036-reminders.md).
+
+### What is due
+
 *Today* (`Ctrl+G`), above the folders, has what is due in all notes: tick it, move it to
 another day, open its note or add a task. New tasks go to the note `Tasks`, or to another
 one that you choose in the settings.

@@ -17,6 +17,7 @@ import app.mandua.core.Link
 import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
 import app.mandua.core.PdfProfile
+import app.mandua.core.ReminderCheck
 import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
@@ -92,6 +93,7 @@ class Model(
     private val _today = MutableStateFlow(DueList())
     private val _setup = MutableStateFlow<SetupState?>(null)
     private val _message = MutableStateFlow<Message?>(null)
+    private val _reminds = MutableStateFlow(false)
 
     /** Folders and notes. */
     val tree: StateFlow<Tree> = _tree.asStateFlow()
@@ -106,6 +108,14 @@ class Model(
     /** Set while the folder is being connected to a server. */
     val setup: StateFlow<SetupState?> = _setup.asStateFlow()
     val message: StateFlow<Message?> = _message.asStateFlow()
+
+    /** Whether some task reminds, now or later. */
+    val reminds: StateFlow<Boolean> = _reminds.asStateFlow()
+
+    /** Shows what [remind] found, and sets the next alarm. */
+    var onRemind: (ReminderCheck) -> Unit = {}
+
+    private var checking: Job? = null
 
     // What was typed and is not on disk yet.
     private var edited: String? = null
@@ -166,13 +176,59 @@ class Model(
         val collapsed = _tree.value.collapsed
         _tree.value = core { tree(collapsed, reveal) }
         _today.value = core { today() }
+        remindSoon()
     }
+
+    // Reminders.
+
+    /** Tells what is due now. */
+    suspend fun remind() {
+        val check =
+            try {
+                core { remind() }
+            } catch (_: CoreException) {
+                // The notes cannot be read, which other things tell.
+                return
+            }
+        _reminds.value = check.next != 0L || check.show.isNotEmpty()
+        onRemind(check)
+    }
+
+    // Many changes may come together.
+    private fun remindSoon() {
+        checking?.cancel()
+        checking =
+            scope.launch {
+                delay(300)
+                remind()
+            }
+    }
+
+    /** Ticks the task of a notification. @return false if it is not as it was. */
+    suspend fun remindDone(tag: String): Boolean {
+        var done = false
+        change {
+            if (!saveNow()) return@change
+            done = core { remindDone(tag) }
+            if (!done) return@change
+            reload()
+            loadTree()
+        }
+            .join()
+        return done
+    }
+
+    suspend fun remindLater(tag: String) = change { core { remindLater(tag) } }.join()
+
+    /** @return the task of a notification, or null if it is about several. */
+    suspend fun reminded(tag: String): DueRow? = core { reminded(tag) }
 
     // What is due.
 
     private fun changeTasks(work: Notebook.() -> DueList) = change {
         val now = core { work() }
         _today.value = now
+        remindSoon()
         if (!now.found) say(tr("That task is not there any more"))
     }
 
@@ -388,6 +444,7 @@ class Model(
                 return false
             }
         _note.value = open.copy(id = saved.id, base = typed)
+        remindSoon()
         if (edited == typed) {
             edited = null
         } else {
@@ -493,6 +550,7 @@ class Model(
         _colours.value = core { colours() }
         readLinks()
         readSync()
+        remindSoon()
     }
 
     /** The language changed. @param setting what to store, or null to keep it. */

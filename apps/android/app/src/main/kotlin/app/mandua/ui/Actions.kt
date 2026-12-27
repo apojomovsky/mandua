@@ -48,6 +48,19 @@ interface Outside {
     /** As [askForHome], or shows where to allow it once Android does not ask any more. */
     fun allowHome()
 
+    /** Whether Android shows notifications of the app, and whether they come on the minute. */
+    val notifies: Boolean
+    val exact: Boolean
+
+    /** Whether the user was asked already to allow notifications. */
+    var askedToNotify: Boolean
+
+    /** Asks for that, or shows where to allow it once Android does not ask any more. */
+    fun allowNotifications()
+
+    /** Shows where to allow alarms on the minute. */
+    fun allowExact()
+
     /** Changes the language, also in the settings of Android. */
     fun speak(language: String)
 }
@@ -140,6 +153,37 @@ class Actions(
     fun allowHome() = outside.allowHome()
 
     fun speak(language: String) = outside.speak(language)
+
+    val notifies
+        get() = outside.notifies
+
+    val exact
+        get() = outside.exact
+
+    var askedToNotify
+        get() = outside.askedToNotify
+        set(asked) {
+            outside.askedToNotify = asked
+        }
+
+    fun allowNotifications() = outside.allowNotifications()
+
+    fun allowExact() = outside.allowExact()
+
+    /** Shows the task of a notification, or what is due if it is about several. */
+    fun openReminder(tag: String) {
+        scope.launch {
+            val task = model.reminded(tag)
+            if (task == null) {
+                if (places.here == Place.Note) leaveNote(toList = true)
+                return@launch places.go(Place.Today)
+            }
+            finish?.invoke()
+            trail.clear()
+            reading = false
+            showNote(model.openTask(task))
+        }
+    }
 
     fun back() {
         if (places.here == Place.Setup) return leaveSetup()

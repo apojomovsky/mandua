@@ -13,6 +13,7 @@ import androidx.work.WorkerParameters
 import app.mandua.core.CoreException
 import app.mandua.core.Notebook
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 
 /** Synchronizes while no screen of the app is open. */
 class SyncWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
@@ -20,6 +21,8 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : Worker(contex
         val application = applicationContext as MainApplication
         return try {
             Notebook.synchronizeOnce(application.root)
+            // Others may have added tasks, or done them.
+            runBlocking { application.model.remind() }
             Result.success()
         } catch (_: CoreException) {
             // Usually the server is out of reach; the periodic one tries again anyway.

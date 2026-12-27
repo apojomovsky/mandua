@@ -27,6 +27,7 @@
 #include "mandua/note_tree.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
+#include "mandua/reminders.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/setup.h"
@@ -195,6 +196,7 @@ Json Told(const Settings& settings) {
           {"formatBar", settings.format_bar},
           {"backlinks", settings.backlinks},
           {"autoSync", settings.auto_sync},
+          {"reminders", settings.reminders},
           {"language", settings.language},
           {"taskNote", settings.task_note},
           {"autosaveMs", settings.autosave_ms}};
@@ -204,12 +206,14 @@ Json Told(const Settings& settings) {
 std::optional<Due> DueOf(const Json& json) {
   const auto day = ReadDay(json.value("day", std::string()));
   if (!day) return std::nullopt;
-  return Due{*day, ReadTime(json.value("time", std::string()))};
+  return Due{*day, ReadTime(json.value("time", std::string())),
+             ReadRemind(json.value("remind", std::string()))};
 }
 
 Json Told(const std::optional<Due>& due) {
   return {{"day", due ? WriteDay(due->day) : ""},
-          {"time", due && due->time ? WriteTime(*due->time) : ""}};
+          {"time", due && due->time ? WriteTime(*due->time) : ""},
+          {"remind", due && due->remind ? WriteRemind(*due->remind) : ""}};
 }
 
 const char* NameOf(TodayRow::Kind kind) {
@@ -282,7 +286,8 @@ Appearance LookOf(std::string_view text) {
                                                 : 0;
     look.dates.insert(look.dates.end(), {at(date.begin), at(date.end), state});
     look.labels.push_back(
-        WithRepeat(DateLabel(date.due, now, date.done), date.repeat));
+        WithRemind(WithRepeat(DateLabel(date.due, now, date.done), date.repeat),
+                   date.due));
   }
   return look;
 }
@@ -302,7 +307,8 @@ class Notebook::Impl {
         workspace_(root),
         visits_(root),
         settings_(LoadSettings(root)),
-        today_(workspace_) {}
+        today_(workspace_),
+        reminders_(workspace_) {}
 
   ~Impl() {
     // They call this object, so they end before the rest of it.
@@ -375,6 +381,10 @@ class Notebook::Impl {
         {"foldTasks", &Impl::FoldTasks},
         {"leaveToday", &Impl::LeaveToday},
         {"dateForm", &Impl::DateForm},
+        {"remind", &Impl::Remind},
+        {"remindDone", &Impl::RemindDone},
+        {"remindLater", &Impl::RemindLater},
+        {"reminded", &Impl::Reminded},
         // The app.
         {"commands", &Impl::Commands},
         {"settings", &Impl::ReadSettings},
@@ -770,6 +780,9 @@ class Notebook::Impl {
         picker_->ToggleTime(*time);
       }
     }
+    if (input.contains("remind")) {
+      picker_->ChooseRemind(Number(input, "remind"));
+    }
     if (input.contains("choose")) picker_->Select(Number(input, "choose"));
     if (input.contains("months")) {
       picker_->MoveMonth(input.at("months").get<int>());
@@ -797,9 +810,14 @@ class Notebook::Impl {
       times.push_back({{"time", WriteTime(time)},
                        {"chosen", picker_->ChosenTime() == time}});
     }
+    Json reminders = Json::array();
+    for (const auto& one : picker_->Reminders()) {
+      reminders.push_back({{"label", one.label}, {"chosen", one.chosen}});
+    }
     const auto answer = picker_->Answer();
     return {{"choices", choices},
             {"times", times},
+            {"reminders", reminders},
             {"summary", picker_->Summary()},
             {"selected",
              picker_->Listed() ? static_cast<int>(picker_->Selected()) : -1},
@@ -809,6 +827,53 @@ class Notebook::Impl {
             {"time", picker_->Time()},
             {"timeIsValid", picker_->TimeIsValid()},
             {"answer", answer ? Told(answer->due) : Json(nullptr)}};
+  }
+
+  static Instant ThisMinute() {
+    return std::chrono::floor<std::chrono::minutes>(
+        std::chrono::system_clock::now());
+  }
+
+  // What to show and to take away, and when to ask again, in milliseconds.
+  Json Remind(const Json& /*input*/) {
+    if (!settings_.reminders) {
+      return {{"show", Json::array()}, {"remove", reminders_.Stop()}};
+    }
+    workspace_.InvalidateIndex();
+    const auto check = reminders_.Check(ThisMinute());
+    Json show = Json::array();
+    for (const auto& one : check.show) {
+      show.push_back({{"tag", one.tag},
+                      {"title", one.title},
+                      {"body", one.body},
+                      {"alone", one.count == 1}});
+    }
+    const auto next =
+        check.next ? std::chrono::duration_cast<std::chrono::milliseconds>(
+                         check.next->time_since_epoch())
+                         .count()
+                   : 0;
+    return {{"show", show}, {"remove", check.remove}, {"next", next}};
+  }
+
+  Json RemindDone(const Json& input) {
+    return reminders_.Done(Text(input, "tag"), Now().day);
+  }
+
+  Json RemindLater(const Json& input) {
+    reminders_.Later(Text(input, "tag"), ThisMinute());
+    return true;
+  }
+
+  // Where the task of a notification is, or null.
+  Json Reminded(const Json& input) {
+    const auto one = reminders_.Find(Text(input, "tag"));
+    if (!one) return nullptr;
+    return {{"kind", "task"},
+            {"title", ""},
+            {"id", one->id},
+            {"source", one->task.source},
+            {"line", one->task.line}};
   }
 
   Json Commands(const Json& /*input*/) {
@@ -833,6 +898,7 @@ class Notebook::Impl {
     change("formatBar", settings_.format_bar);
     change("backlinks", settings_.backlinks);
     change("autoSync", settings_.auto_sync);
+    change("reminders", settings_.reminders);
     change("language", settings_.language);
     change("taskNote", settings_.task_note);
     SaveSettings(root_, settings_);
@@ -1041,6 +1107,7 @@ class Notebook::Impl {
   Settings settings_;
   std::optional<Finder> finder_;
   TodayView today_;
+  Reminders reminders_;
   std::optional<DatePicker> picker_;
   // Held for what the thread that synchronizes also uses.
   std::mutex status_mutex_;

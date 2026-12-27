@@ -44,7 +44,7 @@ open class Phone {
         requireNotNull(InstrumentationRegistry.getArguments().getString(name)) { "No $name" }
 
     @Before
-    fun openApp() {
+    open fun openApp() {
         close()
         open()
     }

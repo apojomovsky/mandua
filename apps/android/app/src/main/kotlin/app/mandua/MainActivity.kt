@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import app.mandua.core.tr
@@ -69,10 +70,73 @@ class MainActivity : ComponentActivity(), Outside {
                     PackageManager.PERMISSION_GRANTED
     }
 
+    override var notifies by mutableStateOf(true)
+        private set
+
+    override var exact by mutableStateOf(true)
+        private set
+
+    private fun readReminding() {
+        val reminding = (application as MainApplication).reminding
+        notifies = reminding.allowed
+        exact = reminding.exact
+    }
+
+    private val preferences by lazy { getSharedPreferences("asked", MODE_PRIVATE) }
+
+    override var askedToNotify
+        get() = preferences.getBoolean(NOTIFY, false)
+        set(asked) = preferences.edit { putBoolean(NOTIFY, asked) }
+
+    override fun allowNotifications() {
+        askedToNotify = true
+        val settings =
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            start(settings)
+            return
+        }
+        val asked = SystemClock.elapsedRealtime()
+        afterAsking = {
+            readReminding()
+            // An answer that comes at once is not of the user: Android asks only twice.
+            if (!notifies && SystemClock.elapsedRealtime() - asked < 500) start(settings)
+        }
+        asking.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    override fun allowExact() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        start(
+            Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.fromParts("package", packageName, null),
+            )
+        )
+    }
+
+    // A notification was touched.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openReminder(intent)
+    }
+
+    private fun openReminder(intent: Intent) {
+        val tag = intent.getStringExtra(Reminding.TAG) ?: return
+        // Turning the phone is not touching it again.
+        intent.removeExtra(Reminding.TAG)
+        actions.openReminder(tag)
+    }
+
     // The user may have changed it in the settings of Android.
     override fun onResume() {
         super.onResume()
         readPermission()
+        // On the minute, or as notifications, what waits may be another alarm.
+        val before = notifies to exact
+        readReminding()
+        if (before != notifies to exact) lifecycleScope.launch { model.remind() }
     }
 
     override fun speak(language: String) = (application as MainApplication).languages.choose(language)
@@ -121,6 +185,7 @@ class MainActivity : ComponentActivity(), Outside {
                 enableEdgeToEdge(style, style)
             }
         }
+        if (savedInstanceState == null) openReminder(intent)
         setContent { App(actions) }
     }
 
@@ -247,6 +312,7 @@ class MainActivity : ComponentActivity(), Outside {
     private companion object {
         const val PLACES = "places"
         const val NOTE = "note"
+        const val NOTIFY = "notify"
         const val PDF = "application/pdf"
         // Its constant is of Android 13; earlier ones take it too.
         const val SENSITIVE = "android.content.extra.IS_SENSITIVE"

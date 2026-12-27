@@ -160,13 +160,21 @@ class DateDialog::Calendar : public wxWindow {
   int hover_ = kNowhere;
 };
 
-// The usual hours, one click each.
-class DateDialog::Hours : public wxWindow {
+// A row of choices, one click each.
+class DateDialog::Chips : public wxWindow {
  public:
-  Hours(wxWindow* parent, DatePicker& picker, std::function<void()> changed)
+  struct Chip {
+    wxString label;
+    bool on;
+  };
+
+  // `keys` is whether it takes the keyboard.
+  Chips(wxWindow* parent, std::function<std::vector<Chip>()> chips,
+        std::function<void(std::size_t)> choose, bool keys)
       : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                 wxBORDER_NONE),
-        picker_(picker) {
+                 wxBORDER_NONE | (keys ? wxWANTS_CHARS : 0)),
+        chips_(std::move(chips)),
+        keys_(keys) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetFont(UiFont(9.5));
     SetMinSize(wxSize(Px(this, 262), Px(this, 28)));
@@ -174,38 +182,46 @@ class DateDialog::Hours : public wxWindow {
     Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
       Paint();
     });
+    for (const auto& type : {wxEVT_SET_FOCUS, wxEVT_KILL_FOCUS}) {
+      Bind(type, [this](wxFocusEvent& event) {
+        event.Skip();
+        Refresh();
+      });
+    }
     Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
       Hover(At(event.GetPosition()));
     });
     Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) {
-      Hover(kUsualTimes.size());
+      Hover(kNowhere);
     });
-    const auto choose = [this, changed](wxMouseEvent& event) {
+    const auto click = [this, choose](wxMouseEvent& event) {
+      if (keys_) SetFocus();
       const std::size_t at = At(event.GetPosition());
-      if (at >= kUsualTimes.size()) return;
-      picker_.ToggleTime(kUsualTimes[at]);
-      changed();
+      if (at != kNowhere) choose(at);
     };
-    Bind(wxEVT_LEFT_DOWN, choose);
-    Bind(wxEVT_LEFT_DCLICK, choose);
+    Bind(wxEVT_LEFT_DOWN, click);
+    Bind(wxEVT_LEFT_DCLICK, click);
   }
 
-  // The keyboard stays where it is.
-  bool AcceptsFocus() const override { return false; }
+  bool AcceptsFocus() const override { return keys_; }
 
  private:
-  [[nodiscard]] wxRect Area(std::size_t index) const {
+  static constexpr std::size_t kNowhere = static_cast<std::size_t>(-1);
+
+  [[nodiscard]] wxRect Area(std::size_t index, std::size_t of) const {
     const wxSize size = GetClientSize();
-    const int count = static_cast<int>(kUsualTimes.size());
+    const int count = static_cast<int>(of);
     const int gap = Px(this, 6);
     const int width = (size.x - (count - 1) * gap) / count;
     return {static_cast<int>(index) * (width + gap), 0, width, size.y};
   }
 
   [[nodiscard]] std::size_t At(const wxPoint& point) const {
-    std::size_t at = 0;
-    while (at < kUsualTimes.size() && !Area(at).Contains(point)) ++at;
-    return at;
+    const std::size_t count = chips_().size();
+    for (std::size_t i = 0; i < count; ++i) {
+      if (Area(i, count).Contains(point)) return i;
+    }
+    return kNowhere;
   }
 
   void Hover(std::size_t at) {
@@ -221,22 +237,27 @@ class DateDialog::Hours : public wxWindow {
     buffer.Clear();
     wxGCDC dc(buffer);
     dc.SetFont(GetFont());
-    const auto chosen = picker_.ChosenTime();
-    for (std::size_t i = 0; i < kUsualTimes.size(); ++i) {
-      const bool on = chosen == kUsualTimes[i];
-      dc.SetPen(on ? *wxTRANSPARENT_PEN : wxPen(colours.outline));
+    const auto chips = chips_();
+    for (std::size_t i = 0; i < chips.size(); ++i) {
+      const bool on = chips[i].on;
+      // Which part has the keyboard is told by a line around it.
+      dc.SetPen(on && HasFocus() ? wxPen(colours.bright, Px(this, 2))
+                : on             ? *wxTRANSPARENT_PEN
+                                 : wxPen(colours.outline));
       dc.SetBrush(wxBrush(on            ? colours.accent
                           : i == hover_ ? colours.raised
                                         : colours.popup));
-      const wxRect area = Area(i);
+      wxRect area = Area(i, chips.size());
+      if (on && HasFocus()) area.Deflate(Px(this, 1));
       dc.DrawRoundedRectangle(area, Px(this, 6));
       dc.SetTextForeground(on ? colours.surface : colours.text);
-      dc.DrawLabel(Utf(WriteTime(kUsualTimes[i])), area, wxALIGN_CENTER);
+      dc.DrawLabel(chips[i].label, area, wxALIGN_CENTER);
     }
   }
 
-  DatePicker& picker_;
-  std::size_t hover_ = kUsualTimes.size();
+  std::function<std::vector<Chip>()> chips_;
+  bool keys_;
+  std::size_t hover_ = kNowhere;
 };
 
 DateDialog::DateDialog(wxWindow* parent, const Moment& now,
@@ -273,9 +294,36 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   time_->SetFont(UiFont(10.5));
   time_->SetHint(Tr("none"));
 
-  hours_ = new Hours(panel, picker_, [this] {
-    ShowTime();
-  });
+  hours_ = new Chips(
+      panel,
+      [this] {
+        std::vector<Chips::Chip> chips;
+        for (const DayTime time : kUsualTimes) {
+          chips.push_back({Utf(WriteTime(time)), picker_.ChosenTime() == time});
+        }
+        return chips;
+      },
+      [this](std::size_t at) {
+        picker_.ToggleTime(kUsualTimes[at]);
+        ShowTime();
+      },
+      /*keys=*/false);
+  remind_label_ = new wxStaticText(panel, wxID_ANY, Tr("Remind"));
+  remind_label_->SetFont(UiFont(10.5));
+  remind_ = new Chips(
+      panel,
+      [this] {
+        std::vector<Chips::Chip> chips;
+        for (const auto& one : picker_.Reminders()) {
+          chips.push_back({Utf(one.label), one.chosen});
+        }
+        return chips;
+      },
+      [this](std::size_t at) {
+        picker_.ChooseRemind(at);
+        ShowPicked();
+      },
+      /*keys=*/true);
   auto* line = new wxWindow(panel, wxID_ANY, wxDefaultPosition, wxSize(1, 1),
                             wxBORDER_NONE);
   line->SetBackgroundColour(Colours().border);
@@ -300,6 +348,10 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   auto* middle = new wxBoxSizer(wxHORIZONTAL);
   middle->Add(list_, 1, wxEXPAND);
   middle->Add(right, 0, wxEXPAND | wxLEFT | wxRIGHT, Px(this, 12));
+  auto* remind = new wxBoxSizer(wxHORIZONTAL);
+  remind->Add(remind_label_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT,
+              Px(this, 12));
+  remind->Add(remind_, 1, wxALIGN_CENTER_VERTICAL);
   auto* bottom = new wxBoxSizer(wxHORIZONTAL);
   bottom->Add(summary_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 12));
   bottom->Add(set_, 0, wxALIGN_CENTER_VERTICAL);
@@ -307,6 +359,7 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   inner->Add(query_, 0, wxEXPAND | wxALL, Px(this, 10));
   inner->Add(hint, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, Px(this, 12));
   inner->Add(middle, 1, wxEXPAND);
+  inner->Add(remind, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, Px(this, 12));
   inner->Add(line, 0, wxEXPAND | wxTOP, Px(this, 12));
   inner->Add(bottom, 0, wxEXPAND | wxALL, Px(this, 12));
   panel->SetSizer(inner);
@@ -341,6 +394,7 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   follow(query_, Part::kList);
   follow(calendar_, Part::kCalendar);
   follow(time_, Part::kTime);
+  follow(remind_, Part::kRemind);
   Bind(wxEVT_CHAR_HOOK, &DateDialog::HandleKey, this);
   ShowRows();
   query_->SetFocus();
@@ -379,6 +433,10 @@ void DateDialog::ShowPicked() {
   }
   calendar_->Refresh();
   hours_->Refresh();
+  // Without a date there is nothing to remind of.
+  remind_label_->SetForegroundColour(
+      picker_.Reminders().empty() ? Colours().muted : Colours().text);
+  remind_->Refresh();
   const bool valid = picker_.Answer().has_value();
   summary_->SetForegroundColour(valid ? Colours().bright : Colours().warning);
   summary_->SetLabelText(Utf(picker_.Summary()));
@@ -397,6 +455,8 @@ void DateDialog::Go(Part part) {
     query_->SetFocus();
   } else if (part == Part::kCalendar) {
     calendar_->SetFocus();
+  } else if (part == Part::kRemind) {
+    remind_->SetFocus();
   } else {
     time_->SetFocus();
     time_->SelectAll();
@@ -415,6 +475,10 @@ void DateDialog::Accept() {
 void DateDialog::HandleKey(wxKeyEvent& event) {
   const Part part = picker_.Where();
   const bool calendar = part == Part::kCalendar;
+  const auto remind = [&](int step) {
+    picker_.StepRemind(step);
+    ShowPicked();
+  };
   const auto move = [&](int days) {
     picker_.MoveDay(days);
     ShowPicked();
@@ -426,8 +490,13 @@ void DateDialog::HandleKey(wxKeyEvent& event) {
     case WXK_NUMPAD_ENTER:
       return Accept();
     case WXK_TAB: {
-      const int step = event.ShiftDown() ? 2 : 1;
-      return Go(static_cast<Part>((static_cast<int>(part) + step) % 3));
+      const int step = event.ShiftDown() ? 3 : 1;
+      const auto next = [step](Part from) {
+        return static_cast<Part>((static_cast<int>(from) + step) % 4);
+      };
+      const Part to = next(part);
+      return Go(to == Part::kRemind && picker_.Reminders().empty() ? next(to)
+                                                                   : to);
     }
     case WXK_PAGEUP:
     case WXK_PAGEDOWN:
@@ -437,6 +506,7 @@ void DateDialog::HandleKey(wxKeyEvent& event) {
     case WXK_DOWN: {
       const int step = event.GetKeyCode() == WXK_UP ? -1 : 1;
       if (calendar) return move(step * kDays);
+      if (part == Part::kRemind) return remind(step);
       if (part == Part::kTime) {
         picker_.StepTime(step);
         return ShowTime();
@@ -446,6 +516,9 @@ void DateDialog::HandleKey(wxKeyEvent& event) {
     }
     case WXK_LEFT:
     case WXK_RIGHT:
+      if (part == Part::kRemind) {
+        return remind(event.GetKeyCode() == WXK_LEFT ? -1 : 1);
+      }
       if (!calendar) return event.Skip();
       return move(event.GetKeyCode() == WXK_LEFT ? -1 : 1);
     case WXK_DELETE:

@@ -216,3 +216,51 @@ TEST_CASE("date picker: a time alone is the next time that it comes") {
   picker.ToggleTime(DayTime(9 * 60));
   CHECK(Written(picker) == "2026-12-29 09:00");
 }
+
+TEST_CASE("date picker: the reminders depend on whether there is a time") {
+  const auto labels = [](const DatePicker& picker) {
+    std::string all;
+    for (const auto& one : picker.Reminders()) {
+      all += (one.chosen ? "[" : "") + one.label + (one.chosen ? "] " : " ");
+    }
+    return all;
+  };
+  DatePicker picker(kNow);
+  CHECK(labels(picker) == "[No] At 09:00 ");
+  picker.StepRemind(1);
+  CHECK(picker.Summary() == "Tue 29 Dec 2026, reminds at 09:00");
+  picker.StepRemind(1);
+  CHECK(labels(picker) == "No [At 09:00] ");
+  picker.ToggleTime(DayTime(21 * 60));
+  CHECK(labels(picker) == "[At the time] 10 min 1 hour 1 day No ");
+  CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00");
+  picker.ChooseRemind(2);
+  CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00, reminds 1 hour before");
+  CHECK(picker.Answer()->due->remind == mandua::ReadRemind("remind:1h"));
+  picker.ChooseRemind(9);
+  CHECK(labels(picker) == "At the time 10 min [1 hour] 1 day No ");
+  // Each keeps its own.
+  picker.SetTime("");
+  CHECK(labels(picker) == "No [At 09:00] ");
+  picker.SetQuery("no date");
+  CHECK(picker.Reminders().empty());
+  picker.StepRemind(1);
+  CHECK_FALSE(picker.Answer()->due);
+}
+
+TEST_CASE("date picker: a reminder of another length stays among them") {
+  const Due before{kNow.day, DayTime(21 * 60),
+                   mandua::ReadRemind("remind:45m")};
+  DatePicker picker(kNow, before);
+  CHECK(picker.Answer()->due->remind == before.remind);
+  REQUIRE(picker.Reminders().size() == 6);
+  CHECK(picker.Reminders().back().label == "45 min");
+  picker.StepRemind(-1);
+  CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00, no reminder");
+  CHECK(picker.Reminders().size() == 6);
+
+  // The task keeps its day if only this changes.
+  DatePicker later(kNow, Due{*ReadDay("2027-01-04")});
+  later.StepRemind(1);
+  CHECK(later.Summary() == "Mon 4 Jan 2027, reminds at 09:00");
+}

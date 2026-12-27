@@ -37,6 +37,7 @@ constexpr Flag kFlags[] = {
     {"wrap", &Settings::word_wrap},
     {"sidebar", &Settings::sidebar_visible},
     {"autosync", &Settings::auto_sync},
+    {"reminders", &Settings::reminders},
     {"live_preview", &Settings::live_preview},
     {"format_bar", &Settings::format_bar},
     {"system_title_bar", &Settings::system_title_bar},

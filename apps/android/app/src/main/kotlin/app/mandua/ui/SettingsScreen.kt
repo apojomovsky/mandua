@@ -115,6 +115,27 @@ fun SettingsScreen(actions: Actions) {
             Chosen(Command.Restore.title, tr("What was last moved to the trash on this phone")) {
                 actions.run(Command.Restore)
             }
+            Heading(tr("Reminders"))
+            Switched(
+                tr("Remind of tasks"),
+                tr("On this phone, when they are due"),
+                settings.reminders,
+            ) {
+                change(settings.copy(reminders = it))
+            }
+            if (settings.reminders && !actions.notifies) {
+                Chosen(
+                    tr("Allow Notifications"),
+                    tr("Android blocks those of Mandu'a, so nothing reminds"),
+                    actions::allowNotifications,
+                )
+            } else if (settings.reminders && !actions.exact) {
+                Chosen(
+                    tr("On the Minute"),
+                    tr("Android may delay reminders while the phone sleeps, unless you allow alarms"),
+                    actions::allowExact,
+                )
+            }
             PdfSettings(model)
             Heading(tr("Synchronization"))
             Switched(

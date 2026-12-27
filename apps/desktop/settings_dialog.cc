@@ -5,6 +5,7 @@
 #include <wx/choice.h>
 #include <wx/display.h>
 #include <wx/fontenum.h>
+#include <wx/msgdlg.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
@@ -23,6 +24,10 @@
 #include "desktop/language.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
+
+#ifdef __WXGTK__
+#include "remind/background.h"
+#endif
 
 namespace mandua::gui {
 
@@ -174,6 +179,24 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  set_up_sync(this);
                });
   row(Tr("Sync server"), server);
+#ifdef __WXGTK__
+  heading(Tr("Reminders"));
+  toggle(Tr("Remind of tasks"), &Settings::reminders);
+  auto* closed = new wxCheckBox(body_, wxID_ANY, "");
+  closed->SetValue(remind::InBackground());
+  // It has to be installed for that.
+  closed->Enable(!remind::BackgroundCommand().empty());
+  closed->Bind(wxEVT_CHECKBOX, [closed](wxCommandEvent&) {
+    try {
+      closed->GetValue() ? remind::TurnOnBackground()
+                         : remind::TurnOffBackground();
+    } catch (const std::exception& error) {
+      closed->SetValue(remind::InBackground());
+      wxMessageBox(Utf(error.what()), "Mandu'a", wxOK | wxICON_WARNING);
+    }
+  });
+  row(Tr("Also when Mandu'a is closed"), closed);
+#endif
   heading(Tr("PDF files: custom format"));
   AddPdf(grid, notes);
 

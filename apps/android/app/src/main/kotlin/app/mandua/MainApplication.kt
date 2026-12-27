@@ -9,16 +9,21 @@ import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 
 /** The process, which has one folder of notes for as long as it lives. */
 class MainApplication : Application() {
+    private val scope = MainScope()
+
     val root
         get() = File(filesDir, "notes")
 
     val model by lazy {
         val io = Executors.newSingleThreadExecutor { Thread(it, "notes") }
-        Model(root, MainScope(), io.asCoroutineDispatcher())
+        Model(root, scope, io.asCoroutineDispatcher()).also { it.onRemind = reminding::apply }
     }
+
+    val reminding by lazy { Reminding(this) }
 
     val languages by lazy { Languages(this) }
 
@@ -40,6 +45,7 @@ class MainApplication : Application() {
                     override fun onStop(owner: LifecycleOwner) {
                         // From here on Android may end the process at any time.
                         model.save()
+                        scope.launch { model.remind() }
                         SyncWorker.enqueue(this@MainApplication)
                     }
                 }

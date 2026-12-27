@@ -327,6 +327,7 @@ constexpr Option kOptions[] = {
     Flag<&Settings::sidebar_visible>(Mark("List beside the editor")),
     Flag<&Settings::mouse>(Mark("Mouse")),
     Flag<&Settings::auto_sync>(Mark("Automatic sync")),
+    Flag<&Settings::reminders>(Mark("Remind of tasks")),
     {Mark("Language"),
      [](const Settings& settings) {
        return LanguageName(settings.language);
@@ -2728,11 +2729,12 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::Return) {
       AcceptDate();
     } else if (event == Event::Tab || event == Event::TabReverse) {
-      const int step = event == Event::Tab ? 1 : 2;
-      auto next = static_cast<Part>((static_cast<int>(part) + step) % 3);
-      if (next == Part::kCalendar && !HasCalendar()) {
-        next = event == Event::Tab ? Part::kTime : Part::kList;
-      }
+      const int step = event == Event::Tab ? 1 : 3;
+      Part next = part;
+      do {
+        next = static_cast<Part>((static_cast<int>(next) + step) % 4);
+      } while ((next == Part::kCalendar && !HasCalendar()) ||
+               (next == Part::kRemind && picker_->Reminders().empty()));
       GoToPart(next);
     } else if (event == Event::PageUp || event == Event::PageDown) {
       picker_->MoveMonth(event == Event::PageUp ? -1 : 1);
@@ -2744,9 +2746,13 @@ class Tui : public ftxui::ComponentBase {
         picker_->StepTime(step);
         ShowTime();
       }
+      if (part == Part::kRemind) picker_->StepRemind(step);
     } else if (calendar) {
       if (event == Event::ArrowLeft) picker_->MoveDay(-1);
       if (event == Event::ArrowRight) picker_->MoveDay(1);
+    } else if (part == Part::kRemind) {
+      if (event == Event::ArrowLeft) picker_->StepRemind(-1);
+      if (event == Event::ArrowRight) picker_->StepRemind(1);
     } else if (part == Part::kTime) {
       hour_->OnEvent(std::move(event));
       picker_->SetTime(hour_text_);
@@ -2815,6 +2821,11 @@ class Tui : public ftxui::ComponentBase {
       picker_->ToggleTime(kUsualTimes[i]);
       return ShowTime();
     }
+    for (std::size_t i = 0; i < remind_boxes_.size(); ++i) {
+      if (!in(remind_boxes_[i])) continue;
+      picker_->GoTo(DatePicker::Part::kRemind);
+      return picker_->ChooseRemind(i);
+    }
     if (in(hour_box_)) return GoToPart(DatePicker::Part::kTime);
     if (!HasCalendar()) return;
     if (in(month_boxes_[0])) return picker_->MoveMonth(-1);
@@ -2870,11 +2881,13 @@ class Tui : public ftxui::ComponentBase {
                           std::move(time) | flex}) |
                         reflect(hour_box_) | flex,
                     TimesView()}),
-              separator(),
-              hbox({text(" " + picker_->Summary()) | bold |
+              RemindView(), separator(),
+              hbox({text(" "),
+                    // With a reminder it may need two lines.
+                    paragraph(picker_->Summary()) | bold |
                         color(picker_->Answer() ? Colours().bright
-                                                : Colours().warning),
-                    filler(),
+                                                : Colours().warning) |
+                        flex,
                     text(" " + SetTitle() + " ") | Picked() | bold |
                         reflect(set_box_),
                     text(" ")})}) |
@@ -2901,6 +2914,25 @@ class Tui : public ftxui::ComponentBase {
       times.push_back(text(" "));
     }
     return hbox(std::move(times));
+  }
+
+  Element RemindView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const auto choices = picker_->Reminders();
+    remind_boxes_.assign(choices.size(), {0, -1, 0, -1});
+    const bool here = picker_->Where() == DatePicker::Part::kRemind;
+    auto label = text(" " + Tr("Remind") + "  ");
+    if (choices.empty()) label = label | color(Colours().muted);
+    if (here) label = label | bold | color(Colours().bright);
+    Elements row = {std::move(label)};
+    for (std::size_t i = 0; i < choices.size(); ++i) {
+      auto choice = text(choices[i].label);
+      choice = choices[i].chosen ? choice | inverted
+                                 : choice | color(Colours().accent);
+      row.push_back(choice | reflect(remind_boxes_[i]));
+      row.push_back(text(" "));
+    }
+    return hbox(std::move(row));
   }
 
   Element CalendarView() {
@@ -4187,6 +4219,7 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Box date_box_{0, -1, 0, -1};
   ftxui::Box hour_box_{0, -1, 0, -1};
   std::array<ftxui::Box, kUsualTimes.size()> time_boxes_;
+  std::vector<ftxui::Box> remind_boxes_;
   ftxui::Box set_box_{0, -1, 0, -1};
   std::deque<ftxui::Box> choice_boxes_;
   ftxui::Box month_boxes_[2];

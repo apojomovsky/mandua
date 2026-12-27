@@ -39,6 +39,9 @@ inline constexpr Translation kSpanishTexts[] = {
     {", removed {0}", ", eliminado: {0}"},
     {", updated links in {0}", ", con enlaces actualizados en {0}"},
     {", {0} left for later", ", {0} para después"},
+    {"1 day", "1 día"},
+    {"1 hour", "1 hora"},
+    {"1 task is due", "Vence 1 tarea"},
     {"A / makes folders, as in work/Plan",
      "Una / crea carpetas, como en trabajo/Plan"},
     {"A connection code starts with mandua://",
@@ -47,6 +50,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Una carpeta no puede ir dentro de sí misma"},
     {"A folder named {0} already exists", "Ya existe una carpeta llamada {0}"},
     {"A note named {0} already exists", "Ya existe una nota llamada {0}"},
+    {"A task is due", "Vence una tarea"},
     {"About Mandu'a", "Acerca de Mandu'a"},
     {"Accent colour", "Color de acento"},
     {"Add Another Device", "Agregar otro dispositivo"},
@@ -62,15 +66,23 @@ inline constexpr Translation kSpanishTexts[] = {
      "Avanzado: usar una dirección y un token"},
     {"All files", "Todos los archivos"},
     {"Allow Access", "Permitir acceso"},
+    {"Allow Notifications", "Permitir notificaciones"},
     {"Allow unencrypted HTTP (trusted networks only)",
      "Permitir HTTP sin cifrar (solo en redes de confianza)"},
+    {"Also when Mandu'a is closed", "También con Mandu'a cerrado"},
     {"Alt+M menu", "Alt+M menú"},
     {"Alt+V preview", "Alt+V vista previa"},
+    {"Android blocks those of Mandu'a, so nothing reminds",
+     "Android bloquea las de Mandu'a, así que nada te avisa"},
     {"Android does not let Mandu'a reach computers of your own network. If "
      "your server is there, allow access to nearby devices.",
      "Android no permite que Mandu'a se conecte a las computadoras de tu "
      "propia red. Si tu servidor está ahí, permite el acceso a dispositivos "
      "cercanos."},
+    {"Android may delay reminders while the phone sleeps, unless you allow "
+     "alarms",
+     "Android puede retrasar los avisos mientras el teléfono duerme, salvo que "
+     "permitas las alarmas"},
     {"Another folder before the / moves it",
      "Otra carpeta antes de la / la mueve"},
     {"Another server answers at this address. If yours was installed anew, "
@@ -80,6 +92,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Another synchronization is running",
      "Ya hay otra sincronización en curso"},
     {"Appearance", "Apariencia"},
+    {"At the time", "A la hora"},
+    {"At {0}", "A las {0}"},
     {"Attachments are limited to 32 MiB",
      "Los adjuntos pueden tener hasta 32 MiB"},
     {"Auto sync off", "Sincronización automática desactivada"},
@@ -113,6 +127,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Cannot read the picture", "No se puede leer la imagen"},
     {"Cannot read this Markdown", "No se puede leer este Markdown"},
     {"Cannot read {0}", "No se puede leer {0}"},
+    {"Cannot remove {0}: {1}", "No se puede borrar {0}: {1}"},
     {"Cannot replace note", "No se puede reemplazar la nota"},
     {"Cannot start the desktop app",
      "No se puede iniciar la aplicación de escritorio"},
@@ -269,6 +284,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Hide the code", "Ocultar el código"},
     {"I saved the recovery key", "Guardé la clave de recuperación"},
     {"INSERT", "INSERTAR"},
+    {"In an hour", "En una hora"},
     {"In the text", "En el texto"},
     {"Insert File", "Insertar archivo"},
     {"Insert File...", "Insertar archivo..."},
@@ -327,7 +343,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "         Synchronize now\n  mandua status [folder]        Tell how "
      "everything is\n  mandua pdf <note> [file]      Export a note; see mandua "
      "pdf help\n  mandua today                  List what is due\n  mandua add "
-     "<task>             Add a task, such as \"Pay rent friday 9pm\"\n\n  "
+     "<task>             Add a task, such as \"Pay rent friday 9pm\"\n  "
+     "mandua remind on|off          Remind of tasks also with Mandu'a "
+     "closed\n\n  "
      "mandua agent install          Let AI agents of this computer use the "
      "notes\n  mandua agent install you@host    or those of another\n      "
      "--read-only  --dir <folder there>  --setup  --yes\n  mandua agent "
@@ -347,7 +365,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "ahora\n  mandua status [carpeta]       Mostrar cómo está todo\n  mandua "
      "pdf <nota> [archivo]   Exportar una nota; ver mandua pdf help\n  mandua "
      "today                  Mostrar lo pendiente\n  mandua add <tarea>        "
-     "    Agregar una tarea, como \"Pagar el alquiler viernes 9pm\"\n\n  "
+     "    Agregar una tarea, como \"Pagar el alquiler viernes 9pm\"\n  "
+     "mandua remind on|off          Recordar las tareas también con Mandu'a "
+     "cerrado\n\n  "
      "mandua agent install          Permitir que los agentes de IA de esta\n   "
      "                             computadora usen las notas\n  mandua agent "
      "install usuario@equipo   o los de otra\n      --read-only  --dir "
@@ -401,6 +421,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Next month", "Mes siguiente"},
     {"Next week", "La semana que viene"},
     {"Next {0} days", "Próximos {0} días"},
+    {"No", "No"},
     {"No app could open {0}", "Ninguna aplicación pudo abrir {0}"},
     {"No closed tab to reopen", "No hay pestañas cerradas para reabrir"},
     {"No date", "Sin fecha"},
@@ -455,6 +476,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Nothing was given for: {0}", "No se indicó: {0}"},
     {"Nothing was moved: the ones in {0} are still there.",
      "No se movió nada: las de {0} siguen ahí."},
+    {"Nothing was ticked. Tap to see it.",
+     "No se marcó nada. Toca para verla."},
     {"Now it is {0}", "Ahora es {0}"},
     {"Now it is {1}, with the links of {0} note",
      "Ahora es {1}, con los enlaces de {0} nota"},
@@ -464,6 +487,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Numbered list", "Lista numerada"},
     {"Offline", "Sin conexión"},
     {"Offline, changes to send", "Sin conexión, cambios por enviar"},
+    {"On the Minute", "Al minuto"},
     {"On the other device choose Connect to Server and paste this code. It "
      "will also ask for the passphrase, or the recovery key.\n\nThe code gives "
      "access to the server: send it only to yourself.",
@@ -478,6 +502,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "contraseña: envíalo solo por un medio de confianza."},
     {"On this computer only", "Solo en esta computadora"},
     {"On this phone only", "Solo en este teléfono"},
+    {"On this phone, when they are due", "En este teléfono, cuando vencen"},
     {"Only notes can be copied", "Solo se pueden copiar notas"},
     {"Only the clipboard register, \"+, is available",
      "Solo está disponible el registro del portapapeles, \"+"},
@@ -535,6 +560,12 @@ inline constexpr Translation kSpanishTexts[] = {
      "Clave de recuperación, que se muestra solo ahora. Guárdala en un lugar "
      "seguro:"},
     {"Redo", "Rehacer"},
+    {"Remind", "Avisar"},
+    {"Remind of tasks", "Recordar las tareas"},
+    {"Reminders", "Recordatorios"},
+    {"Reminders of Mandu'a", "Recordatorios de Mandu'a"},
+    {"Reminders with Mandu'a closed need it to be installed",
+     "Para recordar con Mandu'a cerrado hay que instalarlo"},
     {"Remove Empty Folder", "Eliminar carpeta vacía"},
     {"Removed elsewhere: {0}", "Se eliminó en otro lugar: {0}"},
     {"Removed folder {0}", "Se eliminó la carpeta {0}"},
@@ -636,10 +667,16 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Tab ↑↓ move  ⏎ accept  Esc close", "Tab ↑↓ mover  ⏎ aceptar  Esc cerrar"},
     {"Table of contents", "Índice"},
     {"Table {0} of {1}", "Tabla {0} de {1}"},
+    {"Tasks remind also when Mandu'a is closed.",
+     "Las tareas se recuerdan también con Mandu'a cerrado."},
+    {"Tasks remind only while the desktop app is open.",
+     "Las tareas se recuerdan solo mientras la aplicación de escritorio está "
+     "abierta."},
     {"Text", "Texto"},
     {"Text size", "Tamaño del texto"},
     {"Text style", "Estilo de texto"},
     {"That is another folder", "Esa es otra carpeta"},
+    {"That task changed", "Esa tarea cambió"},
     {"That task is not there any more", "Esa tarea ya no está ahí"},
     {"The PDF could not be made: {0}", "No se pudo hacer el PDF: {0}"},
     {"The assets folder holds the attachments",
@@ -797,6 +834,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Word wrap", "Ajuste de línea"},
     {"Wrong passphrase or recovery key",
      "Frase de contraseña o clave de recuperación incorrecta"},
+    {"You have tasks with an hour. Let Mandu'a remind you of them?",
+     "Tienes tareas con hora. ¿Quieres que Mandu'a te las recuerde?"},
     {"Your last edits could not be saved. Discard them?",
      "No se pudieron guardar tus últimos cambios. ¿Descartarlos?"},
     {"Your notes are being encrypted, one moment.",
@@ -857,6 +896,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "mandua folder <carpeta>, para elegir dónde están tus notas"},
     {"merged", "combinado"},
     {"new note", "nueva nota"},
+    {"no reminder", "sin aviso"},
     {"none", "ninguna"},
     {"none: these notes are on this computer only",
      "ninguno: estas notas están solo en esta computadora"},
@@ -872,6 +912,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"quick open", "abrir rápido"},
     {"quote", "cita"},
     {"received", "recibido"},
+    {"reminds at {0}", "avisa a las {0}"},
+    {"reminds {0} before", "avisa {0} antes"},
     {"replaces the file", "reemplaza el archivo"},
     {"s connect", "s conectar"},
     {"s sync", "s sincronizar"},
@@ -917,6 +959,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "{0} cambió en otro lugar. Lo que escribiste está en {1}"},
     {"{0} copy", "{0} copia"},
     {"{0} could not be shown", "No se pudo mostrar {0}"},
+    {"{0} days", "{0} días"},
     {"{0} days after it is done", "{0} días después de hecha"},
     {"{0} does not answer. Changes wait here until it does",
      "{0} no responde. Los cambios esperan aquí hasta que responda"},
@@ -929,6 +972,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "{0} archivos se editaron en dos dispositivos: tus versiones terminan en "
      "-conflict (Esc para cerrar)"},
     {"{0} has other notes now", "{0} ahora tiene otras notas"},
+    {"{0} hours", "{0} horas"},
+    {"{0} min", "{0} min"},
     {"{0} months after it is done", "{0} meses después de hecha"},
     {"{0} needs a value", "{0} necesita un valor"},
     {"{0} note", "{0} nota"},
@@ -940,6 +985,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0} pages", "{0} páginas"},
     {"{0} replacement", "{0} reemplazo"},
     {"{0} replacements", "{0} reemplazos"},
+    {"{0} tasks are due", "Vencen {0} tareas"},
     {"{0} was deleted or renamed somewhere else",
      "{0} se eliminó o renombró en otro lugar"},
     {"{0} weeks after it is done", "{0} semanas después de hecha"},
