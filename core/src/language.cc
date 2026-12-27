@@ -4,6 +4,10 @@
 #include <atomic>
 #include <cstdlib>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include "spanish.h"
 
 namespace mandua {
@@ -33,11 +37,22 @@ Language LanguageOf(std::string_view locale) {
 }
 
 std::string LocaleOfUser() {
+#ifdef _WIN32
+  // Such as "es-PY".
+  wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};
+  GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH);
+  std::string locale;
+  for (const wchar_t* at = name; *at != 0; ++at) {
+    locale += static_cast<char>(*at);
+  }
+  return locale;
+#else
   for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
     const char* value = std::getenv(name);
     if (value != nullptr && *value != '\0') return value;
   }
   return {};
+#endif
 }
 
 void Speak(std::string_view setting, std::string_view locale) {

@@ -12,14 +12,14 @@
     "dtl",
     {
       "name": "ftxui",
-      "platform": "!android"
+      "platform": "!android & !mingw"
     },
     "libsodium",
     "md4c",
     "nlohmann-json",
     {
       "name": "wxwidgets",
-      "platform": "!linux & !android"
+      "platform": "!linux & !android & !mingw"
     },
     {
       "name": "sqlite3",

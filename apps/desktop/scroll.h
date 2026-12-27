@@ -2,6 +2,7 @@
 
 #include <wx/scrolbar.h>
 #include <wx/scrolwin.h>
+#include <wx/timer.h>
 #include <wx/window.h>
 
 #include <functional>
@@ -63,7 +64,11 @@ class Glide {
   ScrollMotion motion_;
   // Part of a pixel that a touchpad moved.
   double rest_ = 0;
+  // Not 0 while gliding.
   unsigned tick_ = 0;
+#ifndef __WXGTK__
+  wxTimer timer_;
+#endif
 };
 
 /** @brief Describes a window that scrolls by single pixels itself.

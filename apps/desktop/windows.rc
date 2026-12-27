@@ -1,0 +1,6 @@
+// What Windows reads from the program: paths and texts are UTF-8, the screen may be
+// dense, and controls look as they do now.
+#include <windows.h>
+#define wxUSE_NO_MANIFEST 1
+#include "wx/msw/wx.rc"
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "windows.manifest"

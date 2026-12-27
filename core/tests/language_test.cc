@@ -38,6 +38,8 @@ TEST_CASE("The setting wins over the system", "[language]") {
   CHECK(Spoken() == Language::kEnglish);
 }
 
+// Windows has a setting instead.
+#ifndef _WIN32
 TEST_CASE("The environment is asked in the usual order", "[language]") {
   unsetenv("LC_ALL");
   unsetenv("LC_MESSAGES");
@@ -53,6 +55,7 @@ TEST_CASE("The environment is asked in the usual order", "[language]") {
   unsetenv("LC_MESSAGES");
   unsetenv("LANG");
 }
+#endif
 
 TEST_CASE("Texts are filled in, in any language", "[language]") {
   CHECK(Tr("Settings") == "Settings");

@@ -21,6 +21,12 @@ if(UNIX AND NOT APPLE)
   endif()
 endif()
 
+if(WIN32)
+  # One program, without libraries of the compiler beside it.
+  add_link_options(-static)
+  add_compile_definitions(_WIN32_WINNT=0x0A00 WINVER=0x0A00 NOMINMAX)
+endif()
+
 # All programs end up side by side, as once installed.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
@@ -31,8 +37,8 @@ if(BUILD_TESTING)
   # Gives each test a home directory of its own.
   function(mandua_discover_tests target)
     target_link_libraries(${target} PRIVATE mandua_test_support)
-    # They run on a phone, which CMake knows nothing about.
-    if(NOT ANDROID)
+    # Otherwise they run where CMake knows nothing about.
+    if(NOT CMAKE_CROSSCOMPILING)
       catch_discover_tests(${target})
     endif()
   endfunction()
@@ -47,6 +53,10 @@ endif()
 option(MANDUA_GUI "Build the desktop application" ON)
 if(MANDUA_GUI)
   add_subdirectory(apps/desktop)
+endif()
+# A trial for now: the other programs still need what only Linux has.
+if(WIN32)
+  return()
 endif()
 add_subdirectory(apps/terminal)
 add_subdirectory(apps/cli)

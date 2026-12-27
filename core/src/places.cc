@@ -33,6 +33,13 @@ const Places& CurrentPlaces() {
 
 Places PlacesOfUser() {
   Places places;
+#ifdef _WIN32
+  places.home = FromEnvironment("USERPROFILE");
+  places.config = FromEnvironment("APPDATA") / "mandua";
+  places.state = FromEnvironment("LOCALAPPDATA") / "mandua";
+  places.keeps_state = true;
+  return places;
+#else
   places.home = FromEnvironment("HOME");
   const auto config = FromEnvironment("XDG_CONFIG_HOME");
   const auto state = FromEnvironment("XDG_STATE_HOME");
@@ -47,6 +54,7 @@ Places PlacesOfUser() {
   places.keeps_state =
       places.shown_notes.empty() || std::getenv("XDG_STATE_HOME") != nullptr;
   return places;
+#endif
 }
 
 }  // namespace mandua

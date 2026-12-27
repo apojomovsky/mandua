@@ -59,8 +59,9 @@ endif()
 # What all programs use, once: most of it is encryption, networking and SQLite,
 # which nothing else gets to see.
 set_target_properties(mandua_core mandua_sync PROPERTIES POSITION_INDEPENDENT_CODE ON)
-# An app of Android is a single library, so there it becomes part of it.
-if(ANDROID)
+# An app of Android is a single library, so there it becomes part of it. The only
+# program for Windows has nobody to share it with.
+if(ANDROID OR WIN32)
   set(kind STATIC)
 else()
   set(kind SHARED)
@@ -80,6 +81,11 @@ endif()
 # Apart, as only the apps draw: agents and the server do without the engine.
 add_library(merman SHARED IMPORTED)
 set_target_properties(merman PROPERTIES IMPORTED_LOCATION "${MERMAN}")
+if(WIN32)
+  # What was found describes the library, which is beside it.
+  set_target_properties(merman PROPERTIES IMPORTED_IMPLIB "${MERMAN}"
+                        IMPORTED_LOCATION "${MANDUA_ENGINE}/lib/merman_ffi.dll")
+endif()
 add_library(mandua_diagram ${kind} src/diagram.cc src/pdf.cc src/pdf_format.cc)
 set_target_properties(mandua_diagram PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(mandua_diagram SYSTEM PRIVATE "${MERMAN_INCLUDE}")
@@ -102,5 +108,10 @@ if(BUILD_TESTING)
   target_include_directories(mandua_core_tests PRIVATE src)
   target_link_libraries(mandua_core_tests PRIVATE mandua_test_support mandua_diagram
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3)
+  if(WIN32)
+    # Says that paths and texts are UTF-8.
+    enable_language(RC)
+    target_sources(mandua_core_tests PRIVATE tests/windows.rc)
+  endif()
   mandua_discover_tests(mandua_core_tests)
 endif()

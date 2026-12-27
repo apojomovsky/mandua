@@ -49,6 +49,7 @@ ANDROID_RUN = docker run --rm --init $(ANDROID_OPTIONS) $(ANDROID_IMAGE)
 # The emulator needs the virtualization of the processor.
 ANDROID_PHONE = --device /dev/kvm --group-add $$(stat -c %g /dev/kvm)
 ANDROID_APK := .build/android/apk/mandua.apk
+WINDOWS_IMAGE := mandua-windows:$(shell cat docker/dev.Dockerfile engine/* docker/windows.Dockerfile | sha256sum | cut -c1-16)
 GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
 
 GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore many)
@@ -58,7 +59,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-menus gui-buttons gui-title $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
+.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-menus gui-buttons gui-title $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -66,6 +67,7 @@ help:
 	  'tui        Open the terminal app (NOTES=dir)' \
 	  'android    Open the Android app in an emulated phone' \
 	  'android-apk      Build the Android app to install it on a phone' \
+	  'windows-trial    Build a trial of the desktop app for Windows or Wine' \
 	  'android-reset    Forget the emulated phone with its notes' \
 	  'android-check    Run every test of the Android app' \
 	  'android-image    Build its image if absent, which accepts the licences of the Android SDK' \
@@ -115,6 +117,17 @@ android-image: image
 	    --build-arg ENGINE=mandua-engine:building - <docker/android.Dockerfile && \
 	  docker rmi mandua-engine:building >/dev/null && \
 	  { sh scripts/old_images.sh mandua-android | xargs -r docker rmi || true; }; }
+
+# A trial of the desktop app for Windows, in .build/windows-trial. Only made when asked
+# for: nothing else needs it, and its image is made from the development image.
+windows-trial: image
+	@docker image inspect $(WINDOWS_IMAGE) >/dev/null 2>&1 || { \
+	  docker build --target diagrams -t mandua-engine:windows -f docker/dev.Dockerfile engine && \
+	  docker build -t $(WINDOWS_IMAGE) --build-arg BASE=$(IMAGE) \
+	    --build-arg ENGINE=mandua-engine:windows - <docker/windows.Dockerfile && \
+	  docker rmi mandua-engine:windows >/dev/null && \
+	  { sh scripts/old_images.sh mandua-windows | xargs -r docker rmi || true; }; }
+	docker run --rm $(DOCKER_OPTIONS) $(WINDOWS_IMAGE) sh scripts/windows.sh
 
 bootstrap:
 	git config --local core.hooksPath .githooks

@@ -1,6 +1,8 @@
 #include <wx/app.h>
+#include <wx/font.h>
 #include <wx/image.h>
 #include <wx/msgdlg.h>
+#include <wx/stdpaths.h>
 
 #include <csignal>
 #include <cstdlib>
@@ -13,8 +15,10 @@
 #include <gtk/gtk.h>
 #endif
 
+#include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/notes_folder.h"
+#include "mandua/pdf.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
 
@@ -22,6 +26,17 @@
 #include "desktop/menus.h"
 
 namespace {
+
+#ifdef __WXMSW__
+// Fonts beside the program, as few computers have them.
+void UseOwnFonts() {
+  const std::filesystem::path program(
+      wxStandardPaths::Get().GetExecutablePath().wc_str());
+  for (const auto& font : mandua::pdf::FontsOf(program.parent_path())) {
+    wxFont::AddPrivateFont(font.c_str());
+  }
+}
+#endif
 
 #ifdef __WXGTK__
 // Fonts installed beside the program, as few computers have them. Done without
@@ -112,15 +127,17 @@ class Application : public wxApp {
     }
     wxInitAllImageHandlers();
     mandua::gui::ImproveMenus();
+#ifdef __WXMSW__
+    UseOwnFonts();
+#endif
 #ifdef __WXGTK__
     DetachDialogs();
     PointAtButtons();
     SkipTextsOfQuestions();
 #endif
     try {
-      const auto root = argc == 2
-                            ? std::filesystem::path(argv[1].fn_str().data())
-                            : mandua::NotesFolder();
+      const auto root = argc == 2 ? mandua::PathFromUtf8(argv[1].utf8_string())
+                                  : mandua::NotesFolder();
       mandua::AdoptSettings(root);
       mandua::Speak(mandua::LoadSettings(root).language);
       frame_ = new mandua::gui::MainFrame(root);
@@ -129,12 +146,14 @@ class Application : public wxApp {
       return false;
     }
     frame_->Show();
+#ifdef __UNIX__
     // Closing the window saves, so termination requests go through it.
     for (const int signal : {SIGINT, SIGTERM}) {
       SetSignalHandler(signal, [](int) {
         if (auto* window = wxTheApp->GetTopWindow()) window->Close();
       });
     }
+#endif
     return true;
   }
 

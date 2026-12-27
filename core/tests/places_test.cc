@@ -6,6 +6,7 @@
 
 #include "mandua/notes_folder.h"
 
+#ifndef _WIN32
 namespace {
 
 // Sets variables until the end of the test.
@@ -49,6 +50,21 @@ TEST_CASE("a container keeps only the state it was given a place for") {
   const Variable state("XDG_STATE_HOME", "/state");
   CHECK(mandua::PlacesOfUser().keeps_state);
 }
+
+#else
+
+TEST_CASE("places of a user are those of Windows") {
+  _wputenv_s(L"USERPROFILE", L"C:\\Users\\Añá");
+  _wputenv_s(L"APPDATA", L"C:\\Users\\Añá\\Roaming");
+  _wputenv_s(L"LOCALAPPDATA", L"C:\\Users\\Añá\\Local");
+  const auto places = mandua::PlacesOfUser();
+  CHECK(places.home == L"C:\\Users\\Añá");
+  CHECK(places.config == L"C:\\Users\\Añá\\Roaming\\mandua");
+  CHECK(places.state == L"C:\\Users\\Añá\\Local\\mandua");
+  CHECK(places.keeps_state);
+}
+
+#endif
 
 TEST_CASE("the core keeps things where the program says") {
   mandua::Places places;

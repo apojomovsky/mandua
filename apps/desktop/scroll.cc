@@ -1,10 +1,13 @@
 #include "desktop/scroll.h"
 
-#include <gtk/gtk.h>
-
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <utility>
+
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
 
 #include "desktop/theme.h"
 
@@ -13,6 +16,23 @@ namespace {
 
 // About three lines of text, as is usual for one step of a wheel.
 constexpr int kNotch = 80;
+
+#ifndef __WXGTK__
+
+double Now() {
+  using Clock = std::chrono::steady_clock;
+  return std::chrono::duration<double, std::milli>(
+             Clock::now().time_since_epoch())
+      .count();
+}
+
+bool Animated() {
+  return true;
+}
+
+void HideBar(wxWindow*) {}
+
+#else
 
 double Now() {
   return static_cast<double>(g_get_monotonic_time()) / 1000;
@@ -38,11 +58,18 @@ void HideBar(wxWindow* window) {
                                  GTK_POLICY_EXTERNAL);
 }
 
+#endif
+
 }  // namespace
 
 Glide::Glide(wxWindow* window, Target target)
     : window_(window), target_(std::move(target)) {
   Listen(window);
+#ifndef __WXGTK__
+  timer_.Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+    if (!Step(Now())) timer_.Stop();
+  });
+#endif
 }
 
 Glide::~Glide() {
@@ -80,6 +107,10 @@ void Glide::By(double pixels) {
   if (!Animated()) return target_.move(static_cast<int>(std::lround(to)));
   motion_.Start(from, to, Now());
   if (tick_ != 0 || from == to) return;
+#ifndef __WXGTK__
+  tick_ = 1;
+  timer_.Start(10);
+#else
   // Called once for each frame the screen shows.
   tick_ = gtk_widget_add_tick_callback(
       static_cast<GtkWidget*>(window_->GetHandle()),
@@ -90,6 +121,7 @@ void Glide::By(double pixels) {
                                                     : G_SOURCE_REMOVE;
       },
       this, nullptr);
+#endif
 }
 
 bool Glide::Step(double now) {
@@ -118,8 +150,13 @@ void Glide::Shift(int pixels) {
 void Glide::Stop() {
   rest_ = 0;
   if (tick_ == 0) return;
+#ifndef __WXGTK__
+  tick_ = 0;
+  timer_.Stop();
+#else
   gtk_widget_remove_tick_callback(static_cast<GtkWidget*>(window_->GetHandle()),
                                   std::exchange(tick_, 0));
+#endif
 }
 
 SmoothView::SmoothView(wxWindow* parent)

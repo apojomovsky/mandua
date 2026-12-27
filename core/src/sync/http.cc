@@ -6,6 +6,10 @@
 //   GET     /v1/changes?since=<revision>  latest revision, once later
 #include "mandua/sync/http.h"
 
+#ifdef _WIN32
+// Its way to look up names with a time limit confuses two kinds of addresses.
+#undef CPPHTTPLIB_USE_NON_BLOCKING_GETADDRINFO
+#endif
 #include <httplib.h>
 #include <sodium.h>
 

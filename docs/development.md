@@ -100,3 +100,11 @@ make pictures        # Take the pictures of the documentation again
 
 The version is the one in `CMakeLists.txt`, and its notes are in
 [CHANGELOG.md](../CHANGELOG.md). See the [specification](../specs/0029-releases.md).
+
+## Trial for Windows
+
+`make windows-trial` compiles the desktop app for Windows, on Linux, and leaves it in
+`.build/windows-trial`, also as a zip file. It runs on Windows 10 or later and in Wine, with
+`wine mandua-gui.exe`. It is only a trial: nothing else builds or tests it, the other programs
+are missing, and menus, scroll bars and dialogs do not have our colours yet. Do not use it with
+notes that you care about.

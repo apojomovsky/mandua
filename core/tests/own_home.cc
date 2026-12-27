@@ -21,9 +21,15 @@ class OwnHome : public Catch::EventListenerBase {
   void testCasePartialStarting(const Catch::TestCaseInfo& /*info*/,
                                std::uint64_t /*part*/) override {
     home_ = std::make_unique<TemporaryDirectory>();
+#ifdef _WIN32
+    for (const wchar_t* name : {L"USERPROFILE", L"APPDATA", L"LOCALAPPDATA"}) {
+      _wputenv_s(name, home_->Path().c_str());
+    }
+#else
     setenv("HOME", home_->Path().c_str(), 1);
     unsetenv("XDG_CONFIG_HOME");
     unsetenv("XDG_STATE_HOME");
+#endif
     mandua::SetPlaces(mandua::PlacesOfUser());
   }
   void testCasePartialEnded(const Catch::TestCaseStats& /*stats*/,
