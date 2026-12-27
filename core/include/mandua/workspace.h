@@ -11,6 +11,7 @@
 
 #include "mandua/attachments.h"
 #include "mandua/markdown_store.h"
+#include "mandua/tasks.h"
 
 namespace mandua {
 
@@ -223,6 +224,39 @@ class Workspace {
    * @throws std::runtime_error if notes or the index cannot be read.
    */
   [[nodiscard]] std::vector<Backlink> Backlinks(std::string_view id);
+
+  /** @brief Gets what is due in all notes.
+   * @param today The day of the device.
+   * @param ahead How many days after today to go.
+   * @return Tasks that are not done, until then.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  [[nodiscard]] Agenda DueTasks(Day today, int ahead = kSoonDays);
+
+  /** @brief Changes a task that was shown by DueTasks.
+   * @param id Its note.
+   * @param line Line number where it was.
+   * @param text The whole line as it was.
+   * @param change What to change.
+   * @return Contents of the note before and after, or an empty optional if
+   * the line is not there any more, and then nothing is written.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  std::optional<std::pair<std::string, std::string>> EditTask(
+      std::string_view id, std::size_t line, std::string_view text,
+      const TaskChange& change);
+
+  /** @brief Writes a task at the end of a note, which is made if needed.
+   * @param id Note for tasks.
+   * @param text What to do, which may end with a date.
+   * @param now The time of the device.
+   * @return The line that was written.
+   * @throws std::invalid_argument if there is no text or the name of the note
+   * is unusable.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  std::string AddTask(std::string_view id, std::string_view text,
+                      const Moment& now);
 
   /** @brief Gets the wiki links written in a note.
    * @param id Note identifier.

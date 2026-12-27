@@ -26,6 +26,17 @@ that the table fits in the note, and colons in the line of dashes choose the sid
 The columns of the Markdown need not be aligned. In the terminal app, `z` shows whole a table
 that is wider than the window. See the [tables specification](../specs/0034-tables.md).
 
+## Tasks with a date
+
+A line of a checklist can say when it is due, as words in its text:
+
+    - [ ] Pay rent due:2027-01-01 at:21:00
+
+`mandua today` lists what is overdue, due today and in the next seven days, from all notes.
+`mandua add "Pay rent friday 9pm"` writes a task in the note `Tasks`, and understands dates
+in English, and also in Spanish when Mandu'a is in Spanish. Without a date it is due today.
+See the [tasks specification](../specs/0032-tasks.md).
+
 ## Links between notes
 
 Write `[[Name]]` to link to a note in any folder, or `[[Name|label]]` to show other text.

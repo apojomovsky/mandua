@@ -7,6 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
+#include "mandua/dates.h"
+
 #include "mcp/export.h"
 #include "mcp/freshness.h"
 #include "mcp/server.h"
@@ -75,7 +77,7 @@ TEST_CASE("read-only agents cannot change notes") {
 
   const auto tools =
       Send(server, Request("tools/list")).at("result").at("tools");
-  CHECK(tools.size() == 8);
+  CHECK(tools.size() == 9);
   for (const auto& tool : tools) {
     INFO(tool.at("name"));
     CHECK((tool.at("annotations").at("readOnlyHint") ||
@@ -277,7 +279,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 19);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 22);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -413,4 +415,49 @@ TEST_CASE("agents can move and trash folders") {
   REQUIRE(back["folder"] == true);
   REQUIRE(workspace.Read("old/w/Plan"));
   REQUIRE(Failed(Call(server, "restore_trashed", json::object())));
+}
+
+TEST_CASE("agents list, add, tick and move tasks") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+  const auto day = [](int ahead) {
+    return mandua::WriteDay(mandua::AddDays(mandua::Now().day, ahead));
+  };
+  workspace.Create("plan");
+  workspace.Save("plan", *workspace.Read("plan"),
+                 "- [ ] Old due:" + day(-3) + "\n- [ ] Far due:" + day(30) +
+                     " at:21:00\n");
+  CHECK(Data(Call(server, "add_task", {{"text", "Pay rent tomorrow 9pm"}})) ==
+        json{{"id", "Tasks"},
+             {"text", "- [ ] Pay rent due:" + day(1) + " at:21:00"}});
+  auto list = Data(Call(server, "list_tasks"));
+  CHECK(list.at("total") == 2);
+  CHECK(list.at("today") == day(0));
+  const auto old = list.at("overdue").at(0);
+  CHECK(old.at("title") == "Old");
+  CHECK(old.at("line") == 1);
+  CHECK(list.at("later").at(0).at("at") == "21:00");
+  list = Data(Call(server, "list_tasks", {{"until", day(30)}}));
+  CHECK(list.at("total") == 3);
+  CHECK(Failed(Call(server, "list_tasks", {{"until", "soon"}})));
+
+  json change = {{"id", "plan"},
+                 {"line", old.at("line")},
+                 {"text", old.at("text")},
+                 {"due", "tomorrow"}};
+  Data(Call(server, "change_task", change));
+  CHECK(workspace.Read("plan")->starts_with("- [ ] Old due:" + day(1) + "\n"));
+  // It is not the same line any more.
+  const auto refused = Call(server, "change_task", change);
+  CHECK(Failed(refused));
+  CHECK(refused.dump().find("changed since") != std::string::npos);
+  change["text"] = "- [ ] Old due:" + day(1);
+  change["due"] = "none";
+  change["done"] = "true";
+  Data(Call(server, "change_task", change));
+  CHECK(workspace.Read("plan")->starts_with("- [x] Old\n"));
+  change["text"] = "- [x] Old";
+  change["due"] = "some day";
+  CHECK(Failed(Call(server, "change_task", change)));
 }

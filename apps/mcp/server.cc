@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -17,7 +18,10 @@
 #include <nlohmann/json.hpp>
 
 #include "mandua/about.h"
+#include "mandua/dates.h"
 #include "mandua/fuzzy.h"
+#include "mandua/settings.h"
+#include "mandua/tasks.h"
 #include "mandua/text.h"
 
 namespace mandua::mcp {
@@ -354,6 +358,89 @@ Json SyncNow(const SyncNotes& sync) {
           {"conflicts", report->conflicts}, {"pending", report->pending}};
 }
 
+Json Told(const DueTask& one) {
+  const auto& task = one.task;
+  Json told = {{"id", one.id},
+               {"line", task.line},
+               {"text", IsValidUtf8(task.source) ? task.source : ""},
+               {"title", IsValidUtf8(task.title) ? task.title : ""},
+               {"due", WriteDay(task.due->day)}};
+  if (task.due->time) told["at"] = WriteTime(*task.due->time);
+  return told;
+}
+
+Json ListTasks(Workspace& workspace, const Json& arguments) {
+  const auto now = Now();
+  int ahead = kSoonDays;
+  if (arguments.contains("until")) {
+    const auto day = ReadDay(Argument(arguments, "until"));
+    if (!day) throw std::invalid_argument("`until` has to be like 2027-01-31");
+    ahead = DaysBetween(now.day, *day);
+  }
+  workspace.InvalidateIndex();
+  const auto agenda = workspace.DueTasks(now.day, ahead);
+  Json result = {{"today", WriteDay(now.day)}};
+  const auto list = [&result](const char* name,
+                              const std::vector<DueTask>& tasks) {
+    Json all = Json::array();
+    for (std::size_t i = 0; i < std::min(tasks.size(), kLimit); ++i) {
+      all.push_back(Told(tasks[i]));
+    }
+    result[name] = all;
+  };
+  list("overdue", agenda.overdue);
+  list("due_today", agenda.today);
+  list("later", agenda.soon);
+  result["total"] =
+      agenda.overdue.size() + agenda.today.size() + agenda.soon.size();
+  return result;
+}
+
+Json AddTask(Workspace& workspace, const Json& arguments) {
+  const auto id = arguments.contains("id")
+                      ? Text(arguments, "id")
+                      : LoadSettings(workspace.Root()).task_note;
+  const auto text = Text(arguments, "text");
+  return {{"id", id}, {"text", workspace.AddTask(id, text, Now())}};
+}
+
+Json ChangeTask(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  const auto text = Text(arguments, "text");
+  TaskChange change;
+  if (const auto done = arguments.find("done"); done != arguments.end()) {
+    if (*done != "true" && *done != "false" && !done->is_boolean()) {
+      throw std::invalid_argument("`done` has to be true or false");
+    }
+    change.done = *done == "true" || *done == true;
+  }
+  if (arguments.contains("due")) {
+    const auto due = Text(arguments, "due");
+    change.move = true;
+    if (due != "none") {
+      const auto now = Now();
+      const auto phrase = ReadPhrase(due, now);
+      if (!phrase) throw std::invalid_argument("Not a date: " + due);
+      const auto before = DueAt(text, 0);
+      change.due = phrase->When(now, before);
+    }
+  }
+  std::size_t line = 1;
+  if (const auto found = arguments.find("line"); found != arguments.end()) {
+    line = found->is_number_unsigned()
+               ? found->get<std::size_t>()
+               : static_cast<std::size_t>(std::strtoul(
+                     Argument(arguments, "line").c_str(), nullptr, 10));
+  }
+  const auto changed = workspace.EditTask(id, line, text, change);
+  if (!changed) {
+    throw std::invalid_argument(
+        "That task changed since it was read. List the tasks again, then "
+        "retry.");
+  }
+  return {{"id", id}, {"revision", Revision(changed->second)}};
+}
+
 // The file travels as `blob`, as attachments do.
 Json ExportPdf(const Options& options, const Json& arguments) {
   const auto id = Argument(arguments, "id");
@@ -377,7 +464,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 19> kTools = {{
+constexpr std::array<Tool, 22> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
@@ -402,6 +489,22 @@ constexpr std::array<Tool, 19> kTools = {{
     {"read_attachment",
      "Read a file a note links to. `target` is the link as written.",
      "id target", true, false, ReadAttachment},
+    {"list_tasks",
+     "List the tasks of all notes that are not done and have a date: overdue, "
+     "due today and later. A task is a checklist line such as "
+     "`- [ ] Pay rent due:2027-01-31 at:21:00`. `until` is the last day, as "
+     "2027-01-31; if absent, a week from today.",
+     "until?", true, false, ListTasks},
+    {"add_task",
+     "Add a task at the end of a note, by default the one the user has for "
+     "that. The text may end with a date, like `tomorrow 9pm`; without one it "
+     "is due today.",
+     "text id?", false, false, AddTask},
+    {"change_task",
+     "Tick or move a task. `id`, `line` and `text` are as list_tasks gives "
+     "them. `done` is true or false. `due` is a date like `2027-01-31 21:00` "
+     "or `next friday`, or `none` to take it away.",
+     "id line text done? due?", false, true, ChangeTask},
     {"export_pdf",
      "Get a note as a PDF file, to share or print. It writes nothing: the file "
      "is in the result. `format` is `page`, `phone` to be read on one, or "

@@ -52,6 +52,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Add Another Device", "Agregar otro dispositivo"},
     {"Add Another Device...", "Agregar otro dispositivo..."},
     {"Add another device", "Agregar otro dispositivo"},
+    {"Added to {0}: {1}", "Agregada a {0}: {1}"},
     {"Added {0}", "Se agregó {0}"},
     {"Advanced", "Avanzado"},
     {"Advanced: use an address and token",
@@ -320,17 +321,18 @@ inline constexpr Translation kSpanishTexts[] = {
      "connect [folder]       Connect it to your server\n  mandua sync [folder] "
      "         Synchronize now\n  mandua status [folder]        Tell how "
      "everything is\n  mandua pdf <note> [file]      Export a note; see mandua "
-     "pdf help\n\n  mandua agent install          Let AI agents of this "
-     "computer use the notes\n  mandua agent install you@host    or those of "
-     "another\n      --read-only  --dir <folder there>  --setup  --yes\n  "
-     "mandua agent uninstall [you@host]\n\n  mandua server install you@host   "
-     "Install or update a server\n      --dir <folder there>  --address <host> "
-     " --port <n>  --listen <address>\n  mandua server "
-     "code|backup|restore|uninstall [you@host]\n      --file <copy>\n\n  "
-     "mandua mcp [--read-only] [folder]  The MCP server, which agents start\n  "
-     "mandua version\n\nFor scripts:\n  mandua <folder> "
-     "list|show|put|delete|restore|search [<note or phrase>]\n  mandua "
-     "<folder> sync [setup [<url> [--allow-http]]]\n",
+     "pdf help\n  mandua today                  List what is due\n  mandua add "
+     "<task>             Add a task, such as \"Pay rent friday 9pm\"\n\n  "
+     "mandua agent install          Let AI agents of this computer use the "
+     "notes\n  mandua agent install you@host    or those of another\n      "
+     "--read-only  --dir <folder there>  --setup  --yes\n  mandua agent "
+     "uninstall [you@host]\n\n  mandua server install you@host   Install or "
+     "update a server\n      --dir <folder there>  --address <host>  --port "
+     "<n>  --listen <address>\n  mandua server code|backup|restore|uninstall "
+     "[you@host]\n      --file <copy>\n\n  mandua mcp [--read-only] [folder]  "
+     "The MCP server, which agents start\n  mandua version\n\nFor scripts:\n  "
+     "mandua <folder> list|show|put|delete|restore|search [<note or phrase>]\n "
+     " mandua <folder> sync [setup [<url> [--allow-http]]]\n",
      "Mandu'a guarda tus notas como archivos Markdown, solo en tus "
      "computadoras.\n\n  mandua [carpeta]              Abrir la aplicación de "
      "terminal (o mandua tui)\n  mandua gui [carpeta]          Abrir la "
@@ -338,7 +340,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "elegir la carpeta de tus notas\n  mandua connect [carpeta]      "
      "Conectarla a tu servidor\n  mandua sync [carpeta]         Sincronizar "
      "ahora\n  mandua status [carpeta]       Mostrar cómo está todo\n  mandua "
-     "pdf <nota> [archivo]   Exportar una nota; ver mandua pdf help\n\n  "
+     "pdf <nota> [archivo]   Exportar una nota; ver mandua pdf help\n  mandua "
+     "today                  Mostrar lo pendiente\n  mandua add <tarea>        "
+     "    Agregar una tarea, como \"Pagar el alquiler viernes 9pm\"\n\n  "
      "mandua agent install          Permitir que los agentes de IA de esta\n   "
      "                             computadora usen las notas\n  mandua agent "
      "install usuario@equipo   o los de otra\n      --read-only  --dir "
@@ -386,6 +390,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"New note (Ctrl+N)", "Nueva nota (Ctrl+N)"},
     {"New note:", "Nueva nota:"},
     {"Next", "Siguiente"},
+    {"Next 7 days", "Próximos 7 días"},
     {"Next Tab", "Pestaña siguiente"},
     {"No app could open {0}", "Ninguna aplicación pudo abrir {0}"},
     {"No closed tab to reopen", "No hay pestañas cerradas para reabrir"},
@@ -428,6 +433,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Notas que enlazan a la que está abierta"},
     {"Nothing", "Nada"},
     {"Nothing here opens {0}", "Ninguna aplicación puede abrir {0}"},
+    {"Nothing is due", "No hay nada pendiente"},
     {"Nothing is selected", "No hay nada seleccionado"},
     {"Nothing matches", "Nada coincide"},
     {"Nothing to replace", "No hay nada que reemplazar"},
@@ -471,6 +477,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Open to the Side", "Abrir al lado"},
     {"Open {0}", "Abrir {0}"},
     {"Opened {0}", "Se abrió {0}"},
+    {"Overdue", "Vencidas"},
+    {"Overdue {0}", "Vencida {0}"},
     {"PDF files: custom format", "Archivos PDF: formato personalizado"},
     {"Page", "Página"},
     {"Page numbers", "Números de página"},
@@ -654,6 +662,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "El servidor devolvió contenido mal formado"},
     {"The server's certificate cannot be used",
      "No se puede usar el certificado del servidor"},
+    {"The task has no text", "La tarea no tiene texto"},
     {"The token needs at least 16 characters",
      "El token necesita al menos 16 caracteres"},
     {"Theme", "Tema"},
@@ -721,6 +730,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Tick or Untick Task", "Marcar o desmarcar tarea"},
     {"Title", "Título"},
     {"To do", "Pendiente"},
+    {"Today", "Hoy"},
     {"Toggle Backlinks", "Mostrar u ocultar enlaces entrantes"},
     {"Toggle Formatting Bar", "Mostrar u ocultar barra de formato"},
     {"Toggle Light Theme", "Activar o desactivar tema claro"},
@@ -729,6 +739,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Toggle Preview", "Mostrar u ocultar vista previa"},
     {"Toggle Sidebar", "Mostrar u ocultar barra lateral"},
     {"Toggle Vim Mode", "Activar o desactivar modo Vim"},
+    {"Tomorrow", "Mañana"},
     {"Try again.", "Inténtalo otra vez."},
     {"Undo", "Deshacer"},
     {"Unlock your notes", "Desbloquea tus notas"},

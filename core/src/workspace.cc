@@ -191,6 +191,49 @@ std::vector<Backlink> Workspace::Backlinks(std::string_view id) {
   return result;
 }
 
+Agenda Workspace::DueTasks(Day today, int ahead) {
+  RefreshIndex();
+  return MakeAgenda(index_->Tasks(AddDays(today, ahead)), today, ahead);
+}
+
+std::optional<std::pair<std::string, std::string>> Workspace::EditTask(
+    std::string_view id, std::size_t line, std::string_view text,
+    const TaskChange& change) {
+  std::optional<std::pair<std::string, std::string>> changed;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto contents = store_.Read(id);
+    if (!contents) return std::nullopt;
+    const auto edit = ChangeTask(*contents, line, text, change);
+    if (!edit) return std::nullopt;
+    changed.emplace(*contents, *contents);
+    changed->second.replace(edit->begin, edit->end - edit->begin, edit->text);
+    store_.Save(id, changed->second);
+  }
+  Announce();
+  return changed;
+}
+
+std::string Workspace::AddTask(std::string_view id, std::string_view text,
+                               const Moment& now) {
+  const auto name = TrimParts(id);
+  std::string line;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto contents = store_.Read(name);
+    const auto added = mandua::AddTask(
+        contents.value_or("# " + name.substr(name.find_last_of('/') + 1) +
+                          "\n\n"),
+        text, now);
+    if (!added) throw std::invalid_argument(Tr("The task has no text"));
+    store_.Save(name, *added);
+    const auto last = Trim(*added);
+    line = last.substr(last.rfind('\n') + 1);
+  }
+  Announce();
+  return line;
+}
+
 std::vector<OutgoingLink> Workspace::Links(std::string_view id) const {
   const auto contents = store_.Read(id);
   if (!contents) return {};

@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/tasks.h"
+
 namespace mandua {
 
 class MarkdownStore;
@@ -82,6 +84,13 @@ class SearchIndex {
    * @throws std::runtime_error if the query fails.
    */
   [[nodiscard]] std::vector<IndexedLink> Links() const;
+
+  /** @brief Gets the tasks of all indexed notes that are not done.
+   * @param last Last day that matters.
+   * @return Tasks due until then, in no order; their `begin` is 0.
+   * @throws std::runtime_error if the query fails.
+   */
+  [[nodiscard]] std::vector<DueTask> Tasks(Day last) const;
 
  private:
   struct Impl;

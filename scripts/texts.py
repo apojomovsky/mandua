@@ -47,6 +47,12 @@ EXCUSED = [
     r"^(Clang |Inter, Roboto, sans-serif|Cache-Control|ShowFolders|ShowItems)$",
     # The folder of documents where none is configured, and part of the name of a font.
     r"^(Documents|Mono)$",
+    # The note for tasks, which is the same whatever the language is.
+    r"^Tasks$",
+    # Names of days and months, whose translations are beside them.
+    r"^(Mon?|Tue?|Wed?|Thu?|Fri?|Sat?|Sun?|January|February|March|April|May|June|July)$",
+    r"^(August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct)$",
+    r"^(Nov|Dec)$",
     r"^(UnsafeDynamicallyLoadedCode|ViewConstructor)$",
 ]
 CALLS = {"Tr", "Mark", "tr"}

@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/dates.h"
 #include "mandua/markdown.h"
 
 namespace mandua::markdown {
@@ -100,6 +101,18 @@ struct Inset {
   std::shared_ptr<const Block> table = nullptr;
 };
 
+/** @brief The words of the date of a task, which a label can stand for. */
+struct DateWords {
+  /** @brief Where `due:` begins. */
+  std::size_t begin;
+  /** @brief Just past them. */
+  std::size_t end;
+  /** @brief The date. */
+  Due due;
+  /** @brief Whether the task is done. */
+  bool done;
+};
+
 /** @brief Appearance of a note while it is edited. */
 struct LiveView {
   /** @brief One entry for every byte of the source. */
@@ -108,6 +121,8 @@ struct LiveView {
   std::vector<Glyph> glyphs;
   /** @brief Diagrams, images and tables outside of quotes, in order. */
   std::vector<Inset> insets;
+  /** @brief Dates of tasks, in order. */
+  std::vector<DateWords> dates;
 };
 
 /** @brief Works out how to show Markdown that stays editable.

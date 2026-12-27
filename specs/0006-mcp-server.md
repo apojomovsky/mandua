@@ -37,6 +37,9 @@ read-only agents, and what agents are told when notes may be out of date.
 | `rename_folder` | Rename or move a folder |
 | `trash_folder` | Move a folder to trash |
 | `restore_trashed` | Restore last trashed |
+| `list_tasks` | *Today* |
+| `add_task` | Adding a task to it |
+| `change_task` | Ticking and moving one |
 | `export_pdf` | Export to PDF |
 | `sync_notes` | Sync now |
 

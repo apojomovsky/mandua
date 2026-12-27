@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "mandua/about.h"
+#include "mandua/dates.h"
 #include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/markdown_store.h"
@@ -25,6 +26,7 @@
 #include "mandua/search_index.h"
 #include "mandua/settings.h"
 #include "mandua/sync/sync.h"
+#include "mandua/tasks.h"
 #include "mandua/workspace.h"
 
 #include "cli/status_command.h"
@@ -48,6 +50,8 @@ constexpr const char* kUsage = Mark(
   mandua sync [folder]          Synchronize now
   mandua status [folder]        Tell how everything is
   mandua pdf <note> [file]      Export a note; see mandua pdf help
+  mandua today                  List what is due
+  mandua add <task>             Add a task, such as "Pay rent friday 9pm"
 
   mandua agent install          Let AI agents of this computer use the notes
   mandua agent install you@host    or those of another
@@ -272,6 +276,47 @@ int Mcp(Words words) {
   return Become(Beside("mandua-mcp"), options);
 }
 
+// Lists what is due in all notes.
+int Today() {
+  const auto now = mandua::Now();
+  mandua::Workspace workspace(mandua::NotesFolder());
+  const auto agenda = workspace.DueTasks(now.day);
+  const auto list = [](const std::string& title,
+                       const std::vector<mandua::DueTask>& tasks, bool day) {
+    if (tasks.empty()) return;
+    std::cout << title << '\n';
+    for (const auto& [id, task] : tasks) {
+      std::cout << "  " << task.title;
+      if (day) std::cout << "  " << mandua::ShortDay(task.due->day);
+      if (task.due->time) {
+        std::cout << "  " << mandua::WriteTime(*task.due->time);
+      }
+      std::cout << "  (" << id << ")\n";
+    }
+  };
+  list(Tr("Overdue"), agenda.overdue, /*day=*/true);
+  list(Tr("Today"), agenda.today, /*day=*/false);
+  list(Tr("Next 7 days"), agenda.soon, /*day=*/true);
+  if (agenda.overdue.empty() && agenda.today.empty() && agenda.soon.empty()) {
+    std::cout << Tr("Nothing is due") << '\n';
+  }
+  return 0;
+}
+
+int Add(const Words& words) {
+  std::string text;
+  for (const auto& word : words) text += (text.empty() ? "" : " ") + word;
+  const auto folder = mandua::NotesFolder();
+  const auto note = mandua::LoadSettings(folder).task_note;
+  const auto line =
+      mandua::Workspace(folder).AddTask(note, text, mandua::Now());
+  const auto due = mandua::DueAt(line, 0);
+  std::cout << Tr("Added to {0}: {1}", note,
+                  due ? mandua::DateLabel(*due, mandua::Now()) : line)
+            << '\n';
+  return 0;
+}
+
 // Empty if the words are not a command of today.
 std::optional<int> RunCommand(const Words& words) {
   if (words.empty()) {
@@ -290,7 +335,10 @@ std::optional<int> RunCommand(const Words& words) {
   }
   if (name == "agent" || name == "server") return Manage(name, rest);
   if (name == "mcp") return Mcp(rest);
+  if (name == "today" && rest.empty()) return Today();
+  if (name == "add" && !rest.empty()) return Add(rest);
   if (name == "pdf") return Become(Beside("mandua-pdf"), rest);
+  if (name == "today" || name == "add") return Usage();
   const bool known = name == "gui" || name == "tui" || name == "folder" ||
                      name == "connect" || name == "sync" || name == "status";
   if (!known) {

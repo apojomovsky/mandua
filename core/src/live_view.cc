@@ -13,6 +13,7 @@
 #include "mandua/language.h"
 #include "mandua/markdown.h"
 #include "mandua/table.h"
+#include "mandua/tasks.h"
 #include "mandua/text.h"
 
 namespace mandua::markdown {
@@ -111,6 +112,7 @@ struct Styler {
     }
   }
 
+  void AddDates();
   void AddDiagram();
   void AddTable();
   void ReadTables();
@@ -245,6 +247,19 @@ void Styler::AddDiagram() {
     view.insets.push_back({Inset::Kind::kDiagram, begin,
                            carriage ? end - 1 : end, std::move(block)});
     return;
+  }
+}
+
+void Styler::AddDates() {
+  if (source.find("due:") == std::string_view::npos) return;
+  for (const Glyph& glyph : view.glyphs) {
+    if (glyph.kind != Glyph::Kind::kTask) continue;
+    const auto stop = std::min(source.find('\n', glyph.end), source.size());
+    const auto begin = std::min(glyph.end + 1, stop);
+    const auto words = FindDue(TaskText(source, view, begin, stop));
+    if (!words) continue;
+    view.dates.push_back(
+        {begin + words->begin, begin + words->end, words->due, glyph.done});
   }
 }
 
@@ -470,6 +485,7 @@ LiveView ViewLive(std::string_view source) {
     styler.AddImage(begin, stop);
     begin = stop + 1;
   }
+  styler.AddDates();
   std::sort(styler.view.insets.begin(), styler.view.insets.end(),
             [](const Inset& a, const Inset& b) {
               return a.begin < b.begin;

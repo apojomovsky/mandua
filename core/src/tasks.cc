@@ -1,0 +1,433 @@
+#include "mandua/tasks.h"
+
+#include <algorithm>
+#include <tuple>
+#include <utility>
+
+#include "mandua/live_view.h"
+#include "mandua/markdown.h"
+
+namespace mandua {
+namespace {
+
+using markdown::Glyph;
+using markdown::LiveView;
+using markdown::Look;
+using markdown::TextEdit;
+
+constexpr std::string_view kDue = "due:";
+constexpr std::string_view kAt = "at:";
+
+bool Blank(char c) {
+  return c == ' ' || c == '\t' || c == '\r';
+}
+
+struct Range {
+  std::size_t begin;
+  std::size_t end;
+};
+
+// The line around a position, without its line end.
+Range LineAt(std::string_view source, std::size_t position) {
+  const auto before =
+      position == 0 ? std::string_view::npos : source.rfind('\n', position - 1);
+  const auto begin = before == std::string_view::npos ? 0 : before + 1;
+  auto end = std::min(source.find('\n', position), source.size());
+  if (end > begin && source[end - 1] == '\r') --end;
+  return {begin, end};
+}
+
+// The next word from a place, empty at the end.
+Range WordFrom(std::string_view text, std::size_t at) {
+  while (at < text.size() && Blank(text[at])) ++at;
+  std::size_t end = at;
+  while (end < text.size() && !Blank(text[end])) ++end;
+  return {at, end};
+}
+
+std::string_view Part(std::string_view text, Range range) {
+  return text.substr(range.begin, range.end - range.begin);
+}
+
+std::string WordsFor(const Due& due) {
+  std::string words = std::string(kDue) + WriteDay(due.day);
+  if (due.time) words += " " + std::string(kAt) + WriteTime(*due.time);
+  return words;
+}
+
+// The box of a task that begins in a line.
+const Glyph* BoxIn(const LiveView& view, Range line) {
+  const auto found = std::find_if(
+      view.glyphs.begin(), view.glyphs.end(), [line](const Glyph& glyph) {
+        return glyph.kind == Glyph::Kind::kTask && glyph.begin >= line.begin &&
+               glyph.begin < line.end;
+      });
+  return found == view.glyphs.end() ? nullptr : &*found;
+}
+
+// Where the text of a task begins.
+std::size_t TextOf(const Glyph& box, Range line) {
+  return std::min(box.end + 1, line.end);
+}
+
+// Where the time that goes with a date is, wherever it is written.
+std::optional<Range> FindTime(std::string_view text) {
+  for (Range word = WordFrom(text, 0); word.begin < word.end;
+       word = WordFrom(text, word.end)) {
+    const auto part = Part(text, word);
+    if (part.starts_with(kAt) && ReadTime(part.substr(kAt.size()))) return word;
+  }
+  return std::nullopt;
+}
+
+std::optional<Range> FindDay(std::string_view text) {
+  for (Range word = WordFrom(text, 0); word.begin < word.end;
+       word = WordFrom(text, word.end)) {
+    const auto part = Part(text, word);
+    if (part.starts_with(kDue) && ReadDay(part.substr(kDue.size()))) {
+      return word;
+    }
+  }
+  return std::nullopt;
+}
+
+// The text of a task while its date changes. `shown` is the same text without
+// code, where words are looked for, and `cursor` a place in it.
+struct Dated {
+  std::string text;
+  std::string shown;
+  std::size_t cursor = 0;
+
+  void Replace(Range range, std::string_view with) {
+    text.replace(range.begin, range.end - range.begin, with);
+    shown.replace(range.begin, range.end - range.begin, with);
+    if (cursor >= range.end) {
+      cursor += with.size() - (range.end - range.begin);
+    } else {
+      cursor = std::min(cursor, range.begin);
+    }
+  }
+
+  // Takes a word away with the blanks before it, or after it at the beginning.
+  void Remove(Range word) {
+    while (word.begin > 0 && Blank(text[word.begin - 1])) --word.begin;
+    if (word.begin == 0) {
+      while (word.end < text.size() && Blank(text[word.end])) ++word.end;
+    }
+    Replace(word, "");
+  }
+
+  void Date(const std::optional<Due>& due) {
+    if (const auto time = FindTime(shown); time && FindDay(shown)) {
+      Remove(*time);
+    }
+    const auto day = FindDay(shown);
+    if (day && due) return Replace(*day, WordsFor(*due));
+    if (day) return Remove(*day);
+    if (!due) return;
+    std::size_t end = text.size();
+    while (end > 0 && Blank(text[end - 1])) --end;
+    const std::size_t before = cursor;
+    Replace({end, text.size()}, " " + WordsFor(*due));
+    cursor = std::min(before, end);
+  }
+};
+
+// The text of a task as somebody reads it.
+std::string TitleOf(const std::string& text) {
+  std::string title;
+  const auto add = [&title](
+                       const auto& self,
+                       const std::vector<markdown::Block>& blocks) -> void {
+    for (const auto& block : blocks) {
+      for (const auto& span : block.spans) {
+        title += span.line_break ? " " : span.text;
+      }
+      self(self, block.children);
+    }
+  };
+  add(add, markdown::Parse("- [ ] " + text));
+  while (!title.empty() && Blank(title.back())) title.pop_back();
+  return title;
+}
+
+}  // namespace
+
+std::optional<DueWords> FindDue(std::string_view text) {
+  const auto day = FindDay(text);
+  if (!day) return std::nullopt;
+  DueWords words{
+      {*ReadDay(Part(text, *day).substr(kDue.size()))}, day->begin, day->end};
+  if (const auto time = FindTime(text)) {
+    words.due.time = ReadTime(Part(text, *time).substr(kAt.size()));
+    if (WordFrom(text, day->end).begin == time->begin) words.end = time->end;
+  }
+  return words;
+}
+
+std::string TaskText(std::string_view source, const LiveView& view,
+                     std::size_t begin, std::size_t end) {
+  std::string text(source.substr(begin, end - begin));
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    const auto& byte = view.bytes[begin + i];
+    if (byte.look == Look::kCode || byte.look == Look::kCodeBlock ||
+        byte.link) {
+      text[i] = '`';
+    }
+  }
+  return text;
+}
+
+std::vector<Task> TasksIn(std::string_view source, bool dated) {
+  std::vector<Task> tasks;
+  // Reading Markdown takes much longer than this.
+  if (dated && source.find(kDue) == std::string_view::npos) return tasks;
+  const LiveView view = markdown::ViewLive(source);
+  std::size_t line = 1;
+  std::size_t counted = 0;
+  for (const Glyph& glyph : view.glyphs) {
+    if (glyph.kind != Glyph::Kind::kTask) continue;
+    line += static_cast<std::size_t>(std::count(
+        source.begin() + static_cast<std::ptrdiff_t>(counted),
+        source.begin() + static_cast<std::ptrdiff_t>(glyph.begin), '\n'));
+    counted = glyph.begin;
+    const Range whole = LineAt(source, glyph.begin);
+    const Range text{TextOf(glyph, whole), whole.end};
+    Dated parts{std::string(Part(source, text)),
+                TaskText(source, view, text.begin, text.end)};
+    const auto words = FindDue(parts.shown);
+    if (dated && !words) continue;
+    parts.Date(std::nullopt);
+    tasks.push_back({line, whole.begin, glyph.done,
+                     words ? std::optional(words->due) : std::nullopt,
+                     std::string(Part(source, whole)), TitleOf(parts.text)});
+  }
+  return tasks;
+}
+
+std::optional<TextEdit> SetDue(std::string_view source, std::size_t begin,
+                               std::size_t end, const std::optional<Due>& due) {
+  const Range first = LineAt(source, begin);
+  // A selection that ends where a line begins is not about that line.
+  const Range last = end > begin && end > 0 && source[end - 1] == '\n'
+                         ? LineAt(source, std::max(begin, end - 1))
+                         : LineAt(source, end);
+  const Range all{first.begin, std::max(first.end, last.end)};
+  LiveView view = markdown::ViewLive(source);
+  // Whether it has any line that has to become a task, or is all blank.
+  bool plain = false;
+  bool blank = true;
+  bool boxes = false;
+  for (std::size_t at = all.begin; at <= all.end;) {
+    const Range line = LineAt(source, at);
+    if (line.begin < line.end &&
+        view.bytes[line.begin].look == Look::kCodeBlock) {
+      return std::nullopt;
+    }
+    const auto text = Part(source, line);
+    if (BoxIn(view, line)) {
+      boxes = true;
+    } else if (!std::all_of(text.begin(), text.end(), Blank)) {
+      plain = true;
+      blank = false;
+    }
+    const auto next = source.find('\n', line.end);
+    if (next == std::string_view::npos) break;
+    at = next + 1;
+  }
+  std::string changed(source);
+  std::size_t stop = all.end;
+  std::size_t cursor = begin;
+  if (due && (plain || (blank && !boxes))) {
+    if (const auto edit = markdown::ApplyFormat(markdown::Format::kTasks,
+                                                source, begin, end)) {
+      changed.replace(edit->begin, edit->end - edit->begin, edit->text);
+      stop += changed.size() - source.size();
+      cursor = edit->selection_begin;
+      view = markdown::ViewLive(changed);
+    }
+  }
+  TextEdit edit{all.begin, all.end, "", all.begin, 0};
+  for (std::size_t at = all.begin; at <= stop;) {
+    const Range line = LineAt(changed, at);
+    const Glyph* box = BoxIn(view, line);
+    const std::size_t from = box ? TextOf(*box, line) : line.end;
+    edit.text += Part(changed, {line.begin, from});
+    // The cursor stays in the same place of the text.
+    if (at == all.begin && begin == end) {
+      edit.selection_begin = std::min(cursor, all.begin + edit.text.size());
+    }
+    if (box) {
+      const Range text{from, line.end};
+      Dated parts{std::string(Part(changed, text)),
+                  TaskText(changed, view, text.begin, text.end),
+                  std::max(cursor, from) - from};
+      parts.Date(due);
+      if (at == all.begin && begin == end && cursor >= from) {
+        edit.selection_begin = all.begin + edit.text.size() + parts.cursor;
+      }
+      edit.text += parts.text;
+    }
+    const auto next = changed.find('\n', line.end);
+    if (next == std::string_view::npos || next >= stop) break;
+    edit.text += changed.substr(line.end, next + 1 - line.end);
+    at = next + 1;
+  }
+  if (edit.text == Part(source, all)) return std::nullopt;
+  edit.selection_end =
+      begin == end ? edit.selection_begin : edit.begin + edit.text.size();
+  return edit;
+}
+
+std::optional<Due> DueAt(std::string_view source, std::size_t position) {
+  const LiveView view = markdown::ViewLive(source);
+  const Range line = LineAt(source, position);
+  const Glyph* box = BoxIn(view, line);
+  if (!box) return std::nullopt;
+  const auto words =
+      FindDue(TaskText(source, view, TextOf(*box, line), line.end));
+  return words ? std::optional(words->due) : std::nullopt;
+}
+
+std::optional<TypedDue> FindTypedDue(std::string_view source,
+                                     const LiveView& view, std::size_t position,
+                                     const Moment& now) {
+  const Range line = LineAt(source, position);
+  const Glyph* box = BoxIn(view, line);
+  if (!box || box->done) return std::nullopt;
+  const std::size_t from = TextOf(*box, line);
+  const auto text = TaskText(source, view, from, line.end);
+  if (FindDue(text)) return std::nullopt;
+  const auto typed = DateAtEnd(text, now);
+  if (!typed) return std::nullopt;
+  std::size_t end = line.end;
+  while (Blank(source[end - 1])) --end;
+  return TypedDue{from + typed->begin, end, typed->phrase.When(now)};
+}
+
+TextEdit WriteTypedDue(const TypedDue& typed) {
+  auto words = WordsFor(typed.due);
+  const std::size_t after = typed.begin + words.size();
+  return {typed.begin, typed.end, std::move(words), after, after};
+}
+
+std::optional<TypedDue> DateTyping::Pending(std::string_view source,
+                                            const LiveView& view,
+                                            const Moment& now) const {
+  if (!typed_ || *typed_ > source.size()) return std::nullopt;
+  const auto line = Part(source, LineAt(source, *typed_));
+  if (std::any_of(left_alone_.begin(), left_alone_.end(),
+                  [line](const std::string& one) {
+                    return line.starts_with(one);
+                  })) {
+    return std::nullopt;
+  }
+  auto found = FindTypedDue(source, view, *typed_, now);
+  if (found && *typed_ <= found->begin) return std::nullopt;
+  return found;
+}
+
+TextEdit DateTyping::Convert(std::string_view source, const TypedDue& typed) {
+  converted_ = Part(source, LineAt(source, typed.begin));
+  typed_.reset();
+  return WriteTypedDue(typed);
+}
+
+void DateTyping::Undo(std::string_view source) {
+  typed_.reset();
+  if (converted_.empty()) return;
+  for (auto at = source.find(converted_); at != std::string_view::npos;
+       at = source.find(converted_, at + 1)) {
+    if (Part(source, LineAt(source, at)) != converted_) continue;
+    left_alone_.push_back(std::move(converted_));
+    converted_.clear();
+    return;
+  }
+}
+
+std::optional<TextEdit> ChangeTask(std::string_view source, std::size_t line,
+                                   std::string_view text,
+                                   const TaskChange& change) {
+  // The same line may have moved, and may be there more than once.
+  std::optional<Task> found;
+  const auto distance = [line](const Task& task) {
+    return task.line > line ? task.line - line : line - task.line;
+  };
+  for (auto& task : TasksIn(source)) {
+    if (task.source != text) continue;
+    if (!found || distance(task) < distance(*found)) found = std::move(task);
+  }
+  if (!found) return std::nullopt;
+  const Range range{found->begin, found->begin + found->source.size()};
+  TextEdit edit{range.begin, range.end, found->source, 0, 0};
+  if (change.move) {
+    if (auto moved = SetDue(source, range.begin, range.begin, change.due)) {
+      edit.text = std::move(moved->text);
+    }
+  }
+  if (change.done) {
+    // The box goes before any text, so its place is the same.
+    const LiveView view = markdown::ViewLive(source);
+    const Glyph* box = BoxIn(view, range);
+    edit.text[box->begin - range.begin + 1] = *change.done ? 'x' : ' ';
+  }
+  edit.selection_begin = edit.selection_end = edit.begin + edit.text.size();
+  return edit;
+}
+
+std::optional<std::string> AddTask(std::string_view source,
+                                   std::string_view text, const Moment& now) {
+  std::string task(text);
+  std::replace(task.begin(), task.end(), '\n', ' ');
+  const auto first = task.find_first_not_of(" \t\r");
+  if (first == std::string::npos) return std::nullopt;
+  task.erase(0, first);
+  while (Blank(task.back())) task.pop_back();
+  std::string line = "- [ ] " + task;
+  if (const auto typed = FindTypedDue(line, markdown::ViewLive(line), 0, now)) {
+    line.replace(typed->begin, typed->end - typed->begin, WordsFor(typed->due));
+  } else if (!DueAt(line, 0)) {
+    line += " " + WordsFor({now.day});
+  }
+  const bool carriage = source.find("\r\n") != std::string_view::npos;
+  const std::string end = carriage ? "\r\n" : "\n";
+  std::string contents(source);
+  while (!contents.empty() &&
+         (contents.back() == '\n' || Blank(contents.back()))) {
+    contents.pop_back();
+  }
+  if (!contents.empty()) {
+    // After other tasks it is one more of the same list.
+    const LiveView view = markdown::ViewLive(contents);
+    const Range last = LineAt(contents, contents.size());
+    contents += BoxIn(view, last) ? end : end + end;
+  }
+  return contents + line + end;
+}
+
+Agenda MakeAgenda(std::vector<DueTask> tasks, Day today, int ahead) {
+  std::erase_if(tasks, [](const DueTask& one) {
+    return !one.task.due;
+  });
+  std::sort(tasks.begin(), tasks.end(),
+            [](const DueTask& one, const DueTask& other) {
+              const auto key = [](const DueTask& due) {
+                const auto& [day, time] = *due.task.due;
+                return std::tuple(day, time.value_or(std::chrono::hours(24)),
+                                  std::string_view(due.id), due.task.line);
+              };
+              return key(one) < key(other);
+            });
+  Agenda agenda;
+  for (auto& one : tasks) {
+    const int days = DaysBetween(today, one.task.due->day);
+    if (days > ahead) break;
+    (days < 0    ? agenda.overdue
+     : days == 0 ? agenda.today
+                 : agenda.soon)
+        .push_back(std::move(one));
+  }
+  return agenda;
+}
+
+}  // namespace mandua

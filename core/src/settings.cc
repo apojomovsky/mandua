@@ -57,6 +57,7 @@ const Name kNames[] = {
     {"accent", &Settings::accent},
     {"language", &Settings::language},
     {"font", &Settings::editor_font},
+    {"task_note", &Settings::task_note},
 };
 
 void Apply(Settings& settings, std::string_view key, std::string_view value) {

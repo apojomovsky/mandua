@@ -51,6 +51,8 @@ struct Settings {
   bool auto_sync = true;
   /** @brief Whether the terminal interface takes the mouse. */
   bool mouse = true;
+  /** @brief Note where tasks go when they are added without choosing one. */
+  std::string task_note = "Tasks";
   /** @brief Whether the user chose to start without connecting to a server. */
   bool started_fresh = false;
 };
