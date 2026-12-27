@@ -17,6 +17,15 @@ std::string_view Trim(std::string_view text) {
   return text.substr(first, text.find_last_not_of(' ') - first + 1);
 }
 
+// What reminds, with the usual way said and never as none.
+Reminds Effective(const Reminds& reminds, bool timed) {
+  if (reminds.empty()) {
+    return timed ? Reminds{{Remind::Kind::kBefore, std::chrono::minutes(0)}}
+                 : Reminds{};
+  }
+  return reminds.front().kind == Remind::Kind::kNever ? Reminds{} : reminds;
+}
+
 }  // namespace
 
 std::vector<DateChoice> DateChoices(std::string_view query, const Moment& now,
@@ -78,7 +87,9 @@ std::array<Day, kCalendarDays> CalendarPage(Day month) {
 DatePicker::DatePicker(const Moment& now, const std::optional<Due>& before)
     : now_(now), before_(before), day_(now.day), month_(now.day) {
   if (before && before->time) time_ = WriteTime(*before->time);
-  if (before) (before->time ? remind_timed_ : remind_day_) = before->remind;
+  if (before) {
+    (before->time ? reminds_timed_ : reminds_day_) = before->reminds;
+  }
   SetQuery("");
 }
 
@@ -132,52 +143,65 @@ std::vector<RemindChoice> DatePicker::Reminders() const {
   using Kind = Remind::Kind;
   const auto answer = Answer();
   if (!answer || !answer->due) return {};
-  std::vector<RemindChoice> choices;
-  if (answer->due->time) {
-    choices.push_back({Tr("At the time"), std::nullopt});
-    for (const auto before :
-         {std::chrono::minutes(10), std::chrono::minutes(60),
-          std::chrono::minutes(24 * 60)}) {
-      const Remind remind{Kind::kBefore, before};
-      choices.push_back({ShortRemind(remind), remind});
+  const bool timed = answer->due->time.has_value();
+  Reminds offered;
+  if (timed) {
+    for (const int minutes : {0, 10, 30, 60, 24 * 60}) {
+      offered.push_back({Kind::kBefore, std::chrono::minutes(minutes)});
     }
-    choices.push_back({ShortRemind({}), Remind{}});
   } else {
-    const Remind morning{Kind::kAt, kUsualTimes.front()};
-    choices.push_back({ShortRemind({}), std::nullopt});
-    choices.push_back({ShortRemind(morning), morning});
+    offered = {{Kind::kAt, kUsualTimes.front()}, {Kind::kAt, kUsualTimes[2]}};
   }
-  // The one that the task had may be another.
-  if (before_ && before_->remind &&
-      before_->time.has_value() == answer->due->time.has_value() &&
-      std::none_of(choices.begin(), choices.end(), [this](const auto& choice) {
-        return choice.remind == before_->remind;
-      })) {
-    choices.push_back({ShortRemind(*before_->remind), before_->remind});
+  // Those that the task had may be others.
+  if (before_ && before_->time.has_value() == timed) {
+    for (const Remind& one : before_->reminds) {
+      if (one.kind != Kind::kNever) offered.push_back(one);
+    }
   }
-  for (auto& choice : choices) {
-    choice.chosen = choice.remind == answer->due->remind;
+  const auto chosen = Effective(answer->due->reminds, timed);
+  std::vector<RemindChoice> choices;
+  for (const Remind& one : Ordered(std::move(offered))) {
+    choices.push_back(
+        {ShortRemind(one), one,
+         std::find(chosen.begin(), chosen.end(), one) != chosen.end()});
   }
+  choices.push_back({ShortRemind({}), {}, chosen.empty()});
   return choices;
 }
 
-void DatePicker::ChooseRemind(std::size_t index) {
+void DatePicker::ToggleRemind(std::size_t index) {
   const auto choices = Reminders();
   if (index >= choices.size()) return;
-  (ChosenTime() ? remind_timed_ : remind_day_) = choices[index].remind;
+  remind_at_ = index;
+  const bool timed = ChosenTime().has_value();
+  Reminds chosen;
+  for (std::size_t i = 0; i + 1 < choices.size(); ++i) {
+    if (index + 1 == choices.size()) break;
+    if (choices[i].chosen != (i == index)) chosen.push_back(choices[i].remind);
+  }
+  // The usual way needs no words.
+  if (chosen == Effective({}, timed)) {
+    chosen.clear();
+  } else if (chosen.empty()) {
+    chosen.push_back({});
+  }
+  (timed ? reminds_timed_ : reminds_day_) = std::move(chosen);
   if (settled_ || !before_) return;
   // Only this changes, so the task keeps its day.
   Pick(before_->day);
   settled_ = false;
 }
 
+std::size_t DatePicker::RemindAt() const {
+  const auto count = Reminders().size();
+  return count == 0 ? 0 : std::min(remind_at_, count - 1);
+}
+
 void DatePicker::StepRemind(int delta) {
-  const auto choices = Reminders();
-  for (std::size_t i = 0; i < choices.size(); ++i) {
-    if (!choices[i].chosen) continue;
-    if (delta > 0 || i > 0) ChooseRemind(delta > 0 ? i + 1 : i - 1);
-    return;
-  }
+  const std::size_t at = RemindAt();
+  if (delta < 0 && at == 0) return;
+  remind_at_ = delta < 0 ? at - 1 : at + 1;
+  remind_at_ = RemindAt();
 }
 
 std::string DatePicker::Summary() const {
@@ -249,7 +273,7 @@ std::optional<DateAnswer> DatePicker::Answer() const {
     due = choices_[selected_].due;
     if (due && (time_last_ || !due->time)) due->time = time;
   }
-  if (due) due->remind = due->time ? remind_timed_ : remind_day_;
+  if (due) due->reminds = due->time ? reminds_timed_ : reminds_day_;
   return DateAnswer{due};
 }
 

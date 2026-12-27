@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mandua/language.h"
 #include "mandua/remind.h"
@@ -31,9 +32,9 @@ struct Due {
   Day day;
   /** @brief The time, if it matters. */
   std::optional<DayTime> time = std::nullopt;
-  /** @brief When to remind, if not as usual. One that counts back from a time
-   * is never here without one. */
-  std::optional<Remind> remind = std::nullopt;
+  /** @brief When to remind, if not as usual. Those that count back from a time
+   * are never here without one. */
+  Reminds reminds = {};
 
   /** @brief Compares two dates.
    * @param other Date to compare with.
@@ -159,13 +160,12 @@ struct TypedDate {
  */
 [[nodiscard]] std::string WithRemind(std::string date, const Due& due);
 
-/** @brief Gets the reminder that a date can have.
- * @param due The date, with or without a time.
- * @param remind A reminder.
- * @return It, or an empty optional if it needs a time and there is none.
+/** @brief Gets the reminders that a date can have.
+ * @param due The date.
+ * @param reminds Some reminders.
+ * @return Those that do not need a time that it lacks.
  */
-[[nodiscard]] std::optional<Remind> RemindFor(
-    const Due& due, const std::optional<Remind>& remind);
+[[nodiscard]] Reminds RemindsFor(const Due& due, Reminds reminds);
 
 /** @brief A minute of the world, wherever the device is. */
 using Instant = std::chrono::sys_time<std::chrono::minutes>;
@@ -186,9 +186,9 @@ using Instant = std::chrono::sys_time<std::chrono::minutes>;
 
 /** @brief Finds when a task reminds.
  * @param due When it is due.
- * @return The minute, or an empty optional if it does not.
+ * @return Instants in order, by the clock of the device; possibly none.
  */
-[[nodiscard]] std::optional<Instant> RemindsAt(const Due& due);
+[[nodiscard]] std::vector<Instant> RemindsAt(const Due& due);
 
 /** @brief Names a day of this week or the next ones, such as `Fri 1 Jan`.
  * @param day The day.

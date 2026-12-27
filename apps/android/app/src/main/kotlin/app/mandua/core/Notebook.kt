@@ -546,8 +546,8 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun typeTime(text: String): DateForm = call("dateForm") { put("time", text) }
 
-    /** Chooses one of [DateForm.reminders]. */
-    fun chooseReminder(index: Int): DateForm = call("dateForm") { put("remind", index) }
+    /** Chooses one of [DateForm.reminders] besides the others, or no longer. */
+    fun toggleReminder(index: Int): DateForm = call("dateForm") { put("remind", index) }
 
     /** Chooses one of the hours, or takes it off. */
     fun toggleTime(time: String): DateForm = call("dateForm") { put("toggle", time) }

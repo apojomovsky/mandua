@@ -53,7 +53,7 @@ std::string_view Part(std::string_view text, Range range) {
 std::string WordsFor(const Due& due) {
   std::string words = std::string(kDue) + WriteDay(due.day);
   if (due.time) words += " " + std::string(kAt) + WriteTime(*due.time);
-  if (due.remind) words += " " + WriteRemind(*due.remind);
+  if (!due.reminds.empty()) words += " " + WriteReminds(due.reminds);
   return words;
 }
 
@@ -104,7 +104,7 @@ std::optional<Range> FindRepeat(std::string_view text) {
 std::optional<Range> FindRemind(std::string_view text) {
   for (Range word = WordFrom(text, 0); word.begin < word.end;
        word = WordFrom(text, word.end)) {
-    if (ReadRemind(Part(text, word))) return word;
+    if (!ReadReminds(Part(text, word)).empty()) return word;
   }
   return std::nullopt;
 }
@@ -155,7 +155,7 @@ struct Dated {
     if (due) Unbind(due->day);
     // One that says nothing stays, unless the new date gives it a meaning.
     const auto words = FindDue(shown);
-    if ((words && words->due.remind) || due) {
+    if ((words && !words->due.reminds.empty()) || due) {
       if (const auto remind = FindRemind(shown)) Remove(*remind);
     }
     if (const auto time = FindTime(shown); time && FindDay(shown)) {
@@ -204,7 +204,7 @@ std::optional<DueWords> FindDue(std::string_view text) {
   }
   const auto remind = FindRemind(text);
   if (remind) {
-    words.due.remind = RemindFor(words.due, ReadRemind(Part(text, *remind)));
+    words.due.reminds = RemindsFor(words.due, ReadReminds(Part(text, *remind)));
   }
   const auto repeat = FindRepeat(text);
   if (repeat) words.repeat = ReadRepeat(Part(text, *repeat));
@@ -215,7 +215,7 @@ std::optional<DueWords> FindDue(std::string_view text) {
       return other && other->begin == word.begin;
     };
     if (!is(FindTime(text)) && !is(repeat) &&
-        !(words.due.remind && is(remind))) {
+        !(!words.due.reminds.empty() && is(remind))) {
       break;
     }
     words.end = word.end;
@@ -396,14 +396,14 @@ std::optional<TypedDue> FindTypedDue(std::string_view source,
   // When to remind may come after the date.
   while (!text.empty() && Blank(text.back())) text.pop_back();
   const auto word = text.find_last_of(" \t") + 1;
-  const auto remind = ReadRemind(std::string_view(text).substr(word));
-  if (remind) text.resize(word);
+  const auto reminds = ReadReminds(std::string_view(text).substr(word));
+  if (!reminds.empty()) text.resize(word);
   const auto typed = DateAtEnd(text, now);
   if (!typed) return std::nullopt;
   std::size_t end = line.end;
   while (Blank(source[end - 1])) --end;
   Due due = typed->phrase.When(now);
-  due.remind = remind;
+  due.reminds = reminds;
   return TypedDue{from + typed->begin, end, due};
 }
 

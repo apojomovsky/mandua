@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tests on an emulated phone, inside the image of the app: those of the core, those of
 # the editor, and journeys through the app with a server and a computer.
-# Usage: on_phone.sh alone|reminders|connected <folder of the Android build> \
+# Usage: on_phone.sh alone|reminders|editor|connected <folder of the Android build> \
 #          <folder of the build for computers> <screenshots>
 # The first is the core, and one phone with nothing else.
 set -eu
@@ -155,6 +155,13 @@ test_app_connected() {
   mkdir "$work/computer/assets"
   cp "$picture" "$work/computer/assets/picture.png"
   on_computer sync setup >/dev/null
+  # After a restart its network may come later than the rest.
+  tries=60
+  until adb shell ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "the phone has no network"
+    sleep 1
+  done
   # What the phone calls this computer.
   code=$("$host/mandua-server" "$work/server" code --address 10.0.2.2:18787)
   journey -e class app.mandua.journeys.SyncTest#a_connects -e code "'$code'"
@@ -198,6 +205,7 @@ test_app_connected() {
 case $part in
   alone) test_app_alone ;;
   reminders) test_reminders ;;
+  editor) test_editor ;;
   connected)
     test_core
     test_editor

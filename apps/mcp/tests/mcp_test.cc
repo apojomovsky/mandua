@@ -483,8 +483,15 @@ TEST_CASE("agents list, add, tick and move tasks") {
   CHECK(list.dump().find(R"("remind":"1h")") != std::string::npos);
   remind.erase("due");
   remind["text"] = reminding + " every:day";
-  remind["remind"] = "often";
-  CHECK(Failed(Call(server, "change_task", remind)));
+  for (const char* wrong : {"often", "1h,often", "1h,no"}) {
+    remind["remind"] = wrong;
+    CHECK(Failed(Call(server, "change_task", remind)));
+  }
+  remind["remind"] = "0m,1h";
+  Data(Call(server, "change_task", remind));
+  CHECK(workspace.Read("plan")->find("remind:0m,1h ") != std::string::npos);
+  remind["text"] =
+      "- [ ] Rent due:" + day(1) + " at:21:00 remind:0m,1h every:day";
   remind["remind"] = "default";
   Data(Call(server, "change_task", remind));
   CHECK(workspace.Read("plan") ==

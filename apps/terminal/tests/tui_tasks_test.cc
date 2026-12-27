@@ -157,7 +157,7 @@ TEST_CASE("tasks: the form says when to remind, with keys and the mouse") {
   Bench bench("- [ ] a " + DueIn(1) + "\n");
   bench.Press(Event::CtrlE);
   CHECK(Says(bench, "At 09:00"));
-  bench.Press(Event::TabReverse).Press(Event::ArrowDown);
+  bench.Press(Event::TabReverse).Press(Event::Character(' '));
   CHECK(Says(bench, ", reminds at 09:00"));
   bench.Press(Event::Return);
   CHECK(bench.Saved() == "- [ ] a " + DueIn(1) + " remind:09:00\n");
@@ -165,16 +165,18 @@ TEST_CASE("tasks: the form says when to remind, with keys and the mouse") {
   Click(bench, "18:00");
   CHECK(Says(bench, "At the time"));
   Click(bench, "1 hour");
-  CHECK(Says(bench, "reminds 1 hour"));
-  bench.Press(Event::ArrowRight).Press(Event::ArrowLeft);
+  CHECK(Says(bench, "2 reminders"));
+  // Space chooses, and the arrows only move.
+  bench.Press(Event::ArrowRight).Press(Event::Character(' '));
+  CHECK(Says(bench, "3 reminders"));
   Click(bench, "Set Date");
-  CHECK(bench.Saved() == "- [ ] a " + DueIn(1) + " at:18:00 remind:1h\n");
+  CHECK(bench.Saved() == "- [ ] a " + DueIn(1) + " at:18:00 remind:0m,1h,1d\n");
   // Without a date there is nothing to choose, nor to go to.
   bench.Press(Event::CtrlE);
   Type(bench.tui, "no date");
   CHECK(!Says(bench, "At the time"));
   bench.Press(Event::TabReverse).Press(Event::ArrowDown);
-  CHECK(bench.Press(Event::Escape).Saved().find("remind:1h") !=
+  CHECK(bench.Press(Event::Escape).Saved().find("remind:0m,1h") !=
         std::string::npos);
 }
 

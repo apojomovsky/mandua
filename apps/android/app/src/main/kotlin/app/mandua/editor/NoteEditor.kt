@@ -16,6 +16,7 @@ import android.text.Spanned
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -73,6 +74,9 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
     private var ready = false
     // A line break that was typed, to go on with a list.
     private var broken = -1
+    // Set by a tick, until the user goes on: the cursor may be far from there.
+    private var still = false
+    private var ticking = false
     private val caret = Caret()
     // Whether the keyboard is to come as soon as it can.
     private var waiting = false
@@ -192,6 +196,15 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
                 .getSystemService(InputMethodManager::class.java)
                 .showSoftInput(this, 0)
         }
+    }
+
+    // Any change of the text shows the cursor, now and when it is next drawn.
+    override fun bringPointIntoView(offset: Int): Boolean =
+        !still && super.bringPointIntoView(offset)
+
+    override fun onKeyDown(key: Int, event: KeyEvent): Boolean {
+        still = false
+        return super.onKeyDown(key, event)
     }
 
     /** Where a place of the note is, from the top of this. */
@@ -365,6 +378,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         private var gone: CharSequence = ""
 
         override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) {
+            if (ready && !ticking) still = false
             gone = if (ready && !own) text.substring(start, start + count) else ""
         }
 
@@ -450,7 +464,10 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> downAt = event.x to event.y
+            MotionEvent.ACTION_DOWN -> {
+                downAt = event.x to event.y
+                still = false
+            }
             MotionEvent.ACTION_UP -> {
                 val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
                 val still =
@@ -551,7 +568,12 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             val finger = 14 * resources.displayMetrics.density
             val size = textSize * 1.05f
             if (x < left - finger || x > left + size + finger) continue
-            host.tick(contents, glyph.begin)?.let { text.replace(it.begin, it.end, it.text) }
+            host.tick(contents, glyph.begin)?.let {
+                still = true
+                ticking = true
+                text.replace(it.begin, it.end, it.text)
+                ticking = false
+            }
             return true
         }
         return false

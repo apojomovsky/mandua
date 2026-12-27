@@ -9,7 +9,7 @@ phone and on Linux, also while the app is closed.
 
 - A task with an hour reminds at that hour, with nothing else to write.
 - A task with only a day does not, unless it asks for it.
-- One word in the task changes that. There is one reminder for each task.
+- One word in the task changes that, and may ask for several.
 
 | Word | Meaning |
 | --- | --- |
@@ -17,6 +17,7 @@ phone and on Linux, also while the app is closed.
 | none, without `at:` | No reminder |
 | `remind:10m`, `remind:1h`, `remind:1d` | That long before the hour; needs `at:` |
 | `remind:09:00` | At that time of the day when it is due |
+| `remind:0m,1h,1d` | Several times: at the hour (`0m`), 1 hour and 1 day before |
 | `remind:no` | Never |
 
 - What is not understood is ordinary text, as with the other words. Earlier versions of the
@@ -28,9 +29,13 @@ phone and on Linux, also while the app is closed.
 
 A line *Remind* below the hours, in the three apps:
 
-- With an hour: *At the time*, *10 min*, *1 hour* and *1 day* before, or *No*.
-- Without one: *No*, or *At 09:00*.
-- `Tab` goes there after the time, and `Up` and `Down` choose.
+- With an hour: *At the time*, *10 min*, *30 min*, *1 hour* and *1 day* before, or *No*.
+- Without one: *At 09:00*, *At 18:00*, or *No*.
+- Any of them can be chosen at once, as in a calendar app. *No* takes all of them off.
+- `Tab` goes there after the time, the arrows move, and `Space` chooses.
+- On the phone, the hours and the reminders stay in sight below the calendar, and nothing
+  closes the form but its button. *Other...* opens a clock for any hour. If notifications are
+  off, the form says so.
 - The last line says it when it is not the usual: "Fri 1 Jan 2027, 21:00, reminds 1 hour
   before". So does the label in the note.
 - Typing any other length in the note works too.
@@ -48,6 +53,8 @@ A line *Remind* below the hours, in the three apps:
   ticking the task forgets it.
 - Ticking, moving or removing the task takes the notification away. On another device, that
   happens once it synchronizes.
+- A task with several reminders has one notification at a time: the next one takes the place
+  of the one before.
 - Several at the same minute are one for each task up to three, and then one that says how
   many and opens *Today*.
 
@@ -119,8 +126,7 @@ They are released together, as a form that promises a reminder must have one.
 ## Not included
 
 - Windows: with its installer.
-- Several reminders for a task, sounds of our own, and quiet hours: the phone and the desktop
-  have *Do not disturb*.
+- Sounds of our own, and quiet hours: the phone and the desktop have *Do not disturb*.
 - Reminding by place.
 
 ## Acceptance criteria

@@ -23,7 +23,7 @@ notes. It does not update by itself.
 - A tap on a diagram shows its source; one on the picture then opens it, to zoom and move
   around.
 - With the cursor on a task, *Today*, *Tomorrow* and *Date...* above the keyboard give it a
-  date. A tap on a date changes it. *Today*, at the top of the list of notes, has what is
+  date. *Time and Reminders...*, there too, or a tap on the date changes it. *Today*, at the top of the list of notes, has what is
   [due](writing.md#tasks-with-a-date) in all of them. Tasks with an hour
   [remind](writing.md#reminders) you, also with the app closed.
 - *Export to PDF*, in the menu of a note, makes a file to share with another app or to save.

@@ -166,6 +166,8 @@ class DateDialog::Chips : public wxWindow {
   struct Chip {
     wxString label;
     bool on;
+    // Whether the keyboard is at it.
+    bool at = false;
   };
 
   // `keys` is whether it takes the keyboard.
@@ -240,15 +242,16 @@ class DateDialog::Chips : public wxWindow {
     const auto chips = chips_();
     for (std::size_t i = 0; i < chips.size(); ++i) {
       const bool on = chips[i].on;
-      // Which part has the keyboard is told by a line around it.
-      dc.SetPen(on && HasFocus() ? wxPen(colours.bright, Px(this, 2))
-                : on             ? *wxTRANSPARENT_PEN
-                                 : wxPen(colours.outline));
+      // Where the keyboard is is told by a line around it.
+      const bool here = chips[i].at && HasFocus();
+      dc.SetPen(here ? wxPen(colours.bright, Px(this, 2))
+                : on ? *wxTRANSPARENT_PEN
+                     : wxPen(colours.outline));
       dc.SetBrush(wxBrush(on            ? colours.accent
                           : i == hover_ ? colours.raised
                                         : colours.popup));
       wxRect area = Area(i, chips.size());
-      if (on && HasFocus()) area.Deflate(Px(this, 1));
+      if (here) area.Deflate(Px(this, 1));
       dc.DrawRoundedRectangle(area, Px(this, 6));
       dc.SetTextForeground(on ? colours.surface : colours.text);
       dc.DrawLabel(chips[i].label, area, wxALIGN_CENTER);
@@ -315,12 +318,13 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
       [this] {
         std::vector<Chips::Chip> chips;
         for (const auto& one : picker_.Reminders()) {
-          chips.push_back({Utf(one.label), one.chosen});
+          chips.push_back(
+              {Utf(one.label), one.chosen, chips.size() == picker_.RemindAt()});
         }
         return chips;
       },
       [this](std::size_t at) {
-        picker_.ChooseRemind(at);
+        picker_.ToggleRemind(at);
         ShowPicked();
       },
       /*keys=*/true);
@@ -521,6 +525,10 @@ void DateDialog::HandleKey(wxKeyEvent& event) {
       }
       if (!calendar) return event.Skip();
       return move(event.GetKeyCode() == WXK_LEFT ? -1 : 1);
+    case WXK_SPACE:
+      if (part != Part::kRemind) return event.Skip();
+      picker_.ToggleRemind(picker_.RemindAt());
+      return ShowPicked();
     case WXK_DELETE:
       if (part != Part::kList || !query_->IsEmpty()) return event.Skip();
       answer_ = DateAnswer{};

@@ -64,9 +64,9 @@ struct DateAnswer {
 struct RemindChoice {
   /** @brief What it is called. */
   std::string label;
-  /** @brief What it means; empty for the usual one. */
-  std::optional<Remind> remind;
-  /** @brief Whether it is the chosen one. */
+  /** @brief What it means. */
+  Remind remind;
+  /** @brief Whether it is chosen, maybe with others. */
   bool chosen = false;
 };
 
@@ -116,17 +116,23 @@ class DatePicker {
   [[nodiscard]] std::optional<DayTime> ChosenTime() const;
 
   /** @brief Lists the reminders to offer, which depend on whether there is a
-   * time. One that the task had already is among them.
+   * time. Those that the task had already are among them.
    * @return Choices, or none if there is no date.
    */
   [[nodiscard]] std::vector<RemindChoice> Reminders() const;
 
-  /** @brief Chooses a reminder.
+  /** @brief Chooses a reminder besides the others, or no longer; the last one,
+   * which is `No`, takes all of them off.
    * @param index Its index in Reminders().
    */
-  void ChooseRemind(std::size_t index);
+  void ToggleRemind(std::size_t index);
 
-  /** @brief Chooses the next reminder, up to the ends.
+  /** @brief Gets the reminder that the keyboard is at.
+   * @return Its index in Reminders().
+   */
+  [[nodiscard]] std::size_t RemindAt() const;
+
+  /** @brief Goes to the next reminder, up to the ends, without choosing it.
    * @param delta 1 for the next one, or -1.
    */
   void StepRemind(int delta);
@@ -229,8 +235,9 @@ class DatePicker {
   // Whether it was changed after what the list says.
   bool time_last_ = false;
   // When to remind if there is a time, and if there is none.
-  std::optional<Remind> remind_timed_;
-  std::optional<Remind> remind_day_;
+  Reminds reminds_timed_;
+  Reminds reminds_day_;
+  std::size_t remind_at_ = 0;
 };
 
 }  // namespace mandua

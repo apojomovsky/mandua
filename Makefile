@@ -59,7 +59,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-menus gui-buttons gui-motion gui-title gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
+.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-menus gui-buttons gui-motion gui-title gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -436,7 +436,7 @@ android-phone-test: build android-native
 	@$(MAKE) --no-print-directory -j3 android-phone-alone android-phone-reminders android-phone-connected
 
 # Each has its own phone.
-android-phone-alone android-phone-reminders android-phone-connected: android-phone-%:
+android-phone-alone android-phone-reminders android-phone-editor android-phone-connected: android-phone-%:
 	docker run --rm --init $(ANDROID_OPTIONS) $(ANDROID_PHONE) $(ANDROID_IMAGE) \
 	  sh apps/android/scripts/on_phone.sh $* .build/android .build .build/screenshots/android
 

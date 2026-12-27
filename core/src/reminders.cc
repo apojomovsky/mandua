@@ -82,11 +82,11 @@ ReminderCheck Reminders::Check(Instant now) {
   std::vector<Pending> pending;
   // One day of a repeated task may be told long before it.
   constexpr int always = 100 * 366;
-  auto agenda = workspace_.DueTasks(local.day, always);
-  for (auto* part : {&agenda.overdue, &agenda.today, &agenda.soon}) {
-    for (auto& one : *part) {
-      if (const auto at = RemindsAt(*one.task.due)) {
-        pending.push_back({std::move(one), *at});
+  const auto agenda = workspace_.DueTasks(local.day, always);
+  for (const auto* part : {&agenda.overdue, &agenda.today, &agenda.soon}) {
+    for (const auto& one : *part) {
+      for (const Instant at : RemindsAt(*one.task.due)) {
+        pending.push_back({one, at});
       }
     }
   }
@@ -178,9 +178,48 @@ ReminderCheck Reminders::Check(Instant now) {
         {pending[i].task.id, pending[i].task.task.source, 0, at});
   }
 
-  const auto show = [&](Reminder reminder, const std::vector<Pending>& about) {
+  // A task with several reminders is told once at a time, by the last of them.
+  const auto about = [](const Pending& one) {
+    return [&one](const Pending& other) {
+      return other.task.id == one.task.id &&
+             other.task.task.line == one.task.task.line;
+    };
+  };
+  const auto once = [&about](std::vector<Pending>& all) {
+    for (auto one = all.begin(); one != all.end();) {
+      const bool again = std::any_of(one + 1, all.end(), about(*one));
+      one = again ? all.erase(one) : one + 1;
+    }
+  };
+  once(fresh);
+  once(missed);
+  std::erase_if(missed, [&](const Pending& one) {
+    return std::any_of(fresh.begin(), fresh.end(), about(one));
+  });
+  // It takes the place of the one before.
+  for (const auto* all : {&missed, &fresh}) {
+    for (const Pending& one : *all) {
+      std::vector<std::string> tags;
+      std::erase_if(state.shown, [&](const One& old) {
+        const bool same_task =
+            old.id == one.task.id && old.line == one.task.task.line;
+        if (same_task) tags.push_back(old.tag);
+        return same_task;
+      });
+      for (auto& tag : tags) {
+        if (std::none_of(state.shown.begin(), state.shown.end(),
+                         [&tag](const One& other) {
+                           return other.tag == tag;
+                         })) {
+          check.remove.push_back(std::move(tag));
+        }
+      }
+    }
+  }
+
+  const auto show = [&](Reminder reminder, const std::vector<Pending>& tasks) {
     reminder.tag = std::to_string(++state.last);
-    for (const Pending& one : about) {
+    for (const Pending& one : tasks) {
       state.shown.push_back({one.task.id, one.task.task.source,
                              one.task.task.line, one.at, reminder.tag});
     }

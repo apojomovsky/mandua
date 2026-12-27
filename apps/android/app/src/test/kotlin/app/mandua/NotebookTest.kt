@@ -176,8 +176,10 @@ class NotebookTest : RealCore() {
             val evening = it.toggleTime("21:00")
             assertEquals(listOf("21:00"), evening.times.filter { one -> one.chosen }.map { one -> one.time })
             assertTrue(evening.summary.endsWith(", 21:00"))
-            assertEquals("remind:1h", it.chooseReminder(2).answer!!.remind)
-            it.chooseReminder(0)
+            assertEquals("remind:0m,1h", it.toggleReminder(3).answer!!.remind)
+            assertEquals("remind:1h", it.toggleReminder(0).answer!!.remind)
+            assertEquals("remind:no", it.toggleReminder(5).answer!!.remind)
+            assertEquals("", it.toggleReminder(0).answer!!.remind)
             assertEquals("", it.toggleTime("21:00").time)
             assertEquals("2031-02-03", it.pickDay("2031-02-03").also { now ->
                 assertEquals(-1, now.selected)

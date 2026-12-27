@@ -14,6 +14,7 @@ using mandua::DayTime;
 using mandua::Due;
 using mandua::Moment;
 using mandua::ReadDay;
+using mandua::ReadReminds;
 using mandua::ReadTimeField;
 using mandua::WriteDay;
 using Part = mandua::DatePicker::Part;
@@ -226,41 +227,66 @@ TEST_CASE("date picker: the reminders depend on whether there is a time") {
     return all;
   };
   DatePicker picker(kNow);
-  CHECK(labels(picker) == "[No] At 09:00 ");
-  picker.StepRemind(1);
+  CHECK(labels(picker) == "At 09:00 At 18:00 [No] ");
+  picker.ToggleRemind(0);
   CHECK(picker.Summary() == "Tue 29 Dec 2026, reminds at 09:00");
-  picker.StepRemind(1);
-  CHECK(labels(picker) == "No [At 09:00] ");
   picker.ToggleTime(DayTime(21 * 60));
-  CHECK(labels(picker) == "[At the time] 10 min 1 hour 1 day No ");
+  CHECK(labels(picker) == "[At the time] 10 min 30 min 1 hour 1 day No ");
   CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00");
-  picker.ChooseRemind(2);
+  // Several at once.
+  picker.ToggleRemind(3);
+  picker.ToggleRemind(4);
+  CHECK(labels(picker) == "[At the time] 10 min 30 min [1 hour] [1 day] No ");
+  CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00, 3 reminders");
+  CHECK(picker.Answer()->due->reminds == ReadReminds("remind:0m,1h,1d"));
+  picker.ToggleRemind(9);
+  picker.ToggleRemind(0);
+  picker.ToggleRemind(4);
   CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00, reminds 1 hour before");
-  CHECK(picker.Answer()->due->remind == mandua::ReadRemind("remind:1h"));
-  picker.ChooseRemind(9);
-  CHECK(labels(picker) == "At the time 10 min [1 hour] 1 day No ");
+  // Taking the last one off is never, and so is saying it.
+  picker.ToggleRemind(3);
+  CHECK(labels(picker) == "At the time 10 min 30 min 1 hour 1 day [No] ");
+  CHECK(picker.Answer()->due->reminds == ReadReminds("remind:no"));
+  picker.ToggleRemind(0);
+  CHECK(picker.Answer()->due->reminds.empty());
+  picker.ToggleRemind(1);
+  picker.ToggleRemind(5);
+  CHECK(picker.Answer()->due->reminds == ReadReminds("remind:no"));
   // Each keeps its own.
   picker.SetTime("");
-  CHECK(labels(picker) == "No [At 09:00] ");
+  CHECK(labels(picker) == "[At 09:00] At 18:00 No ");
   picker.SetQuery("no date");
   CHECK(picker.Reminders().empty());
   picker.StepRemind(1);
+  picker.ToggleRemind(picker.RemindAt());
   CHECK_FALSE(picker.Answer()->due);
 }
 
-TEST_CASE("date picker: a reminder of another length stays among them") {
-  const Due before{kNow.day, DayTime(21 * 60),
-                   mandua::ReadRemind("remind:45m")};
-  DatePicker picker(kNow, before);
-  CHECK(picker.Answer()->due->remind == before.remind);
-  REQUIRE(picker.Reminders().size() == 6);
-  CHECK(picker.Reminders().back().label == "45 min");
+TEST_CASE("date picker: the keyboard goes along the reminders") {
+  DatePicker picker(kNow, Due{kNow.day, DayTime(21 * 60)});
   picker.StepRemind(-1);
-  CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00, no reminder");
-  CHECK(picker.Reminders().size() == 6);
+  CHECK(picker.RemindAt() == 0);
+  for (int i = 0; i < 9; ++i) picker.StepRemind(1);
+  CHECK(picker.RemindAt() == 5);
+  CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00");
+  picker.SetTime("");
+  CHECK(picker.RemindAt() == 2);
+}
+
+TEST_CASE("date picker: reminders of other lengths stay among them") {
+  const Due before{kNow.day, DayTime(21 * 60),
+                   ReadReminds("remind:45m,1h,08:00")};
+  DatePicker picker(kNow, before);
+  CHECK(picker.Answer()->due->reminds == before.reminds);
+  REQUIRE(picker.Reminders().size() == 8);
+  CHECK(picker.Reminders()[3].label == "45 min");
+  CHECK(picker.Reminders()[6].label == "At 08:00");
+  picker.ToggleRemind(3);
+  CHECK(picker.Answer()->due->reminds == ReadReminds("remind:1h,08:00"));
+  CHECK(picker.Reminders().size() == 8);
 
   // The task keeps its day if only this changes.
   DatePicker later(kNow, Due{*ReadDay("2027-01-04")});
-  later.StepRemind(1);
-  CHECK(later.Summary() == "Mon 4 Jan 2027, reminds at 09:00");
+  later.ToggleRemind(1);
+  CHECK(later.Summary() == "Mon 4 Jan 2027, reminds at 18:00");
 }

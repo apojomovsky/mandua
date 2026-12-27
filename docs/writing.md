@@ -57,12 +57,13 @@ ticks such a task for good.
 ### Reminders
 
 A task with an hour reminds you then, with a notification on the phone and on Linux. *Remind*,
-below the hours in the date form, changes that. So do these words:
+below the hours in the date form, changes that: choose as many as you want. So do these words:
 
 | Word | Reminds |
 | --- | --- |
 | `remind:10m`, `remind:1h`, `remind:1d` | That long before the hour |
 | `remind:09:00` | At that time of the day when it is due, also without an hour |
+| `remind:0m,1h,1d` | Several times; `0m` is at the hour |
 | `remind:no` | Never |
 
 *Done* in the notification ticks the task, and *In an hour* tells you again. Touch or click

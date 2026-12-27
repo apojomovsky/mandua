@@ -227,6 +227,30 @@ class EditorTest : EditorHost {
         assertEquals(text, editor.contents)
     }
 
+    /** The cursor is often far away, such as at the end of a list that was just written. */
+    @Test
+    fun tickingStaysInPlace() {
+        val list = (1..200).joinToString("\n") { "- [ ] item $it" }
+        for (repeats in listOf(false, true)) {
+            val text = if (repeats) list.replace("item 8\n", "item 8 due:2026-01-01 every:day\n") else list
+            load(text, text.length)
+            val scroller = editor.parent as ScrollView
+            on { scroller.scrollTo(0, 0) }
+            SystemClock.sleep(300)
+            assertEquals(0, scroller.scrollY)
+            val at = text.indexOf("- [ ] item 8")
+            tap(x(at) + editor.paddingLeft + 5, editor.yOf(at) + lineHeight(at) / 2f)
+            SystemClock.sleep(500)
+            settle()
+            assertEquals(1, edits.size)
+            assertEquals("The page moved", 0, scroller.scrollY)
+            // Writing goes on where the cursor is, and that has to be seen.
+            press(KeyEvent.KEYCODE_X)
+            SystemClock.sleep(300)
+            assertTrue("The cursor is out of sight", scroller.scrollY > 0)
+        }
+    }
+
     private fun type(text: String) {
         instrumentation.sendStringSync(text)
         settle()

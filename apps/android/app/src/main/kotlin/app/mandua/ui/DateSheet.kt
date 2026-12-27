@@ -1,5 +1,6 @@
 package app.mandua.ui
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,17 +17,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -50,11 +62,13 @@ import app.mandua.core.DateForm
 import app.mandua.core.Due
 import app.mandua.core.Notebook
 import app.mandua.core.tr
+import java.time.LocalTime
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /**
- * Asks from below when a task is due. A tap on a row answers; one on a day or an hour only chooses
- * it, as the other may follow.
+ * Asks from below when a task is due, at what time and when to remind of it. Everything only
+ * chooses, and stays in sight, until the button sets it.
  *
  * @param before the date that there is.
  * @param onDue called with the new one, which may be none.
@@ -70,22 +84,48 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
         )
     var form by remember { mutableStateOf<DateForm?>(null) }
     var query by remember { mutableStateOf("") }
-    var time by remember { mutableStateOf(before.time) }
+    var clock by remember { mutableStateOf(false) }
     LaunchedEffect(before) { form = actions.model.askDate { openDateForm(before) } }
 
-    fun step(answer: Boolean = false, retime: Boolean = false, work: Notebook.() -> DateForm) {
-        scope.launch {
-            val now = actions.model.askDate(work) ?: return@launch
-            form = now
-            if (retime) time = now.time
-            if (!answer) return@launch
-            val due = now.answer ?: return@launch
-            onDismiss()
-            onDue(due)
+    fun step(work: Notebook.() -> DateForm) {
+        scope.launch { form = actions.model.askDate(work) ?: return@launch }
+    }
+    fun accept() {
+        val due = form?.answer ?: return
+        onDismiss()
+        onDue(due)
+    }
+
+    val time = form?.answer?.time.orEmpty()
+    // The hours and the reminders.
+    val rest: @Composable (DateForm) -> Unit = { now ->
+        if (now.reminders.isNotEmpty()) {
+            Label(tr("Time"))
+            Chips {
+                for (usual in now.times) {
+                    Chip(usual.chosen, usual.time, usual.time) { step { toggleTime(usual.time) } }
+                }
+                // Any other one, which says itself once it is chosen.
+                val other = time.isNotEmpty() && now.times.none { it.chosen }
+                Chip(other, if (other) time else tr("Other..."), "otherTime") { clock = true }
+                if (other) {
+                    SignButton(R.drawable.icon_close, tr("No time")) {
+                        step { toggleTime(time) }
+                    }
+                }
+            }
+            Label(tr("Remind"))
+            Chips {
+                for ((i, one) in now.reminders.withIndex()) {
+                    Chip(one.chosen, one.label, "remind$i") { step { toggleReminder(i) } }
+                }
+            }
+            Silent(actions)
         }
     }
-    val done = KeyboardActions(onDone = { step(answer = true) { typeTime(time) } })
-    val keys = KeyboardOptions(imeAction = ImeAction.Done)
+
+    // Below a long calendar nobody would find them. Only a phone on its side lacks the room.
+    val pinned = LocalWindowInfo.current.containerDpSize.height >= 480.dp
 
     ModalBottomSheet(
         onDismiss,
@@ -110,68 +150,49 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
                 Modifier.fillMaxWidth().testTag("date"),
                 placeholder = { Text(tr("fri 9pm, in 3 days, 14 jan")) },
                 singleLine = true,
-                keyboardOptions = keys,
-                keyboardActions = done,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { accept() }),
             )
-            for ((i, choice) in now.choices.withIndex()) {
-                Choice(choice, i == now.selected) { step(answer = true) { chooseDate(i) } }
-            }
-            if (now.choices.isEmpty()) {
-                Text(
-                    tr("No such date"),
-                    Modifier.padding(vertical = 14.dp),
-                    color = LocalColours.current.muted.shown,
-                )
-            }
             if (query.isEmpty()) {
+                Chips {
+                    for ((i, choice) in now.choices.withIndex()) {
+                        Chip(i == now.selected, choice.label, "sheetChoice$i") {
+                            step { chooseDate(i) }
+                        }
+                    }
+                }
                 Calendar(now, { months -> step { turnMonth(months) } }) { day ->
                     step { pickDay(day) }
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                for (usual in now.times) {
-                    FilterChip(
-                        usual.chosen,
-                        { step(retime = true) { toggleTime(usual.time) } },
-                        { Text(usual.time) },
+            } else {
+                for ((i, choice) in now.choices.withIndex()) {
+                    Choice(choice, i == now.selected) { step { chooseDate(i) } }
+                }
+                if (now.choices.isEmpty()) {
+                    Text(
+                        tr("No such date"),
+                        Modifier.padding(vertical = 14.dp),
+                        color = LocalColours.current.muted.shown,
                     )
                 }
             }
-            OutlinedTextField(
-                time,
-                {
-                    time = it
-                    step { typeTime(it) }
-                },
-                Modifier.fillMaxWidth().testTag("time"),
-                label = { Text(tr("Time")) },
-                isError = !now.timeIsValid,
-                singleLine = true,
-                keyboardOptions = keys,
-                keyboardActions = done,
-            )
-            if (now.reminders.isNotEmpty()) {
-                Text(
-                    tr("Remind"),
-                    Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((i, one) in now.reminders.withIndex()) {
-                        FilterChip(
-                            one.chosen,
-                            { step { chooseReminder(i) } },
-                            { Text(one.label) },
-                            Modifier.testTag("remind$i"),
-                        )
-                    }
-                }
+            if (!pinned) rest(now)
+        }
+        if (clock) {
+            Clock(time, { clock = false }) {
+                clock = false
+                // The one of the field for dates would win otherwise.
+                step { if (it == time) typeTime(it) else toggleTime(it) }
             }
         }
         // Always in sight.
+        if (pinned) {
+            Column(
+                Modifier.semantics { testTagsAsResourceId = true }.padding(horizontal = 20.dp)
+            ) {
+                rest(now)
+            }
+        }
         Row(
             Modifier.semantics { testTagsAsResourceId = true }
                 .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -183,7 +204,7 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
                 style = MaterialTheme.typography.titleSmall,
             )
             Button(
-                { step(answer = true) { typeTime(time) } },
+                { accept() },
                 Modifier.padding(start = 12.dp).testTag("set"),
                 enabled = now.answer != null,
             ) {
@@ -191,6 +212,114 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
             }
         }
     }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(
+        text,
+        Modifier.padding(top = 8.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = LocalColours.current.muted.shown,
+    )
+}
+
+@Composable
+private fun Chip(chosen: Boolean, label: String, tag: String, onClick: () -> Unit) {
+    FilterChip(
+        chosen,
+        onClick,
+        { Text(label) },
+        Modifier.testTag(tag),
+        border =
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = chosen,
+                borderColor = LocalColours.current.muted.shown.copy(alpha = 0.5f),
+            ),
+    )
+}
+
+@Composable
+private fun Chips(content: @Composable () -> Unit) {
+    // They wrap, and with the usual room for a finger they would take that of the calendar.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            content()
+        }
+    }
+}
+
+/** Says that reminders would not be seen, and leads to what changes that. */
+@Composable
+private fun Silent(actions: Actions) {
+    val settings by actions.model.settings.collectAsState()
+    val text =
+        when {
+            !settings.reminders -> tr("Reminders are off on this phone")
+            !actions.notifies -> tr("Android blocks notifications, so nothing reminds")
+            else -> return
+        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalColours.current.muted.shown,
+        )
+        TextButton(
+            {
+                if (settings.reminders) actions.allowNotifications()
+                else actions.model.change(settings.copy(reminders = true))
+            },
+            Modifier.testTag("allow"),
+        ) {
+            Text(if (settings.reminders) tr("Allow") else tr("Turn On"))
+        }
+    }
+}
+
+/** A clock to touch, or fields to type in, for any time. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun Clock(time: String, onDismiss: () -> Unit, onTime: (String) -> Unit) {
+    val at =
+        remember {
+            runCatching { LocalTime.parse(time) }
+                .getOrElse { LocalTime.now().plusHours(1).withMinute(0) }
+        }
+    // Follows the phone in showing 24 hours, or 12 and a half of the day.
+    val state = rememberTimePickerState(at.hour, at.minute, DateFormat.is24HourFormat(LocalContext.current))
+    var typing by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismiss,
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (typing) TimeInput(state) else TimePicker(state)
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton({ typing = !typing }) {
+                    Text(if (typing) tr("Clock") else tr("Type It"))
+                }
+                TextButton(onDismiss) { Text(tr("Cancel")) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                { onTime("%02d:%02d".format(Locale.ROOT, state.hour, state.minute)) },
+                Modifier.testTag("setTime"),
+            ) {
+                Text(tr("Set Time"))
+            }
+        },
+    )
 }
 
 @Composable
@@ -239,12 +368,13 @@ private fun Calendar(form: DateForm, onMonths: (Int) -> Unit, onDay: (String) ->
             )
         }
     }
-    for (week in form.days.chunked(7)) {
+    // The last week is often of the next month only.
+    for (week in form.days.chunked(7).filter { week -> week.any { it.within } }) {
         Row {
             for (cell in week) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.size(44.dp)
+                        Modifier.size(40.dp)
                             .clip(CircleShape)
                             .background(
                                 if (cell.chosen) MaterialTheme.colorScheme.primary

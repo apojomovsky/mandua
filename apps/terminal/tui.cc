@@ -2753,6 +2753,9 @@ class Tui : public ftxui::ComponentBase {
     } else if (part == Part::kRemind) {
       if (event == Event::ArrowLeft) picker_->StepRemind(-1);
       if (event == Event::ArrowRight) picker_->StepRemind(1);
+      if (event == Event::Character(' ')) {
+        picker_->ToggleRemind(picker_->RemindAt());
+      }
     } else if (part == Part::kTime) {
       hour_->OnEvent(std::move(event));
       picker_->SetTime(hour_text_);
@@ -2824,7 +2827,7 @@ class Tui : public ftxui::ComponentBase {
     for (std::size_t i = 0; i < remind_boxes_.size(); ++i) {
       if (!in(remind_boxes_[i])) continue;
       picker_->GoTo(DatePicker::Part::kRemind);
-      return picker_->ChooseRemind(i);
+      return picker_->ToggleRemind(i);
     }
     if (in(hour_box_)) return GoToPart(DatePicker::Part::kTime);
     if (!HasCalendar()) return;
@@ -2929,6 +2932,8 @@ class Tui : public ftxui::ComponentBase {
       auto choice = text(choices[i].label);
       choice = choices[i].chosen ? choice | inverted
                                  : choice | color(Colours().accent);
+      // The keyboard is at one, which Space chooses.
+      if (here && i == picker_->RemindAt()) choice = choice | bold | underlined;
       row.push_back(choice | reflect(remind_boxes_[i]));
       row.push_back(text(" "));
     }

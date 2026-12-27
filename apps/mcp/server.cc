@@ -359,8 +359,8 @@ Json SyncNow(const SyncNotes& sync) {
 }
 
 // As the word in a note, without its name.
-std::string RemindWord(const Remind& remind) {
-  const auto word = WriteRemind(remind);
+std::string RemindWord(const Reminds& reminds) {
+  const auto word = WriteReminds(reminds);
   return word.substr(word.find(':') + 1);
 }
 
@@ -372,7 +372,9 @@ Json Told(const DueTask& one) {
                {"title", IsValidUtf8(task.title) ? task.title : ""},
                {"due", WriteDay(task.due->day)}};
   if (task.due->time) told["at"] = WriteTime(*task.due->time);
-  if (task.due->remind) told["remind"] = RemindWord(*task.due->remind);
+  if (!task.due->reminds.empty()) {
+    told["remind"] = RemindWord(task.due->reminds);
+  }
   return told;
 }
 
@@ -438,13 +440,15 @@ Json ChangeTask(Workspace& workspace, const Json& arguments) {
     if (!change.due) {
       throw std::invalid_argument("A task without a date cannot remind");
     }
-    const auto remind = ReadRemind("remind:" + word);
-    if (word != "default" && !RemindFor(*change.due, remind)) {
+    const auto reminds = ReadReminds("remind:" + word);
+    // All of them have to be possible, not only some.
+    if (word != "default" &&
+        (reminds.empty() || RemindsFor(*change.due, reminds) != reminds)) {
       throw std::invalid_argument(
           "`remind` has to be like 10m, 1h or 1d, for a task with a time, or "
-          "else 09:00, no or default");
+          "else 09:00; several of them, like 0m,1h; or no or default");
     }
-    change.due->remind = remind;
+    change.due->reminds = reminds;
     change.move = true;
   }
   std::size_t line = 1;
@@ -528,16 +532,16 @@ constexpr std::array<Tool, 22> kTools = {{
      "Add a task at the end of a note, by default the one the user has for "
      "that. The text may end with a date, like `tomorrow 9pm`; without one it "
      "is due today. After the date it may say when to remind: `remind:10m`, "
-     "`remind:1h` or `remind:1d` before its time, `remind:09:00` or "
-     "`remind:no`.",
+     "`remind:1h` or `remind:1d` before its time, `remind:09:00`, several like "
+     "`remind:0m,1h,1d`, or `remind:no`.",
      "text id?", false, false, AddTask},
     {"change_task",
      "Tick or move a task. `id`, `line` and `text` are as list_tasks gives "
      "them. `done` is true or false; one that repeats goes to its next date "
      "instead, told as `next`. `due` is a date like `2027-01-31 21:00` "
      "or `next friday`, or `none` to take it away. `remind` is `10m`, `1h` or "
-     "`1d` before its time, a time like `09:00`, `no`, or `default` for the "
-     "usual.",
+     "`1d` before its time, a time like `09:00`, several of them like "
+     "`0m,1h,1d`, `no`, or `default` for the usual.",
      "id line text done? due? remind?", false, true, ChangeTask},
     {"export_pdf",
      "Get a note as a PDF file, to share or print. It writes nothing: the file "

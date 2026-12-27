@@ -84,15 +84,31 @@ class NotesTest : Phone() {
         tap(By.res(today.plusDays(1).toString()))
         // An hour may follow.
         tap("21:00")
+        // It reminds then, and also before.
+        see(By.res("remind0").checked(true))
+        tap("10 min")
+        tap("1 day")
+        see(By.res("remind0").checked(true))
         picture("anHourIsChosen")
         tap(By.res("set"))
         gone(By.res("date"))
-        says("- [ ] Sow due:${today.plusDays(1)} at:21:00")
+        says("- [ ] Sow due:${today.plusDays(1)} at:21:00 remind:0m,10m,1d")
         // The one that is there can be changed.
         val last = see(By.desc("Checklist")).visibleBounds
         device.swipe(last.centerX(), last.centerY(), last.left / 3, last.centerY(), 20)
         press("Set Date")
-        tap("Today")
+        tap(By.res("sheetChoice0"))
+        // Choosing a day leaves the rest in sight.
+        tap("10 min")
+        tap("1 day")
+        tap(By.res("otherTime"))
+        tap("Type It")
+        picture("anyHour")
+        tap("Clock")
+        picture("aClock")
+        tap("Cancel")
+        see(By.res("remind0").checked(true))
+        tap(By.res("set"))
         says("- [ ] Sow due:$today at:21:00")
         press("Back")
 
@@ -115,6 +131,33 @@ class NotesTest : Phone() {
         press("Back")
         text("Garden")
         see(By.res("due"))
+    }
+
+    /** On any phone, whatever month it is, the form shows that it can remind. */
+    @Test
+    fun aSmallPhoneShowsTheReminders() {
+        device.executeShellCommand("wm size 1080x1700")
+        try {
+            newNote("Small")
+            press("Checklist")
+            type("Dig")
+            tap("Date...")
+            see(By.res("date"))
+            see(By.res("remind0"))
+            picture("aSmallPhone")
+            tap(By.res("otherTime"))
+            see(By.res("setTime")).click()
+            see(By.res("remind0").checked(true))
+            tap("1 hour")
+            tap(By.res("set"))
+            gone(By.res("date"))
+            says("remind:0m,1h")
+            // It is there again for the same task, with what was chosen.
+            tap("Time and Reminders...")
+            see(By.res("remind3").checked(true))
+        } finally {
+            device.executeShellCommand("wm size reset")
+        }
     }
 
     @Test

@@ -207,13 +207,14 @@ std::optional<Due> DueOf(const Json& json) {
   const auto day = ReadDay(json.value("day", std::string()));
   if (!day) return std::nullopt;
   return Due{*day, ReadTime(json.value("time", std::string())),
-             ReadRemind(json.value("remind", std::string()))};
+             ReadReminds(json.value("remind", std::string()))};
 }
 
 Json Told(const std::optional<Due>& due) {
   return {{"day", due ? WriteDay(due->day) : ""},
           {"time", due && due->time ? WriteTime(*due->time) : ""},
-          {"remind", due && due->remind ? WriteRemind(*due->remind) : ""}};
+          {"remind",
+           due && !due->reminds.empty() ? WriteReminds(due->reminds) : ""}};
 }
 
 const char* NameOf(TodayRow::Kind kind) {
@@ -781,7 +782,7 @@ class Notebook::Impl {
       }
     }
     if (input.contains("remind")) {
-      picker_->ChooseRemind(Number(input, "remind"));
+      picker_->ToggleRemind(Number(input, "remind"));
     }
     if (input.contains("choose")) picker_->Select(Number(input, "choose"));
     if (input.contains("months")) {

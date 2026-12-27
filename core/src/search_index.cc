@@ -38,7 +38,7 @@ std::string LiteralPhrase(std::string_view phrase) {
 }
 
 // Bump the version, and drop the old tables, when the layout changes.
-constexpr int kLayout = 5;
+constexpr int kLayout = 6;
 constexpr std::size_t kLineLimit = 200;
 
 // The line starting before `at`, without cutting a UTF-8 sequence in half.
@@ -88,7 +88,7 @@ void Migrate(sqlite3* database) {
           " modified INTEGER NOT NULL, size INTEGER NOT NULL);"
           "CREATE VIRTUAL TABLE bodies USING fts5("
           "id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2');"
-          "PRAGMA user_version = 5");
+          "PRAGMA user_version = 6");
 }
 
 std::unordered_map<std::string, Entry> Indexed(sqlite3* database) {
@@ -206,7 +206,8 @@ std::vector<std::string> SearchIndex::Refresh(const MarkdownStore& store) {
         Bind(database, put_task.get(), 5, task.source);
         Bind(database, put_task.get(), 6, task.title);
         Bind(database, put_task.get(), 7,
-             task.due->remind ? WriteRemind(*task.due->remind) : std::string());
+             task.due->reminds.empty() ? std::string()
+                                       : WriteReminds(task.due->reminds));
         Run(database, put_task.get());
       }
     }
@@ -308,7 +309,7 @@ std::vector<DueTask> SearchIndex::Tasks(Day last) const {
     DueTask one;
     one.id = sql::Column(query.get(), 0);
     one.task.due = Due{*day, ReadTime(sql::Column(query.get(), 2)),
-                       ReadRemind(sql::Column(query.get(), 6))};
+                       ReadReminds(sql::Column(query.get(), 6))};
     one.task.source = sql::Column(query.get(), 3);
     one.task.title = sql::Column(query.get(), 4);
     one.task.line =

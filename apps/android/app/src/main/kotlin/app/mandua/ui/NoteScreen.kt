@@ -452,6 +452,7 @@ private fun Helpers(actions: Actions, editing: Editing) {
     var typed by remember { mutableIntStateOf(-1) }
     // Of a task that has none: the date being typed, or empty.
     var undated by remember { mutableStateOf<String?>(null) }
+    var dated by remember { mutableStateOf(false) }
     LaunchedEffect(editing.moves, editing.focused) {
         // Not at every key.
         delay(60)
@@ -461,11 +462,13 @@ private fun Helpers(actions: Actions, editing: Editing) {
             link = null
             names = emptyList()
             undated = null
+            dated = false
             return@LaunchedEffect
         }
         val text = view.contents
         val task = actions.model.taskAt(text, at)
         undated = if (task == null || task.there) null else view.typed?.label.orEmpty()
+        dated = task != null && task.there
         val begin = linkBeingTyped(text, at)
         typed = begin
         names =
@@ -473,7 +476,7 @@ private fun Helpers(actions: Actions, editing: Editing) {
         link = if (begin < 0) actions.model.linkAt(text, at) else null
     }
     val dates = undated.takeIf { names.isEmpty() }
-    if (link == null && names.isEmpty() && dates == null) return
+    if (link == null && names.isEmpty() && dates == null && !dated) return
     Row(
         Modifier.fillMaxWidth()
             .horizontalScroll(rememberScrollState())
@@ -515,6 +518,8 @@ private fun Helpers(actions: Actions, editing: Editing) {
             chip(tr("Today")) { editing.setDate(Due(today.toString())) }
             chip(tr("Tomorrow")) { editing.setDate(Due(today.plusDays(1).toString())) }
             chip(tr("Date...")) { editing.onDate() }
+        } else if (dated && names.isEmpty()) {
+            chip(tr("Time and Reminders...")) { editing.onDate() }
         }
     }
 }

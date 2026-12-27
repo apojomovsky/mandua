@@ -144,11 +144,11 @@ key ctrl+e
 key Escape
 # When to remind is after the hour, and goes with it.
 key ctrl+e
-key Tab Tab Tab Right Right
+key Tab Tab Tab Right Right Right space
 shot remind
 key Return
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:08:00 remind:1h"
+has Plan "- [ ] Someday due:$(day 8) at:08:00 remind:0m,1h"
 shot reminds
 key ctrl+z
 key ctrl+s

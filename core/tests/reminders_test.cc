@@ -189,3 +189,32 @@ TEST_CASE("reminders: notes that cannot be told apart from new ones") {
                  std::string(kRent) + "- [ ] b due:2026-12-29 at:21:31\n");
   CHECK(reminders.Check(Fixture::At(22, 30)).show.size() == 1);
 }
+
+TEST_CASE("reminders: a task can remind several times") {
+  Fixture fixture(
+      "- [ ] Exam due:2026-12-29 at:21:00 every:day remind:0m,1h,3h\n");
+  CHECK(fixture.Tell(Fixture::At(17)).empty());
+  CHECK(fixture.check.next == Fixture::At(18));
+  CHECK(fixture.Tell(Fixture::At(18)) == "Exam: Today, 21:00 - Plan");
+  CHECK(fixture.check.next == Fixture::At(20));
+  // The next one takes the place of the one before.
+  const auto first = fixture.tag;
+  CHECK(fixture.Tell(Fixture::At(20)) == "Exam: Today, 21:00 - Plan");
+  CHECK(fixture.check.remove == std::vector<std::string>{first});
+  CHECK(fixture.Tell(Fixture::At(20, 1)).empty());
+  CHECK(fixture.check.remove.empty());
+  // Once it is done, nothing is left of that day.
+  CHECK(fixture.reminders.Done(fixture.tag, *ReadDay("2026-12-29")));
+  CHECK(fixture.Tell(Fixture::At(21)).empty());
+  CHECK(fixture.check.remove == std::vector<std::string>{fixture.tag});
+  CHECK(fixture.check.next == Fixture::At(18, 0, 1));
+}
+
+TEST_CASE("reminders: a task whose reminders were missed is told once") {
+  Fixture fixture(
+      "- [ ] Exam due:2026-12-29 at:21:00 remind:0m,10m,1h\n"
+      "- [ ] Bus due:2026-12-29 at:18:00 remind:0m,1h\n");
+  CHECK(fixture.Tell(Fixture::At(21)) ==
+        "Bus: Today, 18:00 - Plan | Exam: Today, 21:00 - Plan");
+  CHECK(fixture.Tell(Fixture::At(21, 1)).empty());
+}

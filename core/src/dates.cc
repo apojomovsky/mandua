@@ -575,7 +575,7 @@ Due Phrase::When(const Moment& now, const std::optional<Due>& before) const {
   } else if (time && *time <= now.time) {
     due.day = AddDays(now.day, 1);
   }
-  if (before) due.remind = RemindFor(due, before->remind);
+  if (before) due.reminds = RemindsFor(due, before->reminds);
   return due;
 }
 
@@ -633,16 +633,17 @@ std::string FullDate(const Due& due) {
 }
 
 std::string WithRemind(std::string date, const Due& due) {
-  if (due.remind) date += ", " + RemindName(*due.remind);
+  if (!due.reminds.empty()) date += ", " + RemindName(due.reminds);
   return date;
 }
 
-std::optional<Remind> RemindFor(const Due& due,
-                                const std::optional<Remind>& remind) {
-  if (remind && remind->kind == Remind::Kind::kBefore && !due.time) {
-    return std::nullopt;
+Reminds RemindsFor(const Due& due, Reminds reminds) {
+  if (!due.time) {
+    std::erase_if(reminds, [](const Remind& one) {
+      return one.kind == Remind::Kind::kBefore;
+    });
   }
-  return remind;
+  return reminds;
 }
 
 Instant InstantOf(Day day, DayTime time) {
@@ -677,27 +678,25 @@ Moment MomentOf(Instant instant) {
           DayTime(local.tm_hour * 60 + local.tm_min)};
 }
 
-std::optional<Instant> RemindsAt(const Due& due) {
-  if (!due.remind) {
-    if (!due.time) return std::nullopt;
-    return InstantOf(due.day, *due.time);
+std::vector<Instant> RemindsAt(const Due& due) {
+  std::vector<Instant> all;
+  if (due.reminds.empty() && due.time) {
+    all.push_back(InstantOf(due.day, *due.time));
   }
-  switch (due.remind->kind) {
-    case Remind::Kind::kAt:
-      return InstantOf(due.day, due.remind->amount);
-    case Remind::Kind::kBefore: {
-      if (!due.time) return std::nullopt;
+  for (const Remind& one : due.reminds) {
+    if (one.kind == Remind::Kind::kAt) {
+      all.push_back(InstantOf(due.day, one.amount));
+    } else if (one.kind == Remind::Kind::kBefore && due.time) {
       // Days are those of the calendar, and hours those of a clock.
       const auto days =
-          std::chrono::duration_cast<std::chrono::days>(due.remind->amount);
-      return InstantOf(AddDays(due.day, -static_cast<int>(days.count())),
-                       *due.time) -
-             (due.remind->amount - days);
+          std::chrono::duration_cast<std::chrono::days>(one.amount);
+      const Day day = AddDays(due.day, -static_cast<int>(days.count()));
+      all.push_back(InstantOf(day, *due.time) - (one.amount - days));
     }
-    case Remind::Kind::kNever:
-      break;
   }
-  return std::nullopt;
+  std::sort(all.begin(), all.end());
+  all.erase(std::unique(all.begin(), all.end()), all.end());
+  return all;
 }
 
 std::string MonthName(Day day) {
