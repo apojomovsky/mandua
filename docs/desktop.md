@@ -47,7 +47,8 @@ terminal app work too:
 *Export to PDF* in the File menu [makes a file to share](writing.md#exporting-to-pdf).
 
 The row at the top has the menus, the name of the note, and buttons to show the sidebar and the
-backlinks. The buttons at the end of the tabs show the note formatted, or beside its text. The
+backlinks. It is the title bar too: drag it to move the window. With *System title bar* in the
+settings, or with `GTK_CSD=0`, the desktop adds its own. The buttons at the end of the tabs show the note formatted, or beside its text. The
 foot of the sidebar tells about the connection, and synchronizes when clicked; *Settings* is
 beside it.
 
@@ -63,7 +64,7 @@ In *Today*, the arrows move, `Space` ticks, `Enter` opens the note, `Ctrl+E` cha
 `Ctrl+Z` undoes and `Esc` goes back to the notes.
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
-your main one. They cover the language, Vim mode, dark or light theme, accent colour, zoom, editor font
+your main one. They cover the language, Vim mode, dark or light theme, accent colour, zoom, title bar, editor font
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
 autosave delay and automatic sync. *Sync Now* is in the File menu and the command palette.
 

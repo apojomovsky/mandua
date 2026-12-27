@@ -94,6 +94,10 @@ menubar {
   min-height: @38px@;
 }
 menubar > menuitem { padding: 0 8px; margin: 5px 0; border-radius: 6px; }
+headerbar {
+  background-image: none; background-color: @sidebar@; border: none;
+  box-shadow: none; padding: 0; min-height: 0;
+}
 .mandua-row { background-color: @sidebar@; }
 .mandua-row > image { margin: 0 8px 0 12px; }
 .mandua-row > label {

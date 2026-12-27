@@ -1,0 +1,167 @@
+#!/bin/sh
+# Uses the title bar of the app on a virtual X server.
+# Usage: xvfb-run gui_title.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+notes=$(mktemp -d)
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "$notes"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui title test: $1" >&2
+  import -window root "$shots/failure.png" || true
+  exit 1
+}
+
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+. "$(dirname "$0")/window.sh"
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.3
+}
+
+shot() {
+  sleep 0.3
+  import -window root "$shots/$1.png"
+}
+
+mkdir -p "$shots" "$notes/.mandua"
+echo "A note" >"$notes/Note.md"
+openbox >/dev/null 2>&1 &
+wm=$!
+sleep 0.5
+start() {
+  "$app" "$notes" 2>"$notes/errors" &
+  pid=$!
+  eventually xdotool search --onlyvisible --class mandua-gui
+  window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
+  xdotool windowactivate --sync "$window"
+}
+
+# How much the desktop adds around the window, on top.
+frame() {
+  xprop -id "$window" _NET_FRAME_EXTENTS | sed 's/.*= //' | cut -d, -f3 | tr -d ' '
+}
+
+# Where the window is, or how large, as "<a> <b>".
+place() {
+  xdotool getwindowgeometry --shell "$window" | sed -n 's/^[XY]=//p' | xargs
+}
+size() {
+  xdotool getwindowgeometry --shell "$window" |
+    sed -n 's/^\(WIDTH\|HEIGHT\)=//p' | xargs
+}
+
+# The other window that is open, as "<x> <y> <width>".
+other() {
+  for id in $(xdotool search --onlyvisible --class mandua-gui 2>/dev/null); do
+    [ "$id" = "$window" ] ||
+      xdotool getwindowgeometry --shell "$id" |
+      sed -n 's/^\(X\|Y\|WIDTH\)=//p' | xargs
+  done | sort -u | tail -n 1
+}
+
+# The tests of the rest run with the title bar of the desktop.
+unset GTK_CSD
+start
+resize 1000 600
+xdotool windowmove --sync "$window" 100 80
+sleep 0.3
+shot start
+[ "$(frame)" = 0 ] || fail "there are two title bars: $(frame)"
+
+# The logo of the row is the only one: before it there is nothing.
+import -window "$window" -crop 10x24+1+8 +repage "$notes/area.png"
+[ "$(identify -format %k "$notes/area.png")" -le 6 ] || fail "two logos"
+
+# Pulling at its empty part moves the window.
+xdotool mousemove --window "$window" 600 19 mousedown 1
+for step in 1 2 3 4 5; do
+  xdotool mousemove_relative 20 10
+  sleep 0.05
+done
+xdotool mouseup 1
+sleep 0.4
+[ "$(place)" = "200 130" ] || fail "it was not moved: $(place)"
+
+# A double click makes the window as large as the screen, and small again.
+double() {
+  sleep 0.6
+  xdotool mousemove --window "$window" 600 19 click --repeat 2 --delay 80 1
+  sleep 0.8
+}
+double
+[ "$(size)" = "1280 800" ] || fail "it does not fill the screen: $(size)"
+double
+[ "$(size)" = "1000 600" ] || fail "it does not go back: $(size)"
+
+# So does the button for it, which then offers the way back.
+xdotool mousemove --window "$window" 948 19 click 1
+sleep 0.8
+[ "$(size)" = "1280 800" ] || fail "the button does not fill the screen: $(size)"
+shot full
+xdotool mousemove --window "$window" 1228 19 click 1
+sleep 0.8
+[ "$(size)" = "1000 600" ] || fail "the button does not go back: $(size)"
+
+# And the one that puts the window away.
+xdotool mousemove --window "$window" 918 19 click 1
+sleep 0.5
+xprop -id "$window" WM_STATE | grep -q Iconic || fail "it was not put away"
+xdotool windowmap --sync "$window" windowactivate --sync "$window"
+sleep 0.5
+
+# The menus open under it, and Quick Open in the middle of the window.
+xdotool mousemove --window "$window" 80 19 click 1
+sleep 0.4
+shot menu
+set -- $(other)
+[ $# = 3 ] || fail "no menu"
+[ "$2" -gt 150 ] && [ "$2" -lt 180 ] || fail "the menu is not below: $*"
+key Escape Escape
+key ctrl+p
+shot quick-open
+set -- $(other)
+[ $# = 3 ] || fail "no Quick Open"
+middle=$(($1 + $3 / 2))
+[ "$middle" -gt 690 ] && [ "$middle" -lt 710 ] ||
+  fail "Quick Open is not in the middle: $*"
+key Escape
+
+# Its button closes the window, which saves the note.
+key ctrl+End
+xdotool type --delay 30 " typed"
+xdotool mousemove --window "$window" 980 19 click 1
+wait "$pid" || fail "application exited with an error"
+pid=
+grep -q typed "$notes/Note.md" || fail "closing lost what was typed"
+! grep -q "BUG\|CRITICAL" "$notes/errors" ||
+  fail "GTK complains: $(cat "$notes/errors")"
+
+# With the setting, the desktop has its own again.
+echo 'system_title_bar=on' >>"$notes/.mandua/settings"
+start
+sleep 0.5
+shot system
+[ "$(frame)" -gt 0 ] || fail "the desktop shows no title bar"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+echo "gui title test passed"

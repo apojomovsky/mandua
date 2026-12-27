@@ -361,7 +361,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "list|show|put|delete|restore|search [<nota o frase>]\n  mandua <carpeta> "
      "sync [setup [<url> [--allow-http]]]\n"},
     {"Margin (mm)", "Margen (mm)"},
+    {"Maximize", "Maximizar"},
     {"Merged {0}", "Combinado: {0}"},
+    {"Minimize", "Minimizar"},
     {"More", "Más"},
     {"Mouse", "Mouse"},
     {"Mouse off: the terminal has it", "Mouse: no; lo usa la terminal"},
@@ -627,6 +629,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Synchronizing with {0}", "Sincronizando con {0}"},
     {"Syncing…", "Sincronizando…"},
     {"System", "Sistema"},
+    {"System title bar (after reopening)",
+     "Barra de título del sistema (al volver a abrir)"},
     {"Tab width", "Ancho de tabulación"},
     {"Tab ↑↓ move  ⏎ accept  Esc close", "Tab ↑↓ mover  ⏎ aceptar  Esc cerrar"},
     {"Table of contents", "Índice"},

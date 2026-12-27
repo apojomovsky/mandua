@@ -32,8 +32,15 @@ class TopRow {
   /** @brief Creates the row.
    * @param frame Window, which already has its menus; must outlive the row.
    * @param buttons Its buttons, from left to right.
+   * @param in_title_bar Whether it takes the place of the title bar of the
+   * desktop; only before the window is first shown.
    */
-  TopRow(wxFrame* frame, std::vector<Button> buttons);
+  TopRow(wxFrame* frame, std::vector<Button> buttons, bool in_title_bar);
+
+  /** @brief Tells whether the row can be the title bar.
+   * @return False if the system or its user leave that to the desktop.
+   */
+  [[nodiscard]] static bool FitsTitleBar();
 
   ~TopRow();
 

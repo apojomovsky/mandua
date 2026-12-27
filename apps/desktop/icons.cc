@@ -109,6 +109,14 @@ const char* Shapes(Icon icon) {
     case Icon::kClose:
       return R"(<path d="M18 6 6 18"/>)"
              R"(<path d="m6 6 12 12"/>)";
+    case Icon::kMinimize:
+      return R"(<path d="M5 12h14"/>)";
+    case Icon::kMaximize:
+      return R"(<rect width="18" height="18" x="3" y="3" rx="2"/>)";
+    case Icon::kRestore:
+      return R"(<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>)"
+             R"(<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 )"
+             R"(2 2"/>)";
   }
   return "";
 }

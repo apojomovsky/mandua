@@ -54,6 +54,12 @@ enum class Icon {
   kLeft,
   /** @brief Closing. */
   kClose,
+  /** @brief Putting the window away. */
+  kMinimize,
+  /** @brief The window as large as the screen. */
+  kMaximize,
+  /** @brief The window as large as before. */
+  kRestore,
 };
 
 /** @brief Gets an icon, sharp at any zoom.

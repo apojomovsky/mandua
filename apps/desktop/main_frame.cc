@@ -137,7 +137,9 @@ MainFrame::MainFrame(const std::filesystem::path& root)
                          Run(CommandOf(id));
                        }});
   }
-  top_ = std::make_unique<TopRow>(this, std::move(buttons));
+  top_ = std::make_unique<TopRow>(
+      this, std::move(buttons),
+      !settings_.system_title_bar && TopRow::FitsTitleBar());
 
   splitter_ = new Splitter(this);
   splitter_->SetSashGravity(0);

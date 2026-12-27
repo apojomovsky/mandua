@@ -38,6 +38,8 @@ struct Settings {
   bool live_preview = true;
   /** @brief Whether the row of formatting buttons is shown. */
   bool format_bar = true;
+  /** @brief Whether the desktop app leaves its title bar to the desktop. */
+  bool system_title_bar = false;
   /** @brief Spaces per indentation step. */
   int tab_width = 4;
   /** @brief Pause in typing after which a note is saved, in milliseconds. */

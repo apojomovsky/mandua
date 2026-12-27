@@ -131,6 +131,9 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
          [&settings](int index, const wxString&) {
            settings.language = kLanguages[index];
          });
+#ifdef __WXGTK__
+  toggle(Tr("System title bar (after reopening)"), &Settings::system_title_bar);
+#endif
   heading(Tr("Editor"));
   wxArrayString fonts = wxFontEnumerator::GetFacenames();
   fonts.Sort();

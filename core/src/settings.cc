@@ -39,6 +39,7 @@ constexpr Flag kFlags[] = {
     {"autosync", &Settings::auto_sync},
     {"live_preview", &Settings::live_preview},
     {"format_bar", &Settings::format_bar},
+    {"system_title_bar", &Settings::system_title_bar},
     {"backlinks", &Settings::backlinks},
     {"mouse", &Settings::mouse},
     {"fresh", &Settings::started_fresh},

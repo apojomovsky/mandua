@@ -47,6 +47,7 @@ TEST_CASE("every preference persists and is kept in range") {
   settings.word_wrap = false;
   settings.live_preview = false;
   settings.format_bar = false;
+  settings.system_title_bar = true;
   settings.tab_width = 2;
   settings.autosave_ms = 2000;
   settings.sidebar_width = 320;
@@ -65,6 +66,7 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK_FALSE(loaded.word_wrap);
   CHECK_FALSE(loaded.live_preview);
   CHECK_FALSE(loaded.format_bar);
+  CHECK(loaded.system_title_bar);
   CHECK(loaded.tab_width == 2);
   CHECK(loaded.autosave_ms == 2000);
   CHECK(loaded.sidebar_width == 320);
