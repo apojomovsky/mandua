@@ -6,8 +6,8 @@ Status: accepted
 
 The terminal app writes as comfortably as the desktop one: the same live
 preview, formatting, undo, autosave and note names, worked out by the same core.
-It replaces the text field of the terminal library. Fonts, zoom and drawn
-pictures belong to the terminal, and are left out.
+It replaces the text field of the terminal library. Fonts, zoom and images
+belong to the terminal, and are left out.
 
 ## Display
 
@@ -17,6 +17,10 @@ pictures belong to the terminal, and are left out.
 - Live preview follows [spec 0015](0015-live-editing.md): symbols show only on
   the lines being edited, and bullets, checkboxes, quotes and rules are drawn.
   Headings are bold and coloured, since a terminal has one size of text.
+- Diagrams are drawn in place of their lines, with the rules for pictures of that
+  spec. With the cursor inside, the lines show with the drawing below, which
+  follows each key. `Ctrl`+click on a drawing shows it whole, as `z` does. One
+  that is too wide is cut and says so.
 - Tabs keep their width, and control characters appear as a dot. Neither is
   changed in the file, and nothing in a note reaches the terminal as a command.
 - The status line shows whether the note is saved, its words and the position.

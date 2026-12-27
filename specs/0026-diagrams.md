@@ -41,8 +41,7 @@ formulas, PDF and JPEG.
   the fonts of the system.
 - A drawing is kept until the note, the theme or the width changes, so typing beside a
   preview only draws the diagram that changed.
-- The live preview of the desktop and Android apps shows them too, as
-  [spec 0015](0015-live-editing.md) says. In the terminal app, editing shows the source.
+- The live preview of every app shows them too, as [spec 0015](0015-live-editing.md) says.
 
 ## Desktop app
 

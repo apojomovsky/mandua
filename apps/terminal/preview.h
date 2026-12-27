@@ -2,6 +2,7 @@
 
 #include <deque>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <ftxui/dom/elements.hpp>
@@ -36,6 +37,18 @@ struct PreviewTargets {
   /** @brief Diagrams, in the order of the note. */
   std::deque<Figure> diagrams;
 };
+
+/** @brief Makes text safe to show, as a terminal acts on control characters.
+ * @param text Text of a note.
+ * @return The same with blanks instead of those.
+ */
+[[nodiscard]] std::string PrintableLine(const std::string& text);
+
+/** @brief Tells the lines of a diagram from its text.
+ * @param character One character.
+ * @return Whether it draws a line, a block or an arrow.
+ */
+[[nodiscard]] bool IsDiagramLine(std::string_view character);
 
 /** @brief Lays out a formatted note for the terminal.
  * @param blocks Parsed note.

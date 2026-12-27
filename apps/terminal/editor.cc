@@ -4,6 +4,7 @@
 #include <cctype>
 #include <iterator>
 #include <memory>
+#include <sstream>
 #include <utility>
 
 #include <ftxui/dom/elements.hpp>
@@ -15,12 +16,14 @@
 #include "mandua/text.h"
 
 #include "terminal/colours.h"
+#include "terminal/preview.h"
 
 namespace mandua {
 namespace {
 
 using ftxui::Event;
 using markdown::Glyph;
+using markdown::Inset;
 using markdown::Look;
 
 constexpr std::size_t kUndoLimit = 1000;
@@ -101,6 +104,8 @@ void Editor::Configure(const Settings& settings) {
     navigating_ = false;
   }
   settings_ = settings;
+  // The language may be another.
+  figures_.clear();
 }
 
 void Editor::Load(std::string text, bool read_only, std::size_t cursor) {
@@ -108,6 +113,8 @@ void Editor::Load(std::string text, bool read_only, std::size_t cursor) {
   read_only_ = read_only;
   stale_ = true;
   held_.reset();
+  drawn_ = {};
+  good_.reset();
   undo_.clear();
   redo_.clear();
   CloseStep();
@@ -147,6 +154,7 @@ void Editor::Sync() {
   if (!stale_) return;
   stale_ = false;
   live_ = markdown::ViewLive(text_);
+  figures_.clear();
   lines_.assign(1, 0);
   for (auto at = text_.find('\n'); at != std::string::npos;
        at = text_.find('\n', at + 1)) {
@@ -375,10 +383,76 @@ Editor::Reveal Editor::Shown() const {
   return {cursor_, cursor_, cursor_, editing_};
 }
 
-Editor::Line Editor::Lay(std::size_t index) const {
+const Inset* Editor::InsetOf(std::size_t line) const {
+  if (!settings_.live_preview) return nullptr;
+  const auto inset = std::partition_point(
+      live_.insets.begin(), live_.insets.end(), [&](const Inset& candidate) {
+        return candidate.end < lines_[line];
+      });
+  const bool found = inset != live_.insets.end() &&
+                     inset->kind == Inset::Kind::kDiagram &&
+                     inset->begin <= lines_[line];
+  return found ? &*inset : nullptr;
+}
+
+bool Editor::Opened(const Inset& inset) const {
+  const auto shown = Shown();
+  return shown.editing && shown.begin <= inset.end && shown.end >= inset.begin;
+}
+
+std::shared_ptr<const Editor::Figure> Editor::FigureOf(
+    const Inset& inset) const {
+  const int width = TextWidth();
+  if (figures_.size() != live_.insets.size() || figures_width_ != width) {
+    figures_.assign(live_.insets.size(), nullptr);
+    figures_width_ = width;
+  }
+  auto& kept = figures_[static_cast<std::size_t>(&inset - live_.insets.data())];
+  const bool open = Opened(inset);
+  if (kept && kept->open == open) return kept;
+  auto drawing = host_.draw(inset.source, width);
+  const std::string problem = drawing->problem;
+  auto figure = std::make_shared<Figure>();
+  figure->open = open;
+  figure->whole = problem.empty();
+  if (open && figure->whole) {
+    good_ = drawing;
+    good_begin_ = inset.begin;
+  } else if (open && good_ && good_begin_ == inset.begin) {
+    drawing = good_;
+  }
+  if (drawing->problem.empty()) {
+    if (drawing->columns > width) {
+      figure->rows.push_back(
+          {ftxui::Utf8ToGlyphs(Tr("Wider than this window: z shows it whole")),
+           true});
+    }
+    std::istringstream lines(drawing->content);
+    for (std::string line; std::getline(lines, line);) {
+      figure->rows.push_back(
+          {ftxui::Utf8ToGlyphs(PrintableLine(line)), !figure->whole});
+    }
+  }
+  if (!figure->whole) {
+    figure->rows.push_back({ftxui::Utf8ToGlyphs(PrintableLine(problem)), true});
+  }
+  kept = std::move(figure);
+  return kept;
+}
+
+Editor::Line Editor::Lay(std::size_t index, bool folds) const {
   Line line;
   line.begin = lines_[index];
   line.end = LineEnd(index);
+  if (const auto* inset = InsetOf(index)) {
+    auto figure = FigureOf(*inset);
+    line.inset = inset;
+    if (folds && figure->whole && !figure->open) {
+      if (line.begin == inset->begin) line.figure = std::move(figure);
+      return line;
+    }
+    if (line.end >= inset->end) line.figure = std::move(figure);
+  }
   const auto shown = Shown();
   const bool revealed =
       !settings_.live_preview ||
@@ -390,6 +464,7 @@ Editor::Line Editor::Lay(std::size_t index) const {
 
 Editor::Spot Editor::Locate(const Line& line, std::size_t index,
                             std::size_t position) {
+  if (line.rows.empty()) return {index, 0, 0};
   Spot spot{index, line.rows.size() - 1, 0};
   std::size_t cell = line.cells.size();
   for (std::size_t i = 0; i < line.cells.size(); ++i) {
@@ -411,6 +486,10 @@ Editor::Spot Editor::Locate(const Line& line, std::size_t index,
 }
 
 Editor::Hit Editor::HitIn(const Line& line, std::size_t index, int x) {
+  if (index >= line.rows.size()) {
+    // A drawing is all of its lines.
+    return {line.inset->begin, line.inset->end, line.inset};
+  }
   const auto& row = line.rows[index];
   int at = row.indent;
   for (auto i = row.first; i < row.last; ++i) {
@@ -443,9 +522,58 @@ Editor::Spot Editor::Back(Spot from, std::size_t rows) const {
     rows -= from.row;
     if (from.line == 0) return {0, 0, 0};
     --from.line;
-    from.row = Lay(from.line).rows.size();
+    from.row = Lay(from.line).Height();
   }
   return from;
+}
+
+std::size_t Editor::RowsDownTo(const Spot& spot) const {
+  std::size_t rows = spot.row;
+  for (auto line = top_line_; line < spot.line; ++line) {
+    rows += Lay(line).Height();
+  }
+  return rows - top_row_;
+}
+
+// The view may start at a line that a drawing now stands for.
+void Editor::SettleTop() {
+  top_line_ = std::min(top_line_, lines_.size() - 1);
+  const auto* inset = InsetOf(top_line_);
+  if (inset != nullptr && Lay(top_line_).Height() == 0) {
+    top_line_ = LineOf(inset->begin);
+    top_row_ = 0;
+  }
+  top_row_ = std::min(top_row_, Lay(top_line_).Height() - 1);
+}
+
+// When a drawing takes the place of lines, or the other way round, the row with
+// the cursor stays where it is.
+void Editor::KeepRow() {
+  const bool changed = std::any_of(live_.insets.begin(), live_.insets.end(),
+                                   [&](const Inset& inset) {
+                                     if (inset.kind != Inset::Kind::kDiagram)
+                                       return false;
+                                     const bool open = Opened(inset);
+                                     held_ = drawn_;
+                                     const bool before = Opened(inset);
+                                     held_.reset();
+                                     return open != before;
+                                   });
+  if (!changed || !settings_.live_preview) return;
+  const auto height = static_cast<std::size_t>(std::max(height_, 1));
+  const auto index = LineOf(cursor_);
+  // What is far away is looked for from the start.
+  if (index < top_line_ || index - top_line_ > 2 * height) return;
+  held_ = drawn_;
+  const auto old = Locate(Lay(index), index, cursor_);
+  const auto from = std::pair(top_line_, top_row_);
+  const bool above = std::pair(old.line, old.row) < from;
+  const auto rows = above ? 0 : RowsDownTo(old);
+  held_.reset();
+  if (above || rows >= height) return;
+  const auto top = Back(Locate(Lay(index), index, cursor_), rows);
+  top_line_ = top.line;
+  top_row_ = top.row;
 }
 
 void Editor::KeepVisible() {
@@ -468,13 +596,7 @@ void Editor::KeepVisible() {
     return;
   }
   const bool far = index - top_line_ > 2 * height;
-  std::size_t distance = far ? height : spot.row;
-  if (!far) {
-    for (auto line = top_line_; line < index; ++line) {
-      distance += Lay(line).rows.size();
-    }
-    distance -= top_row_;
-  }
+  const auto distance = far ? height : RowsDownTo(spot);
   if (distance < height) return;
   const auto top = Back(spot, far ? height / 2 : height - 1);
   top_line_ = top.line;
@@ -494,7 +616,7 @@ float Editor::Progress() {
     // At the top, the start of the note is meant.
     auto left = static_cast<std::size_t>(height_ / 2) + top_row_;
     while (line + 1 < lines_.size()) {
-      const auto rows = Lay(line).rows.size();
+      const auto rows = Lay(line).Height();
       if (left < rows) break;
       left -= rows;
       ++line;
@@ -506,6 +628,7 @@ float Editor::Progress() {
 
 void Editor::ScrollRows(int rows) {
   Sync();
+  SettleTop();
   follow_ = false;
   if (rows < 0) {
     const auto top =
@@ -516,7 +639,7 @@ void Editor::ScrollRows(int rows) {
   }
   auto left = static_cast<std::size_t>(rows);
   while (left > 0) {
-    const auto below = Lay(top_line_).rows.size() - top_row_;
+    const auto below = Lay(top_line_).Height() - top_row_;
     if (left < below) {
       top_row_ += left;
       break;
@@ -528,8 +651,8 @@ void Editor::ScrollRows(int rows) {
   }
   // The end of the note stays at the bottom.
   const auto last = lines_.size() - 1;
-  const auto limit = Back({last, Lay(last).rows.size() - 1, 0},
-                          static_cast<std::size_t>(std::max(height_ - 1, 0)));
+  const auto limit = Back({last, Lay(last).Height(), 0},
+                          static_cast<std::size_t>(std::max(height_, 1)));
   if (std::pair(top_line_, top_row_) > std::pair(limit.line, limit.row)) {
     top_line_ = limit.line;
     top_row_ = limit.row;
@@ -571,6 +694,24 @@ void Editor::DrawRow(ftxui::Screen& screen, const Line& line, const Row& row,
   }
 }
 
+void Editor::DrawFigure(ftxui::Screen& screen, const Line& line,
+                        std::size_t row, int x, int y) const {
+  const auto& [glyphs, muted] = line.figure->rows[row];
+  const auto& inset = *line.inset;
+  const bool selected = select_begin_ < select_end_ && line.rows.empty() &&
+                        select_begin_ <= inset.begin &&
+                        select_end_ >= inset.end;
+  const auto width = static_cast<std::size_t>(TextWidth());
+  for (std::size_t i = 0; i < std::min(glyphs.size(), width); ++i) {
+    auto& pixel = screen.PixelAt(x + static_cast<int>(i), y);
+    pixel.character = glyphs[i];
+    pixel.foreground_color = muted                      ? Colours().muted
+                             : IsDiagramLine(glyphs[i]) ? Colours().accent
+                                                        : Colours().text;
+    pixel.inverted = selected;
+  }
+}
+
 void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
   Sync();
   box_ = box;
@@ -578,22 +719,27 @@ void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
   height_ = box.y_max - box.y_min + 1;
   if (width_ < 1 || height_ < 1) return;
   top_line_ = std::min(top_line_, lines_.size() - 1);
-  if (editing_ && follow_ && !held_) KeepVisible();
+  if (editing_ && follow_ && !held_) {
+    KeepRow();
+    KeepVisible();
+  }
+  SettleTop();
+  drawn_ = Shown();
   if (!editing_) left_ = 0;
   const int gutter = Gutter();
   const int x = box.x_min + gutter;
   auto index = top_line_;
   auto line = Lay(index);
-  auto row = std::min(top_row_, line.rows.size() - 1);
+  auto row = top_row_;
   ftxui::Screen::Cursor cursor;
   bool shown = false;
   const auto cursor_line = LineOf(cursor_);
   for (int y = box.y_min; y <= box.y_max; ++y) {
-    if (row >= line.rows.size()) {
-      if (++index >= lines_.size()) break;
+    while (row >= line.Height() && ++index < lines_.size()) {
       line = Lay(index);
       row = 0;
     }
+    if (index >= lines_.size()) break;
     if (gutter > 0 && row == 0) {
       const auto number = std::to_string(index + 1);
       int column = x - 1 - static_cast<int>(number.size());
@@ -603,7 +749,11 @@ void Editor::Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused) {
         pixel.foreground_color = Colours().muted;
       }
     }
-    DrawRow(screen, line, line.rows[row], x, y);
+    if (row < line.rows.size()) {
+      DrawRow(screen, line, line.rows[row], x, y);
+    } else {
+      DrawFigure(screen, line, row - line.rows.size(), x, y);
+    }
     if (index == cursor_line) {
       const auto spot = Locate(line, index, cursor_);
       if (spot.row == row) {
@@ -753,6 +903,16 @@ void Editor::Erase(bool forward) {
   if (Selected()) return Insert("");
   const auto begin = forward ? cursor_ : Previous(cursor_);
   const auto end = forward ? Next(cursor_) : cursor_;
+  // Text would join the first or last line of a drawing, unseen.
+  Sync();
+  const auto beside = forward ? end : begin;
+  const auto line = LineOf(cursor_);
+  if (begin < end && LineOf(beside) != line && LineEnd(line) > lines_[line]) {
+    const auto* inset = InsetOf(LineOf(beside));
+    if (inset != nullptr && Lay(LineOf(beside)).rows.empty()) {
+      return Select(beside, false);
+    }
+  }
   if (begin < end) Replace(begin, end, "", begin, Kind::kErasing);
 }
 
@@ -879,13 +1039,26 @@ void Editor::GoRows(int rows, bool extend) {
   if (cursor_ != column_at_) column_ = spot.x;
   const int step = rows < 0 ? -1 : 1;
   for (; rows != 0; rows -= step) {
-    if (step < 0 ? spot.row > 0 : spot.row + 1 < line.rows.size()) {
+    if (step < 0 ? spot.row > 0 : spot.row + 1 < line.Steps()) {
       spot.row = step < 0 ? spot.row - 1 : spot.row + 1;
       continue;
     }
-    if (step < 0 ? index == 0 : index + 1 >= lines_.size()) break;
-    index = step < 0 ? index - 1 : index + 1;
-    line = Lay(index);
+    auto next = index;
+    Line other;
+    while (other.Steps() == 0 &&
+           (step < 0 ? next > 0 : next + 1 < lines_.size())) {
+      next = step < 0 ? next - 1 : next + 1;
+      other = Lay(next);
+    }
+    if (other.Steps() == 0) break;
+    index = next;
+    line = std::move(other);
+    spot.row = step < 0 ? line.Steps() - 1 : 0;
+  }
+  if (line.rows.empty()) {
+    // Into a drawing, by the side one comes from.
+    index = LineOf(step < 0 ? line.inset->end : line.inset->begin);
+    line = Lay(index, /*folds=*/false);
     spot.row = step < 0 ? line.rows.size() - 1 : 0;
   }
   Select(HitIn(line, spot.row, column_).begin, extend);
@@ -993,12 +1166,11 @@ Editor::Hit Editor::HitAt(int x, int y) const {
   const int column = x - box_.x_min - Gutter() + left_;
   auto index = std::min(top_line_, lines_.size() - 1);
   auto line = Lay(index);
-  auto row = std::min(top_row_, line.rows.size() - 1);
-  for (int below = y - box_.y_min; below > 0; --below) {
-    if (++row < line.rows.size()) continue;
+  auto row = top_row_ + static_cast<std::size_t>(std::max(y - box_.y_min, 0));
+  while (row >= line.Height()) {
     if (index + 1 >= lines_.size()) return {text_.size(), text_.size()};
+    row -= line.Height();
     line = Lay(++index);
-    row = 0;
   }
   return HitIn(line, row, column);
 }
@@ -1006,6 +1178,13 @@ Editor::Hit Editor::HitAt(int x, int y) const {
 std::size_t Editor::PositionAt(int x, int y) {
   Sync();
   return HitAt(x, y).begin;
+}
+
+std::optional<std::string> Editor::DiagramAt(int x, int y) {
+  Sync();
+  const auto* inset = Contains(x, y) ? HitAt(x, y).inset : nullptr;
+  if (inset == nullptr) return std::nullopt;
+  return inset->source;
 }
 
 bool Editor::PickName(int x, int y) {
@@ -1033,6 +1212,7 @@ bool Editor::TickAt(int x, int y) {
   Sync();
   if (read_only_ || !settings_.live_preview || !Contains(x, y)) return false;
   const auto hit = HitAt(x, y);
+  if (hit.inset != nullptr) return false;
   for (const auto& glyph : live_.glyphs) {
     // The blank after the box counts too, as one cell is a small target.
     if (glyph.kind == Glyph::Kind::kTask && hit.end > glyph.begin &&
@@ -1065,7 +1245,7 @@ void Editor::Press(int x, int y, bool word) {
   offered_.clear();
   message_.clear();
   held_ = shown;
-  if (word && pressed_.end > pressed_.begin) {
+  if (word && pressed_.inset == nullptr && pressed_.end > pressed_.begin) {
     const int kind = Class(text_[pressed_.begin]);
     while (pressed_.begin > 0 && Class(text_[pressed_.begin - 1]) == kind) {
       --pressed_.begin;
@@ -1222,7 +1402,7 @@ bool Editor::FeedVim(std::string_view key) {
     const auto half = static_cast<std::size_t>(std::max(height_ / 2, 1));
     const auto from = LineOf(cursor_);
     auto line = from;
-    for (std::size_t rows = 0; rows < half; rows += Lay(line).rows.size()) {
+    for (std::size_t rows = 0; rows < half; rows += Lay(line).Height()) {
       if (key == "<C-d>" ? line + 1 >= lines_.size() : line == 0) break;
       line = key == "<C-d>" ? line + 1 : line - 1;
     }

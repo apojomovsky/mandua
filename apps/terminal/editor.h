@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
 
+#include "mandua/diagram.h"
 #include "mandua/format.h"
 #include "mandua/live_view.h"
 #include "mandua/settings.h"
@@ -30,6 +32,8 @@ struct EditorHost {
   std::function<void()> changed;
   /** @brief Vim asked for a command of the app. */
   std::function<void(const TypedCommand&)> run;
+  /** @brief Draws a diagram with characters, to fit in some columns. */
+  std::function<std::shared_ptr<const Drawing>(const std::string&, int)> draw;
 };
 
 /** @brief Markdown editor drawn with terminal cells.
@@ -135,6 +139,13 @@ class Editor : public ftxui::ComponentBase {
    * @return Byte offset of the nearest character.
    */
   [[nodiscard]] std::size_t PositionAt(int x, int y);
+
+  /** @brief Finds the diagram drawn at a place.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   * @return Its source, or nothing.
+   */
+  [[nodiscard]] std::optional<std::string> DiagramAt(int x, int y);
 
   /** @brief Starts editing where the pointer was pressed.
    * @param x Column of the screen.
@@ -244,12 +255,38 @@ class Editor : public ftxui::ComponentBase {
     int indent = 0;
   };
 
-  // A line of the note, wrapped.
+  struct FigureRow {
+    // One for each column.
+    std::vector<std::string> glyphs;
+    bool muted = false;
+  };
+
+  // Rows of a drawing, or of what there is to say about it.
+  struct Figure {
+    std::vector<FigureRow> rows;
+    // Whether the source is right, so that this can stand for it.
+    bool whole = false;
+    // Whether it was made for when the source shows.
+    bool open = false;
+  };
+
+  // A line of the note, wrapped. A diagram takes the rows of its first line,
+  // and leaves none to the others, or else goes below its last one.
   struct Line {
     std::size_t begin = 0;
     std::size_t end = 0;
     std::vector<Cell> cells;
     std::vector<Row> rows;
+    std::shared_ptr<const Figure> figure;
+    const markdown::Inset* inset = nullptr;
+
+    [[nodiscard]] std::size_t Height() const {
+      return rows.size() + (figure ? figure->rows.size() : 0);
+    }
+    // Rows that the cursor can be moved to.
+    [[nodiscard]] std::size_t Steps() const {
+      return rows.empty() ? Height() : rows.size();
+    }
   };
 
   // What decides which symbols show.
@@ -264,6 +301,7 @@ class Editor : public ftxui::ComponentBase {
   struct Hit {
     std::size_t begin = 0;
     std::size_t end = 0;
+    const markdown::Inset* inset = nullptr;
   };
 
   struct Spot {
@@ -313,7 +351,15 @@ class Editor : public ftxui::ComponentBase {
 
   void Sync();
   [[nodiscard]] Paint PaintOf(std::size_t position, bool revealed) const;
-  [[nodiscard]] Line Lay(std::size_t index) const;
+  [[nodiscard]] Line Lay(std::size_t index, bool folds = true) const;
+  // The diagram that a line is part of, if any.
+  [[nodiscard]] const markdown::Inset* InsetOf(std::size_t line) const;
+  [[nodiscard]] bool Opened(const markdown::Inset& inset) const;
+  [[nodiscard]] std::shared_ptr<const Figure> FigureOf(
+      const markdown::Inset& inset) const;
+  [[nodiscard]] std::size_t RowsDownTo(const Spot& spot) const;
+  void KeepRow();
+  void SettleTop();
   void AddCells(Line& line, bool revealed) const;
   void Wrap(Line& line) const;
   [[nodiscard]] static Spot Locate(const Line& line, std::size_t index,
@@ -327,6 +373,8 @@ class Editor : public ftxui::ComponentBase {
   void Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused);
   void DrawRow(ftxui::Screen& screen, const Line& line, const Row& row, int x,
                int y) const;
+  void DrawFigure(ftxui::Screen& screen, const Line& line, std::size_t row,
+                  int x, int y) const;
   void DrawNames(ftxui::Screen& screen, int x, int y);
 
   void Replace(std::size_t begin, std::size_t end, std::string_view with,
@@ -367,6 +415,12 @@ class Editor : public ftxui::ComponentBase {
   bool stale_ = true;
   markdown::LiveView live_;
   std::vector<std::size_t> lines_;
+  // Of the diagrams of the note, for the width they were made for.
+  mutable std::vector<std::shared_ptr<const Figure>> figures_;
+  mutable int figures_width_ = 0;
+  // The diagram being changed, as it was when it was last right.
+  mutable std::shared_ptr<const Drawing> good_;
+  mutable std::size_t good_begin_ = 0;
 
   std::size_t top_line_ = 0;
   std::size_t top_row_ = 0;
@@ -381,6 +435,8 @@ class Editor : public ftxui::ComponentBase {
   bool follow_ = true;
   // While a button is down, lines keep the look they had before.
   std::optional<Reveal> held_;
+  // What it was when the note was last drawn.
+  Reveal drawn_;
   Hit pressed_;
   // Column that moving up and down keeps to, while the cursor stays put.
   int column_ = 0;

@@ -1180,6 +1180,9 @@ class Tui : public ftxui::ComponentBase {
     if (mouse.control) {
       const auto at = tab_->editor->PositionAt(x, y);
       if (FollowAt(at)) return;
+      if (const auto source = tab_->editor->DiagramAt(x, y)) {
+        return ShowDiagram(*source);
+      }
     }
     if (tab_->editor->TickAt(x, y)) {
       if (!Editing()) SaveTick();
@@ -2340,6 +2343,20 @@ class Tui : public ftxui::ComponentBase {
     ShowDiagram(std::min(first, diagram_sources_.size() - 1));
   }
 
+  // Shows one of the note by what it says.
+  void ShowDiagram(const std::string& source) {
+    const auto body = [](const std::string& text) {
+      return text.substr(0, text.find_last_not_of('\n') + 1);
+    };
+    const auto all =
+        markdown::DiagramsIn(markdown::Parse(Printable(tab_->editor->Text())));
+    const auto found =
+        std::find_if(all.begin(), all.end(), [&](const std::string& one) {
+          return body(one) == body(source);
+        });
+    ShowDiagrams(static_cast<std::size_t>(found - all.begin()));
+  }
+
   void ShowDiagram(std::size_t which) {
     diagram_ = which;
     diagram_x_ = diagram_y_ = 0;
@@ -2927,6 +2944,9 @@ class Tui : public ftxui::ComponentBase {
     };
     callbacks.run = [this](const TypedCommand& command) {
       typed_ = command;
+    };
+    callbacks.draw = [this](const std::string& source, int columns) {
+      return diagrams_.Text(source, columns);
     };
     auto tab = std::make_unique<Tab>(
         workspace_, ftxui::Make<Editor>(settings_, std::move(callbacks)));

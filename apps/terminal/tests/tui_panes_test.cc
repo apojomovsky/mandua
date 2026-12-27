@@ -417,7 +417,10 @@ TEST_CASE("diagrams: they open whole, to move around") {
   shown = Joined(bench.Screen());
   CHECK(shown.find("Wider than") != std::string::npos);
   CHECK(shown.find("│ PersonA │") != std::string::npos);
+  // Its lines show once the cursor is in it.
   bench.tui->OnEvent(Event::Character('p'));
+  CHECK(Joined(bench.Screen()).find("sequenceDiagram") == std::string::npos);
+  bench.tui->OnEvent(Event::Return);
   CHECK(Joined(bench.Screen()).find("sequenceDiagram") != std::string::npos);
 }
 

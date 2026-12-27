@@ -27,33 +27,6 @@ using markdown::Span;
 // Longer words are cut, since only whole pieces wrap.
 constexpr std::size_t kLongestPiece = 40;
 
-// The terminal interprets control bytes, so they never reach the screen.
-std::string Clean(const std::string& text) {
-  std::string out;
-  for (std::size_t i = 0; i < text.size(); ++i) {
-    const auto c = static_cast<unsigned char>(text[i]);
-    if (c == '\t') {
-      out += "    ";
-    } else if (c < 0x20 || c == 0x7f) {
-      out += ' ';
-    } else if (c == 0xC2 && i + 1 < text.size() &&
-               static_cast<unsigned char>(text[i + 1]) < 0xA0) {
-      // C1 controls, encoded as UTF-8.
-      out += ' ';
-      ++i;
-    } else {
-      out += text[i];
-    }
-  }
-  return out;
-}
-
-// Whether a character draws a line, a block or an arrow: U+2500 to U+25FF.
-bool IsLine(std::string_view character) {
-  return character.size() == 3 && character[0] == '\xE2' &&
-         character[1] >= '\x94' && character[1] <= '\x97';
-}
-
 // Shows a part of something larger than its place.
 class Shifted : public ftxui::Node {
  public:
@@ -112,7 +85,7 @@ Element Styled(const std::string& text, const Span& span, Page& page) {
   if (!span.link.empty()) {
     element = element | ftxui::underlined | ftxui::color(Colours().accent);
     if (span.link.starts_with("https://") || span.link.starts_with("http://")) {
-      element = ftxui::hyperlink(Clean(span.link), element);
+      element = ftxui::hyperlink(PrintableLine(span.link), element);
     }
     if (span.wiki) {
       page.targets.links.push_back({{0, -1, 0, -1}, span.link});
@@ -141,7 +114,7 @@ Element Flow(const std::vector<Span>& spans, Page& page) {
       end_line();
       continue;
     }
-    const std::string text = Clean(
+    const std::string text = PrintableLine(
         span.image.empty()
             ? span.text
             : "[image: " + (span.text.empty() ? span.image : span.text) + "]");
@@ -204,7 +177,7 @@ Element Code(const Block& block) {
   for (std::size_t start = 0; start <= source.size();) {
     const auto end = std::min(source.find('\n', start), source.size());
     lines.push_back(
-        ftxui::text("  " + Clean(source.substr(start, end - start))) |
+        ftxui::text("  " + PrintableLine(source.substr(start, end - start))) |
         ftxui::color(Colours().code));
     start = end + 1;
   }
@@ -236,7 +209,7 @@ Element Table(const Block& table) {
     for (const Block& cell : row.children) {
       std::string content;
       for (const Span& span : cell.spans) content += span.text;
-      auto element = ftxui::text(" " + Clean(content) + "  ");
+      auto element = ftxui::text(" " + PrintableLine(content) + "  ");
       if (row.header) element = element | ftxui::bold | ftxui::underlined;
       cells.push_back(std::move(element));
     }
@@ -283,11 +256,37 @@ Elements Lay(const std::vector<Block>& blocks, bool spaced, Page& page) {
 
 }  // namespace
 
+std::string PrintableLine(const std::string& text) {
+  std::string out;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    const auto c = static_cast<unsigned char>(text[i]);
+    if (c == '\t') {
+      out += "    ";
+    } else if (c < 0x20 || c == 0x7f) {
+      out += ' ';
+    } else if (c == 0xC2 && i + 1 < text.size() &&
+               static_cast<unsigned char>(text[i + 1]) < 0xA0) {
+      // C1 controls, encoded as UTF-8.
+      out += ' ';
+      ++i;
+    } else {
+      out += text[i];
+    }
+  }
+  return out;
+}
+
+// U+2500 to U+25FF.
+bool IsDiagramLine(std::string_view character) {
+  return character.size() == 3 && character[0] == '\xE2' &&
+         character[1] >= '\x94' && character[1] <= '\x97';
+}
+
 ftxui::Element DiagramLines(const std::string& drawing, int x, int y) {
   Elements lines;
   std::istringstream input(drawing);
   for (std::string line; std::getline(input, line);) {
-    line = Clean(line);
+    line = PrintableLine(line);
     Elements parts;
     // Runs of lines and arrows, and of the text between them.
     std::size_t start = 0;
@@ -305,7 +304,7 @@ ftxui::Element DiagramLines(const std::string& drawing, int x, int y) {
         ++next;
       }
       if (line[i] != ' ' &&
-          IsLine(std::string_view(line).substr(i, next - i)) != drawn) {
+          IsDiagramLine(std::string_view(line).substr(i, next - i)) != drawn) {
         end_run(i);
         drawn = !drawn;
       }

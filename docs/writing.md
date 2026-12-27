@@ -35,7 +35,8 @@ A code block marked `mermaid` is shown as a diagram, as on GitHub:
 The desktop app draws a picture, also while you write: click it to edit its source, with the
 picture below. `Ctrl`+click, or a click in the formatted note, opens it to zoom and move
 around. The Android app does the same by touch. The terminal app draws it with lines and
-text; `z` shows it whole when it is wider than the window. A diagram with a mistake shows
+text, also while you write: move the cursor into it to edit its source. `z` or `Ctrl`+click
+shows it whole when it is wider than the window. A diagram with a mistake shows
 its source and what is wrong. The layout can differ slightly from GitHub's. See the
 [diagrams specification](../specs/0026-diagrams.md).
 
