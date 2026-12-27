@@ -32,6 +32,8 @@ DeviceDialog::DeviceDialog(wxWindow* parent, const std::string& code)
   auto* field = new wxTextCtrl(this, wxID_ANY, hidden, wxDefaultPosition,
                                wxSize(-1, Px(this, 60)),
                                wxTE_READONLY | wxTE_MULTILINE | wxTE_CHARWRAP);
+  // There is a button to copy it.
+  field->DisableFocusFromKeyboard();
 
   auto* show = new wxButton(this, wxID_ANY, Tr("Show"));
   show->Bind(wxEVT_BUTTON, [show, field, text, hidden](wxCommandEvent&) {

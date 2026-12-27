@@ -87,6 +87,17 @@ key Return
 shot question
 key Escape
 [ "$(cat "$HOME/Documents/Plan.pdf")" = mine ] || fail "it replaced a file"
+# The keyboard goes through the two buttons only, in both directions.
+export_note
+key Return
+key Tab Tab Return
+[ "$(cat "$HOME/Documents/Plan.pdf")" = mine ] || fail "Tab does not go round the buttons"
+export_note
+key Return
+key shift+Tab Return
+eventually grep -aq '^%PDF-' "$HOME/Documents/Plan.pdf"
+key Escape
+printf 'mine\n' >"$HOME/Documents/Plan.pdf"
 export_note
 key Return
 key alt+r

@@ -189,7 +189,11 @@ class Editor : public wxStyledTextCtrl {
   // there is none.
   bool EnterPicture(int key);
   [[nodiscard]] wxRect GlyphArea(const markdown::Glyph& glyph);
+  // The checkbox at a place, if a click would tick it.
+  const markdown::Glyph* TaskAt(const wxPoint& point);
   bool TickAt(const wxPoint& point);
+  std::optional<std::string> LinkAt(const wxPoint& point);
+  void ShowPointer(const wxPoint& point, bool control);
   void CentreColumn();
   void OfferNames();
   void CloseLink();

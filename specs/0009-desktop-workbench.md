@@ -85,6 +85,26 @@ the editor, sidebar notes, folders, the empty sidebar and tabs.
 | `Ctrl+,` | Settings |
 | `Ctrl+S`, `Ctrl+Q` | Save, quit |
 
+## Mouse pointer
+
+It tells what a click would do before it is done:
+
+| Pointer | Where |
+| --- | --- |
+| Hand | Checkboxes, buttons, choices, links of the formatted note, and what the status bar opens |
+| Hand, while `Ctrl` is held | Links to notes and diagrams in the editor, which that opens |
+| Arrow | Pictures in the editor, lists, tabs and menus |
+| Bar | Text |
+| Double arrow | Borders that can be moved |
+
+It follows `Ctrl` without moving the mouse. A checkbox of a note that may not change, or with
+live preview off, is text.
+
+## Keyboard in dialogs
+
+`Tab` and the arrows go only through what can be pressed, chosen or written in. The texts of a
+question, and codes that are there to be copied with their button, are not stops.
+
 ## Settings
 
 Changes apply immediately and persist: theme (dark, light), accent colour, zoom,

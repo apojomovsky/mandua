@@ -232,13 +232,28 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
     CloseLink();
     event.Skip();
   });
+  Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
+    // Dragging selects text, whatever it goes over.
+    if (!event.Dragging()) {
+      ShowPointer(event.GetPosition(), event.ControlDown());
+    }
+    event.Skip();
+  });
+  for (const auto& type : {wxEVT_KEY_DOWN, wxEVT_KEY_UP}) {
+    Bind(type, [this, type](wxKeyEvent& event) {
+      event.Skip();
+      if (event.GetKeyCode() == WXK_CONTROL) {
+        ShowPointer(ScreenToClient(wxGetMousePosition()),
+                    type == wxEVT_KEY_DOWN);
+      }
+    });
+  }
   Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
     if (TickAt(event.GetPosition())) return;
     if (event.ControlDown() && OpenDiagram(event.GetPosition())) return;
     if (event.ControlDown() && follow_) {
-      const int position = PositionFromPointClose(event.GetX(), event.GetY());
-      if (position >= 0) {
-        if (const auto target = LinkAt(position)) return follow_(*target);
+      if (const auto target = LinkAt(event.GetPosition())) {
+        return follow_(*target);
       }
     }
     message_.clear();
@@ -278,6 +293,11 @@ std::optional<std::string> Editor::LinkAt(int position) {
     if (at >= link.begin && at < link.end) return std::move(link.target);
   }
   return std::nullopt;
+}
+
+std::optional<std::string> Editor::LinkAt(const wxPoint& point) {
+  const int position = PositionFromPointClose(point.x, point.y);
+  return position < 0 ? std::nullopt : LinkAt(position);
 }
 
 std::string_view Editor::Contents() {
@@ -569,20 +589,46 @@ int Editor::PixelOf(std::size_t position) {
   return VisibleFromDocLine(line) * TextHeight(0) + below;
 }
 
-bool Editor::TickAt(const wxPoint& point) {
-  if (GetReadOnly() || !live_preview_) return false;
+const markdown::Glyph* Editor::TaskAt(const wxPoint& point) {
+  if (GetReadOnly() || !live_preview_) return nullptr;
+  // Only those on the line under the pointer, as a note may have many.
+  const int line = LineFromPosition(PositionFromPoint(point));
+  const auto begin = static_cast<std::size_t>(PositionFromLine(line));
+  const auto end = static_cast<std::size_t>(GetLineEndPosition(line));
   for (const auto& glyph : live_.glyphs) {
-    if (glyph.kind != markdown::Glyph::Kind::kTask ||
-        !GlyphArea(glyph).Contains(point)) {
-      continue;
+    if (glyph.begin > end) break;
+    if (glyph.begin >= begin && glyph.kind == markdown::Glyph::Kind::kTask &&
+        GlyphArea(glyph).Contains(point)) {
+      return &glyph;
     }
-    // Vim keeps its place, as only one letter changes.
-    SetTargetStart(static_cast<int>(glyph.begin) + 1);
-    SetTargetEnd(static_cast<int>(glyph.begin) + 2);
-    ReplaceTarget(glyph.done ? " " : "x");
-    return true;
   }
-  return false;
+  return nullptr;
+}
+
+bool Editor::TickAt(const wxPoint& point) {
+  const auto* task = TaskAt(point);
+  if (task == nullptr) return false;
+  // Vim keeps its place, as only one letter changes.
+  SetTargetStart(static_cast<int>(task->begin) + 1);
+  SetTargetEnd(static_cast<int>(task->begin) + 2);
+  ReplaceTarget(task->done ? " " : "x");
+  return true;
+}
+
+void Editor::ShowPointer(const wxPoint& point, bool control) {
+  const auto pictures = insets_.All();
+  const std::size_t picture = insets_.At(point);
+  const bool diagram =
+      picture < pictures.size() &&
+      pictures[picture].kind == markdown::Inset::Kind::kDiagram;
+  int pointer = wxSTC_CURSORNORMAL;
+  if (picture < pictures.size()) pointer = wxSTC_CURSORARROW;
+  if (TaskAt(point) != nullptr ||
+      (control && (diagram || (follow_ && LinkAt(point))))) {
+    // Scintilla has a hand too, which wxWidgets gives no name.
+    pointer = 8;
+  }
+  if (pointer != GetSTCCursor()) SetSTCCursor(pointer);
 }
 
 wxString Editor::VimPrompt() const {

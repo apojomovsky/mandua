@@ -58,6 +58,47 @@ void DetachDialogs() {
 }
 #endif
 
+#ifdef __WXGTK__
+// The pointer is a hand over every button, checkbox and choice, also in the
+// dialogs that wxWidgets makes.
+void PointAtButtons() {
+  const auto point = [](GSignalInvocationHint*, guint, const GValue* values,
+                        gpointer) -> gboolean {
+    auto* widget = GTK_WIDGET(g_value_get_object(values));
+    if (!GTK_IS_BUTTON(widget)) return TRUE;
+    if (auto* window = gtk_button_get_event_window(GTK_BUTTON(widget))) {
+      auto* hand =
+          gdk_cursor_new_from_name(gtk_widget_get_display(widget), "pointer");
+      gdk_window_set_cursor(window, hand);
+      if (hand != nullptr) g_object_unref(hand);
+    }
+    return TRUE;
+  };
+  // Only then do they have a window.
+  g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0,
+                             point, nullptr, nullptr);
+}
+#endif
+
+#ifdef __WXGTK__
+// Lets the keyboard go through the buttons of a question only: GTK makes its
+// texts selectable, and so they take the focus. The mouse still selects them.
+void SkipTextsOfQuestions() {
+  const auto skip = [](GSignalInvocationHint*, guint, const GValue* values,
+                       gpointer) -> gboolean {
+    auto* widget = GTK_WIDGET(g_value_get_object(values));
+    if (GTK_IS_LABEL(widget) &&
+        gtk_widget_get_ancestor(widget, GTK_TYPE_MESSAGE_DIALOG) != nullptr) {
+      gtk_widget_set_can_focus(widget, FALSE);
+    }
+    return TRUE;
+  };
+  // Before the dialog chooses what has the focus first.
+  g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0,
+                             skip, nullptr, nullptr);
+}
+#endif
+
 class Application : public wxApp {
  public:
   bool OnInit() override {
@@ -68,6 +109,8 @@ class Application : public wxApp {
     wxInitAllImageHandlers();
 #ifdef __WXGTK__
     DetachDialogs();
+    PointAtButtons();
+    SkipTextsOfQuestions();
 #endif
     try {
       const auto root = argc == 2

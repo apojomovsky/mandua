@@ -176,6 +176,36 @@ after=$(begins ticked 200x26+415+158)
 click 406 171
 expect "clicking again unticks it" "# Trip" "- [ ] pack" "see **bold**"
 
+# The pointer tells what a click would do. What it is over a button is a hand.
+pointer() {
+  python3 "$(dirname "$0")/pointer.py"
+}
+over() {
+  xdotool mousemove "$1" "$2"
+  sleep 0.1
+  xdotool mousemove_relative 1 0
+  sleep 0.2
+  pointer
+}
+key ctrl+End
+text " [[Note]]"
+key ctrl+Home
+hand=$(over $bold $row)
+bar=$(over 700 400)
+[ "$hand" != "$bar" ] || fail "the pointer over a button is that over text: $hand"
+[ "$(over 406 171)" = "$hand" ] || fail "no hand over a checkbox"
+[ "$(over 450 171)" = "$bar" ] || fail "no bar over the text of a task"
+[ "$(over 490 199)" = "$bar" ] || fail "a link is followed only with Ctrl"
+shot pointers
+xdotool keydown ctrl
+sleep 0.3
+held=$(pointer)
+xdotool keyup ctrl
+sleep 0.3
+[ "$held" = "$hand" ] || fail "no hand over a link with Ctrl held"
+[ "$(pointer)" = "$bar" ] || fail "the hand stays without Ctrl"
+key ctrl+End BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace BackSpace
+
 # Symbols show on the edited line only: the first line changes with the cursor.
 key ctrl+End
 shot last-line

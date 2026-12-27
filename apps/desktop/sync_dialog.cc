@@ -84,6 +84,8 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
       new wxTextCtrl(recovery_page_, wxID_ANY, "", wxDefaultPosition,
                      wxSize(-1, Px(this, 60)), wxTE_READONLY | wxTE_MULTILINE);
   recovery_->SetFont(wxFont(UiFont(11)).MakeStrikethrough().Strikethrough());
+  // There is a button to copy it.
+  recovery_->DisableFocusFromKeyboard();
   recovery_page_->GetSizer()->Add(recovery_, 0, wxEXPAND | wxBOTTOM,
                                   Px(this, 8));
   auto* copy = new wxButton(recovery_page_, wxID_ANY, Tr("Copy"));

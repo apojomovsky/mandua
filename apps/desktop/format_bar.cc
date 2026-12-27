@@ -67,6 +67,7 @@ FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply)
     } else {
       UnsetToolTip();
     }
+    SetCursor(index >= 0 ? wxCursor(wxCURSOR_HAND) : wxNullCursor);
     Refresh();
   });
   Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) {
