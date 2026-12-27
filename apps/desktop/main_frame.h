@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "mandua/commands.h"
+#include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
@@ -145,7 +146,8 @@ class MainFrame : public wxFrame {
   void NewFolderCommand() { NewFolder(); }
   void ContainingFolderCommand();
   void ExportPdfCommand();
-  std::optional<std::filesystem::path> AskExportPath(const std::string& id);
+  std::optional<std::pair<std::filesystem::path, pdf::Profile>> AskExport(
+      const std::string& id);
   void AboutCommand();
   void SaveCommand();
   void RenameCommand();

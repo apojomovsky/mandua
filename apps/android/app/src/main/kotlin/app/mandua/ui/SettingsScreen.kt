@@ -131,7 +131,7 @@ fun SettingsScreen(actions: Actions) {
 }
 
 private fun papers() =
-    listOf("a4" to "A4", "a5" to "A5", "letter" to tr("Letter"), "legal" to tr("Legal"))
+    listOf("a4" to "A4", "a5" to "A5", "letter" to tr("Letter"), "legal" to tr("Legal"), "phone" to tr("Phone"))
 
 private val Margins = listOf(12.0, 15.0, 18.0, 22.0, 25.0, 30.0)
 private val TextSizes = listOf(9.0, 10.0, 10.5, 11.0, 12.0, 14.0)
@@ -149,7 +149,7 @@ private fun PdfSettings(model: Model) {
             problem = error.message.orEmpty()
         }
     }
-    Heading(tr("PDF files"))
+    Heading(tr("PDF files: custom format"))
     if (problem.isNotEmpty()) {
         Text(problem, Modifier.padding(horizontal = 20.dp), MaterialTheme.colorScheme.error)
     }

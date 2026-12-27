@@ -183,6 +183,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Ctrl+Q otra vez descarta tus cambios"},
     {"Ctrl+Q quit", "Ctrl+Q salir"},
     {"Ctrl+] link", "Ctrl+] enlace"},
+    {"Custom", "Personalizado"},
     {"Cut", "Cortar"},
     {"Dark", "Oscuro"},
     {"Diagram", "Diagrama"},
@@ -209,24 +210,26 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Everything is up to date", "Todo está al día"},
     {"Expand", "Expandir"},
     {"Expanded", "Expandida"},
+    {"Export for {0} to:", "Exportar ({0}) a:"},
     {"Export to PDF", "Exportar a PDF"},
     {"Export to PDF...", "Exportar a PDF..."},
-    {"Export to {0}", "Exportar a {0}"},
-    {"Export to:", "Exportar a:"},
     {"Exported to {0}", "Exportado a {0}"},
     {"Exported to {1}, {0} page", "Exportado a {1}, {0} página"},
     {"Exported to {1}, {0} pages", "Exportado a {1}, {0} páginas"},
     {"Exports a note as a PDF file.\n\n  mandua pdf <note> [file]   To that "
-     "file or folder; - is standard output\n      --format <file>        "
-     "Instead of .mandua/pdf.json in the notes\n      --force                "
-     "Replace the file if it exists\n      --notes <folder>       Notes other "
-     "than those of mandua folder\n  mandua pdf --defaults      Print a format "
-     "to start from\n\nThe note is its name or a Markdown file of any "
-     "folder.\n",
+     "file or folder; - is standard output\n      --for <what>           page, "
+     "phone, or custom: .mandua/pdf.json in the\n                             "
+     "notes; the last one chosen if it is left out\n      --format <file>      "
+     "  Another format, as that file\n      --force                Replace the "
+     "file if it exists\n      --notes <folder>       Notes other than those "
+     "of mandua folder\n  mandua pdf --defaults      Print a format to start "
+     "from\n\nThe note is its name or a Markdown file of any folder.\n",
      "Exporta una nota como archivo PDF.\n\n  mandua pdf <nota> [archivo]  A "
-     "ese archivo o carpeta; - es la salida estándar\n      --format <archivo> "
-     "      En vez de .mandua/pdf.json en las notas\n      --force             "
-     "     Reemplazar el archivo si existe\n      --notes <carpeta>        "
+     "ese archivo o carpeta; - es la salida estándar\n      --for <uso>        "
+     "      page, phone o custom: .mandua/pdf.json en las\n                    "
+     "           notas; si falta, lo último que se eligió\n      --format "
+     "<archivo>       Otro formato, como ese archivo\n      --force            "
+     "      Reemplazar el archivo si existe\n      --notes <carpeta>        "
      "Otras notas que las de mandua folder\n  mandua pdf --defaults        "
      "Mostrar un formato para empezar\n\nLa nota es su nombre o un archivo "
      "Markdown de cualquier carpeta.\n"},
@@ -468,7 +471,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Open to the Side", "Abrir al lado"},
     {"Open {0}", "Abrir {0}"},
     {"Opened {0}", "Se abrió {0}"},
-    {"PDF files", "Archivos PDF"},
+    {"PDF files: custom format", "Archivos PDF: formato personalizado"},
+    {"Page", "Página"},
     {"Page numbers", "Números de página"},
     {"Paper", "Papel"},
     {"Passphrase", "Frase de contraseña"},
@@ -477,6 +481,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Frase de contraseña o clave de recuperación"},
     {"Paste", "Pegar"},
     {"Path copied", "Se copió la ruta"},
+    {"Phone", "Teléfono"},
     {"Picture", "Imagen"},
     {"Plain HTTP would expose the token; use https:// or --allow-http",
      "HTTP sin cifrar expondría el token; usa https:// o --allow-http"},
@@ -519,7 +524,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Renamed to {0}", "Ahora se llama {0}"},
     {"Reopen Closed Tab", "Reabrir pestaña cerrada"},
     {"Repeat the passphrase", "Repite la frase de contraseña"},
-    {"Replace {0}", "Reemplazar {0}"},
     {"Replace {0}?", "¿Reemplazar {0}?"},
     {"Reset Zoom", "Restablecer zoom"},
     {"Restore Last Trashed", "Restaurar lo último de la papelera"},
@@ -770,6 +774,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"`{0}` is neither a command nor a folder",
      "`{0}` no es un comando ni una carpeta"},
     {"any key goes back", "cualquier tecla vuelve"},
+    {"as in the settings", "como en la configuración"},
     {"assets is not a folder", "assets no es una carpeta"},
     {"blue", "azul"},
     {"bold", "negrita"},
@@ -813,6 +818,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"quick open", "abrir rápido"},
     {"quote", "cita"},
     {"received", "recibido"},
+    {"replaces the file", "reemplaza el archivo"},
     {"s connect", "s conectar"},
     {"s sync", "s sincronizar"},
     {"section", "sección"},
@@ -833,6 +839,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "esto necesita el programa completo, tal como se instala"},
     {"tick", "marcar"},
     {"title", "título"},
+    {"to print, or for a computer", "para imprimir o para una computadora"},
+    {"to read on a phone", "para leer en un teléfono"},
     {"trashed", "papelera"},
     {"type to filter  ↑↓ select  ⏎ keep  Esc clear",
      "escribe para filtrar  ↑↓ elegir  ⏎ mantener  Esc borrar"},

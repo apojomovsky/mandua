@@ -12,10 +12,12 @@ namespace mandua::mcp {
  * @param program That program.
  * @param root Notes directory.
  * @param id Identifier of the note.
+ * @param profile What it is for, or empty for the last one chosen.
  * @return The document.
  * @throws std::runtime_error with what it said, if it failed.
  */
 Pdf Export(const std::filesystem::path& program,
-           const std::filesystem::path& root, const std::string& id);
+           const std::filesystem::path& root, const std::string& id,
+           const std::string& profile);
 
 }  // namespace mandua::mcp

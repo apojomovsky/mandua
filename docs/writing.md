@@ -54,20 +54,27 @@ the [attachments specification](../specs/0013-attachments.md).
 
 ## Exporting to PDF
 
-*Export to PDF* makes a file to send to somebody: on A4, in black on white whatever your
-theme, with diagrams as sharp drawings, tables that repeat their header on each page, and page
-numbers. It is in the File menu and the command palette, in the menu of a note on the phone,
+*Export to PDF* makes a file to send to somebody, in black on white whatever your theme,
+with diagrams as sharp drawings, tables that repeat their header on each page, and page numbers. It is in the File menu and the command palette, in the menu of a note on the phone,
 and `:pdf` in Vim mode. The path is already written, in your documents folder or where the
-last one went; `Enter` accepts it.
+last one went; `Enter` accepts it. Choose also what it is for, and the next time that goes
+first:
+
+- *Page*, on A4, to print or to read on a computer.
+- *Phone*, with pages as large as the screen of a phone held upright, to read without zooming.
+- *Custom*, as you have set it up.
+
+In the terminal, `Tab` goes from one to the next.
 
 ```sh
 mandua pdf Plan                      # Into the documents folder
 mandua pdf Plan ~/shared/plan.pdf    # Or elsewhere; --force replaces a file
+mandua pdf Plan --for phone          # Or page, or custom
 ```
 
-Paper, margin, text size, page numbers and a table of contents are in the settings. For fonts,
-colours, headers and the rest, write what should differ into `.mandua/pdf.json`, beside your
-notes:
+The paper, margin, text size, page numbers and table of contents of *Custom* are in the
+settings. For fonts, colours, headers and the rest, write what should differ into
+`.mandua/pdf.json`, beside your notes:
 
 ```json
 {

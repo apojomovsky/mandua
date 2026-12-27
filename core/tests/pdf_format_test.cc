@@ -4,6 +4,7 @@
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 
 #include "mandua/notes_folder.h"
@@ -74,7 +75,7 @@ TEST_CASE("a format that is wrong says what is wrong") {
   says(R"({"papel": "a4"})", R"(The format has no "papel")");
   says(R"({"margin": {"side": 9}})", R"(The format has no "margin.side")");
   says(R"({"paper": "A3"})",
-       R"("paper" has to be one of: a4, a5, letter, legal)");
+       R"("paper" has to be one of: a4, a5, letter, legal, phone)");
   says(R"({"margin": 2})", R"("margin" has to be a number from 5 to 60)");
   says(R"({"margin": {"top": "2"}})",
        R"("margin.top" has to be a number from 5 to 60)");
@@ -172,6 +173,45 @@ TEST_CASE("documents go to the last folder, or the one for documents") {
         root / "Documents" / "Plan.pdf");
   CHECK(pdf::PathOf((root / "b").string(), "Plan") == root / "b.pdf");
   CHECK(pdf::PathOf((root / "b.PDF").string(), "Plan") == root / "b.PDF");
+  mandua::SetPlaces(before);
+}
+
+TEST_CASE("a document is for a page, a phone or as the user has set up") {
+  const TemporaryDirectory directory;
+  const auto& root = directory.Path();
+  const auto before = mandua::CurrentPlaces();
+  mandua::Places places;
+  places.home = root;
+  places.config = root / ".config" / "mandua";
+  mandua::SetPlaces(places);
+  using pdf::Profile;
+  CHECK(pdf::LastProfile(root) == Profile::kPage);
+  CHECK(pdf::FormatOf(Profile::kCustom, root).paper == "a4");
+  const auto phone = pdf::FormatOf(Profile::kPhone, root);
+  CHECK(phone.paper == "phone");
+  CHECK(phone.text_size < 10);
+  CHECK(phone.footer == "");
+  // What somebody set up before there was a choice goes on being used.
+  Write(root / ".mandua/pdf.json", R"({"paper": "a5"})");
+  CHECK(pdf::LastProfile(root) == Profile::kCustom);
+  CHECK(pdf::FormatOf(Profile::kCustom, root).paper == "a5");
+  CHECK(pdf::FormatOf(Profile::kPage, root).paper == "a4");
+  mandua::RememberExportFolder(root);
+  mandua::RememberExportProfile("phone");
+  CHECK(pdf::LastProfile(root) == Profile::kPhone);
+  CHECK(mandua::ExportFolder() == root);
+  mandua::RememberExportProfile("of a later version");
+  CHECK(pdf::LastProfile(root) == Profile::kCustom);
+  // A mistake only matters to who uses it.
+  Write(root / ".mandua/pdf.json", R"({"paper": "a9"})");
+  CHECK(pdf::FormatOf(Profile::kPhone, root).paper == "phone");
+  CHECK_THROWS(pdf::FormatOf(Profile::kCustom, root));
+  for (const auto& name : pdf::kProfiles) {
+    CHECK(pdf::ProfileOf(name.key) == name.profile);
+    CHECK(pdf::NameOf(name.profile).key == name.key);
+  }
+  CHECK_THROWS_WITH(pdf::ProfileOf("watch"),
+                    "\"watch\" has to be one of: page, phone, custom");
   mandua::SetPlaces(before);
 }
 

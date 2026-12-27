@@ -616,12 +616,15 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kName) {
       const bool rename = naming_ == Naming::kRename;
       const bool exports = naming_ == Naming::kExport;
-      const auto label = rename ? " " + Tr("New name:") + " "
-                         : naming_ == Naming::kCommand ? std::string(" :")
-                         : exports ? " " + Tr("Export to:") + " "
-                         : naming_ == Naming::kFolder
-                             ? " " + Tr("New folder:") + " "
-                             : " " + Tr("New note:") + " ";
+      const auto label =
+          rename                        ? " " + Tr("New name:") + " "
+          : naming_ == Naming::kCommand ? std::string(" :")
+          : exports
+              ? " " +
+                    Tr("Export for {0} to:", Tr(pdf::NameOf(profile_).title)) +
+                    " "
+          : naming_ == Naming::kFolder ? " " + Tr("New folder:") + " "
+                                       : " " + Tr("New note:") + " ";
       prompt = hbox({text(label) | color(Colours().accent), Field(name_) | flex,
                      text(Printable(status_))});
       keys = naming_ == Naming::kCommand
@@ -1644,6 +1647,10 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::Escape) {
       mode_ = back_;
       status_.clear();
+    } else if (event == Event::Tab && naming_ == Naming::kExport) {
+      const auto next = static_cast<std::size_t>(
+          &pdf::NameOf(profile_) - std::begin(pdf::kProfiles) + 1);
+      profile_ = pdf::kProfiles[next % std::size(pdf::kProfiles)].profile;
     } else if (event == Event::Return && naming_ == Naming::kFolder) {
       const auto path = workspace_.CreateFolder(name_text_);
       mode_ = Mode::kList;
@@ -1730,6 +1737,7 @@ class Tui : public ftxui::ComponentBase {
     name_text_ = ShortPath(pdf::UsualPath(target_.path));
     line_cursor_ = static_cast<int>(name_text_.size());
     replaced_.clear();
+    profile_ = pdf::LastProfile(workspace_.Root());
   }
 
   void ExportPdf() {
@@ -1749,9 +1757,10 @@ class Tui : public ftxui::ComponentBase {
     }
     const auto document =
         exporter_->Export({workspace_.Root(), target_.path, *text},
-                          pdf::LoadFormat(workspace_.Root()));
+                          pdf::FormatOf(profile_, workspace_.Root()));
     pdf::Save(path, document);
     RememberExportFolder(path.parent_path());
+    RememberExportProfile(pdf::NameOf(profile_).key);
     mode_ = back_;
     status_ = Trn(static_cast<std::size_t>(document.pages),
                   "Exported to {1}, {0} page", "Exported to {1}, {0} pages",
@@ -3560,6 +3569,7 @@ class Tui : public ftxui::ComponentBase {
   std::filesystem::path replaced_;
   // Once something is exported.
   std::unique_ptr<pdf::Exporter> exporter_;
+  pdf::Profile profile_ = pdf::Profile::kPage;
   Mode back_ = Mode::kList;
   // What is dragged in the list, and the folder that would receive it.
   std::optional<Item> grabbed_;

@@ -35,9 +35,10 @@ struct Options {
   /** @brief Tells what the agent should know once it has changed notes, or
    * nothing. It is told once; may be empty. */
   std::function<std::string()> after_change = {};
-  /** @brief Exports a note, given its identifier; may be empty. Throws if it
-   * cannot. */
-  std::function<Pdf(const std::string& id)> pdf = {};
+  /** @brief Exports a note, given its identifier and what it is for, or
+   * nothing; may be empty. Throws if it cannot. */
+  std::function<Pdf(const std::string& id, const std::string& profile)> pdf =
+      {};
 };
 
 /** @brief Model Context Protocol server over one notes directory.

@@ -6,6 +6,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "mandua/commands.h"
+#include "mandua/notes_folder.h"
 
 #include "bench.h"
 
@@ -204,10 +205,16 @@ TEST_CASE("palette: a note is exported where one says") {
   // What is on the screen is what is exported, although nothing saved it yet.
   Type(bench.tui, "X");
   Command(bench, "Export to PDF");
-  CHECK(Says(bench, "Export to: ~/n.pdf"));
+  CHECK(Says(bench, "Export for Page to: ~/n.pdf"));
+  bench.Press(Event::Tab);
+  CHECK(Says(bench, "Export for Phone to: ~/n.pdf"));
+  bench.Press(Event::Tab);
+  CHECK(Says(bench, "Export for Custom to:"));
+  bench.Press(Event::Tab, 2);
   Name(bench, (out / "mine").string());
   CHECK(Disk(bench) == "X# Title\n");
   CHECK(Disk(bench, "out/mine.pdf").starts_with("%PDF-"));
+  CHECK(mandua::ExportProfile() == "phone");
   // One goes on writing, and the folder is offered the next time.
   Type(bench.tui, "Y");
   CHECK(bench.Saved() == "XY# Title\n");

@@ -130,12 +130,17 @@ TEST_CASE("a format can be given, and one that is wrong stops it") {
   std::ofstream(format) << R"({"paper": "a5"})";
   const auto small = Run({"Long", "--force", "--format", format.string()});
   CHECK(usual.output != small.output);
+  const auto phone = Run({"Long", "--force", "--for", "phone"});
+  CHECK(phone.output != usual.output);
+  CHECK(Run({"Long", "--force", "--for", "page"}).output == usual.output);
+  CHECK(Run({"Long", "--force", "--for", "watch"}).status == 1);
   std::ofstream(desk.Notes() / ".mandua" / "pdf.json") << R"({"papel": 1})";
   const auto wrong = Run({"Plan"});
   CHECK(wrong.status == 1);
   CHECK(wrong.messages.find(R"(The format has no "papel")") !=
         std::string::npos);
   CHECK_FALSE(fs::exists(desk.Out() / "Plan.pdf"));
+  CHECK(Run({"Plan", "-", "--for", "phone"}).status == 0);
   CHECK(Run({"Plan", "--format", format.string()}).status == 0);
   CHECK(Run({"Plan", "--format", "/nowhere.json"}).status == 1);
 }

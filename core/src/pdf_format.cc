@@ -178,6 +178,46 @@ Format LoadFormat(const std::filesystem::path& root) {
   }
 }
 
+const ProfileName& NameOf(Profile profile) {
+  for (const auto& name : kProfiles) {
+    if (name.profile == profile) return name;
+  }
+  return kProfiles[0];
+}
+
+Profile ProfileOf(std::string_view key) {
+  std::string names;
+  for (const auto& name : kProfiles) {
+    if (key == name.key) return name.profile;
+    names += (names.empty() ? "" : ", ") + std::string(name.key);
+  }
+  throw std::runtime_error(
+      Tr("\"{0}\" has to be one of: {1}", std::string(key), names));
+}
+
+Profile LastProfile(const std::filesystem::path& root) {
+  const auto last = ExportProfile();
+  for (const auto& name : kProfiles) {
+    if (last == name.key) return name.profile;
+  }
+  std::error_code ignored;
+  return std::filesystem::exists(FileOf(root), ignored) ? Profile::kCustom
+                                                        : Profile::kPage;
+}
+
+Format FormatOf(Profile profile, const std::filesystem::path& root) {
+  if (profile == Profile::kCustom) return LoadFormat(root);
+  Format format;
+  if (profile == Profile::kPhone) {
+    // Readers fit the width of the page to the screen, which is about that.
+    format.paper = "phone";
+    format.margins = {6, 5, 6, 5};
+    format.text_size = 8;
+    format.footer = "";
+  }
+  return format;
+}
+
 void SaveFormat(const std::filesystem::path& root, const Format& format) {
   const auto text = Contents(FileOf(root));
   Json json = text ? Parsed(*text) : Json::object();

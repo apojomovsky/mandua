@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mandua/diagram.h"
+#include "mandua/language.h"
 
 namespace mandua::pdf {
 
@@ -27,7 +28,7 @@ struct Margins {
 
 /** @brief How a document looks. */
 struct Format {
-  /** @brief Paper: `a4`, `a5`, `letter` or `legal`. */
+  /** @brief Paper: one of kPapers. */
   std::string paper = "a4";
   /** @brief Whether pages are wider than tall. */
   bool landscape = false;
@@ -53,8 +54,59 @@ struct Format {
   bool contents = false;
 };
 
-/** @brief Papers to choose from, the usual one first. */
-inline constexpr std::string_view kPapers[] = {"a4", "a5", "letter", "legal"};
+/** @brief Papers to choose from, the usual one first. The last is as large as
+ * the screen of a phone. */
+inline constexpr std::string_view kPapers[] = {"a4", "a5", "letter", "legal",
+                                               "phone"};
+
+/** @brief What a document is for. */
+enum class Profile {
+  /** @brief Printing, or a large screen. */
+  kPage,
+  /** @brief Reading on a phone held upright. */
+  kPhone,
+  /** @brief What the user has set up in `.mandua/pdf.json`. */
+  kCustom,
+};
+
+/** @brief How a profile is written and shown. */
+struct ProfileName {
+  /** @brief The profile. */
+  Profile profile;
+  /** @brief Name in commands and files. */
+  std::string_view key;
+  /** @brief Name for people, to be translated. */
+  const char* title;
+  /** @brief What it is for, to be translated. */
+  const char* about;
+};
+
+/** @brief All profiles, in the order they are offered. */
+inline constexpr ProfileName kProfiles[] = {
+    {Profile::kPage, "page", Mark("Page"), Mark("to print, or for a computer")},
+    {Profile::kPhone, "phone", Mark("Phone"), Mark("to read on a phone")},
+    {Profile::kCustom, "custom", Mark("Custom"), Mark("as in the settings")},
+};
+
+/** @brief Gets the names of a profile.
+ * @param profile The profile.
+ * @return Its names.
+ */
+[[nodiscard]] const ProfileName& NameOf(Profile profile);
+
+/** @brief Understands the name of a profile.
+ * @param key As in ProfileName::key.
+ * @return The profile.
+ * @throws std::runtime_error if there is no such profile, naming all.
+ */
+[[nodiscard]] Profile ProfileOf(std::string_view key);
+
+/** @brief Gets the profile to offer first.
+ * @param root Notes directory.
+ * @return The last one used on this device. If none was, the custom one if the
+ * user has set something up, or else that for pages.
+ */
+[[nodiscard]] Profile LastProfile(const std::filesystem::path& root);
 
 /** @brief Reads a format, in which everything is optional.
  * @param json JSON object, as in `.mandua/pdf.json`.
@@ -69,6 +121,15 @@ inline constexpr std::string_view kPapers[] = {"a4", "a5", "letter", "legal"};
  * @throws std::runtime_error if there is one that is wrong.
  */
 [[nodiscard]] Format LoadFormat(const std::filesystem::path& root);
+
+/** @brief Gets the format of a profile.
+ * @param profile The profile.
+ * @param root Notes directory, for the custom one.
+ * @return The format.
+ * @throws std::runtime_error if it is the custom one and has something wrong.
+ */
+[[nodiscard]] Format FormatOf(Profile profile,
+                              const std::filesystem::path& root);
 
 /** @brief Changes what the settings of the apps offer in the format of a notes
  * directory: paper, margins, size of text, page numbers and contents.

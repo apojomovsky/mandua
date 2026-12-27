@@ -43,7 +43,8 @@ class Pipe {
 }  // namespace
 
 Pdf Export(const std::filesystem::path& program,
-           const std::filesystem::path& root, const std::string& id) {
+           const std::filesystem::path& root, const std::string& id,
+           const std::string& profile) {
   Pipe document;
   Pipe messages;
   posix_spawn_file_actions_t actions;
@@ -55,6 +56,7 @@ Pdf Export(const std::filesystem::path& program,
   posix_spawn_file_actions_adddup2(&actions, messages.In(), STDERR_FILENO);
   std::vector<std::string> words = {program.string(), "--notes", root.string(),
                                     id, "-"};
+  if (!profile.empty()) words.insert(words.end(), {"--for", profile});
   std::vector<char*> raw;
   for (auto& word : words) raw.push_back(word.data());
   raw.push_back(nullptr);

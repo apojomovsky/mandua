@@ -1,6 +1,8 @@
 #pragma once
 
 #include <filesystem>
+#include <string>
+#include <string_view>
 
 namespace mandua {
 
@@ -37,5 +39,16 @@ void RememberNotesFolder(const std::filesystem::path& folder);
  * @throws std::runtime_error if it cannot be written down.
  */
 void RememberExportFolder(const std::filesystem::path& folder);
+
+/** @brief Gets what files for others were last made for.
+ * @return What was given to RememberExportProfile(), or empty.
+ */
+[[nodiscard]] std::string ExportProfile();
+
+/** @brief Remembers what files for others are made for.
+ * @param profile One word.
+ * @throws std::runtime_error if it cannot be written down.
+ */
+void RememberExportProfile(std::string_view profile);
 
 }  // namespace mandua

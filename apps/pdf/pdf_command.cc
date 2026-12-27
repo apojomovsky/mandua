@@ -23,7 +23,9 @@ constexpr const char* kUsage = Mark(
     R"(Exports a note as a PDF file.
 
   mandua pdf <note> [file]   To that file or folder; - is standard output
-      --format <file>        Instead of .mandua/pdf.json in the notes
+      --for <what>           page, phone, or custom: .mandua/pdf.json in the
+                             notes; the last one chosen if it is left out
+      --format <file>        Another format, as that file
       --force                Replace the file if it exists
       --notes <folder>       Notes other than those of mandua folder
   mandua pdf --defaults      Print a format to start from
@@ -35,6 +37,7 @@ struct Request {
   std::vector<std::string> names;
   std::string notes;
   std::string format;
+  std::string profile;
   bool force = false;
   bool defaults = false;
 };
@@ -107,9 +110,12 @@ std::optional<Request> Understand(const std::vector<std::string>& words,
       request.force = true;
     } else if (word == "--defaults") {
       request.defaults = true;
-    } else if (word == "--format" || word == "--notes") {
+    } else if (word == "--format" || word == "--notes" || word == "--for") {
       if (++i == words.size()) return wrong(Tr("{0} needs a value", word));
-      (word == "--format" ? request.format : request.notes) = words[i];
+      auto& value = word == "--format"  ? request.format
+                    : word == "--notes" ? request.notes
+                                        : request.profile;
+      value = words[i];
     } else if (word.starts_with("--")) {
       return wrong(Tr("there is no option {0}", word));
     } else {
@@ -138,8 +144,11 @@ int Export(const Request& request, const std::vector<fs::path>& fonts,
     throw std::runtime_error(
         Tr("{0} exists; --force replaces it", ShortPath(file)));
   }
+  const auto profile = request.profile.empty()
+                           ? pdf::LastProfile(source.root)
+                           : pdf::ProfileOf(request.profile);
   const auto format = request.format.empty()
-                          ? pdf::LoadFormat(source.root)
+                          ? pdf::FormatOf(profile, source.root)
                           : pdf::ReadFormat(ReadWhole(request.format));
   const auto document = pdf::Exporter(fonts).Export(source, format);
   for (const auto& problem : document.problems) messages << problem << '\n';

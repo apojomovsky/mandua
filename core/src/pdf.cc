@@ -319,8 +319,8 @@ class Layout {
         source_(source),
         format_(format),
         title_(NameOf(source.id)) {
-    constexpr std::array<std::pair<double, double>, 4> sizes = {
-        {{210, 297}, {148, 210}, {215.9, 279.4}, {215.9, 355.6}}};
+    constexpr std::array<std::pair<double, double>, 5> sizes = {
+        {{210, 297}, {148, 210}, {215.9, 279.4}, {215.9, 355.6}, {70, 150}}};
     const auto* const paper =
         std::find(std::begin(kPapers), std::end(kPapers), format.paper);
     auto [width, height] =

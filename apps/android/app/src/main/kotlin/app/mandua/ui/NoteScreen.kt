@@ -23,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +54,7 @@ import app.mandua.R
 import app.mandua.core.Exported
 import app.mandua.core.Inset
 import app.mandua.core.Link
+import app.mandua.core.PdfProfile
 import app.mandua.core.TextEdit
 import app.mandua.core.tr
 import app.mandua.core.trn
@@ -242,6 +244,16 @@ private fun ExportedDialog(exported: Exported, actions: Actions) {
         title = { Text(exported.file.name) },
         text = {
             Column {
+                Row {
+                    for (profile in PdfProfile.entries) {
+                        FilterChip(
+                            profile == exported.profile,
+                            { actions.exportFor(profile) },
+                            { Text(profile.title) },
+                            Modifier.padding(end = 8.dp),
+                        )
+                    }
+                }
                 Text(trn(exported.pages, "{0} page", "{0} pages"))
                 for (problem in exported.problems) {
                     Text(problem, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.error)

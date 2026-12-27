@@ -227,8 +227,8 @@ TEST_CASE("a note is exported as a file, without writing any") {
       std::filesystem::read_symlink("/proc/self/exe").parent_path();
   mandua::mcp::Options options;
   options.read_only = true;
-  options.pdf = [&](const std::string& id) {
-    return mandua::mcp::Export(program / "mandua-pdf", root, id);
+  options.pdf = [&](const std::string& id, const std::string& profile) {
+    return mandua::mcp::Export(program / "mandua-pdf", root, id, profile);
   };
   mandua::mcp::Server server(workspace, {}, options);
   const auto result = Call(server, "export_pdf", {{"id", "Plan"}});
@@ -243,6 +243,12 @@ TEST_CASE("a note is exported as a file, without writing any") {
   // `%PDF-` in base64.
   CHECK(resource.at("blob").get<std::string>().starts_with("JVBERi"));
   CHECK_FALSE(std::filesystem::exists(root / "Plan.pdf"));
+  const auto phone =
+      Call(server, "export_pdf", {{"id", "Plan"}, {"format", "phone"}});
+  CHECK_FALSE(Failed(phone));
+  CHECK(phone != result);
+  CHECK(Failed(
+      Call(server, "export_pdf", {{"id", "Plan"}, {"format", "watch"}})));
   const auto lost = Call(server, "export_pdf", {{"id", "Nowhere"}});
   CHECK(Failed(lost));
   CHECK(lost.at("content")[0].at("text") == "Note not found: Nowhere");

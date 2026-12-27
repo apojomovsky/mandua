@@ -12,6 +12,7 @@ import app.mandua.core.Findings
 import app.mandua.core.Link
 import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
+import app.mandua.core.PdfProfile
 import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
@@ -439,14 +440,14 @@ class Model(
     }
 
     /** Turns the open note, saved or not, into a file in an own [folder], emptied before. */
-    fun exportPdf(folder: File, done: (Exported) -> Unit) = change {
+    fun exportPdf(folder: File, profile: PdfProfile? = null, done: (Exported) -> Unit) = change {
         val id = _note.value?.id ?: return@change
         val text = text
         done(
             core {
                 folder.deleteRecursively()
                 folder.mkdirs()
-                exportPdf(id, text, folder)
+                exportPdf(id, text, folder, profile)
             }
         )
     }

@@ -358,7 +358,7 @@ Json SyncNow(const SyncNotes& sync) {
 Json ExportPdf(const Options& options, const Json& arguments) {
   const auto id = Argument(arguments, "id");
   if (!options.pdf) throw std::runtime_error("Exporting is not installed here");
-  const auto pdf = options.pdf(id);
+  const auto pdf = options.pdf(id, arguments.value("format", ""));
   Json result = {{"name", id.substr(id.find_last_of('/') + 1) + ".pdf"},
                  {"mimeType", "application/pdf"},
                  {"blob", Encode(pdf.bytes)}};
@@ -404,8 +404,9 @@ constexpr std::array<Tool, 19> kTools = {{
      "id target", true, false, ReadAttachment},
     {"export_pdf",
      "Get a note as a PDF file, to share or print. It writes nothing: the file "
-     "is in the result.",
-     "id", true, false, nullptr},
+     "is in the result. `format` is `page`, `phone` to be read on one, or "
+     "`custom` for what the user has set up; if absent, what they chose last.",
+     "id format?", true, false, nullptr},
     {"note_links",
      "Get the [[wiki links]] a note contains and the lines of other notes that "
      "link to it.",

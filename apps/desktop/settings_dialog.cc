@@ -161,7 +161,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  set_up_sync(this);
                });
   row(Tr("Sync server"), server);
-  heading(Tr("PDF files"));
+  heading(Tr("PDF files: custom format"));
   AddPdf(grid, notes);
 
   auto* margin = new wxBoxSizer(wxVERTICAL);
@@ -218,6 +218,7 @@ void SettingsDialog::AddPdf(wxFlexGridSizer* grid,
   papers.Add("A5");
   papers.Add(Tr("Letter"));
   papers.Add(Tr("Legal"));
+  papers.Add(Tr("Phone"));
   auto* paper =
       new wxChoice(body_, wxID_ANY, wxDefaultPosition, wxDefaultSize, papers);
   paper->SetSelection(static_cast<int>(

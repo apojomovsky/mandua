@@ -77,11 +77,11 @@ int main(int argc, char** argv) {
                return Connected(root) ? std::string() : "Saved. " + Place(root);
              },
          .pdf =
-             [&](const std::string& id) {
+             [&](const std::string& id, const std::string& profile) {
                const auto program =
                    std::filesystem::read_symlink("/proc/self/exe");
                return mandua::mcp::Export(program.parent_path() / "mandua-pdf",
-                                          root, id);
+                                          root, id, profile);
              }});
     for (std::string line; std::getline(std::cin, line);) {
       if (line.empty()) continue;

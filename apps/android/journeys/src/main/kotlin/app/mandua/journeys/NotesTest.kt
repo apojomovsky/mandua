@@ -88,6 +88,9 @@ class NotesTest : Phone() {
         text("For Ana.pdf")
         text("1 page")
         picture("exported")
+        tap("Phone")
+        see(By.checked(true).hasDescendant(By.text("Phone")))
+        picture("exportedForPhone")
         tap("Share")
         // Android's own list of apps, which shows what is sent.
         see(By.textContains("For Ana.pdf").pkg(ANDROID))

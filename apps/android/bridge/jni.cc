@@ -14,6 +14,7 @@
 #include "mandua/diagram.h"
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/notes_folder.h"
 #include "mandua/pdf.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
@@ -265,20 +266,26 @@ JNIEXPORT jbyteArray JNICALL Java_app_mandua_core_Bridge_picture(
   });
 }
 
-// Writes a PDF file. Gives how many pages it has, and then its problems.
+// Writes a PDF file for a profile, or for the last one used if it is empty.
+// Gives which one it was, how many pages it has, and then its problems.
 JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_exportPdf(
     JNIEnv* env, jobject /*self*/, jbyteArray root, jbyteArray id,
-    jbyteArray text, jbyteArray file) {
+    jbyteArray text, jbyteArray file, jbyteArray wanted) {
   return Guard(env, jobjectArray{nullptr}, [&] {
     static std::mutex mutex;
     const std::lock_guard lock(mutex);
     static mandua::pdf::Exporter exporter(Fonts());
     const auto notes = mandua::PathFromUtf8(FromBytes(env, root));
+    const auto name = FromBytes(env, wanted);
+    const auto profile = name.empty() ? mandua::pdf::LastProfile(notes)
+                                      : mandua::pdf::ProfileOf(name);
+    const std::string key(mandua::pdf::NameOf(profile).key);
     const auto document =
         exporter.Export({notes, FromBytes(env, id), FromBytes(env, text)},
-                        mandua::pdf::LoadFormat(notes));
+                        mandua::pdf::FormatOf(profile, notes));
     mandua::pdf::Save(mandua::PathFromUtf8(FromBytes(env, file)), document);
-    std::vector<std::string> told = {std::to_string(document.pages)};
+    if (!name.empty()) mandua::RememberExportProfile(key);
+    std::vector<std::string> told = {key, std::to_string(document.pages)};
     told.insert(told.end(), document.problems.begin(), document.problems.end());
     jobjectArray all = env->NewObjectArray(static_cast<jsize>(told.size()),
                                            env->FindClass("[B"), nullptr);

@@ -10,6 +10,7 @@ import app.mandua.Pictures
 import app.mandua.core.Destination
 import app.mandua.core.Exported
 import app.mandua.core.Link
+import app.mandua.core.PdfProfile
 import app.mandua.core.tr
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +65,10 @@ class Actions(
     var revealed by mutableStateOf<String?>(null)
 
     /** A file of the open note, waiting for where to send it. */
+    /** Makes the file of the open note again, for something else. */
+    fun exportFor(profile: PdfProfile) =
+        model.exportPdf(outside.exports, profile) { exported = it }
+
     var exported by mutableStateOf<Exported?>(null)
 
     /** Whether the open note is shown formatted instead of edited. */

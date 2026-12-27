@@ -114,13 +114,26 @@ grep -q "^exports=$work/shared$" "$HOME/.config/mandua/config" || fail "the fold
 
 # With the dialog of the system.
 export_note
-key Down Return
+key Down Down Down Return
 sleep 0.7
 shot dialog
 key ctrl+a
 text "$work/shared/chosen.pdf"
 key Return
+sleep 0.5
+shot chosen
+# What it is for is chosen then; the last one used goes first.
+key Down Return
 eventually test -s "$work/shared/chosen.pdf"
+key Escape
+size() {
+  pdfinfo "$1" | sed -n 's/^Page size: *\([0-9]*\)[.0-9]* x.*/\1/p'
+}
+[ "$(size "$work/shared/chosen.pdf")" -eq 198 ] || fail "it is not for a phone"
+[ "$(size "$work/shared/Plan.pdf")" -eq 595 ] || fail "it is not for a page"
+grep -q "^exports_for=phone$" "$HOME/.config/mandua/config" || fail "the choice was not remembered"
+export_note
+shot phone-first
 key Escape
 
 # The settings change its format, and only that.
@@ -149,7 +162,8 @@ END
 printf '{"paper": "A9"}' >"$notes/.mandua/pdf.json"
 export_note
 text "$work/shared/wrong"
-key Return
+# Phone, Page, Custom.
+key Down Down Return
 sleep 0.5
 shot wrong
 [ ! -e "$work/shared/wrong.pdf" ] || fail "it ignored a wrong format"

@@ -134,8 +134,29 @@ data class PdfFormat(
     val contents: Boolean,
 )
 
+/** What a PDF file is for. */
+enum class PdfProfile {
+    Page,
+    Phone,
+    Custom;
+
+    val key = name.lowercase()
+    val title
+        get() =
+            when (this) {
+                Page -> tr("Page")
+                Phone -> tr("Phone")
+                Custom -> tr("Custom")
+            }
+}
+
 /** A PDF file that is ready. [problems] tell what is not as one would expect. */
-data class Exported(val file: File, val pages: Int, val problems: List<String>)
+data class Exported(
+    val file: File,
+    val profile: PdfProfile,
+    val pages: Int,
+    val problems: List<String>,
+)
 
 /** Colours as 0xRRGGBB. */
 @Serializable
@@ -369,8 +390,17 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             ask("changePdfFormat", every.encodeToJsonElement(format) as JsonObject)
         )
 
-    /** Turns a note, with the text that it has now, into a PDF file in [folder]. */
-    fun exportPdf(id: String, text: String, folder: File): Exported {
+    /**
+     * Turns a note, with the text that it has now, into a PDF file in [folder].
+     *
+     * @param profile what it is for, or null for the last one used.
+     */
+    fun exportPdf(
+        id: String,
+        text: String,
+        folder: File,
+        profile: PdfProfile? = null,
+    ): Exported {
         val file = File(folder, id.substringAfterLast('/') + ".pdf")
         val told =
             Bridge.exportPdf(
@@ -378,9 +408,11 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
                     id.encodeToByteArray(),
                     text.encodeToByteArray(),
                     file.path.encodeToByteArray(),
+                    profile?.key.orEmpty().encodeToByteArray(),
                 )
                 .map { it.decodeToString() }
-        return Exported(file, told.first().toInt(), told.drop(1))
+        val used = PdfProfile.entries.first { it.key == told[0] }
+        return Exported(file, used, told[1].toInt(), told.drop(2))
     }
 
     fun colours(): Colours = call("colours")

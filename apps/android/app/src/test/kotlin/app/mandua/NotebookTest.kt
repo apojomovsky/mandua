@@ -4,6 +4,7 @@ import app.mandua.core.CoreException
 import app.mandua.core.Glyph
 import app.mandua.core.Look
 import app.mandua.core.Notebook
+import app.mandua.core.PdfProfile
 import app.mandua.core.What
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -100,6 +101,13 @@ class NotebookTest : RealCore() {
             val one = it.exportPdf("work/Ñandú", text, folder)
             assertEquals("Ñandú.pdf", one.file.name)
             assertEquals(1, one.pages)
+            assertEquals(PdfProfile.Page, one.profile)
+            val page = one.file.readBytes()
+            val phone = it.exportPdf("work/Ñandú", text, folder, PdfProfile.Phone)
+            assertEquals(PdfProfile.Phone, phone.profile)
+            assertFalse(page.contentEquals(phone.file.readBytes()))
+            // The next one is for the same.
+            assertEquals(PdfProfile.Phone, it.exportPdf("a", text, folder).profile)
             assertEquals(emptyList<String>(), one.problems)
             assertEquals("%PDF-", one.file.readText(Charsets.ISO_8859_1).take(5))
 
@@ -113,7 +121,9 @@ class NotebookTest : RealCore() {
             File(root, ".mandua/pdf.json").writeText("{\"paper\": \"a9\"}")
             val error = assertThrows(CoreException::class.java) { it.pdfFormat() }
             assertTrue("paper" in error.message!!)
-            assertThrows(CoreException::class.java) { it.exportPdf("b", "x", folder) }
+            assertThrows(CoreException::class.java) {
+                it.exportPdf("b", "x", folder, PdfProfile.Custom)
+            }
             assertFalse(File(folder, "b.pdf").exists())
         }
     }

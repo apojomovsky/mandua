@@ -14,14 +14,27 @@ namespace {
 
 constexpr std::string_view kNotes = "notes=";
 constexpr std::string_view kExports = "exports=";
+constexpr std::string_view kProfile = "exports_for=";
 
-std::filesystem::path Remembered(std::string_view name) {
+std::string Written(std::string_view name) {
   for (const auto& line : ReadLines(ConfigPath())) {
-    if (line.starts_with(name) && line.size() > name.size()) {
-      return PathFromUtf8(std::string_view(line).substr(name.size()));
-    }
+    if (line.starts_with(name)) return line.substr(name.size());
   }
   return {};
+}
+
+std::filesystem::path Remembered(std::string_view name) {
+  return PathFromUtf8(Written(name));
+}
+
+void Write(std::string_view name, std::string_view value) {
+  std::string contents(name);
+  contents += value;
+  contents += '\n';
+  for (const auto& line : ReadLines(ConfigPath())) {
+    if (!line.starts_with(name)) contents += line + '\n';
+  }
+  WriteFileAtomically(ConfigPath(), contents);
 }
 
 void Remember(std::string_view name, const std::filesystem::path& folder) {
@@ -34,13 +47,7 @@ void Remember(std::string_view name, const std::filesystem::path& folder) {
   if (text.find(u8'\n') != std::u8string::npos) {
     throw std::invalid_argument(Tr("The name of the folder has a line break"));
   }
-  std::string contents(name);
-  contents.append(text.begin(), text.end());
-  contents += '\n';
-  for (const auto& line : ReadLines(ConfigPath())) {
-    if (!line.starts_with(name)) contents += line + '\n';
-  }
-  WriteFileAtomically(ConfigPath(), contents);
+  Write(name, std::string(text.begin(), text.end()));
 }
 
 // The one for documents, which desktops keep in a file and translate.
@@ -91,6 +98,14 @@ std::filesystem::path ExportFolder() {
 
 void RememberExportFolder(const std::filesystem::path& folder) {
   Remember(kExports, folder);
+}
+
+std::string ExportProfile() {
+  return Written(kProfile);
+}
+
+void RememberExportProfile(std::string_view profile) {
+  Write(kProfile, profile);
 }
 
 }  // namespace mandua
