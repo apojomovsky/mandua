@@ -1,0 +1,118 @@
+#!/bin/sh
+# Opens and closes the menus on a virtual X server.
+# Usage: xvfb-run gui_menus.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+notes=$(mktemp -d)
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "$notes"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui menus test: $1" >&2
+  import -window root "$shots/failure.png" || true
+  exit 1
+}
+
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+. "$(dirname "$0")/window.sh"
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.3
+}
+
+shot() {
+  sleep 0.3
+  import -window root "$shots/$1.png"
+}
+
+mkdir -p "$shots" "$notes/.mandua"
+echo "A note" >"$notes/Note.md"
+openbox >/dev/null 2>&1 &
+wm=$!
+sleep 0.5
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
+xdotool windowactivate --sync "$window"
+resize 1280 760
+
+# The size of the open menu, or nothing.
+menu() {
+  for id in $(xdotool search --onlyvisible --class mandua-gui); do
+    [ "$id" = "$window" ] ||
+      xdotool getwindowgeometry "$id" | sed -n 's/^ *Geometry: //p'
+  done | sort -u
+}
+
+# Opens the menu at a place and closes it, and tells the size that it had.
+size_at() {
+  xdotool mousemove "$1" 32 click 1
+  sleep 0.3
+  [ -z "${2:-}" ] || import -window root "$shots/$2.png"
+  menu
+  xdotool key Escape Escape
+  sleep 0.2
+}
+
+# Each click opens it or closes it, however fast they come.
+xdotool mousemove 22 32
+for step in 1 2 3; do
+  xdotool click 1
+  sleep 0.15
+  [ -n "$(menu)" ] || fail "click $step did not open the menu"
+  xdotool click 1
+  sleep 0.15
+  [ -z "$(menu)" ] || fail "click $step did not close the menu"
+done
+xdotool click 1
+sleep 0.15
+# Pointing at another one changes to it, and a click there closes that one.
+file=$(menu)
+xdotool mousemove 180 32
+sleep 0.3
+view=$(menu)
+[ -n "$view" ] && [ "$view" != "$file" ] || fail "the menu did not change"
+xdotool click 1
+sleep 0.15
+[ -z "$(menu)" ] || fail "the second menu did not close"
+
+# Pressing, dragging and letting go picks a command, as ever.
+xdotool mousemove 22 32 mousedown 1
+sleep 0.7
+xdotool mousemove 60 60
+sleep 0.3
+xdotool mouseup 1
+sleep 0.5
+xdotool type --delay 30 "Dragged"
+key Return
+eventually test -f "$notes/Dragged.md"
+
+# The first time after the letters change it has room for all of its items.
+before=$(size_at 22)
+key ctrl+equal ctrl+equal ctrl+equal ctrl+equal
+first=$(size_at 22 larger)
+[ "$first" != "$before" ] || fail "the menu did not grow: $first"
+[ "$first" = "$(size_at 22)" ] || fail "the menu opened with another size: $first"
+key ctrl+0
+[ "$(size_at 22 smaller)" = "$before" ] || fail "the menu did not shrink"
+shot after
+
+echo "gui menus test passed"

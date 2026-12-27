@@ -19,6 +19,7 @@
 #include "mandua/settings.h"
 
 #include "desktop/main_frame.h"
+#include "desktop/menus.h"
 
 namespace {
 
@@ -107,6 +108,7 @@ class Application : public wxApp {
       return false;
     }
     wxInitAllImageHandlers();
+    mandua::gui::ImproveMenus();
 #ifdef __WXGTK__
     DetachDialogs();
     PointAtButtons();

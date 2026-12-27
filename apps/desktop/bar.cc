@@ -9,6 +9,12 @@
 #include <utility>
 
 namespace mandua::gui {
+namespace {
+
+// Side of the picture, which is the logo.
+constexpr int kPicture = 28;
+
+}  // namespace
 
 Bar::Bar(wxWindow* parent, const Style& style)
     : wxPanel(parent), style_(style) {
@@ -81,7 +87,7 @@ int Bar::ItemWidth(const wxString& text) const {
 }
 
 int Bar::Start() const {
-  return Px(this, picture_.IsOk() ? 16 + 22 + 8 : 16);
+  return Px(this, picture_.IsOk() ? 16 + kPicture + 8 : 16);
 }
 
 // The most that leaves room for the left text, or the least there is.
@@ -166,13 +172,14 @@ void Bar::Paint() {
   const int right_width = dc.GetTextExtent(room.right).GetWidth();
   const int top = (size.GetHeight() - dc.GetCharHeight()) / 2;
   if (picture_.IsOk()) {
-    const int side = Px(this, 22);
+    const int side = Px(this, kPicture);
     // As many pixels as the screen has there, so that it stays sharp.
     const double scale = GetContentScaleFactor();
     const int pixels = static_cast<int>(std::lround(side * scale));
     wxBitmap picture = picture_.GetBitmap(wxSize(pixels, pixels));
     picture.SetScaleFactor(scale);
-    dc.DrawBitmap(picture, padding, (size.GetHeight() - side) / 2,
+    // The logo is three quarters as tall as its square, and at the top of it.
+    dc.DrawBitmap(picture, padding, (size.GetHeight() - side * 3 / 4) / 2,
                   /*useMask=*/true);
   }
   dc.SetTextForeground(left_colour_);

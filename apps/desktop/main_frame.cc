@@ -682,8 +682,7 @@ void MainFrame::ApplyAppearance() {
   found_->SetFont(UiFont(9.5));
   found_->SetForegroundColour(colours.muted);
   title_->Restyle();
-  title_->SetPicture(Logo(22));
-  title_->SetLeft("Mandu'a", colours.bright);
+  title_->SetPicture(Logo(28));
   title_->SetRight("+", colours.accent);
   title_->SetItem(Bar::Item{Bar::Item::Icon::kNewFolder, colours.muted, "",
                             Tr("New folder")});
