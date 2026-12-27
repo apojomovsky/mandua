@@ -238,13 +238,14 @@ class Workspace {
    * @param line Line number where it was.
    * @param text The whole line as it was.
    * @param change What to change.
+   * @param today The day of the device.
    * @return Contents of the note before and after, or an empty optional if
    * the line is not there any more, and then nothing is written.
    * @throws std::runtime_error if the note cannot be read or written.
    */
   std::optional<std::pair<std::string, std::string>> EditTask(
       std::string_view id, std::size_t line, std::string_view text,
-      const TaskChange& change);
+      const TaskChange& change, Day today);
 
   /** @brief Writes a task at the end of a note, which is made if needed.
    * @param id Note for tasks.

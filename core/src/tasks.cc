@@ -4,6 +4,7 @@
 #include <tuple>
 #include <utility>
 
+#include "mandua/language.h"
 #include "mandua/live_view.h"
 #include "mandua/markdown.h"
 
@@ -91,6 +92,14 @@ std::optional<Range> FindDay(std::string_view text) {
   return std::nullopt;
 }
 
+std::optional<Range> FindRepeat(std::string_view text) {
+  for (Range word = WordFrom(text, 0); word.begin < word.end;
+       word = WordFrom(text, word.end)) {
+    if (ReadRepeat(Part(text, word))) return word;
+  }
+  return std::nullopt;
+}
+
 // The text of a task while its date changes. `shown` is the same text without
 // code, where words are looked for, and `cursor` a place in it.
 struct Dated {
@@ -117,7 +126,24 @@ struct Dated {
     Replace(word, "");
   }
 
+  // Writes again how it repeats, if it says so.
+  void Repeats(const Repeat& repeat) {
+    if (const auto word = FindRepeat(shown)) {
+      Replace(*word, WriteRepeat(repeat));
+    }
+  }
+
+  // Forgets the day of the month it was meant for, as it goes to another one.
+  void Unbind(Day day) {
+    const auto word = FindRepeat(shown);
+    const auto words = FindDue(shown);
+    if (!word || !words || words->due.day == day) return;
+    auto repeat = *ReadRepeat(Part(shown, *word));
+    if (std::exchange(repeat.day, std::nullopt)) Repeats(repeat);
+  }
+
   void Date(const std::optional<Due>& due) {
+    if (due) Unbind(due->day);
     if (const auto time = FindTime(shown); time && FindDay(shown)) {
       Remove(*time);
     }
@@ -161,7 +187,17 @@ std::optional<DueWords> FindDue(std::string_view text) {
       {*ReadDay(Part(text, *day).substr(kDue.size()))}, day->begin, day->end};
   if (const auto time = FindTime(text)) {
     words.due.time = ReadTime(Part(text, *time).substr(kAt.size()));
-    if (WordFrom(text, day->end).begin == time->begin) words.end = time->end;
+  }
+  const auto repeat = FindRepeat(text);
+  if (repeat) words.repeat = ReadRepeat(Part(text, *repeat));
+  // The words that follow it, in any order.
+  for (Range word = WordFrom(text, words.end); word.begin < word.end;
+       word = WordFrom(text, word.end)) {
+    const auto is = [word](const std::optional<Range>& other) {
+      return other && other->begin == word.begin;
+    };
+    if (!is(FindTime(text)) && !is(repeat)) break;
+    words.end = word.end;
   }
   return words;
 }
@@ -199,8 +235,11 @@ std::vector<Task> TasksIn(std::string_view source, bool dated) {
     const auto words = FindDue(parts.shown);
     if (dated && !words) continue;
     parts.Date(std::nullopt);
+    const auto repeat = words ? FindRepeat(parts.shown) : std::nullopt;
+    if (repeat) parts.Remove(*repeat);
     tasks.push_back({line, whole.begin, glyph.done,
                      words ? std::optional(words->due) : std::nullopt,
+                     words ? words->repeat : std::nullopt,
                      std::string(Part(source, whole)), TitleOf(parts.text)});
   }
   return tasks;
@@ -290,6 +329,40 @@ std::optional<Due> DueAt(std::string_view source, std::size_t position) {
   return words ? std::optional(words->due) : std::nullopt;
 }
 
+std::optional<TaskTick> TickTask(std::string_view source, std::size_t position,
+                                 Day today) {
+  const LiveView view = markdown::ViewLive(source);
+  const Range line = LineAt(source, position);
+  const Glyph* box = BoxIn(view, line);
+  if (!box) return std::nullopt;
+  const std::size_t mark = box->begin + 1;
+  const TextEdit flip{mark, mark + 1, box->done ? " " : "x", position,
+                      position};
+  if (box->done) return TaskTick{flip, std::nullopt};
+  const Range text{TextOf(*box, line), line.end};
+  Dated parts{std::string(Part(source, text)),
+              TaskText(source, view, text.begin, text.end)};
+  const auto words = FindDue(parts.shown);
+  const auto next = words && words->repeat
+                        ? NextAfter(words->due, *words->repeat, today)
+                        : std::nullopt;
+  if (!next) return TaskTick{flip, std::nullopt};
+  parts.Date(next->due);
+  parts.Repeats(next->repeat);
+  auto edit =
+      markdown::EditBetween(Part(source, text), parts.text,
+                            std::max(position, text.begin) - text.begin);
+  edit.begin += text.begin;
+  edit.end += text.begin;
+  edit.selection_begin += text.begin;
+  edit.selection_end = edit.selection_begin;
+  return TaskTick{std::move(edit), next->due};
+}
+
+std::string ComesAgain(const Due& next, const Moment& now) {
+  return Tr("Done. Next: {0}", DateLabel(next, now));
+}
+
 std::optional<TypedDue> FindTypedDue(std::string_view source,
                                      const LiveView& view, std::size_t position,
                                      const Moment& now) {
@@ -375,7 +448,7 @@ std::size_t EndOfTask(std::string_view source, const Task& task) {
 
 std::optional<TextEdit> ChangeTask(std::string_view source, std::size_t line,
                                    std::string_view text,
-                                   const TaskChange& change) {
+                                   const TaskChange& change, Day today) {
   // The same line may have moved, and may be there more than once.
   std::optional<Task> found;
   const auto distance = [line](const Task& task) {
@@ -393,11 +466,16 @@ std::optional<TextEdit> ChangeTask(std::string_view source, std::size_t line,
       edit.text = std::move(moved->text);
     }
   }
-  if (change.done) {
-    // The box goes before any text, so its place is the same.
-    const LiveView view = markdown::ViewLive(source);
-    const Glyph* box = BoxIn(view, range);
-    edit.text[box->begin - range.begin + 1] = *change.done ? 'x' : ' ';
+  if (change.done && *change.done != found->done) {
+    // One that repeats is done by moving it, wherever that is.
+    if (!found->repeat || !change.move || !change.due) {
+      std::string note(source);
+      note.replace(range.begin, found->source.size(), edit.text);
+      if (const auto tick = TickTask(note, range.begin, today)) {
+        edit.text.replace(tick->edit.begin - range.begin,
+                          tick->edit.end - tick->edit.begin, tick->edit.text);
+      }
+    }
   }
   edit.selection_begin = edit.selection_end = edit.begin + edit.text.size();
   return edit;

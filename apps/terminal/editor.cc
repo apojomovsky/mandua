@@ -298,8 +298,8 @@ void Editor::AddCells(Line& line, bool revealed) const {
                               ? Colours().muted
                           : date->due.day < now.day ? Colours().warning
                                                     : Colours().accent;
-      for (const auto& letter :
-           ftxui::Utf8ToGlyphs(DateLabel(date->due, now, date->done))) {
+      for (const auto& letter : ftxui::Utf8ToGlyphs(WithRepeat(
+               DateLabel(date->due, now, date->done), date->repeat))) {
         cell.glyph = letter;
         line.cells.push_back(cell);
         ++column;
@@ -1192,8 +1192,7 @@ void Editor::ToggleTask() {
   const auto line = LineOf(cursor_);
   for (const auto& glyph : live_.glyphs) {
     if (glyph.kind == Glyph::Kind::kTask && LineOf(glyph.begin) == line) {
-      return Replace(glyph.begin + 1, glyph.begin + 2, glyph.done ? " " : "x",
-                     cursor_, Kind::kOther);
+      return Tick(glyph);
     }
   }
   message_ = Tr("No task on this line");
@@ -1375,13 +1374,22 @@ bool Editor::PickName(int x, int y) {
   return true;
 }
 
-// Only one letter changes, so the cursor, selection and view stay.
+// Little changes, so the cursor, selection and view stay.
 void Editor::Tick(const Glyph& glyph) {
   const auto anchor = anchor_;
   const auto begin = select_begin_;
   const auto end = select_end_;
   const bool follow = follow_;
-  Replace(glyph.begin + 1, glyph.begin + 2, glyph.done ? " " : "x", cursor_,
+  const Moment now = Now();
+  const auto tick = mandua::TickTask(text_, glyph.begin, now.day);
+  if (!tick) return;
+  if (tick->next) {
+    Put(tick->edit);
+    // Places that were kept may be inside of what changed.
+    message_ = ComesAgain(*tick->next, now);
+    return;
+  }
+  Replace(tick->edit.begin, tick->edit.end, tick->edit.text, cursor_,
           Kind::kOther);
   anchor_ = anchor;
   select_begin_ = begin;

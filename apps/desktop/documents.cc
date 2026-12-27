@@ -427,6 +427,9 @@ void Documents::Watch(Document& document) {
   editor.Bind(wxEVT_CONTEXT_MENU, [this, page](wxContextMenuEvent&) {
     if (handlers_.editor_menu) handlers_.editor_menu(*page);
   });
+  editor.OnAgain([this](const Due& next) {
+    if (handlers_.again) handlers_.again(next);
+  });
   page->OnSetDate([this, page] {
     // Not while the click is being handled.
     CallAfter([this, page] {

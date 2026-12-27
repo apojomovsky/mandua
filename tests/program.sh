@@ -189,7 +189,7 @@ mandua agent uninstall --yes >"$work/log" 2>&1 || fail "could not remove the age
 
 # Each program carrying its own copy of everything would take several times this.
 size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua*.so | wc -c)
-[ "$size" -lt 13000000 ] || fail "the programs take $size bytes"
+[ "$size" -lt 13500000 ] || fail "the programs take $size bytes"
 size=$(du -sb "$prefix/lib/mandua" | cut -f1)
 [ "$size" -lt 39500000 ] || fail "everything takes $size bytes"
 

@@ -198,13 +198,13 @@ Agenda Workspace::DueTasks(Day today, int ahead) {
 
 std::optional<std::pair<std::string, std::string>> Workspace::EditTask(
     std::string_view id, std::size_t line, std::string_view text,
-    const TaskChange& change) {
+    const TaskChange& change, Day today) {
   std::optional<std::pair<std::string, std::string>> changed;
   {
     const std::lock_guard lock(FilesMutex());
     const auto contents = store_.Read(id);
     if (!contents) return std::nullopt;
-    const auto edit = ChangeTask(*contents, line, text, change);
+    const auto edit = ChangeTask(*contents, line, text, change, today);
     if (!edit) return std::nullopt;
     changed.emplace(*contents, *contents);
     changed->second.replace(edit->begin, edit->end - edit->begin, edit->text);

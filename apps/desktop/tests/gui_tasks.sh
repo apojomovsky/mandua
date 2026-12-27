@@ -135,6 +135,40 @@ key ctrl+z ctrl+z ctrl+z
 key ctrl+s
 has Plan "- [ ] Someday"
 
+# A selection with marks that are not shown can be replaced and removed.
+for keys in x Delete ctrl+x; do
+  key ctrl+a
+  [ "$keys" = x ] && shot selected
+  key "$keys"
+  key ctrl+s
+  if grep -q Someday "$notes/Plan.md"; then fail "not replaced by $keys"; fi
+  key ctrl+z
+  key ctrl+s
+  has Plan "- [ ] Someday"
+done
+key ctrl+a
+key ctrl+v
+key ctrl+s
+has Plan "- [ ] Someday"
+[ "$(grep -c Someday "$notes/Plan.md")" = 1 ] || fail "pasted beside the selection"
+
+# One that repeats moves to its next date, and says which.
+key ctrl+End
+key Up End Return
+text "Rent due:$today every:day"
+key Down
+shot repeats
+click 361 311
+shot repeated
+key ctrl+s
+has Plan "- [ ] Rent due:$(day 1) every:day"
+key ctrl+z
+key ctrl+s
+has Plan "- [ ] Rent due:$today every:day"
+key End shift+Home BackSpace BackSpace
+key ctrl+s
+if grep -q Rent "$notes/Plan.md"; then fail "the line is still there"; fi
+
 # Words become a date on leaving the line, and undoing keeps them.
 key End Return
 text "Pay rent tomorrow 9pm"

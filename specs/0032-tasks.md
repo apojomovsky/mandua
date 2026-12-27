@@ -100,11 +100,15 @@ click, `Ctrl+G`, or `g` in the list of the terminal.
 ## Step 2: repeating
 
 - Ticking it moves `due:` to the next date on the same line, still unticked, and says which.
-  There is no history.
+  There is no history. In *Today* it stays in sight, ticked, with the next date; ticking it
+  there again brings it back.
+- Its label says so: "Fri 1 Jan, every month". Only a task with a date repeats, so one whose
+  date is taken away is ticked for good.
 - `every:` skips what was missed: a monthly rent ticked two months late goes to the next
   date that is not past. `after:` counts from today.
 - Units are days, weeks, months and years. A month that is too short uses its last day; the
-  app writes `every:month:31` so that the next one is the 31st again.
+  app writes `every:month:31` so that the next one is the 31st again, until the task is moved
+  to another day.
 - Two devices that tick the same `every:` task without a connection usually write the same,
   so nothing conflicts. With `after:` they may differ if done on different days, and then
   both versions are kept, as with any other change.

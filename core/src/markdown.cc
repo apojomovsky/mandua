@@ -135,7 +135,7 @@ void NameDate(Block& item) {
     if (span.code || !span.link.empty() || !span.image.empty()) continue;
     if (const auto words = FindDue(span.text)) {
       span.text.replace(words->begin, words->end - words->begin,
-                        FullDate(words->due));
+                        WithRepeat(FullDate(words->due), words->repeat));
       return;
     }
   }

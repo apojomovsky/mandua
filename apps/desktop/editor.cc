@@ -426,7 +426,8 @@ const Editor::Label& Editor::LabelOf(const markdown::DateWords& date) {
       labels_.try_emplace(words + (date.done ? "x" : ""));
   Label& label = found->second;
   if (!added) return label;
-  label.text = Utf(DateLabel(date.due, now, date.done));
+  label.text =
+      Utf(WithRepeat(DateLabel(date.due, now, date.done), date.repeat));
   label.late = !date.done && date.due.day < now.day;
   label.today = !date.done && date.due.day == now.day;
   GetTextExtent(label.text, &label.width, nullptr, nullptr, nullptr,
@@ -478,6 +479,16 @@ void Editor::DrawDates(wxGraphicsContext& gc) {
     const Label& label = LabelOf(date);
     const int top = at.y + baseline_ - (height - descent) - Px(this, 1);
     gc.SetPen(*wxTRANSPARENT_PEN);
+    if (GetSelectionStart() <= static_cast<int>(date.begin) &&
+        GetSelectionEnd() >= static_cast<int>(date.end)) {
+      // Selected words would be seen around the label.
+      const wxPoint stop =
+          PointFromPosition(static_cast<int>(date.begin + label.room));
+      gc.SetBrush(wxBrush(colours.selection));
+      gc.DrawRectangle(
+          at.x, at.y, stop.x - at.x,
+          TextHeight(LineFromPosition(static_cast<int>(date.begin))));
+    }
     gc.SetBrush(wxBrush(colours.raised));
     gc.DrawRoundedRectangle(at.x, top, label.width, height + Px(this, 2),
                             Px(this, 5));
@@ -530,6 +541,26 @@ void Editor::MarkLinks() {
     }
     i = stop + 1;
   }
+}
+
+void Editor::Unprotect() {
+  const auto begin = static_cast<std::size_t>(GetSelectionStart());
+  const auto end =
+      std::min(static_cast<std::size_t>(GetSelectionEnd()), styles_.size());
+  bool any = false;
+  for (std::size_t i = begin; i < end; ++i) {
+    if (styles_[i] != kHiddenStyle) continue;
+    styles_[i] = kSyntaxStyle;
+    any = true;
+  }
+  if (!any) return;
+  StartStyling(static_cast<int>(begin));
+  SetStyleBytes(static_cast<int>(end - begin), styles_.data() + begin);
+  StartStyling(GetTextLength());
+  // If nothing changes in the end, it looks as it did.
+  CallAfter([this] {
+    ShowLive();
+  });
 }
 
 void Editor::ShowLive() {
@@ -815,10 +846,14 @@ const markdown::Glyph* Editor::TaskAt(const wxPoint& point) {
 bool Editor::TickAt(const wxPoint& point) {
   const auto* task = TaskAt(point);
   if (task == nullptr) return false;
-  // Vim keeps its place, as only one letter changes.
-  SetTargetStart(static_cast<int>(task->begin) + 1);
-  SetTargetEnd(static_cast<int>(task->begin) + 2);
-  ReplaceTarget(task->done ? " " : "x");
+  const Moment now = Now();
+  const auto tick = TickTask(Contents(), task->begin, now.day);
+  if (!tick) return true;
+  // Vim keeps its place, as little changes.
+  SetTargetStart(static_cast<int>(tick->edit.begin));
+  SetTargetEnd(static_cast<int>(tick->edit.end));
+  ReplaceTarget(Utf(tick->edit.text));
+  if (tick->next && again_) again_(*tick->next);
   return true;
 }
 
@@ -960,6 +995,26 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
       (code == WXK_INSERT && event.GetModifiers() == wxMOD_SHIFT);
   if (paste && paste_ && paste_()) return;
   const bool types = !vim_enabled_ || vim_.Mode() == VimMode::kInsert;
+  switch (code) {
+    case WXK_LEFT:
+    case WXK_RIGHT:
+    case WXK_UP:
+    case WXK_DOWN:
+    case WXK_HOME:
+    case WXK_END:
+    case WXK_PAGEUP:
+    case WXK_PAGEDOWN:
+    case WXK_SHIFT:
+    case WXK_CONTROL:
+    case WXK_ALT:
+    case WXK_ESCAPE:
+      break;
+    default:
+      if (!event.ControlDown() || code == 'X' || code == 'V' ||
+          code == WXK_BACK || code == WXK_DELETE) {
+        Unprotect();
+      }
+  }
   if (code == WXK_RETURN && event.GetModifiers() == wxMOD_NONE && types &&
       !AutoCompActive() && !GetReadOnly() &&
       GetSelectionStart() == GetSelectionEnd()) {

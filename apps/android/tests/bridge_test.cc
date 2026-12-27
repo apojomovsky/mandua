@@ -436,6 +436,18 @@ TEST_CASE("bridge: a date is set, read and noticed while it is typed") {
   CHECK(typed["label"] == "Tomorrow, 21:00");
   CHECK(typed["edit"]["text"] == "due:" + tomorrow + " at:21:00");
   CHECK(phone("typedDate", {{"text", text}, {"at", 9}}).is_null());
+
+  CHECK(phone("tickAt", {{"text", "ñ\n- [ ] b"}, {"at", 2}})["edit"] ==
+        nlohmann::json({{"begin", 5},
+                        {"end", 6},
+                        {"text", "x"},
+                        {"selectionBegin", 2},
+                        {"selectionEnd", 2}}));
+  const auto today = mandua::WriteDay(mandua::Now().day);
+  const auto again = phone(
+      "tickAt", {{"text", "- [ ] b due:" + today + " every:day"}, {"at", 0}});
+  CHECK(again["told"] == "Done. Next: Tomorrow");
+  CHECK(phone("tickAt", {{"text", "b"}, {"at", 0}}).is_null());
 }
 
 TEST_CASE("bridge: what is due is ticked, moved, added and undone") {

@@ -281,7 +281,8 @@ Appearance LookOf(std::string_view text) {
                       : date.due.day == now.day ? 1
                                                 : 0;
     look.dates.insert(look.dates.end(), {at(date.begin), at(date.end), state});
-    look.labels.push_back(DateLabel(date.due, now, date.done));
+    look.labels.push_back(
+        WithRepeat(DateLabel(date.due, now, date.done), date.repeat));
   }
   return look;
 }
@@ -337,7 +338,7 @@ class Notebook::Impl {
     static const std::map<std::string_view, Json (*)(const Json&)> actions = {
         {"format", &Format},   {"newLine", &NewLine},     {"styleAt", &StyleAt},
         {"linkAt", &LinkAt},   {"parse", &Parse},         {"taskAt", &TaskAt},
-        {"setDate", &SetDate}, {"typedDate", &TypedDate},
+        {"setDate", &SetDate}, {"typedDate", &TypedDate}, {"tickAt", &TickAt},
     };
     return actions;
   }
@@ -664,6 +665,18 @@ class Notebook::Impl {
     return Told(SetDue(text, units.ToByte(Number(input, "begin")),
                        units.ToByte(Number(input, "end")), DueOf(input)),
                 text, units);
+  }
+
+  // Ticks the task on a line, or null. `told` is empty unless it repeats.
+  static Json TickAt(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    const Moment now = Now();
+    const auto tick =
+        mandua::TickTask(text, units.ToByte(Number(input, "at")), now.day);
+    if (!tick) return nullptr;
+    return {{"edit", Told(tick->edit, text, units)},
+            {"told", tick->next ? ComesAgain(*tick->next, now) : ""}};
   }
 
   // Words at the end of the task on a line that say a date, or null.

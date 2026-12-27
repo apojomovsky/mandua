@@ -9,6 +9,7 @@
 #include "mandua/dates.h"
 #include "mandua/format.h"
 #include "mandua/live_view.h"
+#include "mandua/repeat.h"
 
 namespace mandua {
 
@@ -20,6 +21,8 @@ struct DueWords {
   std::size_t begin;
   /** @brief Just past the last of them, if they are together. */
   std::size_t end;
+  /** @brief How it repeats, if it does. */
+  std::optional<Repeat> repeat = std::nullopt;
 };
 
 /** @brief Finds the first date written in a text, such as `due:2027-01-01`.
@@ -50,6 +53,8 @@ struct Task {
   bool done = false;
   /** @brief When it is due, if it says so. */
   std::optional<Due> due;
+  /** @brief How it repeats, if it has a date and does. */
+  std::optional<Repeat> repeat;
   /** @brief The whole line as it is written. */
   std::string source;
   /** @brief Its text, without marks nor the words of its date. */
@@ -84,6 +89,30 @@ struct Task {
  */
 [[nodiscard]] std::optional<Due> DueAt(std::string_view source,
                                        std::size_t position);
+
+/** @brief What ticking a task does. */
+struct TaskTick {
+  /** @brief Change to make. */
+  markdown::TextEdit edit;
+  /** @brief When it comes again, if it does; then it is still to do. */
+  std::optional<Due> next;
+};
+
+/** @brief Ticks a task or unticks it. One that repeats moves to its next date.
+ * @param source Note contents.
+ * @param position Any position in its line.
+ * @param today The day of the device.
+ * @return Change to make, or an empty optional if it is not a task.
+ */
+[[nodiscard]] std::optional<TaskTick> TickTask(std::string_view source,
+                                               std::size_t position, Day today);
+
+/** @brief Says that a task was done and comes again.
+ * @param next When.
+ * @param now The time of the device.
+ * @return Such as `Done. Next: Fri 1 Jan`.
+ */
+[[nodiscard]] std::string ComesAgain(const Due& next, const Moment& now);
 
 /** @brief Words at the end of a task that say a date. */
 struct TypedDue {
@@ -165,7 +194,8 @@ class DateTyping {
 
 /** @brief What to change in a task that was shown elsewhere. */
 struct TaskChange {
-  /** @brief Whether it is done from now on, if that changes. */
+  /** @brief Whether it is done from now on, if that changes. One that repeats
+   * is not: it moves to `due`, or else to its next date. */
   std::optional<bool> done;
   /** @brief Whether its date changes. */
   bool move = false;
@@ -178,11 +208,12 @@ struct TaskChange {
  * @param line Line number where it was, from 1.
  * @param text The whole line as it was.
  * @param change What to change.
+ * @param today The day of the device.
  * @return Change to make, or an empty optional if the line is not there.
  */
 [[nodiscard]] std::optional<markdown::TextEdit> ChangeTask(
     std::string_view source, std::size_t line, std::string_view text,
-    const TaskChange& change);
+    const TaskChange& change, Day today);
 
 /** @brief Finds where a task is written, to go there.
  * @param source Note contents, which may have changed since it was read.

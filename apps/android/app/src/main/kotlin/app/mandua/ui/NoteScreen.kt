@@ -116,6 +116,8 @@ private class Editing(private val actions: Actions) : EditorHost {
 
     override fun typedDate(text: String, at: Int): TypedDate? = actions.model.typedDate(text, at)
 
+    override fun tick(text: String, at: Int): TextEdit? = actions.model.tickAt(text, at)
+
     /** The date that there is, while another one is asked for. */
     var dating by mutableStateOf<Due?>(null)
 

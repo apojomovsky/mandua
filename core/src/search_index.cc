@@ -38,7 +38,7 @@ std::string LiteralPhrase(std::string_view phrase) {
 }
 
 // Bump the version, and drop the old tables, when the layout changes.
-constexpr int kLayout = 3;
+constexpr int kLayout = 4;
 constexpr std::size_t kLineLimit = 200;
 
 // The line starting before `at`, without cutting a UTF-8 sequence in half.
@@ -88,7 +88,7 @@ void Migrate(sqlite3* database) {
           " modified INTEGER NOT NULL, size INTEGER NOT NULL);"
           "CREATE VIRTUAL TABLE bodies USING fts5("
           "id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2');"
-          "PRAGMA user_version = 3");
+          "PRAGMA user_version = 4");
 }
 
 std::unordered_map<std::string, Entry> Indexed(sqlite3* database) {

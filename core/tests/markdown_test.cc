@@ -210,6 +210,8 @@ TEST_CASE("markdown: the date of a task is named in full") {
         "Pay rent Fri 1 Jan 2027, 21:00 now");
   CHECK(text("- [x] Pay due:2027-01-01\n\n  more") == "Pay Fri 1 Jan 2027");
   // Elsewhere they are only words.
+  CHECK(text("- [ ] Pay due:2027-01-01 every:2weeks") ==
+        "Pay Fri 1 Jan 2027, every 2 weeks");
   CHECK(text("- Pay due:2027-01-01") == "Pay due:2027-01-01");
   CHECK(text("- [ ] Pay `due:2027-01-01`") == "Pay due:2027-01-01");
   CHECK(text("- [ ] Pay due:soon") == "Pay due:soon");

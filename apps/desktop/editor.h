@@ -163,6 +163,17 @@ class Editor : public wxStyledTextCtrl {
    */
   void OnDate(std::function<void()> ask) { ask_date_ = std::move(ask); }
 
+  /** @brief Sets what is told when a task that repeats is done.
+   * @param tell Called with its next date.
+   */
+  void OnAgain(std::function<void(const Due&)> tell) {
+    again_ = std::move(tell);
+  }
+
+  /** @brief Lets the selection be replaced. Scintilla refuses while it has
+   * hidden text, such as the marks of a task. */
+  void Unprotect();
+
   /** @brief Turns a date that is being typed as words into a date. */
   void FinishDate();
 
@@ -279,6 +290,7 @@ class Editor : public wxStyledTextCtrl {
   std::optional<TypedDue> pending_;
   bool undone_ = false;
   std::function<void()> ask_date_;
+  std::function<void(const Due&)> again_;
   std::function<void(const TypedCommand&)> act_;
   bool restoring_ = false;
   int restored_at_ = -1;

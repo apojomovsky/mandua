@@ -213,6 +213,10 @@ MainFrame::MainFrame(const std::filesystem::path& root)
        [this](const std::string& reason) {
          Report(Tr("Save failed: {0}", Utf(reason)), /*warning=*/true);
        },
+       [this](const Due& next) {
+         // Typing it cleared the last message.
+         Report(Utf(ComesAgain(next, Now())));
+       },
        [this](Document& document) {
          documents_->Close(document);
        },

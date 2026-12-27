@@ -78,7 +78,8 @@ class TodayView {
    */
   void Fold(const Moment& now);
 
-  /** @brief Ticks a task, or unticks it.
+  /** @brief Ticks a task, or unticks it. One that repeats goes to its next
+   * date, and stays in sight as done with that date.
    * @param row Index of its row.
    * @param now The time of the device.
    * @return False if its line is not there any more; nothing was written.
@@ -122,12 +123,23 @@ class TodayView {
     std::string after;
   };
 
+  // A task that was just done.
+  struct Ticked {
+    DueTask task;
+    // When it comes again and what was written, if it repeats.
+    std::optional<Due> next;
+    Change change;
+  };
+
+  // The one that a row shows, if it was done here and repeats.
+  const Ticked* Repeated(const DueTask& task) const;
+  bool Revert(const Change& change);
   bool Edit(std::size_t row, const TaskChange& change, const Moment& now);
   void List(const Moment& now);
 
   Workspace& workspace_;
   Agenda agenda_;
-  std::vector<DueTask> ticked_;
+  std::vector<Ticked> ticked_;
   std::vector<Change> changes_;
   std::vector<TodayRow> rows_;
   std::size_t count_ = 0;

@@ -9,6 +9,7 @@
 
 #include "mandua/dates.h"
 #include "mandua/markdown.h"
+#include "mandua/repeat.h"
 
 namespace mandua::markdown {
 
@@ -111,6 +112,8 @@ struct DateWords {
   Due due;
   /** @brief Whether the task is done. */
   bool done;
+  /** @brief How it repeats, if it does. */
+  std::optional<Repeat> repeat = std::nullopt;
 };
 
 /** @brief Appearance of a note while it is edited. */

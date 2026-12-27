@@ -120,6 +120,56 @@ TEST_CASE("today: what is ticked stays in sight until leaving") {
   CHECK(f.Shown().starts_with("# Today\n"));
 }
 
+TEST_CASE("today: one that repeats goes to its next date, in sight") {
+  const std::string home = "- [ ] Rent due:2026-12-29 every:month\n";
+  const std::string after = "- [ ] Rent due:2027-01-29 every:month\n";
+  Fixture f(home);
+  REQUIRE(f.view.Tick(1, kNow));
+  CHECK(f.Home() == after);
+  CHECK(f.Shown() == "# Today\nx Rent|→ Fri 29 Jan|Home\n");
+  CHECK(f.view.Count() == 0);
+  // Ticking it again brings it back, once.
+  REQUIRE(f.view.Tick(1, kNow));
+  CHECK(f.Home() == home);
+  CHECK(f.Shown() == "# Today\n- Rent||Home\n");
+  CHECK_FALSE(f.view.Undo(kNow));
+
+  REQUIRE(f.view.Tick(1, kNow));
+  REQUIRE(f.view.Undo(kNow));
+  CHECK(f.Home() == home);
+  CHECK(f.Shown() == "# Today\n- Rent||Home\n");
+
+  // Moving it then is about the next one.
+  REQUIRE(f.view.Tick(1, kNow));
+  REQUIRE(f.view.Move(1, Due{*ReadDay("2026-12-29")}, kNow));
+  CHECK(f.Home() == home);
+  CHECK(f.Shown() == "# Today\n- Rent||Home\n");
+
+  // Another device changed it meanwhile.
+  REQUIRE(f.view.Tick(1, kNow));
+  f.Write("- [ ] Rent due:2027-01-30\n");
+  CHECK_FALSE(f.view.Tick(1, kNow));
+  CHECK(f.Home() == "- [ ] Rent due:2027-01-30\n");
+  REQUIRE(f.view.Tick(0, kNow) == false);
+}
+
+TEST_CASE("today: a daily one is in sight twice, today and tomorrow") {
+  Fixture f("- [ ] Water due:2026-12-28 at:09:00 every:day\n");
+  REQUIRE(f.view.Tick(1, kNow));
+  // It was late, so it is for today now.
+  CHECK(f.Home() == "- [ ] Water due:2026-12-29 at:09:00 every:day\n");
+  CHECK(f.view.Count() == 1);
+  REQUIRE(f.view.Tick(f.view.Rows().size() - 1, kNow));
+  CHECK(f.Home() == "- [ ] Water due:2026-12-30 at:09:00 every:day\n");
+  CHECK(f.view.Count() == 0);
+  REQUIRE(f.view.Undo(kNow));
+  REQUIRE(f.view.Undo(kNow));
+  CHECK(f.Home() == "- [ ] Water due:2026-12-28 at:09:00 every:day\n");
+  CHECK(f.Shown() ==
+        "# Overdue\n- Water|28 Dec, 09:00|Home!\n# Today\n"
+        "(Nothing is due today)\n");
+}
+
 TEST_CASE("today: a task is moved, and moved back") {
   Fixture f;
   REQUIRE(f.view.Move(f.Row("Fix the drip line"), Due{*ReadDay("2026-12-30")},

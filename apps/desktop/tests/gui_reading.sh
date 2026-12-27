@@ -71,8 +71,16 @@ pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui
 window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
 xdotool windowactivate --sync "$window"
-xdotool windowsize "$window" 1280 760
-sleep 1
+# The app may still be giving the window its own size.
+sized() {
+  xdotool windowsize "$window" 1280 760
+  sleep 0.5
+  xdotool getwindowgeometry "$window" | grep -q 'Geometry: 1280x'
+}
+sleep 0.5
+eventually sized
+sleep 0.5
+sized || fail "the window does not keep its size"
 xdotool mousemove 700 400 click 1
 # Without the cursor, which would show the symbols of its line.
 key ctrl+End
@@ -113,21 +121,13 @@ same further further-reading 3000 "the editor went to another place"
 # Both beside each other.
 key ctrl+k
 key v
-# Both are laid out again, which takes longer on a busy computer. They have to
-# end at the same place, however long that takes.
-sides() {
-  shot beside
-  convert "$shots/beside.png" -crop 400x600+310+130 +repage "$shots/left.png"
-  convert "$shots/beside.png" -crop 400x600+807+130 +repage "$shots/right.png"
-  changed left right 400x600+0+0
-}
+# Both are laid out again, which takes longer on a busy computer.
 sleep 1.5
-tries=0
-while same_side=$(sides) && [ "$same_side" -ge 3000 ]; do
-  tries=$((tries + 1))
-  [ "$tries" -lt 10 ] || fail "both sides show another place: $same_side"
-  sleep 1
-done
+shot beside
+convert "$shots/beside.png" -crop 400x600+310+130 +repage "$shots/left.png"
+convert "$shots/beside.png" -crop 400x600+807+130 +repage "$shots/right.png"
+same_side=$(changed left right 400x600+0+0)
+[ "$same_side" -lt 3000 ] || fail "both sides show another place: $same_side"
 
 key ctrl+q
 wait "$pid" || fail "application exited with an error"

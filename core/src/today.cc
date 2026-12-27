@@ -48,7 +48,7 @@ void TodayView::Refresh(const Moment& now) {
     for (auto* part : {&agenda_.overdue, &agenda_.today, &agenda_.soon}) {
       std::move(part->begin(), part->end(), std::back_inserter(all));
     }
-    all.insert(all.end(), ticked_.begin(), ticked_.end());
+    for (const auto& one : ticked_) all.push_back(one.task);
     agenda_ = MakeAgenda(std::move(all), now.day);
   }
   List(now);
@@ -68,6 +68,9 @@ void TodayView::List(const Moment& now) {
         row.when = DateLabel(*one.task.due, now, /*done=*/true);
       } else if (one.task.due->time) {
         row.when = WriteTime(*one.task.due->time);
+      }
+      if (const auto* done = Repeated(one)) {
+        row.when = "→ " + DateLabel(*done->next, now);
       }
       row.task = one;
       rows_.push_back(std::move(row));
@@ -101,11 +104,13 @@ bool TodayView::Edit(std::size_t row, const TaskChange& change,
     return false;
   }
   const DueTask task = rows_[row].task;
-  std::erase_if(ticked_, [&](const DueTask& one) {
-    return Same(one, task);
+  std::string source = task.task.source;
+  if (const auto* done = Repeated(task)) source = done->change.after;
+  std::erase_if(ticked_, [&](const Ticked& one) {
+    return Same(one.task, task);
   });
   const auto changed =
-      workspace_.EditTask(task.id, task.task.line, task.task.source, change);
+      workspace_.EditTask(task.id, task.task.line, source, change, now.day);
   if (changed && changed->first != changed->second) {
     const auto before = LinesOf(changed->first);
     const auto after = LinesOf(changed->second);
@@ -113,8 +118,14 @@ bool TodayView::Edit(std::size_t row, const TaskChange& change,
     changes_.push_back(
         {task.id, at, std::string(before[at]), std::string(after[at])});
     for (auto& one : TasksIn(changed->second, /*dated=*/true)) {
-      if (one.line == at + 1 && one.done) {
-        ticked_.push_back({task.id, std::move(one)});
+      if (one.line != at + 1) continue;
+      if (one.done) {
+        ticked_.push_back({{task.id, std::move(one)}, std::nullopt, {}});
+      } else if (change.done == true && !change.move) {
+        DueTask done = task;
+        done.task.line = one.line;
+        done.task.done = true;
+        ticked_.push_back({std::move(done), one.due, changes_.back()});
       }
     }
   }
@@ -124,6 +135,17 @@ bool TodayView::Edit(std::size_t row, const TaskChange& change,
 
 bool TodayView::Tick(std::size_t row, const Moment& now) {
   if (row >= rows_.size()) return false;
+  if (const auto* done = Repeated(rows_[row].task)) {
+    // It comes back to the date it had.
+    const Change change = done->change;
+    std::erase_if(changes_, [&](const Change& one) {
+      return one.id == change.id && one.line == change.line &&
+             one.after == change.after;
+    });
+    const bool found = Revert(change);
+    Refresh(now);
+    return found;
+  }
   TaskChange change;
   change.done = !rows_[row].task.task.done;
   return Edit(row, change, now);
@@ -156,6 +178,20 @@ bool TodayView::Undo(const Moment& now) {
   if (changes_.empty()) return false;
   const Change change = std::move(changes_.back());
   changes_.pop_back();
+  const bool done = Revert(change);
+  Refresh(now);
+  return done;
+}
+
+const TodayView::Ticked* TodayView::Repeated(const DueTask& task) const {
+  const auto found =
+      std::find_if(ticked_.begin(), ticked_.end(), [&task](const Ticked& one) {
+        return one.next && task.task.done && Same(one.task, task);
+      });
+  return found == ticked_.end() ? nullptr : &*found;
+}
+
+bool TodayView::Revert(const Change& change) {
   const auto contents = workspace_.Read(change.id);
   bool done = false;
   if (contents) {
@@ -178,13 +214,16 @@ bool TodayView::Undo(const Moment& now) {
       std::string edited = *contents;
       edited.replace(begin, size, change.before.value_or(""));
       workspace_.Save(change.id, *contents, edited);
-      std::erase_if(ticked_, [&](const DueTask& one) {
-        return one.id == change.id && one.task.source == change.after;
-      });
       done = true;
     }
   }
-  Refresh(now);
+  // Without its line it is not in sight either.
+  std::erase_if(ticked_, [&](const Ticked& one) {
+    return one.task.id == change.id &&
+           (one.next ? one.change.after == change.after &&
+                           one.change.line == change.line
+                     : one.task.task.source == change.after);
+  });
   return done;
 }
 

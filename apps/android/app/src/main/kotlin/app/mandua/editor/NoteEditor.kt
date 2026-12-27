@@ -50,6 +50,9 @@ interface EditorHost {
     /** @return the date that the words at the end of the task at [at] say. */
     fun typedDate(text: String, at: Int): TypedDate?
 
+    /** @return what ticking the task on the line at [at] does. */
+    fun tick(text: String, at: Int): TextEdit?
+
     /** The label of the task with the cursor was tapped. */
     fun onDate()
 }
@@ -548,7 +551,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             val finger = 14 * resources.displayMetrics.density
             val size = textSize * 1.05f
             if (x < left - finger || x > left + size + finger) continue
-            text.replace(glyph.begin + 1, glyph.begin + 2, if (glyph.done) " " else "x")
+            host.tick(contents, glyph.begin)?.let { text.replace(it.begin, it.end, it.text) }
             return true
         }
         return false

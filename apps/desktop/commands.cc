@@ -385,7 +385,10 @@ void MainFrame::RedoCommand() {
 }
 
 void MainFrame::CutCommand() {
-  if (auto* document = Editable()) document->Text().Cut();
+  if (auto* document = Editable()) {
+    document->Text().Unprotect();
+    document->Text().Cut();
+  }
 }
 
 void MainFrame::CopyCommand() {
@@ -399,7 +402,9 @@ void MainFrame::CopyCommand() {
 
 void MainFrame::PasteCommand() {
   if (auto* document = Editable()) {
-    if (!PasteAttachment(*document)) document->Text().Paste();
+    if (PasteAttachment(*document)) return;
+    document->Text().Unprotect();
+    document->Text().Paste();
   }
 }
 

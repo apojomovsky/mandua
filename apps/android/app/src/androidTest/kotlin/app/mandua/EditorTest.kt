@@ -64,6 +64,10 @@ class EditorTest : EditorHost {
         (instrumentation.targetContext.applicationContext as MainApplication)
             .model.typedDate(text, at)
 
+    override fun tick(text: String, at: Int) =
+        (instrumentation.targetContext.applicationContext as MainApplication)
+            .model.tickAt(text, at)
+
     private var asked = 0
 
     override fun onDate() {

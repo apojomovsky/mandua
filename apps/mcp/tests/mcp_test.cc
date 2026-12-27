@@ -458,6 +458,16 @@ TEST_CASE("agents list, add, tick and move tasks") {
   Data(Call(server, "change_task", change));
   CHECK(workspace.Read("plan")->starts_with("- [x] Old\n"));
   change["text"] = "- [x] Old";
+  workspace.Save("plan", *workspace.Read("plan"),
+                 "- [ ] Rent due:" + day(0) + " every:day\n");
+  const auto again =
+      Data(Call(server, "change_task",
+                {{"id", "plan"},
+                 {"line", 1},
+                 {"text", "- [ ] Rent due:" + day(0) + " every:day"},
+                 {"done", true}}));
+  CHECK(again.at("next") == day(1));
+  CHECK(workspace.Read("plan") == "- [ ] Rent due:" + day(1) + " every:day\n");
   change["due"] = "some day";
   CHECK(Failed(Call(server, "change_task", change)));
 }

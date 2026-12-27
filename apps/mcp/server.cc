@@ -432,13 +432,18 @@ Json ChangeTask(Workspace& workspace, const Json& arguments) {
                : static_cast<std::size_t>(std::strtoul(
                      Argument(arguments, "line").c_str(), nullptr, 10));
   }
-  const auto changed = workspace.EditTask(id, line, text, change);
+  const auto changed = workspace.EditTask(id, line, text, change, Now().day);
   if (!changed) {
     throw std::invalid_argument(
         "That task changed since it was read. List the tasks again, then "
         "retry.");
   }
-  return {{"id", id}, {"revision", Revision(changed->second)}};
+  Json result = {{"id", id}, {"revision", Revision(changed->second)}};
+  if (change.done == true && !change.move) {
+    const auto tick = TickTask(text, 0, Now().day);
+    if (tick && tick->next) result["next"] = WriteDay(tick->next->day);
+  }
+  return result;
 }
 
 // The file travels as `blob`, as attachments do.
@@ -502,7 +507,8 @@ constexpr std::array<Tool, 22> kTools = {{
      "text id?", false, false, AddTask},
     {"change_task",
      "Tick or move a task. `id`, `line` and `text` are as list_tasks gives "
-     "them. `done` is true or false. `due` is a date like `2027-01-31 21:00` "
+     "them. `done` is true or false; one that repeats goes to its next date "
+     "instead, told as `next`. `due` is a date like `2027-01-31 21:00` "
      "or `next friday`, or `none` to take it away.",
      "id line text done? due?", false, true, ChangeTask},
     {"export_pdf",

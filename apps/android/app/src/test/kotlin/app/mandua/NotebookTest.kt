@@ -152,6 +152,10 @@ class NotebookTest : RealCore() {
             val edit = it.setDate("Rent", 0, 0, Due(day.toString(), "21:00"))!!
             assertEquals("- [ ] Rent due:$day at:21:00", edit.text)
             assertEquals(Due(day.toString(), "21:00"), it.taskAt(edit.text, 0))
+            assertEquals("x", it.tickAt("- [ ] Rent", 4)!!.edit.text)
+            val again = it.tickAt("- [ ] Rent due:$day every:day", 0)!!
+            assertEquals("Done. Next: Tomorrow", again.told)
+            assertNull(it.tickAt("Rent", 0))
             assertEquals(0, it.today().count)
             val task = it.addTask("Sweep").rows.last()
             assertEquals("Sweep", task.title)

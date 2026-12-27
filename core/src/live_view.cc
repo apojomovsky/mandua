@@ -258,8 +258,8 @@ void Styler::AddDates() {
     const auto begin = std::min(glyph.end + 1, stop);
     const auto words = FindDue(TaskText(source, view, begin, stop));
     if (!words) continue;
-    view.dates.push_back(
-        {begin + words->begin, begin + words->end, words->due, glyph.done});
+    view.dates.push_back({begin + words->begin, begin + words->end, words->due,
+                          glyph.done, words->repeat});
   }
 }
 

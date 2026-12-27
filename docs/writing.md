@@ -41,6 +41,17 @@ You need not write those words. In every app:
 - With live preview, the date shows as *Today, 21:00* or *Overdue 27 Dec*. Click or tap it to
   change it.
 
+A task with a date can repeat. Add one of these words to it:
+
+| Word | The next date |
+| --- | --- |
+| `every:day`, `every:2weeks`, `every:month`, `every:year` | Counted from its date |
+| `after:3days`, `after:week` | Counted from the day when you do it |
+
+Ticking it moves it to that date instead, and says which. `every:` skips the dates that you
+missed. If you use several devices, update Mandu'a on all of them first: an older version
+ticks such a task for good.
+
 *Today* (`Ctrl+G`), above the folders, has what is due in all notes: tick it, move it to
 another day, open its note or add a task. New tasks go to the note `Tasks`, or to another
 one that you choose in the settings.

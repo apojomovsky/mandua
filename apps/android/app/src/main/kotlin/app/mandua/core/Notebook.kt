@@ -82,6 +82,9 @@ data class Due(val day: String = "", val time: String = "") {
 @Serializable
 data class TypedDate(val begin: Int, val end: Int, val label: String, val edit: TextEdit)
 
+/** What ticking a task does. [told] is empty unless it comes again, and then says when. */
+@Serializable data class TaskTick(val edit: TextEdit, val told: String)
+
 /** A row of what is due; [kind] is `heading`, `task`, `fold` or `remark`. */
 @Serializable
 data class DueRow(
@@ -457,6 +460,13 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("end", end)
             put("day", due.day)
             put("time", due.time)
+        }
+
+    /** Ticks the task on the line at [at], or unticks it. */
+    fun tickAt(text: String, at: Int): TaskTick? =
+        callOrNull("tickAt") {
+            put("text", text)
+            put("at", at)
         }
 
     /** @return the date that the words at the end of the task at [at] say. */

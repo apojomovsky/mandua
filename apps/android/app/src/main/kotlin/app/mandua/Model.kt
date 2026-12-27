@@ -21,6 +21,7 @@ import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
 import app.mandua.core.Tree
+import app.mandua.core.TextEdit
 import app.mandua.core.tr
 import app.mandua.core.trn
 import java.io.Closeable
@@ -473,6 +474,12 @@ class Model(
 
     fun setDate(text: String, begin: Int, end: Int, due: Due) =
         notebook.setDate(text, begin, end, due)
+
+    fun tickAt(text: String, at: Int): TextEdit? {
+        val tick = notebook.tickAt(text, at) ?: return null
+        if (tick.told.isNotEmpty()) say(tick.told)
+        return tick.edit
+    }
 
     fun typedDate(text: String, at: Int) = notebook.typedDate(text, at)
 

@@ -173,6 +173,8 @@ class Documents : public wxPanel {
     std::function<void(const std::string& copy)> conflict;
     /** @brief A note could not be saved. */
     std::function<void(const std::string& reason)> failed;
+    /** @brief A task that repeats was done, and comes again on that date. */
+    std::function<void(const Due& next)> again;
     /** @brief The user asked to close a tab. */
     std::function<void(Document&)> close;
     /** @brief Vim asked for a command about the current tab. */

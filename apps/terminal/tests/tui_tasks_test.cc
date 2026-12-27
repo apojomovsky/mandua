@@ -49,6 +49,23 @@ TEST_CASE("tasks: a date is drawn as a label unless the cursor is in it") {
   CHECK(bench.Saved().find("at:21:00\n") != std::string::npos);
 }
 
+TEST_CASE("tasks: ticking one that repeats moves it") {
+  const std::string source = "- [ ] Rent " + DueIn(0) + " every:day\nend\n";
+  Bench bench(source);
+  bench.Press(kCtrlEnd);
+  CHECK(bench.Screen()[0] == "☐ Rent Today, every day");
+  Click(bench, "☐ Rent");
+  CHECK(bench.Saved() == "- [ ] Rent " + DueIn(1) + " every:day\nend\n");
+  CHECK(bench.Screen()[0] == "☐ Rent Tomorrow, every day");
+  CHECK(Says(bench, "Done. Next: Tomorrow"));
+  bench.Press(Event::CtrlZ);
+  CHECK(bench.Saved() == source);
+  // The same with keys.
+  bench.Press(kCtrlHome).Press(Event::CtrlT);
+  Type(bench.tui, "x");
+  CHECK(bench.Saved() == "- [ ] Rent " + DueIn(1) + " every:day\nend\n");
+}
+
 TEST_CASE("tasks: the form sets, moves and removes a date") {
   Bench bench("Pay rent\nother\n");
   bench.Press(Event::CtrlE);
