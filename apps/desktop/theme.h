@@ -64,11 +64,18 @@ const Theme& Colours();
 void ApplyTheme(const Settings& settings);
 
 /** @brief How much larger than the text the title of a note is. */
-inline constexpr double kTitleScale = 1.4;
+inline constexpr double kTitleScale = 1.6;
 /** @brief The same for subtitles. */
-inline constexpr double kSubtitleScale = 1.2;
+inline constexpr double kSubtitleScale = 1.25;
 /** @brief The same for all other headings. */
 inline constexpr double kSectionScale = 1.1;
+
+/** @brief The size that rows have room for, all being as high.
+ *
+ * Titles are larger: what is left over and under their letters goes into the
+ * rows around them.
+ */
+inline constexpr double kRowScale = 1.4;
 
 /** @brief Gets the interface font at the current zoom.
  * @param points Size in points at normal zoom.

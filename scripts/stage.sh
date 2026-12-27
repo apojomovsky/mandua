@@ -29,6 +29,7 @@ for package in fonts-inter fonts-jetbrains-mono libjpeg62-turbo libsm6 libice6; 
   cp "/usr/share/doc/$package/copyright" "$stage/licences/$package"
 done
 cp LICENSE "$stage/licences/mandua"
+cp licences/lucide "$stage/licences/lucide"
 # Those built into the programs.
 for package in "$build"/vcpkg_installed/x64-linux/share/*/copyright; do
   name=${package%/copyright}

@@ -9,6 +9,7 @@
 
 #include "mandua/text.h"
 
+#include "desktop/icons.h"
 #include "desktop/scroll.h"
 #include "desktop/theme.h"
 
@@ -39,6 +40,8 @@ struct ListItem {
   std::vector<Span> line_marks = {};
   /** @brief Byte of the note to open it at, if not at its beginning. */
   std::optional<std::size_t> at = {};
+  /** @brief Drawing before the label. */
+  std::optional<Icon> icon = {};
 };
 
 /** @brief Flat, keyboard and mouse driven list of notes and folders. */

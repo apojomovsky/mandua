@@ -80,7 +80,7 @@ key ctrl+End
 xdotool mousemove 700 400 click --repeat 60 --delay 10 4
 sleep 1
 # The column, without the bar with formats and the scroll bar.
-area=800x560+390+140
+area=800x560+386+157
 
 shot editing
 key alt+p
@@ -117,9 +117,9 @@ key v
 # Both are laid out again, which takes longer on a busy computer.
 sleep 1.5
 shot beside
-convert "$shots/beside.png" -crop 400x600+310+130 +repage "$shots/left.png"
-convert "$shots/beside.png" -crop 400x600+808+130 +repage "$shots/right.png"
-same_side=$(changed left right 400x600+0+0)
+convert "$shots/beside.png" -crop 400x570+310+160 +repage "$shots/left.png"
+convert "$shots/beside.png" -crop 400x570+800+160 +repage "$shots/right.png"
+same_side=$(changed left right 400x570+0+0)
 [ "$same_side" -lt 3000 ] || fail "both sides show another place: $same_side"
 
 key ctrl+q

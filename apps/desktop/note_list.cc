@@ -270,7 +270,7 @@ void NoteList::Activate() {
 }
 
 int NoteList::RowHeight() const {
-  return Px(this, 30);
+  return Px(this, 28);
 }
 
 void NoteList::Measure() {
@@ -393,22 +393,23 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
     dc.DrawRoundedRectangle(pill, Px(this, 6));
   }
   const int text_top = area.y + (area.height - dc.GetCharHeight()) / 2;
-  int left = pill.x + Px(this, 10) + item.depth * Px(this, 14);
-  if (item.kind == ListItem::Kind::kFolder) {
-    // A chevron drawn with lines renders identically with any font.
-    const int middle = area.y + area.height / 2;
-    const int size = Px(this, 3);
-    dc.SetPen(wxPen(Colours().muted, Px(this, 2)));
-    if (item.expanded) {
-      dc.DrawLine(left, middle - size / 2, left + size, middle + size / 2);
-      dc.DrawLine(left + size, middle + size / 2, left + 2 * size,
-                  middle - size / 2);
-    } else {
-      dc.DrawLine(left + size / 2, middle - size, left + 3 * size / 2, middle);
-      dc.DrawLine(left + 3 * size / 2, middle, left + size / 2, middle + size);
-    }
+  const int step = Px(this, 16);
+  int left = pill.x + Px(this, 8);
+  // A line from each open folder down to its last note.
+  dc.SetPen(*wxTRANSPARENT_PEN);
+  dc.SetBrush(wxBrush(Colours().outline));
+  for (int i = 0; i < item.depth; ++i, left += step) {
+    dc.DrawRectangle(left + step / 2, area.y, 1, area.height);
   }
-  left += Px(this, 14);
+  const wxRect mark(left, area.y, step, area.height);
+  if (item.kind == ListItem::Kind::kFolder) {
+    DrawIcon(dc, this, item.expanded ? Icon::kDown : Icon::kRight, mark,
+             Colours().muted, 14);
+  } else if (item.icon) {
+    DrawIcon(dc, this, *item.icon, mark,
+             selected ? Colours().bright : Colours().muted, 15);
+  }
+  left += Px(this, 20);
 
   const int right = pill.GetRight() - Px(this, 10);
   int detail_width = 0;

@@ -126,9 +126,9 @@ for note in alpha beta delta gamma; do
   printf '# %s\n\nText of %s.\n' "$note" "$note" >"$notes/$note.md"
 done
 
-# Screen positions: tabs are 110 pixels wide from x=277, at y=85; the text
-# area spans 277-1280 by 103-770; sidebar rows start at y=167, 30 pixels apart.
-tab1=330 tab2=440 tab3=550 tab4=660 tabs=85
+# Screen positions: tabs are 110 pixels wide from x=281, at y=99; the text
+# area spans 281-1267 by 117-746; sidebar rows start at y=177, 28 pixels apart.
+tab1=334 tab2=444 tab3=554 tab4=664 tabs=99
 
 split() {
   start alpha beta gamma delta delta
@@ -146,14 +146,14 @@ split() {
   # Left and top, and the last tab of a pane closes it.
   start alpha beta gamma gamma
   drag $tab3 $tabs 320 430
-  drag 850 $tabs 1000 740
+  drag 850 $tabs 1000 720
   shot 04-left-bottom
   expect "left and bottom" \
     ".columns 500" ".tabs" gamma gamma \
     ".rows 500" ".tabs" beta beta ".tabs" alpha alpha ".focused alpha"
 
   start alpha beta beta
-  drag $tab2 $tabs 778 130
+  drag $tab2 $tabs 774 144
   key ctrl+w
   expect "closing the last tab of a pane" alpha alpha
 }
@@ -161,11 +161,11 @@ split() {
 sidebar() {
   # Notes from the sidebar: a new one, then one that is already open.
   start alpha alpha
-  press 60 259 1200 430
+  press 60 233 1200 430
   shot 05-sidebar
   highlighted 1150 600 500 600
   release
-  drag 60 229 1200 430
+  drag 60 205 1200 430
   expect "dropping sidebar notes" \
     ".columns 500" ".tabs" alpha alpha \
     ".columns 500" ".tabs" delta delta ".tabs" beta beta ".focused beta"
@@ -175,11 +175,11 @@ sidebar() {
   press $tab2 $tabs 1200 430
   escape
   release
-  drag $tab2 $tabs 778 430
+  drag $tab2 $tabs 774 430
   expect "cancelled drag" alpha beta beta
   start alpha alpha
   drag $tab1 $tabs 1200 430
-  press 60 197 1200 430
+  press 60 177 1200 430
   escape
   release
   expect "a lone tab cannot split its pane" alpha alpha
@@ -211,7 +211,7 @@ restore() {
 
   # Dividers: dragging moves them and a double click centres them.
   start .columns\ 500 .tabs alpha alpha .tabs beta beta .focused\ beta
-  drag 778 430 528 430
+  drag 774 430 528 430
   shot 06-divider
   key ctrl+q
   wait "$pid" || fail "application exited with an error"
@@ -243,7 +243,7 @@ restore() {
 # How much of the shown tab is on the screen.
 tab() {
   import -window root "$notes/screen.png"
-  convert "$notes/screen.png" -crop 1004x36+276+50 +repage -fill black \
+  convert "$notes/screen.png" -crop 986x36+281+81 +repage -fill black \
     +opaque '#2a2627' -fill white -opaque '#2a2627' -format '%[fx:mean*w*h]' info:
 }
 

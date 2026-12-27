@@ -307,6 +307,11 @@ TabPane* Documents::NewPane() {
   handlers.cancel = [this] {
     EndDrag();
   };
+  handlers.preview = [this](TabPane& pane, bool side) {
+    if (pane.Shown() == nullptr) return;
+    ShowTab(*pane.Shown());
+    if (handlers_.preview) handlers_.preview(side);
+  };
   handlers.focused = [this](const TabPane& pane) {
     return &pane == active_ && root_->pane == nullptr;
   };

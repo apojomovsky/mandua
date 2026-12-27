@@ -1,6 +1,5 @@
 #pragma once
 
-#include <wx/bmpbndl.h>
 #include <wx/panel.h>
 
 #include <functional>
@@ -23,16 +22,13 @@ class Bar : public wxPanel {
     wxFontWeight weight;
     /** @brief Height in device-independent pixels at normal zoom. */
     int height;
+    /** @brief Whether the item is at the left, in a bar with nothing else. */
+    bool leading = false;
   };
 
-  /** @brief Clickable item drawn before the right text. */
+  /** @brief Clickable dot with a text, before the right text. */
   struct Item {
-    /** @brief Drawing in front of the text. */
-    enum class Icon { kDot, kNewFolder };
-
-    /** @brief Drawing in front of the text. */
-    Icon icon = Icon::kDot;
-    /** @brief Colour of the drawing. */
+    /** @brief Colour of the dot. */
     wxColour colour;
     /** @brief Text in the muted colour; may be empty. */
     wxString text;
@@ -47,11 +43,6 @@ class Bar : public wxPanel {
    * @param style Visual parameters.
    */
   Bar(wxWindow* parent, const Style& style);
-
-  /** @brief Shows a square picture before the left text.
-   * @param picture Picture, scaled to fit.
-   */
-  void SetPicture(const wxBitmapBundle& picture);
 
   /** @brief Replaces the left text.
    * @param text New text.
@@ -69,12 +60,6 @@ class Bar : public wxPanel {
   void SetRight(const wxString& text, const wxColour& colour,
                 const wxString& shorter = "");
 
-  /** @brief Makes the right text clickable.
-   * @param action Called on click.
-   * @param hint Tooltip.
-   */
-  void OnRightClick(std::function<void()> action, const wxString& hint);
-
   /** @brief Replaces the item.
    * @param item New item, or an empty optional for none.
    */
@@ -89,12 +74,7 @@ class Bar : public wxPanel {
   void Restyle();
 
  private:
-  /** @brief Clickable parts. */
-  enum class Part { kNone, kItem, kRight };
-
   void Paint();
-  void DrawNewFolder(wxDC& dc, int left, int middle,
-                     const wxColour& colour) const;
   /** @brief The texts that fit. */
   struct Room {
     wxString item;
@@ -103,24 +83,21 @@ class Bar : public wxPanel {
   };
 
   Room Arrange() const;
-  int Start() const;
   int ItemWidth(const wxString& text) const;
-  Part PartAt(int x) const;
+  int ItemLeft(const Room& room) const;
+  bool OnItem(int x) const;
   void Point(int x);
 
   Style style_;
-  wxBitmapBundle picture_;
   wxString left_;
   bool whole_ = false;
   wxString right_;
   wxString shorter_;
   wxColour left_colour_;
   wxColour right_colour_;
-  std::function<void()> action_;
-  wxString hint_;
   std::optional<Item> item_;
   std::function<void()> item_action_;
-  Part pointed_ = Part::kNone;
+  bool pointed_ = false;
 };
 
 }  // namespace mandua::gui

@@ -85,6 +85,7 @@ void MainFrame::RefreshToday() {
     ListItem item;
     item.key = "today";
     item.label = Tr("Today");
+    item.icon = Icon::kCalendarCheck;
     if (const auto count = today_view_.Count(); count > 0) {
       item.detail = wxString::Format("%zu", count);
     }

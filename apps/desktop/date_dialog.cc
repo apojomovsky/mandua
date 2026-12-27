@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "desktop/icons.h"
 #include "desktop/language.h"
 #include "desktop/theme.h"
 
@@ -106,14 +107,8 @@ class DateDialog::Calendar : public wxWindow {
       dc.DrawLabel(text, area, wxALIGN_CENTER);
     };
     const auto arrow = [&](int column, bool right, bool hovered) {
-      const wxRect area = Cell(column, 0);
-      const int x = area.x + area.width / 2;
-      const int y = area.y + area.height / 2;
-      const int size = Px(this, 4);
-      const int side = right ? -size / 2 : size / 2;
-      dc.SetPen(wxPen(hovered ? colours.bright : colours.muted, Px(this, 2)));
-      dc.DrawLine(x + side, y - size, x - side, y);
-      dc.DrawLine(x - side, y, x + side, y + size);
+      DrawIcon(dc, this, right ? Icon::kRight : Icon::kLeft, Cell(column, 0),
+               hovered ? colours.bright : colours.muted);
     };
     arrow(0, false, hover_ == kPrevious);
     arrow(kDays - 1, true, hover_ == kNext);

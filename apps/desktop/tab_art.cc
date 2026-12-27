@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "desktop/icons.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -59,6 +60,8 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
                                  page.active, close_state, extent);
   const wxRect tab(area.x, area.y, size.x, area.height);
   Fill(dc, tab, colours.surface);
+  // The buttons are drawn after the tabs.
+  if (page.active) view_ = state.view;
   if (page.active) {
     wxRect pill = tab;
     pill.Deflate(Px(window, 2), Px(window, 4));
@@ -97,24 +100,22 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
     dc.SetPen(*wxTRANSPARENT_PEN);
     dc.SetBrush(wxBrush(colours.accent));
     dc.DrawCircle(middle, Px(window, 4));
-  } else if (close_state != wxAUI_BUTTON_STATE_HIDDEN) {
-    const int arm = Px(window, 4);
-    dc.SetPen(wxPen(hovered ? colours.bright : colours.muted, 1));
-    dc.DrawLine(middle.x - arm, middle.y - arm, middle.x + arm + 1,
-                middle.y + arm + 1);
-    dc.DrawLine(middle.x - arm, middle.y + arm, middle.x + arm + 1,
-                middle.y - arm - 1);
+  } else if (page.active || hovered) {
+    DrawIcon(dc, window, Icon::kClose, close,
+             hovered ? colours.bright : colours.muted, 14);
   }
   if (tab_area != nullptr) *tab_area = tab;
   if (close_area != nullptr) *close_area = close;
 }
 
-// The arrows at the ends of the tabs, there only when some are hidden.
+// The arrows are there only when some tabs are hidden.
 void TabArt::DrawButton(wxDC& dc, wxWindow* window, const wxRect& area,
                         int button, int state, int orientation,
                         wxRect* button_area) {
   const Theme& colours = Colours();
-  const int width = Px(window, 24);
+  const bool arrow =
+      button == wxAUI_BUTTON_LEFT || button == wxAUI_BUTTON_RIGHT;
+  const int width = Px(window, arrow ? 24 : 32);
   const wxRect place(
       orientation == wxLEFT ? area.x : area.GetRight() - width + 1, area.y,
       width, area.height);
@@ -122,16 +123,20 @@ void TabArt::DrawButton(wxDC& dc, wxWindow* window, const wxRect& area,
   const bool off = (state & wxAUI_BUTTON_STATE_DISABLED) != 0;
   const bool hovered =
       (state & (wxAUI_BUTTON_STATE_HOVER | wxAUI_BUTTON_STATE_PRESSED)) != 0;
-  dc.SetPen(wxPen(off       ? colours.outline
-                  : hovered ? colours.bright
-                            : colours.muted,
-                  std::max(1, Px(window, 2))));
-  const int arm = Px(window, 4);
-  const int middle = place.y + place.height / 2;
-  const int tip = button == wxAUI_BUTTON_LEFT ? -arm / 2 : arm / 2;
-  const int centre = place.x + width / 2;
-  dc.DrawLine(centre - tip, middle - arm, centre + tip, middle);
-  dc.DrawLine(centre + tip, middle, centre - tip, middle + arm);
+  const bool on = !arrow && button == view_;
+  if (on || (hovered && !arrow)) {
+    dc.SetBrush(wxBrush(colours.raised));
+    dc.DrawRoundedRectangle(wxRect(place).Deflate(Px(window, 2), Px(window, 4)),
+                            Px(window, 6));
+  }
+  const Icon icon = button == wxAUI_BUTTON_LEFT    ? Icon::kLeft
+                    : button == wxAUI_BUTTON_RIGHT ? Icon::kRight
+                    : button == kPreview           ? Icon::kBook
+                                                   : Icon::kColumns;
+  DrawIcon(dc, window, icon, place,
+           off             ? colours.outline
+           : hovered || on ? colours.bright
+                           : colours.muted);
   if (button_area != nullptr) *button_area = place;
 }
 

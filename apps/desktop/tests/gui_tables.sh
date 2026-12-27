@@ -81,7 +81,7 @@ key ctrl+End
 shot drawn
 
 # A click on a cell is to write in it, also in an empty one.
-click 760 329
+click 756 346
 shot open
 text "rest"
 shot typed
@@ -89,7 +89,7 @@ key ctrl+s
 grep -q '^| Wednesday | *rest *| ~~10~~ |$' "$notes/Plan.md" || fail "the empty cell did not get the text"
 key ctrl+End
 shot written
-click 1090 296
+click 1086 313
 text "1"
 key ctrl+s
 grep -q '^| Tuesday | `beach` | 140 |$' "$notes/Plan.md" || fail "the click went to another cell"
@@ -99,7 +99,7 @@ grep -q '^| Tuesday | `beach` | 140 |$' "$notes/Plan.md" || fail "the click went
 
 # A link is followed with Ctrl.
 key ctrl+End
-xdotool mousemove 765 238 keydown ctrl
+xdotool mousemove 761 255 keydown ctrl
 sleep 0.2
 xdotool click 1 keyup ctrl
 shown() { xdotool getactivewindow getwindowname | grep -q "^Ana"; }

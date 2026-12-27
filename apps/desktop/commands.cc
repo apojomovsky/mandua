@@ -442,6 +442,7 @@ void MainFrame::SelectAllCommand() {
 void MainFrame::ShowAs(Document& document, View view) {
   document.SetView(view);
   document.Focus();
+  documents_->RepaintTabs();
   UpdateState();
 }
 
@@ -512,7 +513,7 @@ void MainFrame::FindCommand() {
   if (document->Showing() == View::kReading) ShowAs(*document, View::kSource);
   const wxString selected = document->Text().GetSelectedText();
   find_bar_->Show();
-  content_->Layout();
+  LayoutContent();
   if (!selected.empty() && !selected.Contains("\n")) {
     find_->ChangeValue(selected);
   }
@@ -538,6 +539,9 @@ void MainFrame::ToggleSidebarCommand() {
     splitter_->SplitVertically(sidebar_, content_,
                                Px(this, settings_.sidebar_width));
   }
+  LayoutContent();
+  ShowConnection();
+  UpdateState();
   SaveSettings(root_, settings_);
 }
 

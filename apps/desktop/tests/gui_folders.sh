@@ -114,38 +114,38 @@ export MANDUA_SESSION_BUS="unix:path=$work/bus"
 export MANDUA_HOST_NOTES="/home/some one/notes"
 
 start
-# The button beside "+".
-click 1 205 48
+# The button beside the search.
+click 1 219 74
 text "ideas/later"
 shot new-folder
 key Return
 eventually test -d "$notes/ideas/later"
 shot created
 # Rows: ideas, later, work, The plan. The menu of "later".
-click 3 100 209
+click 3 100 185
 shot folder-menu
 key Down Down Return
 text "deep"
 key Return
 eventually test -d "$notes/ideas/later/deep"
-click 3 100 239
+click 3 100 213
 key Up Return
 eventually absent "$notes/ideas/later/deep"
-click 1 100 209
+click 1 100 185
 key Delete
 eventually absent "$notes/ideas/later"
 # "work" is not empty.
-click 1 100 209
+click 1 100 185
 key Delete
 shot confirm
 key Escape
 [ -f "$notes/work/The plan.md" ] || fail "a folder with notes was removed"
-click 1 100 209
+click 1 100 185
 
 key alt+shift+r
 asked ShowItems "file:///home/some%20one/notes/work/The%20plan.md"
 shot no-file-manager
-click 3 100 209
+click 3 100 185
 key Up Up Up Return
 asked ShowFolders "file:///home/some%20one/notes/work"
 command "Copy Note Path"
@@ -201,8 +201,8 @@ command "Sync Now"
 sleep 1
 shot connected-again
 for other in offline error; do
-  # The right part of the status bar.
-  changed=$(compare -metric AE -extract 480x24+800+753 "$shots/connected.png" \
+  # The foot of the sidebar.
+  changed=$(compare -metric AE -extract 230x24+10+745 "$shots/connected.png" \
     "$shots/$other.png" null: 2>&1 | cut -d' ' -f1 || true)
   [ "$changed" -gt 20 ] || fail "the status looks connected when $other"
 done
@@ -242,7 +242,7 @@ move() {
   # Rows: archive, Old, work, The plan, Home.
   key ctrl+End
   text "unsaved "
-  press 100 239 100 179
+  press 100 213 100 157
   shot drag-folder
   xdotool keydown Escape
   sleep 0.06
@@ -251,7 +251,7 @@ move() {
   shot drag-cancelled
   release
   [ -d "$notes/work" ] || fail "a cancelled drag moved the folder"
-  drag 100 239 100 179
+  drag 100 213 100 157
   eventually test -f "$notes/archive/work/The plan.md"
   absent "$notes/work" || fail "the folder was copied"
   # The open note followed, with its edit.
@@ -266,28 +266,28 @@ move() {
   shot moved
 
   # Rows: archive, work, The plan, Old, Home. Below them is the top level.
-  press 100 239 100 500
+  press 100 213 100 500
   shot drag-top
   release
   eventually test -f "$notes/The plan.md"
   eventually grep -qF 'see [[The plan]]' "$notes/Home.md"
   # Rows: archive, work, Old, Home, The plan. Notes go into folders too,
   # and one dropped on a note joins its folder.
-  drag 100 269 100 209
+  drag 100 241 100 185
   eventually test -f "$notes/archive/work/Home.md"
   # Rows: archive, work, Home, Old, The plan. Without effect: into itself.
-  drag 100 179 100 209
+  drag 100 157 100 185
   [ -d "$notes/archive/work" ] || fail "a folder went inside itself"
 
   # F2 renames the selected folder.
-  click 1 100 209
-  click 1 100 209
+  click 1 100 185
+  click 1 100 185
   key F2
   text "projects/2027"
   key Return
   eventually test -f "$notes/projects/2027/Home.md"
   # Rows: archive, Old, projects, 2027, Home, The plan.
-  click 3 100 239
+  click 3 100 213
   shot menu
   key Up Return
   shot trash

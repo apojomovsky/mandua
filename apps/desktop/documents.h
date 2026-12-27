@@ -193,6 +193,8 @@ class Documents : public wxPanel {
     std::function<void(Document&, const wxArrayString& files)> drop;
     /** @brief The user cancelled a drag. */
     std::function<void()> drag_cancelled;
+    /** @brief The current note was asked for formatted, or beside its text. */
+    std::function<void(bool side)> preview;
     /** @brief The date of a task of the current note was asked for. */
     std::function<void()> set_date;
   };
@@ -326,6 +328,9 @@ class Documents : public wxPanel {
    */
   void MoveTab(int delta);
 
+  /** @brief Draws the tabs again, such as after a change of view. */
+  void RepaintTabs();
+
   /** @brief Goes to the pane after the focused one, wrapping around. */
   void NextPane();
 
@@ -378,7 +383,6 @@ class Documents : public wxPanel {
   enum class Drag { kNone, kActive, kCancelled };
 
   void Watch(Document& document);
-  void RepaintTabs();
   void Switched();
   void Activate(TabPane& pane);
   bool Contains(const Document* document) const;

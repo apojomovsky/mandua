@@ -46,7 +46,12 @@ terminal app work too:
 
 *Export to PDF* in the File menu [makes a file to share](writing.md#exporting-to-pdf).
 
-*New Folder* is the button beside `+`, and is also in the sidebar menus. An empty folder can
+The row at the top has the menus, the name of the note, and buttons to show the sidebar and the
+backlinks. The buttons at the end of the tabs show the note formatted, or beside its text. The
+foot of the sidebar tells about the connection, and synchronizes when clicked; *Settings* is
+beside it.
+
+*New Folder* and *New Note* are the buttons beside the search, and are also in the sidebar menus. An empty folder can
 be removed from its menu; it is not synchronized until it holds a note. Drag notes and
 folders onto a folder to move them, or below the last row to take them out; `F2` renames the
 selected folder. Links to the moved notes are updated. *Move to Trash* moves a folder with

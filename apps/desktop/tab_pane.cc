@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "desktop/documents.h"
+#include "desktop/language.h"
 #include "desktop/tab_art.h"
 #include "desktop/theme.h"
 
@@ -20,7 +21,10 @@ TabPane::TabPane(wxWindow* parent, Handlers handlers)
   SetArtProvider(new TabArt([this](const wxWindow* page) {
     auto* document = static_cast<Document*>(const_cast<wxWindow*>(page));
     return TabState{document->Preview(), document->Text().GetModify(),
-                    handlers_.focused(*this)};
+                    handlers_.focused(*this),
+                    document->Showing() == View::kReading ? TabArt::kPreview
+                    : document->Showing() == View::kSplit ? TabArt::kSidePreview
+                                                          : 0};
   }));
   Restyle();
 
@@ -53,6 +57,13 @@ TabPane::TabPane(wxWindow* parent, Handlers handlers)
   });
   Bind(wxEVT_AUINOTEBOOK_TAB_RIGHT_DOWN, [this](wxAuiNotebookEvent& event) {
     if (auto* document = At(event.GetSelection())) handlers_.menu(*document);
+  });
+  Bind(wxEVT_AUINOTEBOOK_BUTTON, [this](wxAuiNotebookEvent& event) {
+    const int button = event.GetInt();
+    if (button != TabArt::kPreview && button != TabArt::kSidePreview) {
+      return event.Skip();
+    }
+    handlers_.preview(*this, button == TabArt::kSidePreview);
   });
   // The notebook itself reorders the tabs while they stay in the strip.
   Bind(wxEVT_AUINOTEBOOK_BEGIN_DRAG, [this](wxAuiNotebookEvent& event) {
@@ -126,6 +137,7 @@ void TabPane::ShowActive() {
   if (tabs == nullptr || Shown() == nullptr) return;
   tabs->Unbind(wxEVT_MOUSEWHEEL, &TabPane::HandleWheel, this);
   tabs->Bind(wxEVT_MOUSEWHEEL, &TabPane::HandleWheel, this);
+  PlaceButtons(*tabs);
   const int index = tabs->GetIdxFromWindow(Shown());
   if (index < 0) return;
   wxClientDC dc(tabs);
@@ -143,6 +155,42 @@ void TabPane::ShowActive() {
   }
   tabs->SetTabOffset(first);
   tabs->Refresh();
+}
+
+// Narrow panes have room for the tabs only.
+void TabPane::PlaceButtons(wxAuiTabCtrl& tabs) {
+  tabs.Unbind(wxEVT_MOTION, &TabPane::HandleMotion, this);
+  tabs.Bind(wxEVT_MOTION, &TabPane::HandleMotion, this);
+  const bool room = GetClientSize().GetWidth() >= Px(this, 360);
+  const wxString state = room ? "buttons" : "tabs";
+  if (tabs.GetName() == state) return;
+  tabs.SetName(state);
+  for (const int button : {TabArt::kPreview, TabArt::kSidePreview}) {
+    if (room) {
+      tabs.AddButton(button, wxRIGHT);
+    } else {
+      tabs.RemoveButton(button);
+    }
+  }
+}
+
+void TabPane::HandleMotion(wxMouseEvent& event) {
+  event.Skip();
+  auto* tabs = Tabs();
+  wxAuiTabContainerButton* button = nullptr;
+  if (tabs == nullptr ||
+      !tabs->ButtonHitTest(event.GetX(), event.GetY(), &button) ||
+      (button->id != TabArt::kPreview && button->id != TabArt::kSidePreview)) {
+    return;
+  }
+  const wxString hint =
+      button->id == TabArt::kPreview
+          ? Tr(CommandTitle(CommandId::kPreview)) + " (Alt+P)"
+          : Tr(CommandTitle(CommandId::kSidePreview)) + " (Alt+V)";
+  // After the notebook, which has none for its buttons.
+  tabs->CallAfter([tabs, hint] {
+    if (tabs->GetToolTipText() != hint) tabs->SetToolTip(hint);
+  });
 }
 
 void TabPane::HandleWheel(wxMouseEvent& event) {

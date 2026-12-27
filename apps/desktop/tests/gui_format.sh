@@ -105,15 +105,15 @@ resize 1280 760
 sleep 1
 
 # Centres of the buttons.
-row=104
-bold=501
-italic=529
-bullets=570
-numbers=598
-tasks=626
-quote=695
-code=723
-link=751
+row=119
+bold=497
+italic=525
+bullets=566
+numbers=594
+tasks=622
+quote=691
+code=719
+link=747
 
 click 700 400
 clear
@@ -189,15 +189,15 @@ expect "a title is chosen from the list" "# Trip" "- [ ] pack" "see **bold**"
 shot editing
 
 # Clicking the box only changes its letter.
-click 406 171
+click 402 188
 expect "clicking a box ticks it" "# Trip" "- [x] pack" "see **bold**"
 # The text stays where it was; the line through it may begin a pixel before.
 shot ticked
-before=$(begins editing 200x26+415+158)
-after=$(begins ticked 200x26+415+158)
+before=$(begins editing 200x26+411+175)
+after=$(begins ticked 200x26+411+175)
 [ $((before - after)) -ge -1 ] && [ $((before - after)) -le 1 ] ||
   fail "ticking a task moves its text from $before to $after"
-click 406 171
+click 402 188
 expect "clicking again unticks it" "# Trip" "- [ ] pack" "see **bold**"
 
 # The pointer tells what a click would do. What it is over a button is a hand.
@@ -217,9 +217,9 @@ key ctrl+Home
 hand=$(over $bold $row)
 bar=$(over 700 400)
 [ "$hand" != "$bar" ] || fail "the pointer over a button is that over text: $hand"
-[ "$(over 406 171)" = "$hand" ] || fail "no hand over a checkbox"
-[ "$(over 450 171)" = "$bar" ] || fail "no bar over the text of a task"
-[ "$(over 490 199)" = "$bar" ] || fail "a link is followed only with Ctrl"
+[ "$(over 402 188)" = "$hand" ] || fail "no hand over a checkbox"
+[ "$(over 446 188)" = "$bar" ] || fail "no bar over the text of a task"
+[ "$(over 486 216)" = "$bar" ] || fail "a link is followed only with Ctrl"
 shot pointers
 xdotool keydown ctrl
 sleep 0.3
@@ -235,11 +235,11 @@ key ctrl+End
 shot last-line
 key ctrl+Home
 shot first-line
-[ "$(changed last-line first-line 300x26+390+128)" -gt 100 ] ||
+[ "$(changed last-line first-line 300x26+386+145)" -gt 100 ] ||
   fail "the marks of the title did not appear"
-[ "$(changed last-line first-line 300x26+390+186)" -gt 100 ] ||
+[ "$(changed last-line first-line 300x26+386+203)" -gt 100 ] ||
   fail "the marks of the last line did not disappear"
-[ "$(changed last-line first-line 300x26+390+158)" -eq 0 ] ||
+[ "$(changed last-line first-line 300x26+386+175)" -eq 0 ] ||
   fail "a line without the cursor changed"
 
 command "Toggle Live Preview"
@@ -247,7 +247,7 @@ shot source
 key ctrl+End
 shot source-end
 # The caret itself is a few pixels wide.
-[ "$(changed source source-end 300x26+400+128)" -lt 100 ] ||
+[ "$(changed source source-end 300x26+396+145)" -lt 100 ] ||
   fail "plain source changes with the cursor"
 grep -qx 'live_preview=off' "$notes/.mandua/settings" ||
   fail "the choice is not kept"

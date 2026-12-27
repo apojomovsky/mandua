@@ -1,0 +1,108 @@
+#pragma once
+
+#include <wx/bitmap.h>
+#include <wx/dc.h>
+#include <wx/window.h>
+
+#include <functional>
+
+#include "desktop/theme.h"
+
+namespace mandua::gui {
+
+/** @brief The drawings of the app, all of one set. */
+enum class Icon {
+  /** @brief The sidebar. */
+  kPanelLeft,
+  /** @brief The backlinks. */
+  kPanelRight,
+  /** @brief A new folder. */
+  kFolderPlus,
+  /** @brief A new note. */
+  kFilePlus,
+  /** @brief The formatted text. */
+  kBook,
+  /** @brief The text and the formatted text beside it. */
+  kColumns,
+  /** @brief The settings. */
+  kSettings,
+  /** @brief A date. */
+  kCalendar,
+  /** @brief What is due today. */
+  kCalendarCheck,
+  /** @brief A list. */
+  kBullets,
+  /** @brief A numbered list. */
+  kNumbers,
+  /** @brief A checklist. */
+  kTasks,
+  /** @brief A quote. */
+  kQuote,
+  /** @brief Code. */
+  kCode,
+  /** @brief A link. */
+  kLink,
+  /** @brief Bold text. */
+  kBold,
+  /** @brief Italic text. */
+  kItalic,
+  /** @brief More below, or an open folder. */
+  kDown,
+  /** @brief More to the right, or a closed folder. */
+  kRight,
+  /** @brief More to the left. */
+  kLeft,
+  /** @brief Closing. */
+  kClose,
+};
+
+/** @brief Gets an icon, sharp at any zoom.
+ * @param window Window it is for, which tells the resolution.
+ * @param icon Which one.
+ * @param colour Colour of its lines.
+ * @param size Side in device-independent pixels at normal zoom.
+ * @return Square picture without a background.
+ */
+[[nodiscard]] wxBitmap IconPicture(const wxWindow* window, Icon icon,
+                                   const wxColour& colour, int size = 16);
+
+/** @brief Draws an icon in the middle of an area.
+ * @param dc Where to draw.
+ * @param window Window it is for, which tells the resolution.
+ * @param icon Which one.
+ * @param area Where its middle is.
+ * @param colour Colour of its lines.
+ * @param size Side in device-independent pixels at normal zoom.
+ */
+void DrawIcon(wxDC& dc, const wxWindow* window, Icon icon, const wxRect& area,
+              const wxColour& colour, int size = 16);
+
+/** @brief Flat button with an icon, which leaves the keyboard where it is. */
+class IconButton : public wxWindow {
+ public:
+  /** @brief Creates a button.
+   * @param parent Owning window, with the background of the sidebar.
+   * @param icon Drawing.
+   * @param hint Tooltip.
+   * @param action Called on click.
+   */
+  IconButton(wxWindow* parent, Icon icon, const wxString& hint,
+             std::function<void()> action);
+
+  /** @brief Adopts the current theme and zoom. */
+  void Restyle();
+
+  /** @brief Keeps the keyboard where it is.
+   * @return False.
+   */
+  [[nodiscard]] bool AcceptsFocus() const override { return false; }
+
+ private:
+  void Paint();
+
+  Icon icon_;
+  std::function<void()> action_;
+  bool hovered_ = false;
+};
+
+}  // namespace mandua::gui

@@ -1,0 +1,198 @@
+#include "desktop/icons.h"
+
+#include <wx/bmpbndl.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcgraph.h>
+
+#include <cmath>
+#include <map>
+#include <string>
+#include <tuple>
+#include <utility>
+
+namespace mandua::gui {
+namespace {
+
+// From Lucide 1.96.0, on a grid of 24 units; see licences/lucide.
+const char* Shapes(Icon icon) {
+  switch (icon) {
+    case Icon::kPanelLeft:
+      return R"(<rect width="18" height="18" x="3" y="3" rx="2"/>)"
+             R"(<path d="M9 3v18"/>)";
+    case Icon::kPanelRight:
+      return R"(<rect width="18" height="18" x="3" y="3" rx="2"/>)"
+             R"(<path d="M15 3v18"/>)";
+    case Icon::kFolderPlus:
+      return R"(<path d="M12 10v6"/>)"
+             R"(<path d="M9 13h6"/>)"
+             R"(<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 )"
+             R"(1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 )"
+             R"(0 2 2Z"/>)";
+    case Icon::kFilePlus:
+      return R"(<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 )"
+             R"(1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/>)"
+             R"(<path d="M14 2v5a1 1 0 0 0 1 1h5"/>)"
+             R"(<path d="M9 15h6"/>)"
+             R"(<path d="M12 18v-6"/>)";
+    case Icon::kBook:
+      return R"(<path d="M12 5v16"/>)"
+             R"(<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 )"
+             R"(3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 )"
+             R"(0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>)";
+    case Icon::kColumns:
+      return R"(<rect width="18" height="18" x="3" y="3" rx="2"/>)"
+             R"(<path d="M12 3v18"/>)";
+    case Icon::kSettings:
+      return R"(<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 )"
+             R"(3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 )"
+             R"(3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 )"
+             R"(2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 )"
+             R"(0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 )"
+             R"(6.051a2.34 2.34 0 0 0 3.319-1.915"/>)"
+             R"(<circle cx="12" cy="12" r="3"/>)";
+    case Icon::kCalendar:
+      return R"(<path d="M8 2v3"/>)"
+             R"(<path d="M16 2v3"/>)"
+             R"(<rect x="3" y="3" width="18" height="18" rx="2"/>)"
+             R"(<path d="M3 9h18"/>)";
+    case Icon::kCalendarCheck:
+      return R"(<path d="M8 2v3"/>)"
+             R"(<path d="M16 2v3"/>)"
+             R"(<rect x="3" y="3" width="18" height="18" rx="2"/>)"
+             R"(<path d="M3 9h18"/>)"
+             R"(<path d="m9 15 2 2 4-4"/>)";
+    case Icon::kBullets:
+      return R"(<path d="M3 5h.01"/>)"
+             R"(<path d="M3 12h.01"/>)"
+             R"(<path d="M3 19h.01"/>)"
+             R"(<path d="M8 5h13"/>)"
+             R"(<path d="M8 12h13"/>)"
+             R"(<path d="M8 19h13"/>)";
+    case Icon::kNumbers:
+      return R"(<path d="M11 5h10"/>)"
+             R"(<path d="M11 12h10"/>)"
+             R"(<path d="M11 19h10"/>)"
+             R"(<path d="M4 4h1v5"/>)"
+             R"(<path d="M4 9h2"/>)"
+             R"(<path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 )"
+             R"(0-2.6-1.02"/>)";
+    case Icon::kTasks:
+      return R"(<rect width="18" height="18" x="3" y="3" rx="2"/>)"
+             R"(<path d="m16 9-5.5 5.5L8 12"/>)";
+    case Icon::kQuote:
+      return R"(<path d="M17 5H3"/>)"
+             R"(<path d="M21 12H8"/>)"
+             R"(<path d="M21 19H8"/>)"
+             R"(<path d="M3 12v7"/>)";
+    case Icon::kCode:
+      return R"(<path d="m16 18 6-6-6-6"/>)"
+             R"(<path d="m8 6-6 6 6 6"/>)";
+    case Icon::kLink:
+      return R"(<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 )"
+             R"(11.5L18 13"/>)"
+             R"(<path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 )"
+             R"(12.5L6 11"/>)"
+             R"(<path d="m9 15 6-6"/>)";
+    case Icon::kBold:
+      return R"(<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 )"
+             R"(1-1h7a4 4 0 0 1 0 8"/>)";
+    case Icon::kItalic:
+      return R"(<line x1="19" x2="10" y1="4" y2="4"/>)"
+             R"(<line x1="14" x2="5" y1="20" y2="20"/>)"
+             R"(<line x1="15" x2="9" y1="4" y2="20"/>)";
+    case Icon::kDown:
+      return R"(<path d="m6 9 6 6 6-6"/>)";
+    case Icon::kRight:
+      return R"(<path d="m9 18 6-6-6-6"/>)";
+    case Icon::kLeft:
+      return R"(<path d="m15 18-6-6 6-6"/>)";
+    case Icon::kClose:
+      return R"(<path d="M18 6 6 18"/>)"
+             R"(<path d="m6 6 12 12"/>)";
+  }
+  return "";
+}
+
+wxBitmap Draw(Icon icon, const wxColour& colour, int pixels) {
+  const std::string picture =
+      R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" )"
+      R"(viewBox="0 0 24 24" fill="none" stroke-width="2" )"
+      R"(stroke-linecap="round" stroke-linejoin="round" stroke=")" +
+      colour.GetAsString(wxC2S_HTML_SYNTAX).utf8_string() + R"(">)" +
+      Shapes(icon) + "</svg>";
+  const wxSize size(pixels, pixels);
+  return wxBitmapBundle::FromSVG(picture.c_str(), size).GetBitmap(size);
+}
+
+}  // namespace
+
+wxBitmap IconPicture(const wxWindow* window, Icon icon, const wxColour& colour,
+                     int size) {
+  using Key = std::tuple<Icon, wxUint32, int>;
+  // Never destroyed, as pictures cannot outlive the connection to the screen.
+  static auto& pictures = *new std::map<Key, wxBitmap>;
+  // As many pixels as the screen has there, so that it stays sharp.
+  const double scale = window->GetContentScaleFactor();
+  const int pixels = static_cast<int>(std::lround(Px(window, size) * scale));
+  wxBitmap& picture = pictures[{icon, colour.GetRGB(), pixels}];
+  if (!picture.IsOk()) picture = Draw(icon, colour, pixels);
+  wxBitmap sharp = picture;
+  if (scale != sharp.GetScaleFactor()) sharp.SetScaleFactor(scale);
+  return sharp;
+}
+
+void DrawIcon(wxDC& dc, const wxWindow* window, Icon icon, const wxRect& area,
+              const wxColour& colour, int size) {
+  const int side = Px(window, size);
+  dc.DrawBitmap(IconPicture(window, icon, colour, size),
+                area.x + (area.width - side) / 2,
+                area.y + (area.height - side) / 2, /*useMask=*/true);
+}
+
+IconButton::IconButton(wxWindow* parent, Icon icon, const wxString& hint,
+                       std::function<void()> action)
+    : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+               wxBORDER_NONE),
+      icon_(icon),
+      action_(std::move(action)) {
+  SetBackgroundStyle(wxBG_STYLE_PAINT);
+  SetToolTip(hint);
+  SetCursor(wxCursor(wxCURSOR_HAND));
+  Restyle();
+  Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+    Paint();
+  });
+  Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent&) {
+    hovered_ = true;
+    Refresh();
+  });
+  Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) {
+    hovered_ = false;
+    Refresh();
+  });
+  Bind(wxEVT_LEFT_UP, [this](wxMouseEvent&) {
+    action_();
+  });
+}
+
+void IconButton::Restyle() {
+  SetMinSize(wxSize(Px(this, 28), Px(this, 28)));
+  Refresh();
+}
+
+void IconButton::Paint() {
+  wxAutoBufferedPaintDC buffer(this);
+  const Theme& colours = Colours();
+  buffer.SetBackground(wxBrush(colours.sidebar));
+  buffer.Clear();
+  wxGCDC dc(buffer);
+  const wxRect area = GetClientRect();
+  if (hovered_) {
+    dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.SetBrush(wxBrush(colours.raised));
+    dc.DrawRoundedRectangle(area, Px(this, 6));
+  }
+  DrawIcon(dc, this, icon_, area, hovered_ ? colours.bright : colours.muted);
+}
+
+}  // namespace mandua::gui

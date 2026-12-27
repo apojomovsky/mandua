@@ -30,6 +30,8 @@ class TabPane : public wxAuiNotebook {
     std::function<void(Document&, const wxPoint&)> drop;
     /** @brief A drag was interrupted. */
     std::function<void()> cancel;
+    /** @brief A button asked for another view of the visible note. */
+    std::function<void(TabPane&, bool side)> preview;
     /** @brief Tells whether this is the focused pane. */
     std::function<bool(const TabPane&)> focused;
   };
@@ -82,6 +84,8 @@ class TabPane : public wxAuiNotebook {
  private:
   Document* At(int page) const;
   wxAuiTabCtrl* Tabs() const;
+  void PlaceButtons(wxAuiTabCtrl& tabs);
+  void HandleMotion(wxMouseEvent& event);
   void HandleWheel(wxMouseEvent& event);
   void HandleCaptureLost(wxMouseCaptureLostEvent& event);
 

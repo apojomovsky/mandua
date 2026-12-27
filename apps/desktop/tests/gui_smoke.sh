@@ -361,7 +361,7 @@ shot 16-context-menu
 key Escape
 
 # Below Today is the "archive" folder; its menu creates a note inside it.
-xdotool mousemove 56 179 click 3
+xdotool mousemove 56 157 click 3
 sleep 0.5
 key Down Return
 text "epsilon"
@@ -459,7 +459,7 @@ key alt+p
 # It opened at the end, where the editor was.
 xdotool mousemove 700 400 click --repeat 20 --delay 10 4
 sleep 0.5
-xdotool mousemove 390 143 click 1
+xdotool mousemove 400 160 click 1
 sleep 1
 shot 21-followed-link
 key ctrl+q
@@ -581,7 +581,7 @@ open Jump
 shot 31-wiki-link
 key alt+p
 shot 32-wiki-preview
-xdotool mousemove 390 143 click 1
+xdotool mousemove 400 160 click 1
 sleep 1
 key alt+p
 key ctrl+End
@@ -603,12 +603,12 @@ text "Struck"
 key Return
 key ctrl+End
 shot 30-struck
-at=$(struck 600x70+520+195)
+at=$(struck 600x70+516+212)
 { [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||
   fail "the line is at $at% of the letters"
 key alt+p
 shot 31-struck-preview
-at=$(struck 600x70+520+195)
+at=$(struck 600x70+516+212)
 { [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||
   fail "the line of the preview is at $at% of the letters"
 key ctrl+q

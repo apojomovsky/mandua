@@ -15,6 +15,8 @@ struct TabState {
   /** @brief Whether its pane is the one in use of several, marked with
    * the accent. */
   bool focused = true;
+  /** @brief The button of the view it has, or 0. */
+  int view = 0;
 };
 
 /** @brief Flat, themed tabs in the style of code editors. */
@@ -27,6 +29,14 @@ class TabArt : public wxAuiGenericTabArt {
    * @param state Source of tab states.
    */
   explicit TabArt(State state);
+
+  /** @brief The buttons at the end of the tabs. */
+  enum Button {
+    /** @brief Shows the note formatted. */
+    kPreview = wxAUI_BUTTON_CUSTOM1,
+    /** @brief Shows it formatted beside its text. */
+    kSidePreview = wxAUI_BUTTON_CUSTOM2,
+  };
 
   // Overrides of wxAuiGenericTabArt, documented by wxWidgets.
   /** @cond */
@@ -47,6 +57,7 @@ class TabArt : public wxAuiGenericTabArt {
 
  private:
   State state_;
+  int view_ = 0;
 };
 
 }  // namespace mandua::gui

@@ -1,12 +1,13 @@
 #include "desktop/format_bar.h"
 
 #include <wx/dcbuffer.h>
+#include <wx/dcgraph.h>
 #include <wx/menu.h>
 
 #include <algorithm>
-#include <memory>
 #include <utility>
 
+#include "desktop/icons.h"
 #include "desktop/language.h"
 #include "desktop/theme.h"
 
@@ -27,6 +28,27 @@ wxString NameOf(Format style) {
     if (format == style) return Tr(name);
   }
   return "";
+}
+
+Icon IconOf(Format format) {
+  switch (format) {
+    case Format::kBold:
+      return Icon::kBold;
+    case Format::kItalic:
+      return Icon::kItalic;
+    case Format::kNumbers:
+      return Icon::kNumbers;
+    case Format::kTasks:
+      return Icon::kTasks;
+    case Format::kQuote:
+      return Icon::kQuote;
+    case Format::kCode:
+      return Icon::kCode;
+    case Format::kLink:
+      return Icon::kLink;
+    default:
+      return Icon::kBullets;
+  }
 }
 
 }  // namespace
@@ -171,128 +193,37 @@ void FormatBar::Paint() {
   dc.SetBackground(wxBrush(colours.surface));
   dc.Clear();
   if (!active_) return;
-  const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+  wxGCDC smooth(dc);
   for (std::size_t i = 0; i < Buttons().size(); ++i) {
     const wxRect area = Area(i);
+    smooth.SetPen(*wxTRANSPARENT_PEN);
     if (Buttons()[i].tip == nullptr) {
-      gc->SetPen(*wxTRANSPARENT_PEN);
-      gc->SetBrush(wxBrush(colours.border));
-      gc->DrawRectangle(area.x + area.width / 2, area.y + Px(this, 5), 1,
-                        area.height - 2 * Px(this, 5));
+      smooth.SetBrush(wxBrush(colours.border));
+      smooth.DrawRectangle(area.x + area.width / 2, area.y + Px(this, 5), 1,
+                           area.height - 2 * Px(this, 5));
       continue;
     }
     const bool hovered = static_cast<int>(i) == hovered_;
     if (hovered) {
-      gc->SetPen(*wxTRANSPARENT_PEN);
-      gc->SetBrush(wxBrush(colours.raised));
-      gc->DrawRoundedRectangle(area.x, area.y, area.width, area.height,
-                               Px(this, 5));
+      smooth.SetBrush(wxBrush(colours.raised));
+      smooth.DrawRoundedRectangle(area, Px(this, 6));
     }
     const wxColour& colour = hovered ? colours.bright : colours.muted;
     if (i > 0) {
-      DrawIcon(*gc, Buttons()[i], area, colour);
+      const Button& button = Buttons()[i];
+      DrawIcon(smooth, this,
+               button.date ? Icon::kCalendar : IconOf(button.format), area,
+               colour);
       continue;
     }
-    gc->SetFont(GetFont(), colour);
-    double width = 0;
-    double height = 0;
-    gc->GetTextExtent(NameOf(style_), &width, &height);
-    const double middle = area.y + area.height / 2.0;
-    gc->DrawText(NameOf(style_), area.x + Px(this, 8), middle - height / 2);
-    const double x = area.GetRight() - Px(this, 14);
-    const double step = Px(this, 3);
-    gc->SetPen(wxPen(colour, Px(this, 1)));
-    const wxPoint2DDouble chevron[] = {{x, middle - step / 2},
-                                       {x + step, middle + step / 2},
-                                       {x + 2 * step, middle - step / 2}};
-    gc->StrokeLines(3, chevron);
-  }
-}
-
-void FormatBar::DrawIcon(wxGraphicsContext& gc, const Button& button,
-                         const wxRect& area, const wxColour& colour) {
-  // Icons are drawn on a grid of 16 units.
-  const double unit = Px(this, 160) / 160.0;
-  const double left = area.x + (area.width - 16 * unit) / 2;
-  const double top = area.y + (area.height - 16 * unit) / 2;
-  const auto line = [&](double x1, double y1, double x2, double y2) {
-    gc.StrokeLine(left + x1 * unit, top + y1 * unit, left + x2 * unit,
-                  top + y2 * unit);
-  };
-  const auto letter = [&](const wxString& text, wxFont font, double x,
-                          double y) {
-    gc.SetFont(font, colour);
-    double width = 0;
-    double height = 0;
-    gc.GetTextExtent(text, &width, &height);
-    gc.DrawText(text, left + x * unit - width / 2, top + y * unit - height / 2);
-  };
-  const auto row = [&](double y) {
-    line(6.5, y, 14.5, y);
-  };
-  wxPen pen(colour, std::max(1, Px(this, 1)));
-  pen.SetCap(wxCAP_ROUND);
-  gc.SetPen(pen);
-  gc.SetBrush(*wxTRANSPARENT_BRUSH);
-  if (button.date) {
-    gc.DrawRoundedRectangle(left + 2 * unit, top + 3 * unit, 12 * unit,
-                            11 * unit, 2 * unit);
-    line(2, 6.5, 14, 6.5);
-    line(5, 1.5, 5, 4);
-    line(11, 1.5, 11, 4);
-    return;
-  }
-  switch (button.format) {
-    case Format::kBold:
-      letter("B", UiFont(10.5, wxFONTWEIGHT_BOLD), 8, 8);
-      break;
-    case Format::kItalic:
-      letter("I", UiFont(10.5).Italic(), 8, 8);
-      break;
-    case Format::kBullets:
-      gc.SetBrush(wxBrush(colour));
-      for (const double y : {3.5, 8.0, 12.5}) {
-        row(y);
-        gc.DrawEllipse(left + 1.75 * unit, top + (y - 0.75) * unit, 1.5 * unit,
-                       1.5 * unit);
-      }
-      break;
-    case Format::kNumbers:
-      row(4);
-      row(12);
-      letter("1", UiFont(6.5, wxFONTWEIGHT_BOLD), 2.5, 4);
-      letter("2", UiFont(6.5, wxFONTWEIGHT_BOLD), 2.5, 12);
-      break;
-    case Format::kTasks:
-      gc.DrawRoundedRectangle(left + 2 * unit, top + 2 * unit, 12 * unit,
-                              12 * unit, 2.5 * unit);
-      line(5, 8.2, 7.2, 10.4);
-      line(7.2, 10.4, 11, 5.8);
-      break;
-    case Format::kQuote:
-      line(2.5, 3, 2.5, 13);
-      line(6.5, 5, 14, 5);
-      line(6.5, 8, 14, 8);
-      line(6.5, 11, 11, 11);
-      break;
-    case Format::kCode:
-      line(5, 4, 1.5, 8);
-      line(1.5, 8, 5, 12);
-      line(11, 4, 14.5, 8);
-      line(14.5, 8, 11, 12);
-      break;
-    case Format::kLink:
-      gc.PushState();
-      gc.Translate(left + 8 * unit, top + 8 * unit);
-      gc.Rotate(-0.785);
-      gc.DrawRoundedRectangle(-7.5 * unit, -2.5 * unit, 8.5 * unit, 5 * unit,
-                              2.5 * unit);
-      gc.DrawRoundedRectangle(-1 * unit, -2.5 * unit, 8.5 * unit, 5 * unit,
-                              2.5 * unit);
-      gc.PopState();
-      break;
-    default:
-      break;
+    smooth.SetFont(GetFont());
+    smooth.SetTextForeground(colour);
+    smooth.DrawText(NameOf(style_), area.x + Px(this, 8),
+                    area.y + (area.height - smooth.GetCharHeight()) / 2);
+    const int side = Px(this, 24);
+    DrawIcon(smooth, this, Icon::kDown,
+             wxRect(area.GetRight() - side, area.y, side, area.height), colour,
+             14);
   }
 }
 

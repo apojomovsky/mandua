@@ -64,7 +64,7 @@ menu() {
 
 # Opens the menu at a place and closes it, and tells the size that it had.
 size_at() {
-  xdotool mousemove "$1" 32 click 1
+  xdotool mousemove "$1" 38 click 1
   sleep 0.3
   [ -z "${2:-}" ] || import -window root "$shots/$2.png"
   menu
@@ -73,7 +73,7 @@ size_at() {
 }
 
 # Each click opens it or closes it, however fast they come.
-xdotool mousemove 22 32
+xdotool mousemove 67 38
 for step in 1 2 3; do
   xdotool click 1
   sleep 0.15
@@ -86,7 +86,7 @@ xdotool click 1
 sleep 0.15
 # Pointing at another one changes to it, and a click there closes that one.
 file=$(menu)
-xdotool mousemove 180 32
+xdotool mousemove 208 38
 sleep 0.3
 view=$(menu)
 [ -n "$view" ] && [ "$view" != "$file" ] || fail "the menu did not change"
@@ -95,9 +95,9 @@ sleep 0.15
 [ -z "$(menu)" ] || fail "the second menu did not close"
 
 # Pressing, dragging and letting go picks a command, as ever.
-xdotool mousemove 22 32 mousedown 1
+xdotool mousemove 67 38 mousedown 1
 sleep 0.7
-xdotool mousemove 60 60
+xdotool mousemove 100 72
 sleep 0.3
 xdotool mouseup 1
 sleep 0.5
@@ -106,13 +106,13 @@ key Return
 eventually test -f "$notes/Dragged.md"
 
 # The first time after the letters change it has room for all of its items.
-before=$(size_at 22)
+before=$(size_at 67)
 key ctrl+equal ctrl+equal ctrl+equal ctrl+equal
-first=$(size_at 22 larger)
+first=$(size_at 67 larger)
 [ "$first" != "$before" ] || fail "the menu did not grow: $first"
-[ "$first" = "$(size_at 22)" ] || fail "the menu opened with another size: $first"
+[ "$first" = "$(size_at 67)" ] || fail "the menu opened with another size: $first"
 key ctrl+0
-[ "$(size_at 22 smaller)" = "$before" ] || fail "the menu did not shrink"
+[ "$(size_at 67 smaller)" = "$before" ] || fail "the menu did not shrink"
 shot after
 
 echo "gui menus test passed"

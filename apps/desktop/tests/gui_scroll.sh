@@ -56,7 +56,7 @@ done
 sleep 1.5
 
 # The focus stays in the search field, so no cursor shows in the note.
-xdotool mousemove 100 110 click 1
+xdotool mousemove 100 74 click 1
 xdotool mousemove 700 400
 sleep 0.5
 shot 1-start
@@ -89,7 +89,7 @@ xdotool mousemove 100 400
 sleep 0.3
 xdotool click 5
 sleep 0.6
-xdotool mousemove 700 90
+xdotool mousemove 700 119
 sleep 0.3
 shot 5-list
 moved "sidebar" 4-typed 5-list 120 400 40 200

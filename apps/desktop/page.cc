@@ -6,12 +6,17 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include "desktop/marks.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
 namespace {
+
+// The size of titles in HTML.
+constexpr int kTitleSize = 6;
 
 // Makes the row it is in as high as the others. It goes after every word, as
 // any of them may end up alone in a row.
@@ -24,6 +29,43 @@ class StrutCell : public wxHtmlCell {
 
   // Stays with the word before it.
   bool IsLinebreakAllowed() const override { return false; }
+};
+
+// Goes before the words of a title, which are larger than their row: it takes
+// them as high as the row, and draws them where they stand on its line.
+class TitleCell : public wxHtmlCell {
+ public:
+  explicit TitleCell(const Row& row) : row_(row) {}
+
+  void Add(wxHtmlCell* word) {
+    // Only the cell itself may change these.
+    int& height = word->*&TitleCell::m_Height;
+    int& descent = word->*&TitleCell::m_Descent;
+    const int over = height - descent - row_.ascent;
+    if (over <= 0) return;
+    words_.push_back({word, over});
+    height = row_.Height();
+    descent = row_.descent;
+  }
+
+  void Layout(int width) override {
+    // The words get their places anew.
+    placed_ = false;
+    wxHtmlCell::Layout(width);
+  }
+
+  void Draw(wxDC&, int, int, int, int, wxHtmlRenderingInfo&) override {
+    if (placed_) return;
+    placed_ = true;
+    for (const auto& [word, over] : words_) {
+      word->SetPos(word->GetPosX(), word->GetPosY() - over);
+    }
+  }
+
+ private:
+  Row row_;
+  std::vector<std::pair<wxHtmlCell*, int>> words_;
+  bool placed_ = false;
 };
 
 // Tells where a part of the note is.
@@ -149,7 +191,7 @@ Row RowOf(wxWindow* window, const Settings& settings) {
   };
   wxFont title = UiFont(settings.font_size);
   title.SetFaceName(wxString::FromUTF8(settings.editor_font.c_str()));
-  title.SetFractionalPointSize(title.GetFractionalPointSize() * kTitleScale);
+  title.SetFractionalPointSize(title.GetFractionalPointSize() * kRowScale);
   title.SetWeight(wxFONTWEIGHT_BOLD);
   fit(title);
   wxFont code = UiFont(settings.font_size - 1);
@@ -169,12 +211,18 @@ void PageParser::InitParser(const wxString& source) {
 
 void PageParser::AddText(const wxString& text) {
   auto* container = GetContainer();
+  TitleCell* title = nullptr;
+  if (GetFontSize() >= kTitleSize) {
+    title = new TitleCell(row_);
+    container->InsertCell(title);
+  }
   const wxHtmlCell* last = container->GetLastChild();
   wxHtmlWinParser::AddText(text);
   wxHtmlCell* word =
       last != nullptr ? last->GetNext() : container->GetFirstChild();
   while (word != nullptr) {
     wxHtmlCell* next = word->GetNext();
+    if (title != nullptr) title->Add(word);
     auto* strut = new StrutCell(row_);
     if (next == nullptr) {
       container->InsertCell(strut);

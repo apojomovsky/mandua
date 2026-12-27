@@ -89,8 +89,22 @@ spinbutton button, combobox entry button {
 }
 entry:focus, spinbutton:focus-within { border-color: @accent@; }
 menubar, menu { color: @text@; font-family: Inter; font-size: @10pt@; }
-menubar { background-color: @sidebar@; border: none; box-shadow: none; }
-menubar > menuitem { padding: 4px 8px; border-radius: 6px; }
+menubar {
+  background-color: @sidebar@; border: none; box-shadow: none;
+  min-height: @38px@;
+}
+menubar > menuitem { padding: 0 8px; margin: 5px 0; border-radius: 6px; }
+.mandua-row { background-color: @sidebar@; }
+.mandua-row > image { margin: 0 8px 0 12px; }
+.mandua-row > label {
+  color: @muted@; font-family: Inter; font-size: @10pt@; margin: 0 12px;
+}
+.mandua-row > button {
+  min-width: @28px@; min-height: @28px@; padding: 0; margin-left: 2px;
+  background-color: transparent; border: none; border-radius: 6px;
+}
+.mandua-row > button:last-child { margin-right: 8px; }
+.mandua-row > button:hover, .mandua-row > button.on { background-color: @raised@; }
 menubar > menuitem:hover {
   background-color: @raised@; color: @bright@; box-shadow: none;
 }
@@ -125,7 +139,7 @@ void ApplyGtkStyle(bool light) {
     }
   };
   put("10pt", points + "pt");
-  for (const int length : {4, 14, 30}) {
+  for (const int length : {4, 14, 28, 30, 38}) {
     put(std::to_string(length) + "px", pixels(length));
   }
   put("sidebar", css(theme.sidebar));

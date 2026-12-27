@@ -511,9 +511,10 @@ class Html {
                  : cell.side == Side::kCentre ? " align=\"center\""
                                               : "") +
                 ">";
-        if (row.header) out_ += "<b>";
+        // The padding is the same on every side, and more is needed here.
+        out_ += row.header ? "&nbsp;<b>" : "&nbsp;";
         Contents(cell);
-        if (row.header) out_ += "</b>";
+        out_ += row.header ? "</b>&nbsp;" : "&nbsp;";
         out_ += "</td>";
       }
       out_ += "</tr>";

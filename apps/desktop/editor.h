@@ -232,6 +232,8 @@ class Editor : public wxStyledTextCtrl {
   void Change(const markdown::TextEdit& edit);
   [[nodiscard]] std::string_view Contents();
   void DrawGlyphs();
+  void DrawCode(wxGraphicsContext& gc);
+  void SpaceLines(const Settings& settings);
   void DrawStrikes(wxDC& dc);
   const Label& LabelOf(const markdown::DateWords& date);
   void DrawDates(wxGraphicsContext& gc);

@@ -15,6 +15,7 @@
 #include "desktop/diagram_view.h"
 #include "desktop/language.h"
 #include "desktop/marks.h"
+#include "desktop/page.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -724,12 +725,56 @@ wxRect Editor::GlyphArea(const markdown::Glyph& glyph) {
           TextHeight(LineFromPosition(static_cast<int>(glyph.begin)))};
 }
 
+// Blocks of code are a little wider than the text, with round corners.
+void Editor::DrawCode(wxGraphicsContext& gc) {
+  const Theme& colours = Colours();
+  const wxSize area = GetClientSize();
+  const int margin = Px(this, 10);
+  const int left = GetMarginWidth(0) + GetMarginLeft();
+  const int right = area.GetWidth() - GetMarginRight();
+  const int row = TextHeight(0);
+  const auto is_code = [this](int line) {
+    if (line < 0 || line >= GetLineCount()) return false;
+    const auto at = static_cast<std::size_t>(PositionFromLine(line));
+    return at < styles_.size() && styles_[at] == kBlockStyle;
+  };
+  gc.SetPen(*wxTRANSPARENT_PEN);
+  const int last = DocLineFromVisible(GetFirstVisibleLine() + LinesOnScreen());
+  int line = DocLineFromVisible(GetFirstVisibleLine());
+  for (; line <= last && line < GetLineCount(); ++line) {
+    if (!is_code(line) || !GetLineVisible(line)) continue;
+    const int top = PointFromPosition(PositionFromLine(line)).y;
+    const int height = row * WrapCount(line);
+    const bool begins = !is_code(line - 1);
+    const bool ends = !is_code(line + 1);
+    for (const bool first : {true, false}) {
+      const int x = first ? left - margin : right;
+      // The part of a rounded box that is outside the text.
+      gc.PushState();
+      // The control leaves drawing limited to the text.
+      const wxRect strip = wxRect(x, top, margin, height).Intersect(area);
+      gc.ResetClip();
+      gc.Clip(strip.x, strip.y, strip.width, strip.height);
+      gc.SetBrush(wxBrush(colours.surface));
+      gc.DrawRectangle(x, top, margin, height);
+      gc.SetBrush(wxBrush(colours.raised));
+      const int up = begins ? 0 : margin;
+      const int down = ends ? 0 : margin;
+      gc.DrawRoundedRectangle(left - margin, top - up,
+                              right - left + 2 * margin, height + up + down,
+                              Px(this, 8));
+      gc.PopState();
+    }
+  }
+}
+
 void Editor::DrawGlyphs() {
   using Kind = markdown::Glyph::Kind;
   wxPaintDC dc(this);
   const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
   DrawStrikes(dc);
   insets_.Paint(dc);
+  DrawCode(*gc);
   DrawDates(*gc);
   const Theme& colours = Colours();
   const wxSize area = GetClientSize();
@@ -1134,10 +1179,6 @@ void Editor::ApplyAppearance(const Settings& settings) {
   SetWrapMode(settings.word_wrap ? wxSTC_WRAP_WORD : wxSTC_WRAP_NONE);
   SetUseHorizontalScrollBar(!settings.word_wrap);
   SetTabWidth(settings.tab_width);
-  // The largest heading already leaves room between lines of text.
-  const int spacing = live_preview_ ? 0 : Px(this, 3);
-  SetExtraAscent(spacing);
-  SetExtraDescent(spacing);
   SetCaretForeground(Colours().accent);
   SetCaretWidth(Px(this, 2));
   SetSelBackground(true, Colours().selection);
@@ -1222,7 +1263,9 @@ void Editor::ApplyStyles(const Settings& settings) {
   StyleSetVisible(kHiddenStyle, false);
   StyleSetForeground(kRoomStyle, colours.surface);
   // As large as fits in a line, so that it is wider than any label.
-  StyleSetSizeFractional(kDateStyle, StyleGetSizeFractional(kTitleStyle));
+  StyleSetSizeFractional(
+      kDateStyle,
+      static_cast<int>(body.GetFractionalPointSize() * 100 * kRowScale));
   StyleSetForeground(kDateStyle, colours.surface);
   // Every letter of this font is as wide as a blank, which has to be like the
   // blank of the text for the box to fit.
@@ -1241,12 +1284,31 @@ void Editor::ApplyStyles(const Settings& settings) {
   label_font_ = body;
   label_font_.SetFractionalPointSize(body.GetFractionalPointSize() * 0.9);
   labels_.clear();
+  SpaceLines(settings);
   baseline_ = Baseline();
   table_font_ = body;
   insets_.SetLook(kHiddenStyle, UiFont(settings.font_size - 1));
   insets_.Clear();
   stale_ = true;
   ShowLive();
+}
+
+// The control makes every line as high as its largest style, which is more than
+// titles need: they are mostly alone in their line.
+void Editor::SpaceLines(const Settings& settings) {
+  int above = Px(this, 3);
+  int below = above;
+  if (live_preview_) {
+    SetExtraAscent(0);
+    const Row row = RowOf(this, settings);
+    above = row.ascent - Baseline();
+    below = 0;
+    SetExtraAscent(above);
+    SetExtraDescent(below);
+    below = row.Height() - TextHeight(0);
+  }
+  SetExtraAscent(above);
+  SetExtraDescent(below);
 }
 
 void Editor::CentreColumn() {

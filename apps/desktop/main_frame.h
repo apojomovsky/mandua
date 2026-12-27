@@ -30,7 +30,10 @@
 #include "desktop/bar.h"
 #include "desktop/documents.h"
 #include "desktop/file_manager.h"
+#include "desktop/icons.h"
 #include "desktop/note_list.h"
+#include "desktop/sheet.h"
+#include "desktop/top_row.h"
 
 namespace mandua::gui {
 
@@ -97,6 +100,8 @@ class MainFrame : public wxFrame {
   void Popup(const std::vector<Choice>& choices);
 
   void ApplyAppearance();
+  void LayoutContent();
+  static wxString Hint(CommandId id);
   void ChangeSettings();
   void RefreshSidebar();
   void ShowCurrent();
@@ -244,7 +249,15 @@ class MainFrame : public wxFrame {
   NoteList* tree_ = nullptr;
   // Opens Today, over the notes.
   NoteList* today_row_ = nullptr;
-  Bar* title_ = nullptr;
+  wxWindow* line_ = nullptr;
+  // The buttons of the sidebar.
+  std::vector<IconButton*> tools_;
+  // The connection, at the end of the sidebar.
+  Bar* foot_ = nullptr;
+  std::unique_ptr<TopRow> top_;
+  Sheet* sheet_ = nullptr;
+  // Between the sheet and the edge, where the divider is otherwise.
+  wxSizerItem* margin_ = nullptr;
   Bar* status_ = nullptr;
   Documents* documents_ = nullptr;
   wxWindow* empty_ = nullptr;

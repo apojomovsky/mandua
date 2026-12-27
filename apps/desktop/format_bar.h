@@ -1,6 +1,5 @@
 #pragma once
 
-#include <wx/graphics.h>
 #include <wx/window.h>
 
 #include <functional>
@@ -57,8 +56,6 @@ class FormatBar : public wxWindow {
   [[nodiscard]] wxRect Area(std::size_t index) const;
   [[nodiscard]] int At(const wxPoint& point) const;
   void Paint();
-  void DrawIcon(wxGraphicsContext& gc, const Button& button, const wxRect& area,
-                const wxColour& colour);
   void ChooseStyle();
 
   std::function<void(markdown::Format)> apply_;

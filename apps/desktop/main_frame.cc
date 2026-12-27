@@ -89,7 +89,7 @@ class ZoomWheel : public wxEventFilter {
   int turned_ = 0;
 };
 
-// The sidebar divider, drawn as a hairline instead of the native grip.
+// The sidebar divider, which shows as a gap before the sheet.
 class Splitter : public wxSplitterWindow {
  public:
   explicit Splitter(wxWindow* parent)
@@ -104,8 +104,6 @@ class Splitter : public wxSplitterWindow {
     dc.SetPen(*wxTRANSPARENT_PEN);
     dc.SetBrush(wxBrush(Colours().sidebar));
     dc.DrawRectangle(sash);
-    dc.SetBrush(wxBrush(Colours().border));
-    dc.DrawRectangle(sash.GetRight(), 0, 1, sash.height);
   }
 };
 
@@ -131,6 +129,15 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   SetSize(FromDIP(wxSize(1200, 780)));
   SetIcons(LogoIcons());
   BuildMenus();
+  std::vector<TopRow::Button> buttons;
+  for (const auto& [icon, id] :
+       {std::pair(Icon::kPanelLeft, CommandId::kToggleSidebar),
+        std::pair(Icon::kPanelRight, CommandId::kBacklinks)}) {
+    buttons.push_back({icon, Hint(id), [this, id = id] {
+                         Run(CommandOf(id));
+                       }});
+  }
+  top_ = std::make_unique<TopRow>(this, std::move(buttons));
 
   splitter_ = new Splitter(this);
   splitter_->SetSashGravity(0);
@@ -142,6 +149,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   sizer->Add(splitter_, 1, wxEXPAND);
   SetSizer(sizer);
   if (!settings_.sidebar_visible) splitter_->Unsplit(sidebar_);
+  LayoutContent();
 
   Bind(wxEVT_CHAR_HOOK, &MainFrame::HandleShortcut, this);
   Bind(wxEVT_CLOSE_WINDOW, &MainFrame::HandleClose, this);
@@ -246,6 +254,11 @@ MainFrame::MainFrame(const std::filesystem::path& root)
        [this] {
          tree_->Mark(std::nullopt);
        },
+       [this](bool side) {
+         Guard([&] {
+           side ? SidePreviewCommand() : PreviewCommand();
+         });
+       },
        [this] {
          Guard([this] {
            SetDateCommand();
@@ -320,16 +333,23 @@ void MainFrame::ReadServer() {
 void MainFrame::ShowConnection() {
   const Theme& colours = Colours();
   Bar::Item item;
+  // In the corner while there is no sidebar.
+  const auto show = [this](Bar::Item&& shown) {
+    status_->SetItem(splitter_->IsSplit() ? std::nullopt
+                                          : std::optional(shown));
+    foot_->SetItem(std::move(shown));
+  };
   const wxString path = Utf(ShortPath(HostPath(root_, {})));
   // The usual folder needs no mention, except for who asks.
   const wxString folder = IsNotesFolder(root_) ? wxString() : path + "    ";
   if (server_.empty()) {
     item.colour = colours.muted;
-    item.text = folder + Tr("On this computer only");
+    item.text = Tr("On this computer only");
+    item.more = folder;
     item.hint =
         Tr("These notes are not connected to a server\nClick to connect them");
     item.hint += "\n" + Tr("Notes in {0}", path);
-    return status_->SetItem(std::move(item));
+    return show(std::move(item));
   }
   item.colour = colours.muted;
   item.text = Utf(sync::StatusLabel(connection_, settings_.auto_sync,
@@ -366,7 +386,7 @@ void MainFrame::ShowConnection() {
   }
   item.hint += "\n" + Tr("Notes in {0}", path);
   item.more = folder;
-  status_->SetItem(std::move(item));
+  show(std::move(item));
 }
 
 void MainFrame::SyncCommand() {
@@ -415,16 +435,6 @@ void MainFrame::RequestSync() {
 
 wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
-  title_ = new Bar(panel, {&Theme::sidebar, 12, wxFONTWEIGHT_BOLD, 44});
-  title_->OnRightClick(
-      [this] {
-        NewNote();
-      },
-      Tr("New note (Ctrl+N)"));
-  title_->OnItemClick([this] {
-    NewFolder();
-  });
-
   search_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition,
                            wxDefaultSize, wxTE_PROCESS_ENTER);
   search_->SetHint(Tr("Search notes"));
@@ -484,21 +494,49 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   };
   today_row_->SetHandlers(std::move(today));
 
+  line_ = new wxWindow(panel, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
+
+  foot_ = new Bar(panel, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 36,
+                          /*leading=*/true});
+  foot_->OnItemClick([this] {
+    Guard([this] {
+      SyncCommand();
+    });
+  });
+
+  const auto tool = [&](wxSizer* sizer, Icon icon, CommandId id) {
+    auto* button = new IconButton(panel, icon, Hint(id), [this, id] {
+      Run(CommandOf(id));
+    });
+    sizer->Add(button, 0, wxALIGN_CENTRE_VERTICAL | wxLEFT, FromDIP(2));
+    tools_.push_back(button);
+  };
+  const int gap = FromDIP(8);
+  auto* first = new wxBoxSizer(wxHORIZONTAL);
+  first->Add(search_, 1, wxRIGHT, FromDIP(4));
+  tool(first, Icon::kFolderPlus, CommandId::kNewFolder);
+  tool(first, Icon::kFilePlus, CommandId::kNewNote);
+  auto* last = new wxBoxSizer(wxHORIZONTAL);
+  last->Add(foot_, 1);
+  tool(last, Icon::kSettings, CommandId::kSettings);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->Add(title_, 0, wxEXPAND);
-  sizer->Add(search_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(10));
+  sizer->Add(first, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, gap);
   sizer->Add(today_row_, 0, wxEXPAND);
+  sizer->Add(line_, 0, wxEXPAND | wxALL, gap);
   sizer->Add(tree_, 1, wxEXPAND);
+  sizer->Add(last, 0, wxEXPAND | wxRIGHT, gap);
   panel->SetSizer(sizer);
   return panel;
 }
 
 wxWindow* MainFrame::BuildContent(wxWindow* parent) {
-  auto* panel = new wxPanel(parent);
+  auto* desk = new wxPanel(parent);
+  sheet_ = new Sheet(desk);
+  auto* panel = sheet_;
   documents_ = new Documents(panel, workspace_, settings_);
   empty_ = BuildEmptyState(panel);
   auto* today = BuildToday(panel);
-  status_ = new Bar(panel, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 28});
+  status_ = new Bar(panel, {&Theme::surface, 9.5, wxFONTWEIGHT_NORMAL, 26});
 
   status_->OnItemClick([this] {
     Guard([this] {
@@ -530,14 +568,15 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   body->Add(empty_, 1, wxEXPAND);
   body->Add(today, 1, wxEXPAND);
   body->Add(find_bar_, 0, wxEXPAND);
-  auto* middle = new wxBoxSizer(wxHORIZONTAL);
-  middle->Add(body, 1, wxEXPAND);
-  middle->Add(BuildBacklinks(panel), 0, wxEXPAND);
-  auto* column = new wxBoxSizer(wxVERTICAL);
-  column->Add(middle, 1, wxEXPAND);
-  column->Add(status_, 0, wxEXPAND);
-  panel->SetSizer(column);
-  return panel;
+  body->Add(status_, 0, wxEXPAND);
+  sheet_->SetContent(body);
+  auto* row = new wxBoxSizer(wxHORIZONTAL);
+  margin_ = row->AddSpacer(FromDIP(8));
+  margin_->Show(false);
+  row->Add(sheet_, 1, wxEXPAND | wxRIGHT | wxBOTTOM, FromDIP(8));
+  row->Add(BuildBacklinks(desk), 0, wxEXPAND);
+  desk->SetSizer(row);
+  return desk;
 }
 
 wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
@@ -553,10 +592,7 @@ wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(backlinks_title_, 0, wxEXPAND);
   sizer->Add(backlink_list_, 1, wxEXPAND);
-  // The border is the panel showing through on the left.
-  auto* outer = new wxBoxSizer(wxHORIZONTAL);
-  outer->Add(sizer, 1, wxEXPAND | wxLEFT, FromDIP(1));
-  backlinks_->SetSizer(outer);
+  backlinks_->SetSizer(sizer);
   backlinks_->Hide();
   return backlinks_;
 }
@@ -566,7 +602,7 @@ void MainFrame::RefreshBacklinks() {
   const bool show = settings_.backlinks && document != nullptr;
   if (backlinks_->IsShown() != show) {
     backlinks_->Show(show);
-    content_->Layout();
+    LayoutContent();
   }
   if (!show) return;
   const auto links = workspace_.Backlinks(document->Id());
@@ -675,31 +711,44 @@ void MainFrame::ApplyAppearance() {
   SetBackgroundColour(colours.sidebar);
   splitter_->SetBackgroundColour(colours.sidebar);
   sidebar_->SetBackgroundColour(colours.sidebar);
-  content_->SetBackgroundColour(colours.surface);
+  content_->SetBackgroundColour(colours.sidebar);
+  sheet_->Restyle();
+  top_->Restyle();
+  line_->SetBackgroundColour(colours.border);
+  for (auto* button : tools_) button->Restyle();
+  foot_->Restyle();
   find_bar_->SetBackgroundColour(colours.surface);
   search_->SetFont(UiFont(10.5));
   find_->SetFont(UiFont(10.5));
   found_->SetFont(UiFont(9.5));
   found_->SetForegroundColour(colours.muted);
-  title_->Restyle();
-  title_->SetPicture(Logo(28));
-  title_->SetRight("+", colours.accent);
-  title_->SetItem(Bar::Item{Bar::Item::Icon::kNewFolder, colours.muted, "",
-                            Tr("New folder")});
   status_->Restyle();
   ShowConnection();
   tree_->Restyle();
-  today_row_->SetMinSize(wxSize(-1, Px(this, 32)));
+  today_row_->SetMinSize(wxSize(-1, Px(this, 28)));
   today_row_->Restyle();
   today_->Restyle();
-  backlinks_->SetBackgroundColour(colours.border);
+  backlinks_->SetBackgroundColour(colours.sidebar);
   backlinks_title_->Restyle();
   backlinks_title_->SetLeft(Tr("Backlinks"), colours.bright);
   backlink_list_->Restyle();
   documents_->Restyle();
   sidebar_->Layout();
-  content_->Layout();
+  LayoutContent();
   Refresh();
+}
+
+// The sheet keeps its size when something in it is shown or hidden.
+void MainFrame::LayoutContent() {
+  margin_->Show(!splitter_->IsSplit());
+  content_->Layout();
+  sheet_->Layout();
+}
+
+wxString MainFrame::Hint(CommandId id) {
+  const Command& command = CommandOf(id);
+  const wxString keys(command.shortcut);
+  return Title(command) + (keys.empty() ? keys : " (" + keys + ")");
 }
 
 void MainFrame::ChangeSettings() {
@@ -748,7 +797,7 @@ void MainFrame::ShowCurrent() {
   if (today_open_) tree_->Deselect();
   if (document == nullptr) find_bar_->Hide();
   OfferSetup();
-  content_->Layout();
+  LayoutContent();
   message_.clear();
   visits_.Show(document != nullptr ? document->Id() : std::string());
   if (document != nullptr) {
@@ -777,7 +826,10 @@ void MainFrame::Recount() {
 void MainFrame::UpdateState() {
   auto* document = Current();
   Report(message_, warning_);
+  top_->SetOn(0, IsOn(CommandId::kToggleSidebar));
+  top_->SetOn(1, IsOn(CommandId::kBacklinks));
   if (document == nullptr) {
+    top_->SetName(today_open_ ? Tr("Today") : wxString());
     status_->SetRight("", Colours().muted);
     SetTitle(today_open_
                  ? Tr("Today") + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
@@ -785,12 +837,6 @@ void MainFrame::UpdateState() {
     return;
   }
   Editor& editor = document->Text();
-  wxString state = Tr("Saved");
-  if (document->Session().ReadOnly()) {
-    state = Tr("Read-only");
-  } else if (editor.GetModify()) {
-    state = Tr("Editing");
-  }
   if (!editor.VimPrompt().empty()) {
     status_->SetLeft(editor.VimPrompt() + wxString::FromUTF8("\xe2\x96\x8f"),
                      Colours().bright);
@@ -798,17 +844,23 @@ void MainFrame::UpdateState() {
     status_->SetLeft(editor.VimMessage(), Colours().text);
   }
   const int position = editor.GetCurrentPos();
+  const wxString gap = "    ";
   wxString mode = editor.ModeName();
-  if (!mode.empty()) mode += "    ";
+  if (!mode.empty()) mode += gap;
   wxString place = Tr("Ln {0}, Col {1}", editor.LineFromPosition(position) + 1,
                       editor.GetColumn(position) + 1);
   if (document->Showing() == View::kReading) {
     mode.clear();
     place = Tr("Reading");
   }
-  status_->SetRight(mode + state + "    " +
-                        Trn(words_, "{0} word", "{0} words") + "    " + place,
-                    Colours().muted, mode + state);
+  // The dot of the tab tells whether it is saved.
+  if (document->Session().ReadOnly()) mode += Tr("Read-only") + gap;
+  if (settings_.zoom != 0) mode += Percentage(settings_.zoom) + gap;
+  status_->SetRight(mode + Trn(words_, "{0} word", "{0} words") + gap + place,
+                    Colours().muted, mode + place);
+  wxString name = Utf(document->Id());
+  name.Replace("/", " / ");
+  top_->SetName(name);
   SetTitle(Utf(document->Id()) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
 
@@ -822,11 +874,7 @@ void MainFrame::Report(const wxString& message, bool warning) {
     status_->SetLeft(message, warning ? Colours().warning : Colours().muted,
                      /*whole=*/true);
   } else {
-    wxString path = Current()     ? Utf(Current()->Id())
-                    : today_open_ ? Tr("Today")
-                                  : wxString();
-    path.Replace("/", "  /  ");
-    status_->SetLeft(path, Colours().muted);
+    status_->SetLeft("", Colours().muted);
   }
 }
 
@@ -1420,7 +1468,7 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
     }
     if (find_->HasFocus()) {
       find_bar_->Hide();
-      content_->Layout();
+      LayoutContent();
       if (document) document->Focus();
     } else if (search_->HasFocus()) {
       search_->Clear();
