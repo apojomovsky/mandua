@@ -207,6 +207,11 @@ bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
   return false;
 }
 
+void NoteList::Deselect() {
+  selected_ = -1;
+  Refresh();
+}
+
 std::optional<wxString> NoteList::FolderAt(const wxPoint& point) const {
   const wxPoint inside = ScreenToClient(point);
   if (!GetClientRect().Contains(inside)) return std::nullopt;

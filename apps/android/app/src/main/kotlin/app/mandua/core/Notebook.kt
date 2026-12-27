@@ -71,6 +71,69 @@ data class TextEdit(
     val selectionEnd: Int,
 )
 
+/** When a task is due; both are empty if it is not. */
+@Serializable
+data class Due(val day: String = "", val time: String = "") {
+    val there
+        get() = day.isNotEmpty()
+}
+
+/** Words that say a date, noticed while they are typed, and what turns them into one. */
+@Serializable
+data class TypedDate(val begin: Int, val end: Int, val label: String, val edit: TextEdit)
+
+/** A row of what is due; [kind] is `heading`, `task`, `fold` or `remark`. */
+@Serializable
+data class DueRow(
+    val kind: String,
+    val title: String,
+    val `when`: String = "",
+    val note: String = "",
+    val overdue: Boolean = false,
+    val open: Boolean = false,
+    val done: Boolean = false,
+    val id: String = "",
+    /** Its line, which tells whether it is still the same one. */
+    val source: String = "",
+    val line: Int = 0,
+    val date: Due = Due(),
+)
+
+/** What is due in all notes. [found] is false if a task was no longer there. */
+@Serializable
+data class DueList(
+    val rows: List<DueRow> = emptyList(),
+    val count: Int = 0,
+    val day: String = "",
+    val found: Boolean = true,
+)
+
+/** The form that asks for a date, as it is after each step. */
+@Serializable
+data class DateForm(
+    val choices: List<Choice>,
+    /** Which of them is chosen, or -1 for a day of the calendar. */
+    val selected: Int,
+    val month: String,
+    val weekdays: List<String>,
+    val days: List<Cell>,
+    val time: String,
+    val timeIsValid: Boolean,
+    /** What accepting it means, or null while it means nothing. */
+    val answer: Due? = null,
+) {
+    @Serializable data class Choice(val label: String, val detail: String)
+
+    @Serializable
+    data class Cell(
+        val day: String,
+        val number: Int,
+        val within: Boolean,
+        val today: Boolean,
+        val chosen: Boolean,
+    )
+}
+
 @Serializable
 data class Link(val target: String, val wiki: Boolean)
 
@@ -128,6 +191,8 @@ data class Settings(
     val backlinks: Boolean = false,
     val autoSync: Boolean = true,
     val language: String = "system",
+    /** The note for tasks that are added without one. */
+    val taskNote: String = "Tasks",
     val autosaveMs: Long = 800,
 )
 
@@ -376,6 +441,69 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("text", text)
             put("at", at)
         }
+
+    /** @return the date of the task on the line at [at], or null if it is not a task. */
+    fun taskAt(text: String, at: Int): Due? =
+        callOrNull("taskAt") {
+            put("text", text)
+            put("at", at)
+        }
+
+    /** Dates the selected lines, which become tasks. */
+    fun setDate(text: String, begin: Int, end: Int, due: Due): TextEdit? =
+        callOrNull("setDate") {
+            put("text", text)
+            put("begin", begin)
+            put("end", end)
+            put("day", due.day)
+            put("time", due.time)
+        }
+
+    /** @return the date that the words at the end of the task at [at] say. */
+    fun typedDate(text: String, at: Int): TypedDate? =
+        callOrNull("typedDate") {
+            put("text", text)
+            put("at", at)
+        }
+
+    /** What is due in all notes; what was ticked stays until [leaveToday]. */
+    fun today(): DueList = call("today")
+
+    private fun JsonObjectBuilder.which(row: Int, task: DueRow) {
+        put("row", row)
+        put("source", task.source)
+    }
+
+    fun tickTask(row: Int, task: DueRow): DueList = call("tickTask") { which(row, task) }
+
+    fun moveTask(row: Int, task: DueRow, due: Due): DueList =
+        call("moveTask") {
+            which(row, task)
+            put("day", due.day)
+            put("time", due.time)
+        }
+
+    fun addTask(text: String): DueList = call("addTask") { put("text", text) }
+
+    fun undoTask(): DueList = call("undoTask")
+
+    fun foldTasks(): DueList = call("foldTasks")
+
+    fun leaveToday(): DueList = call("leaveToday")
+
+    /** Begins to ask for a date. @param before the one that there is. */
+    fun openDateForm(before: Due): DateForm =
+        call("dateForm") { put("open", json.encodeToJsonElement(before)) }
+
+    fun queryDate(text: String): DateForm = call("dateForm") { put("query", text) }
+
+    fun typeTime(text: String): DateForm = call("dateForm") { put("time", text) }
+
+    fun chooseDate(choice: Int): DateForm = call("dateForm") { put("choose", choice) }
+
+    fun pickDay(day: String): DateForm = call("dateForm") { put("pick", day) }
+
+    fun turnMonth(months: Int): DateForm = call("dateForm") { put("months", months) }
 
     fun parse(text: String): List<Block> = call("parse") { put("text", text) }
 

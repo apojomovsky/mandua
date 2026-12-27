@@ -65,13 +65,14 @@ fun NotesScreen(actions: Actions) {
     val model = actions.model
     val tree by model.tree.collectAsState()
     val sync by model.sync.collectAsState()
+    val due by model.today.collectAsState()
     var asking by remember { mutableStateOf<Asking?>(null) }
     val list = rememberLazyListState()
     val revealed = actions.revealed
     LaunchedEffect(revealed, tree) {
         val at = tree.rows.indexOfFirst { it.path == revealed }
         if (at < 0) return@LaunchedEffect
-        list.scrollToItem((at - 3).coerceAtLeast(0))
+        list.scrollToItem((at - 2).coerceAtLeast(0))
         delay(1500)
         actions.revealed = null
     }
@@ -105,6 +106,7 @@ fun NotesScreen(actions: Actions) {
                 // The button does not cover the last ones.
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
+                item(TODAY) { TodayRow(due.count) { actions.run(Command.Today) } }
                 items(tree.rows, { (if (it.folder) "/" else "") + it.path }) { row ->
                     TreeRow(
                         row,
@@ -168,6 +170,37 @@ fun NotesScreen(actions: Actions) {
             ) {
                 model.trash(now.row.path, now.row.folder)
             }
+    }
+}
+
+private const val TODAY = "//today"
+
+/** Leads to what is due, and tells how much there is. */
+@Composable
+private fun TodayRow(count: Int, onClick: () -> Unit) {
+    val colours = LocalColours.current
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Sign(R.drawable.icon_calendar, Modifier.size(18.dp), colours.accent.shown)
+        Text(
+            Command.Today.title,
+            Modifier.weight(1f).padding(start = 10.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colours.text.shown,
+        )
+        if (count > 0) {
+            Text(
+                count.toString(),
+                Modifier.testTag("due"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colours.accent.shown,
+            )
+        }
     }
 }
 

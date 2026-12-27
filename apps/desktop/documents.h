@@ -94,6 +94,11 @@ class Document : public wxPanel {
     menu_ = std::move(menu);
   }
 
+  /** @brief Sets what asks for the date of a task.
+   * @param ask Called by a button and by a click on a date.
+   */
+  void OnSetDate(std::function<void()> ask) { set_date_ = std::move(ask); }
+
   /** @brief Gets the note's identifier.
    * @return Identifier.
    */
@@ -144,6 +149,7 @@ class Document : public wxPanel {
   int reader_start_ = 0;
   std::function<void(const std::string&)> follow_;
   std::function<void()> menu_;
+  std::function<void()> set_date_;
   View view_ = View::kSource;
   bool preview_ = false;
   bool loading_ = false;
@@ -185,6 +191,8 @@ class Documents : public wxPanel {
     std::function<void(Document&, const wxArrayString& files)> drop;
     /** @brief The user cancelled a drag. */
     std::function<void()> drag_cancelled;
+    /** @brief The date of a task of the current note was asked for. */
+    std::function<void()> set_date;
   };
 
   /** @brief Creates an area with no tabs.
@@ -342,6 +350,15 @@ class Documents : public wxPanel {
 
   /** @brief Reloads unedited notes changed elsewhere and drops deleted ones. */
   void Reload();
+
+  /** @brief Brings notes that were changed by the app itself up to date.
+   *
+   * Unlike Reload, it can be undone in them.
+   */
+  void Adopt();
+
+  /** @brief Names the dates of tasks again, as it is another day. */
+  void RefreshDates();
 
   /** @brief Applies preferences and the current theme. */
   void Restyle();

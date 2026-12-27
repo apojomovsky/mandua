@@ -129,7 +129,8 @@ struct Dated {
     while (end > 0 && Blank(text[end - 1])) --end;
     const std::size_t before = cursor;
     Replace({end, text.size()}, " " + WordsFor(*due));
-    cursor = std::min(before, end);
+    // At the end it goes after the date, so that a new line leaves that here.
+    cursor = before >= end && end > 0 ? text.size() : std::min(before, end);
   }
 };
 
@@ -253,7 +254,7 @@ std::optional<TextEdit> SetDue(std::string_view source, std::size_t begin,
     const Glyph* box = BoxIn(view, line);
     const std::size_t from = box ? TextOf(*box, line) : line.end;
     edit.text += Part(changed, {line.begin, from});
-    // The cursor stays in the same place of the text.
+    // The cursor stays in the same place of the text, or at its end.
     if (at == all.begin && begin == end) {
       edit.selection_begin = std::min(cursor, all.begin + edit.text.size());
     }
@@ -311,6 +312,13 @@ TextEdit WriteTypedDue(const TypedDue& typed) {
   return {typed.begin, typed.end, std::move(words), after, after};
 }
 
+void DateTyping::Follow(std::size_t begin, std::size_t removed,
+                        std::size_t added) {
+  // What comes right after it was not typed, or Type is told.
+  if (!typed_ || begin >= *typed_) return;
+  *typed_ = std::max(begin, *typed_ - std::min(removed, *typed_)) + added;
+}
+
 std::optional<TypedDue> DateTyping::Pending(std::string_view source,
                                             const LiveView& view,
                                             const Moment& now) const {
@@ -343,6 +351,26 @@ void DateTyping::Undo(std::string_view source) {
     converted_.clear();
     return;
   }
+}
+
+std::size_t EndOfTask(std::string_view source, const Task& task) {
+  std::optional<std::size_t> same;
+  std::size_t distance = 0;
+  std::size_t numbered = source.size();
+  std::size_t line = 1;
+  for (std::size_t at = 0;; ++line) {
+    const Range range = LineAt(source, at);
+    if (line == task.line) numbered = range.end;
+    const auto away = line > task.line ? line - task.line : task.line - line;
+    if (Part(source, range) == task.source && (!same || away < distance)) {
+      same = range.end;
+      distance = away;
+    }
+    const auto next = source.find('\n', range.end);
+    if (next == std::string_view::npos) break;
+    at = next + 1;
+  }
+  return same.value_or(numbered);
 }
 
 std::optional<TextEdit> ChangeTask(std::string_view source, std::size_t line,

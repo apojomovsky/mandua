@@ -7,6 +7,7 @@
 #include <wx/fontenum.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
+#include <wx/textctrl.h>
 
 #include <algorithm>
 #include <array>
@@ -153,6 +154,13 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   number(Tr("Autosave delay (ms)"), &Settings::autosave_ms, 200, 10000, 100);
   toggle(Tr("Vim mode"), &Settings::vim_mode);
   heading(Tr("Notes"));
+  auto* tasks = new wxTextCtrl(body_, wxID_ANY, Utf(settings.task_note));
+  tasks->Bind(wxEVT_TEXT, [&settings](wxCommandEvent& event) {
+    wxString name = event.GetString();
+    name.Trim(/*fromRight=*/true).Trim(/*fromRight=*/false);
+    if (!name.empty()) settings.task_note = name.utf8_string();
+  });
+  row(Tr("Note for new tasks"), tasks);
   toggle(Tr("Backlinks panel"), &Settings::backlinks);
   toggle(Tr("Automatic sync"), &Settings::auto_sync);
   auto* server = new wxButton(body_, wxID_ANY, Tr("Set Up..."));

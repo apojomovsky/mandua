@@ -2,6 +2,7 @@ package app.mandua.editor
 
 import app.mandua.RealCore
 import app.mandua.core.Block
+import app.mandua.core.DateWords
 import app.mandua.core.Glyph
 import app.mandua.core.Inset
 import app.mandua.core.Look
@@ -41,6 +42,19 @@ class PlanTest : RealCore() {
         assertTrue(plan(text, null).draws(box))
         assertFalse(plan(text, 3..3).draws(box))
         assertFalse(plan(text, null, live = false).draws(box))
+    }
+
+    @Test
+    fun `a date is a label unless the cursor is in its words`() {
+        val text = "- [ ] a due:2020-01-01\nb"
+        val date = Look.of(text).dates.single()
+        assertEquals("due:2020-01-01", text.substring(date.begin, date.end))
+        assertEquals(DateWords.State.Overdue, date.state)
+        assertTrue(plan(text, null).draws(date))
+        assertTrue(plan(text, date.end..date.end).draws(date))
+        assertTrue(plan(text, date.begin..date.begin).draws(date))
+        assertFalse(plan(text, date.begin + 1..date.begin + 1).draws(date))
+        assertFalse(plan(text, null, live = false).draws(date))
     }
 
     @Test

@@ -41,6 +41,7 @@ const std::vector<FormatBar::Button>& FormatBar::Buttons() {
       {Format::kBullets, Mark("Bulleted list")},
       {Format::kNumbers, Mark("Numbered list")},
       {Format::kTasks, Mark("Checklist")},
+      {Format::kTasks, Mark("Set date"), /*date=*/true},
       {Format::kText, nullptr},
       {Format::kQuote, Mark("Quote")},
       {Format::kCode, Mark("Code")},
@@ -49,10 +50,12 @@ const std::vector<FormatBar::Button>& FormatBar::Buttons() {
   return buttons;
 }
 
-FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply)
+FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply,
+                     std::function<void()> set_date)
     : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                wxBORDER_NONE),
-      apply_(std::move(apply)) {
+      apply_(std::move(apply)),
+      set_date_(std::move(set_date)) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   Restyle();
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
@@ -79,7 +82,8 @@ FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply)
     if (index == 0) {
       ChooseStyle();
     } else if (index > 0) {
-      apply_(Buttons()[static_cast<std::size_t>(index)].format);
+      const auto& button = Buttons()[static_cast<std::size_t>(index)];
+      button.date ? set_date_() : apply_(button.format);
     }
   });
 }
@@ -186,7 +190,7 @@ void FormatBar::Paint() {
     }
     const wxColour& colour = hovered ? colours.bright : colours.muted;
     if (i > 0) {
-      DrawIcon(*gc, Buttons()[i].format, area, colour);
+      DrawIcon(*gc, Buttons()[i], area, colour);
       continue;
     }
     gc->SetFont(GetFont(), colour);
@@ -205,7 +209,7 @@ void FormatBar::Paint() {
   }
 }
 
-void FormatBar::DrawIcon(wxGraphicsContext& gc, Format format,
+void FormatBar::DrawIcon(wxGraphicsContext& gc, const Button& button,
                          const wxRect& area, const wxColour& colour) {
   // Icons are drawn on a grid of 16 units.
   const double unit = Px(this, 160) / 160.0;
@@ -230,7 +234,15 @@ void FormatBar::DrawIcon(wxGraphicsContext& gc, Format format,
   pen.SetCap(wxCAP_ROUND);
   gc.SetPen(pen);
   gc.SetBrush(*wxTRANSPARENT_BRUSH);
-  switch (format) {
+  if (button.date) {
+    gc.DrawRoundedRectangle(left + 2 * unit, top + 3 * unit, 12 * unit,
+                            11 * unit, 2 * unit);
+    line(2, 6.5, 14, 6.5);
+    line(5, 1.5, 5, 4);
+    line(11, 1.5, 11, 4);
+    return;
+  }
+  switch (button.format) {
     case Format::kBold:
       letter("B", UiFont(10.5, wxFONTWEIGHT_BOLD), 8, 8);
       break;

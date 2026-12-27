@@ -213,3 +213,34 @@ TEST_CASE("Formatting any selection of any text is safe") {
     }
   }
 }
+
+TEST_CASE("format: the change between two texts is the smallest") {
+  using mandua::markdown::EditBetween;
+  const auto edit = EditBetween("one two three", "one 2 three", 13);
+  CHECK(edit.begin == 4);
+  CHECK(edit.end == 7);
+  CHECK(edit.text == "2");
+  CHECK(edit.selection_end == 11);
+  // Letters of several bytes are changed whole.
+  const auto letter = EditBetween("a\xc3\xb1", "a\xc3\xa1", 1);
+  CHECK(letter.begin == 1);
+  CHECK(letter.end == 3);
+  CHECK(letter.text == "\xc3\xa1");
+  CHECK(letter.selection_end == 1);
+  const std::string texts[] = {"",
+                               "a",
+                               "aa",
+                               "aba",
+                               "\xc3\xb1"
+                               "a",
+                               "b\xc3\xb1"};
+  for (const auto& before : texts) {
+    for (const auto& after : texts) {
+      auto text = before;
+      const auto change = EditBetween(before, after, before.size());
+      text.replace(change.begin, change.end - change.begin, change.text);
+      CHECK(text == after);
+      CHECK(change.selection_end == after.size());
+    }
+  }
+}

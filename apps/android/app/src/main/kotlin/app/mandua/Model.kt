@@ -5,7 +5,11 @@ import app.mandua.core.Backlink
 import app.mandua.core.Block
 import app.mandua.core.Colours
 import app.mandua.core.CoreException
+import app.mandua.core.DateForm
 import app.mandua.core.Destination
+import app.mandua.core.Due
+import app.mandua.core.DueList
+import app.mandua.core.DueRow
 import app.mandua.core.Event
 import app.mandua.core.Exported
 import app.mandua.core.Findings
@@ -21,6 +25,7 @@ import app.mandua.core.tr
 import app.mandua.core.trn
 import java.io.Closeable
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -83,6 +88,7 @@ class Model(
     private val _settings = MutableStateFlow(notebook.settings())
     private val _colours = MutableStateFlow(notebook.colours())
     private val _sync = MutableStateFlow(SyncState())
+    private val _today = MutableStateFlow(DueList())
     private val _setup = MutableStateFlow<SetupState?>(null)
     private val _message = MutableStateFlow<Message?>(null)
 
@@ -94,6 +100,8 @@ class Model(
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     val colours: StateFlow<Colours> = _colours.asStateFlow()
     val sync: StateFlow<SyncState> = _sync.asStateFlow()
+    /** What is due in all notes. */
+    val today: StateFlow<DueList> = _today.asStateFlow()
     /** Set while the folder is being connected to a server. */
     val setup: StateFlow<SetupState?> = _setup.asStateFlow()
     val message: StateFlow<Message?> = _message.asStateFlow()
@@ -156,6 +164,59 @@ class Model(
     private suspend fun loadTree(reveal: String = "") {
         val collapsed = _tree.value.collapsed
         _tree.value = core { tree(collapsed, reveal) }
+        _today.value = core { today() }
+    }
+
+    // What is due.
+
+    private fun changeTasks(work: Notebook.() -> DueList) = change {
+        val now = core { work() }
+        _today.value = now
+        if (!now.found) say(tr("That task is not there any more"))
+    }
+
+    fun tick(row: Int, task: DueRow) = changeTasks { tickTask(row, task) }
+
+    fun move(row: Int, task: DueRow, due: Due) = changeTasks { moveTask(row, task, due) }
+
+    fun addTask(text: String) = change {
+        _today.value = core { addTask(text) }
+        // Its note may be new.
+        loadTree()
+    }
+
+    fun undoTask() = changeTasks { undoTask() }
+
+    fun foldTasks() = changeTasks { foldTasks() }
+
+    /** What was ticked goes away. */
+    fun leaveToday() = changeTasks { leaveToday() }
+
+    /** Shows a note, with the cursor at the end of a task of it. */
+    fun openTask(task: DueRow) = change {
+        if (!saveNow()) return@change
+        val text = core { read(task.id) }?.text.orEmpty()
+        // The nearest one that is the same.
+        val begins = text.indices.filter { it == 0 || text[it - 1] == '\n' }
+        val same = begins.withIndex().filter { (_, at) ->
+            text.startsWith(task.source, at) && text.getOrElse(at + task.source.length) { '\n' } in "\r\n"
+        }
+        val at = same.minByOrNull { (i, _) -> kotlin.math.abs(i + 1 - task.line) }?.value
+        load(task.id, if (at == null) 0 else at + task.source.length)
+    }
+
+    /** One step of the form for a date, or null if it cannot be done. */
+    suspend fun askDate(step: Notebook.() -> DateForm): DateForm? =
+        try {
+            core(step)
+        } catch (error: CoreException) {
+            say(error.message.orEmpty(), warning = true)
+            null
+        }
+
+    /** Looks whether another day has begun, which changes what is due. */
+    fun passTime() {
+        if (_today.value.day != LocalDate.now().toString()) change { loadTree() }
     }
 
     fun fold(folder: String) = change {
@@ -407,6 +468,13 @@ class Model(
         val title = notebook.styleAt(text, at)
         return Command.entries.first { it.english == title }
     }
+
+    fun taskAt(text: String, at: Int) = notebook.taskAt(text, at)
+
+    fun setDate(text: String, begin: Int, end: Int, due: Due) =
+        notebook.setDate(text, begin, end, due)
+
+    fun typedDate(text: String, at: Int) = notebook.typedDate(text, at)
 
     fun linkAt(text: String, at: Int): Link? = notebook.linkAt(text, at)
 

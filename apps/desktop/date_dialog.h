@@ -1,0 +1,48 @@
+#pragma once
+
+#include <wx/dialog.h>
+#include <wx/stattext.h>
+#include <wx/textctrl.h>
+
+#include <optional>
+
+#include "mandua/date_picker.h"
+
+#include "desktop/note_list.h"
+
+namespace mandua::gui {
+
+/** @brief Asks when a task is due: a field, a list, a calendar and a time. */
+class DateDialog : public wxDialog {
+ public:
+  /** @brief Creates the form near the top of its parent.
+   * @param parent Window to cover.
+   * @param now The time of the device.
+   * @param before When the task is due until now.
+   */
+  DateDialog(wxWindow* parent, const Moment& now,
+             const std::optional<Due>& before);
+
+  /** @brief Shows the form until a date is chosen or it is dismissed.
+   * @return The answer, or an empty optional.
+   */
+  std::optional<DateAnswer> Ask();
+
+ private:
+  class Calendar;
+
+  void ShowRows();
+  void ShowPicked();
+  void Go(DatePicker::Part part);
+  void Accept();
+  void HandleKey(wxKeyEvent& event);
+
+  DatePicker picker_;
+  std::optional<DateAnswer> answer_;
+  wxTextCtrl* query_;
+  NoteList* list_;
+  Calendar* calendar_;
+  wxTextCtrl* time_;
+};
+
+}  // namespace mandua::gui

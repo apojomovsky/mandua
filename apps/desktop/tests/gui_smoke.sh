@@ -346,8 +346,8 @@ sleep 0.5
 shot 16-context-menu
 key Escape
 
-# The first row is the "archive" folder; its menu creates a note inside it.
-xdotool mousemove 56 147 click 3
+# Below Today is the "archive" folder; its menu creates a note inside it.
+xdotool mousemove 56 179 click 3
 sleep 0.5
 key Down Return
 text "epsilon"

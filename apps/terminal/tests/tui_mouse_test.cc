@@ -64,13 +64,13 @@ TEST_CASE("mouse: notes are opened from the list") {
   CHECK(Disk(bench, "f/other.md") == "ybody of other\n");
 
   // From the list a click only shows the note, and a second one edits it.
-  Click(bench, Pointer{3, 7});
+  Click(bench, Pointer{3, 8});
   CHECK(bench.Screen()[0] == "xbody of n");
   Type(bench.tui, "p");
   Type(bench.tui, "p");
   CHECK(Disk(bench) == "xbody of n\n");
   // Not its tab, which has the same name.
-  const Pointer row{5, 6};
+  const Pointer row{5, 7};
   Click(bench, row);
   Click(bench, row);
   Type(bench.tui, "z");

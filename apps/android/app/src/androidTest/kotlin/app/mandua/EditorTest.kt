@@ -60,6 +60,16 @@ class EditorTest : EditorHost {
         return (context as MainApplication).model.newLine(text, cursor)
     }
 
+    override fun typedDate(text: String, at: Int) =
+        (instrumentation.targetContext.applicationContext as MainApplication)
+            .model.typedDate(text, at)
+
+    private var asked = 0
+
+    override fun onDate() {
+        ++asked
+    }
+
     @Before
     fun openEditor() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -75,7 +85,7 @@ class EditorTest : EditorHost {
             val black = 0xFF shl 24
             style =
                 Style(
-                    -1, -1, -1, -1, -1, black, black, 0x55555555,
+                    -1, -1, -1, -1, -1, black, black, 0x55555555, -1,
                     FontFiles.family(it.assets, "Inter"),
                     FontFiles.family(it.assets, "JetBrainsMono"),
                     it.resources.displayMetrics.density,
@@ -193,6 +203,55 @@ class EditorTest : EditorHost {
         assertEquals(TABLE.replace("| [[Ana]] |  |", "| [[Ana]] | 7 |"), editor.contents)
         // The cursor is inside, so the lines show with the table below.
         assertTrue(lineHeight(editor.contents.indexOf("| Day")) in 10..200)
+    }
+
+    @Test
+    fun aDateIsALabelThatCanBeTapped() {
+        // Away from the top, which the system has.
+        val text = "a\n\n\n\n- [ ] Rent due:2020-01-01 at:21:00\nother"
+        load(text, cursor = text.length)
+        val begin = text.indexOf("due")
+        val end = text.indexOf("\nother")
+        val wide = x(end) - x(begin)
+        assertTrue(wide > editor.textSize * 3)
+        tap(editor.paddingLeft + x(begin) + wide / 2, editor.yOf(begin) + editor.textSize * 0.7f)
+        assertEquals(1, asked)
+        assertEquals(end, editor.selectionStart)
+        // With the cursor in its words they show.
+        on { editor.setSelection(begin + 2) }
+        assertTrue(x(end) - x(begin) > wide || editor.layout.getLineForOffset(end) > 0)
+        assertEquals(text, editor.contents)
+    }
+
+    private fun type(text: String) {
+        instrumentation.sendStringSync(text)
+        settle()
+    }
+
+    @Test
+    fun typedWordsBecomeADateAndComeBackForGood() {
+        val tomorrow = java.time.LocalDate.now().plusDays(1)
+        load("- [ ] Rent", cursor = 10)
+        type(" tomorrow")
+        assertEquals("- [ ] Rent tomorrow", editor.contents)
+        assertEquals("tomorrow", editor.contents.substring(editor.typed!!.begin))
+        press(KeyEvent.KEYCODE_ENTER)
+        assertEquals("- [ ] Rent due:$tomorrow\n- [ ] ", editor.contents)
+        assertEquals(editor.contents.length, editor.selectionStart)
+        on { editor.undo() }
+        assertEquals("- [ ] Rent tomorrow\n- [ ] ", editor.contents)
+        on { editor.setSelection(3) }
+        on { editor.setSelection(editor.contents.length) }
+        assertEquals("- [ ] Rent tomorrow\n- [ ] ", editor.contents)
+    }
+
+    @Test
+    fun leavingTheTextFinishesADate() {
+        val today = java.time.LocalDate.now()
+        load("- [ ] Rent\n- [ ] b tomorrow", cursor = 10)
+        type(" today")
+        on { editor.clearFocus() }
+        assertEquals("- [ ] Rent due:$today\n- [ ] b tomorrow", editor.contents)
     }
 
     @Test

@@ -218,24 +218,30 @@ JNIEXPORT jboolean JNICALL Java_app_mandua_core_Bridge_synchronizeOnce(
   });
 }
 
-// Three arrays of numbers and one with sources; see Appearance.
+// Runs, glyphs, insets with their sources, and dates with their labels; see
+// Appearance.
 JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_look(
     JNIEnv* env, jobject /*self*/, jbyteArray text) {
   return Guard(env, jobjectArray{nullptr}, [&] {
     const auto look = mandua::android::LookOf(FromBytes(env, text));
-    jobjectArray sources = env->NewObjectArray(
-        static_cast<jsize>(look.sources.size()), env->FindClass("[B"), nullptr);
-    for (std::size_t i = 0; i < look.sources.size(); ++i) {
-      jbyteArray source = ToBytes(env, look.sources[i]);
-      env->SetObjectArrayElement(sources, static_cast<jsize>(i), source);
-      env->DeleteLocalRef(source);
-    }
+    const auto texts = [env](const std::vector<std::string>& from) {
+      jobjectArray to = env->NewObjectArray(static_cast<jsize>(from.size()),
+                                            env->FindClass("[B"), nullptr);
+      for (std::size_t i = 0; i < from.size(); ++i) {
+        jbyteArray one = ToBytes(env, from[i]);
+        env->SetObjectArrayElement(to, static_cast<jsize>(i), one);
+        env->DeleteLocalRef(one);
+      }
+      return to;
+    };
     jobjectArray all =
-        env->NewObjectArray(4, env->FindClass("java/lang/Object"), nullptr);
+        env->NewObjectArray(6, env->FindClass("java/lang/Object"), nullptr);
     env->SetObjectArrayElement(all, 0, ToInts(env, look.runs));
     env->SetObjectArrayElement(all, 1, ToInts(env, look.glyphs));
     env->SetObjectArrayElement(all, 2, ToInts(env, look.insets));
-    env->SetObjectArrayElement(all, 3, sources);
+    env->SetObjectArrayElement(all, 3, texts(look.sources));
+    env->SetObjectArrayElement(all, 4, ToInts(env, look.dates));
+    env->SetObjectArrayElement(all, 5, texts(look.labels));
     return all;
   });
 }

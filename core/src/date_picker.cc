@@ -1,0 +1,155 @@
+#include "mandua/date_picker.h"
+
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <utility>
+
+#include "mandua/fuzzy.h"
+#include "mandua/language.h"
+
+namespace mandua {
+namespace {
+
+std::string_view Trim(std::string_view text) {
+  const auto first = text.find_first_not_of(' ');
+  if (first == std::string_view::npos) return {};
+  return text.substr(first, text.find_last_not_of(' ') - first + 1);
+}
+
+}  // namespace
+
+std::vector<DateChoice> DateChoices(std::string_view query, const Moment& now,
+                                    const std::optional<Due>& before) {
+  const int weekday = WeekdayOf(now.day);
+  const Day weekend = AddDays(now.day, std::max(0, 5 - weekday));
+  const auto row = [](std::string label, Day day) {
+    return DateChoice{std::move(label), ShortDay(day), Due{day}};
+  };
+  const DateChoice fixed[] = {
+      row(Tr("Today"), now.day),
+      row(Tr("Tomorrow"), AddDays(now.day, 1)),
+      row(Tr("This weekend"), weekend),
+      row(Tr("Next week"), AddDays(now.day, 7 - weekday)),
+      {Tr("No date"), Tr("Del"), std::nullopt},
+  };
+  std::vector<DateChoice> choices;
+  if (const auto phrase = ReadPhrase(query, now)) {
+    const Due due = phrase->When(now, before);
+    choices.push_back({FullDate(due), "", due});
+  }
+  const FuzzyQuery words(query);
+  for (const auto& choice : fixed) {
+    // What was typed says the same already, and maybe a time.
+    if (!choices.empty() && choice.due && choices.front().due &&
+        choices.front().due->day == choice.due->day && !words.Empty()) {
+      continue;
+    }
+    if (words.Empty() || words.Match(choice.label)) choices.push_back(choice);
+  }
+  return choices;
+}
+
+std::optional<DayTime> ReadTimeField(std::string_view text, const Moment& now) {
+  text = Trim(text);
+  if (const auto time = ReadTime(text)) return time;
+  int hour = 0;
+  const char* end = text.data() + text.size();
+  if (const auto read = std::from_chars(text.data(), end, hour);
+      read.ec == std::errc() && read.ptr == end) {
+    if (hour < 0 || hour > 23) return std::nullopt;
+    return std::chrono::hours(hour);
+  }
+  const auto phrase = ReadPhrase(text, now);
+  if (!phrase || phrase->day) return std::nullopt;
+  return phrase->time;
+}
+
+std::array<Day, kCalendarDays> CalendarPage(Day month) {
+  const Day first = month.year() / month.month() / std::chrono::day(1);
+  const int before = WeekdayOf(first);
+  std::array<Day, kCalendarDays> days;
+  for (std::size_t i = 0; i < days.size(); ++i) {
+    days[i] = AddDays(first, static_cast<int>(i) - before);
+  }
+  return days;
+}
+
+DatePicker::DatePicker(const Moment& now, const std::optional<Due>& before)
+    : now_(now), before_(before), day_(now.day), month_(now.day) {
+  if (before && before->time) time_ = WriteTime(*before->time);
+  SetQuery("");
+}
+
+void DatePicker::SetQuery(std::string_view query) {
+  choices_ = DateChoices(query, now_, before_);
+  Select(0);
+  settled_ = !query.empty();
+}
+
+void DatePicker::SetTime(std::string_view text) {
+  if (!settled_ && before_ && text != time_) Pick(before_->day);
+  time_ = text;
+}
+
+bool DatePicker::TimeIsValid() const {
+  return Trim(time_).empty() || ReadTimeField(time_, now_).has_value();
+}
+
+void DatePicker::Select(std::size_t index) {
+  selected_ = index;
+  picked_ = false;
+  settled_ = true;
+  if (const auto day = Chosen()) day_ = month_ = *day;
+}
+
+void DatePicker::Step(int delta) {
+  if (choices_.empty()) return;
+  const int count = static_cast<int>(choices_.size());
+  const int next = (static_cast<int>(selected_) + delta) % count;
+  Select(static_cast<std::size_t>((next + count) % count));
+}
+
+void DatePicker::GoTo(Part part) {
+  part_ = part;
+  // It shows a day even if the list says none.
+  if (part == Part::kCalendar && !Chosen()) Pick(day_);
+}
+
+std::optional<Day> DatePicker::Chosen() const {
+  if (picked_) return day_;
+  if (selected_ >= choices_.size() || !choices_[selected_].due) {
+    return std::nullopt;
+  }
+  return choices_[selected_].due->day;
+}
+
+void DatePicker::Pick(Day day) {
+  picked_ = true;
+  settled_ = true;
+  day_ = month_ = day;
+}
+
+void DatePicker::MoveDay(int days) {
+  Pick(AddDays(Chosen().value_or(day_), days));
+}
+
+void DatePicker::MoveMonth(int months) {
+  if (part_ == Part::kCalendar) {
+    Pick(AddMonths(Chosen().value_or(day_), months));
+  } else {
+    month_ = AddMonths(month_, months);
+  }
+}
+
+std::optional<DateAnswer> DatePicker::Answer() const {
+  if (!TimeIsValid()) return std::nullopt;
+  const auto time = ReadTimeField(time_, now_);
+  if (picked_) return DateAnswer{Due{day_, time}};
+  if (selected_ >= choices_.size()) return std::nullopt;
+  auto due = choices_[selected_].due;
+  if (due && !due->time) due->time = time;
+  return DateAnswer{due};
+}
+
+}  // namespace mandua

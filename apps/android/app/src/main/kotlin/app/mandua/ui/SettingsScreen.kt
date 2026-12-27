@@ -56,7 +56,18 @@ fun SettingsScreen(actions: Actions) {
     val model = actions.model
     val settings by model.settings.collectAsState()
     val sync by model.sync.collectAsState()
+    var naming by remember { mutableStateOf(false) }
     fun change(now: Settings) = model.change(now)
+    if (naming) {
+        NameDialog(
+            tr("Note for new tasks"),
+            tr("Save"),
+            settings.taskNote,
+            onDismiss = { naming = false },
+        ) {
+            change(settings.copy(taskNote = it))
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Bar(Command.Settings.title, actions::back)
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -100,6 +111,7 @@ fun SettingsScreen(actions: Actions) {
             Switched(tr("Backlinks"), tr("Notes that link to the open one"), settings.backlinks) {
                 actions.run(Command.Backlinks)
             }
+            Chosen(tr("Note for new tasks"), settings.taskNote) { naming = true }
             Chosen(Command.Restore.title, tr("What was last moved to the trash on this phone")) {
                 actions.run(Command.Restore)
             }

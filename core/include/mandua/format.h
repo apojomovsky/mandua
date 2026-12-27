@@ -50,6 +50,15 @@ struct TextEdit {
   std::size_t selection_end = 0;
 };
 
+/** @brief Finds the change that turns a text into another one.
+ * @param before The text.
+ * @param after What it has to be.
+ * @param cursor A place in it.
+ * @return One change, as small as possible, and where that place is after it.
+ */
+[[nodiscard]] TextEdit EditBetween(std::string_view before,
+                                   std::string_view after, std::size_t cursor);
+
 /** @brief Applies formatting, or removes it if already there.
  * @param format What to apply.
  * @param source Note contents.

@@ -21,11 +21,13 @@
 #include "mandua/text.h"
 
 #include "desktop/about_dialog.h"
+#include "desktop/date_dialog.h"
 #include "desktop/diagram_view.h"
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
 #include "desktop/palette.h"
 #include "desktop/settings_dialog.h"
+#include "desktop/today_panel.h"
 
 namespace mandua::gui {
 namespace {
@@ -101,6 +103,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::FormatCommand<markdown::Format::kNumbers>},
       {CommandId::kTasks, "", "",
        &MainFrame::FormatCommand<markdown::Format::kTasks>},
+      {CommandId::kSetDate, "Ctrl+E", "", &MainFrame::SetDateCommand},
       {CommandId::kQuote, "", "",
        &MainFrame::FormatCommand<markdown::Format::kQuote>},
       {CommandId::kPalette, "Ctrl+Shift+P", "", &MainFrame::PaletteCommand},
@@ -125,6 +128,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kTheme, "", "", &MainFrame::ThemeCommand},
       {CommandId::kSettings, "Ctrl+,", "", &MainFrame::SettingsCommand},
       {CommandId::kQuickOpen, "Ctrl+P", "", &MainFrame::QuickOpenCommand},
+      {CommandId::kToday, "Ctrl+G", "", &MainFrame::TodayCommand},
       {CommandId::kFollowLink, "F12", "", &MainFrame::FollowLinkCommand},
       {CommandId::kNextTab, "", "Ctrl+PgDn", &MainFrame::NextTabCommand},
       {CommandId::kPreviousTab, "", "Ctrl+PgUp",
@@ -320,6 +324,7 @@ void MainFrame::AboutCommand() {
 }
 
 void MainFrame::CloseTabCommand() {
+  if (today_open_) return LeaveToday();
   if (auto* document = Current()) documents_->Close(*document);
 }
 
@@ -371,6 +376,7 @@ MarkdownView* MainFrame::ActiveReader() {
 }
 
 void MainFrame::UndoCommand() {
+  if (today_open_) return UndoToday();
   if (auto* document = Editable()) document->Text().Undo();
 }
 
@@ -444,6 +450,20 @@ void MainFrame::FollowLinkCommand() {
   } else {
     Report(Tr("No link at the cursor"));
   }
+}
+
+void MainFrame::SetDateCommand() {
+  if (today_open_) {
+    if (const auto row = today_->Current()) MoveTask(*row);
+    return;
+  }
+  auto* document = Editable();
+  if (document == nullptr || document->Session().ReadOnly()) return;
+  Editor& editor = document->Text();
+  editor.FinishDate();
+  const auto answer = DateDialog(this, Now(), editor.DueHere()).Ask();
+  if (answer) editor.SetDate(answer->due);
+  document->Focus();
 }
 
 void MainFrame::ToggleBacklinksCommand() {
@@ -549,6 +569,10 @@ void MainFrame::SettingsCommand() {
         });
       });
   dialog.ShowModal();
+  // Fields are read when it closes.
+  Guard([this] {
+    SaveSettings(root_, settings_);
+  });
   if (auto* document = Current()) document->Focus();
 }
 

@@ -4,6 +4,7 @@
 #include <wx/stc/stc.h>
 
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "mandua/format.h"
 #include "mandua/live_view.h"
 #include "mandua/settings.h"
+#include "mandua/tasks.h"
 #include "mandua/vim.h"
 
 #include "desktop/insets.h"
@@ -146,6 +148,32 @@ class Editor : public wxStyledTextCtrl {
    */
   [[nodiscard]] markdown::Format TextStyle();
 
+  /** @brief Gets the date of the task with the cursor.
+   * @return When it is due, if it says so.
+   */
+  [[nodiscard]] std::optional<Due> DueHere();
+
+  /** @brief Sets the date of the selected lines, which become tasks.
+   * @param due The date; empty for none.
+   */
+  void SetDate(const std::optional<Due>& due);
+
+  /** @brief Sets what a click on the date of a task does.
+   * @param ask Called with the cursor in that task.
+   */
+  void OnDate(std::function<void()> ask) { ask_date_ = std::move(ask); }
+
+  /** @brief Turns a date that is being typed as words into a date. */
+  void FinishDate();
+
+  /** @brief Names dates again, as it is another day. */
+  void RefreshDates();
+
+  /** @brief Takes contents that were written to the file, as an edit.
+   * @param contents What the file has.
+   */
+  void Adopt(const std::string& contents);
+
   /** @brief Gets the space left of the writing column.
    * @return Distance in pixels.
    */
@@ -172,6 +200,16 @@ class Editor : public wxStyledTextCtrl {
  private:
   class Drop;
 
+  // The label that stands for the words of a date.
+  struct Label {
+    wxString text;
+    int width = 0;
+    // Bytes of the words left to make room for it.
+    std::size_t room = 0;
+    bool late = false;
+    bool today = false;
+  };
+
   void ApplyStyles(const Settings& settings);
   void ShowLive();
   void MarkLinks();
@@ -179,6 +217,11 @@ class Editor : public wxStyledTextCtrl {
   [[nodiscard]] std::string_view Contents();
   void DrawGlyphs();
   void DrawStrikes(wxDC& dc);
+  const Label& LabelOf(const markdown::DateWords& date);
+  void DrawDates(wxGraphicsContext& gc);
+  void NoticeDate();
+  // The date of a task at a place.
+  const markdown::DateWords* DateAt(const wxPoint& point);
   [[nodiscard]] wxFont FontOf(int style);
   // Where letters stand, from the top of a line.
   [[nodiscard]] int Baseline();
@@ -228,6 +271,14 @@ class Editor : public wxStyledTextCtrl {
   Vim vim_;
   bool vim_enabled_ = false;
   wxString message_;
+  // By the words, for the day they were made.
+  std::map<std::string, Label> labels_;
+  Day labels_day_;
+  wxFont label_font_;
+  DateTyping typing_;
+  std::optional<TypedDue> pending_;
+  bool undone_ = false;
+  std::function<void()> ask_date_;
   std::function<void(const TypedCommand&)> act_;
   bool restoring_ = false;
   int restored_at_ = -1;

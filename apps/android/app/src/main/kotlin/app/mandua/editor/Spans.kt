@@ -6,11 +6,13 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
+import android.text.style.CharacterStyle
 import android.text.style.LineBackgroundSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
 import android.text.style.UpdateLayout
+import app.mandua.core.DateWords
 import app.mandua.core.Glyph
 import app.mandua.core.What
 
@@ -27,6 +29,7 @@ data class Style(
     val raised: Int,
     val surface: Int,
     val selection: Int,
+    val warning: Int,
     val body: Typeface,
     val mono: Typeface,
     val density: Float,
@@ -186,6 +189,69 @@ internal data class Symbol(
                 }
             }
         }
+    }
+}
+
+/** Draws the date of a task as a label, in place of its words. */
+internal data class DateLabel(
+    val style: Style,
+    val label: String,
+    val state: DateWords.State,
+) : ReplacementSpan(), Decoration {
+    private fun brush(paint: Paint): TextPaint {
+        val brush = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        brush.typeface = style.body
+        brush.textSize = paint.textSize * 0.86f
+        brush.color =
+            when (state) {
+                DateWords.State.Overdue -> style.warning
+                DateWords.State.Today -> style.accent
+                else -> style.muted
+            }
+        return brush
+    }
+
+    private val pad = 7 * style.density
+
+    override fun getSize(
+        paint: Paint,
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        metrics: Paint.FontMetricsInt?,
+    ): Int {
+        if (metrics != null) paint.getFontMetricsInt(metrics)
+        return (brush(paint).measureText(label) + 2 * pad).toInt()
+    }
+
+    override fun draw(
+        canvas: Canvas,
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        x: Float,
+        top: Int,
+        y: Int,
+        bottom: Int,
+        paint: Paint,
+    ) {
+        val brush = brush(paint)
+        val around = Paint(Paint.ANTI_ALIAS_FLAG)
+        around.color = style.raised
+        val wide = brush.measureText(label) + 2 * pad
+        val area =
+            RectF(x, y + brush.ascent() - style.density, x + wide, y + brush.descent() + style.density)
+        val corner = 6 * style.density
+        canvas.drawRoundRect(area, corner, corner, around)
+        canvas.drawText(label, x + pad, y.toFloat(), brush)
+    }
+}
+
+/** Words that were just typed and will become a date. */
+internal data class DateToBe(val style: Style) : CharacterStyle(), Decoration {
+    override fun updateDrawState(paint: TextPaint) {
+        paint.color = style.accent
+        paint.isUnderlineText = true
     }
 }
 

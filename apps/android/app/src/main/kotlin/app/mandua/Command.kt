@@ -33,6 +33,7 @@ enum class Command(val english: String) {
     Bullets("Bulleted List"),
     Numbers("Numbered List"),
     Tasks("Checklist"),
+    SetDate("Set Date..."),
     Quote("Quote"),
     Preview("Toggle Preview"),
     Diagrams("Show Diagrams"),
@@ -42,6 +43,7 @@ enum class Command(val english: String) {
     Theme("Toggle Light Theme"),
     Settings("Settings"),
     QuickOpen("Quick Open"),
+    Today("Today"),
     FollowLink("Follow Link"),
     Reveal("Reveal Note in Sidebar"),
     About("About Mandu'a");

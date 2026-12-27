@@ -9,7 +9,9 @@
 #include <stdexcept>
 #include <utility>
 
+#include "mandua/dates.h"
 #include "mandua/language.h"
+#include "mandua/tasks.h"
 #include "mandua/text.h"
 
 namespace mandua::markdown {
@@ -121,6 +123,24 @@ struct Builder {
   }
 };
 
+// Names the date of a task in full, as this is read on any day.
+void NameDate(Block& item) {
+  auto* spans = &item.spans;
+  if (spans->empty() && !item.children.empty() &&
+      item.children.front().kind == Kind::kParagraph) {
+    spans = &item.children.front().spans;
+  }
+  for (Span& span : *spans) {
+    if (span.line_break) return;
+    if (span.code || !span.link.empty() || !span.image.empty()) continue;
+    if (const auto words = FindDue(span.text)) {
+      span.text.replace(words->begin, words->end - words->begin,
+                        FullDate(words->due));
+      return;
+    }
+  }
+}
+
 std::optional<Kind> KindOf(MD_BLOCKTYPE type) {
   switch (type) {
     case MD_BLOCK_P:
@@ -198,6 +218,7 @@ int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
       block.spans.back().text.ends_with('\n')) {
     block.spans.back().text.pop_back();
   }
+  if (block.task) NameDate(block);
   builder.open.pop_back();
   return 0;
 }

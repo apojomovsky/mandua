@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "mandua/commands.h"
+#include "mandua/dates.h"
 #include "mandua/sync/connection.h"
 
 #include "android/bridge/notebook.h"
@@ -393,4 +394,109 @@ TEST_CASE("notebook: two phones share notes through a server") {
 TEST_CASE("notebook: a folder without a server has nothing to synchronize") {
   const Phone phone;
   CHECK_FALSE(mandua::android::SynchronizeOnce(phone.Root()));
+}
+
+TEST_CASE("look: dates of tasks are told with their label") {
+  const auto today = mandua::Now().day;
+  const auto day = [&](int days) {
+    return mandua::WriteDay(mandua::AddDays(today, days));
+  };
+  const auto look = LookOf("- [ ] \xc3\xb1 due:" + day(0) +
+                           " at:21:00\n- [ ] b due:" + day(-1) +
+                           "\n- [x] c due:" + day(-1) + "\n");
+  REQUIRE(look.dates.size() == 9);
+  REQUIRE(look.labels.size() == 3);
+  CHECK(look.dates[0] == 8);
+  CHECK(look.dates[1] == 8 + 14 + 9);
+  CHECK(look.dates[2] == 1);
+  CHECK(look.labels[0] == "Today, 21:00");
+  CHECK(look.dates[5] == 2);
+  CHECK(look.labels[1].starts_with("Overdue"));
+  CHECK(look.dates[8] == 3);
+  CHECK(LookOf("due:" + day(0)).dates.empty());
+}
+
+TEST_CASE("bridge: a date is set, read and noticed while it is typed") {
+  Phone phone;
+  const auto tomorrow = mandua::WriteDay(mandua::AddDays(mandua::Now().day, 1));
+  CHECK(phone("taskAt", {{"text", "a\n- [ ] b"}, {"at", 0}}).is_null());
+  const std::string text = "\xc3\xb1\n- [ ] b";
+  CHECK(phone("taskAt", {{"text", text}, {"at", 9}})["day"] == "");
+  const auto set = phone("setDate", {{"text", text},
+                                     {"begin", 9},
+                                     {"end", 9},
+                                     {"day", tomorrow},
+                                     {"time", "21:00"}});
+  CHECK(set["text"].get<std::string>().ends_with("due:" + tomorrow +
+                                                 " at:21:00"));
+  const auto typed =
+      phone("typedDate", {{"text", text + " tomorrow 9pm"}, {"at", 22}});
+  CHECK(typed["begin"] == 10);
+  CHECK(typed["end"] == 22);
+  CHECK(typed["label"] == "Tomorrow, 21:00");
+  CHECK(typed["edit"]["text"] == "due:" + tomorrow + " at:21:00");
+  CHECK(phone("typedDate", {{"text", text}, {"at", 9}}).is_null());
+}
+
+TEST_CASE("bridge: what is due is ticked, moved, added and undone") {
+  Phone phone;
+  const auto day = [](int days) {
+    return mandua::WriteDay(mandua::AddDays(mandua::Now().day, days));
+  };
+  const std::string rent = "- [ ] Rent due:" + day(0);
+  std::ofstream(phone.Root() / "n.md") << rent << "\n";
+  phone("changed");
+  auto today = phone("today");
+  CHECK(today["count"] == 1);
+  CHECK(today["day"] == day(0));
+  REQUIRE(today["rows"].size() == 2);
+  CHECK(today["rows"][0]["kind"] == "heading");
+  CHECK(today["rows"][1]["title"] == "Rent");
+  const Json row = {{"row", 1}, {"source", rent}};
+  today = phone("tickTask", row);
+  CHECK(today["found"] == true);
+  CHECK(today["rows"][1]["done"] == true);
+  CHECK(Disk(phone, "n.md") == "- [x] Rent due:" + day(0) + "\n");
+  // The row is not that one any more.
+  CHECK(phone("tickTask", row)["found"] == false);
+  CHECK(phone("undoTask")["found"] == true);
+  CHECK(phone("undoTask")["found"] == false);
+  auto later = row;
+  later["day"] = day(2);
+  CHECK(phone("moveTask", later)["count"] == 0);
+  CHECK(Disk(phone, "n.md") == "- [ ] Rent due:" + day(2) + "\n");
+  CHECK(phone("foldTasks")["rows"].back()["title"] == "Rent");
+  phone("changeSettings", {{"taskNote", "house/List"}});
+  CHECK(phone("addTask", {{"text", "Sweep"}})["count"] == 1);
+  CHECK(Disk(phone, "house/List.md")
+            .ends_with("- [ ] Sweep due:" + day(0) + "\n"));
+  CHECK(phone("leaveToday")["count"] == 1);
+}
+
+TEST_CASE("bridge: the form for a date goes step by step") {
+  Phone phone;
+  CHECK_THROWS(phone("dateForm", {{"time", "9"}}));
+  const auto today = mandua::Now().day;
+  const auto next = mandua::WriteDay(mandua::AddDays(today, 1));
+  auto form = phone("dateForm", {{"open", {{"day", next}, {"time", ""}}}});
+  CHECK(form["selected"] == 0);
+  CHECK(form["days"].size() == 42);
+  CHECK(form["weekdays"].size() == 7);
+  // A time alone keeps the day.
+  form = phone("dateForm", {{"time", "9pm"}});
+  CHECK(form["selected"] == -1);
+  CHECK(form["answer"]["day"] == next);
+  CHECK(form["answer"]["time"] == "21:00");
+  form = phone("dateForm", {{"time", "x"}});
+  CHECK(form["timeIsValid"] == false);
+  CHECK(form["answer"].is_null());
+  phone("dateForm", {{"time", ""}});
+  form = phone("dateForm", {{"query", "in 3 days"}});
+  CHECK(form["answer"]["day"] == mandua::WriteDay(mandua::AddDays(today, 3)));
+  const auto month = form["month"];
+  CHECK(phone("dateForm", {{"months", 1}})["month"] != month);
+  form = phone("dateForm", {{"pick", "2031-02-03"}});
+  CHECK(form["answer"]["day"] == "2031-02-03");
+  form = phone("dateForm", {{"query", "no date"}});
+  CHECK(form["answer"]["day"] == "");
 }

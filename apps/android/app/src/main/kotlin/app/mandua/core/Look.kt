@@ -27,17 +27,30 @@ data class Inset(val kind: Kind, val begin: Int, val end: Int, val source: Strin
         get() = kind == Kind.Diagram
 }
 
+/** The words for the date of a task, and what to show in their place. */
+data class DateWords(val begin: Int, val end: Int, val state: State, val label: String) {
+    /** In the order of the bridge. */
+    enum class State { Later, Today, Overdue, Done }
+}
+
 /** How a note looks while it is edited. */
-class Look(val runs: List<Run>, val glyphs: List<Glyph>, val insets: List<Inset>) {
+class Look(
+    val runs: List<Run>,
+    val glyphs: List<Glyph>,
+    val insets: List<Inset>,
+    val dates: List<DateWords> = emptyList(),
+) {
     companion object {
         val Plain = Look(emptyList(), emptyList(), emptyList())
 
         fun of(text: String): Look {
-            val (runs, glyphs, insets, sources) = Bridge.look(text.encodeToByteArray())
-            runs as IntArray
-            glyphs as IntArray
-            insets as IntArray
-            sources as Array<*>
+            val told = Bridge.look(text.encodeToByteArray())
+            val runs = told[0] as IntArray
+            val glyphs = told[1] as IntArray
+            val insets = told[2] as IntArray
+            val sources = told[3] as Array<*>
+            val dates = told[4] as IntArray
+            val labels = told[5] as Array<*>
             return Look(
                 List(runs.size / 3) {
                     val style = runs[3 * it + 2]
@@ -66,6 +79,14 @@ class Look(val runs: List<Run>, val glyphs: List<Glyph>, val insets: List<Inset>
                         insets[3 * it + 1],
                         insets[3 * it + 2],
                         (sources[it] as ByteArray).decodeToString(),
+                    )
+                },
+                List(dates.size / 3) {
+                    DateWords(
+                        dates[3 * it],
+                        dates[3 * it + 1],
+                        DateWords.State.entries[dates[3 * it + 2]],
+                        (labels[it] as ByteArray).decodeToString(),
                     )
                 },
             )

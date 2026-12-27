@@ -25,6 +25,8 @@ import app.mandua.core.Glyph
 import app.mandua.core.Inset
 import app.mandua.core.Look
 import app.mandua.core.TextEdit
+import app.mandua.core.TypedDate
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** What the editor needs from the rest of the app. */
@@ -44,6 +46,12 @@ interface EditorHost {
 
     /** @return what a new line at [cursor] does, if not only that. */
     fun newLine(text: String, cursor: Int): TextEdit?
+
+    /** @return the date that the words at the end of the task at [at] say. */
+    fun typedDate(text: String, at: Int): TypedDate?
+
+    /** The label of the task with the cursor was tapped. */
+    fun onDate()
 }
 
 /**
@@ -66,6 +74,13 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
     // Whether the keyboard is to come as soon as it can.
     private var waiting = false
     private var downAt = -1f to -1f
+    private val typing = DateTyping(host::typedDate)
+    // The day that labels were made for.
+    private var day = LocalDate.now()
+
+    /** The date that is being typed, until the cursor leaves its line. */
+    var typed: TypedDate? = null
+        private set
 
     init {
         background = null
@@ -100,6 +115,8 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         own = false
         setSelection((cursor ?: before).coerceIn(0, contents.length))
         isEnabled = !readOnly
+        typing.forget()
+        typed = null
         restyle()
     }
 
@@ -162,6 +179,8 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
 
     override fun onWindowFocusChanged(focused: Boolean) {
         super.onWindowFocusChanged(focused)
+        // It may be another day since.
+        if (focused) restyle()
         if (!focused || !waiting) return
         waiting = false
         // The system has to know first that the text goes here.
@@ -192,14 +211,16 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
     private fun plan(): Plan {
         val cursor =
             if (isFocused && selectionStart >= 0) selectionStart..selectionEnd else null
-        return Plan(text, look, cursor, live)
+        return Plan(text, look, cursor, live, typed?.let { it.begin until it.end })
     }
 
     private fun restyle() {
         val style = style ?: return
         if (room <= 0) return
         val contents = contents
-        if (contents != looked) {
+        val today = LocalDate.now()
+        if (contents != looked || today != day) {
+            day = today
             look = Look.of(contents)
             looked = contents
         }
@@ -269,7 +290,9 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
 
     override fun onFocusChanged(focused: Boolean, direction: Int, previous: Rect?) {
         super.onFocusChanged(focused, direction, previous)
-        if (ready) restyle()
+        if (!ready) return
+        if (!focused) finishDate()
+        restyle()
     }
 
     override fun onSelectionChanged(begin: Int, end: Int) {
@@ -279,7 +302,10 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             // Text does not move while it is being selected, but pictures go whole.
             extend(begin, end)
         } else {
-            post { restyle() }
+            post {
+                noticeDate()
+                restyle()
+            }
         }
         host.onCursor()
     }
@@ -332,11 +358,22 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
     }
 
     private inner class Watcher : TextWatcher {
-        override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) =
-            Unit
+        // What is about to be replaced.
+        private var gone: CharSequence = ""
+
+        override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) {
+            gone = if (ready && !own) text.substring(start, start + count) else ""
+        }
 
         override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) {
             broken = if (before == 0 && count == 1 && text[start] == '\n') start else -1
+            if (!ready || own) return
+            // Keyboards replace the whole word that they are writing. What is only a letter
+            // more is typed; what is pasted comes at once.
+            val from = (0 until minOf(before, count)).firstOrNull { gone[it] != text[start + it] }
+            val same = from ?: minOf(before, count)
+            typing.follow(start + same, before - same, count - same)
+            if (count - same == 1 && text[start + count - 1] != '\n') typing.type(start + count)
         }
 
         override fun afterTextChanged(text: Editable) {
@@ -344,6 +381,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             val at = broken
             broken = -1
             if (at >= 0 && selectionStart == at + 1) continueList(text, at)
+            noticeDate()
             restyle()
             host.onEdit(contents)
             host.onCursor()
@@ -361,11 +399,49 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         own = false
     }
 
-    override fun onTextContextMenuItem(id: Int): Boolean =
+    override fun onTextContextMenuItem(id: Int): Boolean {
         // What is pasted has to look as the note says.
-        super.onTextContextMenuItem(
-            if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id
+        val done =
+            super.onTextContextMenuItem(
+                if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id
+            )
+        if (id == android.R.id.undo) {
+            typing.undo(contents)
+            typed = null
+            restyle()
+        }
+        return done
+    }
+
+    // Dates that are typed.
+
+    private fun noticeDate() {
+        typed = if (isEnabled) typing.pending(contents) else null
+        val found = typed ?: return
+        val line = plan()
+        if (selectionStart !in line.lineStart(found.begin)..line.lineEnd(found.end)) {
+            // After the key that left the line, to be undone on its own.
+            post { finishDate() }
+        }
+    }
+
+    /** Turns the words that were being typed into a date. */
+    fun finishDate() {
+        val contents = contents
+        val found = (if (isEnabled) typing.pending(contents) else null) ?: return
+        typed = null
+        typing.convert(contents, found)
+        val before = selectionStart
+        text.replace(found.edit.begin, found.edit.end, found.edit.text)
+        val moved = found.edit.text.length - (found.edit.end - found.edit.begin)
+        setSelection(
+            when {
+                before >= found.edit.end -> before + moved
+                before > found.edit.begin -> found.edit.begin + found.edit.text.length
+                else -> before
+            }.coerceIn(0, length())
         )
+    }
 
     // Fingers.
 
@@ -401,6 +477,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         val end = layout.getLineEnd(line)
         val glyph = isEnabled && tick(x - paddingLeft, start, end)
         if (glyph) return true
+        if (isEnabled && tapDate(x - paddingLeft, start, end)) return true
         if (isEnabled && enterTable(x - paddingLeft, y - paddingTop, line)) return true
         // The picture below what is being edited.
         for ((place, span) in placed) {
@@ -442,6 +519,21 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             if (inset == null) continue
             showKeyboard()
             setSelection((inset.begin + table.placeAt(x, y - top)).coerceAtMost(length()))
+            return true
+        }
+        return false
+    }
+
+    private fun tapDate(x: Float, start: Int, end: Int): Boolean {
+        for ((place, span) in placed) {
+            val label = place.decoration as? DateLabel ?: continue
+            val at = text.getSpanStart(span)
+            if (at !in start until end) continue
+            val left = layout.getPrimaryHorizontal(at)
+            val size = label.getSize(paint, text, at, text.getSpanEnd(span), null)
+            if (x < left || x > left + size) continue
+            setSelection(text.getSpanEnd(span))
+            host.onDate()
             return true
         }
         return false

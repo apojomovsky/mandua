@@ -20,6 +20,8 @@ restored on the next start. Shortcuts follow VS Code:
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
 | `F12`, `Ctrl+click` | Follow the wiki link |
+| `Ctrl+E` | Set or remove the [date of a task](writing.md#tasks-with-a-date) |
+| `Ctrl+G` | *Today*: what is due in all notes |
 | `Ctrl+Shift+B` | Show or hide backlinks |
 | `Alt+P` | Switch between the source and the formatted note |
 | `Ctrl+K V` | Show the formatted note beside the source |
@@ -49,6 +51,9 @@ selected folder. Links to the moved notes are updated. *Move to Trash* moves a f
 everything in it to `.trash/`, and *Restore Last Trashed* in the File menu brings it back.
 *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
 the Help menu shows the build and the library versions.
+
+In *Today*, the arrows move, `Space` ticks, `Enter` opens the note, `Ctrl+E` changes the date,
+`Ctrl+Z` undoes and `Esc` goes back to the notes.
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
 your main one. They cover the language, Vim mode, dark or light theme, accent colour, zoom, editor font

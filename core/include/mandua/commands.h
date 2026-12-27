@@ -51,6 +51,8 @@ enum class CommandId : std::uint8_t {
   kBullets,
   kNumbers,
   kTasks,
+  /** @brief Asks when a task is due. */
+  kSetDate,
   kQuote,
   kToggleTask,
   kPalette,
@@ -74,6 +76,8 @@ enum class CommandId : std::uint8_t {
   kTheme,
   kSettings,
   kQuickOpen,
+  /** @brief Shows what is due in all notes. */
+  kToday,
   kFollowLink,
   kNextTab,
   kPreviousTab,
@@ -200,6 +204,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kBullets, "Bulleted List"},
     {CommandId::kNumbers, "Numbered List"},
     {CommandId::kTasks, "Checklist"},
+    {CommandId::kSetDate, "Set Date..."},
     {CommandId::kQuote, "Quote"},
     {CommandId::kToggleTask,
      "Tick or Untick Task",
@@ -243,6 +248,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kTheme, "Toggle Light Theme", {}, Mark("Light Theme")},
     {CommandId::kSettings, "Settings"},
     {CommandId::kQuickOpen, "Quick Open"},
+    {CommandId::kToday, "Today"},
     {CommandId::kFollowLink, "Follow Link"},
     {CommandId::kNextTab, "Next Tab", kOneNote},
     {CommandId::kPreviousTab, "Previous Tab", kOneNote},

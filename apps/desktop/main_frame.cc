@@ -33,6 +33,7 @@
 #include "desktop/question.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/theme.h"
+#include "desktop/today_panel.h"
 
 namespace mandua::gui {
 namespace {
@@ -119,6 +120,8 @@ MainFrame::MainFrame(const std::filesystem::path& root)
       root_(root),
       workspace_(root),
       settings_(LoadSettings(root)),
+      today_view_(workspace_),
+      day_(Now().day),
       autosave_(this),
       recount_(this),
       clock_(this),
@@ -149,6 +152,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
         Guard([this] {
           RefreshBacklinks();
         });
+        RefreshToday();
       },
       autosave_.GetId());
   Bind(
@@ -166,6 +170,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
         }
         passing_.clear();
         ShowConnection();
+        if (Now().day != day_) RefreshToday();
       },
       clock_.GetId());
   Bind(wxEVT_ACTIVATE, [this](wxActivateEvent& event) {
@@ -182,6 +187,10 @@ MainFrame::MainFrame(const std::filesystem::path& root)
 
   documents_->SetHandlers(
       {[this] {
+         // Another note was asked for, unless none was.
+         if (documents_->Current() != nullptr && today_open_ && !adopting_) {
+           return LeaveToday();
+         }
          ShowCurrent();
        },
        [this] {
@@ -232,6 +241,11 @@ MainFrame::MainFrame(const std::filesystem::path& root)
        },
        [this] {
          tree_->Mark(std::nullopt);
+       },
+       [this] {
+         Guard([this] {
+           SetDateCommand();
+         });
        }});
 
   wheel_ = std::make_unique<ZoomWheel>(this, [this](int steps) {
@@ -459,9 +473,17 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                         documents_->EndDrag();
                       }});
 
+  today_row_ = new NoteList(panel, &Theme::sidebar);
+  NoteList::Handlers today;
+  today.activate = [this](const ListItem&) {
+    if (!today_open_) TodayCommand();
+  };
+  today_row_->SetHandlers(std::move(today));
+
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(title_, 0, wxEXPAND);
   sizer->Add(search_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(10));
+  sizer->Add(today_row_, 0, wxEXPAND);
   sizer->Add(tree_, 1, wxEXPAND);
   panel->SetSizer(sizer);
   return panel;
@@ -471,6 +493,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   auto* panel = new wxPanel(parent);
   documents_ = new Documents(panel, workspace_, settings_);
   empty_ = BuildEmptyState(panel);
+  auto* today = BuildToday(panel);
   status_ = new Bar(panel, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 28});
 
   status_->OnItemClick([this] {
@@ -501,6 +524,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   auto* body = new wxBoxSizer(wxVERTICAL);
   body->Add(documents_, 1, wxEXPAND);
   body->Add(empty_, 1, wxEXPAND);
+  body->Add(today, 1, wxEXPAND);
   body->Add(find_bar_, 0, wxEXPAND);
   auto* middle = new wxBoxSizer(wxHORIZONTAL);
   middle->Add(body, 1, wxEXPAND);
@@ -662,6 +686,9 @@ void MainFrame::ApplyAppearance() {
   status_->Restyle();
   ShowConnection();
   tree_->Restyle();
+  today_row_->SetMinSize(wxSize(-1, Px(this, 32)));
+  today_row_->Restyle();
+  today_->Restyle();
   backlinks_->SetBackgroundColour(colours.border);
   backlinks_title_->Restyle();
   backlinks_title_->SetLeft(Tr("Backlinks"), colours.bright);
@@ -704,14 +731,18 @@ void MainFrame::RefreshSidebar() {
   }
   tree_->SetItems(std::move(items),
                   Current() ? Utf(Current()->Id()) : wxString());
+  if (today_open_) tree_->Deselect();
   OfferSetup();
   RefreshBacklinks();
+  RefreshToday();
 }
 
 void MainFrame::ShowCurrent() {
   auto* document = Current();
   documents_->Show(document != nullptr);
-  empty_->Show(document == nullptr);
+  empty_->Show(document == nullptr && !today_open_);
+  today_->Show(today_open_);
+  if (today_open_) tree_->Deselect();
   if (document == nullptr) find_bar_->Hide();
   OfferSetup();
   content_->Layout();
@@ -745,7 +776,9 @@ void MainFrame::UpdateState() {
   Report(message_, warning_);
   if (document == nullptr) {
     status_->SetRight("", Colours().muted);
-    SetTitle("Mandu'a");
+    SetTitle(today_open_
+                 ? Tr("Today") + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
+                 : wxString("Mandu'a"));
     return;
   }
   Editor& editor = document->Text();
@@ -786,7 +819,9 @@ void MainFrame::Report(const wxString& message, bool warning) {
     status_->SetLeft(message, warning ? Colours().warning : Colours().muted,
                      /*whole=*/true);
   } else {
-    wxString path = Current() ? Utf(Current()->Id()) : wxString();
+    wxString path = Current()     ? Utf(Current()->Id())
+                    : today_open_ ? Tr("Today")
+                                  : wxString();
     path.Replace("/", "  /  ");
     status_->SetLeft(path, Colours().muted);
   }
@@ -797,6 +832,8 @@ Document* MainFrame::OpenNote(const std::string& id, bool preview) {
   wxWindow* focus = FindFocus();
   Guard([&] {
     document = documents_->Open(id, preview);
+    // It may be the one that was already shown below.
+    if (document != nullptr) LeaveToday();
     // Rescanning the notes here would make arrowing through them lag.
     if (document == nullptr) RefreshSidebar();
   });

@@ -1,5 +1,6 @@
 package app.mandua.editor
 
+import app.mandua.core.DateWords
 import app.mandua.core.Glyph
 import app.mandua.core.Inset
 import app.mandua.core.Look
@@ -27,6 +28,8 @@ internal class Plan(
     private val look: Look,
     private val cursor: IntRange?,
     private val live: Boolean,
+    /** Words that will become a date. */
+    private val typed: IntRange? = null,
 ) {
     // Lines with the cursor show their source.
     private val from = cursor?.let { lineStart(it.first) } ?: -1
@@ -56,6 +59,10 @@ internal class Plan(
         val begin = minOf(glyph.lead, glyph.begin)
         return cursor.last <= begin || cursor.first >= glyph.end
     }
+
+    /** Whether a label is drawn: its words show with the cursor inside. */
+    fun draws(date: DateWords) =
+        live && (cursor == null || cursor.last <= date.begin || cursor.first >= date.end)
 
     /** @param drawn whether there is a picture. */
     fun shows(inset: Inset, drawn: Boolean): Showing =
@@ -111,6 +118,13 @@ internal class Plan(
             symbols += begin until glyph.end
             placed += Placed(Symbol(style, glyph.kind, glyph.done, width), begin, glyph.end)
         }
+        for (date in look.dates) {
+            if (!draws(date) || covered(date.begin, date.end)) continue
+            symbols += date.begin until date.end
+            placed += Placed(DateLabel(style, date.label, date.state), date.begin, date.end)
+        }
+        symbols.sortBy { it.first }
+        if (typed != null) placed += Placed(DateToBe(style), typed.first, typed.last + 1)
         for (run in look.runs) {
             if (covered(run.begin, run.end)) continue
             if (run.what == What.Hidden && hides(run.begin, run.end)) {

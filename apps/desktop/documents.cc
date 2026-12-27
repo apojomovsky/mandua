@@ -59,11 +59,15 @@ Document::Document(wxWindow* parent, EditSession session,
       session_(std::move(session)),
       settings_(settings),
       root_(std::move(root)),
-      formats_(new FormatBar(this,
-                             [this](markdown::Format format) {
-                               editor_->ApplyFormat(format);
-                               editor_->SetFocus();
-                             })),
+      formats_(new FormatBar(
+          this,
+          [this](markdown::Format format) {
+            editor_->ApplyFormat(format);
+            editor_->SetFocus();
+          },
+          [this] {
+            if (set_date_) set_date_();
+          })),
       editor_view_(new SmoothView(this)),
       editor_(new Editor(editor_view_, settings)) {
   views_ = new wxBoxSizer(wxHORIZONTAL);
@@ -75,6 +79,9 @@ Document::Document(wxWindow* parent, EditSession session,
   SetSizer(sizer);
   editor_->OnImage([this](const std::string& address) {
     return LinkedImage(root_, Id(), address);
+  });
+  editor_->OnDate([this] {
+    if (set_date_) set_date_();
   });
   editor_->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     formats_->SetIndent(editor_->Indent());
@@ -420,6 +427,14 @@ void Documents::Watch(Document& document) {
   editor.Bind(wxEVT_CONTEXT_MENU, [this, page](wxContextMenuEvent&) {
     if (handlers_.editor_menu) handlers_.editor_menu(*page);
   });
+  page->OnSetDate([this, page] {
+    // Not while the click is being handled.
+    CallAfter([this, page] {
+      if (!Contains(page) || !handlers_.set_date) return;
+      ShowTab(*page);
+      handlers_.set_date();
+    });
+  });
   editor.OnModeChange([this, page] {
     if (page == Current() && handlers_.changed) handlers_.changed();
   });
@@ -602,6 +617,25 @@ void Documents::Reload() {
     document->Load();
     editor.GotoPos(cursor);
   }
+}
+
+void Documents::Adopt() {
+  for (auto* document : All()) {
+    Editor& editor = document->Text();
+    if (editor.GetModify() || !document->Session().Refresh()) continue;
+    if (document->Id().empty()) {
+      Discard(*document);
+    } else if (document->Session().ReadOnly() || editor.GetReadOnly()) {
+      document->Load();
+    } else {
+      editor.Adopt(document->Session().Contents());
+      document->Render();
+    }
+  }
+}
+
+void Documents::RefreshDates() {
+  for (auto* document : All()) document->Text().RefreshDates();
 }
 
 void Documents::Restyle() {

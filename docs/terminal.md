@@ -22,6 +22,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `z` | Show the diagrams and wide tables of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
+| `g`, `Ctrl+G` | *Today*: what is due in all notes |
 | `,` | Settings: language, Vim mode, theme, accent colour and more |
 | `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
 | `Alt+Shift` with `→` `←` | Move the tab; also `Ctrl+Shift+PageDown` and `PageUp` |
@@ -46,17 +47,30 @@ line you are on, and long lines wrap.
 | --- | --- |
 | `Ctrl+F` | Find in the note |
 | `Ctrl+T` | Format: titles, bold, lists, checklists, ticking a task and more |
+| `Ctrl+E` | Set or remove the date of a task |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
 | `Shift` with arrows, `Ctrl+A` | Select, unless Vim mode is on |
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
 | `Tab`, `Shift+Tab` | Indent, unindent |
 | `[[` | Pick a note to link to |
 
+In *Today*:
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` or `k` `j` | Select a task |
+| `Space` | Tick it, or untick it |
+| `Enter` | Open its note there, or show the next days |
+| `Ctrl+E` | Change its date |
+| `a` | Add a task |
+| `u`, `Ctrl+Z` | Undo the last change made there |
+| `Esc`, `g` | Back to the notes |
+
 `Alt+P` also goes from editing to reading the note, and back. Some terminals keep `F10` or
 the `Ctrl` keys with `PageUp` and `PageDown` for their own menus and tabs; the others here
 always work.
 
-With the mouse, click a note to open it, a checkbox to tick it, and the text to edit
+With the mouse, click a note to open it, a checkbox to tick it, a date to change it, and the text to edit
 there. Drag a note or folder onto a folder of the list to move it. Drag a tab or a note to
 a side of a pane to split it, and the line between panes to resize them. In the text, drag
 or double-click to select, `Ctrl`+click a link to follow it, and scroll with the wheel.

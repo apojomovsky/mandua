@@ -96,6 +96,9 @@ class NoteList : public wxScrolledCanvas {
    */
   bool Select(const wxString& key, ListItem::Kind kind = ListItem::Kind::kNote);
 
+  /** @brief Highlights no row. */
+  void Deselect();
+
   /** @brief Finds the folder at a point: the row there, or the one holding it.
    * @param point Position on the screen.
    * @return Folder path, empty for the top level; nothing outside the list.

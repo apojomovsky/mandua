@@ -24,6 +24,17 @@ class ScreensTest {
     }
 
     @Test
+    fun `a note goes back to what is due if it was opened there`() {
+        val places = Places()
+        places.go(Place.Today)
+        places.go(Place.Note)
+        places.leaveNote()
+        assertEquals(Place.Today, places.here)
+        places.home()
+        assertEquals(Place.Notes, places.here)
+    }
+
+    @Test
     fun `places are kept, but not diagrams`() {
         val places = Places()
         places.go(Place.Settings)

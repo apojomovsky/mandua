@@ -121,9 +121,10 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     type(",");
     look("Modo Vim");
     look("Ancho de tabulación");
-    // The last one but the server.
+    // Above the note for tasks and the server.
     for (int i = 0; i < 30; ++i) tui->OnEvent(Event::ArrowDown);
-    tui->OnEvent(Event::ArrowUp);
+    look("Nota para las tareas nuevas");
+    for (int i = 0; i < 2; ++i) tui->OnEvent(Event::ArrowUp);
     look("Idioma");
     tui->OnEvent(Event::ArrowRight);
     CHECK(Draw(tui, 80).find("Language") != std::string::npos);
@@ -131,6 +132,20 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     tui->OnEvent(Event::ArrowRight);
     look("Español");
     CHECK(mandua::LoadSettings(temporary.Path()).language == "es");
+  }
+  SECTION("the form for a date, and what is due") {
+    tui->OnEvent(Event::CtrlE);
+    look("Este fin de semana");
+    look("Hora");
+    tui->OnEvent(Event::Return);
+    look("Hoy");
+    tui->OnEvent(Event::CtrlG);
+    look("marcar");
+    type("a");
+    look("Tarea nueva:");
+    type("Regar");
+    tui->OnEvent(Event::Return);
+    look("Regar");
   }
   SECTION("the menus") {
     tui->OnEvent(Event::F10);

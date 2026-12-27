@@ -464,6 +464,36 @@ std::optional<TextEdit> LinkTo(std::string_view source, std::size_t begin,
 
 }  // namespace
 
+TextEdit EditBetween(std::string_view before, std::string_view after,
+                     std::size_t cursor) {
+  // Whether a letter begins at a place, or the text ends.
+  const auto whole = [](std::string_view text, std::size_t at) {
+    return at >= text.size() ||
+           (static_cast<unsigned char>(text[at]) & 0xC0) != 0x80;
+  };
+  const std::size_t most = std::min(before.size(), after.size());
+  std::size_t begin = 0;
+  while (begin < most && before[begin] == after[begin]) ++begin;
+  while (begin > 0 && !(whole(before, begin) && whole(after, begin))) --begin;
+  std::size_t tail = 0;
+  while (tail < most - begin &&
+         before[before.size() - 1 - tail] == after[after.size() - 1 - tail]) {
+    ++tail;
+  }
+  while (tail > 0 && !whole(before, before.size() - tail)) --tail;
+  TextEdit edit;
+  edit.begin = begin;
+  edit.end = before.size() - tail;
+  edit.text = after.substr(begin, after.size() - tail - begin);
+  if (cursor >= edit.end) {
+    cursor = cursor - edit.end + begin + edit.text.size();
+  } else {
+    cursor = std::min(cursor, begin + edit.text.size());
+  }
+  edit.selection_begin = edit.selection_end = cursor;
+  return edit;
+}
+
 std::optional<TextEdit> ApplyFormat(Format format, std::string_view source,
                                     std::size_t begin, std::size_t end) {
   switch (format) {

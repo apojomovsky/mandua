@@ -1,5 +1,6 @@
 #include "android/bridge/notebook.h"
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <iterator>
@@ -14,6 +15,8 @@
 
 #include "mandua/about.h"
 #include "mandua/commands.h"
+#include "mandua/date_picker.h"
+#include "mandua/dates.h"
 #include "mandua/files.h"
 #include "mandua/finder.h"
 #include "mandua/format.h"
@@ -28,8 +31,10 @@
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
+#include "mandua/tasks.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
+#include "mandua/today.h"
 #include "mandua/wiki_links.h"
 #include "mandua/workspace.h"
 
@@ -191,7 +196,34 @@ Json Told(const Settings& settings) {
           {"backlinks", settings.backlinks},
           {"autoSync", settings.auto_sync},
           {"language", settings.language},
+          {"taskNote", settings.task_note},
           {"autosaveMs", settings.autosave_ms}};
+}
+
+// A date goes as `day` and `time`, both empty for none.
+std::optional<Due> DueOf(const Json& json) {
+  const auto day = ReadDay(json.value("day", std::string()));
+  if (!day) return std::nullopt;
+  return Due{*day, ReadTime(json.value("time", std::string()))};
+}
+
+Json Told(const std::optional<Due>& due) {
+  return {{"day", due ? WriteDay(due->day) : ""},
+          {"time", due && due->time ? WriteTime(*due->time) : ""}};
+}
+
+const char* NameOf(TodayRow::Kind kind) {
+  switch (kind) {
+    case TodayRow::Kind::kHeading:
+      return "heading";
+    case TodayRow::Kind::kTask:
+      return "task";
+    case TodayRow::Kind::kFold:
+      return "fold";
+    case TodayRow::Kind::kRemark:
+      return "remark";
+  }
+  return "remark";
 }
 
 // What the settings of the app offer; the file may have more.
@@ -241,6 +273,16 @@ Appearance LookOf(std::string_view text) {
                           .dump(-1, ' ', false, Json::error_handler_t::replace)
                     : inset.source);
   }
+  if (view.dates.empty()) return look;
+  const Moment now = Now();
+  for (const auto& date : view.dates) {
+    const int state = date.done                 ? 3
+                      : date.due.day < now.day  ? 2
+                      : date.due.day == now.day ? 1
+                                                : 0;
+    look.dates.insert(look.dates.end(), {at(date.begin), at(date.end), state});
+    look.labels.push_back(DateLabel(date.due, now, date.done));
+  }
   return look;
 }
 
@@ -258,7 +300,8 @@ class Notebook::Impl {
         listener_(std::move(listener)),
         workspace_(root),
         visits_(root),
-        settings_(LoadSettings(root)) {}
+        settings_(LoadSettings(root)),
+        today_(workspace_) {}
 
   ~Impl() {
     // They call this object, so they end before the rest of it.
@@ -292,8 +335,9 @@ class Notebook::Impl {
   // About a text alone. They do not wait for others, as they answer to keys.
   static const std::map<std::string_view, Json (*)(const Json&)>& OfText() {
     static const std::map<std::string_view, Json (*)(const Json&)> actions = {
-        {"format", &Format}, {"newLine", &NewLine}, {"styleAt", &StyleAt},
-        {"linkAt", &LinkAt}, {"parse", &Parse},
+        {"format", &Format},   {"newLine", &NewLine},     {"styleAt", &StyleAt},
+        {"linkAt", &LinkAt},   {"parse", &Parse},         {"taskAt", &TaskAt},
+        {"setDate", &SetDate}, {"typedDate", &TypedDate},
     };
     return actions;
   }
@@ -321,6 +365,15 @@ class Notebook::Impl {
         {"follow", &Impl::Follow},
         {"linkNames", &Impl::LinkNames},
         {"linkedFile", &Impl::FileOf},
+        // Tasks with dates.
+        {"today", &Impl::Today},
+        {"tickTask", &Impl::TickTask},
+        {"moveTask", &Impl::MoveTask},
+        {"addTask", &Impl::AddTask},
+        {"undoTask", &Impl::UndoTask},
+        {"foldTasks", &Impl::FoldTasks},
+        {"leaveToday", &Impl::LeaveToday},
+        {"dateForm", &Impl::DateForm},
         // The app.
         {"commands", &Impl::Commands},
         {"settings", &Impl::ReadSettings},
@@ -591,6 +644,148 @@ class Notebook::Impl {
     return Told(markdown::Parse(text), Units(text));
   }
 
+  // The date of the task on a line, or null if it is not a task.
+  static Json TaskAt(const Json& input) {
+    const auto text = Text(input, "text");
+    const auto at = Units(text).ToByte(Number(input, "at"));
+    const auto line =
+        1 + static_cast<std::size_t>(std::count(
+                text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at),
+                '\n'));
+    for (const auto& task : TasksIn(text)) {
+      if (task.line == line) return Told(task.due);
+    }
+    return nullptr;
+  }
+
+  static Json SetDate(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    return Told(SetDue(text, units.ToByte(Number(input, "begin")),
+                       units.ToByte(Number(input, "end")), DueOf(input)),
+                text, units);
+  }
+
+  // Words at the end of the task on a line that say a date, or null.
+  static Json TypedDate(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    const Moment now = Now();
+    const auto typed = FindTypedDue(text, markdown::ViewLive(text),
+                                    units.ToByte(Number(input, "at")), now);
+    if (!typed) return nullptr;
+    return {{"begin", units.FromByte(typed->begin)},
+            {"end", units.FromByte(typed->end)},
+            {"label", DateLabel(typed->due, now)},
+            {"edit", Told(WriteTypedDue(*typed), text, units)}};
+  }
+
+  // What is due, read again.
+  Json Today(const Json& /*input*/) {
+    today_.Refresh(Now());
+    return ToldToday(true);
+  }
+
+  Json ToldToday(bool done) const {
+    Json rows = Json::array();
+    for (const auto& row : today_.Rows()) {
+      const auto& task = row.task.task;
+      rows.push_back({{"kind", NameOf(row.kind)},
+                      {"title", row.title},
+                      {"when", row.when},
+                      {"note", row.note},
+                      {"overdue", row.overdue},
+                      {"open", row.open},
+                      {"done", task.done},
+                      {"id", row.task.id},
+                      {"source", task.source},
+                      {"line", task.line},
+                      {"date", Told(task.due)}});
+    }
+    return {{"rows", rows},
+            {"count", today_.Count()},
+            {"day", WriteDay(Now().day)},
+            {"found", done}};
+  }
+
+  // The row that is meant, unless the view was read again since.
+  std::optional<std::size_t> RowOf(const Json& input) const {
+    const auto row = Number(input, "row");
+    const auto& rows = today_.Rows();
+    if (row >= rows.size() || rows[row].kind != TodayRow::Kind::kTask ||
+        rows[row].task.task.source != Text(input, "source")) {
+      return std::nullopt;
+    }
+    return row;
+  }
+
+  Json TickTask(const Json& input) {
+    const auto row = RowOf(input);
+    return ToldToday(row && today_.Tick(*row, Now()));
+  }
+
+  Json MoveTask(const Json& input) {
+    const auto row = RowOf(input);
+    return ToldToday(row && today_.Move(*row, DueOf(input), Now()));
+  }
+
+  Json AddTask(const Json& input) {
+    today_.Add(settings_.task_note, Text(input, "text"), Now());
+    return ToldToday(true);
+  }
+
+  Json UndoTask(const Json& /*input*/) { return ToldToday(today_.Undo(Now())); }
+
+  Json FoldTasks(const Json& /*input*/) {
+    today_.Fold(Now());
+    return ToldToday(true);
+  }
+
+  Json LeaveToday(const Json& /*input*/) {
+    today_.Leave();
+    return Today({});
+  }
+
+  // One step of the form that asks for a date, which begins with `open`.
+  Json DateForm(const Json& input) {
+    if (input.contains("open")) picker_.emplace(Now(), DueOf(input.at("open")));
+    if (!picker_) throw std::logic_error("No date is being asked for");
+    if (input.contains("query")) picker_->SetQuery(Text(input, "query"));
+    if (input.contains("time")) picker_->SetTime(Text(input, "time"));
+    if (input.contains("choose")) picker_->Select(Number(input, "choose"));
+    if (input.contains("months")) {
+      picker_->MoveMonth(input.at("months").get<int>());
+    }
+    if (input.contains("pick")) {
+      if (const auto day = ReadDay(Text(input, "pick"))) picker_->Pick(*day);
+    }
+    Json choices = Json::array();
+    for (const auto& choice : picker_->Choices()) {
+      choices.push_back({{"label", choice.label},
+                         {"detail", choice.due ? choice.detail : ""}});
+    }
+    Json days = Json::array();
+    for (const Day day : CalendarPage(picker_->Month())) {
+      days.push_back({{"day", WriteDay(day)},
+                      {"number", static_cast<unsigned>(day.day())},
+                      {"within", day.month() == picker_->Month().month()},
+                      {"today", day == picker_->Today()},
+                      {"chosen", picker_->Chosen() == day}});
+    }
+    Json weekdays = Json::array();
+    for (int i = 0; i < 7; ++i) weekdays.push_back(WeekdayLetters(i));
+    const auto answer = picker_->Answer();
+    return {{"choices", choices},
+            {"selected",
+             picker_->Listed() ? static_cast<int>(picker_->Selected()) : -1},
+            {"month", MonthName(picker_->Month())},
+            {"weekdays", weekdays},
+            {"days", days},
+            {"time", picker_->Time()},
+            {"timeIsValid", picker_->TimeIsValid()},
+            {"answer", answer ? Told(answer->due) : Json(nullptr)}};
+  }
+
   Json Commands(const Json& /*input*/) {
     Json all = Json::array();
     for (const auto& command : kCommands) {
@@ -614,6 +809,7 @@ class Notebook::Impl {
     change("backlinks", settings_.backlinks);
     change("autoSync", settings_.auto_sync);
     change("language", settings_.language);
+    change("taskNote", settings_.task_note);
     SaveSettings(root_, settings_);
     if (sync_) sync_->SetEnabled(settings_.auto_sync);
     return Told(settings_);
@@ -759,6 +955,7 @@ class Notebook::Impl {
 
   // Overloads above are of the file, which this one would hide.
   static Json Told(const Settings& settings) { return android::Told(settings); }
+  static Json Told(const std::optional<Due>& due) { return android::Told(due); }
   static Json Told(const pdf::Format& format) { return android::Told(format); }
   static Json Told(const std::optional<markdown::TextEdit>& edit,
                    std::string_view source, const Units& units) {
@@ -816,6 +1013,8 @@ class Notebook::Impl {
   std::string shown_;
   Settings settings_;
   std::optional<Finder> finder_;
+  TodayView today_;
+  std::optional<DatePicker> picker_;
   // Held for what the thread that synchronizes also uses.
   std::mutex status_mutex_;
   sync::AutoStatus status_;

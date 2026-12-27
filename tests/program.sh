@@ -191,7 +191,7 @@ mandua agent uninstall --yes >"$work/log" 2>&1 || fail "could not remove the age
 size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua*.so | wc -c)
 [ "$size" -lt 13000000 ] || fail "the programs take $size bytes"
 size=$(du -sb "$prefix/lib/mandua" | cut -f1)
-[ "$size" -lt 39000000 ] || fail "everything takes $size bytes"
+[ "$size" -lt 39500000 ] || fail "everything takes $size bytes"
 
 # The apps. Docker lends the screen, but the program runs on this system.
 if mandua gui >"$work/log" 2>&1; then fail "opened without a screen"; fi

@@ -32,6 +32,19 @@ A line of a checklist can say when it is due, as words in its text:
 
     - [ ] Pay rent due:2027-01-01 at:21:00
 
+You need not write those words. In every app:
+
+- *Set Date* (`Ctrl+E`, or the calendar button) asks for it: `Enter` is today, or type
+  something like `fri 9pm`, `in 3 days` or `14 jan`. A line that is not a task becomes one.
+- Or end a task with the date, as in "Pay rent friday 9pm". The words are underlined, and
+  become a date on `Enter` or when you leave the line. Undo brings them back for good.
+- With live preview, the date shows as *Today, 21:00* or *Overdue 27 Dec*. Click or tap it to
+  change it.
+
+*Today* (`Ctrl+G`), above the folders, has what is due in all notes: tick it, move it to
+another day, open its note or add a task. New tasks go to the note `Tasks`, or to another
+one that you choose in the settings.
+
 `mandua today` lists what is overdue, due today and in the next seven days, from all notes.
 `mandua add "Pay rent friday 9pm"` writes a task in the note `Tasks`, and understands dates
 in English, and also in Spanish when Mandu'a is in Spanish. Without a date it is due today.

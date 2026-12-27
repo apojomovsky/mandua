@@ -18,6 +18,7 @@ if(BUILD_TESTING)
                  tests/tui_spanish_test.cc
                  tests/tui_tables_test.cc
                  tests/tui_tabs_test.cc
+                 tests/tui_tasks_test.cc
                  tests/tui_test.cc)
   target_link_libraries(mandua_terminal_tests PRIVATE mandua_tui_lib)
   mandua_discover_tests(mandua_terminal_tests)

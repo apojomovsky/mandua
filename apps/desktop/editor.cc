@@ -22,10 +22,12 @@ namespace {
 
 // The first indicator not used by lexers.
 constexpr int kLinkIndicator = wxSTC_INDIC_CONTAINER;
+constexpr int kDateIndicator = kLinkIndicator + 1;
 
 // Styles below 32 are free when the application does the styling. Each look has
 // four: plain, bold, italic and both.
 constexpr int kLooks = 5;
+constexpr int kTitleStyle = 4;
 constexpr int kCodeStyle = 4 * kLooks;
 constexpr int kBlockStyle = kCodeStyle + 1;
 constexpr int kTableStyle = kCodeStyle + 2;
@@ -35,6 +37,8 @@ constexpr int kHiddenStyle = kCodeStyle + 4;
 constexpr int kRoomStyle = kCodeStyle + 5;
 // The same for the letter in the box of a task, as wide ticked or not.
 constexpr int kTickStyle = kCodeStyle + 6;
+// Takes up room for the label of a date.
+constexpr int kDateStyle = kCodeStyle + 7;
 // Never used, so that it differs from every wanted style.
 constexpr char kNoStyle = 31;
 
@@ -174,10 +178,15 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
     const int changes = wxSTC_MOD_INSERTTEXT | wxSTC_MOD_DELETETEXT;
     const auto at = static_cast<std::size_t>(event.GetPosition());
     const auto size = static_cast<std::size_t>(event.GetLength());
+    if ((event.GetModificationType() & wxSTC_PERFORMED_UNDO) != 0) {
+      undone_ = true;
+    }
     if ((event.GetModificationType() & wxSTC_MOD_INSERTTEXT) != 0) {
+      typing_.Follow(at, 0, size);
       styles_.insert(at, size, kNoStyle);
       stale_ = true;
     } else if ((event.GetModificationType() & wxSTC_MOD_DELETETEXT) != 0) {
+      typing_.Follow(at, size, 0);
       styles_.erase(at, size);
       stale_ = true;
     }
@@ -194,7 +203,14 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
     // Showing symbols moves the text, which must not happen under a drag.
     const bool dragging = wxGetMouseState().LeftIsDown();
     const bool scrolled = (event.GetUpdated() & ~wxSTC_UPDATE_V_SCROLL) == 0;
+    if (std::exchange(undone_, false)) typing_.Undo(Contents());
     if (stale_ || !(dragging || scrolled)) ShowLive();
+    if (pending_ && LineFromPosition(GetCurrentPos()) !=
+                        LineFromPosition(static_cast<int>(pending_->begin))) {
+      CallAfter([this] {
+        FinishDate();
+      });
+    }
     scroller_->Follow();
     if (!dragging && !scrolled) {
       scroller_->Uncover(PointFromPosition(GetCurrentPos()).y);
@@ -209,6 +225,9 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
       event.Skip();
       CallAfter([this] {
         if (!wxGetMouseState().LeftIsDown()) ShowLive();
+        // Looking at another app is not leaving the line.
+        const auto* focus = wxWindow::FindFocus();
+        if (pending_ && focus != nullptr && focus != this) FinishDate();
       });
     });
   }
@@ -226,6 +245,9 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
   AutoCompSetMaxHeight(10);
   Bind(wxEVT_STC_CHARADDED, [this](wxStyledTextEvent& event) {
     if (event.GetKey() == '[') OfferNames();
+    if (event.GetKey() >= ' ') {
+      typing_.Type(static_cast<std::size_t>(GetCurrentPos()));
+    }
     event.Skip();
   });
   Bind(wxEVT_STC_AUTOCOMP_COMPLETED, [this](wxStyledTextEvent& event) {
@@ -250,6 +272,12 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
   }
   Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
     if (TickAt(event.GetPosition())) return;
+    if (const auto* date = DateAt(event.GetPosition());
+        date != nullptr && ask_date_ && !event.ShiftDown()) {
+      SetFocus();
+      GotoPos(static_cast<int>(date->end));
+      return ask_date_();
+    }
     if (event.ControlDown() && OpenDiagram(event.GetPosition())) return;
     if (event.ControlDown() && follow_) {
       if (const auto target = NoteAt(event.GetPosition())) {
@@ -337,6 +365,149 @@ void Editor::ApplyFormat(markdown::Format format) {
   if (edit) Change(*edit);
 }
 
+std::optional<Due> Editor::DueHere() {
+  return DueAt(Contents(), static_cast<std::size_t>(GetCurrentPos()));
+}
+
+void Editor::SetDate(const std::optional<Due>& due) {
+  if (GetReadOnly()) return;
+  const auto edit =
+      mandua::SetDue(Contents(), static_cast<std::size_t>(GetSelectionStart()),
+                     static_cast<std::size_t>(GetSelectionEnd()), due);
+  if (vim_.Mode() == VimMode::kVisual || vim_.Mode() == VimMode::kVisualLine) {
+    vim_.Reset();
+    ShowMode();
+  }
+  typing_.Forget();
+  if (edit) Change(*edit);
+}
+
+void Editor::FinishDate() {
+  ShowLive();
+  if (!pending_) return;
+  const auto edit = typing_.Convert(Contents(), *pending_);
+  pending_.reset();
+  // A step of its own, also while Vim makes one of all that is typed.
+  const bool inserting = vim_enabled_ && vim_.Mode() == VimMode::kInsert;
+  if (inserting) EndUndoAction();
+  BeginUndoAction();
+  SetTargetStart(static_cast<int>(edit.begin));
+  SetTargetEnd(static_cast<int>(edit.end));
+  ReplaceTargetRaw(edit.text.data(), static_cast<int>(edit.text.size()));
+  EndUndoAction();
+  if (inserting) BeginUndoAction();
+}
+
+void Editor::Adopt(const std::string& contents) {
+  const auto edit = markdown::EditBetween(Contents(), contents, 0);
+  BeginUndoAction();
+  SetTargetStart(static_cast<int>(edit.begin));
+  SetTargetEnd(static_cast<int>(edit.end));
+  ReplaceTargetRaw(edit.text.data(), static_cast<int>(edit.text.size()));
+  EndUndoAction();
+  SetSavePoint();
+}
+
+void Editor::RefreshDates() {
+  labels_.clear();
+  // Labels take another width, for which lines are laid out again.
+  styles_.assign(styles_.size(), kNoStyle);
+  StyleSetVisible(kHiddenStyle, false);
+  ShowLive();
+  Refresh();
+}
+
+const Editor::Label& Editor::LabelOf(const markdown::DateWords& date) {
+  const Moment now = Now();
+  if (now.day != labels_day_) labels_.clear();
+  labels_day_ = now.day;
+  const std::string words(Contents().substr(date.begin, date.end - date.begin));
+  const auto [found, added] =
+      labels_.try_emplace(words + (date.done ? "x" : ""));
+  Label& label = found->second;
+  if (!added) return label;
+  label.text = Utf(DateLabel(date.due, now, date.done));
+  label.late = !date.done && date.due.day < now.day;
+  label.today = !date.done && date.due.day == now.day;
+  GetTextExtent(label.text, &label.width, nullptr, nullptr, nullptr,
+                &label_font_);
+  label.width += 2 * Px(this, 7);
+  while (label.room < words.size() &&
+         TextWidth(kDateStyle, words.substr(0, label.room)) < label.width) {
+    ++label.room;
+  }
+  return label;
+}
+
+void Editor::NoticeDate() {
+  auto found =
+      GetReadOnly() ? std::nullopt : typing_.Pending(Contents(), live_, Now());
+  const bool same =
+      found.has_value() == pending_.has_value() &&
+      (!found || (found->begin == pending_->begin &&
+                  found->end == pending_->end && found->due == pending_->due));
+  if (same) return;
+  pending_ = std::move(found);
+  SetIndicatorCurrent(kDateIndicator);
+  IndicatorClearRange(0, GetTextLength());
+  if (pending_) {
+    IndicatorFillRange(static_cast<int>(pending_->begin),
+                       static_cast<int>(pending_->end - pending_->begin));
+  }
+  Refresh();
+}
+
+void Editor::DrawDates(wxGraphicsContext& gc) {
+  const Theme& colours = Colours();
+  const wxSize area = GetClientSize();
+  int height = 0;
+  int descent = 0;
+  GetTextExtent("x", nullptr, &height, &descent, nullptr, &label_font_);
+  const auto write = [&](const wxString& text, int x, int top,
+                         const wxColour& colour) {
+    gc.SetFont(label_font_, colour);
+    gc.DrawText(text, x, top + baseline_ - (height - descent));
+  };
+  const auto first = static_cast<std::size_t>(
+      PositionFromLine(DocLineFromVisible(GetFirstVisibleLine())));
+  for (const auto& date : live_.dates) {
+    if (date.end > styles_.size() || date.begin < first) continue;
+    const wxPoint at = PointFromPosition(static_cast<int>(date.begin));
+    if (at.y > area.GetHeight()) break;
+    if (styles_[date.begin] != kDateStyle) continue;
+    const Label& label = LabelOf(date);
+    const int top = at.y + baseline_ - (height - descent) - Px(this, 1);
+    gc.SetPen(*wxTRANSPARENT_PEN);
+    gc.SetBrush(wxBrush(colours.raised));
+    gc.DrawRoundedRectangle(at.x, top, label.width, height + Px(this, 2),
+                            Px(this, 5));
+    write(label.text, at.x + Px(this, 7), at.y,
+          label.late    ? colours.warning
+          : label.today ? colours.accent
+                        : colours.muted);
+  }
+  if (pending_ && pending_->end <= styles_.size()) {
+    const wxPoint at = PointFromPosition(static_cast<int>(pending_->end));
+    write(wxString::FromUTF8("\xe2\x86\x92 ") +
+              Utf(DateLabel(pending_->due, Now())),
+          at.x + Px(this, 14), at.y, colours.muted);
+  }
+}
+
+const markdown::DateWords* Editor::DateAt(const wxPoint& point) {
+  if (GetReadOnly() || !live_preview_) return nullptr;
+  const int line = LineFromPosition(PositionFromPoint(point));
+  for (const auto& date : live_.dates) {
+    const auto begin = static_cast<int>(date.begin);
+    if (LineFromPosition(begin) != line) continue;
+    if (styles_[date.begin] != kDateStyle) return nullptr;
+    const wxPoint at = PointFromPosition(begin);
+    const wxRect box(at.x, at.y, LabelOf(date).width, TextHeight(line));
+    return box.Contains(point) ? &date : nullptr;
+  }
+  return nullptr;
+}
+
 markdown::Format Editor::TextStyle() {
   return markdown::TextStyleAt(Contents(),
                                static_cast<std::size_t>(GetCurrentPos()));
@@ -398,6 +569,14 @@ void Editor::ShowLive() {
       wanted[glyph.begin + 1] = static_cast<char>(kTickStyle);
     }
   }
+  for (const auto& date : live_.dates) {
+    if (!live_preview_) break;
+    if (focused && caret > date.begin && caret < date.end) continue;
+    const auto room = date.begin + LabelOf(date).room;
+    for (auto i = date.begin; i < date.end; ++i) {
+      wanted[i] = static_cast<char>(i < room ? kDateStyle : kHiddenStyle);
+    }
+  }
   bool resized = false;
   // Only what differs is touched, so moving the cursor costs two lines.
   for (std::size_t i = 0; i < length;) {
@@ -422,6 +601,7 @@ void Editor::ShowLive() {
       vim_.Mode() == VimMode::kVisual || vim_.Mode() == VimMode::kVisualLine;
   insets_.Arrange(
       {.focused = HasFocus(), .extend = !visual, .width = InsetWidth()});
+  NoticeDate();
 }
 
 wxBitmap Editor::DrawInset(const markdown::Inset& inset, int width,
@@ -519,6 +699,7 @@ void Editor::DrawGlyphs() {
   const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
   DrawStrikes(dc);
   insets_.Paint(dc);
+  DrawDates(*gc);
   const Theme& colours = Colours();
   const wxSize area = GetClientSize();
   const auto first = static_cast<std::size_t>(
@@ -650,7 +831,7 @@ void Editor::ShowPointer(const wxPoint& point, bool control) {
   if (picture != nullptr && picture->kind != Kind::kTable) {
     pointer = wxSTC_CURSORARROW;
   }
-  if (TaskAt(point) != nullptr ||
+  if (TaskAt(point) != nullptr || DateAt(point) != nullptr ||
       (control && (diagram || (follow_ && NoteAt(point))))) {
     // Scintilla has a hand too, which wxWidgets gives no name.
     pointer = 8;
@@ -860,6 +1041,9 @@ void Editor::Load(const std::string& contents, bool read_only) {
   ClearAll();
   AppendTextRaw(contents.data(), static_cast<int>(contents.size()));
   EmptyUndoBuffer();
+  typing_ = {};
+  pending_.reset();
+  undone_ = false;
   GotoPos(0);
   SetReadOnly(read_only);
   ShowMode();
@@ -895,6 +1079,8 @@ void Editor::ApplyAppearance(const Settings& settings) {
   SetSelBackground(true, Colours().selection);
   IndicatorSetStyle(kLinkIndicator, wxSTC_INDIC_TEXTFORE);
   IndicatorSetForeground(kLinkIndicator, Colours().accent);
+  IndicatorSetStyle(kDateIndicator, wxSTC_INDIC_DOTS);
+  IndicatorSetForeground(kDateIndicator, Colours().accent);
   ApplyStyles(settings);
   CentreColumn();
 }
@@ -971,6 +1157,9 @@ void Editor::ApplyStyles(const Settings& settings) {
   StyleSetForeground(kSyntaxStyle, colours.muted);
   StyleSetVisible(kHiddenStyle, false);
   StyleSetForeground(kRoomStyle, colours.surface);
+  // As large as fits in a line, so that it is wider than any label.
+  StyleSetSizeFractional(kDateStyle, StyleGetSizeFractional(kTitleStyle));
+  StyleSetForeground(kDateStyle, colours.surface);
   // Every letter of this font is as wide as a blank, which has to be like the
   // blank of the text for the box to fit.
   StyleSetFont(kTickStyle, code);
@@ -985,6 +1174,9 @@ void Editor::ApplyStyles(const Settings& settings) {
                                    std::max(letter, 1)));
   styles_.assign(static_cast<std::size_t>(GetTextLength()), kNoStyle);
   font_size_ = settings.font_size;
+  label_font_ = body;
+  label_font_.SetFractionalPointSize(body.GetFractionalPointSize() * 0.9);
+  labels_.clear();
   baseline_ = Baseline();
   table_font_ = body;
   insets_.SetLook(kHiddenStyle, UiFont(settings.font_size - 1));

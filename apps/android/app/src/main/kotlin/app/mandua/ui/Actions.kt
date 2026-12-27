@@ -86,6 +86,9 @@ class Actions(
     /** Set while the note is on the screen; takes the commands about its text. */
     var editing: ((Command) -> Unit)? = null
 
+    /** Set with [editing]; ends what is being typed, before leaving the text. */
+    var finish: (() -> Unit)? = null
+
     /** Set with [editing]; puts text where the cursor is. */
     var insert: ((String) -> Unit)? = null
 
@@ -140,7 +143,9 @@ class Actions(
 
     fun back() {
         if (places.here == Place.Setup) return leaveSetup()
+        if (places.here == Place.Today) model.leaveToday()
         if (places.here != Place.Note) return places.back()
+        finish?.invoke()
         val before = trail.removeLastOrNull()
         if (before != null) {
             model.open(before)
@@ -149,13 +154,15 @@ class Actions(
         }
     }
 
-    /** To the list of notes. */
-    fun leaveNote() {
+    /** To where it was opened from. @param toList to the list of notes instead. */
+    fun leaveNote(toList: Boolean = false) {
+        finish?.invoke()
         trail.clear()
         scope.launch {
             // What could not be saved stays on the screen.
             model.leave().join()
-            if (model.note.value == null) places.home()
+            if (model.note.value != null) return@launch
+            if (toList) places.home() else places.leaveNote()
         }
     }
 
@@ -174,6 +181,7 @@ class Actions(
         when (command) {
             Command.QuickOpen,
             Command.Search -> places.go(Place.Find)
+            Command.Today -> places.go(Place.Today)
             Command.Settings -> places.go(Place.Settings)
             Command.About -> places.go(Place.About)
             Command.Sync -> model.synchronize { run(Command.SetUpSync) }
@@ -191,12 +199,15 @@ class Actions(
                 val id = model.note.value?.id ?: return
                 revealed = id
                 model.reveal(id)
-                leaveNote()
+                leaveNote(toList = true)
             }
             Command.Restore -> model.restoreLast { revealed = it }
             Command.InsertFile -> outside.chooseFile()
             Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }
-            Command.Preview -> reading = !reading
+            Command.Preview -> {
+                finish?.invoke()
+                reading = !reading
+            }
             // These need a dialog, which the list of notes and the note have.
             Command.NewNote,
             Command.NewFolder,
@@ -218,6 +229,7 @@ class Actions(
             Command.Bullets,
             Command.Numbers,
             Command.Tasks,
+            Command.SetDate,
             Command.Quote,
             Command.FollowLink -> editing?.invoke(command)
         }

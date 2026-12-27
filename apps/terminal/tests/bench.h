@@ -215,7 +215,8 @@ inline std::string Disk(const Bench& bench, const std::string& name = "n.md") {
 inline std::vector<std::string> Sidebar(const Bench& bench) {
   const auto screen = bench.Frame();
   std::vector<std::string> rows;
-  for (int y = 5; y < 15; ++y) {
+  // Below the row for what is due today.
+  for (int y = 6; y < 16; ++y) {
     std::string row;
     for (int x = 1; x < 31; ++x) row += screen.PixelAt(x, y).character;
     row.erase(row.find_last_not_of(' ') + 1);

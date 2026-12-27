@@ -31,6 +31,8 @@
 
 #include "mandua/about.h"
 #include "mandua/commands.h"
+#include "mandua/date_picker.h"
+#include "mandua/dates.h"
 #include "mandua/edit_session.h"
 #include "mandua/files.h"
 #include "mandua/finder.h"
@@ -46,6 +48,7 @@
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
+#include "mandua/today.h"
 #include "mandua/wiki_links.h"
 
 #include "terminal/colours.h"
@@ -86,7 +89,9 @@ enum class Mode {
   kSettings,
   kSetup,
   kFiles,
-  kMenu
+  kMenu,
+  kDate,
+  kToday
 };
 
 // What `Ctrl+T` offers, by the key that picks it.
@@ -132,7 +137,15 @@ struct Item {
 };
 
 // What a name is asked for.
-enum class Naming { kNote, kFolder, kRename, kCommand, kExport };
+enum class Naming {
+  kNote,
+  kFolder,
+  kRename,
+  kCommand,
+  kExport,
+  kTask,
+  kTaskNote
+};
 
 std::string FolderOf(const std::string& path) {
   const auto slash = path.find_last_of('/');
@@ -226,6 +239,9 @@ int AddMarked(ftxui::Elements& row, const MarkedText& marked, int columns,
 
 constexpr int kPaletteWidth = 56;
 constexpr int kPaletteRows = 12;
+// The form for a date alone, and what a terminal needs to add the calendar.
+constexpr int kDateWidth = 44;
+constexpr int kCalendarWidth = 60;
 // The note selected in the palette shows beside it if it gets this much.
 constexpr int kPeekColumns = 32;
 constexpr int kMostPeekColumns = 64;
@@ -316,8 +332,9 @@ constexpr Option kOptions[] = {
        Speak(settings.language);
      }},
 };
-// After those, a row that opens the setup.
-constexpr std::size_t kSetupRow = std::size(kOptions);
+// After those, a row that asks for a name and one that opens the setup.
+constexpr std::size_t kNoteRow = std::size(kOptions);
+constexpr std::size_t kSetupRow = kNoteRow + 1;
 
 // A menu and what is in it; null stands for a line.
 struct Menu {
@@ -440,6 +457,8 @@ class Tui : public ftxui::ComponentBase {
     name_ = ftxui::Input(&name_text_, line);
     find_ = ftxui::Input(&needle_, line);
     palette_ = ftxui::Input(&wanted_, line);
+    when_ = ftxui::Input(&when_text_, line);
+    hour_ = ftxui::Input(&hour_text_, line);
     // FTXUI shows no cursor in an empty field, so this takes its place.
     empty_ = ftxui::Renderer([] {
       auto cursor = ftxui::text(" ") | ftxui::focusCursorBarBlinking;
@@ -448,12 +467,13 @@ class Tui : public ftxui::ComponentBase {
     // Direct children, as FTXUI shows the cursor only in a component that is
     // the active child of every one above it.
     for (const ftxui::Component& part :
-         {search_, name_, find_, palette_, empty_}) {
+         {search_, name_, find_, palette_, when_, hour_, empty_}) {
       Add(part);
     }
     Guard([this] {
       Restore();
       Reload();
+      WaitForMidnight();
     });
     if (host_.mouse) host_.mouse(settings_.mouse);
   }
@@ -477,6 +497,15 @@ class Tui : public ftxui::ComponentBase {
       return wanted_.empty() ? empty_ : palette_;
     }
     if (mode_ == Mode::kSetup) return panel_;
+    if (mode_ == Mode::kDate) {
+      using Part = DatePicker::Part;
+      if (picker_->Where() == Part::kList) {
+        return when_text_.empty() ? empty_ : when_;
+      }
+      if (picker_->Where() == Part::kTime) {
+        return hour_text_.empty() ? empty_ : hour_;
+      }
+    }
     return nullptr;
   }
 
@@ -490,7 +519,14 @@ class Tui : public ftxui::ComponentBase {
       auto search = mode_ == Mode::kSearch ? Field(search_) : search_->Render();
       top = hbox({text(" / ") | color(Colours().accent), search | flex});
     }
-    auto sidebar = vbox({top, separator(),
+    std::string today = " " + Tr("Today");
+    if (const auto count = today_.Count(); count > 0) {
+      today += "  " + std::to_string(count);
+    }
+    auto today_row = text(today) | reflect(today_word_);
+    if (TodayShown()) today_row = today_row | bold | Picked();
+    if (!settings_.sidebar_visible && AtText()) today_word_ = {0, -1, 0, -1};
+    auto sidebar = vbox({top, separator(), std::move(today_row),
                          std::make_shared<Placed>([this](const Box& box) {
                            return ListView(box);
                          })}) |
@@ -500,7 +536,7 @@ class Tui : public ftxui::ComponentBase {
     const std::string& open = tab_->session.Id();
     Undraw(*root_);
     Element main = std::make_shared<Placed>([this](const Box& box) {
-      return PaneView(*root_, box);
+      return TodayShown() ? TodayBody(box) : PaneView(*root_, box);
     });
 
     const bool failed = !status_.empty() && status_ == failure_;
@@ -600,6 +636,15 @@ class Tui : public ftxui::ComponentBase {
       keys = Tr("↑↓ select  ←→ ⏎ change  Esc close");
     } else if (mode_ == Mode::kMenu) {
       keys = Tr("←→ menu  ↑↓ select  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kDate) {
+      keys = Tr("↑↓ select  Tab calendar and time  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kToday) {
+      if (status_.empty()) {
+        prompt = text(" " + Tr("⏎ open  Space tick  Ctrl+E date  a add  "
+                               "u undo")) |
+                 color(Colours().muted);
+      }
+      keys = Tr("↑↓ select  Ctrl+P open  Esc back");
     } else if (mode_ == Mode::kSetup) {
       keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kAbout) {
@@ -618,6 +663,8 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kName) {
       const bool rename = naming_ == Naming::kRename;
       const bool exports = naming_ == Naming::kExport;
+      const bool task = naming_ == Naming::kTask;
+      const bool task_note = naming_ == Naming::kTaskNote;
       const auto label =
           rename                        ? " " + Tr("New name:") + " "
           : naming_ == Naming::kCommand ? std::string(" :")
@@ -625,15 +672,19 @@ class Tui : public ftxui::ComponentBase {
               ? " " +
                     Tr("Export for {0} to:", Tr(pdf::NameOf(profile_).title)) +
                     " "
+          : task                       ? " " + Tr("New task:") + " "
+          : task_note                  ? " " + Tr("Note for new tasks:") + " "
           : naming_ == Naming::kFolder ? " " + Tr("New folder:") + " "
                                        : " " + Tr("New note:") + " ";
       prompt = hbox({text(label) | color(Colours().accent), Field(name_) | flex,
                      text(Printable(status_))});
       keys = naming_ == Naming::kCommand
                  ? Tr("⏎ run  e name  vs split  preview  qa quit  Esc cancel")
-             : exports ? Tr("⏎ export  Esc cancel")
-             : rename  ? Tr("⏎ rename  / moves to a folder  Esc cancel")
-                       : Tr("⏎ create  / puts it in a folder  Esc cancel");
+             : exports   ? Tr("⏎ export  Esc cancel")
+             : task      ? Tr("⏎ add  friday 9pm is a date  Esc cancel")
+             : task_note ? Tr("⏎ accept  Esc cancel")
+             : rename    ? Tr("⏎ rename  / moves to a folder  Esc cancel")
+                         : Tr("⏎ create  / puts it in a folder  Esc cancel");
     } else if (mode_ == Mode::kDelete) {
       prompt =
           text(" " +
@@ -651,7 +702,9 @@ class Tui : public ftxui::ComponentBase {
     shorten();
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
     auto screen =
-        vbox({mode_ == Mode::kMenu ? MenuNames() : Heading(open), separator(),
+        vbox({mode_ == Mode::kMenu ? MenuNames()
+                                   : Heading(TodayShown() ? Tr("Today") : open),
+              separator(),
               (listed ? hbox({sidebar | bgcolor(Colours().sidebar), separator(),
                               main | flex})
                       : std::move(main)) |
@@ -666,6 +719,8 @@ class Tui : public ftxui::ComponentBase {
       screen = dbox({std::move(screen), MenuView()});
     } else if (mode_ == Mode::kFiles) {
       screen = dbox({std::move(screen), FilesView()});
+    } else if (mode_ == Mode::kDate) {
+      screen = dbox({std::move(screen), DateView()});
     } else if (mode_ == Mode::kSetup) {
       // Not Placed, which would hide the cursor of its fields.
       const int columns = screen_box_.x_max - screen_box_.x_min + 1;
@@ -704,8 +759,24 @@ class Tui : public ftxui::ComponentBase {
            mode_ == Mode::kFormat ||
            ((mode_ == Mode::kPalette || mode_ == Mode::kSettings ||
              mode_ == Mode::kFiles || mode_ == Mode::kSetup ||
-             mode_ == Mode::kMenu) &&
+             mode_ == Mode::kMenu || mode_ == Mode::kDate) &&
             back_ == Mode::kEditor);
+  }
+
+  // Whether what is due takes the place of the notes, even below a question.
+  bool TodayShown() const {
+    return mode_ == Mode::kToday ||
+           ((mode_ == Mode::kPalette || mode_ == Mode::kSettings ||
+             mode_ == Mode::kMenu || mode_ == Mode::kDate ||
+             mode_ == Mode::kName) &&
+            back_ == Mode::kToday);
+  }
+
+  // Where to go back to from what is about to be opened.
+  Mode Here() const {
+    return Editing()      ? Mode::kEditor
+           : TodayShown() ? Mode::kToday
+                          : Mode::kList;
   }
 
   // Also while something is asked about the note being edited.
@@ -759,7 +830,7 @@ class Tui : public ftxui::ComponentBase {
         label += folded ? "▸ " : "▾ ";
       }
       auto row = text(Shorten(label + entry.name, box.x_max - box.x_min + 1));
-      if (i == selected_) {
+      if (i == selected_ && !TodayShown()) {
         // Quieter while the keys go to the note.
         row = Editing() ? row | bold | Picked()
                         : row | bold | color(Colours().accent) | inverted;
@@ -854,9 +925,13 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kSettings) return PointSettings(mouse);
     if (mode_ == Mode::kMenu) return PointMenu(mouse);
+    if (mode_ == Mode::kDate) return PointDate(mouse);
     if (mode_ == Mode::kSetup) {
       panel_->Point(mouse);
       return ClosePanel();
+    }
+    if (mode_ == Mode::kToday && today_box_.Contain(mouse.x, mouse.y)) {
+      return PointToday(mouse);
     }
     if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
       return Wheel(mouse.x, mouse.y,
@@ -903,7 +978,9 @@ class Tui : public ftxui::ComponentBase {
       }
     }
     if (menu_word_.Contain(mouse.x, mouse.y)) return OpenMenu();
+    if (today_word_.Contain(mouse.x, mouse.y)) return ShowToday();
     if (list_box_.Contain(mouse.x, mouse.y)) return ClickList(mouse, twice);
+    if (mode_ == Mode::kToday) return;
     if (const auto [pane, tab] = TabAt(mouse.x, mouse.y); tab != nullptr) {
       if (tab == pane->shown && mouse.x == pane->close_x) {
         return CloseTab(*tab);
@@ -1192,6 +1269,10 @@ class Tui : public ftxui::ComponentBase {
         return ShowDiagram(*source);
       }
     }
+    if (tab_->editor->PickDate(x, y)) {
+      Edit();
+      return SetDate();
+    }
     if (tab_->editor->TickAt(x, y)) {
       if (!Editing()) SaveTick();
       return;
@@ -1291,7 +1372,11 @@ class Tui : public ftxui::ComponentBase {
       panel_->OnEvent(std::move(event));
       return ClosePanel();
     }
+    if (mode_ == Mode::kDate) return HandleDate(std::move(event));
     if (event == Event::F10 || event == kMenuKey) return OpenMenu();
+    if (event == Event::CtrlE) return SetDate();
+    if (event == Event::CtrlG) return Today();
+    if (mode_ == Mode::kToday && HandleToday(event)) return;
     if (event == kReadKey) return SwitchPreview();
     if (event == Event::CtrlP) return QuickOpen();
     if (event == Event::CtrlW) return CloseCurrent();
@@ -1527,6 +1612,7 @@ class Tui : public ftxui::ComponentBase {
     } else {
       const bool typed = tab_->editor->Typing();
       if (!tab_->editor->OnEvent(event) && event == Event::Escape) {
+        tab_->editor->FinishDate();
         if (Save()) Leave();
       } else if (typed && !tab_->editor->Typing()) {
         Save();
@@ -1586,8 +1672,11 @@ class Tui : public ftxui::ComponentBase {
                        : mode_ == Mode::kFiles   ? palette_
                                                  : nullptr;
     // In the list the text would be taken for commands.
-    if (field == nullptr) return;
+    if (field == nullptr && mode_ != Mode::kDate) return;
     text.resize(std::min(text.find('\n'), text.size()));
+    if (mode_ == Mode::kDate) {
+      return HandleDate(Event::Character(std::move(text)));
+    }
     field->OnEvent(Event::Character(std::move(text)));
     if (mode_ == Mode::kSearch) Reload();
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles) FillPalette();
@@ -1595,6 +1684,16 @@ class Tui : public ftxui::ComponentBase {
 
   void Autosave() {
     if (Dirty()) Save();
+    if (Now().day != day_) RefreshToday();
+    WaitForMidnight();
+  }
+
+  // What is due changes then. Whatever is scheduled before it asks again.
+  void WaitForMidnight() {
+    if (!host_.schedule) return;
+    const auto left = std::chrono::hours(24) - Now().time;
+    host_.schedule(static_cast<int>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(left).count()));
   }
 
   static void ScrollPreview(Tab& tab, int rows) {
@@ -1679,6 +1778,19 @@ class Tui : public ftxui::ComponentBase {
       RunFromList(name_text_);
     } else if (event == Event::Return && naming_ == Naming::kExport) {
       ExportPdf();
+    } else if (event == Event::Return && naming_ == Naming::kTask) {
+      mode_ = back_;
+      EditToday([this] {
+        today_.Add(settings_.task_note, name_text_, Now());
+        return true;
+      });
+    } else if (event == Event::Return && naming_ == Naming::kTaskNote) {
+      mode_ = back_;
+      ChangeSettings([this](Settings& settings) {
+        if (name_text_.find_first_not_of(' ') != std::string::npos) {
+          settings.task_note = name_text_;
+        }
+      });
     } else if (event == Event::Return) {
       CreateNote(name_text_);
     } else {
@@ -1688,9 +1800,11 @@ class Tui : public ftxui::ComponentBase {
 
   void AskName(Naming naming) {
     if (!Save()) return;
-    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    back_ = Here();
     name_text_.clear();
-    if (naming == Naming::kRename) {
+    if (naming == Naming::kTaskNote) {
+      name_text_ = settings_.task_note;
+    } else if (naming == Naming::kRename) {
       name_text_ = target_.path;
     } else if (back_ == Mode::kList && chosen_.folder && !rows_.empty()) {
       name_text_ = chosen_.path + "/";
@@ -2010,7 +2124,7 @@ class Tui : public ftxui::ComponentBase {
   void Press(const Event& key) {
     if (EditNote()) tab_->editor->OnEvent(key);
   }
-  void Undo() { Press(Event::CtrlZ); }
+  void Undo() { mode_ == Mode::kToday ? UndoToday() : Press(Event::CtrlZ); }
   void Redo() { Press(Event::CtrlY); }
   void Cut() { Press(Event::CtrlX); }
   void Copy() { Press(Event::CtrlC); }
@@ -2028,7 +2142,7 @@ class Tui : public ftxui::ComponentBase {
   void OpenMenu() {
     // A question is left without an answer.
     if (mode_ == Mode::kName || mode_ == Mode::kDelete) mode_ = back_;
-    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    back_ = Here();
     mode_ = Mode::kMenu;
     status_.clear();
     menus_ = BuildMenus();
@@ -2071,7 +2185,7 @@ class Tui : public ftxui::ComponentBase {
   void RunMenu() {
     const auto* command = menus_[menu_].rows[menu_row_];
     mode_ = back_;
-    (this->*ActionOf(command->id).run)();
+    RunAction(ActionOf(command->id));
   }
 
   void PointMenu(const ftxui::Mouse& mouse) {
@@ -2276,7 +2390,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void OpenSettings() {
-    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    back_ = Here();
     mode_ = Mode::kSettings;
     status_.clear();
     option_ = 0;
@@ -2302,6 +2416,10 @@ class Tui : public ftxui::ComponentBase {
       mode_ = back_;
       return SetUpSync();
     }
+    if (option_ == kNoteRow) {
+      mode_ = back_;
+      return AskName(Naming::kTaskNote);
+    }
     ChangeSettings([&](Settings& settings) {
       kOptions[option_].change(settings, step);
     });
@@ -2326,6 +2444,8 @@ class Tui : public ftxui::ComponentBase {
       rows.push_back({Offer::Kind::kCommand, "", Tr(option.name),
                       "‹ " + option.value(settings_) + " ›"});
     }
+    rows.push_back({Offer::Kind::kCommand, "", Tr("Note for new tasks"),
+                    settings_.task_note});
     rows.push_back(
         {Offer::Kind::kCommand, "", Tr("Sync server"), Tr("set up…")});
     return Overlay(ftxui::text(Tr("Settings")) | ftxui::bold, std::move(rows),
@@ -2517,6 +2637,7 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+T l", &Tui::Format<Format::kBullets>, CommandId::kBullets, 0},
         {"Ctrl+T n", &Tui::Format<Format::kNumbers>, CommandId::kNumbers, 0},
         {"Ctrl+T c", &Tui::Format<Format::kTasks>, CommandId::kTasks, 0},
+        {"Ctrl+E", &Tui::SetDate, CommandId::kSetDate, 0},
         {"Ctrl+T q", &Tui::Format<Format::kQuote>, CommandId::kQuote, 0},
         {"Ctrl+T x", &Tui::ToggleTask, CommandId::kToggleTask, 0},
         {">", &Tui::CommandPalette, CommandId::kPalette, '>'},
@@ -2527,6 +2648,7 @@ class Tui : public ftxui::ComponentBase {
         {"", &Tui::ToggleVim, CommandId::kVim, 0},
         {"m", &Tui::ToggleMouse, CommandId::kMouse, 'm'},
         {"Ctrl+P", &Tui::QuickOpen, CommandId::kQuickOpen, 0},
+        {"Ctrl+G", &Tui::Today, CommandId::kToday, 'g'},
         {"Ctrl+]", &Tui::FollowLink, CommandId::kFollowLink, 0},
         {"", &Tui::Reveal, CommandId::kReveal, 0},
         {"", &Tui::About, CommandId::kAbout, 0},
@@ -2550,12 +2672,444 @@ class Tui : public ftxui::ComponentBase {
                          });
   }
 
+  // Runs a command chosen by name. Most are about notes, not what is due.
+  void RunAction(const Action& action) {
+    if (mode_ == Mode::kToday && action.id != CommandId::kUndo &&
+        action.id != CommandId::kSetDate && action.id != CommandId::kToday &&
+        action.id != CommandId::kSettings) {
+      mode_ = Mode::kList;
+    }
+    (this->*action.run)();
+  }
+
+  // The date of a task --------------------------------------------------------
+
+  void SetDate() {
+    std::optional<Due> before;
+    if (mode_ == Mode::kToday) {
+      const auto* row = TaskRow();
+      if (row == nullptr) return;
+      before = row->task.task.due;
+      back_ = Mode::kToday;
+    } else {
+      if (!EditNote() || tab_->session.ReadOnly()) return;
+      tab_->editor->FinishDate();
+      before = tab_->editor->DueHere();
+      back_ = Mode::kEditor;
+    }
+    picker_.emplace(Now(), before);
+    when_text_.clear();
+    hour_text_ = picker_->Time();
+    line_cursor_ = 0;
+    status_.clear();
+    mode_ = Mode::kDate;
+  }
+
+  bool HasCalendar() const {
+    return screen_box_.x_max - screen_box_.x_min + 1 >= kCalendarWidth;
+  }
+
+  void GoToPart(DatePicker::Part part) {
+    picker_->GoTo(part);
+    line_cursor_ =
+        static_cast<int>(part == DatePicker::Part::kTime ? hour_text_.size()
+                                                         : when_text_.size());
+  }
+
+  void HandleDate(Event event) {
+    using Part = DatePicker::Part;
+    const Part part = picker_->Where();
+    const bool calendar = part == Part::kCalendar;
+    if (event == Event::Escape || event == Event::CtrlE) {
+      mode_ = back_;
+    } else if (event == Event::Return) {
+      AcceptDate();
+    } else if (event == Event::Tab || event == Event::TabReverse) {
+      const int step = event == Event::Tab ? 1 : 2;
+      auto next = static_cast<Part>((static_cast<int>(part) + step) % 3);
+      if (next == Part::kCalendar && !HasCalendar()) {
+        next = event == Event::Tab ? Part::kTime : Part::kList;
+      }
+      GoToPart(next);
+    } else if (event == Event::PageUp || event == Event::PageDown) {
+      picker_->MoveMonth(event == Event::PageUp ? -1 : 1);
+    } else if (event == Event::ArrowUp || event == Event::ArrowDown) {
+      const int step = event == Event::ArrowUp ? -1 : 1;
+      if (calendar) picker_->MoveDay(7 * step);
+      if (part == Part::kList) picker_->Step(step);
+    } else if (calendar) {
+      if (event == Event::ArrowLeft) picker_->MoveDay(-1);
+      if (event == Event::ArrowRight) picker_->MoveDay(1);
+    } else if (part == Part::kTime) {
+      hour_->OnEvent(std::move(event));
+      picker_->SetTime(hour_text_);
+    } else if (event == Event::Delete && when_text_.empty()) {
+      FinishForm({});
+    } else {
+      const std::string before = when_text_;
+      when_->OnEvent(std::move(event));
+      if (when_text_ != before) picker_->SetQuery(when_text_);
+    }
+  }
+
+  void AcceptDate() {
+    if (const auto answer = picker_->Answer()) return FinishForm(*answer);
+    if (!picker_->TimeIsValid()) GoToPart(DatePicker::Part::kTime);
+  }
+
+  void FinishForm(DateAnswer answer) {
+    mode_ = back_;
+    if (mode_ != Mode::kToday) return tab_->editor->SetDate(answer.due);
+    EditToday([&] {
+      return today_.Move(today_at_, answer.due, Now());
+    });
+  }
+
+  void PointDate(const ftxui::Mouse& mouse) {
+    using ftxui::Mouse;
+    if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
+      return picker_->MoveMonth(mouse.button == Mouse::WheelUp ? -1 : 1);
+    }
+    if (mouse.button != Mouse::Left || mouse.motion != Mouse::Pressed) return;
+    const auto in = [&mouse](const ftxui::Box& box) {
+      return box.Contain(mouse.x, mouse.y);
+    };
+    if (!in(date_box_)) {
+      mode_ = back_;
+      return;
+    }
+    for (std::size_t i = 0; i < choice_boxes_.size(); ++i) {
+      if (!in(choice_boxes_[i])) continue;
+      picker_->Select(i);
+      return AcceptDate();
+    }
+    if (in(hour_box_)) return GoToPart(DatePicker::Part::kTime);
+    if (!HasCalendar()) return;
+    if (in(month_boxes_[0])) return picker_->MoveMonth(-1);
+    if (in(month_boxes_[1])) return picker_->MoveMonth(1);
+    const auto page = CalendarPage(picker_->Month());
+    for (std::size_t i = 0; i < page.size(); ++i) {
+      if (!in(day_boxes_[i])) continue;
+      picker_->Pick(page[i]);
+      return AcceptDate();
+    }
+  }
+
+  Element DateView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    using Part = DatePicker::Part;
+    const auto& choices = picker_->Choices();
+    choice_boxes_.assign(choices.size(), {0, -1, 0, -1});
+    Elements list;
+    for (std::size_t i = 0; i < choices.size(); ++i) {
+      auto row = hbox({text(" " + choices[i].label), filler(),
+                       text(choices[i].detail + " ")});
+      const bool on = i == picker_->Selected() && picker_->Listed();
+      row = on ? row | Picked() | bold : row;
+      list.push_back(row | reflect(choice_boxes_[i]));
+    }
+    if (list.empty()) {
+      list.push_back(text(" " + Tr("No such date")) | color(Colours().muted));
+    }
+    Element middle = vbox(std::move(list)) | flex;
+    if (HasCalendar()) {
+      middle = hbox({std::move(middle), separator(), CalendarView()});
+    }
+    const auto field = [this](const Component& of, Part part) {
+      return picker_->Where() == part ? Field(of) : of->Render();
+    };
+    Element time = field(hour_, Part::kTime);
+    if (hour_text_.empty() && picker_->Where() != Part::kTime) {
+      time = text(Tr("none")) | color(Colours().muted);
+    } else if (!picker_->TimeIsValid()) {
+      time = time | color(Colours().warning);
+    }
+    Element query = field(when_, Part::kList);
+    if (when_text_.empty() && picker_->Where() != Part::kList) query = text("");
+    auto hint = text(" " + Tr("fri 9pm, in 3 days, 14 jan") + " ") |
+                color(Colours().muted);
+    auto box =
+        vbox({hbox({text(" "), std::move(query) | flex, std::move(hint)}),
+              separator(), std::move(middle) | size(HEIGHT, EQUAL, 8),
+              separator(),
+              hbox({text(" " + Tr("Time") + "  "), std::move(time) | flex}) |
+                  reflect(hour_box_)}) |
+        border |
+        size(WIDTH, EQUAL, HasCalendar() ? kCalendarWidth - 4 : kDateWidth) |
+        bgcolor(Colours().sidebar) | clear_under | reflect(date_box_);
+    return vbox({text(""), hbox({filler(), std::move(box), filler()})});
+  }
+
+  Element CalendarView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const Day month = picker_->Month();
+    Elements weeks;
+    weeks.push_back(hbox(
+        {text(" < ") | color(Colours().accent) | reflect(month_boxes_[0]),
+         text(MonthName(month)) | hcenter | flex,
+         text(" > ") | color(Colours().accent) | reflect(month_boxes_[1])}));
+    Elements names;
+    for (int i = 0; i < 7; ++i) {
+      names.push_back(text(" " + WeekdayLetters(i)));
+    }
+    names.push_back(text(" "));
+    weeks.push_back(hbox(std::move(names)) | color(Colours().muted));
+    const auto page = CalendarPage(month);
+    const auto chosen = picker_->Chosen();
+    for (std::size_t week = 0; week < page.size() / 7; ++week) {
+      Elements days;
+      for (std::size_t i = week * 7; i < week * 7 + 7; ++i) {
+        const Day day = page[i];
+        const auto number = std::to_string(static_cast<unsigned>(day.day()));
+        auto cell = text(number.size() < 2 ? " " + number : number);
+        if (day == picker_->Today()) {
+          cell = cell | bold | color(Colours().accent) | underlined;
+        } else if (day.month() != month.month()) {
+          cell = cell | color(Colours().muted);
+        }
+        if (chosen == day) cell = cell | inverted;
+        days.push_back(text(" "));
+        days.push_back(cell | reflect(day_boxes_[i]));
+      }
+      days.push_back(text(" "));
+      weeks.push_back(hbox(std::move(days)));
+    }
+    return vbox(std::move(weeks)) | size(WIDTH, EQUAL, 22);
+  }
+
+  // What is due --------------------------------------------------------------
+
+  void Today() { mode_ == Mode::kToday ? LeaveToday() : ShowToday(); }
+
+  void ShowToday() {
+    if (!tab_->session.Id().empty()) tab_->editor->FinishDate();
+    if (!Save()) return;
+    tab_->editor->SetEditing(false);
+    status_.clear();
+    today_.Leave();
+    workspace_.InvalidateIndex();
+    mode_ = Mode::kToday;
+    RefreshToday();
+    today_at_ = today_top_ = 0;
+    if (!Actionable(today_at_)) StepToday(1);
+  }
+
+  void LeaveToday() {
+    mode_ = Mode::kList;
+    status_.clear();
+    today_.Leave();
+    Reload();
+  }
+
+  void RefreshToday() {
+    const Moment now = Now();
+    day_ = now.day;
+    today_.Refresh(now);
+    const auto count = today_.Rows().size();
+    if (today_at_ >= count) today_at_ = count - 1;
+    if (!Actionable(today_at_)) StepToday(1);
+    if (!Actionable(today_at_)) StepToday(-1);
+  }
+
+  // Whether a row can be selected.
+  bool Actionable(std::size_t row) const {
+    if (row >= today_.Rows().size()) return false;
+    const auto kind = today_.Rows()[row].kind;
+    return kind == TodayRow::Kind::kTask || kind == TodayRow::Kind::kFold;
+  }
+
+  // The selected task, if one is.
+  const TodayRow* TaskRow() const {
+    if (!Actionable(today_at_)) return nullptr;
+    const auto& row = today_.Rows()[today_at_];
+    return row.kind == TodayRow::Kind::kTask ? &row : nullptr;
+  }
+
+  void StepToday(int step) {
+    const auto count = std::ssize(today_.Rows());
+    for (auto row = static_cast<std::ptrdiff_t>(today_at_) + step;
+         row >= 0 && row < count; row += step) {
+      if (!Actionable(static_cast<std::size_t>(row))) continue;
+      today_at_ = static_cast<std::size_t>(row);
+      return;
+    }
+  }
+
+  // Changes files, and then the tabs that show them.
+  template <typename Action>
+  void EditToday(Action action) {
+    if (!Save()) return;
+    status_.clear();
+    const auto* row = TaskRow();
+    const std::string title = row != nullptr ? row->title : "";
+    const bool done = action();
+    for (auto* tab : AllTabs()) {
+      if (!tab->session.Refresh()) continue;
+      if (tab->session.Id().empty()) {
+        Drop(*tab);
+      } else if (tab->session.ReadOnly()) {
+        LoadAgain(*tab);
+      } else {
+        tab->editor->Adopt(tab->session.Contents());
+      }
+    }
+    Relist();
+    // The same one, if it moved a little.
+    for (std::size_t i = 0; i < today_.Rows().size(); ++i) {
+      if (Actionable(i) && today_.Rows()[i].title == title) {
+        today_at_ = i;
+        break;
+      }
+    }
+    if (!done) status_ = Tr("That task is not there any more");
+  }
+
+  void TickSelected() {
+    if (TaskRow() == nullptr) return FoldToday();
+    EditToday([this] {
+      return today_.Tick(today_at_, Now());
+    });
+  }
+
+  void UndoToday() {
+    EditToday([this] {
+      return today_.Undo(Now());
+    });
+  }
+
+  void FoldToday() {
+    if (Actionable(today_at_)) today_.Fold(Now());
+  }
+
+  void OpenSelected() {
+    const auto* row = TaskRow();
+    if (row == nullptr) return FoldToday();
+    const DueTask due = row->task;
+    mode_ = Mode::kList;
+    query_.clear();
+    Show(due.id);
+    if (tab_->session.Id() != due.id) return;
+    tab_->kept = true;
+    Edit();
+    tab_->editor->SetCursor(EndOfTask(tab_->editor->Text(), due.task));
+  }
+
+  // False for the keys that mean the same everywhere.
+  bool HandleToday(const Event& event) {
+    const std::string key = event.is_character() ? event.input() : "";
+    if (event == Event::ArrowUp || key == "k") {
+      StepToday(-1);
+    } else if (event == Event::ArrowDown || key == "j") {
+      StepToday(1);
+    } else if (event == Event::PageUp || event == Event::PageDown) {
+      for (int i = 0; i < 10; ++i) StepToday(event == Event::PageUp ? -1 : 1);
+    } else if (key == " ") {
+      TickSelected();
+    } else if (event == Event::Return) {
+      OpenSelected();
+    } else if (event == Event::CtrlZ || key == "u") {
+      UndoToday();
+    } else if (key == "a" || key == "n") {
+      AskName(Naming::kTask);
+    } else if (event == Event::Escape || event == Event::CtrlW || key == "q" ||
+               key == "g") {
+      LeaveToday();
+    } else if (!key.empty()) {
+      return true;
+    } else {
+      if (event == Event::CtrlP) return false;
+      mode_ = Mode::kList;
+      return false;
+    }
+    return true;
+  }
+
+  void PointToday(const ftxui::Mouse& mouse) {
+    using ftxui::Mouse;
+    if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
+      return StepToday(mouse.button == Mouse::WheelUp ? -1 : 1);
+    }
+    if (mouse.button != Mouse::Left || mouse.motion != Mouse::Pressed) return;
+    const auto row =
+        today_top_ + static_cast<std::size_t>(mouse.y - today_box_.y_min);
+    if (!Actionable(row)) return;
+    today_at_ = row;
+    const int x = mouse.x - today_box_.x_min;
+    if (TaskRow() == nullptr) return FoldToday();
+    if (x <= 2) return TickSelected();
+    const auto& when = today_.Rows()[row].when;
+    if (x < when_column_ && x >= when_column_ - ftxui::string_width(when)) {
+      return SetDate();
+    }
+    OpenSelected();
+  }
+
+  Element TodayBody(const ftxui::Box& box) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    using Kind = TodayRow::Kind;
+    today_box_ = box;
+    const auto& rows = today_.Rows();
+    const int columns = box.x_max - box.x_min + 1;
+    const auto height =
+        static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
+    // The first task brings its heading along.
+    const std::size_t first = today_at_ <= 1 ? 0 : today_at_;
+    today_top_ = std::min(today_top_, first);
+    if (today_at_ >= today_top_ + height) today_top_ = today_at_ - height + 1;
+    int when_width = 0;
+    for (const auto& row : rows) {
+      if (row.kind != Kind::kTask) continue;
+      when_width = std::max(when_width, string_width(row.when));
+    }
+    // What to do matters more than where it is written.
+    const int note_width = columns < 40 ? 0 : std::min(columns / 4, 24);
+    when_column_ = columns - note_width - 2;
+    const int title_width = when_column_ - when_width - 5;
+    Elements shown;
+    const auto last = std::min(rows.size(), today_top_ + height);
+    for (std::size_t i = today_top_; i < last; ++i) {
+      const TodayRow& row = rows[i];
+      if (row.kind == Kind::kHeading) {
+        shown.push_back(text(" " + row.title) | bold);
+        continue;
+      }
+      if (row.kind == Kind::kRemark) {
+        shown.push_back(text("   " + row.title) | color(Colours().muted));
+        continue;
+      }
+      Element line;
+      if (row.kind == Kind::kFold) {
+        line = hbox({text(row.open ? " ▾ " : " ▸ "), text(row.title),
+                     text("  " + row.when) | color(Colours().muted), filler()});
+      } else {
+        const bool done = row.task.task.done;
+        auto title = text(Shorten(Printable(row.title), title_width));
+        if (done) title = title | color(Colours().muted) | strikethrough;
+        title = hbox({std::move(title), filler()}) |
+                size(WIDTH, EQUAL, title_width);
+        const int blanks = when_width - string_width(row.when);
+        line =
+            hbox({text(done ? " ☑ " : " ☐ ") | color(Colours().accent),
+                  std::move(title),
+                  text(std::string(static_cast<std::size_t>(2 + blanks), ' ')),
+                  text(row.when) |
+                      color(row.overdue ? Colours().warning : Colours().muted),
+                  text("  " + Shorten(Printable(row.note), note_width)) |
+                      color(Colours().muted),
+                  filler()});
+      }
+      if (i == today_at_) line = line | bold | Picked();
+      shown.push_back(std::move(line));
+    }
+    return vbox(std::move(shown));
+  }
+
   void QuickOpen() { OpenPalette(""); }
   void CommandPalette() { OpenPalette(">"); }
 
   void OpenPalette(std::string wanted) {
     if (!Save()) return;
-    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    back_ = Here();
     mode_ = Mode::kPalette;
     status_.clear();
     // It may have changed since.
@@ -2777,7 +3331,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kFiles) return AcceptFile(offer);
     mode_ = back_;
     if (offer.kind == Offer::Kind::kCommand) {
-      (this->*Named(offer.key)->run)();
+      RunAction(*Named(offer.key));
     } else if (offer.kind == Offer::Kind::kCreate) {
       CreateNote(offer.key);
     } else {
@@ -2903,6 +3457,7 @@ class Tui : public ftxui::ComponentBase {
       panel_->OnEvent(Event::Escape);
       return;
     }
+    if (Editing()) tab_->editor->FinishDate();
     if (Save() || quit_armed_) {
       quit_done_ = true;
       return quit_();
@@ -2926,6 +3481,7 @@ class Tui : public ftxui::ComponentBase {
         notice_ = Tr("Changed on disk! Your version is in {0} (Esc to dismiss)",
                      result->id);
       }
+      if (result) RefreshToday();
       return true;
     } catch (const std::exception& error) {
       status_ = failure_ = Tr("Save failed: {0}", error.what());
@@ -3074,6 +3630,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void SwitchTo(Tab& tab) {
+    if (Editing()) tab_->editor->FinishDate();
     if (!Save()) return;
     if (mode_ == Mode::kFind || mode_ == Mode::kFormat) mode_ = Mode::kEditor;
     Activate(tab);
@@ -3472,6 +4029,7 @@ class Tui : public ftxui::ComponentBase {
     offers_setup_ = query_.empty() && entries_.empty() &&
                     sync::OffersSetup(workspace_.Root());
     Arrange();
+    RefreshToday();
   }
 
   // Only called while the note is saved, so reopening cannot lose edits.
@@ -3547,6 +4105,27 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component name_;
   ftxui::Component find_;
   ftxui::Component palette_;
+  // The fields of the form for a date, and its state.
+  ftxui::Component when_;
+  ftxui::Component hour_;
+  std::string when_text_;
+  std::string hour_text_;
+  std::optional<DatePicker> picker_;
+  ftxui::Box date_box_{0, -1, 0, -1};
+  ftxui::Box hour_box_{0, -1, 0, -1};
+  std::deque<ftxui::Box> choice_boxes_;
+  ftxui::Box month_boxes_[2];
+  ftxui::Box day_boxes_[kCalendarDays];
+  // What is due, on which day, and the selected row and the first one drawn.
+  TodayView today_{workspace_};
+  Day day_;
+  std::size_t today_at_ = 0;
+  std::size_t today_top_ = 0;
+  // Just past the dates, from the left of the view.
+  int when_column_ = 0;
+  ftxui::Box today_box_{0, -1, 0, -1};
+  // The row that opens it.
+  ftxui::Box today_word_{0, -1, 0, -1};
   ftxui::Component empty_;
   // What is typed in the palette, the notes it looks in and what it offers.
   std::string wanted_;

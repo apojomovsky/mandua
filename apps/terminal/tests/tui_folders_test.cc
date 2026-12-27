@@ -138,7 +138,7 @@ TEST_CASE("folders: notes and folders are moved by dragging") {
   bench.Press(Event::Escape, 2);
   // Rows: a, x, b, y, n.
   const auto at = [](int row) {
-    return Pointer{4, 5 + row};
+    return Pointer{4, 6 + row};
   };
   DragTo(bench, at(4), at(0));
   CHECK(Sidebar(bench) == Rows{" ▾ a", "   n", "   x", " ▾ b", "   y"});

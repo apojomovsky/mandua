@@ -18,6 +18,7 @@
 #include "mandua/format.h"
 #include "mandua/live_view.h"
 #include "mandua/settings.h"
+#include "mandua/tasks.h"
 #include "mandua/vim.h"
 
 #include "terminal/table_text.h"
@@ -183,6 +184,31 @@ class Editor : public ftxui::ComponentBase {
 
   /** @brief Ticks or unticks the task on the line of the cursor. */
   void ToggleTask();
+
+  /** @brief Gets the date of the task with the cursor.
+   * @return When it is due, if it says so.
+   */
+  [[nodiscard]] std::optional<Due> DueHere() const;
+
+  /** @brief Sets the date of the selected lines, which become tasks.
+   * @param due The date; empty for none.
+   */
+  void SetDate(const std::optional<Due>& due);
+
+  /** @brief Turns a date that is being typed as words into a date. */
+  void FinishDate();
+
+  /** @brief Goes to the task whose date is drawn at a place, if any.
+   * @param x Column of the screen.
+   * @param y Row of the screen.
+   * @return False if there is no date.
+   */
+  bool PickDate(int x, int y);
+
+  /** @brief Takes contents that were written to the file, as an edit.
+   * @param contents What the file has.
+   */
+  void Adopt(std::string_view contents);
 
   /** @brief Selects the whole note. */
   void SelectAll();
@@ -389,6 +415,9 @@ class Editor : public ftxui::ComponentBase {
   [[nodiscard]] Hit HitAt(int x, int y) const;
   [[nodiscard]] Reveal Shown() const;
   void Tick(const markdown::Glyph& glyph);
+  void Put(const markdown::TextEdit& edit);
+  void NoticeDate();
+  bool HandleKey(const ftxui::Event& event);
   [[nodiscard]] Spot Back(Spot from, std::size_t rows) const;
   void KeepVisible();
   void Draw(ftxui::Screen& screen, const ftxui::Box& box, bool focused);
@@ -468,6 +497,9 @@ class Editor : public ftxui::ComponentBase {
   bool grouping_ = false;
   bool group_open_ = false;
   bool sealed_ = true;
+
+  DateTyping typing_;
+  std::optional<TypedDue> pending_;
 
   Vim vim_;
   // Terminals do not let the clipboard be read, so this is what was copied.

@@ -48,7 +48,7 @@ fun App(actions: Actions) {
 
     LaunchedEffect(note == null) {
         // It was deleted somewhere else, or by the user.
-        if (note == null && places.has(Place.Note)) places.home()
+        if (note == null && places.has(Place.Note)) places.leaveNote()
     }
     LaunchedEffect(message) {
         val now = message ?: return@LaunchedEffect
@@ -67,6 +67,7 @@ fun App(actions: Actions) {
         while (true) {
             delay(30_000)
             model.readSync()
+            model.passTime()
         }
     }
     BackHandler(places.canLeave) {
@@ -92,6 +93,7 @@ fun App(actions: Actions) {
                         Place.Notes -> NotesScreen(actions)
                         Place.Find -> FindScreen(actions)
                         Place.Note -> NoteScreen(actions)
+                        Place.Today -> TodayScreen(actions)
                         Place.Setup -> SetupScreen(actions)
                         Place.AddDevice -> AddDeviceScreen(actions)
                         Place.Settings -> SettingsScreen(actions)

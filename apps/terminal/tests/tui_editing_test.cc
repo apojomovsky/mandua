@@ -217,7 +217,8 @@ TEST_CASE("terminal: text is found within the note") {
 
 TEST_CASE("terminal: notes save themselves after a pause") {
   Bench bench("a", "autosave_ms=500\n");
-  CHECK(bench.scheduled == 0);
+  // It waits for midnight, when what is due changes.
+  CHECK(bench.scheduled > 500);
   Type(bench.tui, "b");
   CHECK(bench.scheduled == 500);
   CHECK(Draw(bench.tui).find("Unsaved") != std::string::npos);

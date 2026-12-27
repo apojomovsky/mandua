@@ -15,6 +15,9 @@ sealed interface Place {
 
     @Serializable data object Note : Place
 
+    /** What is due. */
+    @Serializable data object Today : Place
+
     @Serializable data object Setup : Place
 
     @Serializable data object AddDevice : Place
@@ -54,6 +57,11 @@ class Places(saved: String? = null) {
 
     fun back() {
         if (canLeave) stack = stack.dropLast(1)
+    }
+
+    /** Out of the open note, to where it was opened. */
+    fun leaveNote() {
+        stack = stack.takeWhile { it == Place.Notes || it == Place.Today }
     }
 
     /** To the notes. */

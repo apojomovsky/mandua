@@ -58,6 +58,8 @@ import app.mandua.core.PdfProfile
 import app.mandua.core.TextEdit
 import app.mandua.core.tr
 import app.mandua.core.trn
+import app.mandua.core.Due
+import app.mandua.core.TypedDate
 import app.mandua.editor.EditorHost
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.Picture
@@ -112,6 +114,25 @@ private class Editing(private val actions: Actions) : EditorHost {
     override fun newLine(text: String, cursor: Int): TextEdit? =
         actions.model.newLine(text, cursor)
 
+    override fun typedDate(text: String, at: Int): TypedDate? = actions.model.typedDate(text, at)
+
+    /** The date that there is, while another one is asked for. */
+    var dating by mutableStateOf<Due?>(null)
+
+    override fun onDate() {
+        val view = view ?: return
+        view.finishDate()
+        dating = actions.model.taskAt(view.contents, view.selectionEnd.coerceAtLeast(0)) ?: Due()
+    }
+
+    fun setDate(due: Due) {
+        val view = view ?: return
+        view.finishDate()
+        val begin = view.selectionStart.coerceAtLeast(0)
+        val end = view.selectionEnd.coerceAtLeast(begin)
+        actions.model.setDate(view.contents, begin, end, due)?.let(view::change)
+    }
+
     fun format(command: Command) {
         val view = view ?: return
         val edit =
@@ -156,15 +177,18 @@ fun NoteScreen(actions: Actions) {
                 Command.FollowLink ->
                     view?.let { model.linkAt(it.contents, it.selectionEnd) }
                         ?.let(actions::follow)
+                Command.SetDate -> editing.onDate()
                 Command.NewNote,
                 Command.NewFolder -> Unit
                 else -> editing.format(command)
             }
         }
         actions.insert = { editing.view?.insert(it) }
+        actions.finish = { editing.view?.finishDate() }
         onDispose {
             actions.editing = null
             actions.insert = null
+            actions.finish = null
         }
     }
 
@@ -235,6 +259,9 @@ fun NoteScreen(actions: Actions) {
                 model.trash(note.id, false)
             }
         null -> Unit
+    }
+    editing.dating?.let { before ->
+        DateSheet(actions, before, { editing.dating = null }, editing::setDate)
     }
     actions.exported?.let { ExportedDialog(it, actions) }
 }
@@ -351,6 +378,7 @@ private fun Editor(actions: Actions, editing: Editing) {
                 colours.raised.solid(),
                 colours.surface.solid(),
                 colours.selection.solid(),
+                colours.warning.solid(),
                 fonts.body,
                 fonts.mono,
                 density.density,
@@ -418,6 +446,8 @@ private fun Helpers(actions: Actions, editing: Editing) {
     var link by remember { mutableStateOf<Link?>(null) }
     var names by remember { mutableStateOf(emptyList<String>()) }
     var typed by remember { mutableIntStateOf(-1) }
+    // Of a task that has none: the date being typed, or empty.
+    var undated by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(editing.moves, editing.focused) {
         // Not at every key.
         delay(60)
@@ -426,16 +456,20 @@ private fun Helpers(actions: Actions, editing: Editing) {
         if (view == null || !editing.focused || at < 0 || at != view.selectionStart) {
             link = null
             names = emptyList()
+            undated = null
             return@LaunchedEffect
         }
         val text = view.contents
+        val task = actions.model.taskAt(text, at)
+        undated = if (task == null || task.there) null else view.typed?.label.orEmpty()
         val begin = linkBeingTyped(text, at)
         typed = begin
         names =
             if (begin < 0) emptyList() else actions.model.linkNames(text.substring(begin, at))
         link = if (begin < 0) actions.model.linkAt(text, at) else null
     }
-    if (link == null && names.isEmpty()) return
+    val dates = undated.takeIf { names.isEmpty() }
+    if (link == null && names.isEmpty() && dates == null) return
     Row(
         Modifier.fillMaxWidth()
             .horizontalScroll(rememberScrollState())
@@ -463,8 +497,20 @@ private fun Helpers(actions: Actions, editing: Editing) {
             AssistChip(
                 { actions.run(Command.FollowLink) },
                 { Text(tr("Open {0}", it.target), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                Modifier.padding(end = 8.dp),
                 leadingIcon = { Sign(R.drawable.icon_link) },
             )
+        }
+        @Composable
+        fun chip(name: String, onClick: () -> Unit) =
+            AssistChip(onClick, { Text(name) }, Modifier.padding(end = 8.dp))
+        if (!dates.isNullOrEmpty()) {
+            chip("\u2192 $dates") { editing.view?.finishDate() }
+        } else if (dates != null) {
+            val today = java.time.LocalDate.now()
+            chip(tr("Today")) { editing.setDate(Due(today.toString())) }
+            chip(tr("Tomorrow")) { editing.setDate(Due(today.plusDays(1).toString())) }
+            chip(tr("Date...")) { editing.onDate() }
         }
     }
 }
@@ -524,6 +570,7 @@ private fun Formats(actions: Actions, editing: Editing) {
                 Command.Bullets to R.drawable.icon_bullets,
                 Command.Numbers to R.drawable.icon_numbers,
                 Command.Tasks to R.drawable.icon_tasks,
+                Command.SetDate to R.drawable.icon_calendar,
                 Command.Quote to R.drawable.icon_quote,
                 Command.InsertFile to R.drawable.icon_attach,
             )) {

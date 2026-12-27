@@ -195,3 +195,22 @@ TEST_CASE("Images need no description") {
   CHECK(mandua::markdown::ToHtml(blocks, {}).find("[image: a.png]") !=
         std::string::npos);
 }
+
+TEST_CASE("markdown: the date of a task is named in full") {
+  const auto text = [](const std::string& source) {
+    const auto blocks = mandua::markdown::Parse(source);
+    const auto& item = blocks.at(0).children.at(0);
+    const auto& spans =
+        item.spans.empty() ? item.children.at(0).spans : item.spans;
+    std::string all;
+    for (const auto& span : spans) all += span.text;
+    return all;
+  };
+  CHECK(text("- [ ] Pay **rent** due:2027-01-01 at:21:00 now") ==
+        "Pay rent Fri 1 Jan 2027, 21:00 now");
+  CHECK(text("- [x] Pay due:2027-01-01\n\n  more") == "Pay Fri 1 Jan 2027");
+  // Elsewhere they are only words.
+  CHECK(text("- Pay due:2027-01-01") == "Pay due:2027-01-01");
+  CHECK(text("- [ ] Pay `due:2027-01-01`") == "Pay due:2027-01-01");
+  CHECK(text("- [ ] Pay due:soon") == "Pay due:soon");
+}

@@ -28,6 +28,31 @@ class ModelTest : RealCore() {
     }
 
     @Test
+    fun `what is due is ticked, opened and added`() = withModel { model ->
+        val today = java.time.LocalDate.now().toString()
+        write("a", "# a\n\n- [ ] Rent due:$today\n- [ ] later\n")
+        model.start().join()
+        assertEquals(1, model.today.value.count)
+        val rent = model.today.value.rows[1]
+        model.tick(1, rent).join()
+        assertEquals("# a\n\n- [x] Rent due:$today\n- [ ] later\n", read("a"))
+        assertEquals(0, model.today.value.count)
+        model.undoTask().join()
+        model.openTask(rent).join()
+        assertEquals("a", model.id)
+        assertEquals(read("a").indexOf("\n- [ ] later"), model.note.value!!.at)
+        model.leave().join()
+        // It stays as it is if it changed meanwhile.
+        write("a", "- [ ] Other due:$today\n")
+        model.tick(1, rent).join()
+        assertEquals("- [ ] Other due:$today\n", read("a"))
+        assertNotNull(model.message.value)
+        model.addTask("Sweep").join()
+        assertTrue(model.tree.value.rows.any { it.path == "Tasks" })
+        assertEquals(2, model.today.value.count)
+    }
+
+    @Test
     fun `typing back what was there leaves nothing to save`() = withModel { model ->
         model.create("a").join()
         val before = model.text

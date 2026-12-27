@@ -3,6 +3,7 @@ package app.mandua.journeys
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import java.time.LocalDate
 import java.util.regex.Pattern
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,6 +60,57 @@ class NotesTest : Phone() {
             device.click(area.left + 75, y)
         }
         says("- [x] bread\n- [ ] milk")
+    }
+
+    @Test
+    fun tasksAreDatedAndDoneFromToday() {
+        val today = LocalDate.now()
+        newNote("Garden")
+        press("Checklist")
+        type("Water")
+        tap("Tomorrow")
+        says("- [ ] Water due:${today.plusDays(1)}")
+        enter()
+        type("Prune in 2 days")
+        // What it will be, until the line is left.
+        see(By.textStartsWith("\u2192"))
+        picture("aDateIsTyped")
+        enter()
+        says("- [ ] Prune due:${today.plusDays(2)}")
+        type("Sow")
+        tap("Date...")
+        see(By.res("date"))
+        picture("aDateIsAsked")
+        tap(By.res(today.plusDays(1).toString()))
+        gone(By.res("date"))
+        says("- [ ] Sow due:${today.plusDays(1)}")
+        // The one that is there can be changed.
+        val last = see(By.desc("Checklist")).visibleBounds
+        device.swipe(last.centerX(), last.centerY(), last.left / 3, last.centerY(), 20)
+        press("Set Date")
+        tap("Today")
+        says("- [ ] Sow due:$today")
+        press("Back")
+
+        tap("Today")
+        text("Sow")
+        see(By.res("newTask")).text = "Buy seeds"
+        see(By.res("newTask")).click()
+        enter()
+        text("Buy seeds")
+        see(By.checkable(true).desc("Sow")).click()
+        see(By.checked(true).desc("Sow"))
+        picture("today")
+        tap("Sow")
+        says("- [x] Sow due:$today")
+        // Back to where it was opened, and then to the list.
+        press("Back")
+        see(By.res("tasks"))
+        press("Undo")
+        see(By.checked(false).desc("Sow"))
+        press("Back")
+        text("Garden")
+        see(By.res("due"))
     }
 
     @Test

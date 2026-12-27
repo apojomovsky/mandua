@@ -159,11 +159,11 @@ split() {
 sidebar() {
   # Notes from the sidebar: a new one, then one that is already open.
   start alpha alpha
-  press 60 227 1200 430
+  press 60 259 1200 430
   shot 05-sidebar
   highlighted 1150 600 500 600
   release
-  drag 60 197 1200 430
+  drag 60 229 1200 430
   expect "dropping sidebar notes" \
     ".columns 500" ".tabs" alpha alpha \
     ".columns 500" ".tabs" delta delta ".tabs" beta beta ".focused beta"

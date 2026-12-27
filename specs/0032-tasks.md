@@ -68,7 +68,8 @@ not a task it makes it one, as a single step to undo; with several selected, all
 
 ## How it is shown
 
-- With live preview, the words become a label unless the cursor is in them: `Overdue 27 Dec`,
+- With live preview, the words become a label unless the cursor is in them. A click on it opens
+  the form. It says `Overdue 27 Dec`,
   `Today, 21:00`, `Tomorrow`, `Fri 1 Jan`. Overdue has the warning colour and also says so.
 - A done task shows its date in grey, never as overdue.
 - The formatted note and the [PDF](0031-pdf.md) show the date in full, as "Fri 1 Jan 2027":
@@ -92,6 +93,7 @@ click, `Ctrl+G`, or `g` in the list of the terminal.
 - *Add a task* writes it at the end of the note `Tasks`, which is made when needed and can be
   another in the settings. It is due today unless it says otherwise.
 - Nothing changes a date by itself. The view follows midnight and changes from other devices.
+- It takes the place of the notes, not a tab, and closing it leaves them as they were.
 - A change is made on the line that was shown. If the note changed meanwhile and that line is
   not there, nothing is written and the view is read again.
 

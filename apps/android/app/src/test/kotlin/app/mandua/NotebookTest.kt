@@ -1,6 +1,7 @@
 package app.mandua
 
 import app.mandua.core.CoreException
+import app.mandua.core.Due
 import app.mandua.core.Glyph
 import app.mandua.core.Look
 import app.mandua.core.Notebook
@@ -138,6 +139,40 @@ class NotebookTest : RealCore() {
             assertEquals("Title", it.styleAt("# a", 2))
             assertEquals("b", it.linkAt("[[b]]", 3)!!.target)
             assertNull(it.linkAt("b", 1))
+        }
+    }
+
+    @Test
+    fun `tasks are dated, and listed when they are due`() {
+        val day = java.time.LocalDate.now()
+        write("a", "- [ ] Rent")
+        notebook().use {
+            assertNull(it.taskAt("Rent", 0))
+            assertFalse(it.taskAt("- [ ] Rent", 3)!!.there)
+            val edit = it.setDate("Rent", 0, 0, Due(day.toString(), "21:00"))!!
+            assertEquals("- [ ] Rent due:$day at:21:00", edit.text)
+            assertEquals(Due(day.toString(), "21:00"), it.taskAt(edit.text, 0))
+            assertEquals(0, it.today().count)
+            val task = it.addTask("Sweep").rows.last()
+            assertEquals("Sweep", task.title)
+            assertEquals("Tasks", task.id)
+            assertTrue(it.tickTask(1, task).rows[1].done)
+            assertFalse(it.tickTask(1, task).found)
+            assertTrue(it.undoTask().found)
+            assertEquals(0, it.moveTask(1, task, Due(day.plusDays(1).toString())).count)
+            assertEquals("Sweep", it.foldTasks().rows.last().title)
+            assertEquals(0, it.leaveToday().count)
+
+            val form = it.openDateForm(Due())
+            assertEquals(day.toString(), form.answer!!.day)
+            assertEquals(day.plusDays(1).toString(), it.chooseDate(1).answer!!.day)
+            assertEquals("21:00", it.typeTime("9pm").answer!!.time)
+            assertNull(it.typeTime("x").answer)
+            assertEquals("2031-02-03", it.pickDay("2031-02-03").also { now ->
+                assertEquals(-1, now.selected)
+            }.days.single { cell -> cell.chosen }.day)
+            assertEquals(42, it.turnMonth(1).days.size)
+            assertFalse(it.queryDate("nothing like that").choices.any { one -> one.detail.isNotEmpty() })
         }
     }
 

@@ -1,0 +1,182 @@
+#!/bin/sh
+# Tasks with dates in the desktop app, under a virtual X server.
+# Usage: xvfb-run gui_tasks.sh <mandua-gui> <screenshot-directory>
+set -eu
+
+app=$1
+shots=$2
+work=$(mktemp -d)
+notes=$work/notes
+export HOME="$work/home"
+unset XDG_CONFIG_HOME XDG_STATE_HOME || true
+pid=
+wm=
+cleanup() {
+  [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
+  [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
+  rm -rf -- "${work:?}"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "gui tasks test: $1" >&2
+  import -window root "$shots/failure.png" || true
+  exit 1
+}
+
+eventually() {
+  tries=50
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "timed out: $*"
+    sleep 0.1
+  done
+}
+
+key() {
+  xdotool key --delay 60 "$@"
+  sleep 0.3
+}
+
+text() {
+  xdotool type --delay 30 -- "$1"
+  sleep 0.3
+}
+
+click() {
+  xdotool mousemove "$1" "$2"
+  sleep 0.1
+  xdotool click 1
+  sleep 0.4
+}
+
+shot() {
+  sleep 0.6
+  import -window root "$shots/$1.png"
+}
+
+mkdir -p "$shots" "$notes/.mandua"
+today=$(date +%F)
+day() { date -d "$today $1 day" +%F; }
+printf 'Plan\nPlan\n' >"$notes/.mandua/session"
+cat >"$notes/Plan.md" <<END
+# Home
+
+- [ ] Fix the drip line due:$(day -2)
+- [ ] Call Ana due:$today at:23:30
+- [x] Old one due:$(day -9)
+- [ ] Someday
+END
+openbox >/dev/null 2>&1 &
+wm=$!
+sleep 0.5
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+sleep 1
+has() {
+  grep -qxF -- "$2" "$notes/$1.md" || {
+    cat "$notes/$1.md" >&2
+    fail "no line in $1: $2"
+  }
+}
+shown() { xdotool getactivewindow getwindowname | grep -q "^$1"; }
+
+key ctrl+End
+shot labels
+
+# The date form: with two keys, by typing, and from its calendar.
+key Up
+key ctrl+e
+shot form
+key Return
+key ctrl+s
+has Plan "- [ ] Someday due:$today"
+key ctrl+e
+key Down Return
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 1)"
+key ctrl+e
+text "in 3 days 9pm"
+shot typed
+key Return
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 3) at:21:00"
+key ctrl+e
+key Tab Down Right
+shot calendar
+key Return
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:21:00"
+key ctrl+e
+key Tab Tab
+text "8"
+key Return
+key ctrl+s
+# A time alone keeps the day.
+has Plan "- [ ] Someday due:$(day 8) at:08:00"
+key ctrl+e
+key Escape
+key ctrl+e
+key Delete
+key ctrl+s
+has Plan "- [ ] Someday"
+
+# A new line after dating one leaves the date where it was put.
+key End
+key ctrl+e
+key Return
+key End Return
+text "Next"
+key ctrl+s
+has Plan "- [ ] Someday due:$today"
+has Plan "- [ ] Next"
+key ctrl+z ctrl+z ctrl+z
+key ctrl+s
+has Plan "- [ ] Someday"
+
+# Words become a date on leaving the line, and undoing keeps them.
+key End Return
+text "Pay rent tomorrow 9pm"
+shot words
+key Return
+key ctrl+s
+has Plan "- [ ] Pay rent due:$(day 1) at:21:00"
+key ctrl+z
+key Down
+key ctrl+s
+has Plan "- [ ] Pay rent tomorrow 9pm"
+key ctrl+z ctrl+z ctrl+z
+key ctrl+s
+
+# What is due in all notes.
+key ctrl+g
+eventually shown Today
+shot today
+key Down space
+eventually grep -q '^- \[x\] Call Ana' "$notes/Plan.md"
+shot ticked
+key ctrl+z
+eventually grep -q '^- \[ \] Call Ana' "$notes/Plan.md"
+key Up
+key ctrl+e
+key Down Return
+eventually grep -q "drip line due:$(day 1)" "$notes/Plan.md"
+key Up Up
+text "Buy milk"
+key Return
+eventually test -f "$notes/Tasks.md"
+has Tasks "- [ ] Buy milk due:$today"
+shot added
+key Escape Escape
+eventually shown Plan
+key ctrl+g
+eventually shown Today
+key Down Return
+eventually shown Tasks
+# The cursor is at the task.
+text " and bread"
+key ctrl+s
+has Tasks "- [ ] Buy milk due:$today and bread"
+kill -0 "$pid" 2>/dev/null || fail "the app ended"
+echo "gui tasks test passed"

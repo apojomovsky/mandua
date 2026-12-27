@@ -24,6 +24,7 @@
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
+#include "mandua/today.h"
 #include "mandua/workspace.h"
 
 #include "desktop/bar.h"
@@ -34,6 +35,7 @@
 namespace mandua::gui {
 
 class SyncDialog;
+class TodayPanel;
 
 /** @brief The application window: note tree on the left, tabs on the right. */
 class MainFrame : public wxFrame {
@@ -77,6 +79,14 @@ class MainFrame : public wxFrame {
   wxWindow* BuildEmptyState(wxWindow* parent);
   wxWindow* BuildBacklinks(wxWindow* parent);
   void RefreshBacklinks();
+  wxWindow* BuildToday(wxWindow* parent);
+  void RefreshToday();
+  void LeaveToday();
+  bool EditToday(const std::function<bool()>& edit);
+  void MoveTask(std::size_t row);
+  void UndoToday();
+  void TodayCommand();
+  void SetDateCommand();
   void Popup(const std::vector<Choice>& choices);
 
   void ApplyAppearance();
@@ -86,7 +96,10 @@ class MainFrame : public wxFrame {
   void UpdateState();
   void Recount();
   void Report(const wxString& message, bool warning = false);
-  Document* Current() const { return documents_->Current(); }
+  // The note that commands act on, which none is while Today is shown.
+  Document* Current() const {
+    return today_open_ ? nullptr : documents_->Current();
+  }
   Document* OpenNote(const std::string& id, bool preview = false);
   std::optional<std::string> DropFolder(const ListItem& item,
                                         const wxPoint& point) const;
@@ -213,16 +226,25 @@ class MainFrame : public wxFrame {
   std::filesystem::path root_;
   Workspace workspace_;
   Settings settings_;
+  TodayView today_view_;
+  // The day that dates were named on.
+  Day day_;
   std::unique_ptr<wxEventFilter> wheel_;
   wxSplitterWindow* splitter_ = nullptr;
   wxWindow* sidebar_ = nullptr;
   wxWindow* content_ = nullptr;
   wxTextCtrl* search_ = nullptr;
   NoteList* tree_ = nullptr;
+  // Opens Today, over the notes.
+  NoteList* today_row_ = nullptr;
   Bar* title_ = nullptr;
   Bar* status_ = nullptr;
   Documents* documents_ = nullptr;
   wxWindow* empty_ = nullptr;
+  TodayPanel* today_ = nullptr;
+  bool today_open_ = false;
+  // Set while notes that Today changed are brought up to date.
+  bool adopting_ = false;
   // The choices of a new folder, over the empty state.
   wxWindow* welcome_ = nullptr;
   // Open while a server is being set up.

@@ -113,13 +113,21 @@ same further further-reading 3000 "the editor went to another place"
 # Both beside each other.
 key ctrl+k
 key v
-# Both are laid out again, which takes longer on a busy computer.
+# Both are laid out again, which takes longer on a busy computer. They have to
+# end at the same place, however long that takes.
+sides() {
+  shot beside
+  convert "$shots/beside.png" -crop 400x600+310+130 +repage "$shots/left.png"
+  convert "$shots/beside.png" -crop 400x600+807+130 +repage "$shots/right.png"
+  changed left right 400x600+0+0
+}
 sleep 1.5
-shot beside
-convert "$shots/beside.png" -crop 400x600+310+130 +repage "$shots/left.png"
-convert "$shots/beside.png" -crop 400x600+807+130 +repage "$shots/right.png"
-same_side=$(changed left right 400x600+0+0)
-[ "$same_side" -lt 3000 ] || fail "both sides show another place: $same_side"
+tries=0
+while same_side=$(sides) && [ "$same_side" -ge 3000 ]; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 10 ] || fail "both sides show another place: $same_side"
+  sleep 1
+done
 
 key ctrl+q
 wait "$pid" || fail "application exited with an error"

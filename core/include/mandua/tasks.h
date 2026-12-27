@@ -43,7 +43,8 @@ struct DueWords {
 struct Task {
   /** @brief Line number, from 1. */
   std::size_t line = 0;
-  /** @brief Byte where the line begins. */
+  /** @brief Byte where the line begins; unknown, and 0, for one of a list of
+   * all notes. See EndOfTask. */
   std::size_t begin = 0;
   /** @brief Whether it is done. */
   bool done = false;
@@ -123,6 +124,13 @@ class DateTyping {
    */
   void Type(std::size_t position) { typed_ = position; }
 
+  /** @brief Follows a change of the note, whoever made it.
+   * @param begin Byte where it was made.
+   * @param removed Bytes that went away there.
+   * @param added Bytes that came.
+   */
+  void Follow(std::size_t begin, std::size_t removed, std::size_t added);
+
   /** @brief Forgets what was typed, as when the note is another one. */
   void Forget() { typed_.reset(); }
 
@@ -175,6 +183,14 @@ struct TaskChange {
 [[nodiscard]] std::optional<markdown::TextEdit> ChangeTask(
     std::string_view source, std::size_t line, std::string_view text,
     const TaskChange& change);
+
+/** @brief Finds where a task is written, to go there.
+ * @param source Note contents, which may have changed since it was read.
+ * @param task The task.
+ * @return Byte at the end of its line. If that is not there, of the line with
+ * its number.
+ */
+[[nodiscard]] std::size_t EndOfTask(std::string_view source, const Task& task);
 
 /** @brief Writes a new task after the others of a note.
  * @param source Note contents.

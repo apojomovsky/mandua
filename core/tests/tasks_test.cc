@@ -93,7 +93,7 @@ TEST_CASE("tasks: setting a date") {
   const std::tuple<const char*, std::optional<Due>, const char*> table[] = {
       {"- [ ] Pay| rent", kFriday, "- [ ] Pay| rent due:2027-01-01"},
       {"- [ ] Pay rent|\nb", kFridayNight,
-       "- [ ] Pay rent| due:2027-01-01 at:21:00\nb"},
+       "- [ ] Pay rent due:2027-01-01 at:21:00|\nb"},
       // Another date goes where the old one was, and other words stay.
       {"- [ ] A| due:2026-05-05 at:10:00 every:month x", kFriday,
        "- [ ] A| due:2027-01-01 every:month x"},
@@ -101,17 +101,17 @@ TEST_CASE("tasks: setting a date") {
        "- [ ] A| due:2027-01-01 at:21:00"},
       {"- [ ] A| due:soon", kFriday, "- [ ] A| due:soon due:2027-01-01"},
       {"- [ ] `due:2026-01-01`|", kFriday,
-       "- [ ] `due:2026-01-01`| due:2027-01-01"},
+       "- [ ] `due:2026-01-01` due:2027-01-01|"},
       // What is not a task becomes one.
       {"Pay| rent", kFriday, "- [ ] Pay| rent due:2027-01-01"},
       {"  - Pay| rent", kFriday, "  - [ ] Pay| rent due:2027-01-01"},
       {"|", kFriday, "- [ ] | due:2027-01-01"},
-      {"- [x] A|", kFriday, "- [x] A| due:2027-01-01"},
+      {"- [x] A|", kFriday, "- [x] A due:2027-01-01|"},
       // Several at once.
       {"|- [ ] a\n\nb\n|c", kFriday,
        "|- [ ] a due:2027-01-01\n\n- [ ] b due:2027-01-01|\nc"},
       {"- [ ] a|\r\n- [ ] b\r\n", kFriday,
-       "- [ ] a| due:2027-01-01\r\n- [ ] b\r\n"},
+       "- [ ] a due:2027-01-01|\r\n- [ ] b\r\n"},
       // Taking it away.
       {"- [ ] A| due:2027-01-01 at:21:00 b", std::nullopt, "- [ ] A| b"},
       {"- [ ] due:2027-01-01 A|", std::nullopt, "- [ ] A|"},
@@ -168,6 +168,16 @@ TEST_CASE("tasks: only words that were typed become a date") {
   typing.Type(source.size() + 4);
   CHECK_FALSE(pending(source + " 9pm"));
   const std::string other = "- [ ] Call friday";
+  typing.Type(other.size());
+  CHECK(pending(other));
+  // Text before it moves it, and what is pasted after it does not count.
+  typing.Follow(0, 0, 2);
+  CHECK(pending("a\n" + other));
+  typing.Follow(0, 2, 0);
+  typing.Follow(other.size(), 0, 9);
+  CHECK_FALSE(pending(other + " tomorrow"));
+  typing.Follow(other.size() - 1, 10, 0);
+  CHECK_FALSE(pending("- [ ] Call frida"));
   typing.Type(other.size());
   CHECK(pending(other));
   typing.Forget();
@@ -323,4 +333,16 @@ TEST_CASE("tasks: what is due among ten thousand notes comes at once") {
   const std::chrono::duration<double, std::milli> spent =
       std::chrono::steady_clock::now() - start;
   CHECK(spent.count() < 100);
+}
+
+TEST_CASE("tasks: the place of one is found after the note changed") {
+  mandua::Task task;
+  task.line = 2;
+  task.source = "- [ ] b";
+  CHECK(mandua::EndOfTask("a\n- [ ] b\nc", task) == 9);
+  CHECK(mandua::EndOfTask("a\r\n- [ ] b\r\nc", task) == 10);
+  CHECK(mandua::EndOfTask("- [ ] b\n\n\n- [ ] b", task) == 7);
+  CHECK(mandua::EndOfTask("\n\nx\n- [ ] b", task) == 11);
+  CHECK(mandua::EndOfTask("a\nother\nc", task) == 7);
+  CHECK(mandua::EndOfTask("a", task) == 1);
 }

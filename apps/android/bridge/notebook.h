@@ -28,6 +28,11 @@ struct Appearance {
   std::vector<std::int32_t> insets;
   /** @brief Source of each inset. */
   std::vector<std::string> sources;
+  /** @brief Groups of three, for the dates of tasks: begin, end, and 0 if it is
+   * later, 1 if today, 2 if overdue and 3 if done. */
+  std::vector<std::int32_t> dates;
+  /** @brief What to show in place of each date, seen from today. */
+  std::vector<std::string> labels;
 };
 
 /** @brief Works out how a note looks while it is edited.

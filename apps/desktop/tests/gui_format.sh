@@ -109,9 +109,9 @@ italic=529
 bullets=570
 numbers=598
 tasks=626
-quote=667
-code=695
-link=723
+quote=695
+code=723
+link=751
 
 click 700 400
 clear

@@ -11,6 +11,8 @@
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/string.hpp>
 
+#include "mandua/dates.h"
+#include "mandua/format.h"
 #include "mandua/fuzzy.h"
 #include "mandua/language.h"
 #include "mandua/text.h"
@@ -122,6 +124,8 @@ void Editor::Load(std::string text, bool read_only, std::size_t cursor) {
   vim_.Reset();
   offered_.clear();
   message_.clear();
+  typing_ = {};
+  pending_.reset();
   if (cursor == 0) top_line_ = top_row_ = 0;
   cursor = std::min(cursor, text_.size());
   while (cursor > 0 && cursor < text_.size() && Continuation(text_[cursor])) {
@@ -274,9 +278,35 @@ void Editor::AddCells(Line& line, bool revealed) const {
                                       return candidate.end <= line.begin;
                                     });
   const auto shown = Shown();
+  const auto& dates = live_.dates;
+  const auto date = std::partition_point(
+      dates.begin(), dates.end(), [&](const markdown::DateWords& candidate) {
+        return candidate.end <= line.begin;
+      });
+  // A task has one at most.
+  const bool labelled = settings_.live_preview && date != dates.end() &&
+                        date->end <= line.end &&
+                        !(shown.editing && shown.cursor > date->begin &&
+                          shown.cursor < date->end);
   int column = 0;
   for (auto at = line.begin; at < line.end;) {
     while (glyph != glyphs.end() && glyph->end <= at) ++glyph;
+    if (labelled && at == date->begin) {
+      const Moment now = Now();
+      Cell cell{"", 1, at, date->end, {}};
+      cell.paint.colour = date->done || date->due.day > now.day
+                              ? Colours().muted
+                          : date->due.day < now.day ? Colours().warning
+                                                    : Colours().accent;
+      for (const auto& letter :
+           ftxui::Utf8ToGlyphs(DateLabel(date->due, now, date->done))) {
+        cell.glyph = letter;
+        line.cells.push_back(cell);
+        ++column;
+      }
+      at = date->end;
+      continue;
+    }
     const bool drawn =
         settings_.live_preview && glyph != glyphs.end() && at >= glyph->lead &&
         !(shown.editing &&
@@ -310,6 +340,10 @@ void Editor::AddCells(Line& line, bool revealed) const {
     const auto byte = static_cast<unsigned char>(text_[at]);
     Cell cell{std::string(text.substr(at, next - at)), 1, at, next,
               PaintOf(at, revealed)};
+    if (pending_ && at >= pending_->begin && at < pending_->end) {
+      cell.paint.colour = Colours().accent;
+      cell.paint.underline = true;
+    }
     if (byte == '\t') {
       const int stop = settings_.tab_width - column % settings_.tab_width;
       cell.glyph = " ";
@@ -876,6 +910,7 @@ void Editor::DrawNames(ftxui::Screen& screen, int x, int y) {
 
 void Editor::Splice(std::size_t begin, std::size_t end, std::string_view with) {
   text_.replace(begin, end - begin, with);
+  typing_.Follow(begin, end - begin, with.size());
   stale_ = true;
   // What was pressed may have moved.
   held_.reset();
@@ -942,6 +977,7 @@ void Editor::Undo() {
   Select(settings_.vim_mode && !Inserting() ? Vim::Rest(text_, first)
                                             : step.before,
          false);
+  typing_.Undo(text_);
   redo_.push_back(std::move(step));
   sealed_ = true;
   group_open_ = false;
@@ -1080,6 +1116,74 @@ void Editor::Apply(markdown::Format format) {
   if (!typing) return Select(Vim::Rest(text_, edit->selection_begin), false);
   anchor_ = select_begin_ = edit->selection_begin;
   select_end_ = edit->selection_end;
+}
+
+std::optional<Due> Editor::DueHere() const {
+  return DueAt(text_, cursor_);
+}
+
+void Editor::SetDate(const std::optional<Due>& due) {
+  if (read_only_) return;
+  typing_.Forget();
+  pending_.reset();
+  const bool selected = Selected();
+  const auto edit = SetDue(text_, selected ? select_begin_ : cursor_,
+                           selected ? select_end_ : cursor_, due);
+  const bool typing = Inserting();
+  if (selected && !typing) vim_.Reset();
+  if (!edit) return Select(cursor_, false);
+  Replace(edit->begin, edit->end, edit->text, edit->selection_end,
+          Kind::kOther);
+  if (!typing) Select(Vim::Rest(text_, edit->selection_begin), false);
+}
+
+// Makes a change that is not where the user is, as a step of its own.
+void Editor::Put(const markdown::TextEdit& edit) {
+  const bool grouping = grouping_;
+  const bool follow = follow_;
+  CloseStep();
+  std::size_t cursor = cursor_;
+  if (cursor >= edit.end) {
+    cursor = cursor - edit.end + edit.begin + edit.text.size();
+  } else {
+    cursor = std::min(cursor, edit.begin + edit.text.size());
+  }
+  Replace(edit.begin, edit.end, edit.text, cursor, Kind::kOther);
+  follow_ = follow;
+  grouping ? OpenStep() : CloseStep();
+}
+
+void Editor::NoticeDate() {
+  Sync();
+  pending_ = read_only_ ? std::nullopt : typing_.Pending(text_, live_, Now());
+  if (!pending_) return;
+  if (LineOf(cursor_) != LineOf(pending_->begin)) return FinishDate();
+  if (message_.empty()) message_ = "→ " + DateLabel(pending_->due, Now());
+}
+
+void Editor::FinishDate() {
+  Sync();
+  pending_.reset();
+  if (read_only_) return;
+  const auto typed = typing_.Pending(text_, live_, Now());
+  if (typed) Put(typing_.Convert(text_, *typed));
+}
+
+bool Editor::PickDate(int x, int y) {
+  Sync();
+  if (read_only_ || !settings_.live_preview || !Contains(x, y)) return false;
+  const auto hit = HitAt(x, y);
+  if (hit.inset != nullptr) return false;
+  for (const auto& date : live_.dates) {
+    if (hit.begin != date.begin || hit.end != date.end) continue;
+    Select(date.end, false);
+    return true;
+  }
+  return false;
+}
+
+void Editor::Adopt(std::string_view contents) {
+  Put(markdown::EditBetween(text_, contents, cursor_));
 }
 
 void Editor::ToggleTask() {
@@ -1335,6 +1439,7 @@ void Editor::Press(int x, int y, bool word) {
   if (!Inserting()) vim_.Reset();
   const auto at = pressed_.cell.value_or(pressed_.begin);
   Select(Inserting() ? at : Vim::Rest(text_, at), false);
+  NoticeDate();
 }
 
 void Editor::Drag(int x, int y) {
@@ -1373,6 +1478,12 @@ void Editor::Release() {
 // Keys ----------------------------------------------------------------------
 
 bool Editor::OnEvent(Event event) {
+  const bool handled = HandleKey(event);
+  NoticeDate();
+  return handled;
+}
+
+bool Editor::HandleKey(const Event& event) {
   Sync();
   message_.clear();
   // Also when the end of a click never arrived.
@@ -1430,6 +1541,7 @@ bool Editor::OnEvent(Event event) {
     Indent(event == Event::Tab);
   } else {
     Insert(event.character());
+    typing_.Type(cursor_);
     if (event.character() == "[") OfferNames();
   }
   FilterNames();
