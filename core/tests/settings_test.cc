@@ -12,6 +12,15 @@
 
 #include "test_directory.h"
 
+TEST_CASE("every zoom step is larger than the one before, in round numbers") {
+  CHECK(mandua::ZoomPercent(0) == 100);
+  for (int zoom = mandua::kMinZoom + 1; zoom <= mandua::kMaxZoom; ++zoom) {
+    CHECK(mandua::ZoomPercent(zoom) > mandua::ZoomPercent(zoom - 1));
+    CHECK(mandua::ZoomPercent(zoom) % 5 == 0);
+  }
+  CHECK(mandua::ZoomPercent(99) == mandua::ZoomPercent(mandua::kMaxZoom));
+}
+
 TEST_CASE("Settings default to Vim mode off and persist") {
   TemporaryDirectory directory;
   const auto root = directory.Path();

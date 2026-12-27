@@ -82,6 +82,12 @@ changed() {
     2>&1 | cut -d' ' -f1 || true
 }
 
+# Tells where what is drawn in an area begins, counting from its left.
+begins() {
+  convert "$shots/$1.png" -crop "$2" +repage -fuzz 12% -trim \
+    -format '%X' info: | tr -d +
+}
+
 mkdir -p "$shots" "$notes/.mandua"
 openbox >/dev/null 2>&1 &
 wm=$!
@@ -161,6 +167,12 @@ shot editing
 # Clicking the box only changes its letter.
 click 406 171
 expect "clicking a box ticks it" "# Trip" "- [x] pack" "see **bold**"
+# The text stays where it was; the line through it may begin a pixel before.
+shot ticked
+before=$(begins editing 200x26+415+158)
+after=$(begins ticked 200x26+415+158)
+[ $((before - after)) -ge -1 ] && [ $((before - after)) -le 1 ] ||
+  fail "ticking a task moves its text from $before to $after"
 click 406 171
 expect "clicking again unticks it" "# Trip" "- [ ] pack" "see **bold**"
 

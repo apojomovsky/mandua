@@ -138,7 +138,7 @@ void ApplyTheme(const Settings& settings) {
            Rgb(from.border),  Rgb(from.text),    Rgb(from.bright),
            Rgb(from.muted),   Rgb(from.accent),  Rgb(from.selection),
            Rgb(from.warning), Rgb(from.good),    Rgb(from.code)};
-  scale = std::pow(1.1, settings.zoom);
+  scale = ZoomPercent(settings.zoom) / 100.0;
 #ifdef __WXGTK__
   ApplyGtkStyle(light);
 #endif
@@ -149,7 +149,7 @@ wxFont UiFont(double points, wxFontWeight weight) {
 }
 
 wxString Percentage(int zoom) {
-  return wxString::Format("%ld%%", std::lround(100 * std::pow(1.1, zoom)));
+  return wxString::Format("%d%%", ZoomPercent(zoom));
 }
 
 int Px(const wxWindow* window, int dip) {

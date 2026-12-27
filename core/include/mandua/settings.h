@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -53,10 +55,23 @@ struct Settings {
   bool started_fresh = false;
 };
 
+/** @brief Size of the interface at every zoom step, in hundredths. */
+inline constexpr int kZooms[] = {70,  75,  80,  90,  100, 110, 120,
+                                 130, 150, 160, 180, 200, 220};
 /** @brief Smallest zoom step. */
 inline constexpr int kMinZoom = -4;
 /** @brief Largest zoom step. */
 inline constexpr int kMaxZoom = 8;
+
+/** @brief Tells how large a zoom makes everything.
+ * @param zoom Steps; beyond the limits, they are the nearest one.
+ * @return Hundredths of the normal size.
+ */
+[[nodiscard]] constexpr int ZoomPercent(int zoom) {
+  return kZooms[std::clamp(zoom, kMinZoom, kMaxZoom) - kMinZoom];
+}
+static_assert(std::size(kZooms) == kMaxZoom - kMinZoom + 1);
+static_assert(ZoomPercent(0) == 100);
 
 /** @brief Reads the preferences of a notes directory.
  *

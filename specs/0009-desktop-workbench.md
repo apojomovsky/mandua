@@ -86,7 +86,8 @@ the editor, sidebar notes, folders, the empty sidebar and tabs.
 
 Changes apply immediately and persist: theme (dark, light), accent colour, zoom,
 editor font and size, column width, live preview, formatting bar, line numbers, word
-wrap, tab width, autosave delay, automatic sync and Vim mode. Zoom scales the whole
+wrap, tab width, autosave delay, automatic sync and Vim mode. Zoom goes in round steps from
+70% to 220% and scales the whole
 interface together: text, menus, dialogs, tabs and panels. `Ctrl+scroll` does the
 same anywhere in the window.
 

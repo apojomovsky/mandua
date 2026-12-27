@@ -33,6 +33,8 @@ constexpr int kSyntaxStyle = kCodeStyle + 3;
 constexpr int kHiddenStyle = kCodeStyle + 4;
 // Takes up room for a symbol drawn over it.
 constexpr int kRoomStyle = kCodeStyle + 5;
+// The same for the letter in the box of a task, as wide ticked or not.
+constexpr int kTickStyle = kCodeStyle + 6;
 // Never used, so that it differs from every wanted style.
 constexpr char kNoStyle = 31;
 
@@ -361,6 +363,9 @@ void Editor::ShowLive() {
       wanted[i] = static_cast<char>(edited            ? kSyntaxStyle
                                     : i < glyph.begin ? kHiddenStyle
                                                       : kRoomStyle);
+    }
+    if (!edited && glyph.kind == markdown::Glyph::Kind::kTask) {
+      wanted[glyph.begin + 1] = static_cast<char>(kTickStyle);
     }
   }
   bool resized = false;
@@ -893,6 +898,18 @@ void Editor::ApplyStyles(const Settings& settings) {
   StyleSetForeground(kSyntaxStyle, colours.muted);
   StyleSetVisible(kHiddenStyle, false);
   StyleSetForeground(kRoomStyle, colours.surface);
+  // Every letter of this font is as wide as a blank, which has to be like the
+  // blank of the text for the box to fit.
+  StyleSetFont(kTickStyle, code);
+  StyleSetForeground(kTickStyle, colours.surface);
+  int blank = 0;
+  int letter = 0;
+  const wxFont text = FontOf(kRoomStyle);
+  GetTextExtent(" ", &blank, nullptr, nullptr, nullptr, &text);
+  GetTextExtent("x", &letter, nullptr, nullptr, nullptr, &code);
+  StyleSetSizeFractional(
+      kTickStyle, static_cast<int>(code.GetFractionalPointSize() * 100 * blank /
+                                   std::max(letter, 1)));
   styles_.assign(static_cast<std::size_t>(GetTextLength()), kNoStyle);
   font_size_ = settings.font_size;
   baseline_ = Baseline();

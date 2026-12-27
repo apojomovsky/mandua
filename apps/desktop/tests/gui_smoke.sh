@@ -553,12 +553,12 @@ key Return
 key ctrl+End
 shot 30-struck
 at=$(struck 600x70+520+195)
-{ [ "$at" -ge 40 ] && [ "$at" -le 60 ]; } ||
+{ [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||
   fail "the line is at $at% of the letters"
 key ctrl+shift+v
 shot 31-struck-preview
 at=$(struck 600x70+520+195)
-{ [ "$at" -ge 40 ] && [ "$at" -le 60 ]; } ||
+{ [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||
   fail "the line of the preview is at $at% of the letters"
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
