@@ -87,9 +87,9 @@ TEST_CASE("links stay inside the notes") {
   REQUIRE(LinkedPath("work/Plan", "../My%20note.md#part") == "My note.md");
   REQUIRE(LinkedPath("Plan", "img/cat.png") == "img/cat.png");
   for (const char* target :
-       {"", "#part", "https://example.org", "mailto:a@example.org", "/etc/passwd",
-        "../../secret", "%2e%2e/%2e%2e/secret", ".mandua/sync.sqlite",
-        "a/.hidden", "a\\b", "bad%00name"}) {
+       {"", "#part", "https://example.org", "mailto:a@example.org",
+        "/etc/passwd", "../../secret", "%2e%2e/%2e%2e/secret",
+        ".mandua/sync.sqlite", "a/.hidden", "a\\b", "bad%00name"}) {
     REQUIRE_FALSE(LinkedPath("work/Plan", target));
   }
 }

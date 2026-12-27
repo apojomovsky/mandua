@@ -252,12 +252,17 @@ test: build
 	  ctest --test-dir .build --output-on-failure -j8
 
 lint: image
+	sh scripts/privacy.sh files
 	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'
 	$(DOCKER_RUN) python3 scripts/texts.py
 	@if grep -rnE '\\(brief|param|return|throws)' core apps --include="*.cc" --include="*.h"; then echo 'Use @ for Doxygen commands.' >&2; exit 1; fi
 
 format: image
 	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format -i {} +'
+
+# In a repository of its own.
+privacy-test: image
+	$(DOCKER_RUN) sh tests/privacy.sh
 
 docs: image
 	@mkdir -p .build/docs
@@ -402,7 +407,7 @@ android-phone-alone android-phone-connected: android-phone-%:
 
 # The linter goes last: it heats the processor for minutes, which then slows down
 # too much for the desktop tests, as those depend on time.
-check: lint docs test gui-test sync-test install-test tidy
+check: lint docs privacy-test test gui-test sync-test install-test tidy
 
 clean:
 	rm -rf -- .build

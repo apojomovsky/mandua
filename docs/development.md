@@ -19,7 +19,7 @@ not replace one from a release.
 ## Working on it
 
 ```sh
-make bootstrap  # Configure the repository email and hooks.
+make bootstrap  # Set up the Git hooks.
 make check      # Format check, docs, tests, clang-tidy and the smoke tests.
 make run ARGS=".notes list"
 ```
@@ -74,10 +74,20 @@ Only x86_64 Linux is validated. The Android tests use an emulator, which is x86-
 for ARM phones has been tried by hand on very few of them. Windows, macOS, Linux on ARM64 and
 other packages remain unverified.
 
-Run `make bootstrap` in each clone to configure Git hooks and the requested
-author email. The global Git name is inherited. Commit messages must be a
+Run `make bootstrap` in each clone to set up the Git hooks. Commit messages must be a
 single-line Conventional Commit. Hooks check the working tree, so keep it
 consistent with the staged changes before committing.
+
+Everybody can read this repository, and what was pushed once cannot be taken back. The hooks
+and `make lint` refuse email addresses, home directories, addresses of private networks, keys,
+tokens and connection codes, also in earlier commits that are about to be pushed. Commits need
+the [no-reply address](https://github.com/settings/emails) that GitHub gives you:
+
+```sh
+git config --local user.email <number>+<name>@users.noreply.github.com
+```
+
+In examples use `example.org`, `/home/ana` and `192.0.2.5`. `scripts/privacy.sh` has the rules.
 
 ## Releases
 

@@ -1,3 +1,4 @@
 #!/bin/sh
 set -eu
+sh scripts/privacy.sh commit
 make check
