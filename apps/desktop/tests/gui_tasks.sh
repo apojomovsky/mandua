@@ -153,6 +153,24 @@ shot reminds
 key ctrl+z
 key ctrl+s
 has Plan "- [ ] Someday due:$(day 8) at:08:00"
+# Any other length: three minutes less than 48, then days with the arrows.
+key ctrl+e
+key Tab Tab Tab Right Right Right Right Right Right space
+text "48"
+key Down Down Down
+shot adding
+key Return
+sleep 0.3
+shot another
+key Right Right Right Right Right Right space
+text "3"
+key Right Right
+key Return Return
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:08:00 remind:0m,45m,3d"
+key ctrl+z
+key ctrl+s
+has Plan "- [ ] Someday due:$(day 8) at:08:00"
 # So does a click outside, whatever was typed.
 key ctrl+e
 text "tomorrow"

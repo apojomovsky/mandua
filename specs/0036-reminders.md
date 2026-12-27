@@ -15,7 +15,8 @@ phone and on Linux, also while the app is closed.
 | --- | --- |
 | none, with `at:21:00` | At 21:00 |
 | none, without `at:` | No reminder |
-| `remind:10m`, `remind:1h`, `remind:1d` | That long before the hour; needs `at:` |
+| `remind:10m`, `remind:1h` | That long before the hour; needs `at:` |
+| `remind:1d`, `remind:2w` | Days or weeks before, at the hour of the task, or at 09:00 without one |
 | `remind:09:00` | At that time of the day when it is due |
 | `remind:0m,1h,1d` | Several times: at the hour (`0m`), 1 hour and 1 day before |
 | `remind:no` | Never |
@@ -33,12 +34,17 @@ A line *Remind* below the hours, in the three apps:
 - Without one: *At 09:00*, *At 18:00*, or *No*.
 - Any of them can be chosen at once, as in a calendar app. *No* takes all of them off.
 - `Tab` goes there after the time, the arrows move, and `Space` chooses.
+- *Add...*, the last one, asks for any other length: a number, and minutes, hours, days or
+  weeks. Without an hour there are only days and weeks, and it says that they are at 09:00.
+  What is added is chosen, and stays among the others while the form is open.
+- There, digits and `Up` and `Down` change the number, `Left` and `Right` the unit, `Enter`
+  adds it and `Esc` leaves it. Setting the date adds it too.
 - On the phone, the hours and the reminders stay in sight below the calendar, and nothing
   closes the form but its button. *Other...* opens a clock for any hour. If notifications are
   off, the form says so.
 - The last line says it when it is not the usual: "Fri 1 Jan 2027, 21:00, reminds 1 hour
   before". So does the label in the note.
-- Typing any other length in the note works too.
+- Typing any length in the note works too, up to three digits: `remind:45m`.
 
 ## The notification
 

@@ -491,7 +491,9 @@ TEST_CASE("bridge: the form for a date goes step by step") {
   const auto today = mandua::Now().day;
   const auto next = mandua::WriteDay(mandua::AddDays(today, 1));
   auto form = phone("dateForm", {{"open", {{"day", next}, {"time", ""}}}});
-  CHECK(form["selected"] == 0);
+  // On the day of the task, so that setting it does not move the task.
+  CHECK(form["selected"] == -1);
+  CHECK(form["answer"]["day"] == next);
   CHECK(form["days"].size() == 42);
   CHECK(form["weekdays"].size() == 7);
   // A time alone keeps the day.

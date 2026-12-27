@@ -2724,6 +2724,9 @@ class Tui : public ftxui::ComponentBase {
     using Part = DatePicker::Part;
     const Part part = picker_->Where();
     const bool calendar = part == Part::kCalendar;
+    if (part == Part::kRemind && picker_->Adding() && HandleAdding(event)) {
+      return;
+    }
     if (event == Event::Escape || event == Event::CtrlE) {
       mode_ = back_;
     } else if (event == Event::Return) {
@@ -2754,7 +2757,7 @@ class Tui : public ftxui::ComponentBase {
       if (event == Event::ArrowLeft) picker_->StepRemind(-1);
       if (event == Event::ArrowRight) picker_->StepRemind(1);
       if (event == Event::Character(' ')) {
-        picker_->ToggleRemind(picker_->RemindAt());
+        ToggleRemind(picker_->RemindAt());
       }
     } else if (part == Part::kTime) {
       hour_->OnEvent(std::move(event));
@@ -2768,6 +2771,40 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
+  void ToggleRemind(std::size_t index) {
+    picker_->ToggleRemind(index);
+    count_fresh_ = true;
+  }
+
+  // A key for the reminder that is being added.
+  bool HandleAdding(const Event& event) {
+    if (event == Event::Escape) {
+      picker_->StopAdding();
+    } else if (event == Event::Return) {
+      picker_->Add();
+    } else if (event == Event::ArrowUp || event == Event::ArrowDown) {
+      picker_->StepCount(event == Event::ArrowUp ? 1 : -1);
+      count_fresh_ = true;
+    } else if (event == Event::ArrowLeft || event == Event::ArrowRight) {
+      picker_->StepUnit(event == Event::ArrowLeft ? -1 : 1);
+    } else if (event == Event::Backspace) {
+      std::string count = picker_->Adding()->count;
+      if (!count.empty()) count.pop_back();
+      picker_->SetCount(count);
+      count_fresh_ = false;
+    } else if (event.is_character()) {
+      const std::string digit = event.character();
+      if (digit.size() != 1 || digit[0] < '0' || digit[0] > '9') return true;
+      // The first one takes the place of what was offered.
+      const std::string count = count_fresh_ ? "" : picker_->Adding()->count;
+      if (count.size() < 3) picker_->SetCount(count + digit);
+      count_fresh_ = false;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   void ShowTime() {
     hour_text_ = picker_->Time();
     if (picker_->Where() == DatePicker::Part::kTime) {
@@ -2776,6 +2813,9 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void AcceptDate() {
+    if (picker_->Adding() && !picker_->Add()) {
+      return GoToPart(DatePicker::Part::kRemind);
+    }
     if (const auto answer = picker_->Answer()) return FinishForm(*answer);
     if (!picker_->TimeIsValid()) GoToPart(DatePicker::Part::kTime);
   }
@@ -2827,7 +2867,21 @@ class Tui : public ftxui::ComponentBase {
     for (std::size_t i = 0; i < remind_boxes_.size(); ++i) {
       if (!in(remind_boxes_[i])) continue;
       picker_->GoTo(DatePicker::Part::kRemind);
-      return picker_->ToggleRemind(i);
+      return ToggleRemind(i);
+    }
+    if (picker_->Adding()) {
+      const auto units = picker_->Units();
+      for (std::size_t i = 0; i < units.size(); ++i) {
+        if (!in(unit_boxes_[i])) continue;
+        picker_->GoTo(DatePicker::Part::kRemind);
+        return picker_->SetUnit(units[i]);
+      }
+      if (in(count_box_)) return picker_->GoTo(DatePicker::Part::kRemind);
+      if (in(add_box_)) {
+        picker_->GoTo(DatePicker::Part::kRemind);
+        picker_->Add();
+        return;
+      }
     }
     if (in(hour_box_)) return GoToPart(DatePicker::Part::kTime);
     if (!HasCalendar()) return;
@@ -2922,22 +2976,46 @@ class Tui : public ftxui::ComponentBase {
   Element RemindView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const auto choices = picker_->Reminders();
-    remind_boxes_.assign(choices.size(), {0, -1, 0, -1});
+    remind_boxes_.assign(choices.empty() ? 0 : choices.size() + 1,
+                         {0, -1, 0, -1});
     const bool here = picker_->Where() == DatePicker::Part::kRemind;
     auto label = text(" " + Tr("Remind") + "  ");
     if (choices.empty()) label = label | color(Colours().muted);
     if (here) label = label | bold | color(Colours().bright);
-    Elements row = {std::move(label)};
-    for (std::size_t i = 0; i < choices.size(); ++i) {
-      auto choice = text(choices[i].label);
-      choice = choices[i].chosen ? choice | inverted
-                                 : choice | color(Colours().accent);
+    Elements row;
+    for (std::size_t i = 0; i < remind_boxes_.size(); ++i) {
+      const bool adds = i == choices.size();
+      auto choice = text(adds ? Tr("Add...") : choices[i].label);
+      const bool on = adds ? picker_->Adding().has_value() : choices[i].chosen;
+      choice = on ? choice | inverted : choice | color(Colours().accent);
       // The keyboard is at one, which Space chooses.
       if (here && i == picker_->RemindAt()) choice = choice | bold | underlined;
-      row.push_back(choice | reflect(remind_boxes_[i]));
-      row.push_back(text(" "));
+      row.push_back(hbox({choice | reflect(remind_boxes_[i]), text(" ")}));
     }
-    return hbox(std::move(row));
+    auto line = hbox({std::move(label), hflow(std::move(row)) | flex});
+    if (!picker_->Adding()) return line;
+    return vbox({std::move(line), AddingView(here)});
+  }
+
+  // How many of what, for a reminder of any length.
+  Element AddingView(bool here) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const auto adding = *picker_->Adding();
+    auto count = text(" " + adding.count + " ") | size(WIDTH, GREATER_THAN, 4) |
+                 bgcolor(Colours().selection);
+    if (here) count = count | bold | color(Colours().bright);
+    Elements row = {
+        hbox({text(" "), std::move(count) | reflect(count_box_), text(" ")})};
+    const auto units = picker_->Units();
+    for (std::size_t i = 0; i < units.size(); ++i) {
+      auto unit = text(UnitName(units[i]));
+      unit = units[i] == picker_->Unit() ? unit | inverted
+                                         : unit | color(Colours().accent);
+      row.push_back(hbox({unit | reflect(unit_boxes_[i]), text(" ")}));
+    }
+    row.push_back(text(picker_->AddingHint() + " ") | color(Colours().muted));
+    row.push_back(text(" " + Tr("Add") + " ") | Picked() | reflect(add_box_));
+    return hflow(std::move(row));
   }
 
   Element CalendarView() {
@@ -4225,6 +4303,12 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Box hour_box_{0, -1, 0, -1};
   std::array<ftxui::Box, kUsualTimes.size()> time_boxes_;
   std::vector<ftxui::Box> remind_boxes_;
+  // The reminder being added: its number, units and button.
+  ftxui::Box count_box_;
+  std::array<ftxui::Box, 4> unit_boxes_;
+  ftxui::Box add_box_;
+  // Whether the next digit begins another number.
+  bool count_fresh_ = true;
   ftxui::Box set_box_{0, -1, 0, -1};
   std::deque<ftxui::Box> choice_boxes_;
   ftxui::Box month_boxes_[2];

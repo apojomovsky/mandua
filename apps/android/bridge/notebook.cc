@@ -772,7 +772,12 @@ class Notebook::Impl {
 
   // One step of the form that asks for a date, which begins with `open`.
   Json DateForm(const Json& input) {
-    if (input.contains("open")) picker_.emplace(Now(), DueOf(input.at("open")));
+    if (input.contains("open")) {
+      const auto before = DueOf(input.at("open"));
+      picker_.emplace(Now(), before);
+      // Setting only its hour or reminders must not move it to today.
+      if (before) picker_->Pick(before->day);
+    }
     if (!picker_) throw std::logic_error("No date is being asked for");
     if (input.contains("query")) picker_->SetQuery(Text(input, "query"));
     if (input.contains("time")) picker_->SetTime(Text(input, "time"));
@@ -783,6 +788,14 @@ class Notebook::Impl {
     }
     if (input.contains("remind")) {
       picker_->ToggleRemind(Number(input, "remind"));
+    }
+    if (input.contains("add")) {
+      picker_->StartAdding();
+      picker_->SetCount(Text(input, "add"));
+      const auto units = picker_->Units();
+      picker_->SetUnit(units.at(Number(input, "unit")));
+      picker_->Add();
+      picker_->StopAdding();
     }
     if (input.contains("choose")) picker_->Select(Number(input, "choose"));
     if (input.contains("months")) {
@@ -815,8 +828,14 @@ class Notebook::Impl {
     for (const auto& one : picker_->Reminders()) {
       reminders.push_back({{"label", one.label}, {"chosen", one.chosen}});
     }
+    Json units = Json::array();
+    for (const RemindUnit unit : picker_->Units()) {
+      units.push_back(UnitName(unit));
+    }
     const auto answer = picker_->Answer();
-    return {{"choices", choices},
+    return {{"units", units},
+            {"hint", picker_->AddingHint()},
+            {"choices", choices},
             {"times", times},
             {"reminders", reminders},
             {"summary", picker_->Summary()},

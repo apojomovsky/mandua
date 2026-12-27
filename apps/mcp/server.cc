@@ -445,8 +445,9 @@ Json ChangeTask(Workspace& workspace, const Json& arguments) {
     if (word != "default" &&
         (reminds.empty() || RemindsFor(*change.due, reminds) != reminds)) {
       throw std::invalid_argument(
-          "`remind` has to be like 10m, 1h or 1d, for a task with a time, or "
-          "else 09:00; several of them, like 0m,1h; or no or default");
+          "`remind` has to be like 10m or 1h, for a task with a time, or like "
+          "1d, 2w or 09:00 for any; several of them, like 0m,1h; or no or "
+          "default");
     }
     change.due->reminds = reminds;
     change.move = true;
@@ -530,17 +531,19 @@ constexpr std::array<Tool, 22> kTools = {{
      "until?", true, false, ListTasks},
     {"add_task",
      "Add a task at the end of a note, by default the one the user has for "
-     "that. The text may end with a date, like `tomorrow 9pm`; without one it "
-     "is due today. After the date it may say when to remind: `remind:10m`, "
-     "`remind:1h` or `remind:1d` before its time, `remind:09:00`, several like "
-     "`remind:0m,1h,1d`, or `remind:no`.",
+     "that. The text may end with a date in English or Spanish, like "
+     "`tomorrow 9pm`; without one it is due today. After the date it may say "
+     "when to remind: `remind:10m`, "
+     "`remind:1h`, `remind:1d` or `remind:2w` before its time, "
+     "`remind:09:00`, several like `remind:0m,1h,1d`, or `remind:no`. Days and "
+     "weeks are at 09:00 for a task without a time.",
      "text id?", false, false, AddTask},
     {"change_task",
      "Tick or move a task. `id`, `line` and `text` are as list_tasks gives "
      "them. `done` is true or false; one that repeats goes to its next date "
      "instead, told as `next`. `due` is a date like `2027-01-31 21:00` "
-     "or `next friday`, or `none` to take it away. `remind` is `10m`, `1h` or "
-     "`1d` before its time, a time like `09:00`, several of them like "
+     "or `next friday`, or `none` to take it away. `remind` is `10m`, `1h`, "
+     "`1d` or `2w` before its time, a time like `09:00`, several of them like "
      "`0m,1h,1d`, `no`, or `default` for the usual.",
      "id line text done? due? remind?", false, true, ChangeTask},
     {"export_pdf",

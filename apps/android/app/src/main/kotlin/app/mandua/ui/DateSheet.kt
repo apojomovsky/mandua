@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,6 +28,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +41,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,11 +53,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
@@ -85,6 +91,7 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
     var form by remember { mutableStateOf<DateForm?>(null) }
     var query by remember { mutableStateOf("") }
     var clock by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     LaunchedEffect(before) { form = actions.model.askDate { openDateForm(before) } }
 
     fun step(work: Notebook.() -> DateForm) {
@@ -119,6 +126,7 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
                 for ((i, one) in now.reminders.withIndex()) {
                     Chip(one.chosen, one.label, "remind$i") { step { toggleReminder(i) } }
                 }
+                Chip(false, tr("Add..."), "addReminder") { adding = true }
             }
             Silent(actions)
         }
@@ -183,6 +191,12 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
                 clock = false
                 // The one of the field for dates would win otherwise.
                 step { if (it == time) typeTime(it) else toggleTime(it) }
+            }
+        }
+        if (adding) {
+            AnyReminder(now, { adding = false }) { count, unit ->
+                adding = false
+                step { addReminder(count, unit) }
             }
         }
         // Always in sight.
@@ -281,6 +295,62 @@ private fun Silent(actions: Actions) {
             Text(if (settings.reminders) tr("Allow") else tr("Turn On"))
         }
     }
+}
+
+/** A reminder of any length: how many of what. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun AnyReminder(form: DateForm, onDismiss: () -> Unit, onAdd: (String, Int) -> Unit) {
+    var count by remember { mutableStateOf(if (form.units.size > 2) "15" else "1") }
+    var unit by remember { mutableIntStateOf(0) }
+    val valid = (count.toIntOrNull() ?: 0) > 0
+    AlertDialog(
+        onDismiss,
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        title = { Text(tr("Add a reminder")) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    count,
+                    { typed -> count = typed.filter { it in '0'..'9' }.take(3) },
+                    Modifier.fillMaxWidth().testTag("count"),
+                    label = { Text(tr("How many")) },
+                    singleLine = true,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { if (valid) onAdd(count, unit) }),
+                )
+                Column(Modifier.padding(top = 8.dp).selectableGroup()) {
+                    for ((i, name) in form.units.withIndex()) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .selectable(i == unit, role = Role.RadioButton) { unit = i }
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(i == unit, null)
+                            Text(name, Modifier.padding(start = 12.dp))
+                            if (i == unit) {
+                                Text(
+                                    " " + form.hint,
+                                    color = LocalColours.current.muted.shown,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
+        confirmButton = {
+            TextButton({ onAdd(count, unit) }, Modifier.testTag("add"), enabled = valid) {
+                Text(tr("Add"))
+            }
+        },
+    )
 }
 
 /** A clock to touch, or fields to type in, for any time. */

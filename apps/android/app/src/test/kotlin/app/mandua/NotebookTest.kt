@@ -167,6 +167,10 @@ class NotebookTest : RealCore() {
             assertEquals("Sweep", it.foldTasks().rows.last().title)
             assertEquals(0, it.leaveToday().count)
 
+            // One that is there begins on its own day.
+            val later = day.plusDays(5).toString()
+            assertEquals(later, it.openDateForm(Due(later, "21:00")).answer!!.day)
+            assertEquals(later, it.toggleReminder(1).answer!!.day)
             val form = it.openDateForm(Due())
             assertEquals(day.toString(), form.answer!!.day)
             assertEquals(day.plusDays(1).toString(), it.chooseDate(1).answer!!.day)
@@ -180,6 +184,10 @@ class NotebookTest : RealCore() {
             assertEquals("remind:1h", it.toggleReminder(0).answer!!.remind)
             assertEquals("remind:no", it.toggleReminder(5).answer!!.remind)
             assertEquals("", it.toggleReminder(0).answer!!.remind)
+            assertEquals(4, evening.units.size)
+            assertEquals("remind:0m,45m", it.addReminder("45", 0).answer!!.remind)
+            assertEquals("remind:0m,45m,2w", it.addReminder("2", 3).answer!!.remind)
+            assertEquals("remind:0m,45m,2w", it.addReminder("0", 3).answer!!.remind)
             assertEquals("", it.toggleTime("21:00").time)
             assertEquals("2031-02-03", it.pickDay("2031-02-03").also { now ->
                 assertEquals(-1, now.selected)

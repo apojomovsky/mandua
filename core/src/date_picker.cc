@@ -26,7 +26,48 @@ Reminds Effective(const Reminds& reminds, bool timed) {
   return reminds.front().kind == Remind::Kind::kNever ? Reminds{} : reminds;
 }
 
+constexpr int kMostCount = 999;
+
+// How many were typed, or 0 if that is not possible.
+int CountOf(std::string_view text) {
+  text = Trim(text);
+  int count = 0;
+  const char* end = text.data() + text.size();
+  const auto read = std::from_chars(text.data(), end, count);
+  const bool good = read.ec == std::errc() && read.ptr == end && count > 0 &&
+                    count <= kMostCount;
+  return good ? count : 0;
+}
+
+std::chrono::minutes LengthOf(RemindUnit unit) {
+  switch (unit) {
+    case RemindUnit::kMinutes:
+      return std::chrono::minutes(1);
+    case RemindUnit::kHours:
+      return std::chrono::hours(1);
+    case RemindUnit::kDays:
+      return std::chrono::days(1);
+    case RemindUnit::kWeeks:
+      break;
+  }
+  return std::chrono::weeks(1);
+}
+
 }  // namespace
+
+std::string UnitName(RemindUnit unit) {
+  switch (unit) {
+    case RemindUnit::kMinutes:
+      return Tr("minutes");
+    case RemindUnit::kHours:
+      return Tr("hours");
+    case RemindUnit::kDays:
+      return Tr("days");
+    case RemindUnit::kWeeks:
+      break;
+  }
+  return Tr("weeks");
+}
 
 std::vector<DateChoice> DateChoices(std::string_view query, const Moment& now,
                                     const std::optional<Due>& before) {
@@ -150,13 +191,16 @@ std::vector<RemindChoice> DatePicker::Reminders() const {
       offered.push_back({Kind::kBefore, std::chrono::minutes(minutes)});
     }
   } else {
-    offered = {{Kind::kAt, kUsualTimes.front()}, {Kind::kAt, kUsualTimes[2]}};
+    offered = {{Kind::kAt, kMorning}, {Kind::kAt, kUsualTimes[2]}};
   }
   // Those that the task had may be others.
   if (before_ && before_->time.has_value() == timed) {
     for (const Remind& one : before_->reminds) {
       if (one.kind != Kind::kNever) offered.push_back(one);
     }
+  }
+  for (const Remind& one : RemindsFor(*answer->due, added_)) {
+    offered.push_back(one);
   }
   const auto chosen = Effective(answer->due->reminds, timed);
   std::vector<RemindChoice> choices;
@@ -171,14 +215,19 @@ std::vector<RemindChoice> DatePicker::Reminders() const {
 
 void DatePicker::ToggleRemind(std::size_t index) {
   const auto choices = Reminders();
-  if (index >= choices.size()) return;
+  if (index > choices.size() || choices.empty()) return;
   remind_at_ = index;
-  const bool timed = ChosenTime().has_value();
+  if (index == choices.size()) return StartAdding();
   Reminds chosen;
   for (std::size_t i = 0; i + 1 < choices.size(); ++i) {
     if (index + 1 == choices.size()) break;
     if (choices[i].chosen != (i == index)) chosen.push_back(choices[i].remind);
   }
+  SetReminds(std::move(chosen));
+}
+
+void DatePicker::SetReminds(Reminds chosen) {
+  const bool timed = ChosenTime().has_value();
   // The usual way needs no words.
   if (chosen == Effective({}, timed)) {
     chosen.clear();
@@ -194,7 +243,7 @@ void DatePicker::ToggleRemind(std::size_t index) {
 
 std::size_t DatePicker::RemindAt() const {
   const auto count = Reminders().size();
-  return count == 0 ? 0 : std::min(remind_at_, count - 1);
+  return count == 0 ? 0 : std::min(remind_at_, count);
 }
 
 void DatePicker::StepRemind(int delta) {
@@ -202,6 +251,74 @@ void DatePicker::StepRemind(int delta) {
   if (delta < 0 && at == 0) return;
   remind_at_ = delta < 0 ? at - 1 : at + 1;
   remind_at_ = RemindAt();
+}
+
+void DatePicker::StartAdding() {
+  remind_at_ = Reminders().size();
+  adding_ = ChosenTime() ? NewRemind{"15", RemindUnit::kMinutes}
+                         : NewRemind{"1", RemindUnit::kDays};
+}
+
+std::optional<NewRemind> DatePicker::Adding() const {
+  const auto answer = Answer();
+  return answer && answer->due ? adding_ : std::nullopt;
+}
+
+void DatePicker::SetCount(std::string_view text) {
+  if (adding_) adding_->count = text;
+}
+
+void DatePicker::StepCount(int delta) {
+  if (!adding_) return;
+  const int count = CountOf(adding_->count) + delta;
+  adding_->count = std::to_string(std::clamp(count, 1, kMostCount));
+}
+
+std::vector<RemindUnit> DatePicker::Units() const {
+  if (!ChosenTime()) return {RemindUnit::kDays, RemindUnit::kWeeks};
+  return {RemindUnit::kMinutes, RemindUnit::kHours, RemindUnit::kDays,
+          RemindUnit::kWeeks};
+}
+
+RemindUnit DatePicker::Unit() const {
+  const auto unit = adding_ ? adding_->unit : RemindUnit::kMinutes;
+  return std::max(unit, Units().front());
+}
+
+void DatePicker::SetUnit(RemindUnit unit) {
+  if (adding_) adding_->unit = unit;
+}
+
+void DatePicker::StepUnit(int delta) {
+  const auto units = Units();
+  const int next = static_cast<int>(Unit()) + delta;
+  SetUnit(static_cast<RemindUnit>(std::clamp(
+      next, static_cast<int>(units.front()), static_cast<int>(units.back()))));
+}
+
+std::string DatePicker::AddingHint() const {
+  return ChosenTime() ? Tr("before")
+                      : Tr("before, at {0}", WriteTime(kMorning));
+}
+
+bool DatePicker::Add() {
+  const auto adding = Adding();
+  const int count = adding ? CountOf(adding->count) : 0;
+  if (count == 0) return false;
+  const Remind added{Remind::Kind::kBefore, count * LengthOf(Unit())};
+  const bool timed = ChosenTime().has_value();
+  Reminds chosen = Effective(Answer()->due->reminds, timed);
+  chosen.push_back(added);
+  added_.push_back(added);
+  adding_.reset();
+  SetReminds(Ordered(std::move(chosen)));
+  const auto choices = Reminders();
+  const auto at = std::find_if(choices.begin(), choices.end(),
+                               [&added](const RemindChoice& one) {
+                                 return one.remind == added;
+                               });
+  remind_at_ = static_cast<std::size_t>(at - choices.begin());
+  return true;
 }
 
 std::string DatePicker::Summary() const {

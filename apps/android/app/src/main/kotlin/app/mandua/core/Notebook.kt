@@ -145,6 +145,9 @@ data class DateForm(
     val times: List<Time>,
     /** The reminders to offer; none without a date. */
     val reminders: List<Reminder>,
+    /** What a reminder of any length can be counted in, and what follows that. */
+    val units: List<String>,
+    val hint: String,
     val timeIsValid: Boolean,
     /** Says what [answer] is, or why there is none. */
     val summary: String,
@@ -548,6 +551,13 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     /** Chooses one of [DateForm.reminders] besides the others, or no longer. */
     fun toggleReminder(index: Int): DateForm = call("dateForm") { put("remind", index) }
+
+    /** Adds a reminder of so many of one of [DateForm.units]; nothing if that is no number. */
+    fun addReminder(count: String, unit: Int): DateForm =
+        call("dateForm") {
+            put("add", count)
+            put("unit", unit)
+        }
 
     /** Chooses one of the hours, or takes it off. */
     fun toggleTime(time: String): DateForm = call("dateForm") { put("toggle", time) }

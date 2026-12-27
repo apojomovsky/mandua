@@ -71,23 +71,27 @@ std::string Dated(const std::string& line, const std::optional<Due>& due) {
 TEST_CASE("remind: words are read and written") {
   for (const char* word :
        {"remind:10m", "remind:90m", "remind:1h", "remind:1d", "remind:09:00",
-        "remind:no", "remind:0m", "remind:0m,10m,1h,1d", "remind:1h,09:00"}) {
+        "remind:no", "remind:45m", "remind:2w", "remind:10d", "remind:0m",
+        "remind:0m,10m,1h,1d", "remind:1h,09:00"}) {
     CAPTURE(word);
     REQUIRE_FALSE(ReadReminds(word).empty());
     CHECK(WriteReminds(ReadReminds(word)) == word);
   }
   CHECK(WriteReminds(ReadReminds("remind:120m")) == "remind:2h");
+  CHECK(WriteReminds(ReadReminds("remind:14d")) == "remind:2w");
   CHECK(WriteReminds(ReadReminds("remind:09:00,1d,60m,1h")) ==
         "remind:1h,1d,09:00");
   for (const char* word :
-       {"remind:", "remind:m", "remind:-1h", "remind:1w", "remind:1000m",
-        "remind:25:00", "remind:never", "remind:1 h", "10m", "remind:1h,",
-        "remind:,1h", "remind:1h,no", "remind:1h,soon"}) {
+       {"remind:", "remind:m", "remind:-1h", "remind:1y", "remind:w",
+        "remind:1000m", "remind:25:00", "remind:never", "remind:1 h", "10m",
+        "remind:1h,", "remind:,1h", "remind:1h,no", "remind:1h,soon"}) {
     CAPTURE(word);
     CHECK(ReadReminds(word).empty());
   }
   CHECK(RemindName(ReadReminds("remind:1h")) == "reminds 1 hour before");
   CHECK(RemindName(ReadReminds("remind:2d")) == "reminds 2 days before");
+  CHECK(RemindName(ReadReminds("remind:1w")) == "reminds 1 week before");
+  CHECK(RemindName(ReadReminds("remind:2w")) == "reminds 2 weeks before");
   CHECK(RemindName(ReadReminds("remind:09:00")) == "reminds at 09:00");
   CHECK(RemindName(ReadReminds("remind:0m")) == "reminds at the time");
   CHECK(RemindName(ReadReminds("remind:0m,1h")) == "2 reminders");
@@ -109,6 +113,9 @@ TEST_CASE("remind: when it is") {
   CHECK(When(day, "") == "never");
   CHECK(When(day, "remind:1h") == "never");
   CHECK(When(day, "remind:09:00") == "2027-01-01 09:00");
+  // Days need no hour: they are in the morning.
+  CHECK(When(day, "remind:1d,1h,1w") == "2026-12-25 09:00, 2026-12-31 09:00");
+  CHECK(When(kEvening, "remind:1w") == "2026-12-25 21:00");
 }
 
 TEST_CASE("remind: the hour is that of where the device is") {
@@ -159,6 +166,15 @@ TEST_CASE("remind: a task keeps its word, and it is part of the date") {
   const auto tick = mandua::TickTask(monthly, 0, kEvening.day);
   REQUIRE(tick);
   CHECK(tick->next->reminds == due.reminds);
+}
+
+TEST_CASE("remind: days before stay without an hour, and hours do not") {
+  const auto tasks = mandua::TasksIn(
+      "- [ ] Trip due:2027-01-01 remind:1w\n"
+      "- [ ] Trip due:2027-01-01 remind:1h\n");
+  CHECK(tasks[0].due->reminds == ReadReminds("remind:1w"));
+  CHECK(tasks[0].title == "Trip");
+  CHECK(tasks[1].due->reminds.empty());
 }
 
 TEST_CASE("remind: it may follow a date that is typed") {

@@ -154,7 +154,21 @@ class NotesTest : Phone() {
             says("remind:0m,1h")
             // It is there again for the same task, with what was chosen.
             tap("Time and Reminders...")
+            // On its own day, so that setting it does not move the task.
+            see(By.res("summary").textContains("2 reminders"))
+            see(By.res("sheetChoice0").checked(false))
             see(By.res("remind3").checked(true))
+            tap(By.res("addReminder"))
+            see(By.res("count")).text = "45"
+            picture("anyReminder")
+            tap("weeks")
+            tap("minutes")
+            tap(By.res("add"))
+            gone(By.res("count"))
+            see(By.text("45 min"))
+            picture("aReminderMore")
+            tap(By.res("set"))
+            says("remind:0m,45m,1h")
         } finally {
             device.executeShellCommand("wm size reset")
         }

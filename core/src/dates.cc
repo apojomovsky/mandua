@@ -213,7 +213,8 @@ class Reader {
     } else if ((word != "h" && word != "hs") || !spanish_) {
       return std::nullopt;
     } else {
-      sure = true;
+      // "Sleep 8h" is how long, for who writes in English.
+      sure = Spoken() == Language::kSpanish || at;
       minutes = true;
     }
     if (half >= 0) {
@@ -355,8 +356,10 @@ class Reader {
       const bool brief = Plain(names_.short_days[i]) == word;
       if (!brief && names_.days[i] != word) continue;
       ++at_;
-      // They are also a star, a verb and the sea.
-      short_ = brief && (spanish_ ? i == 1 : i >= 5);
+      // They are also a star, a verb and the sea, and more in the other
+      // language.
+      const bool guest = spanish_ && Spoken() != Language::kSpanish;
+      short_ = brief && (guest || (spanish_ ? i == 1 : i >= 5));
       if (spanish_ && Eat({"que", "viene"})) next = true;
       const int today = WeekdayOf(now_.day);
       // The next one is in the week after this one.
@@ -436,11 +439,9 @@ class Reader {
 
 std::optional<Reading> ReadWords(std::span<const Word> words,
                                  const Moment& now) {
-  auto reading = Reader(words, now, /*spanish=*/false).Read();
-  if (!reading && Spoken() == Language::kSpanish) {
-    reading = Reader(words, now, /*spanish=*/true).Read();
-  }
-  return reading;
+  // Both are understood, whatever the app speaks.
+  const auto reading = Reader(words, now, /*spanish=*/false).Read();
+  return reading ? reading : Reader(words, now, /*spanish=*/true).Read();
 }
 
 // Such as "14/1", "14/1/2027" and "14", which only count where a date goes.
@@ -637,10 +638,20 @@ std::string WithRemind(std::string date, const Due& due) {
   return date;
 }
 
+namespace {
+
+// Whether it means something without an hour.
+bool IsDays(std::chrono::minutes amount) {
+  return amount.count() > 0 &&
+         amount % std::chrono::days(1) == std::chrono::minutes(0);
+}
+
+}  // namespace
+
 Reminds RemindsFor(const Due& due, Reminds reminds) {
   if (!due.time) {
     std::erase_if(reminds, [](const Remind& one) {
-      return one.kind == Remind::Kind::kBefore;
+      return one.kind == Remind::Kind::kBefore && !IsDays(one.amount);
     });
   }
   return reminds;
@@ -686,12 +697,14 @@ std::vector<Instant> RemindsAt(const Due& due) {
   for (const Remind& one : due.reminds) {
     if (one.kind == Remind::Kind::kAt) {
       all.push_back(InstantOf(due.day, one.amount));
-    } else if (one.kind == Remind::Kind::kBefore && due.time) {
+    } else if (one.kind == Remind::Kind::kBefore &&
+               (due.time || IsDays(one.amount))) {
       // Days are those of the calendar, and hours those of a clock.
       const auto days =
           std::chrono::duration_cast<std::chrono::days>(one.amount);
       const Day day = AddDays(due.day, -static_cast<int>(days.count()));
-      all.push_back(InstantOf(day, *due.time) - (one.amount - days));
+      all.push_back(InstantOf(day, due.time.value_or(kMorning)) -
+                    (one.amount - days));
     }
   }
   std::sort(all.begin(), all.end());

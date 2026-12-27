@@ -4,6 +4,7 @@
 #include <wx/dcgraph.h>
 #include <wx/sizer.h>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <utility>
@@ -207,21 +208,51 @@ class DateDialog::Chips : public wxWindow {
 
   bool AcceptsFocus() const override { return keys_; }
 
+  // Each as wide as its text, in as many lines as they need in that width.
+  void Flow(int width) {
+    flow_ = width;
+    const auto areas = Areas(chips_().size());
+    const int right = areas.empty() ? 0 : areas.back().GetRight();
+    const int bottom = areas.empty() ? Px(this, 28) : areas.back().GetBottom();
+    int widest = right;
+    for (const wxRect& area : areas) widest = std::max(widest, area.GetRight());
+    SetMinSize(wxSize(widest + 1, bottom + 1));
+  }
+
  private:
   static constexpr std::size_t kNowhere = static_cast<std::size_t>(-1);
 
-  [[nodiscard]] wxRect Area(std::size_t index, std::size_t of) const {
-    const wxSize size = GetClientSize();
-    const int count = static_cast<int>(of);
+  [[nodiscard]] std::vector<wxRect> Areas(std::size_t of) const {
+    std::vector<wxRect> areas;
     const int gap = Px(this, 6);
-    const int width = (size.x - (count - 1) * gap) / count;
-    return {static_cast<int>(index) * (width + gap), 0, width, size.y};
+    if (flow_ == 0) {
+      const wxSize size = GetClientSize();
+      const int count = static_cast<int>(of);
+      const int width = (size.x - (count - 1) * gap) / std::max(count, 1);
+      for (int i = 0; i < count; ++i) {
+        areas.emplace_back(i * (width + gap), 0, width, size.y);
+      }
+      return areas;
+    }
+    const int height = Px(this, 28);
+    int x = 0;
+    int y = 0;
+    for (const Chip& chip : chips_()) {
+      const int width = GetTextExtent(chip.label).x + 2 * Px(this, 9);
+      if (x > 0 && x + width > flow_) {
+        x = 0;
+        y += height + gap;
+      }
+      areas.emplace_back(x, y, width, height);
+      x += width + gap;
+    }
+    return areas;
   }
 
   [[nodiscard]] std::size_t At(const wxPoint& point) const {
-    const std::size_t count = chips_().size();
-    for (std::size_t i = 0; i < count; ++i) {
-      if (Area(i, count).Contains(point)) return i;
+    const auto areas = Areas(chips_().size());
+    for (std::size_t i = 0; i < areas.size(); ++i) {
+      if (areas[i].Contains(point)) return i;
     }
     return kNowhere;
   }
@@ -240,6 +271,7 @@ class DateDialog::Chips : public wxWindow {
     wxGCDC dc(buffer);
     dc.SetFont(GetFont());
     const auto chips = chips_();
+    const auto areas = Areas(chips.size());
     for (std::size_t i = 0; i < chips.size(); ++i) {
       const bool on = chips[i].on;
       // Where the keyboard is is told by a line around it.
@@ -250,7 +282,7 @@ class DateDialog::Chips : public wxWindow {
       dc.SetBrush(wxBrush(on            ? colours.accent
                           : i == hover_ ? colours.raised
                                         : colours.popup));
-      wxRect area = Area(i, chips.size());
+      wxRect area = areas[i];
       if (here) area.Deflate(Px(this, 1));
       dc.DrawRoundedRectangle(area, Px(this, 6));
       dc.SetTextForeground(on ? colours.surface : colours.text);
@@ -260,6 +292,8 @@ class DateDialog::Chips : public wxWindow {
 
   std::function<std::vector<Chip>()> chips_;
   bool keys_;
+  // The width to fill with lines, or 0 for one line of equal ones.
+  int flow_ = 0;
   std::size_t hover_ = kNowhere;
 };
 
@@ -321,13 +355,52 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
           chips.push_back(
               {Utf(one.label), one.chosen, chips.size() == picker_.RemindAt()});
         }
+        if (!chips.empty()) {
+          chips.push_back({Tr("Add..."), picker_.Adding().has_value(),
+                           chips.size() == picker_.RemindAt()});
+        }
         return chips;
       },
       [this](std::size_t at) {
         picker_.ToggleRemind(at);
-        ShowPicked();
+        ShowAdding();
       },
       /*keys=*/true);
+  adding_ = new wxPanel(panel);
+  adding_->SetBackgroundColour(Colours().popup);
+  count_ = new wxTextCtrl(adding_, wxID_ANY, "", wxDefaultPosition,
+                          wxSize(Px(this, 64), -1));
+  count_->SetFont(UiFont(10.5));
+  count_->SetMaxLength(3);
+  units_ = new Chips(
+      adding_,
+      [this] {
+        std::vector<Chips::Chip> chips;
+        for (const RemindUnit unit : picker_.Units()) {
+          chips.push_back({Utf(UnitName(unit)), unit == picker_.Unit()});
+        }
+        return chips;
+      },
+      [this](std::size_t at) {
+        picker_.SetUnit(picker_.Units()[at]);
+        units_->Refresh();
+      },
+      /*keys=*/false);
+  before_ = new wxStaticText(adding_, wxID_ANY, "");
+  before_->SetFont(UiFont(9.5));
+  before_->SetForegroundColour(Colours().muted);
+  add_ = new wxButton(adding_, wxID_ANY, Tr("Add"));
+  add_->SetFont(UiFont(9.5));
+  add_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    AddRemind();
+  });
+  auto* adding = new wxBoxSizer(wxHORIZONTAL);
+  adding->Add(count_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 8));
+  adding->Add(units_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 8));
+  adding->Add(before_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 8));
+  adding->Add(add_, 0, wxALIGN_CENTER_VERTICAL);
+  adding_->SetSizer(adding);
+  adding_->Hide();
   auto* line = new wxWindow(panel, wxID_ANY, wxDefaultPosition, wxSize(1, 1),
                             wxBORDER_NONE);
   line->SetBackgroundColour(Colours().border);
@@ -356,6 +429,8 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   remind->Add(remind_label_, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT,
               Px(this, 12));
   remind->Add(remind_, 1, wxALIGN_CENTER_VERTICAL);
+  remind_->Flow(Px(this, kWidth - 26) - remind_label_->GetBestSize().x -
+                Px(this, 12));
   auto* bottom = new wxBoxSizer(wxHORIZONTAL);
   bottom->Add(summary_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 12));
   bottom->Add(set_, 0, wxALIGN_CENTER_VERTICAL);
@@ -364,6 +439,7 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   inner->Add(hint, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, Px(this, 12));
   inner->Add(middle, 1, wxEXPAND);
   inner->Add(remind, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, Px(this, 12));
+  inner->Add(adding_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, Px(this, 12));
   inner->Add(line, 0, wxEXPAND | wxTOP, Px(this, 12));
   inner->Add(bottom, 0, wxEXPAND | wxALL, Px(this, 12));
   panel->SetSizer(inner);
@@ -387,6 +463,9 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
                                                      : Colours().warning);
     ShowPicked();
   });
+  count_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
+    picker_.SetCount(count_->GetValue().utf8_string());
+  });
   // A click brings the keyboard along.
   const auto follow = [this](wxWindow* window, Part part) {
     window->Bind(wxEVT_SET_FOCUS, [this, part](wxFocusEvent& event) {
@@ -399,6 +478,7 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   follow(calendar_, Part::kCalendar);
   follow(time_, Part::kTime);
   follow(remind_, Part::kRemind);
+  follow(count_, Part::kRemind);
   Bind(wxEVT_CHAR_HOOK, &DateDialog::HandleKey, this);
   ShowRows();
   query_->SetFocus();
@@ -441,6 +521,19 @@ void DateDialog::ShowPicked() {
   remind_label_->SetForegroundColour(
       picker_.Reminders().empty() ? Colours().muted : Colours().text);
   remind_->Refresh();
+  // Also when the hour goes, or the date.
+  const bool adding = picker_.Adding().has_value();
+  units_->Flow(Px(this, kWidth));
+  units_->Refresh();
+  before_->SetLabelText(Utf(picker_.AddingHint()));
+  adding_->Show(adding);
+  remind_->Flow(Px(this, kWidth - 26) - remind_label_->GetBestSize().x -
+                Px(this, 12));
+  adding_->Layout();
+  if (const int height = GetBestSize().y; height != GetSize().y) {
+    SetSize(GetSize().x, height);
+  }
+  Layout();
   const bool valid = picker_.Answer().has_value();
   summary_->SetForegroundColour(valid ? Colours().bright : Colours().warning);
   summary_->SetLabelText(Utf(picker_.Summary()));
@@ -454,11 +547,51 @@ void DateDialog::ShowTime() {
   ShowPicked();
 }
 
+void DateDialog::ShowAdding() {
+  const auto adding = picker_.Adding();
+  if (adding) count_->ChangeValue(Utf(adding->count));
+  ShowPicked();
+  Go(Part::kRemind);
+}
+
+void DateDialog::AddRemind() {
+  picker_.Add();
+  ShowAdding();
+}
+
+bool DateDialog::HandleAdding(int key) {
+  switch (key) {
+    case WXK_ESCAPE:
+      picker_.StopAdding();
+      ShowAdding();
+      return true;
+    case WXK_RETURN:
+    case WXK_NUMPAD_ENTER:
+      AddRemind();
+      return true;
+    case WXK_UP:
+    case WXK_DOWN:
+      picker_.StepCount(key == WXK_UP ? 1 : -1);
+      ShowAdding();
+      return true;
+    case WXK_LEFT:
+    case WXK_RIGHT:
+      picker_.StepUnit(key == WXK_LEFT ? -1 : 1);
+      units_->Refresh();
+      return true;
+    default:
+      return false;
+  }
+}
+
 void DateDialog::Go(Part part) {
   if (part == Part::kList) {
     query_->SetFocus();
   } else if (part == Part::kCalendar) {
     calendar_->SetFocus();
+  } else if (part == Part::kRemind && picker_.Adding()) {
+    count_->SetFocus();
+    count_->SelectAll();
   } else if (part == Part::kRemind) {
     remind_->SetFocus();
   } else {
@@ -468,6 +601,7 @@ void DateDialog::Go(Part part) {
 }
 
 void DateDialog::Accept() {
+  if (picker_.Adding() && !picker_.Add()) return Go(Part::kRemind);
   answer_ = picker_.Answer();
   if (answer_) {
     EndModal(wxID_OK);
@@ -487,6 +621,12 @@ void DateDialog::HandleKey(wxKeyEvent& event) {
     picker_.MoveDay(days);
     ShowPicked();
   };
+  if (count_->HasFocus() && picker_.Adding() &&
+      HandleAdding(event.GetKeyCode())) {
+    return;
+  }
+  // Enter there presses it.
+  if (add_->HasFocus() && event.GetKeyCode() == WXK_RETURN) return AddRemind();
   switch (event.GetKeyCode()) {
     case WXK_ESCAPE:
       return EndModal(wxID_CANCEL);
@@ -526,9 +666,9 @@ void DateDialog::HandleKey(wxKeyEvent& event) {
       if (!calendar) return event.Skip();
       return move(event.GetKeyCode() == WXK_LEFT ? -1 : 1);
     case WXK_SPACE:
-      if (part != Part::kRemind) return event.Skip();
+      if (part != Part::kRemind || count_->HasFocus()) return event.Skip();
       picker_.ToggleRemind(picker_.RemindAt());
-      return ShowPicked();
+      return ShowAdding();
     case WXK_DELETE:
       if (part != Part::kList || !query_->IsEmpty()) return event.Skip();
       answer_ = DateAnswer{};

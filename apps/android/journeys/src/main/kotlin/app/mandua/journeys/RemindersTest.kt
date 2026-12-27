@@ -44,8 +44,9 @@ class RemindersTest : Phone() {
         told(By.text("Water"))
         told(By.text("Sow"))
         picture("reminds")
-        // The newest one is open, with its buttons.
-        tap(button("Done"))
+        // The newest one is open, with its buttons; the other one may still have its own.
+        val row = By.res("com.android.systemui", "expandableNotificationRow")
+        tap(button("Done").hasAncestor(row.hasDescendant(By.text("Sow"))))
         gone(By.text("Sow"))
         // Touching the other one leads to it.
         tap("Water")

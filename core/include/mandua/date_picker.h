@@ -70,6 +70,23 @@ struct RemindChoice {
   bool chosen = false;
 };
 
+/** @brief What the length of a reminder is counted in. */
+enum class RemindUnit { kMinutes, kHours, kDays, kWeeks };
+
+/** @brief Names a unit after a number.
+ * @param unit The unit.
+ * @return Such as `minutes`.
+ */
+[[nodiscard]] std::string UnitName(RemindUnit unit);
+
+/** @brief A reminder that is being added. */
+struct NewRemind {
+  /** @brief What was typed as how many. */
+  std::string count;
+  /** @brief The unit that was chosen; see DatePicker::Unit(). */
+  RemindUnit unit = RemindUnit::kMinutes;
+};
+
 /** @brief The state of the form that asks for a date, in any interface. */
 class DatePicker {
  public:
@@ -123,12 +140,12 @@ class DatePicker {
 
   /** @brief Chooses a reminder besides the others, or no longer; the last one,
    * which is `No`, takes all of them off.
-   * @param index Its index in Reminders().
+   * @param index Its index in Reminders(); the one past them starts adding one.
    */
   void ToggleRemind(std::size_t index);
 
   /** @brief Gets the reminder that the keyboard is at.
-   * @return Its index in Reminders().
+   * @return Its index in Reminders(), or the one past them, which adds one.
    */
   [[nodiscard]] std::size_t RemindAt() const;
 
@@ -136,6 +153,57 @@ class DatePicker {
    * @param delta 1 for the next one, or -1.
    */
   void StepRemind(int delta);
+
+  /** @brief Asks for a reminder of any length. */
+  void StartAdding();
+
+  /** @brief Stops asking for it. */
+  void StopAdding() { adding_.reset(); }
+
+  /** @brief Gets the reminder that is being asked for.
+   * @return It, or an empty optional if none is or there is no date.
+   */
+  [[nodiscard]] std::optional<NewRemind> Adding() const;
+
+  /** @brief Changes how many of the unit it is.
+   * @param text What was typed.
+   */
+  void SetCount(std::string_view text);
+
+  /** @brief Changes how many by one, within what is possible.
+   * @param delta 1 for one more, or -1.
+   */
+  void StepCount(int delta);
+
+  /** @brief Gets the units that are possible.
+   * @return All of them, or without a time those of whole days.
+   */
+  [[nodiscard]] std::vector<RemindUnit> Units() const;
+
+  /** @brief Gets the unit of the reminder that is being added.
+   * @return One of Units().
+   */
+  [[nodiscard]] RemindUnit Unit() const;
+
+  /** @brief Changes the unit.
+   * @param unit One of Units().
+   */
+  void SetUnit(RemindUnit unit);
+
+  /** @brief Goes to the next unit, up to the ends.
+   * @param delta 1 for a longer one, or -1.
+   */
+  void StepUnit(int delta);
+
+  /** @brief Says what follows the unit.
+   * @return `before`, and at what time if the task has none.
+   */
+  [[nodiscard]] std::string AddingHint() const;
+
+  /** @brief Adds that reminder to the others, and chooses it.
+   * @return False if what was typed is no number that is possible.
+   */
+  bool Add();
 
   /** @brief Says what accepting the form means, or why it means nothing.
    * @return Such as `Fri 1 Jan 2027, 21:00`.
@@ -220,6 +288,9 @@ class DatePicker {
   [[nodiscard]] std::optional<DateAnswer> Answer() const;
 
  private:
+  // Changes when to remind, and keeps the day if nothing else was chosen.
+  void SetReminds(Reminds chosen);
+
   Moment now_;
   std::optional<Due> before_;
   std::vector<DateChoice> choices_;
@@ -238,6 +309,9 @@ class DatePicker {
   Reminds reminds_timed_;
   Reminds reminds_day_;
   std::size_t remind_at_ = 0;
+  std::optional<NewRemind> adding_;
+  // Those that were added, which stay there if they are taken off.
+  Reminds added_;
 };
 
 }  // namespace mandua

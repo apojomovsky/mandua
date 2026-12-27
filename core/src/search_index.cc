@@ -38,7 +38,7 @@ std::string LiteralPhrase(std::string_view phrase) {
 }
 
 // Bump the version, and drop the old tables, when the layout changes.
-constexpr int kLayout = 6;
+constexpr int kLayout = 7;
 constexpr std::size_t kLineLimit = 200;
 
 // The line starting before `at`, without cutting a UTF-8 sequence in half.

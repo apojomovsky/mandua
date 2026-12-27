@@ -57,11 +57,13 @@ ticks such a task for good.
 ### Reminders
 
 A task with an hour reminds you then, with a notification on the phone and on Linux. *Remind*,
-below the hours in the date form, changes that: choose as many as you want. So do these words:
+below the hours in the date form, changes that: choose as many as you want. *Add...* there takes any
+number of minutes, hours, days or weeks. So do these words:
 
 | Word | Reminds |
 | --- | --- |
-| `remind:10m`, `remind:1h`, `remind:1d` | That long before the hour |
+| `remind:10m`, `remind:3h` | That long before the hour |
+| `remind:1d`, `remind:2w` | Days or weeks before, at 09:00 if the task has no hour |
 | `remind:09:00` | At that time of the day when it is due, also without an hour |
 | `remind:0m,1h,1d` | Several times; `0m` is at the hour |
 | `remind:no` | Never |
@@ -89,7 +91,8 @@ one that you choose in the settings.
 
 `mandua today` lists what is overdue, due today and in the next seven days, from all notes.
 `mandua add "Pay rent friday 9pm"` writes a task in the note `Tasks`, and understands dates
-in English, and also in Spanish when Mandu'a is in Spanish. Without a date it is due today.
+in English and in Spanish, such as `viernes 9pm`, whatever the language of Mandu'a. Without a
+date it is due today.
 See the [tasks specification](../specs/0032-tasks.md).
 
 ## Links between notes

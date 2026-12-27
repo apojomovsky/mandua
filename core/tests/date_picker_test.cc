@@ -16,6 +16,7 @@ using mandua::Moment;
 using mandua::ReadDay;
 using mandua::ReadReminds;
 using mandua::ReadTimeField;
+using mandua::RemindUnit;
 using mandua::WriteDay;
 using Part = mandua::DatePicker::Part;
 
@@ -267,10 +268,90 @@ TEST_CASE("date picker: the keyboard goes along the reminders") {
   picker.StepRemind(-1);
   CHECK(picker.RemindAt() == 0);
   for (int i = 0; i < 9; ++i) picker.StepRemind(1);
-  CHECK(picker.RemindAt() == 5);
+  // The one past them adds another.
+  CHECK(picker.RemindAt() == 6);
   CHECK(picker.Summary() == "Tue 29 Dec 2026, 21:00");
   picker.SetTime("");
-  CHECK(picker.RemindAt() == 2);
+  CHECK(picker.RemindAt() == 3);
+}
+
+TEST_CASE("date picker: any length can be added") {
+  DatePicker picker(kNow, Due{kNow.day, DayTime(21 * 60)});
+  CHECK_FALSE(picker.Adding());
+  picker.ToggleRemind(picker.Reminders().size());
+  REQUIRE(picker.Adding());
+  CHECK(picker.Units().size() == 4);
+  CHECK(picker.AddingHint() == "before");
+  for (const char* wrong : {"", "0", "x", "1000", "-1", "1.5"}) {
+    CAPTURE(wrong);
+    picker.SetCount(wrong);
+    CHECK_FALSE(picker.Add());
+    CHECK(picker.Adding());
+  }
+  picker.SetCount("45");
+  picker.SetUnit(RemindUnit::kMinutes);
+  CHECK(picker.Add());
+  CHECK_FALSE(picker.Adding());
+  CHECK(picker.Answer()->due->reminds == ReadReminds("remind:0m,45m"));
+  // The keyboard is at the new one, which stays there if it is taken off.
+  CHECK(picker.Reminders()[picker.RemindAt()].label == "45 min");
+  picker.ToggleRemind(picker.RemindAt());
+  CHECK(picker.Answer()->due->reminds.empty());
+  CHECK(picker.Reminders().size() == 7);
+  // One that is offered already is chosen, and never taken off.
+  for (int i = 0; i < 2; ++i) {
+    picker.StartAdding();
+    picker.SetCount("60");
+    picker.SetUnit(RemindUnit::kMinutes);
+    CHECK(picker.Add());
+  }
+  CHECK(picker.Answer()->due->reminds == ReadReminds("remind:0m,1h"));
+  CHECK(picker.Reminders().size() == 7);
+  picker.StartAdding();
+  picker.StopAdding();
+  CHECK_FALSE(picker.Add());
+  CHECK(picker.Answer()->due->reminds == ReadReminds("remind:0m,1h"));
+}
+
+TEST_CASE("date picker: the number and the unit are stepped through") {
+  DatePicker picker(kNow, Due{kNow.day, DayTime(21 * 60)});
+  picker.StartAdding();
+  picker.SetCount("2");
+  picker.StepCount(-1);
+  picker.StepCount(-1);
+  CHECK(picker.Adding()->count == "1");
+  picker.SetCount("999");
+  picker.StepCount(1);
+  CHECK(picker.Adding()->count == "999");
+  picker.SetCount("");
+  picker.StepCount(1);
+  CHECK(picker.Adding()->count == "1");
+  for (int i = 0; i < 9; ++i) picker.StepUnit(1);
+  CHECK(picker.Unit() == RemindUnit::kWeeks);
+  for (int i = 0; i < 9; ++i) picker.StepUnit(-1);
+  CHECK(picker.Unit() == RemindUnit::kMinutes);
+}
+
+TEST_CASE("date picker: without an hour, days and weeks can be added") {
+  DatePicker picker(kNow, Due{*ReadDay("2027-01-04")});
+  picker.StartAdding();
+  CHECK(picker.Units() == std::vector{RemindUnit::kDays, RemindUnit::kWeeks});
+  CHECK(picker.Unit() == RemindUnit::kDays);
+  CHECK(picker.AddingHint() == "before, at 09:00");
+  picker.SetCount("2");
+  picker.StepUnit(1);
+  CHECK(picker.Add());
+  // The task keeps its day if only this changes.
+  CHECK(picker.Summary() == "Mon 4 Jan 2027, reminds 2 weeks before");
+  // Minutes cannot stay if the hour goes, and nothing can without a date.
+  picker.SetTime("21:00");
+  picker.StartAdding();
+  picker.SetUnit(RemindUnit::kMinutes);
+  picker.SetTime("");
+  CHECK(picker.Unit() == RemindUnit::kDays);
+  picker.SetQuery("no date");
+  CHECK_FALSE(picker.Adding());
+  CHECK_FALSE(picker.Add());
 }
 
 TEST_CASE("date picker: reminders of other lengths stay among them") {

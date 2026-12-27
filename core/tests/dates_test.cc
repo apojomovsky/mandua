@@ -130,8 +130,8 @@ TEST_CASE("dates: the field understands what people write") {
 TEST_CASE("dates: the field refuses what is no date") {
   for (const auto* text :
        {"", "soon", "30 feb", "30 feb 2027", "32", "13pm", "25:00", "9:75",
-        "friday saturday", "in days", "14 jan 15 feb", "mañana", "viernes",
-        "14/1/2/3", "0", "next", "9pm 8pm", "friday or so"}) {
+        "friday saturday", "in days", "14 jan 15 feb", "14/1/2/3", "0", "next",
+        "9pm 8pm", "friday or so"}) {
     CAPTURE(text);
     CHECK(Field(text).empty());
   }
@@ -157,13 +157,30 @@ TEST_CASE("dates: the end of a task is noticed") {
 }
 
 TEST_CASE("dates: words that only look like dates are left alone") {
-  for (const auto* text :
-       {"Read the Monday report", "Watch the sun", "Buy what Ana sat",
-        "Ask if I may", "Eat 1/2", "Buy eggs 12", "friday", "tomorrow 9pm",
-        "Water the plants every friday", "Read what came last friday",
-        "Wait until friday", "Finish the plan for monday", "Look at 9",
-        "Be at 21", "Set the clock to 21:00", "Read room 21:00",
-        "Pay rent friday evening", "Regar mañana", "See chapter 3"}) {
+  for (const auto* text : {"Read the Monday report",
+                           "Watch the sun",
+                           "Buy what Ana sat",
+                           "Ask if I may",
+                           "Eat 1/2",
+                           "Buy eggs 12",
+                           "friday",
+                           "tomorrow 9pm",
+                           "Water the plants every friday",
+                           "Read what came last friday",
+                           "Wait until friday",
+                           "Finish the plan for monday",
+                           "Look at 9",
+                           "Be at 21",
+                           "Set the clock to 21:00",
+                           "Read room 21:00",
+                           "Pay rent friday evening",
+                           "See chapter 3",
+                           "Sleep 8h",
+                           "Run 5 h",
+                           "Let them vie",
+                           "Llamar el vie",
+                           "Regar cada viernes",
+                           "Correr por la mañana"}) {
     CAPTURE(text);
     CHECK(Typed(text).empty());
   }
@@ -210,6 +227,24 @@ TEST_CASE("dates: Spanish is understood when it is spoken") {
     CAPTURE(text);
     CHECK(Typed(text).empty());
   }
+}
+
+TEST_CASE("dates: both languages are understood whatever the app speaks") {
+  const auto check = [] {
+    CHECK(Typed("Pay rent friday 9pm") == "Pay rent | 2027-01-01 21:00");
+    CHECK(Typed("Regar mañana") == "Regar | 2026-12-30");
+    CHECK(Typed("Pagar el viernes a las 9 de la noche") ==
+          "Pagar | 2027-01-01 21:00");
+    CHECK(Typed("Call Ana en 3 días") == "Call Ana | 2027-01-01");
+    CHECK(Typed("Pagar vie 9pm") == "Pagar | 2027-01-01 21:00");
+    CHECK(Typed("Reunión mañana 9h") == "Reunión | 2026-12-30 09:00");
+    CHECK(Field("14 de enero") == "2027-01-14");
+    CHECK(Field("january 14") == "2027-01-14");
+    CHECK(Field("vie") == "2027-01-01");
+  };
+  check();
+  const InSpanish spanish;
+  check();
 }
 
 TEST_CASE("dates: a time alone keeps the day there was") {

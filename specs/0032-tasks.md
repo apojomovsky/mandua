@@ -67,8 +67,10 @@ not a task it makes it one, as a single step to undo; with several selected, all
 - A date at the end of a task that is being typed is noticed: "Pay rent friday 9pm" underlines
   "friday 9pm" and says which day that is. It is converted on `Enter` or on leaving the line.
 - `Ctrl+Z` (`u` in Vim mode) brings the words back, and they are left alone from then on.
-- English always works, and Spanish too when the app is in Spanish: "mañana", "viernes 9pm",
-  "en 3 días", "14 de enero".
+- English and Spanish both work, whatever the language of the app: "friday 9pm", "mañana",
+  "en 3 días", "14 de enero". Each date is in one of them.
+- With the app in English, what may be an English word needs more in Spanish: "vie" needs an
+  hour, and "8h" a day.
 - To avoid wrong dates, only at the end: "Read the Monday report" stays. "may", "sun" or "sat"
   alone do not count, nor do "1/2" or bare numbers. The field of *Set Date* takes short forms.
 - What is pasted, synchronized or already there is never converted.

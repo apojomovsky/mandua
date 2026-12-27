@@ -180,6 +180,34 @@ TEST_CASE("tasks: the form says when to remind, with keys and the mouse") {
         std::string::npos);
 }
 
+TEST_CASE("tasks: a reminder of any length, with keys and the mouse") {
+  Bench bench("- [ ] a " + DueIn(1) + " at:18:00\n");
+  bench.Press(Event::CtrlE).Press(Event::TabReverse);
+  for (int i = 0; i < 9; ++i) bench.Press(Event::ArrowRight);
+  bench.Press(Event::Character(' '));
+  CHECK(Says(bench, "minutes hours days weeks before"));
+  // The first digit takes the place of what was there.
+  Type(bench.tui, "46x");
+  bench.Press(Event::ArrowDown).Press(Event::Return);
+  CHECK(!Says(bench, "weeks"));
+  CHECK(Says(bench, "2 reminders"));
+  Click(bench, "Add...");
+  Type(bench.tui, "3");
+  Click(bench, "weeks");
+  Click(bench, " Add ");
+  CHECK(Says(bench, "3 reminders"));
+  // One that is left says nothing, and one that is there is set.
+  Click(bench, "Add...");
+  bench.Press(Event::Escape);
+  CHECK(!Says(bench, "weeks before"));
+  Click(bench, "Add...");
+  Type(bench.tui, "2");
+  bench.Press(Event::ArrowRight);
+  Click(bench, "Set Date");
+  CHECK(bench.Saved() ==
+        "- [ ] a " + DueIn(1) + " at:18:00 remind:0m,45m,2h,3w\n");
+}
+
 TEST_CASE("tasks: a narrow terminal has the form without the calendar") {
   Bench bench("- [ ] a\n");
   bench.Press(Event::CtrlE);

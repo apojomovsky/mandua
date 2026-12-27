@@ -18,6 +18,9 @@ using Day = std::chrono::year_month_day;
 /** @brief A time of the day, counted from midnight. */
 using DayTime = std::chrono::minutes;
 
+/** @brief When a task without a time reminds, if it does some days before. */
+inline constexpr DayTime kMorning = std::chrono::hours(9);
+
 /** @brief A day and a time where the device is. */
 struct Moment {
   /** @brief The day. */
@@ -111,7 +114,7 @@ struct Phrase {
 
 /** @brief Reads a date as people write it, such as `fri 9pm`.
  *
- * English is always understood, and Spanish if it is the language in use.
+ * English and Spanish are both understood, whatever the language in use.
  * @param text Whole text, where short forms such as `14/1` count.
  * @param now The time of the device.
  * @return What it says, or an empty optional if it is something else.

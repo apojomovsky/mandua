@@ -37,6 +37,9 @@ class DateDialog : public Popup {
   void ShowRows();
   void ShowPicked();
   void ShowTime();
+  void ShowAdding();
+  void AddRemind();
+  bool HandleAdding(int key);
   void Go(DatePicker::Part part);
   void Accept();
   void HandleKey(wxKeyEvent& event);
@@ -50,6 +53,12 @@ class DateDialog : public Popup {
   Chips* hours_;
   wxStaticText* remind_label_;
   Chips* remind_;
+  // How many of what, for a reminder of any length.
+  wxPanel* adding_;
+  wxTextCtrl* count_;
+  Chips* units_;
+  wxStaticText* before_;
+  wxButton* add_;
   wxStaticText* summary_;
   wxButton* set_;
 };

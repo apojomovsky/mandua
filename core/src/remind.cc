@@ -15,10 +15,14 @@ constexpr std::string_view kRemind = "remind:";
 constexpr std::string_view kNo = "no";
 constexpr int kHour = 60;
 constexpr int kDay = 24 * kHour;
+constexpr int kWeek = 7 * kDay;
 constexpr std::size_t kMostDigits = 3;
 
 std::string Length(std::chrono::minutes amount) {
   const auto minutes = static_cast<std::size_t>(amount.count());
+  if (minutes % kWeek == 0) {
+    return Trn(minutes / kWeek, "1 week", "{0} weeks");
+  }
   if (minutes % kDay == 0) return Trn(minutes / kDay, "1 day", "{0} days");
   if (minutes % kHour == 0) return Trn(minutes / kHour, "1 hour", "{0} hours");
   return Tr("{0} min", minutes);
@@ -35,8 +39,11 @@ std::vector<Remind> One(std::string_view word) {
   const auto read = std::from_chars(word.data(), end, count);
   if (read.ec != std::errc() || read.ptr != end || count < 0) return {};
   const char unit = word.back();
-  if (unit != 'm' && unit != 'h' && unit != 'd') return {};
-  const int minutes = unit == 'm' ? 1 : unit == 'h' ? kHour : kDay;
+  if (unit != 'm' && unit != 'h' && unit != 'd' && unit != 'w') return {};
+  const int minutes = unit == 'm'   ? 1
+                      : unit == 'h' ? kHour
+                      : unit == 'd' ? kDay
+                                    : kWeek;
   return {Remind{Remind::Kind::kBefore, std::chrono::minutes(count * minutes)}};
 }
 
@@ -45,6 +52,7 @@ std::string Written(const Remind& remind) {
   if (remind.kind == Remind::Kind::kAt) return WriteTime(remind.amount);
   const auto minutes = remind.amount.count();
   if (minutes == 0) return "0m";
+  if (minutes % kWeek == 0) return std::to_string(minutes / kWeek) + "w";
   if (minutes % kDay == 0) return std::to_string(minutes / kDay) + "d";
   if (minutes % kHour == 0) return std::to_string(minutes / kHour) + "h";
   return std::to_string(minutes) + "m";
