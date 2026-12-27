@@ -17,7 +17,7 @@ notes. It does not update by itself.
 ## Using it
 
 - Touch and hold a note or folder to rename it, move it by putting a `/` in its name, or put
-  it in the trash.
+  it in the trash. *Undo* brings it back, and so does *Restore Last Trashed* in the settings.
 - The magnifying glass finds notes by name and text.
 - The eye switches to the formatted note, and the menu beside it has the rest.
 - A tap on a diagram shows its source; one on the picture then opens it, to zoom and move

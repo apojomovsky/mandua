@@ -188,6 +188,8 @@ TEST_CASE("palette: the mouse picks, scrolls and closes it") {
   Type(bench.tui, "dydy");
   for (const auto& command : mandua::kCommands) {
     if (!command.In(mandua::App::kTerminal)) continue;
+    // This one brings a note back.
+    if (command.id == mandua::CommandId::kRestore) continue;
     Command(bench, std::string(command.title));
     bench.Frame();
     bench.Press(Event::Escape, 2);

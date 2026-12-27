@@ -1,6 +1,7 @@
 package app.mandua.journeys
 
 import android.content.Intent
+import android.util.Log
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -9,6 +10,7 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.TestWatcher
@@ -24,6 +26,14 @@ open class Phone {
     val pictures =
         object : TestWatcher() {
             override fun finished(description: Description) = picture(description.methodName)
+
+            // Pictures of the setup are black, as it does not let itself be captured.
+            override fun failed(e: Throwable, description: Description) {
+                val texts =
+                    device.findObjects(By.pkg(Pattern.compile(".*")))
+                        .mapNotNull { runCatching { it.text ?: it.contentDescription }.getOrNull() }
+                Log.e("Journey", "On the screen: ${texts.filter { it.isNotBlank() }.distinct()}")
+            }
         }
 
     protected fun picture(name: String) {

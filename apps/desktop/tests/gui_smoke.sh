@@ -156,6 +156,15 @@ alone "Mandu'a"
 key alt+m
 eventually test -f "$notes/.trash/Ideas.md"
 [ ! -e "$notes/Ideas.md" ] || fail "note was not moved"
+key ctrl+shift+p
+text "Restore Last"
+key Return
+eventually test -f "$notes/Ideas.md"
+[ ! -e "$notes/.trash/Ideas.md" ] || fail "note is still in the trash"
+key ctrl+shift+d
+alone "Mandu'a"
+key alt+m
+eventually test -f "$notes/.trash/Ideas.md"
 
 # Edits still unsaved when the window is closed must reach the disk.
 key ctrl+p
@@ -256,6 +265,21 @@ open alpha
 open beta
 open gamma
 shot 10-tabs
+# Tabs move with Shift, up to the ends, and Ctrl alone goes over them.
+key ctrl+shift+Prior ctrl+shift+Prior ctrl+shift+Prior ctrl+shift+Prior
+shot 10-moved-tabs
+key ctrl+Prior
+key ctrl+End
+text "last"
+key ctrl+s
+grep -q "last" "$notes/beta.md" || fail "the tab did not move to the start"
+key ctrl+Next
+key ctrl+shift+Next ctrl+shift+Next ctrl+shift+Next ctrl+shift+Next
+key ctrl+Prior
+key ctrl+End
+text "before"
+key ctrl+s
+grep -q "lastbefore" "$notes/beta.md" || fail "the tab did not move to the end"
 key alt+3
 key ctrl+End
 text "two"
@@ -269,6 +293,12 @@ key ctrl+End
 text "again"
 key ctrl+s
 grep -q "threeagain" "$notes/gamma.md" || fail "closed tab did not reopen"
+key ctrl+shift+w
+key ctrl+shift+t
+key ctrl+End
+text "too"
+key ctrl+s
+grep -q "threeagaintoo" "$notes/gamma.md" || fail "Ctrl+Shift+W did not close"
 
 key F2
 text "archive/delta"
@@ -385,7 +415,7 @@ EOF
 cp "$notes/preview.md" "$work/preview.orig"
 start
 open preview
-key ctrl+shift+v
+key alt+p
 shot 18-preview
 text "typed while reading"
 key ctrl+s
@@ -396,7 +426,7 @@ shot 19-preview-end
 key Prior
 key Prior
 
-key ctrl+shift+v
+key alt+p
 key ctrl+End
 text "back in the source"
 key ctrl+s
@@ -411,7 +441,7 @@ eventually grep -q "source and beside it" "$notes/preview.md"
 
 # The first line of the preview is a link to another note.
 key ctrl+k v
-key ctrl+shift+v
+key alt+p
 # It opened at the end, where the editor was.
 xdotool mousemove 700 400 click --repeat 20 --delay 10 4
 sleep 0.5
@@ -456,8 +486,15 @@ key ctrl+v
 key ctrl+s
 grep -q '^just text$' "$notes/pictures.md" || fail "text was not pasted"
 key ctrl+shift+v
+key shift+Home ctrl+shift+c ctrl+End
+key ctrl+s
+grep -q '^just textjust text$' "$notes/pictures.md" ||
+  fail "Ctrl+Shift+V did not paste"
+[ "$(xclip -selection clipboard -o)" = "just textjust text" ] ||
+  fail "Ctrl+Shift+C did not copy"
+key alt+p
 shot 27-attachments
-key ctrl+shift+v
+key alt+p
 printf 'picked\n' >"$work/picked.csv"
 key ctrl+End Return
 key ctrl+shift+p
@@ -528,11 +565,11 @@ printf '[[Source]] is where the story starts.\n' >"$notes/wiki/Jump.md"
 open links
 open Jump
 shot 31-wiki-link
-key ctrl+shift+v
+key alt+p
 shot 32-wiki-preview
 xdotool mousemove 390 143 click 1
 sleep 1
-key ctrl+shift+v
+key alt+p
 key ctrl+End
 text "clicked"
 key ctrl+s
@@ -555,7 +592,7 @@ shot 30-struck
 at=$(struck 600x70+520+195)
 { [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||
   fail "the line is at $at% of the letters"
-key ctrl+shift+v
+key alt+p
 shot 31-struck-preview
 at=$(struck 600x70+520+195)
 { [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||

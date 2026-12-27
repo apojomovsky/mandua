@@ -46,10 +46,8 @@ class MainFrame : public wxFrame {
  private:
   /** @brief One entry of the menu bar and the command palette. */
   struct Command {
-    /** @brief Menu holding it. */
-    const char* menu;
-    /** @brief Which one, or nothing for a menu separator. */
-    std::optional<CommandId> id;
+    /** @brief Which one. */
+    CommandId id;
     /** @brief Shortcut registered by the menu, possibly empty. */
     const char* shortcut;
     /** @brief Shortcut handled elsewhere, only shown, possibly empty. */
@@ -63,12 +61,15 @@ class MainFrame : public wxFrame {
 
   static std::span<const Command> Commands();
   static wxString Title(const Command& command);
+  static const Command& CommandOf(CommandId id);
+  [[nodiscard]] bool IsOn(CommandId id) const;
   static const Command* CommandNamed(const wxString& title);
   static std::vector<ListItem> CommandItems(const std::string& query);
   void OpenPalette(const wxString& initial);
   void Peek(MarkdownView& view, const ListItem& item);
   void BuildMenus();
   void Run(const Command& command);
+  void CopyOrPaste(bool paste);
   void RunTyped(const TypedCommand& typed);
   wxWindow* BuildSidebar(wxWindow* parent);
   wxWindow* BuildContent(wxWindow* parent);
@@ -150,6 +151,7 @@ class MainFrame : public wxFrame {
   void RenameCommand();
   void DuplicateCommand();
   void TrashCommand();
+  void RestoreCommand();
   void CloseTabCommand();
   void CloseOthersCommand();
   void CloseRightCommand();
@@ -180,6 +182,8 @@ class MainFrame : public wxFrame {
   void QuickOpenCommand();
   void NextTabCommand();
   void PreviousTabCommand();
+  void MoveTabLeftCommand() { documents_->MoveTab(-1); }
+  void MoveTabRightCommand() { documents_->MoveTab(1); }
   void RevealCommand();
   void ApplyFormat(markdown::Format format);
   template <markdown::Format format>

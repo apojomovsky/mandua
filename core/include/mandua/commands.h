@@ -6,6 +6,8 @@
 #include <iterator>
 #include <string_view>
 
+#include "mandua/language.h"
+
 namespace mandua {
 
 /** @brief Everything the user can ask for by name, in any interface. */
@@ -18,6 +20,7 @@ enum class CommandId : std::uint8_t {
   kContainingFolder,
   kExportPdf,
   kTrash,
+  kRestore,
   kSync,
   kSetUpSync,
   kAddDevice,
@@ -74,6 +77,8 @@ enum class CommandId : std::uint8_t {
   kFollowLink,
   kNextTab,
   kPreviousTab,
+  kMoveTabLeft,
+  kMoveTabRight,
   kReveal,
   kAbout,
 };
@@ -128,6 +133,8 @@ struct CommandInfo {
   std::string_view title;
   /** @brief Who does without it. */
   Absence absence = {};
+  /** @brief Name of what it turns on and off, for menus that tick it. */
+  const char* ticked = nullptr;
 
   /** @brief Tells whether an app has it.
    * @param app The app.
@@ -160,6 +167,7 @@ inline constexpr CommandInfo kCommands[] = {
      {App::kTerminal | App::kPhone, "There may be no file manager to open"}},
     {CommandId::kExportPdf, "Export to PDF..."},
     {CommandId::kTrash, "Move to Trash"},
+    {CommandId::kRestore, "Restore Last Trashed"},
     {CommandId::kSync, "Sync Now"},
     {CommandId::kSetUpSync, "Connect to Server..."},
     {CommandId::kAddDevice, "Add Another Device..."},
@@ -199,43 +207,102 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kPalette,
      "Command Palette",
      {App::kPhone, "Without a keyboard, menus are faster"}},
-    {CommandId::kPreview, "Toggle Preview"},
-    {CommandId::kSidePreview, "Preview to the Side", kOneNote},
+    {CommandId::kPreview, "Toggle Preview", {}, Mark("Preview")},
+    {CommandId::kSidePreview, "Preview to the Side", kOneNote,
+     Mark("Preview to the Side")},
     {CommandId::kDiagrams, "Show Diagrams"},
     {CommandId::kToggleSidebar,
      "Toggle Sidebar",
-     {App::kPhone, "The list of notes is a screen of its own"}},
+     {App::kPhone, "The list of notes is a screen of its own"},
+     Mark("Sidebar")},
     {CommandId::kFocusSidebar,
      "Focus Sidebar",
      {App::kPhone, "The list of notes is a screen of its own"}},
-    {CommandId::kBacklinks, "Toggle Backlinks"},
+    {CommandId::kBacklinks, "Toggle Backlinks", {}, Mark("Backlinks")},
     {CommandId::kSplitRight, "Split Right", kOneNote},
     {CommandId::kSplitDown, "Split Down", kOneNote},
     {CommandId::kNextPane, "Focus Next Pane", kOneNote},
     {CommandId::kZoomIn, "Zoom In", kSystemZooms},
     {CommandId::kZoomOut, "Zoom Out", kSystemZooms},
     {CommandId::kZoomReset, "Reset Zoom", kSystemZooms},
-    {CommandId::kLivePreview, "Toggle Live Preview"},
+    {CommandId::kLivePreview, "Toggle Live Preview", {}, Mark("Live Preview")},
     {CommandId::kFormatBar,
      "Toggle Formatting Bar",
      {App::kTerminal,
-      "Formats are offered by a key, and take no room otherwise"}},
+      "Formats are offered by a key, and take no room otherwise"},
+     Mark("Formatting Bar")},
     {CommandId::kVim,
      "Toggle Vim Mode",
-     {App::kPhone, "Its keys are for a real keyboard"}},
+     {App::kPhone, "Its keys are for a real keyboard"},
+     Mark("Vim Mode")},
     {CommandId::kMouse,
      "Toggle Mouse",
      {App::kDesktop | App::kPhone,
-      "Only a terminal has another use for the mouse"}},
-    {CommandId::kTheme, "Toggle Light Theme"},
+      "Only a terminal has another use for the mouse"},
+     Mark("Mouse")},
+    {CommandId::kTheme, "Toggle Light Theme", {}, Mark("Light Theme")},
     {CommandId::kSettings, "Settings"},
     {CommandId::kQuickOpen, "Quick Open"},
     {CommandId::kFollowLink, "Follow Link"},
     {CommandId::kNextTab, "Next Tab", kOneNote},
     {CommandId::kPreviousTab, "Previous Tab", kOneNote},
+    {CommandId::kMoveTabLeft, "Move Tab Left", kOneNote},
+    {CommandId::kMoveTabRight, "Move Tab Right", kOneNote},
     {CommandId::kReveal, "Reveal Note in Sidebar"},
     {CommandId::kAbout, "About Mandu'a"},
 };
+
+/** @brief Where a menu, or a part of one after a line, begins. */
+struct MenuPart {
+  /** @brief Name of the menu, with `&` before the letter that opens it. */
+  const char* menu;
+  /** @brief First command; the part goes on until the next one. */
+  CommandId first;
+};
+
+/** @brief The menus of the apps for computers. */
+inline constexpr MenuPart kMenuParts[] = {
+    {Mark("&File"), CommandId::kNewNote},
+    {Mark("&File"), CommandId::kCloseTab},
+    {Mark("&File"), CommandId::kQuit},
+    {Mark("&Edit"), CommandId::kUndo},
+    {Mark("&Edit"), CommandId::kCut},
+    {Mark("&Edit"), CommandId::kFind},
+    {Mark("F&ormat"), CommandId::kText},
+    {Mark("F&ormat"), CommandId::kBold},
+    {Mark("F&ormat"), CommandId::kBullets},
+    {Mark("&View"), CommandId::kPalette},
+    {Mark("&View"), CommandId::kPreview},
+    {Mark("&View"), CommandId::kToggleSidebar},
+    {Mark("&View"), CommandId::kZoomIn},
+    {Mark("&View"), CommandId::kLivePreview},
+    {Mark("&Go"), CommandId::kQuickOpen},
+    {Mark("&Help"), CommandId::kAbout},
+};
+
+/** @brief Goes over the menus of an app, in order.
+ * @param app The app.
+ * @param begin Called with the name of each menu.
+ * @param add Called with each command, and with null for a line between two.
+ */
+template <typename Begin, typename Add>
+void ForEachMenu(App app, Begin begin, Add add) {
+  std::string_view menu;
+  bool line = false;
+  auto part = std::begin(kMenuParts);
+  for (const CommandInfo& command : kCommands) {
+    if (part != std::end(kMenuParts) && part->first == command.id) {
+      line = menu == part->menu;
+      if (!line) begin(part->menu);
+      menu = part->menu;
+      ++part;
+    }
+    if (!command.In(app)) continue;
+    if (line) add(static_cast<const CommandInfo*>(nullptr));
+    line = false;
+    add(&command);
+  }
+}
 
 /** @brief Gets the name of a command.
  * @param id Command.

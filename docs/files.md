@@ -6,8 +6,11 @@ Every `.md` file in the notes directory and its folders is a note, so an existin
 Markdown folder can be opened directly. Name a new note `projects/Roadmap` to put
 it in a folder. Hidden files, symbolic links and names containing backslashes or
 control characters are ignored. If a file changed on disk while you were editing
-it, your version is saved as `<name>-conflict` and the other is kept. Restore a
-trashed note by moving it out of `.trash/`.
+it, your version is saved as `<name>-conflict` and the other is kept.
+
+*Restore Last Trashed*, or `mandua ~/mandua-notes restore`, puts back what was last moved to
+the trash on this device, and then the one before. The rest can be moved out of `.trash/` by
+hand.
 
 ## The folder of notes
 

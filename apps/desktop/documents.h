@@ -311,6 +311,11 @@ class Documents : public wxPanel {
    */
   void Step(int delta);
 
+  /** @brief Moves the current tab along its strip, up to its ends.
+   * @param delta Places to move, to the right if positive.
+   */
+  void MoveTab(int delta);
+
   /** @brief Goes to the pane after the focused one, wrapping around. */
   void NextPane();
 

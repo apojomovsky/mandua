@@ -9,6 +9,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `Enter` | Edit the selected note, or fold the folder |
 | `←` `→` | Fold and unfold folders |
 | `Ctrl+P` | Open or create a note by some letters of its name |
+| `Alt+M`, `F10` | Open the menus, which have every command |
 | `>` | Find any command, also as the first letter after `Ctrl+P` |
 | `n`, `Ctrl+N` | New note |
 | `f` | New folder |
@@ -16,12 +17,14 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `c` | Copy the note |
 | `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move a note or folder to `.trash/` (asks first) |
-| `p` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
+| `u` | Restore what was last moved to `.trash/`; again, the one before |
+| `p`, `Alt+P` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
 | `z` | Show the diagrams of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `Ctrl+]` | In the editor, follow the link at the cursor |
 | `,` | Settings: language, Vim mode, theme, accent colour and more |
 | `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
+| `Alt+Shift` with `→` `←` | Move the tab; also `Ctrl+Shift+PageDown` and `PageUp` |
 | `w`, `Ctrl+W` | Close the tab |
 | `t` | Reopen the last closed tab |
 | `b`, `Ctrl+B` | Hide the list while editing, or show it |
@@ -48,6 +51,10 @@ line you are on, and long lines wrap.
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
 | `Tab`, `Shift+Tab` | Indent, unindent |
 | `[[` | Pick a note to link to |
+
+`Alt+P` also goes from editing to reading the note, and back. Some terminals keep `F10` or
+the `Ctrl` keys with `PageUp` and `PageDown` for their own menus and tabs; the others here
+always work.
 
 With the mouse, click a note to open it, a checkbox to tick it, and the text to edit
 there. Drag a note or folder onto a folder of the list to move it. Drag a tab or a note to

@@ -303,6 +303,7 @@ class Notebook::Impl {
         {"renameFolder", &Impl::RenameFolder},
         {"trash", &Impl::Trash},
         {"trashFolder", &Impl::TrashFolder},
+        {"restoreLast", &Impl::RestoreLast},
         {"find", &Impl::Find},
         {"show", &Impl::Show},
         {"read", &Impl::Read},
@@ -392,6 +393,12 @@ class Notebook::Impl {
   Json TrashFolder(const Json& input) {
     workspace_.TrashFolder(Text(input, "path"));
     return true;
+  }
+
+  Json RestoreLast(const Json&) {
+    const auto restored = workspace_.RestoreLast();
+    if (!restored) return nullptr;
+    return {{"path", restored->path}, {"folder", restored->folder}};
   }
 
   Json Find(const Json& input) {

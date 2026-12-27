@@ -78,7 +78,7 @@ parts in use. `docker/dev.Dockerfile` has how:
   has the command that fixes it, and makes the exit status 1. It changes nothing.
 - An agent on this computer runs without Docker, on the remembered folder. On another
   one it is installed as in [0023](0023-agents-elsewhere.md).
-- `mandua <folder> list|show|put|delete|search|sync` keep working for scripts.
+- `mandua <folder> list|show|put|delete|restore|search|sync` keep working for scripts.
 - Docker is still needed for the server, and here to send programs to another
   computer.
 

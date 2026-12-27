@@ -35,6 +35,14 @@ struct FolderMove {
   std::vector<std::string> relinked;
 };
 
+/** @brief A note or folder that came back from the trash. */
+struct Restored {
+  /** @brief Where it is now. */
+  std::string path;
+  /** @brief Whether it is a folder. */
+  bool folder;
+};
+
 /** @brief A line of another note linking to a note. */
 struct Backlink {
   /** @brief Note holding the link. */
@@ -191,6 +199,15 @@ class Workspace {
    */
   void TrashFolder(std::string_view path);
 
+  /** @brief Puts back what was last moved to the trash through this class.
+   *
+   * It goes where it was, or beside what has its name now. Calling it again
+   * restores what was trashed before that.
+   * @return What came back, or an empty optional if there is nothing left.
+   * @throws std::runtime_error if it cannot be moved.
+   */
+  std::optional<Restored> RestoreLast();
+
   /** @brief Follows a wiki link, creating the note if there is none.
    * @param from Note holding the link.
    * @param target Target as written.
@@ -249,8 +266,8 @@ class Workspace {
   std::vector<std::string> Relink(
       const std::vector<std::string>& before,
       const std::function<std::string(const std::string&)>& renames);
-  std::filesystem::path TrashPath(std::string_view path,
-                                  std::string_view extension) const;
+  [[nodiscard]] std::optional<Restored> Restore(std::string_view line) const;
+  void MoveToTrash(std::string_view path, std::string_view extension) const;
   void RefreshIndex();
 
   std::function<void()> changed_;

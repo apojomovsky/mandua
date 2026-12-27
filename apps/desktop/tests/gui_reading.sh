@@ -82,7 +82,7 @@ sleep 1
 area=800x560+390+140
 
 shot editing
-key ctrl+shift+v
+key alt+p
 shot reading
 same() {
   [ "$(changed "$1" "$2" "$area")" -lt "$3" ] || fail "$4: $(changed "$1" "$2" "$area")"
@@ -90,22 +90,22 @@ same() {
 same editing reading 3000 "the text moved when reading it"
 
 # From the middle of the note, there and back.
-key ctrl+shift+v
+key alt+p
 xdotool mousemove 700 400 click --repeat 20 --delay 30 5
 sleep 1
 shot middle
-key ctrl+shift+v
+key alt+p
 shot middle-reading
 differ reading middle-reading "$area" 5000 "reading started at the top"
 same middle middle-reading 3000 "reading started at another place"
-key ctrl+shift+v
+key alt+p
 shot middle-again
 same middle middle-again 200 "the editor lost its place"
-key ctrl+shift+v
+key alt+p
 xdotool mousemove 700 400 click --repeat 10 --delay 30 5
 sleep 1
 shot further-reading
-key ctrl+shift+v
+key alt+p
 shot further
 differ middle further "$area" 5000 "the editor stayed where it was"
 same further further-reading 3000 "the editor went to another place"

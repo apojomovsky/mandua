@@ -14,6 +14,12 @@ namespace mandua {
  */
 [[nodiscard]] std::filesystem::path NotesFolder();
 
+/** @brief Tells whether a folder has the notes used when none is named.
+ * @param folder Folder.
+ * @return True if it needs no mention.
+ */
+[[nodiscard]] bool IsNotesFolder(const std::filesystem::path& folder);
+
 /** @brief Remembers a folder of notes, for every program of this user.
  * @param folder Folder; made absolute.
  * @throws std::runtime_error if it cannot be written down.

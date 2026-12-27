@@ -141,6 +141,16 @@ class ModelTest : RealCore() {
         model.trash("x", folder = true).join()
         assertNull(model.id)
         assertTrue(File(root, ".trash").walk().any { it.name.startsWith("a") })
+        assertTrue(model.message.value!!.trashed)
+        var shown = ""
+        model.restoreLast { shown = it }.join()
+        assertEquals("x", shown)
+        assertTrue(File(root, "x/a.md").exists())
+        model.restoreLast { shown = it }.join()
+        assertEquals("b", shown)
+        model.restoreLast { shown = "nothing" }.join()
+        assertEquals("b", shown)
+        assertEquals("There is nothing to restore", model.message.value!!.text)
     }
 
     @Test

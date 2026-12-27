@@ -416,7 +416,7 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   }
   const wxColour muted = selected ? Colours().text : Colours().muted;
   wxColour colour = selected ? Colours().bright : Colours().text;
-  if (item.kind == ListItem::Kind::kFolder || IsRemark(item)) colour = muted;
+  if (IsRemark(item)) colour = muted;
   if (item.kind == ListItem::Kind::kCreate) colour = Colours().accent;
   if (item.kind == ListItem::Kind::kHeading) {
     colour = Colours().muted;

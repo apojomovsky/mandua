@@ -302,6 +302,12 @@ Json TrashFolder(Workspace& workspace, const Json& arguments) {
   return {{"id", id}, {"trashed", true}};
 }
 
+Json RestoreTrashed(Workspace& workspace, const Json&) {
+  const auto restored = workspace.RestoreLast();
+  if (!restored) throw std::invalid_argument("There is nothing to restore");
+  return {{"id", restored->path}, {"folder", restored->folder}};
+}
+
 Json NoteLinks(Workspace& workspace, const Json& arguments) {
   const auto id = Argument(arguments, "id");
   Contents(workspace, id);
@@ -371,7 +377,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 18> kTools = {{
+constexpr std::array<Tool, 19> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
@@ -423,6 +429,10 @@ constexpr std::array<Tool, 18> kTools = {{
     {"trash_folder",
      "Move a folder and everything in it to the recoverable trash.", "id",
      false, true, TrashFolder},
+    {"restore_trashed",
+     "Put back the note or folder last moved to the trash on this computer, by "
+     "you or by the user. Call it again for the one before.",
+     "", false, false, RestoreTrashed},
     {"sync_notes",
      "Synchronize with the user's server now. Success means everything is "
      "synchronized; the lists cover this run only, so changes already moved by "

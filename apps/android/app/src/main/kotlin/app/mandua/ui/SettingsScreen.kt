@@ -100,6 +100,9 @@ fun SettingsScreen(actions: Actions) {
             Switched(tr("Backlinks"), tr("Notes that link to the open one"), settings.backlinks) {
                 actions.run(Command.Backlinks)
             }
+            Chosen(Command.Restore.title, tr("What was last moved to the trash on this phone")) {
+                actions.run(Command.Restore)
+            }
             PdfSettings(model)
             Heading(tr("Synchronization"))
             Switched(

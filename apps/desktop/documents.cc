@@ -537,6 +537,13 @@ void Documents::Step(int delta) {
   }
 }
 
+void Documents::MoveTab(int delta) {
+  auto* document = Current();
+  if (document == nullptr) return;
+  Pin(*document);
+  PaneOf(*document)->Move(*document, delta);
+}
+
 void Documents::NextPane() {
   const auto panes = Panes();
   const auto here = std::find(panes.begin(), panes.end(), active_);

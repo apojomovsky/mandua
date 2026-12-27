@@ -88,8 +88,11 @@ Document* TabPane::At(int page) const {
 
 std::vector<Document*> TabPane::All() const {
   std::vector<Document*> documents;
-  for (std::size_t i = 0; i < GetPageCount(); ++i) {
-    documents.push_back(static_cast<Document*>(GetPage(i)));
+  auto* tabs = Tabs();
+  if (tabs == nullptr) return documents;
+  // The notebook keeps its own order when tabs move along the strip.
+  for (std::size_t i = 0; i < tabs->GetPageCount(); ++i) {
+    documents.push_back(static_cast<Document*>(tabs->GetWindowFromIdx(i)));
   }
   return documents;
 }
@@ -106,6 +109,16 @@ wxAuiTabCtrl* TabPane::Tabs() const {
     const_cast<TabPane*>(this)->FindTab(GetPage(0), &tabs, &index);
   }
   return tabs;
+}
+
+void TabPane::Move(Document& document, int delta) {
+  auto* tabs = Tabs();
+  if (tabs == nullptr) return;
+  const int to = tabs->GetIdxFromWindow(&document) + delta;
+  if (to < 0 || to >= static_cast<int>(tabs->GetPageCount())) return;
+  tabs->MovePage(&document, static_cast<std::size_t>(to));
+  tabs->SetActivePage(&document);
+  ShowActive();
 }
 
 void TabPane::ShowActive() {

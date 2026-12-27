@@ -255,3 +255,69 @@ TEST_CASE("a note is copied beside itself, byte for byte") {
   CHECK(workspace.Read("f/a copy 2") == "x\r\n\xff");
   CHECK_THROWS_AS(workspace.Duplicate("none"), std::invalid_argument);
 }
+
+TEST_CASE("what was trashed comes back where it was, the latest first") {
+  TemporaryDirectory temporary;
+  const auto& root = temporary.Path();
+  mandua::Workspace workspace(root);
+  CHECK_FALSE(workspace.RestoreLast());
+  workspace.Create("a");
+  workspace.Create("work/old/x");
+  workspace.Create("links");
+  workspace.Save("links", "# links\n\n", "[[x]]");
+  workspace.Trash("a");
+  workspace.TrashFolder("work/old");
+  // The folder around it goes too.
+  workspace.RemoveFolder("work");
+  int changes = 0;
+  workspace.OnChange([&] {
+    ++changes;
+  });
+  auto restored = workspace.RestoreLast();
+  REQUIRE(restored);
+  CHECK(restored->path == "work/old");
+  CHECK(restored->folder);
+  CHECK(workspace.Read("work/old/x"));
+  CHECK(workspace.Links("links")[0].id == "work/old/x");
+  // Another program would find the rest.
+  restored = mandua::Workspace(root).RestoreLast();
+  REQUIRE(restored);
+  CHECK(restored->path == "a");
+  CHECK_FALSE(restored->folder);
+  CHECK(workspace.Read("a") == "# a\n\n");
+  CHECK(changes == 1);
+  CHECK_FALSE(workspace.RestoreLast());
+  CHECK(changes == 1);
+}
+
+TEST_CASE("restoring replaces nothing and skips what is gone") {
+  TemporaryDirectory temporary;
+  const auto& root = temporary.Path();
+  mandua::Workspace workspace(root);
+  for (const auto* body : {"first", "second", "third"}) {
+    const auto id = workspace.Create("a");
+    workspace.Save(id, "# a\n\n", body);
+    workspace.Trash(id);
+  }
+  workspace.Create("a");
+  std::filesystem::remove(root / ".trash/a-2.md");
+  CHECK(workspace.RestoreLast()->path == "a-2");
+  CHECK(workspace.Read("a-2") == "third");
+  CHECK(workspace.RestoreLast()->path == "a-3");
+  CHECK(workspace.Read("a-3") == "first");
+  CHECK(workspace.Read("a") == "# a\n\n");
+  CHECK_FALSE(workspace.RestoreLast());
+}
+
+TEST_CASE("a damaged record of the trash moves nothing outside") {
+  TemporaryDirectory temporary;
+  const auto& root = temporary.Path();
+  mandua::Workspace workspace(root);
+  workspace.Create("a");
+  workspace.Trash("a");
+  std::ofstream(root / ".mandua/trashed")
+      << "a.md\t../out.md\n../a.md\tb.md\na.md\t.hidden.md\nnonsense\n"
+         "a.md\tb.txt\na.md\tc/\na.md\tkept.md\n";
+  CHECK(workspace.RestoreLast()->path == "kept");
+  CHECK(workspace.Notes() == std::vector<std::string>{"kept"});
+}

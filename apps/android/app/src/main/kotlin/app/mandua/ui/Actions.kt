@@ -188,6 +188,7 @@ class Actions(
                 model.reveal(id)
                 leaveNote()
             }
+            Command.Restore -> model.restoreLast { revealed = it }
             Command.InsertFile -> outside.chooseFile()
             Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }
             Command.Preview -> reading = !reading

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import app.mandua.Command
 import kotlinx.coroutines.delay
 
 /** Everything in the window. */
@@ -50,13 +52,15 @@ fun App(actions: Actions) {
     }
     LaunchedEffect(message) {
         val now = message ?: return@LaunchedEffect
-        val long = if (now.warning) SnackbarDuration.Long else SnackbarDuration.Short
-        snackbar.showSnackbar(
+        val long = if (now.warning || now.trashed) SnackbarDuration.Long else SnackbarDuration.Short
+        val answer = snackbar.showSnackbar(
             now.text,
+            actionLabel = if (now.trashed) Command.Undo.title else null,
             withDismissAction = now.lasting,
             duration = if (now.lasting) SnackbarDuration.Indefinite else long,
         )
         model.told(now)
+        if (answer == SnackbarResult.ActionPerformed) actions.run(Command.Restore)
     }
     LaunchedEffect(Unit) {
         // It tells how long ago it was.

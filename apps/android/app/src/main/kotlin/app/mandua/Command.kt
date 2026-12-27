@@ -13,6 +13,7 @@ enum class Command(val english: String) {
     Duplicate("Duplicate Note"),
     ExportPdf("Export to PDF..."),
     Trash("Move to Trash"),
+    Restore("Restore Last Trashed"),
     Sync("Sync Now"),
     SetUpSync("Connect to Server..."),
     AddDevice("Add Another Device..."),

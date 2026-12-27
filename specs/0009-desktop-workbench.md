@@ -66,10 +66,13 @@ the editor, sidebar notes, folders, the empty sidebar and tabs.
 | --- | --- |
 | `Ctrl+P` / `Ctrl+Shift+P` | Quick open / command palette |
 | `Ctrl+N` | New note |
-| `Ctrl+W` | Close tab |
+| `Ctrl+W`, `Ctrl+Shift+W` | Close tab |
 | `Ctrl+K` `Ctrl+W` | Close all tabs |
 | `Ctrl+Shift+T` | Reopen closed tab |
-| `Ctrl+Tab`, `Ctrl+PageDown` (with `Shift`, `PageUp`) | Next (previous) tab |
+| `Ctrl+PageDown`, `Ctrl+Tab` (`Ctrl+PageUp`, `Ctrl+Shift+Tab`) | Next (previous) tab |
+| `Ctrl+Shift+PageDown`, `Ctrl+Shift+PageUp` | Move the tab right, left, up to the ends |
+| `Ctrl+Shift+C`, `Ctrl+Shift+V` | Copy, paste, for hands used to terminals |
+| `Alt+P` | Preview |
 | `Alt+1` … `Alt+9` | Show that tab |
 | `Ctrl+\` | Split right |
 | `F6` | Focus the next pane |
@@ -120,6 +123,8 @@ custom themes.
 ## Where room is short
 
 - The shown tab is always on the screen; arrows at the ends of the strip tell of others.
+- The folder of the notes is in the status bar only if it is not the usual one; the hint of
+  the bar always has it.
 - The status bar leaves out the folder of the notes, then the words and the position, and
   then the state of synchronization. A notice is shown whole before any of them.
 - What asks for a name says so under the field, and offers nothing for an unchanged name.

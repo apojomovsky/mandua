@@ -132,6 +132,15 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     look("Español");
     CHECK(mandua::LoadSettings(temporary.Path()).language == "es");
   }
+  SECTION("the menus") {
+    tui->OnEvent(Event::F10);
+    look("Archivo  Edición  Formato  Ver  Ir  Ayuda");
+    for (int i = 0; i < 6; ++i) {
+      tui->OnEvent(Event::ArrowRight);
+      look("Archivo");
+    }
+    look("Restaurar lo último de la papelera");
+  }
   SECTION("the palette") {
     type(">");
     look("Nueva nota");

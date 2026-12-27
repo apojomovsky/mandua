@@ -21,13 +21,15 @@ restored on the next start. Shortcuts follow VS Code:
 | `F2` | Rename the note; `/` moves it to a folder |
 | `F12`, `Ctrl+click` | Follow the wiki link |
 | `Ctrl+Shift+B` | Show or hide backlinks |
-| `Ctrl+Shift+V` | Switch between the source and the formatted note |
+| `Alt+P` | Switch between the source and the formatted note |
 | `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
 | `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
-| `Ctrl+W`, `Ctrl+K Ctrl+W` | Close this tab, or all tabs |
+| `Ctrl+W`, `Ctrl+Shift+W` | Close this tab; `Ctrl+K Ctrl+W` closes all |
 | `Ctrl+Shift+T` | Reopen a closed tab |
-| `Ctrl+Tab`, `Alt+1`–`9` | Switch tabs |
+| `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab; also `Ctrl+Tab`, and `Alt+1` to `9` |
+| `Ctrl+Shift+PageDown`, `Ctrl+Shift+PageUp` | Move the tab to the right or left |
+| `Ctrl+Shift+C`, `Ctrl+Shift+V` | Copy and paste, as in a terminal; also without `Shift` |
 | `Ctrl+\` | Split to the right |
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+=`, `Ctrl+-`, `Ctrl+0`, `Ctrl+scroll` | Zoom the whole window in, out or reset |
@@ -44,8 +46,8 @@ restored on the next start. Shortcuts follow VS Code:
 be removed from its menu; it is not synchronized until it holds a note. Drag notes and
 folders onto a folder to move them, or below the last row to take them out; `F2` renames the
 selected folder. Links to the moved notes are updated. *Move to Trash* moves a folder with
-everything in it to `.trash/`. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your
-file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
+everything in it to `.trash/`, and *Restore Last Trashed* in the File menu brings it back.
+*Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
 the Help menu shows the build and the library versions.
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of

@@ -50,8 +50,18 @@ data class OpenNote(
         get() = id.substringAfterLast('/')
 }
 
-/** Something to tell. @property lasting whether it stays until it was seen. */
-data class Message(val text: String, val warning: Boolean = false, val lasting: Boolean = false)
+/**
+ * Something to tell.
+ *
+ * @property lasting whether it stays until it was seen.
+ * @property trashed whether it is about something that can be restored.
+ */
+data class Message(
+    val text: String,
+    val warning: Boolean = false,
+    val lasting: Boolean = false,
+    val trashed: Boolean = false,
+)
 
 /**
  * What the app shows and does, without screens. Everything but [io] happens on the thread
@@ -208,7 +218,15 @@ class Model(
         core { if (folder) trashFolder(path) else trash(path) }
         if (within) forget()
         loadTree()
-        say(tr("Moved to the trash: {0}", path))
+        _message.value = Message(tr("Moved to the trash: {0}", path), trashed = true)
+    }
+
+    /** Puts back what was last moved to the trash. @param shown called with its path. */
+    fun restoreLast(shown: (String) -> Unit) = change {
+        val restored = core { restoreLast() } ?: return@change say(tr("There is nothing to restore"))
+        loadTree(restored.path)
+        say(tr("Restored {0}", restored.path))
+        shown(restored.path)
     }
 
     // Finding.

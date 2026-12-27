@@ -44,6 +44,18 @@ file manager.
 - Other devices see the notes move one by one, since synchronization knows files
   only. Emptied folders stay on those devices.
 
+## Restoring
+
+- *Restore Last Trashed* puts back the note or folder last moved to the trash on this
+  device, by any app, command or agent. Again, it restores the one before, up to 50.
+- It goes where it was, creating the folders around it. If something has that name now, it
+  gets a number, as in the trash; nothing is replaced.
+- What is no longer in the trash is skipped. What another device deleted is not included, as
+  that device can restore it for all.
+- `.mandua/trashed` says what was where: the place in the trash, a tab and the path, which
+  ends in `/` for a folder, the latest first. Without it the trash is still there.
+- The phone also offers *Undo* right after moving something to the trash.
+
 ## File manager
 
 - *Open Containing Folder* (`Alt+Shift+R`) shows a note selected in the file
@@ -68,8 +80,8 @@ except for the file manager.
 
 ## Agents
 
-`create_folder`, `remove_folder`, `rename_folder` and `trash_folder` do the same
-over MCP, and `list_notes` reports `empty_folders`. Opening windows is not offered to agents.
+`create_folder`, `remove_folder`, `rename_folder`, `trash_folder` and `restore_trashed` do
+the same over MCP, and `list_notes` reports `empty_folders`. Opening windows is not offered to agents.
 
 ## Acceptance criteria
 

@@ -94,7 +94,7 @@ sleep 0.3
 shot 5-list
 moved "sidebar" 4-typed 5-list 120 400 40 200
 
-xdotool key ctrl+shift+v
+xdotool key alt+p
 sleep 0.8
 xdotool mousemove 700 400
 sleep 0.2

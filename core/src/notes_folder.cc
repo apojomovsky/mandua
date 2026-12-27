@@ -72,6 +72,11 @@ std::filesystem::path NotesFolder() {
   return folder.empty() ? CurrentPlaces().home / "mandua-notes" : folder;
 }
 
+bool IsNotesFolder(const std::filesystem::path& folder) {
+  std::error_code ignored;
+  return std::filesystem::equivalent(folder, NotesFolder(), ignored);
+}
+
 void RememberNotesFolder(const std::filesystem::path& folder) {
   Remember(kNotes, folder);
 }

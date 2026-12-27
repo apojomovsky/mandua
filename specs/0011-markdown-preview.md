@@ -21,7 +21,7 @@ it, nor code, tables and images. The file only has the `[x]`.
 
 ## Desktop
 
-- `Ctrl+Shift+V` switches the current tab between source and preview.
+- `Alt+P` switches the current tab between source and preview.
 - `Ctrl+K V` shows source and preview side by side; the preview follows typing.
 - Theme, accent, zoom, fonts and column width apply to the preview.
 - It looks like the editor with live preview: the same height of rows, sizes of

@@ -279,7 +279,7 @@ private fun TreeRow(
                 row.name,
                 Modifier.padding(start = 10.dp),
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (row.folder) colours.muted.shown else colours.text.shown,
+                color = colours.text.shown,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

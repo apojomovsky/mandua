@@ -186,6 +186,9 @@ TEST_CASE("notebook: moving tells where notes went") {
   CHECK(moved["moved"]["x/c"] == "y/c");
   phone("trashFolder", {{"path", "y"}});
   CHECK(phone("read", {{"id", "y/c"}}).is_null());
+  CHECK(phone("restoreLast") == Json({{"path", "y"}, {"folder", true}}));
+  CHECK(phone("read", {{"id", "y/c"}})["id"] == "y/c");
+  CHECK(phone("restoreLast").is_null());
 }
 
 TEST_CASE("notebook: finding marks letters in units") {

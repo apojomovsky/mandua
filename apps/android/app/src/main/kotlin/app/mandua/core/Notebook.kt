@@ -37,6 +37,10 @@ data class Moved(
     val moved: Map<String, String> = emptyMap(),
 )
 
+/** A note or folder that came back from the trash. */
+@Serializable
+data class Restored(val path: String, val folder: Boolean)
+
 /** A text and the parts of it that were looked for. */
 @Serializable
 data class Marked(val text: String, val marks: List<List<Int>>)
@@ -254,6 +258,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun trash(id: String): Boolean = call("trash") { put("id", id) }
 
     fun trashFolder(path: String): Boolean = call("trashFolder") { put("path", path) }
+
+    /** @return what came back from the trash, or null if there was nothing. */
+    fun restoreLast(): Restored? = callOrNull("restoreLast")
 
     /** @param fresh whether to look at which notes there are now. */
     fun find(query: String, fresh: Boolean): Findings =

@@ -16,6 +16,7 @@
 #include "mandua/places.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/server_store.h"
+#include "mandua/workspace.h"
 
 #include "sync/crypto.h"
 #include "sync/state.h"
@@ -225,6 +226,23 @@ TEST_CASE("deletions travel to the trash, but changes win over them") {
   pair.a.Sync();
   pair.b.Sync();
   REQUIRE(pair.b.Read("gone.md") == "back\n");
+}
+
+TEST_CASE("a restored note comes back on every device") {
+  Pair pair;
+  pair.Share("a.md", "kept\n");
+  pair.Share("other.md", "stays\n");
+  mandua::Workspace workspace(pair.a.File(""));
+  workspace.Trash("a");
+  pair.a.Sync();
+  pair.b.Sync();
+  REQUIRE_FALSE(pair.b.Has("a.md"));
+  // It was not trashed there by anybody.
+  REQUIRE_FALSE(mandua::Workspace(pair.b.File("")).RestoreLast());
+  REQUIRE(workspace.RestoreLast()->path == "a");
+  pair.a.Sync();
+  pair.b.Sync();
+  REQUIRE(pair.b.Read("a.md") == "kept\n");
 }
 
 TEST_CASE("an emptied directory does not delete everything") {

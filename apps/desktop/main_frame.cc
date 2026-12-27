@@ -22,6 +22,7 @@
 #include "mandua/files.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/notes_folder.h"
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
 
@@ -301,12 +302,15 @@ void MainFrame::ReadServer() {
 void MainFrame::ShowConnection() {
   const Theme& colours = Colours();
   Bar::Item item;
-  const wxString folder = Utf(ShortPath(HostPath(root_, {}))) + "    ";
+  const wxString path = Utf(ShortPath(HostPath(root_, {})));
+  // The usual folder needs no mention, except for who asks.
+  const wxString folder = IsNotesFolder(root_) ? wxString() : path + "    ";
   if (server_.empty()) {
     item.colour = colours.muted;
     item.text = folder + Tr("On this computer only");
     item.hint =
         Tr("These notes are not connected to a server\nClick to connect them");
+    item.hint += "\n" + Tr("Notes in {0}", path);
     return status_->SetItem(std::move(item));
   }
   item.colour = colours.muted;
@@ -342,6 +346,7 @@ void MainFrame::ShowConnection() {
   if (connection_.state != sync::AutoState::kSyncing) {
     item.hint += "\n" + Tr("Click to synchronize now");
   }
+  item.hint += "\n" + Tr("Notes in {0}", path);
   item.more = folder;
   status_->SetItem(std::move(item));
 }
@@ -1344,6 +1349,16 @@ void MainFrame::SaveLayout() {
   });
 }
 
+void MainFrame::CopyOrPaste(bool paste) {
+  // The fields, such as the one for searching, are not the editor.
+  if (auto* field = wxDynamicCast(FindFocus(), wxTextCtrl)) {
+    return paste ? field->Paste() : field->Copy();
+  }
+  Guard([this, paste] {
+    paste ? PasteCommand() : CopyCommand();
+  });
+}
+
 void MainFrame::HandleShortcut(wxKeyEvent& event) {
   const int key = event.GetKeyCode();
   if (key == WXK_SHIFT || key == WXK_CONTROL || key == WXK_ALT) {
@@ -1405,19 +1420,23 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
     return event.Skip();
   }
   const bool chord = std::exchange(chord_, false);
-  if (key == 'K') {
+  const bool shift = event.ShiftDown();
+  if (key == 'K' && !shift) {
     chord_ = true;
+  } else if (shift && (key == 'C' || key == 'V')) {
+    // As in terminals, for hands that are used to them.
+    CopyOrPaste(key == 'V');
+  } else if (key == 'W' && shift) {
+    CloseTabCommand();
   } else if (key == 'W' && chord) {
     CloseAllCommand();
   } else if (key == WXK_TAB) {
-    documents_->Step(event.ShiftDown() ? -1 : 1);
-  } else if (key == WXK_PAGEDOWN) {
-    documents_->Step(1);
-  } else if (key == WXK_PAGEUP) {
-    documents_->Step(-1);
+    documents_->Step(shift ? -1 : 1);
+  } else if (key == WXK_PAGEDOWN || key == WXK_PAGEUP) {
+    const int step = key == WXK_PAGEDOWN ? 1 : -1;
+    shift ? documents_->MoveTab(step) : documents_->Step(step);
     // `Ctrl+=` is a menu shortcut; these are its other spellings.
-  } else if (key == '+' || key == WXK_NUMPAD_ADD ||
-             (key == '=' && event.ShiftDown())) {
+  } else if (key == '+' || key == WXK_NUMPAD_ADD || (key == '=' && shift)) {
     Guard([this] {
       ZoomInCommand();
     });

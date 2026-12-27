@@ -85,7 +85,8 @@ enum class Mode {
   kDiagram,
   kSettings,
   kSetup,
-  kFiles
+  kFiles,
+  kMenu
 };
 
 // What `Ctrl+T` offers, by the key that picks it.
@@ -111,6 +112,8 @@ constexpr FormatKey kFormats[] = {
 
 // Terminals send this byte for Ctrl+].
 const Event kFollow = Event::Special("\x1d");
+const Event kMenuKey = Event::Special("\x1bm");
+const Event kReadKey = Event::Special("\x1bp");
 // Around what is pasted into the terminal.
 const Event kPasteBegin = Event::Special("\x1b[200~");
 const Event kPasteEnd = Event::Special("\x1b[201~");
@@ -178,6 +181,12 @@ std::size_t Fitting(std::string_view text, int columns) {
     end = next;
   }
   return end;
+}
+
+// Fills a text up to some columns.
+std::string Pad(std::string text, int columns) {
+  const int missing = columns - ftxui::string_width(text);
+  return text.append(static_cast<std::size_t>(std::max(missing, 0)), ' ');
 }
 
 // Cuts a text to some columns, saying so.
@@ -309,6 +318,27 @@ constexpr Option kOptions[] = {
 };
 // After those, a row that opens the setup.
 constexpr std::size_t kSetupRow = std::size(kOptions);
+
+// A menu and what is in it; null stands for a line.
+struct Menu {
+  std::string name;
+  std::vector<const CommandInfo*> rows;
+};
+
+std::vector<Menu> BuildMenus() {
+  std::vector<Menu> menus;
+  ForEachMenu(
+      App::kTerminal,
+      [&](std::string_view name) {
+        menus.push_back({Tr(name), {}});
+        // It marks the letter that opens the menu of a window.
+        std::erase(menus.back().name, '&');
+      },
+      [&](const CommandInfo* command) {
+        menus.back().rows.push_back(command);
+      });
+  return menus;
+}
 
 // The choices of a new folder.
 constexpr const char* kWelcome[] = {Mark("Start Fresh"),
@@ -568,6 +598,8 @@ class Tui : public ftxui::ComponentBase {
       keys = Tr("type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close");
     } else if (mode_ == Mode::kSettings) {
       keys = Tr("↑↓ select  ←→ ⏎ change  Esc close");
+    } else if (mode_ == Mode::kMenu) {
+      keys = Tr("←→ menu  ↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kSetup) {
       keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kAbout) {
@@ -614,12 +646,7 @@ class Tui : public ftxui::ComponentBase {
     shorten();
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
     auto screen =
-        vbox({hbox({text(" Mandu'a ") | bold | color(Colours().accent),
-                    text(open.empty() ? Tr("your second brain")
-                                      : Printable(open)) |
-                        color(Colours().muted),
-                    filler(), WhereNotesAre(open)}),
-              separator(),
+        vbox({mode_ == Mode::kMenu ? MenuNames() : Heading(open), separator(),
               (listed ? hbox({sidebar | bgcolor(Colours().sidebar), separator(),
                               main | flex})
                       : std::move(main)) |
@@ -630,6 +657,8 @@ class Tui : public ftxui::ComponentBase {
       screen = dbox({std::move(screen), PaletteView()});
     } else if (mode_ == Mode::kSettings) {
       screen = dbox({std::move(screen), SettingsView()});
+    } else if (mode_ == Mode::kMenu) {
+      screen = dbox({std::move(screen), MenuView()});
     } else if (mode_ == Mode::kFiles) {
       screen = dbox({std::move(screen), FilesView()});
     } else if (mode_ == Mode::kSetup) {
@@ -669,7 +698,8 @@ class Tui : public ftxui::ComponentBase {
     return mode_ == Mode::kEditor || mode_ == Mode::kFind ||
            mode_ == Mode::kFormat ||
            ((mode_ == Mode::kPalette || mode_ == Mode::kSettings ||
-             mode_ == Mode::kFiles || mode_ == Mode::kSetup) &&
+             mode_ == Mode::kFiles || mode_ == Mode::kSetup ||
+             mode_ == Mode::kMenu) &&
             back_ == Mode::kEditor);
   }
 
@@ -728,9 +758,7 @@ class Tui : public ftxui::ComponentBase {
         // Quieter while the keys go to the note.
         row = Editing() ? row | bold | Picked()
                         : row | bold | color(Colours().accent) | inverted;
-      } else if (entry.folder) {
-        row = row | color(Colours().muted);
-      } else if (entry.path == tab_->session.Id()) {
+      } else if (!entry.folder && entry.path == tab_->session.Id()) {
         row = row | color(Colours().accent);
       }
       if (drop_ && i != selected_ &&
@@ -820,6 +848,7 @@ class Tui : public ftxui::ComponentBase {
       return PointPalette(mouse);
     }
     if (mode_ == Mode::kSettings) return PointSettings(mouse);
+    if (mode_ == Mode::kMenu) return PointMenu(mouse);
     if (mode_ == Mode::kSetup) {
       panel_->Point(mouse);
       return ClosePanel();
@@ -868,6 +897,7 @@ class Tui : public ftxui::ComponentBase {
         if (welcome_boxes_[i].Contain(mouse.x, mouse.y)) return Welcome(i);
       }
     }
+    if (menu_word_.Contain(mouse.x, mouse.y)) return OpenMenu();
     if (list_box_.Contain(mouse.x, mouse.y)) return ClickList(mouse, twice);
     if (const auto [pane, tab] = TabAt(mouse.x, mouse.y); tab != nullptr) {
       if (tab == pane->shown && mouse.x == pane->close_x) {
@@ -1245,15 +1275,20 @@ class Tui : public ftxui::ComponentBase {
       return HandlePalette(std::move(event));
     }
     if (mode_ == Mode::kSettings) return HandleSettings(event);
+    if (mode_ == Mode::kMenu) return HandleMenu(event);
     if (mode_ == Mode::kSetup) {
       panel_->OnEvent(std::move(event));
       return ClosePanel();
     }
+    if (event == Event::F10 || event == kMenuKey) return OpenMenu();
+    if (event == kReadKey) return SwitchPreview();
     if (event == Event::CtrlP) return QuickOpen();
     if (event == Event::CtrlW) return CloseCurrent();
     if (event == Event::CtrlB) return ToggleSidebar();
     if (code == "\x1b[6;5~" || code == "\x1b[1;3C") return NextTab();
     if (code == "\x1b[5;5~" || code == "\x1b[1;3D") return PreviousTab();
+    if (code == "\x1b[6;6~" || code == "\x1b[1;4C") return MoveTabRight();
+    if (code == "\x1b[5;6~" || code == "\x1b[1;4D") return MoveTabLeft();
     if (code == "\x1c") return SplitRight();
     if (event == Event::F6) return NextPane();
     if (code == "\x1b[17;2~") return StepPane(-1);
@@ -1785,6 +1820,30 @@ class Tui : public ftxui::ComponentBase {
     status_ = Tr("Moved to .trash: {0}", path);
   }
 
+  void RestoreTrashed() {
+    if (!Save()) return;
+    const bool edit = Editing();
+    const auto restored = workspace_.RestoreLast();
+    if (!restored) {
+      status_ = Tr("There is nothing to restore");
+      return;
+    }
+    query_.clear();
+    if (edit) Leave();
+    mode_ = Mode::kList;
+    if (restored->folder) {
+      RevealPath(collapsed_, restored->path);
+      chosen_ = {restored->path, true};
+      list_follow_ = true;
+      Relist();
+    } else {
+      Show(restored->path);
+      tab_->kept = true;
+      if (edit) Edit();
+    }
+    status_ = Tr("Restored {0}", restored->path);
+  }
+
   void StartSearch() {
     if (!Save()) return;
     mode_ = Mode::kSearch;
@@ -1829,18 +1888,36 @@ class Tui : public ftxui::ComponentBase {
     return !host_.sync || host_.sync().state != sync::AutoState::kOff;
   }
 
-  // The folder and how it is; the folder gives way to the name of the note.
-  Element WhereNotesAre(const std::string& open) const {
+  // The first row: the note and how the notes are. The folder, only if it is
+  // not the usual one, and the hint about the menu give way to them.
+  Element Heading(const std::string& open) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const std::string status = host_.status ? Printable(host_.status()) : "";
-    const auto folder = Printable(ShortPath(HostPath(workspace_.Root(), {})));
-    const int columns = screen_box_.x_max - screen_box_.x_min + 1;
-    Elements parts;
+    const std::string name =
+        open.empty() ? Tr("your second brain") : Printable(open);
+    const std::string menu = Tr("Alt+M menu");
+    const std::string folder =
+        IsNotesFolder(workspace_.Root())
+            ? ""
+            : Printable(ShortPath(HostPath(workspace_.Root(), {})));
     // With the border, the name of the app and the spaces between them.
-    const int needed =
-        string_width(open.empty() ? Tr("your second brain") : Printable(open)) +
-        string_width(folder) + string_width(status) + 16;
-    if (needed <= columns) parts.push_back(text(" " + folder + " "));
+    int room = screen_box_.x_max - screen_box_.x_min + 1 - 14 -
+               string_width(name) - string_width(status);
+    const auto fits = [&room](const std::string& part) {
+      const int width = string_width(part) + 2;
+      if (part.empty() || width > room) return false;
+      room -= width;
+      return true;
+    };
+    menu_word_ = {0, -1, 0, -1};
+    Elements parts{text(" Mandu'a ") | bold | color(Colours().accent)};
+    if (fits(menu)) {
+      parts.push_back(text(menu) | reflect(menu_word_));
+      parts.push_back(text("  "));
+    }
+    parts.push_back(text(name));
+    parts.push_back(filler());
+    if (fits(folder)) parts.push_back(text(" " + folder + " "));
     if (!status.empty()) {
       const bool failed =
           host_.sync && host_.sync().state == sync::AutoState::kFailed;
@@ -1931,6 +2008,169 @@ class Tui : public ftxui::ComponentBase {
     if (EditNote()) tab_->editor->Apply(format);
   }
 
+  void OpenMenu() {
+    // A question is left without an answer.
+    if (mode_ == Mode::kName || mode_ == Mode::kDelete) mode_ = back_;
+    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    mode_ = Mode::kMenu;
+    status_.clear();
+    menus_ = BuildMenus();
+    ShowMenu(0);
+  }
+
+  void ShowMenu(std::size_t which) {
+    menu_ = which;
+    menu_row_ = menu_top_ = 0;
+  }
+
+  // Goes around the ends, over the lines.
+  void StepMenu(int step) {
+    const auto& rows = menus_[menu_].rows;
+    const auto count = rows.size();
+    do {
+      menu_row_ = (menu_row_ + (step > 0 ? 1 : count - 1)) % count;
+    } while (rows[menu_row_] == nullptr);
+  }
+
+  void HandleMenu(const Event& event) {
+    const std::string key = event.is_character() ? event.input() : "";
+    const auto count = menus_.size();
+    if (event == Event::ArrowRight || key == "l") {
+      ShowMenu((menu_ + 1) % count);
+    } else if (event == Event::ArrowLeft || key == "h") {
+      ShowMenu((menu_ + count - 1) % count);
+    } else if (event == Event::ArrowDown || key == "j") {
+      StepMenu(1);
+    } else if (event == Event::ArrowUp || key == "k") {
+      StepMenu(-1);
+    } else if (event == Event::Return) {
+      RunMenu();
+    } else if (event == Event::Escape || event == Event::F10 ||
+               event == kMenuKey || key == "q") {
+      mode_ = back_;
+    }
+  }
+
+  void RunMenu() {
+    const auto* command = menus_[menu_].rows[menu_row_];
+    mode_ = back_;
+    (this->*ActionOf(command->id).run)();
+  }
+
+  void PointMenu(const ftxui::Mouse& mouse) {
+    using ftxui::Mouse;
+    if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
+      return StepMenu(mouse.button == Mouse::WheelDown ? 1 : -1);
+    }
+    const bool click =
+        mouse.button == Mouse::Left && mouse.motion == Mouse::Pressed;
+    if (menu_rows_.Contain(mouse.x, mouse.y)) {
+      const auto row =
+          menu_top_ + static_cast<std::size_t>(mouse.y - menu_rows_.y_min);
+      const auto& rows = menus_[menu_].rows;
+      if (row >= rows.size() || rows[row] == nullptr) return;
+      // What is under the pointer is the one that a click runs.
+      menu_row_ = row;
+      if (click) RunMenu();
+      return;
+    }
+    if (!click) return;
+    for (std::size_t i = 0; i < menu_names_.size(); ++i) {
+      if (menu_names_[i].Contain(mouse.x, mouse.y)) return ShowMenu(i);
+    }
+    if (!menu_box_.Contain(mouse.x, mouse.y)) mode_ = back_;
+  }
+
+  // Whether what a command turns on and off is on.
+  bool IsOn(CommandId id) const {
+    switch (id) {
+      case CommandId::kPreview:
+        return back_ == Mode::kList && Reading(*tab_);
+      case CommandId::kSidePreview:
+        return tab_->beside;
+      case CommandId::kToggleSidebar:
+        return settings_.sidebar_visible;
+      case CommandId::kLivePreview:
+        return settings_.live_preview;
+      case CommandId::kVim:
+        return settings_.vim_mode;
+      case CommandId::kMouse:
+        return settings_.mouse;
+      case CommandId::kTheme:
+        return settings_.light_theme;
+      default:
+        return false;
+    }
+  }
+
+  // Takes the place of the first row while the menus are open.
+  Element MenuNames() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    menu_names_.assign(menus_.size(), {0, -1, 0, -1});
+    Elements names;
+    for (std::size_t i = 0; i < menus_.size(); ++i) {
+      auto name = text(" " + menus_[i].name + " ");
+      if (i == menu_) name = name | bold | Picked();
+      names.push_back(name | reflect(menu_names_[i]));
+    }
+    return hbox(std::move(names));
+  }
+
+  // The open menu, below its name.
+  Element MenuView() {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const auto& rows = menus_[menu_].rows;
+    std::vector<std::string> titles;
+    int titles_width = 0;
+    int keys_width = 0;
+    for (const auto* command : rows) {
+      std::string title;
+      if (command != nullptr) {
+        const bool on = command->ticked != nullptr && IsOn(command->id);
+        title =
+            (on ? " ✓ " : "   ") +
+            Tr(command->ticked != nullptr ? command->ticked : command->title);
+        keys_width =
+            std::max(keys_width, string_width(ActionOf(command->id).keys));
+      }
+      titles_width = std::max(titles_width, string_width(title));
+      titles.push_back(std::move(title));
+    }
+    const int width = titles_width + keys_width + 3;
+    // Below the first row, with a frame of its own.
+    const auto height = static_cast<std::size_t>(
+        std::max(screen_box_.y_max - screen_box_.y_min - 3, 1));
+    menu_top_ = std::min(menu_top_, menu_row_);
+    if (menu_row_ >= menu_top_ + height) menu_top_ = menu_row_ - height + 1;
+    Elements shown;
+    for (std::size_t i = menu_top_;
+         i < std::min(rows.size(), menu_top_ + height); ++i) {
+      if (rows[i] == nullptr) {
+        std::string line;
+        for (int column = 0; column < width; ++column) line += "─";
+        shown.push_back(text(line));
+        continue;
+      }
+      auto row = hbox({text(Pad(titles[i], titles_width + 2)),
+                       text(Pad(ActionOf(rows[i]->id).keys, keys_width + 1)) |
+                           color(Colours().muted)});
+      if (i == menu_row_) row = row | Picked() | bold;
+      shown.push_back(std::move(row));
+    }
+    auto box = vbox(std::move(shown)) | reflect(menu_rows_) | border |
+               bgcolor(Colours().sidebar) | clear_under | reflect(menu_box_);
+    int before = 0;
+    for (std::size_t i = 0; i < menu_; ++i) {
+      before += string_width(menus_[i].name) + 2;
+    }
+    const int columns = screen_box_.x_max - screen_box_.x_min + 1;
+    before = std::clamp(before, 0, std::max(0, columns - width - 2));
+    return vbox({emptyElement() | size(HEIGHT, EQUAL, 2),
+                 hbox({emptyElement() | size(WIDTH, EQUAL, before),
+                       std::move(box), filler()}),
+                 filler()});
+  }
+
   void ToggleTask() {
     if (EditNote()) tab_->editor->ToggleTask();
   }
@@ -1941,6 +2181,12 @@ class Tui : public ftxui::ComponentBase {
     tab_->beside = false;
     tab_->scroll = 0;
     FocusList();
+  }
+
+  // Between editing the note and reading it.
+  void SwitchPreview() {
+    if (!Editing() && Reading(*tab_)) return Edit();
+    TogglePreview();
   }
 
   void SidePreview() {
@@ -2180,6 +2426,7 @@ class Tui : public ftxui::ComponentBase {
         {"F2", &Tui::Rename, CommandId::kRename, 'r'},
         {"c", &Tui::Duplicate, CommandId::kDuplicate, 'c'},
         {"d", &Tui::AskTrash, CommandId::kTrash, 'd'},
+        {"u", &Tui::RestoreTrashed, CommandId::kRestore, 'u'},
         {"s", &Tui::SyncNow, CommandId::kSync, 's'},
         {"", &Tui::SetUpSync, CommandId::kSetUpSync, 0},
         {"", &Tui::AddDevice, CommandId::kAddDevice, 0},
@@ -2190,6 +2437,8 @@ class Tui : public ftxui::ComponentBase {
         {"t", &Tui::Reopen, CommandId::kReopen, 't'},
         {"Alt+→", &Tui::NextTab, CommandId::kNextTab, 0},
         {"Alt+←", &Tui::PreviousTab, CommandId::kPreviousTab, 0},
+        {"Alt+Shift+→", &Tui::MoveTabRight, CommandId::kMoveTabRight, 0},
+        {"Alt+Shift+←", &Tui::MoveTabLeft, CommandId::kMoveTabLeft, 0},
         {"Ctrl+\\", &Tui::SplitRight, CommandId::kSplitRight, 0},
         {"", &Tui::SplitDown, CommandId::kSplitDown, 0},
         {"F6", &Tui::NextPane, CommandId::kNextPane, 0},
@@ -2224,7 +2473,7 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+T q", &Tui::Format<Format::kQuote>, CommandId::kQuote, 0},
         {"Ctrl+T x", &Tui::ToggleTask, CommandId::kToggleTask, 0},
         {">", &Tui::CommandPalette, CommandId::kPalette, '>'},
-        {"p", &Tui::TogglePreview, CommandId::kPreview, 'p'},
+        {"Alt+P", &Tui::TogglePreview, CommandId::kPreview, 'p'},
         {"Esc", &Tui::FocusList, CommandId::kFocusSidebar, 0},
         {"l", &Tui::Links, CommandId::kBacklinks, 'l'},
         {"", &Tui::ToggleLive, CommandId::kLivePreview, 0},
@@ -2244,6 +2493,14 @@ class Tui : public ftxui::ComponentBase {
         },
         App::kTerminal));
     return table;
+  }
+
+  static const Action& ActionOf(CommandId id) {
+    const auto actions = Actions();
+    return *std::find_if(actions.begin(), actions.end(),
+                         [id](const Action& action) {
+                           return action.id == id;
+                         });
   }
 
   void QuickOpen() { OpenPalette(""); }
@@ -2785,6 +3042,21 @@ class Tui : public ftxui::ComponentBase {
   void NextTab() { StepTab(1); }
   void PreviousTab() { StepTab(-1); }
 
+  // Along the row of its pane, up to its ends.
+  void MoveTab(std::ptrdiff_t step) {
+    auto& tabs = pane_->tabs;
+    const auto here =
+        std::find_if(tabs.begin(), tabs.end(), [this](const auto& tab) {
+          return tab.get() == tab_;
+        });
+    const auto to = here - tabs.begin() + step;
+    if (here == tabs.end() || to < 0 || to >= std::ssize(tabs)) return;
+    tab_->kept = true;
+    std::iter_swap(here, here + step);
+  }
+  void MoveTabRight() { MoveTab(1); }
+  void MoveTabLeft() { MoveTab(-1); }
+
   void CloseTab(Tab& tab) {
     if (!Save()) return;
     if (mode_ == Mode::kFind || mode_ == Mode::kFormat) mode_ = Mode::kEditor;
@@ -3243,6 +3515,16 @@ class Tui : public ftxui::ComponentBase {
   std::vector<Offer> offers_;
   std::size_t offered_ = 0;
   std::size_t offers_top_ = 0;
+  std::vector<Menu> menus_;
+  std::size_t menu_ = 0;
+  std::size_t menu_row_ = 0;
+  // First row on the screen.
+  std::size_t menu_top_ = 0;
+  // What opens the menus, their names, the open one and its rows.
+  ftxui::Box menu_word_{0, -1, 0, -1};
+  std::deque<ftxui::Box> menu_names_;
+  ftxui::Box menu_box_{0, -1, 0, -1};
+  ftxui::Box menu_rows_{0, -1, 0, -1};
   ftxui::Box offers_box_{0, -1, 0, -1};
   ftxui::Box palette_box_{0, -1, 0, -1};
   // Notes and empty folders, and the rows made of them.

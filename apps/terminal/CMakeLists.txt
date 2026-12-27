@@ -9,6 +9,7 @@ if(BUILD_TESTING)
   add_executable(mandua_terminal_tests
                  tests/tui_editing_test.cc
                  tests/tui_folders_test.cc
+                 tests/tui_menu_test.cc
                  tests/tui_mouse_test.cc
                  tests/tui_palette_test.cc
                  tests/tui_panes_test.cc

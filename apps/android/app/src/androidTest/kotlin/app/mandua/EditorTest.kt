@@ -1,6 +1,7 @@
 package app.mandua
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.widget.FrameLayout
 import android.widget.ScrollView
@@ -75,6 +76,10 @@ class EditorTest : EditorHost {
             )
         }
         settle()
+        // Before that, keys go nowhere, and a phone that has just started takes a while.
+        val end = SystemClock.uptimeMillis() + 15_000
+        while (!editor.hasWindowFocus() && SystemClock.uptimeMillis() < end) settle()
+        assertTrue("The editor cannot get keys", editor.hasWindowFocus())
     }
 
     @After fun close() = scenario.close()

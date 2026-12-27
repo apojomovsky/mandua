@@ -63,7 +63,7 @@ constexpr const char* kUsage = Mark(
   mandua version
 
 For scripts:
-  mandua <folder> list|show|put|delete|search [<note or phrase>]
+  mandua <folder> list|show|put|delete|restore|search [<note or phrase>]
   mandua <folder> sync [setup [<url> [--allow-http]]]
 )");
 
@@ -320,13 +320,23 @@ int Run(int argc, char** argv) {
   }
   // The others are for scripts, which may read what is said.
   mandua::Speak("en");
-  if ((command == "list" && argc != 3) ||
+  const bool alone = command == "list" || command == "restore";
+  if ((alone && argc != 3) ||
       ((command == "show" || command == "put" || command == "delete" ||
         command == "search") &&
        argc != 4) ||
-      (command != "list" && command != "show" && command != "put" &&
-       command != "delete" && command != "search")) {
+      (!alone && command != "show" && command != "put" && command != "delete" &&
+       command != "search")) {
     return Usage();
+  }
+  if (command == "restore") {
+    const auto restored = mandua::Workspace(argv[1]).RestoreLast();
+    if (!restored) {
+      std::cerr << mandua::Tr("There is nothing to restore") << '\n';
+      return 1;
+    }
+    std::cout << restored->path << '\n';
+    return 0;
   }
   const mandua::MarkdownStore store(argv[1]);
   if (command == "list") {

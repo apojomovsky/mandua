@@ -222,7 +222,7 @@ printf '```mermaid\nflowchart LR\n  A[First] --> B[Second]\n```\n' >"$work/drawi
 DISPLAY=$display "$prefix/lib/mandua/mandua-gui" "$work/drawings" >"$work/log" 2>&1 &
 app=$!
 sleep 3
-for keys in "mousemove 700 400 click 1" "key ctrl+shift+v" "mousemove 700 600"; do
+for keys in "mousemove 700 400 click 1" "key alt+p" "mousemove 700 600"; do
   # shellcheck disable=SC2086
   PATH=$real_path docker exec -e DISPLAY="$display" "$screen" xdotool $keys
   sleep 1
@@ -237,7 +237,7 @@ app=
 says "┌" "the terminal app does not draw diagrams"
 says "Second" "the terminal app does not draw diagrams"
 timeout 3 script -qec "mandua" /dev/null </dev/null >"$work/log" 2>&1 || true
-says "my notes" "the terminal app does not run"
+says "two" "the terminal app does not show the usual folder"
 timeout 3 script -qec "mandua tui '$work/drawings'" /dev/null </dev/null >"$work/log" 2>&1 || true
 says "Second" "mandua tui does not open another folder"
 

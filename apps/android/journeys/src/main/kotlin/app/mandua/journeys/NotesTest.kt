@@ -206,6 +206,9 @@ class NotesTest : Phone() {
         tap("Move to Trash")
         gone(By.text("final"))
         gone(By.text("Report"))
+        tap("Undo")
+        text("final")
+        text("Report")
     }
 
     @Test

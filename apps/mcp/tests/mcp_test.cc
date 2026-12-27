@@ -271,7 +271,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 18);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 19);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -402,4 +402,9 @@ TEST_CASE("agents can move and trash folders") {
   Data(Call(server, "trash_folder", {{"id", "old"}}));
   REQUIRE(std::filesystem::exists(temporary.Path() / ".trash/old/w/Plan.md"));
   REQUIRE(Failed(Call(server, "trash_folder", {{"id", "old"}})));
+  const auto back = Data(Call(server, "restore_trashed", json::object()));
+  REQUIRE(back["id"] == "old");
+  REQUIRE(back["folder"] == true);
+  REQUIRE(workspace.Read("old/w/Plan"));
+  REQUIRE(Failed(Call(server, "restore_trashed", json::object())));
 }

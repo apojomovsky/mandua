@@ -89,7 +89,7 @@ sleep 1
 note=900x560+320+130
 xdotool mousemove 700 400 click 1
 shot source
-key ctrl+shift+v
+key alt+p
 shot reading
 differ source reading $note 20000 "the reading view did not show"
 

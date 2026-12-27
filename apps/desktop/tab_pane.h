@@ -67,6 +67,12 @@ class TabPane : public wxAuiNotebook {
    */
   [[nodiscard]] wxRect TabArea(int index) const;
 
+  /** @brief Moves a tab along the strip, up to its ends.
+   * @param document Tab of this pane.
+   * @param delta Places to move, to the right if positive.
+   */
+  void Move(Document& document, int delta);
+
   /** @brief Adopts the current theme and zoom. */
   void Restyle();
 

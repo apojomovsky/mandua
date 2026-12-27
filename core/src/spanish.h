@@ -60,6 +60,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Allow Access", "Permitir acceso"},
     {"Allow unencrypted HTTP (trusted networks only)",
      "Permitir HTTP sin cifrar (solo en redes de confianza)"},
+    {"Alt+M menu", "Alt+M menú"},
     {"Alt+V preview", "Alt+V vista previa"},
     {"Android does not let Mandu'a reach computers of your own network. If "
      "your server is there, allow access to nearby devices.",
@@ -250,6 +251,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Font size", "Tamaño de la fuente"},
     {"For the same notes on every device",
      "Para tener las mismas notas en todos tus dispositivos"},
+    {"Formatting Bar", "Barra de formato"},
     {"Formatting bar", "Barra de formato"},
     {"Hide", "Ocultar"},
     {"Hide Backlinks", "Ocultar enlaces entrantes"},
@@ -296,6 +298,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Libraries", "Bibliotecas"},
     {"Licences", "Licencias"},
     {"Light", "Claro"},
+    {"Light Theme", "Tema claro"},
     {"Light theme", "Tema claro"},
     {"Line numbers", "Números de línea"},
     {"Link", "Enlace"},
@@ -303,6 +306,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Linked from", "Enlazada desde"},
     {"Links to", "Enlaza a"},
     {"List beside the editor", "Lista junto al editor"},
+    {"Live Preview", "Vista previa en vivo"},
     {"Live preview", "Vista previa en vivo"},
     {"Ln {0}, Col {1}", "Lín {0}, Col {1}"},
     {"Made with", "Hecho con"},
@@ -322,8 +326,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "code|backup|restore|uninstall [you@host]\n      --file <copy>\n\n  "
      "mandua mcp [--read-only] [folder]  The MCP server, which agents start\n  "
      "mandua version\n\nFor scripts:\n  mandua <folder> "
-     "list|show|put|delete|search [<note or phrase>]\n  mandua <folder> sync "
-     "[setup [<url> [--allow-http]]]\n",
+     "list|show|put|delete|restore|search [<note or phrase>]\n  mandua "
+     "<folder> sync [setup [<url> [--allow-http]]]\n",
      "Mandu'a guarda tus notas como archivos Markdown, solo en tus "
      "computadoras.\n\n  mandua [carpeta]              Abrir la aplicación de "
      "terminal (o mandua tui)\n  mandua gui [carpeta]          Abrir la "
@@ -342,8 +346,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "code|backup|restore|uninstall [usuario@equipo]\n      --file <copia>\n\n "
      " mandua mcp [--read-only] [carpeta]  El servidor MCP, que los agentes "
      "inician\n  mandua version\n\nPara scripts:\n  mandua <carpeta> "
-     "list|show|put|delete|search [<nota o frase>]\n  mandua <carpeta> sync "
-     "[setup [<url> [--allow-http]]]\n"},
+     "list|show|put|delete|restore|search [<nota o frase>]\n  mandua <carpeta> "
+     "sync [setup [<url> [--allow-http]]]\n"},
     {"Margin (mm)", "Margen (mm)"},
     {"Merged {0}", "Combinado: {0}"},
     {"More", "Más"},
@@ -353,6 +357,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Move \"{0}\" to trash?", "¿Mover \"{0}\" a la papelera?"},
     {"Move \"{0}\" with {1} to trash?",
      "¿Mover \"{0}\" con {1} a la papelera?"},
+    {"Move Tab Left", "Mover pestaña a la izquierda"},
+    {"Move Tab Right", "Mover pestaña a la derecha"},
     {"Move the folder \"{0}\" to the trash?",
      "¿Mover la carpeta \"{0}\" a la papelera?"},
     {"Move to Trash", "Mover a la papelera"},
@@ -412,6 +418,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Note root is not a directory",
      "La ubicación de las notas no es una carpeta"},
     {"Notes", "Notas"},
+    {"Notes in {0}", "Notas en {0}"},
     {"Notes save themselves: u undoes, and :q closes",
      "Las notas se guardan solas: u deshace y :q cierra"},
     {"Notes that link to the open one",
@@ -515,6 +522,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Replace {0}", "Reemplazar {0}"},
     {"Replace {0}?", "¿Reemplazar {0}?"},
     {"Reset Zoom", "Restablecer zoom"},
+    {"Restore Last Trashed", "Restaurar lo último de la papelera"},
+    {"Restored {0}", "Se restauró {0}"},
     {"Reveal Note in Sidebar", "Mostrar nota en la barra lateral"},
     {"Reveal in Sidebar", "Mostrar en la barra lateral"},
     {"SSL connection failed", "Falló la conexión SSL"},
@@ -563,6 +572,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Show in List", "Mostrar en la lista"},
     {"Show the code", "Mostrar el código"},
     {"Show the code that connects it", "Muestra el código que lo conecta"},
+    {"Sidebar", "Barra lateral"},
     {"Something needs your attention.", "Algo necesita tu atención."},
     {"Split Down", "Dividir hacia abajo"},
     {"Split Right", "Dividir a la derecha"},
@@ -650,6 +660,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Aquí no hay un lugar permanente para la clave de las notas. Inicia "
      "Mandu'a con sus propios comandos"},
     {"There is no room for another pane", "No hay lugar para otro panel"},
+    {"There is nothing to restore", "No hay nada que restaurar"},
     {"There is only one pane", "Hay un solo panel"},
     {"These notes are not connected to a server\nClick to connect them",
      "Estas notas no están conectadas a un servidor\nHaz clic para "
@@ -725,8 +736,11 @@ inline constexpr Translation kSpanishTexts[] = {
     {"VISUAL", "VISUAL"},
     {"VISUAL LINE", "VISUAL LÍNEA"},
     {"Version", "Versión"},
+    {"Vim Mode", "Modo Vim"},
     {"Vim mode", "Modo Vim"},
     {"Welcome to Mandu'a", "Te damos la bienvenida a Mandu'a"},
+    {"What was last moved to the trash on this phone",
+     "Lo último que se movió a la papelera en este teléfono"},
     {"Wheel or + - to zoom, drag to move, 0 to fit",
      "Rueda o + - para acercar o alejar, arrastra para mover, 0 para ajustar"},
     {"Wheel or + - to zoom, drag to move, 0 to fit, Tab for the next",
@@ -879,6 +893,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"←↑↓→ move  Esc back", "←↑↓→ mover  Esc volver"},
     {"←↑↓→ move  Tab next diagram  Esc back",
      "←↑↓→ mover  Tab diagrama siguiente  Esc volver"},
+    {"←→ menu  ↑↓ select  ⏎ accept  Esc close",
+     "←→ menú  ↑↓ elegir  ⏎ aceptar  Esc cerrar"},
     {"↑↓ select  ←→ ⏎ change  Esc close",
      "↑↓ elegir  ←→ ⏎ cambiar  Esc cerrar"},
     {"↑↓ select  ⏎ accept  n new note  q quit",
