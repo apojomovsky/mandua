@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.mandua.core.Colours
 
@@ -75,7 +74,8 @@ fun Look(colours: Colours, light: Boolean, content: @Composable () -> Unit) {
             inverseOnSurface = colours.bright.shown,
             inversePrimary = colours.accent.shown,
         )
-    fun TextStyle.own() = copy(fontFamily = fonts.text, letterSpacing = TextStyle.Default.letterSpacing)
+    fun TextStyle.own() =
+        copy(fontFamily = fonts.text, letterSpacing = TextStyle.Default.letterSpacing)
     val usual = Typography()
     val type =
         Typography(
@@ -100,7 +100,11 @@ fun Look(colours: Colours, light: Boolean, content: @Composable () -> Unit) {
 
 /** A picture of `res/drawable`. */
 @Composable
-fun Sign(@DrawableRes icon: Int, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+fun Sign(
+    @DrawableRes icon: Int,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
     Icon(painterResource(icon), contentDescription = null, modifier.size(22.dp), tint)
 }
 
@@ -115,6 +119,11 @@ fun SignButton(
     onClick: () -> Unit,
 ) {
     IconButton(onClick, modifier, enabled) {
-        Icon(painterResource(icon), name, Modifier.size(22.dp), if (enabled) tint else tint.copy(alpha = 0.35f))
+        Icon(
+            painterResource(icon),
+            name,
+            Modifier.size(22.dp),
+            if (enabled) tint else tint.copy(alpha = 0.35f),
+        )
     }
 }

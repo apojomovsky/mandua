@@ -146,7 +146,7 @@ private fun FoundRow(note: Found, onClick: () -> Unit) {
         Modifier.fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

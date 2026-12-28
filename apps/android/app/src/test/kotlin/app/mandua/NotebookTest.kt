@@ -178,7 +178,10 @@ class NotebookTest : RealCore() {
             assertNull(it.typeTime("x").answer)
             it.typeTime("")
             val evening = it.toggleTime("21:00")
-            assertEquals(listOf("21:00"), evening.times.filter { one -> one.chosen }.map { one -> one.time })
+            assertEquals(
+                listOf("21:00"),
+                evening.times.filter { one -> one.chosen }.map { one -> one.time },
+            )
             assertTrue(evening.summary.endsWith(", 21:00"))
             assertEquals("remind:0m,1h", it.toggleReminder(3).answer!!.remind)
             assertEquals("remind:1h", it.toggleReminder(0).answer!!.remind)
@@ -189,11 +192,20 @@ class NotebookTest : RealCore() {
             assertEquals("remind:0m,45m,2w", it.addReminder("2", 3).answer!!.remind)
             assertEquals("remind:0m,45m,2w", it.addReminder("0", 3).answer!!.remind)
             assertEquals("", it.toggleTime("21:00").time)
-            assertEquals("2031-02-03", it.pickDay("2031-02-03").also { now ->
-                assertEquals(-1, now.selected)
-            }.days.single { cell -> cell.chosen }.day)
+            assertEquals(
+                "2031-02-03",
+                it.pickDay("2031-02-03")
+                    .also { now ->
+                        assertEquals(-1, now.selected)
+                    }
+                    .days
+                    .single { cell -> cell.chosen }
+                    .day,
+            )
             assertEquals(42, it.turnMonth(1).days.size)
-            assertFalse(it.queryDate("nothing like that").choices.any { one -> one.detail.isNotEmpty() })
+            assertFalse(
+                it.queryDate("nothing like that").choices.any { one -> one.detail.isNotEmpty() }
+            )
         }
     }
 
@@ -201,7 +213,9 @@ class NotebookTest : RealCore() {
     fun `a task reminds once, and can be done or told later`() {
         val now = java.time.LocalDateTime.now()
         fun at(minutes: Long) =
-            now.plusMinutes(minutes).let { "due:${it.toLocalDate()} at:%02d:%02d".format(it.hour, it.minute) }
+            now.plusMinutes(minutes).let {
+                "due:${it.toLocalDate()} at:%02d:%02d".format(it.hour, it.minute)
+            }
         notebook().use {
             write("a", "- [ ] Later ${at(30)} remind:10m\n")
             val first = it.remind()
@@ -231,7 +245,9 @@ class NotebookTest : RealCore() {
     fun `a note is parsed`() {
         notebook().use {
             val blocks =
-                it.parse("# T\n\n1. a\n2. [x] b\n\n|a|\n|-|\n|*b*|\n\n```mermaid\nflowchart LR\n```\n")
+                it.parse(
+                    "# T\n\n1. a\n2. [x] b\n\n|a|\n|-|\n|*b*|\n\n```mermaid\nflowchart LR\n```\n"
+                )
             assertEquals(listOf("heading", "list", "table", "code"), blocks.map { b -> b.kind })
             assertTrue(blocks[1].ordered)
             assertEquals("flowchart LR", blocks[3].diagram!!.trim())
@@ -273,7 +289,10 @@ class NotebookTest : RealCore() {
     @Test
     fun `the app has every command that a phone should`() {
         notebook().use {
-            assertEquals(it.commands().toSortedSet(), Command.entries.map(Command::english).toSortedSet())
+            assertEquals(
+                it.commands().toSortedSet(),
+                Command.entries.map(Command::english).toSortedSet(),
+            )
         }
     }
 }

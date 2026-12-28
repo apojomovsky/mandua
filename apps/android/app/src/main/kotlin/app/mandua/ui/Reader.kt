@@ -104,7 +104,13 @@ private fun BlockView(block: Block, actions: Actions) {
     val body = Body.copy(color = colours.text.shown, fontFamily = fonts.text)
     when (block.kind) {
         "heading" -> {
-            val size = when (block.level) { 1 -> 25.sp; 2 -> 21.sp; 3 -> 18.sp; else -> 16.5.sp }
+            val size =
+                when (block.level) {
+                    1 -> 25.sp
+                    2 -> 21.sp
+                    3 -> 18.sp
+                    else -> 16.5.sp
+                }
             val style =
                 body.copy(
                     color = colours.bright.shown,
@@ -188,7 +194,8 @@ private fun Tick(done: Boolean) {
             else box.border(1.5.dp, colours.muted.shown, shape),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Sign(app.mandua.R.drawable.icon_check, Modifier.size(13.dp), colours.surface.shown)
+            if (done)
+                Sign(app.mandua.R.drawable.icon_check, Modifier.size(13.dp), colours.surface.shown)
         }
     }
 }
@@ -205,9 +212,16 @@ private fun CodeBox(block: Block) {
             .padding(12.dp)
     ) {
         Text(
-            block.spans.joinToString("") { if (it.lineBreak) it.text + "\n" else it.text }.trimEnd('\n'),
+            block.spans
+                .joinToString("") { if (it.lineBreak) it.text + "\n" else it.text }
+                .trimEnd('\n'),
             style =
-                TextStyle(colours.code.shown, 14.5.sp, fontFamily = LocalFonts.current.code, lineHeight = 21.sp),
+                TextStyle(
+                    colours.code.shown,
+                    14.5.sp,
+                    fontFamily = LocalFonts.current.code,
+                    lineHeight = 21.sp,
+                ),
             softWrap = false,
         )
     }
@@ -226,7 +240,10 @@ private fun Diagram(source: String, block: Block, actions: Actions) {
             Image(
                 bitmap.asImageBitmap(),
                 tr("Diagram"),
-                Modifier.size(with(density) { picture.width.toDp() }, with(density) { picture.height.toDp() })
+                Modifier.size(
+                        with(density) { picture.width.toDp() },
+                        with(density) { picture.height.toDp() },
+                    )
                     .clickable(onClickLabel = tr("Open")) {
                         actions.places.go(Place.Diagram(listOf(source), 0))
                     },
@@ -257,8 +274,7 @@ private fun Words(spans: List<Span>, style: TextStyle, actions: Actions, modifie
             actions.pictures.version.collectAsState().value
             BoxWithConstraints {
                 val density = LocalDensity.current
-                val picture =
-                    actions.pictures.image(image, constraints.maxWidth, density.density)
+                val picture = actions.pictures.image(image, constraints.maxWidth, density.density)
                 val bitmap = picture?.bitmap
                 if (bitmap != null) {
                     Image(
@@ -342,7 +358,9 @@ private fun Table(table: Block, style: TextStyle, actions: Actions) {
                     val cell = row.children.getOrNull(i)
                     val header = row.header
                     Box(
-                        Modifier.background(if (header) colours.raised.shown else colours.surface.shown)
+                        Modifier.background(
+                                if (header) colours.raised.shown else colours.surface.shown
+                            )
                             .border(0.5.dp, colours.border.shown)
                             .padding(10.dp, 7.dp)
                     ) {
@@ -365,18 +383,21 @@ private fun Table(table: Block, style: TextStyle, actions: Actions) {
             val most = 260.dp.roundToPx()
             val widths =
                 List(columns) { column ->
-                    (cells.indices step columns).maxOf { row ->
-                        cells[row + column].maxIntrinsicWidth(Constraints.Infinity)
-                    }.coerceAtMost(most)
+                    (cells.indices step columns)
+                        .maxOf { row ->
+                            cells[row + column].maxIntrinsicWidth(Constraints.Infinity)
+                        }
+                        .coerceAtMost(most)
                 }
             val heights =
                 List(rows.size) { row ->
-                    (0 until columns).maxOf { cells[row * columns + it].minIntrinsicHeight(widths[it]) }
+                    (0 until columns).maxOf {
+                        cells[row * columns + it].minIntrinsicHeight(widths[it])
+                    }
                 }
-            val placed =
-                cells.mapIndexed { i, cell ->
-                    cell.measure(Constraints.fixed(widths[i % columns], heights[i / columns]))
-                }
+            val placed = cells.mapIndexed { i, cell ->
+                cell.measure(Constraints.fixed(widths[i % columns], heights[i / columns]))
+            }
             layout(widths.sum(), heights.sum()) {
                 var y = 0
                 for (row in rows.indices) {

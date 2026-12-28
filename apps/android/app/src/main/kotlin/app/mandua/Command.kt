@@ -3,8 +3,8 @@ package app.mandua
 import app.mandua.core.tr
 
 /**
- * What the app can do, by the titles of `mandua/commands.h`. A test compares them with
- * those that a phone should have there.
+ * What the app can do, by the titles of `mandua/commands.h`. A test compares them with those that a
+ * phone should have there.
  */
 enum class Command(val english: String) {
     NewNote("New Note"),

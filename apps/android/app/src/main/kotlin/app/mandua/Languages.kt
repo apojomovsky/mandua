@@ -52,6 +52,5 @@ class Languages(private val application: MainApplication) {
     private fun locale() = Resources.getSystem().configuration.locales[0].toLanguageTag()
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun manager() =
-        application.getSystemService(Context.LOCALE_SERVICE) as LocaleManager
+    private fun manager() = application.getSystemService(Context.LOCALE_SERVICE) as LocaleManager
 }

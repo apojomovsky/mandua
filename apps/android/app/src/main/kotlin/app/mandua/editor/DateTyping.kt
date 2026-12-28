@@ -5,8 +5,8 @@ import app.mandua.core.TypedDate
 /**
  * Follows what is typed, to turn words into dates; as `DateTyping` of the core does.
  *
- * Only words typed at the end of a task count, not those that were there or were pasted, nor
- * those that the user brought back by undoing.
+ * Only words typed at the end of a task count, not those that were there or were pasted, nor those
+ * that the user brought back by undoing.
  *
  * @property read finds the words in a text, at the end of the task at a place.
  */

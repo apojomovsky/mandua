@@ -38,8 +38,8 @@ data class Style(
 )
 
 /**
- * Every span that the editor puts on a text, told apart by what it does. Those about the
- * height of lines have to say that they are an `UpdateLayout`, or nothing moves.
+ * Every span that the editor puts on a text, told apart by what it does. Those about the height of
+ * lines have to say that they are an `UpdateLayout`, or nothing moves.
  */
 internal sealed interface Decoration
 
@@ -172,8 +172,7 @@ internal data class Symbol(
             }
             Glyph.Kind.Task -> {
                 val side = box(paint) - 2 * thin
-                val area =
-                    RectF(x + thin, middle - side / 2, x + thin + side, middle + side / 2)
+                val area = RectF(x + thin, middle - side / 2, x + thin + side, middle + side / 2)
                 val corner = side * 0.2f
                 brush.strokeWidth = thin
                 brush.style = if (done) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
@@ -242,7 +241,12 @@ internal data class DateLabel(
         around.color = style.raised
         val wide = brush.measureText(label) + 2 * pad
         val area =
-            RectF(x, y + brush.ascent() - style.density, x + wide, y + brush.descent() + style.density)
+            RectF(
+                x,
+                y + brush.ascent() - style.density,
+                x + wide,
+                y + brush.descent() + style.density,
+            )
         val corner = 6 * style.density
         canvas.drawRoundRect(area, corner, corner, around)
         canvas.drawText(label, x + pad, y.toFloat(), brush)
@@ -376,8 +380,7 @@ internal data class PictureBelow(
     val room = (if (picture.height > 0) picture.height + 2 * pad else 0) + words
 
     // A long line may be wrapped, and only the end of it has the picture.
-    private fun last(text: CharSequence, end: Int) =
-        end >= text.length || text[end - 1] == '\n'
+    private fun last(text: CharSequence, end: Int) = end >= text.length || text[end - 1] == '\n'
 
     override fun chooseHeight(
         text: CharSequence,

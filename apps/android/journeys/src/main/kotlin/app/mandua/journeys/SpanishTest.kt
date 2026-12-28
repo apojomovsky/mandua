@@ -12,7 +12,9 @@ class SpanishTest : Phone() {
         device.executeShellCommand("cmd locale get-app-locales $APP --user 0")
 
     private fun chosen(language: String) =
-        until("$language is chosen") { see(By.text(language)).run { isChecked || parent.isChecked } }
+        until("$language is chosen") {
+            see(By.text(language)).run { isChecked || parent.isChecked }
+        }
 
     @Test
     fun followsThePhoneAndTheSettings() {

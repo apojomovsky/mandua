@@ -108,9 +108,7 @@ fun SetupScreen(actions: Actions) {
     Column(Modifier.fillMaxSize()) {
         Bar(Command.SetUpSync.title.removeSuffix("..."), actions::back)
         Column(
-            Modifier.weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
         ) {
             Text(
                 state.title,
@@ -165,7 +163,8 @@ fun SetupScreen(actions: Actions) {
                 }
                 else ->
                     Text(
-                        listOf(sync.told, sync.progress).filter(String::isNotEmpty)
+                        listOf(sync.told, sync.progress)
+                            .filter(String::isNotEmpty)
                             .joinToString(" "),
                         color =
                             if (sync.state == "failed") MaterialTheme.colorScheme.error
@@ -215,7 +214,9 @@ fun SetupScreen(actions: Actions) {
 fun HomeBlocked(actions: Actions, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(
-            tr("Android does not let Mandu'a reach computers of your own network. If your server is there, allow access to nearby devices."),
+            tr(
+                "Android does not let Mandu'a reach computers of your own network. If your server is there, allow access to nearby devices."
+            ),
             Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -291,7 +292,9 @@ fun AddDeviceScreen(actions: Actions) {
         Bar(Command.AddDevice.title.removeSuffix("..."), actions::back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text(
-                tr("On the other device choose Connect to Server and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code gives access to the server: send it only to yourself."),
+                tr(
+                    "On the other device choose Connect to Server and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code gives access to the server: send it only to yourself."
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Gap(20)

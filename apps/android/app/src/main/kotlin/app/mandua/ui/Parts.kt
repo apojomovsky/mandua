@@ -123,5 +123,4 @@ fun ConfirmDialog(question: String, action: String, onDismiss: () -> Unit, onYes
     )
 }
 
-@Composable
-fun Gap(height: Int) = Spacer(Modifier.height(height.dp))
+@Composable fun Gap(height: Int) = Spacer(Modifier.height(height.dp))

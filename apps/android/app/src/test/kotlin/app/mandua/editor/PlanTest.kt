@@ -20,7 +20,8 @@ class PlanTest : RealCore() {
     // The source of what is out of sight.
     private fun hidden(text: String, cursor: IntRange?, live: Boolean = true): List<String> {
         val plan = plan(text, cursor, live)
-        return Look.of(text).runs
+        return Look.of(text)
+            .runs
             .filter { it.what == What.Hidden && plan.hides(it.begin, it.end) }
             .map { text.substring(it.begin, it.end) }
     }
@@ -80,7 +81,10 @@ class PlanTest : RealCore() {
         assertEquals(Showing.Below, plan(text, 5..5).shows(inset, drawn = true))
         val table = Block.of(inset.source)
         val cells = table.children.flatMap { it.children }
-        assertEquals(listOf("x", "y", "1", ""), cells.map { it.spans.firstOrNull()?.text.orEmpty() })
+        assertEquals(
+            listOf("x", "y", "1", ""),
+            cells.map { it.spans.firstOrNull()?.text.orEmpty() },
+        )
         assertEquals(text.indexOf("y"), inset.begin + cells[1].begin!!)
         assertEquals("right", cells[1].side)
     }

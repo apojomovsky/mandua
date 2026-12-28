@@ -7,8 +7,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A phone, a server and a computer. `on_phone.sh` runs these one by one, and does in between
- * what the computer does.
+ * A phone, a server and a computer. `on_phone.sh` runs these one by one, and does in between what
+ * the computer does.
  */
 @RunWith(AndroidJUnit4::class)
 class SyncTest : Phone() {
@@ -81,7 +81,9 @@ class SyncTest : Phone() {
     }
 
     private companion object {
-        val ALLOW: BySelector = By.res("com.android.permissioncontroller", "permission_allow_button")
-        val REFUSE: BySelector = By.res("com.android.permissioncontroller", "permission_deny_button")
+        val ALLOW: BySelector =
+            By.res("com.android.permissioncontroller", "permission_allow_button")
+        val REFUSE: BySelector =
+            By.res("com.android.permissioncontroller", "permission_deny_button")
     }
 }

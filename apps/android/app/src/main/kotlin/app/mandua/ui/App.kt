@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -77,12 +76,13 @@ fun App(actions: Actions) {
     LaunchedEffect(message) {
         val now = message ?: return@LaunchedEffect
         val long = if (now.warning || now.trashed) SnackbarDuration.Long else SnackbarDuration.Short
-        val answer = snackbar.showSnackbar(
-            now.text,
-            actionLabel = if (now.trashed) Command.Undo.title else null,
-            withDismissAction = now.lasting,
-            duration = if (now.lasting) SnackbarDuration.Indefinite else long,
-        )
+        val answer =
+            snackbar.showSnackbar(
+                now.text,
+                actionLabel = if (now.trashed) Command.Undo.title else null,
+                withDismissAction = now.lasting,
+                duration = if (now.lasting) SnackbarDuration.Indefinite else long,
+            )
         model.told(now)
         if (answer == SnackbarResult.ActionPerformed) actions.run(Command.Restore)
     }
@@ -102,10 +102,9 @@ fun App(actions: Actions) {
         val under = if (places.here == Place.Notes) colours.sidebar else colours.surface
         CompositionLocalProvider(LocalContentColor provides colours.text.shown) {
             Box(
-                Modifier.fillMaxSize()
-                    .background(under.shown)
-                    .safeDrawingPadding()
-                    .semantics { testTagsAsResourceId = true }
+                Modifier.fillMaxSize().background(under.shown).safeDrawingPadding().semantics {
+                    testTagsAsResourceId = true
+                }
             ) {
                 AnimatedContent(
                     places.here,
@@ -129,7 +128,8 @@ fun App(actions: Actions) {
                 AskToNotify(actions)
                 SnackbarHost(
                     snackbar,
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = if (places.here == Place.Notes) 92.dp else 56.dp),
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = if (places.here == Place.Notes) 92.dp else 56.dp),
                 )
             }
         }

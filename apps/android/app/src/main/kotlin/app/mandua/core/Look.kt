@@ -1,7 +1,18 @@
 package app.mandua.core
 
 /** What some text of a note being edited is; in the order of `markdown::Look`. */
-enum class What { Text, Heading1, Heading2, Heading3, Muted, Code, CodeBlock, Table, Syntax, Hidden }
+enum class What {
+    Text,
+    Heading1,
+    Heading2,
+    Heading3,
+    Muted,
+    Code,
+    CodeBlock,
+    Table,
+    Syntax,
+    Hidden,
+}
 
 data class Run(
     val begin: Int,
@@ -15,13 +26,22 @@ data class Run(
 
 /** A symbol to draw in place of some text; kinds in the order of the core. */
 data class Glyph(val kind: Kind, val begin: Int, val end: Int, val lead: Int, val done: Boolean) {
-    enum class Kind { Bullet, Task, Quote, Rule }
+    enum class Kind {
+        Bullet,
+        Task,
+        Quote,
+        Rule,
+    }
 }
 
 /** Whole lines that a picture stands for. */
 data class Inset(val kind: Kind, val begin: Int, val end: Int, val source: String) {
     /** In the order of the core. The source of a table is itself, as the core tells it. */
-    enum class Kind { Diagram, Image, Table }
+    enum class Kind {
+        Diagram,
+        Image,
+        Table,
+    }
 
     val diagram
         get() = kind == Kind.Diagram
@@ -30,7 +50,12 @@ data class Inset(val kind: Kind, val begin: Int, val end: Int, val source: Strin
 /** The words for the date of a task, and what to show in their place. */
 data class DateWords(val begin: Int, val end: Int, val state: State, val label: String) {
     /** In the order of the bridge. */
-    enum class State { Later, Today, Overdue, Done }
+    enum class State {
+        Later,
+        Today,
+        Overdue,
+        Done,
+    }
 }
 
 /** How a note looks while it is edited. */

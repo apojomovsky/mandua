@@ -35,9 +35,7 @@ sealed interface Place {
 /** Where the user is, and where going back leads. */
 class Places(saved: String? = null) {
     private var stack by
-        mutableStateOf(
-            saved?.let { Json.decodeFromString<List<Place>>(it) } ?: listOf(Place.Notes)
-        )
+        mutableStateOf(saved?.let { Json.decodeFromString<List<Place>>(it) } ?: listOf(Place.Notes))
 
     val here
         get() = stack.last()

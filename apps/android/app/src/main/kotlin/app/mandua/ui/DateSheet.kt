@@ -201,9 +201,7 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
         }
         // Always in sight.
         if (pinned) {
-            Column(
-                Modifier.semantics { testTagsAsResourceId = true }.padding(horizontal = 20.dp)
-            ) {
+            Column(Modifier.semantics { testTagsAsResourceId = true }.padding(horizontal = 20.dp)) {
                 rest(now)
             }
         }
@@ -357,13 +355,13 @@ private fun AnyReminder(form: DateForm, onDismiss: () -> Unit, onAdd: (String, I
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun Clock(time: String, onDismiss: () -> Unit, onTime: (String) -> Unit) {
-    val at =
-        remember {
-            runCatching { LocalTime.parse(time) }
-                .getOrElse { LocalTime.now().plusHours(1).withMinute(0) }
-        }
+    val at = remember {
+        runCatching { LocalTime.parse(time) }
+            .getOrElse { LocalTime.now().plusHours(1).withMinute(0) }
+    }
     // Follows the phone in showing 24 hours, or 12 and a half of the day.
-    val state = rememberTimePickerState(at.hour, at.minute, DateFormat.is24HourFormat(LocalContext.current))
+    val state =
+        rememberTimePickerState(at.hour, at.minute, DateFormat.is24HourFormat(LocalContext.current))
     var typing by remember { mutableStateOf(false) }
     AlertDialog(
         onDismiss,

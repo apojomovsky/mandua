@@ -15,11 +15,15 @@ internal data class Placed(
 )
 
 /** Whether a picture is shown in place of its lines, or below them, or not at all. */
-internal enum class Showing { Instead, Below, Not }
+internal enum class Showing {
+    Instead,
+    Below,
+    Not,
+}
 
 /**
- * Works out what goes where on a text. It has nothing of Android but the decorations, so
- * that it can be tested on a computer.
+ * Works out what goes where on a text. It has nothing of Android but the decorations, so that it
+ * can be tested on a computer.
  *
  * @property cursor selected text, or null without the keyboard.
  */
@@ -68,8 +72,11 @@ internal class Plan(
     fun shows(inset: Inset, drawn: Boolean): Showing =
         when {
             !live -> Showing.Not
-            cursor != null && cursor.first <= inset.end && cursor.last >= inset.begin &&
-                !(cursor.first <= inset.begin && cursor.last >= inset.end &&
+            cursor != null &&
+                cursor.first <= inset.end &&
+                cursor.last >= inset.begin &&
+                !(cursor.first <= inset.begin &&
+                    cursor.last >= inset.end &&
                     cursor.first < cursor.last) -> Showing.Below
             drawn -> Showing.Instead
             else -> Showing.Not

@@ -104,22 +104,23 @@ class Pictures(private val model: Model, private val scope: CoroutineScope) {
         }
         if (pause > 0) {
             // Only the last version of what is being typed is worth drawing.
-            coming.filterKeys { it.kind == key.kind && it != key }.forEach { (old, job) ->
-                job.cancel()
-                coming.remove(old)
-            }
+            coming
+                .filterKeys { it.kind == key.kind && it != key }
+                .forEach { (old, job) ->
+                    job.cancel()
+                    coming.remove(old)
+                }
         }
         coming.getOrPut(key) {
             scope.launch {
                 delay(pause)
-                val picture =
-                    one.withLock {
-                        when (key.kind) {
-                            Inset.Kind.Diagram -> draw(key)
-                            Inset.Kind.Image -> read(key)
-                            Inset.Kind.Table -> layOut(key)
-                        }
+                val picture = one.withLock {
+                    when (key.kind) {
+                        Inset.Kind.Diagram -> draw(key)
+                        Inset.Kind.Image -> read(key)
+                        Inset.Kind.Table -> layOut(key)
                     }
+                }
                 coming.remove(key)
                 ready.put(key, picture)
                 ++_version.value

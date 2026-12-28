@@ -47,7 +47,10 @@ class EditorTest : EditorHost {
     override fun picture(inset: Inset, width: Int) =
         pictures.getOrPut(inset.source) {
             if (inset.kind == Inset.Kind.Table) {
-                Picture(null, table = TableDrawing(Block.of(inset.source), style, editor.textSize, width))
+                Picture(
+                    null,
+                    table = TableDrawing(Block.of(inset.source), style, editor.textSize, width),
+                )
             } else {
                 Picture(Bitmap.createBitmap(300, HEIGHT, Bitmap.Config.ARGB_8888), problem)
             }
@@ -62,11 +65,11 @@ class EditorTest : EditorHost {
 
     override fun typedDate(text: String, at: Int) =
         (instrumentation.targetContext.applicationContext as MainApplication)
-            .model.typedDate(text, at)
+            .model
+            .typedDate(text, at)
 
     override fun tick(text: String, at: Int) =
-        (instrumentation.targetContext.applicationContext as MainApplication)
-            .model.tickAt(text, at)
+        (instrumentation.targetContext.applicationContext as MainApplication).model.tickAt(text, at)
 
     private var asked = 0
 
@@ -89,7 +92,17 @@ class EditorTest : EditorHost {
             val black = 0xFF shl 24
             style =
                 Style(
-                    -1, -1, -1, -1, -1, -1, -1, -1, black, black, 0x55555555,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    black,
+                    black,
+                    0x55555555,
                     FontFiles.family(it.assets, "Inter"),
                     FontFiles.family(it.assets, "JetBrainsMono"),
                     it.resources.displayMetrics.density,
@@ -184,7 +197,8 @@ class EditorTest : EditorHost {
         val place = IntArray(2)
         on { editor.getLocationOnScreen(place) }
         val now = SystemClock.uptimeMillis()
-        for ((action, at) in listOf(MotionEvent.ACTION_DOWN to now, MotionEvent.ACTION_UP to now + 50)) {
+        for ((action, at) in
+            listOf(MotionEvent.ACTION_DOWN to now, MotionEvent.ACTION_UP to now + 50)) {
             instrumentation.sendPointerSync(
                 MotionEvent.obtain(now, at, action, place[0] + x, place[1] + y, 0)
             )
@@ -232,7 +246,8 @@ class EditorTest : EditorHost {
     fun tickingStaysInPlace() {
         val list = (1..200).joinToString("\n") { "- [ ] item $it" }
         for (repeats in listOf(false, true)) {
-            val text = if (repeats) list.replace("item 8\n", "item 8 due:2026-01-01 every:day\n") else list
+            val text =
+                if (repeats) list.replace("item 8\n", "item 8 due:2026-01-01 every:day\n") else list
             load(text, text.length)
             val scroller = editor.parent as ScrollView
             on { scroller.scrollTo(0, 0) }

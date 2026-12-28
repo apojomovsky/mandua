@@ -43,8 +43,8 @@ internal object Bridge {
     ): ByteArray
 
     /**
-     * [profile] is `page`, `phone`, `custom`, or empty for the last one used. Gives which one
-     * it was, how many pages the file has, and then its problems.
+     * [profile] is `page`, `phone`, `custom`, or empty for the last one used. Gives which one it
+     * was, how many pages the file has, and then its problems.
      */
     external fun exportPdf(
         root: ByteArray,

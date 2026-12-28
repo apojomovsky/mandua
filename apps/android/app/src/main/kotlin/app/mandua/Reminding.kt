@@ -36,7 +36,10 @@ class Reminding(private val context: Context) {
         if (check.show.isNotEmpty()) {
             // Its name follows the language.
             notifications.createNotificationChannel(
-                NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
+                NotificationChannelCompat.Builder(
+                        CHANNEL,
+                        NotificationManagerCompat.IMPORTANCE_HIGH,
+                    )
                     .setName(tr("Reminders"))
                     .build()
             )

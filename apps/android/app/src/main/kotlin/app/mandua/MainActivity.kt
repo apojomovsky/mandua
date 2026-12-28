@@ -139,7 +139,8 @@ class MainActivity : ComponentActivity(), Outside {
         if (before != notifies to exact) lifecycleScope.launch { model.remind() }
     }
 
-    override fun speak(language: String) = (application as MainApplication).languages.choose(language)
+    override fun speak(language: String) =
+        (application as MainApplication).languages.choose(language)
 
     // Also when the language is changed in the settings of Android.
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -211,7 +212,8 @@ class MainActivity : ComponentActivity(), Outside {
         return start(Intent(action, uri))
     }
 
-    private fun addressOf(file: File): Uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+    private fun addressOf(file: File): Uri =
+        FileProvider.getUriForFile(this, "$packageName.files", file)
 
     override val exports
         get() = File(cacheDir, "exports")
@@ -293,9 +295,9 @@ class MainActivity : ComponentActivity(), Outside {
     }
 
     private fun nameOf(uri: Uri): String =
-        contentResolver
-            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "file"
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: "file"
 
     override fun copy(text: String, secret: Boolean) {
         val clip = ClipData.newPlainText("Mandu'a", text)

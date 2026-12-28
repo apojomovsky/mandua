@@ -137,7 +137,11 @@ private fun TaskRow(row: DueRow, onTick: () -> Unit, onMove: () -> Unit, onOpen:
             )
         }
         if (row.`when`.isEmpty()) {
-            SignButton(R.drawable.icon_calendar, Command.SetDate.title.removeSuffix("..."), onClick = onMove)
+            SignButton(
+                R.drawable.icon_calendar,
+                Command.SetDate.title.removeSuffix("..."),
+                onClick = onMove,
+            )
         } else {
             TextButton(onMove) {
                 Text(

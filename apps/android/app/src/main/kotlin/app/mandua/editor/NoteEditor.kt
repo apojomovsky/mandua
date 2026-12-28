@@ -38,8 +38,10 @@ interface EditorHost {
     /** The cursor moved, or the text around it changed. */
     fun onCursor()
 
-    /** @return the picture of [inset] if it is there; otherwise it comes later through
-     *   [NoteEditor.picturesChanged]. */
+    /**
+     * @return the picture of [inset] if it is there; otherwise it comes later through
+     *   [NoteEditor.picturesChanged].
+     */
     fun picture(inset: Inset, width: Int): Picture?
 
     /** A diagram that was already open was tapped. */
@@ -59,8 +61,8 @@ interface EditorHost {
 }
 
 /**
- * The text field of Android with a note in it. The text is always the whole source; how it
- * looks is only spans, which neither keyboards nor undo see.
+ * The text field of Android with a note in it. The text is always the whole source; how it looks is
+ * only spans, which neither keyboards nor undo see.
  */
 @SuppressLint("ViewConstructor")
 class NoteEditor(context: Context, private val host: EditorHost) : EditText(context) {
@@ -192,9 +194,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         waiting = false
         // The system has to know first that the text goes here.
         post {
-            context
-                .getSystemService(InputMethodManager::class.java)
-                .showSoftInput(this, 0)
+            context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
         }
     }
 
@@ -225,8 +225,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
     // How it looks.
 
     private fun plan(): Plan {
-        val cursor =
-            if (isFocused && selectionStart >= 0) selectionStart..selectionEnd else null
+        val cursor = if (isFocused && selectionStart >= 0) selectionStart..selectionEnd else null
         return Plan(text, look, cursor, live, typed?.let { it.begin until it.end })
     }
 
@@ -328,8 +327,11 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
 
     // Pictures in place of their lines.
     private fun resting(): List<Inset> {
-        val begins = placed.filter { it.first.decoration is PictureLine }
-            .map { text.getSpanStart(it.second) }.toSet()
+        val begins =
+            placed
+                .filter { it.first.decoration is PictureLine }
+                .map { text.getSpanStart(it.second) }
+                .toSet()
         return look.insets.filter { it.begin in begins }
     }
 
@@ -471,8 +473,10 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             MotionEvent.ACTION_UP -> {
                 val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
                 val still =
-                    Math.hypot((event.x - downAt.first).toDouble(), (event.y - downAt.second).toDouble()) <
-                        slop
+                    Math.hypot(
+                        (event.x - downAt.first).toDouble(),
+                        (event.y - downAt.second).toDouble(),
+                    ) < slop
                 val tapped = event.eventTime - event.downTime < 400
                 if (still && tapped && tap(event.x, event.y)) {
                     // Without this it would also move the cursor.
@@ -608,8 +612,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             brush.colorFilter = filter
         }
 
-        @Deprecated("Android asks for it")
-        override fun getOpacity() = PixelFormat.OPAQUE
+        @Deprecated("Android asks for it") override fun getOpacity() = PixelFormat.OPAQUE
     }
 
     companion object {

@@ -59,27 +59,24 @@ class TableDrawing(private val table: Block, private val style: Style, size: Flo
             }
         }
         val free = room - count * (2 * side + line) - line
-        val columns =
-            Bridge.columns(least, most, free.coerceAtLeast(count * side).toDouble())
+        val columns = Bridge.columns(least, most, free.coerceAtLeast(count * side).toDouble())
         for (column in columns) across += across.last() + line + 2 * side + ceil(column).toInt()
-        cells =
-            texts.mapIndexed { r, row ->
-                val top = down.last() + line + above
-                val made =
-                    row.mapIndexed { i, text ->
-                        val width = across[i + 1] - across[i] - line - 2 * side
-                        val laid =
-                            StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
-                                .setAlignment(sideOf(table.children[r].children[i]))
-                                .setIncludePad(false)
-                                .setLineSpacing(0f, 1.15f)
-                                .build()
-                        Cell(laid, across[i] + line + side, top)
-                    }
-                val tall = made.maxOfOrNull { it.text.height } ?: 0
-                down += top + maxOf(tall, paint.fontMetricsInt.run { descent - ascent }) + above
-                made
+        cells = texts.mapIndexed { r, row ->
+            val top = down.last() + line + above
+            val made = row.mapIndexed { i, text ->
+                val width = across[i + 1] - across[i] - line - 2 * side
+                val laid =
+                    StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+                        .setAlignment(sideOf(table.children[r].children[i]))
+                        .setIncludePad(false)
+                        .setLineSpacing(0f, 1.15f)
+                        .build()
+                Cell(laid, across[i] + line + side, top)
             }
+            val tall = made.maxOfOrNull { it.text.height } ?: 0
+            down += top + maxOf(tall, paint.fontMetricsInt.run { descent - ascent }) + above
+            made
+        }
     }
 
     val width
@@ -111,7 +108,8 @@ class TableDrawing(private val table: Block, private val style: Style, size: Flo
             if (bold || span.italic) {
                 look(
                     StyleSpan(
-                        (if (bold) Typeface.BOLD else 0) or (if (span.italic) Typeface.ITALIC else 0)
+                        (if (bold) Typeface.BOLD else 0) or
+                            (if (span.italic) Typeface.ITALIC else 0)
                     )
                 )
             }

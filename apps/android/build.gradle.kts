@@ -7,4 +7,5 @@ plugins {
 
 // Outside of the sources, with everything else that is built.
 val output = file(providers.gradleProperty("mandua.build").get())
+
 allprojects { layout.buildDirectory = output.resolve("gradle/${project.name}") }

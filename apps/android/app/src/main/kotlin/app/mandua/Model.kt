@@ -21,8 +21,8 @@ import app.mandua.core.ReminderCheck
 import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
-import app.mandua.core.Tree
 import app.mandua.core.TextEdit
+import app.mandua.core.Tree
 import app.mandua.core.tr
 import app.mandua.core.trn
 import java.io.Closeable
@@ -72,8 +72,8 @@ data class Message(
 )
 
 /**
- * What the app shows and does, without screens. Everything but [io] happens on the thread
- * of [scope], and what changes notes happens in the order it was asked for.
+ * What the app shows and does, without screens. Everything but [io] happens on the thread of
+ * [scope], and what changes notes happens in the order it was asked for.
  */
 class Model(
     root: File,
@@ -135,16 +135,15 @@ class Model(
 
     private suspend fun <T> core(work: Notebook.() -> T): T = withContext(io) { notebook.work() }
 
-    private fun change(work: suspend () -> Unit): Job =
-        scope.launch {
-            order.withLock {
-                try {
-                    work()
-                } catch (error: CoreException) {
-                    say(error.message.orEmpty(), warning = true)
-                }
+    private fun change(work: suspend () -> Unit): Job = scope.launch {
+        order.withLock {
+            try {
+                work()
+            } catch (error: CoreException) {
+                say(error.message.orEmpty(), warning = true)
             }
         }
+    }
 
     fun say(text: String, warning: Boolean = false, lasting: Boolean = false) {
         _message.value = Message(text, warning, lasting)
@@ -197,11 +196,10 @@ class Model(
     // Many changes may come together.
     private fun remindSoon() {
         checking?.cancel()
-        checking =
-            scope.launch {
-                delay(300)
-                remind()
-            }
+        checking = scope.launch {
+            delay(300)
+            remind()
+        }
     }
 
     /** Ticks the task of a notification. @return false if it is not as it was. */
@@ -255,9 +253,11 @@ class Model(
         val text = core { read(task.id) }?.text.orEmpty()
         // The nearest one that is the same.
         val begins = text.indices.filter { it == 0 || text[it - 1] == '\n' }
-        val same = begins.withIndex().filter { (_, at) ->
-            text.startsWith(task.source, at) && text.getOrElse(at + task.source.length) { '\n' } in "\r\n"
-        }
+        val same =
+            begins.withIndex().filter { (_, at) ->
+                text.startsWith(task.source, at) &&
+                    text.getOrElse(at + task.source.length) { '\n' } in "\r\n"
+            }
         val at = same.minByOrNull { (i, _) -> kotlin.math.abs(i + 1 - task.line) }?.value
         load(task.id, if (at == null) 0 else at + task.source.length)
     }
@@ -278,8 +278,9 @@ class Model(
 
     fun fold(folder: String) = change {
         val collapsed = _tree.value.collapsed
-        _tree.value =
-            core { tree(if (folder in collapsed) collapsed - folder else collapsed + folder) }
+        _tree.value = core {
+            tree(if (folder in collapsed) collapsed - folder else collapsed + folder)
+        }
     }
 
     fun reveal(path: String) = change { loadTree(path) }
@@ -342,7 +343,8 @@ class Model(
 
     /** Puts back what was last moved to the trash. @param shown called with its path. */
     fun restoreLast(shown: (String) -> Unit) = change {
-        val restored = core { restoreLast() } ?: return@change say(tr("There is nothing to restore"))
+        val restored =
+            core { restoreLast() } ?: return@change say(tr("There is nothing to restore"))
         loadTree(restored.path)
         say(tr("Restored {0}", restored.path))
         shown(restored.path)
@@ -472,8 +474,7 @@ class Model(
             return say(tr("{0} was deleted or renamed somewhere else", open.name), lasting = true)
         }
         if (read.text != open.base || read.readOnly != open.readOnly) {
-            _note.value =
-                OpenNote(read.id, read.text, read.readOnly, loaded = ++loads, at = null)
+            _note.value = OpenNote(read.id, read.text, read.readOnly, loaded = ++loads, at = null)
         }
         readLinks()
     }

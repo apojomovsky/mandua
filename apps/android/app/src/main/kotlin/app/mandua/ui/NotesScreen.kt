@@ -1,8 +1,8 @@
 package app.mandua.ui
 
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -259,7 +259,9 @@ private fun Offer(actions: Actions) {
             color = LocalColours.current.bright.shown,
         )
         Text(
-            tr("Connect to your own server. Until then they are only on this phone, and removing the app removes them."),
+            tr(
+                "Connect to your own server. Until then they are only on this phone, and removing the app removes them."
+            ),
             Modifier.padding(vertical = 6.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -296,7 +298,9 @@ private fun TreeRow(
                 }
                 .heightIn(min = 48.dp)
                 .padding(start = (16 + 18 * row.depth).dp, end = 16.dp)
-                .semantics { if (row.folder) stateDescription = if (open) tr("Expanded") else tr("Collapsed") },
+                .semantics {
+                    if (row.folder) stateDescription = if (open) tr("Expanded") else tr("Collapsed")
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (row.folder) {

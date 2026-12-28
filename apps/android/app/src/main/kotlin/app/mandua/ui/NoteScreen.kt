@@ -51,15 +51,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.mandua.Command
 import app.mandua.R
+import app.mandua.core.Due
 import app.mandua.core.Exported
 import app.mandua.core.Inset
 import app.mandua.core.Link
 import app.mandua.core.PdfProfile
 import app.mandua.core.TextEdit
+import app.mandua.core.TypedDate
 import app.mandua.core.tr
 import app.mandua.core.trn
-import app.mandua.core.Due
-import app.mandua.core.TypedDate
 import app.mandua.editor.EditorHost
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.Picture
@@ -111,8 +111,7 @@ private class Editing(private val actions: Actions) : EditorHost {
         actions.places.go(Place.Diagram(listOf(source), 0))
     }
 
-    override fun newLine(text: String, cursor: Int): TextEdit? =
-        actions.model.newLine(text, cursor)
+    override fun newLine(text: String, cursor: Int): TextEdit? = actions.model.newLine(text, cursor)
 
     override fun typedDate(text: String, at: Int): TypedDate? = actions.model.typedDate(text, at)
 
@@ -143,7 +142,10 @@ private class Editing(private val actions: Actions) : EditorHost {
     }
 }
 
-private enum class Asked { Rename, Trash }
+private enum class Asked {
+    Rename,
+    Trash,
+}
 
 /** The open note. */
 @Composable
@@ -177,8 +179,7 @@ fun NoteScreen(actions: Actions) {
                     else actions.places.go(Place.Diagram(sources, at))
                 }
                 Command.FollowLink ->
-                    view?.let { model.linkAt(it.contents, it.selectionEnd) }
-                        ?.let(actions::follow)
+                    view?.let { model.linkAt(it.contents, it.selectionEnd) }?.let(actions::follow)
                 Command.SetDate -> editing.onDate()
                 Command.NewNote,
                 Command.NewFolder -> Unit
@@ -471,8 +472,7 @@ private fun Helpers(actions: Actions, editing: Editing) {
         dated = task != null && task.there
         val begin = linkBeingTyped(text, at)
         typed = begin
-        names =
-            if (begin < 0) emptyList() else actions.model.linkNames(text.substring(begin, at))
+        names = if (begin < 0) emptyList() else actions.model.linkNames(text.substring(begin, at))
         link = if (begin < 0) actions.model.linkAt(text, at) else null
     }
     val dates = undated.takeIf { names.isEmpty() }
@@ -532,8 +532,7 @@ internal fun linkBeingTyped(text: String, cursor: Int): Int {
     return if (opened) at else -1
 }
 
-private val Styles =
-    listOf(Command.Text, Command.Title, Command.Subtitle, Command.Section)
+private val Styles = listOf(Command.Text, Command.Title, Command.Subtitle, Command.Section)
 
 /** The row above the keyboard. */
 @Composable
@@ -594,7 +593,8 @@ private fun FindBar(editing: Editing, onClose: () -> Unit) {
     val typed = rememberTextFieldState()
     val query = typed.text.toString()
     val focus = remember { FocusRequester() }
-    val matches = remember(query, editing.moves) { matches(editing.view?.contents.orEmpty(), query) }
+    val matches =
+        remember(query, editing.moves) { matches(editing.view?.contents.orEmpty(), query) }
     val at = editing.view?.selectionStart ?: 0
     val current = matches.indexOf(at)
     fun select(match: Int) {
@@ -610,7 +610,9 @@ private fun FindBar(editing: Editing, onClose: () -> Unit) {
         (matches.lastOrNull { it < at } ?: matches.lastOrNull())?.let(::select)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(query) { (matches.firstOrNull { it >= at } ?: matches.firstOrNull())?.let(::select) }
+    LaunchedEffect(query) {
+        (matches.firstOrNull { it >= at } ?: matches.firstOrNull())?.let(::select)
+    }
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -636,12 +638,15 @@ private fun FindBar(editing: Editing, onClose: () -> Unit) {
         )
         if (query.isNotEmpty()) {
             Text(
-                if (matches.isEmpty()) tr("No matches") else tr("{0} of {1}", current + 1, matches.size),
+                if (matches.isEmpty()) tr("No matches")
+                else tr("{0} of {1}", current + 1, matches.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        SignButton(R.drawable.icon_up, tr("Previous"), enabled = matches.isNotEmpty()) { previous() }
+        SignButton(R.drawable.icon_up, tr("Previous"), enabled = matches.isNotEmpty()) {
+            previous()
+        }
         SignButton(R.drawable.icon_down, tr("Next"), enabled = matches.isNotEmpty()) { next() }
         SignButton(R.drawable.icon_close, tr("Close"), onClick = onClose)
     }

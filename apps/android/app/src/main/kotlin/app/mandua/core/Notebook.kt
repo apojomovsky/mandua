@@ -19,15 +19,12 @@ import kotlinx.serialization.json.putJsonArray
 @Serializable
 data class Row(val path: String, val name: String, val depth: Int, val folder: Boolean)
 
-@Serializable
-data class Tree(val rows: List<Row>, val collapsed: Set<String>)
+@Serializable data class Tree(val rows: List<Row>, val collapsed: Set<String>)
 
 /** A note as it is on disk. */
-@Serializable
-data class Note(val id: String, val text: String, val readOnly: Boolean)
+@Serializable data class Note(val id: String, val text: String, val readOnly: Boolean)
 
-@Serializable
-data class Saved(val id: String, val conflict: Boolean)
+@Serializable data class Saved(val id: String, val conflict: Boolean)
 
 /** Where something moved, and how many notes had links to it. */
 @Serializable
@@ -38,12 +35,10 @@ data class Moved(
 )
 
 /** A note or folder that came back from the trash. */
-@Serializable
-data class Restored(val path: String, val folder: Boolean)
+@Serializable data class Restored(val path: String, val folder: Boolean)
 
 /** A text and the parts of it that were looked for. */
-@Serializable
-data class Marked(val text: String, val marks: List<List<Int>>)
+@Serializable data class Marked(val text: String, val marks: List<List<Int>>)
 
 @Serializable
 data class Found(
@@ -55,11 +50,9 @@ data class Found(
     val at: Int,
 )
 
-@Serializable
-data class Findings(val notes: List<Found>, val exists: Boolean)
+@Serializable data class Findings(val notes: List<Found>, val exists: Boolean)
 
-@Serializable
-data class Backlink(val id: String, val line: Int, val text: String)
+@Serializable data class Backlink(val id: String, val line: Int, val text: String)
 
 /** A replacement in a text and the selection afterwards. */
 @Serializable
@@ -170,8 +163,7 @@ data class DateForm(
     )
 }
 
-@Serializable
-data class Link(val target: String, val wiki: Boolean)
+@Serializable data class Link(val target: String, val wiki: Boolean)
 
 /** Where a link leads: one of them is there. */
 @Serializable
@@ -288,8 +280,7 @@ data class Colours(
     val code: Int,
 )
 
-@Serializable
-data class About(val version: String, val commit: String, val libraries: List<String>)
+@Serializable data class About(val version: String, val commit: String, val libraries: List<String>)
 
 @Serializable
 data class SyncState(
@@ -320,7 +311,10 @@ data class SetupState(
 )
 
 /** What an event of the core is about. */
-enum class Event { Sync, Setup }
+enum class Event {
+    Sync,
+    Setup,
+}
 
 private val json = Json { ignoreUnknownKeys = true }
 
@@ -328,8 +322,8 @@ private val json = Json { ignoreUnknownKeys = true }
 private val every = Json { encodeDefaults = true }
 
 /**
- * A folder of notes. Every function may take a while, except those about a text alone,
- * and throws [CoreException] if it fails.
+ * A folder of notes. Every function may take a while, except those about a text alone, and throws
+ * [CoreException] if it fails.
  */
 class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     private val listener =

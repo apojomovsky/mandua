@@ -35,7 +35,8 @@ fun DiagramScreen(actions: Actions, place: Place.Diagram) {
     val (sources, at) = place
     actions.pictures.version.collectAsState().value
     Column(Modifier.fillMaxSize()) {
-        val title = if (sources.size > 1) tr("Diagram {0} of {1}", at + 1, sources.size) else tr("Diagram")
+        val title =
+            if (sources.size > 1) tr("Diagram {0} of {1}", at + 1, sources.size) else tr("Diagram")
         Bar(title, actions::back) {
             if (sources.size > 1) {
                 SignButton(R.drawable.icon_up, tr("Previous"), enabled = at > 0) {
@@ -66,8 +67,7 @@ fun DiagramScreen(actions: Actions, place: Place.Diagram) {
             fun go(to: Offset, scale: Float) {
                 zoom = scale.coerceIn(1f, 8f)
                 val limit = room * ((zoom - 1) / 2)
-                move =
-                    Offset(to.x.coerceIn(-limit.x, limit.x), to.y.coerceIn(-limit.y, limit.y))
+                move = Offset(to.x.coerceIn(-limit.x, limit.x), to.y.coerceIn(-limit.y, limit.y))
             }
             Image(
                 bitmap.asImageBitmap(),

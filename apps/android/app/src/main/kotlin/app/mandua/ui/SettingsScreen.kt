@@ -104,10 +104,16 @@ fun SettingsScreen(actions: Actions) {
                 }
             }
             Heading(tr("Notes"))
-            Switched(tr("Live preview"), tr("Hide Markdown symbols away from the cursor"), settings.livePreview) {
+            Switched(
+                tr("Live preview"),
+                tr("Hide Markdown symbols away from the cursor"),
+                settings.livePreview,
+            ) {
                 actions.run(Command.LivePreview)
             }
-            Switched(tr("Formatting bar"), "", settings.formatBar) { actions.run(Command.FormatBar) }
+            Switched(tr("Formatting bar"), "", settings.formatBar) {
+                actions.run(Command.FormatBar)
+            }
             Switched(tr("Backlinks"), tr("Notes that link to the open one"), settings.backlinks) {
                 actions.run(Command.Backlinks)
             }
@@ -132,7 +138,9 @@ fun SettingsScreen(actions: Actions) {
             } else if (settings.reminders && !actions.exact) {
                 Chosen(
                     tr("On the Minute"),
-                    tr("Android may delay reminders while the phone sleeps, unless you allow alarms"),
+                    tr(
+                        "Android may delay reminders while the phone sleeps, unless you allow alarms"
+                    ),
                     actions::allowExact,
                 )
             }
@@ -164,7 +172,13 @@ fun SettingsScreen(actions: Actions) {
 }
 
 private fun papers() =
-    listOf("a4" to "A4", "a5" to "A5", "letter" to tr("Letter"), "legal" to tr("Legal"), "phone" to tr("Phone"))
+    listOf(
+        "a4" to "A4",
+        "a5" to "A5",
+        "letter" to tr("Letter"),
+        "legal" to tr("Legal"),
+        "phone" to tr("Phone"),
+    )
 
 private val Margins = listOf(12.0, 15.0, 18.0, 22.0, 25.0, 30.0)
 private val TextSizes = listOf(9.0, 10.0, 10.5, 11.0, 12.0, 14.0)
@@ -203,7 +217,12 @@ private fun PdfSettings(model: Model) {
 }
 
 @Composable
-private fun <T> Choices(name: String, choices: List<Pair<T, String>>, now: T, onChoose: (T) -> Unit) {
+private fun <T> Choices(
+    name: String,
+    choices: List<Pair<T, String>>,
+    now: T,
+    onChoose: (T) -> Unit,
+) {
     Text(
         name,
         Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
@@ -285,7 +304,8 @@ fun AboutScreen(actions: Actions) {
             val told = about ?: return@Column
             Text("Mandu'a ${told.version}", style = MaterialTheme.typography.titleLarge)
             Text(
-                tr("Your notes, on your devices, encrypted end to end.") + "\nCommit ${told.commit}",
+                tr("Your notes, on your devices, encrypted end to end.") +
+                    "\nCommit ${told.commit}",
                 Modifier.padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )

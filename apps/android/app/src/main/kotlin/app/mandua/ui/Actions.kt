@@ -79,8 +79,7 @@ class Actions(
 
     /** A file of the open note, waiting for where to send it. */
     /** Makes the file of the open note again, for something else. */
-    fun exportFor(profile: PdfProfile) =
-        model.exportPdf(outside.exports, profile) { exported = it }
+    fun exportFor(profile: PdfProfile) = model.exportPdf(outside.exports, profile) { exported = it }
 
     var exported by mutableStateOf<Exported?>(null)
 
@@ -213,7 +212,8 @@ class Actions(
     private fun leaveSetup() {
         val setup = model.setup.value
         if (setup != null && !setup.mayLeave) {
-            if (!setup.busy) model.say(tr("Save the recovery key first, and say so."), warning = true)
+            if (!setup.busy)
+                model.say(tr("Save the recovery key first, and say so."), warning = true)
             return
         }
         model.endSetup()
@@ -235,8 +235,7 @@ class Actions(
             }
             Command.AddDevice -> places.go(Place.AddDevice)
             Command.Backlinks -> model.change(settings.copy(backlinks = !settings.backlinks))
-            Command.LivePreview ->
-                model.change(settings.copy(livePreview = !settings.livePreview))
+            Command.LivePreview -> model.change(settings.copy(livePreview = !settings.livePreview))
             Command.FormatBar -> model.change(settings.copy(formatBar = !settings.formatBar))
             Command.Theme -> model.change(settings.copy(light = !settings.light))
             Command.Reveal -> {

@@ -78,6 +78,11 @@ Run `make bootstrap` in each clone to set up the Git hooks. Commit messages must
 single-line Conventional Commit. Hooks check the working tree, so keep it
 consistent with the staged changes before committing.
 
+Code is formatted as it is committed: C++ with clang-format and Kotlin with
+[ktfmt](https://github.com/facebook/ktfmt), which is in the image of the Android app. Without
+that image Kotlin is left as it is, and `make android-check` refuses it later. A file of which
+only a part is staged is not touched. `make format` formats everything at once.
+
 Everybody can read this repository, and what was pushed once cannot be taken back. The hooks
 and `make lint` refuse email addresses, home directories, addresses of private networks, keys,
 tokens and connection codes, also in earlier commits that are about to be pushed. Commits need

@@ -49,6 +49,9 @@ ANDROID_RUN = docker run --rm --init $(ANDROID_OPTIONS) $(ANDROID_IMAGE)
 # The emulator needs the virtualization of the processor.
 ANDROID_PHONE = --device /dev/kvm --group-add $$(stat -c %g /dev/kvm)
 ANDROID_APK := .build/android/apk/mandua.apk
+HAS_ANDROID_IMAGE = docker image inspect $(ANDROID_IMAGE) >/dev/null 2>&1
+KTFMT = docker run --rm $(DOCKER_OPTIONS) $(ANDROID_IMAGE) java -jar /opt/ktfmt.jar --kotlinlang-style --quiet
+KOTLIN_FILES = find apps -name build -prune -o -type f \( -name "*.kt" -o -name "*.kts" \) -print
 WINDOWS_IMAGE := mandua-windows:$(shell cat docker/dev.Dockerfile engine/* docker/windows.Dockerfile | sha256sum | cut -c1-16)
 GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
 
@@ -59,7 +62,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-menus gui-buttons gui-motion gui-title gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format tidy docs check clean FORCE
+.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-menus gui-buttons gui-motion gui-title gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -96,8 +99,8 @@ help:
 	  'test       Build and run tests in Docker' \
 	  'gui-test   Drive the desktop app on a virtual display' \
 	  'sync-test  Drive the server and two devices end to end' \
-	  'lint       Check C++ formatting in Docker' \
-	  'format     Reformat C++ sources' \
+	  'lint       Check C++ formatting, texts and personal details in Docker' \
+	  'format     Reformat C++ and Kotlin sources; the Git hook does it by itself' \
 	  'tidy       Run clang-tidy and naming checks in Docker' \
 	  'docs       Check public API documentation in Docker' \
 	  'check      Run formatting, documentation, tests, tidy and the smoke tests' \
@@ -271,8 +274,19 @@ lint: image
 	$(DOCKER_RUN) python3 scripts/texts.py
 	@if grep -rnE '\\(brief|param|return|throws)' core apps --include="*.cc" --include="*.h"; then echo 'Use @ for Doxygen commands.' >&2; exit 1; fi
 
+# Kotlin too, if the image that has its formatter is there.
 format: image
 	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format -i {} +'
+	@! $(HAS_ANDROID_IMAGE) || $(KOTLIN_FILES) | xargs $(KTFMT)
+
+# Run by the hook, on what is about to be committed.
+format-staged: image
+	@if $(HAS_ANDROID_IMAGE); then KOTLIN='$(KTFMT)'; else KOTLIN=; fi; export KOTLIN; \
+	  CPP='$(DOCKER_RUN) clang-format -i' sh scripts/format.sh
+
+# In a repository of its own.
+format-test: image
+	$(DOCKER_RUN) sh tests/format.sh
 
 # In a repository of its own.
 privacy-test: image
@@ -427,6 +441,7 @@ android-check: android-unit-test
 	@$(MAKE) --no-print-directory android-phone-test
 
 android-unit-test: android-native
+	@$(KOTLIN_FILES) | xargs $(KTFMT) --dry-run --set-exit-if-changed || { echo "Run make format." >&2; exit 1; }
 	$(GRADLE) test
 
 android-phone-test: build android-native
@@ -442,7 +457,7 @@ android-phone-alone android-phone-reminders android-phone-editor android-phone-c
 
 # The linter goes last: it heats the processor for minutes, which then slows down
 # too much for the desktop tests, as those depend on time.
-check: lint docs privacy-test test gui-test sync-test install-test tidy
+check: lint docs privacy-test format-test test gui-test sync-test install-test tidy
 
 clean:
 	rm -rf -- .build

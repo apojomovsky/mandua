@@ -68,7 +68,10 @@ android {
         it.systemProperty("mandua.fonts", native.resolve("assets/fonts").path)
         // As on a phone, for the names of files.
         it.environment("LC_ALL", "C.UTF-8")
-        it.testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+        it.testLogging {
+            events("failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
     }
 }
 

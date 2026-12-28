@@ -30,8 +30,9 @@ open class Phone {
             // Pictures of the setup are black, as it does not let itself be captured.
             override fun failed(e: Throwable, description: Description) {
                 val texts =
-                    device.findObjects(By.pkg(Pattern.compile(".*")))
-                        .mapNotNull { runCatching { it.text ?: it.contentDescription }.getOrNull() }
+                    device.findObjects(By.pkg(Pattern.compile(".*"))).mapNotNull {
+                        runCatching { it.text ?: it.contentDescription }.getOrNull()
+                    }
                 Log.e("Journey", "On the screen: ${texts.filter { it.isNotBlank() }.distinct()}")
             }
         }
