@@ -302,6 +302,12 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   ShowCurrent();
   if (settings_.start_home && !welcome_->IsShown()) HomeCommand();
   Centre();
+  if (settings_.maximized) Maximize();
+  // The session may end without closing the window.
+  Bind(wxEVT_MAXIMIZE, [this](wxMaximizeEvent& event) {
+    event.Skip();
+    KeepMaximized(true);
+  });
   StartSync();
 }
 
@@ -1498,7 +1504,16 @@ void MainFrame::ReloadExternalChanges() {
   });
 }
 
+void MainFrame::KeepMaximized(bool maximized) {
+  if (maximized == settings_.maximized) return;
+  settings_.maximized = maximized;
+  Guard([this] {
+    SaveSettings(root_, settings_);
+  });
+}
+
 void MainFrame::SaveLayout() {
+  KeepMaximized(IsMaximized());
   Guard([this] {
     SaveSession(root_, documents_->State());
     if (splitter_->IsSplit()) {

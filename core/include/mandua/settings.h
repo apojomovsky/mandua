@@ -48,6 +48,8 @@ struct Settings {
   int sidebar_width = 270;
   /** @brief Whether the sidebar is shown. */
   bool sidebar_visible = true;
+  /** @brief Whether the window of the desktop app fills the screen. */
+  bool maximized = false;
   /** @brief Whether the panel of notes linking to this one is shown. */
   bool backlinks = false;
   /** @brief Whether a set up folder is synchronized without asking. */

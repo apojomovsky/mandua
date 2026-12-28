@@ -221,6 +221,7 @@ class MainFrame : public wxFrame {
   void AttachFiles(Document& document, const wxArrayString& files);
   bool PasteAttachment(Document& document);
   void InsertFileCommand();
+  void KeepMaximized(bool maximized);
   void SaveLayout();
   void HandleShortcut(wxKeyEvent& event);
   void HandleClose(wxCloseEvent& event);

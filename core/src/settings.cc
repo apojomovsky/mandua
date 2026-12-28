@@ -36,6 +36,7 @@ constexpr Flag kFlags[] = {
     {"line_numbers", &Settings::line_numbers},
     {"wrap", &Settings::word_wrap},
     {"sidebar", &Settings::sidebar_visible},
+    {"maximized", &Settings::maximized},
     {"autosync", &Settings::auto_sync},
     {"reminders", &Settings::reminders},
     {"live_preview", &Settings::live_preview},

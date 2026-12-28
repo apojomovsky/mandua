@@ -52,6 +52,7 @@ TEST_CASE("every preference persists and is kept in range") {
   settings.autosave_ms = 2000;
   settings.sidebar_width = 320;
   settings.sidebar_visible = false;
+  settings.maximized = true;
   settings.backlinks = true;
   settings.mouse = false;
   mandua::SaveSettings(root, settings);
@@ -71,6 +72,7 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK(loaded.autosave_ms == 2000);
   CHECK(loaded.sidebar_width == 320);
   CHECK_FALSE(loaded.sidebar_visible);
+  CHECK(loaded.maximized);
   CHECK(loaded.backlinks);
   CHECK_FALSE(loaded.mouse);
 

@@ -172,6 +172,27 @@ grep -q typed "$notes/Note.md" || fail "closing lost what was typed"
 ! grep -q "BUG\|CRITICAL" "$notes/errors" ||
   fail "GTK complains: $(cat "$notes/errors")"
 
+# A window that filled the screen does again, until it is made smaller.
+start
+sleep 0.8
+[ "$(size)" != "1280 800" ] || fail "it fills the screen by itself"
+double
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+start
+sleep 0.8
+[ "$(size)" = "1280 800" ] || fail "it forgot that it filled the screen: $(size)"
+double
+[ "$(size)" != "1280 800" ] || fail "it has no smaller size to go back to"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+start
+sleep 0.8
+[ "$(size)" != "1280 800" ] || fail "it does not remember that it was smaller"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
 # With the setting, the desktop has its own again.
 echo 'system_title_bar=on' >>"$notes/.mandua/settings"
 start
