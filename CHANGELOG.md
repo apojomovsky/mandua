@@ -10,6 +10,8 @@ The first release.
   and on Linux.
 - A home with what is due and the last notes, which in a new folder says where notes are kept.
 - A list of your devices, with what each one is and when it was last seen.
+- On Linux, closing the window leaves the app beside the icons of the system, so that your devices
+  stay up to date. It asks the first time.
 - Save a copy of all notes in one `.zip` file and bring it back, which never replaces a note.
 - A trash for each device, where each deletion is listed, read, restored or erased on its own,
   and is kept for ever or for as many days as you choose.

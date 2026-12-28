@@ -38,6 +38,8 @@ constexpr Flag kFlags[] = {
     {"sidebar", &Settings::sidebar_visible},
     {"maximized", &Settings::maximized},
     {"autosync", &Settings::auto_sync},
+    {"stay_open", &Settings::stay_open},
+    {"told_stays", &Settings::told_stays},
     {"reminders", &Settings::reminders},
     {"live_preview", &Settings::live_preview},
     {"format_bar", &Settings::format_bar},

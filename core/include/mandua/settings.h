@@ -54,6 +54,11 @@ struct Settings {
   bool backlinks = false;
   /** @brief Whether a set up folder is synchronized without asking. */
   bool auto_sync = true;
+  /** @brief Whether the desktop app goes on when its window is closed, once a
+   * device is connected. */
+  bool stay_open = true;
+  /** @brief Whether the app said that it does. */
+  bool told_stays = false;
   /** @brief Whether tasks remind on this device. */
   bool reminders = true;
   /** @brief Whether the terminal interface takes the mouse. */

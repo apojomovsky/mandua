@@ -67,10 +67,14 @@ away with the first one.
 ## Staying reachable
 
 - Once a device is connected, closing the window leaves Mandu'a running, with an icon in the
-  system tray: *Open Mandu'a*, how things are, *Quit*. The app says so the first time.
+  system tray: *Open Mandu'a*, how things are, *Quit*. The first time it asks, with *Keep Running*
+  chosen, and *Quit* turns this off.
 - It is on by default from then on. It is a switch when connecting, and in the settings at any
   time. Without a connected device it is off.
-- *Quit* ends it all. Without a tray, as on some desktops, opening the app again shows the window.
+- *Quit* ends it all, and so do `Ctrl+Q` and the end of the session. Without a tray, as on some
+  desktops, opening the app again shows the window. There is only one window for the same notes.
+- The icon is there only while the window is closed. It uses StatusNotifierItem over D-Bus, without
+  a library: GNOME shows it with an extension that Ubuntu includes. It is only for Linux so far.
 - A computer that sleeps is out of reach, and the app says so.
 
 ## Removing a device
@@ -131,7 +135,7 @@ app.
 1. The first run, the words and the icons.
 2. *Save a Copy...* and *Bring Back a Copy...*
 3. A credential for each device, removing and authorizing again.
-4. The computer serves, the QR code, the number, finding it again, and the tray.
+4. The computer serves, the QR code, the number, and finding it again. The tray came before.
 5. *Your devices* with its picture, *Disconnect*, and the recovery sheet.
 
 ## Acceptance criteria

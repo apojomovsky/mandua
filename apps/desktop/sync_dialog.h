@@ -23,9 +23,11 @@ class SyncDialog : public wxDialog {
    * @param root Notes directory to configure.
    * @param configured Called once the directory can be synchronized, which
    * the dialog then waits to be told about.
+   * @param stay_open Whether the app goes on with its window closed, which the
+   * user can change at the end; null where it cannot.
    */
   SyncDialog(wxWindow* parent, const std::filesystem::path& root,
-             std::function<void()> configured);
+             std::function<void()> configured, bool* stay_open);
 
   /** @brief Shows how the first synchronization goes.
    * @param status News of the synchronization.
@@ -57,6 +59,7 @@ class SyncDialog : public wxDialog {
   wxPanel* unlock_page_;
   wxPanel* create_page_;
   wxPanel* recovery_page_;
+  wxCheckBox* stay_ = nullptr;
   wxTextCtrl* code_;
   wxTextCtrl* url_;
   wxTextCtrl* token_;
