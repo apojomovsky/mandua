@@ -96,12 +96,12 @@ help:
 	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker (BUILD_TYPE=Debug to debug)' \
 	  'run        Run the development CLI in Docker (ARGS="...")' \
-	  'test       Build and run tests in Docker' \
+	  'test       Build and run tests in Docker (TESTS=regex for some)' \
 	  'gui-test   Drive the desktop app on a virtual display' \
 	  'sync-test  Drive the server and two devices end to end' \
 	  'lint       Check C++ formatting, texts and personal details in Docker' \
 	  'format     Reformat C++ and Kotlin sources; the Git hook does it by itself' \
-	  'tidy       Run clang-tidy and naming checks in Docker' \
+	  'tidy       Run clang-tidy and naming checks in Docker (FILES=regex for some)' \
 	  'docs       Check public API documentation in Docker' \
 	  'check      Run formatting, documentation, tests, tidy and the smoke tests' \
 	  'clean      Remove project build output (retains dependency cache)' \
@@ -266,7 +266,7 @@ run: build
 test: build | .build/passwd
 	docker run --rm --init --tmpfs /tmp:exec,mode=1777 $(DOCKER_OPTIONS) \
 	  -v "$(CURDIR)/.build/passwd:/etc/passwd:ro" $(IMAGE) \
-	  ctest --test-dir .build --output-on-failure -j8
+	  ctest --test-dir .build --output-on-failure --no-tests=error -j8 $(if $(TESTS),-R '$(TESTS)')
 
 lint: image
 	sh scripts/privacy.sh files
@@ -297,7 +297,7 @@ docs: image
 	$(DOCKER_RUN) doxygen Doxyfile
 
 tidy: build
-	$(DOCKER_RUN) sh -c 'run-clang-tidy -p .build -quiet "/workspace/(core|apps)/"'
+	$(DOCKER_RUN) sh -c 'run-clang-tidy -p .build -quiet "/workspace/$(or $(FILES),(core|apps)/)"'
 
 # Each part has its own container and display, so they run side by side.
 gui-test: build
