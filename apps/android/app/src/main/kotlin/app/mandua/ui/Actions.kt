@@ -11,6 +11,7 @@ import app.mandua.core.Destination
 import app.mandua.core.Exported
 import app.mandua.core.Link
 import app.mandua.core.PdfProfile
+import app.mandua.core.SavedCopy
 import app.mandua.core.Scope
 import app.mandua.core.tr
 import java.io.File
@@ -27,6 +28,9 @@ interface Outside {
 
     /** Lets the user choose a file for the open note. */
     fun chooseFile()
+
+    /** Lets the user choose a copy of the notes to bring back. */
+    fun chooseCopy()
 
     /** Private folder for the file that is shared or stored next. */
     val exports: File
@@ -83,6 +87,9 @@ class Actions(
     fun exportFor(profile: PdfProfile) = model.exportPdf(outside.exports, profile) { exported = it }
 
     var exported by mutableStateOf<Exported?>(null)
+
+    /** A copy of all notes, waiting for where to send it. */
+    var copied by mutableStateOf<SavedCopy?>(null)
 
     /** Whether the open note is shown formatted instead of edited. */
     var reading by mutableStateOf(false)
@@ -267,6 +274,8 @@ class Actions(
             Command.Restore -> model.restoreLast { revealed = it }
             Command.InsertFile -> outside.chooseFile()
             Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }
+            Command.SaveCopy -> model.saveCopy(outside.exports) { copied = it }
+            Command.BringBackCopy -> outside.chooseCopy()
             Command.Preview -> {
                 finish?.invoke()
                 reading = !reading

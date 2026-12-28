@@ -289,6 +289,9 @@ data class Exported(
     val problems: List<String>,
 )
 
+/** A file with all notes, and what it has as a text. */
+data class SavedCopy(val file: File, val told: String)
+
 /** Colours as 0xRRGGBB. */
 @Serializable
 data class Colours(
@@ -441,6 +444,12 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     /** @return what came back from the trash, or null if there was nothing. */
     fun restoreLast(): Restored? = callOrNull("restoreLast")
+
+    /** Writes all notes and their files to one. @return how many notes, as a text. */
+    fun saveCopy(file: File): String = call("saveCopy") { put("path", file.path) }
+
+    /** Adds the notes of such a file, and replaces none. @return what came back, as a text. */
+    fun bringBackCopy(file: File): String = call("bringBackCopy") { put("path", file.path) }
 
     /** @param fresh whether to look at which notes there are now. */
     fun find(query: String, fresh: Boolean): Findings =

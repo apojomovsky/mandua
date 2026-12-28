@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "mandua/attachments.h"
+#include "mandua/copy.h"
 #include "mandua/markdown_store.h"
 #include "mandua/tasks.h"
 
@@ -218,6 +219,18 @@ class Workspace {
    * @throws std::runtime_error if it cannot be moved.
    */
   std::optional<Restored> RestoreLast();
+
+  /** @brief Writes all notes and their files to one; see mandua::SaveCopy().
+   * @param file Where to.
+   * @return What it has.
+   */
+  [[nodiscard]] Copied SaveCopy(const std::filesystem::path& file) const;
+
+  /** @brief Adds what a copy has; see mandua::BringBackCopy().
+   * @param file The copy.
+   * @return What was added.
+   */
+  BroughtBack BringBackCopy(const std::filesystem::path& file);
 
   /** @brief Follows a wiki link, creating the note if there is none.
    * @param from Note holding the link.

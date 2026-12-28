@@ -94,12 +94,31 @@ away with the first one.
 | Selling a device | *Disconnect* there, which offers to erase its notes once others have them |
 | All lost | Only a copy, or an always-on device with a recovery sheet, brings the notes back |
 
+## A copy in one file
+
 *Save a Copy...* writes all notes to one file, which is the protection of who has one device.
+*Bring Back a Copy...* reads it, also on a phone, where nobody could put files in the folder of the
+app.
+
+- It is a `.zip` with the notes and their attachments as they are, so that any computer opens it
+  without Mandu'a. It is not compressed: notes are small, and pictures already are. No library is
+  needed. A format of our own, or an encrypted one, was discarded: a forgotten passphrase would
+  lose the notes that the copy is for. The app says that whoever opens the file can read them.
+- What is hidden stays out: settings, the trash, the index. So do keys, which are elsewhere (0025).
+- It is written whole or not at all, and not inside the folder of notes, where it would be
+  synchronized and be part of the next copy.
+- Bringing back never replaces or erases. What is there already with the same contents is skipped;
+  a different one is put beside it as `Name copy`. Doing it twice adds nothing.
+- The file is checked before anything is written. One that is damaged, was made by another program
+  with compression, or names a place outside the folder is refused, and changes nothing.
+- On the computer it is also `mandua copy [file]` and `mandua bring-back <file>`.
+- Agents get neither: they can read every note already, and writing files anywhere would be a new
+  power.
 
 ## Steps
 
 1. The first run, the words and the icons.
-2. *Save a Copy...*
+2. *Save a Copy...* and *Bring Back a Copy...*
 3. A credential for each device, removing and authorizing again.
 4. The computer serves, the QR code, the number, finding it again, and the tray.
 5. *Your devices* with its picture, *Disconnect*, and the recovery sheet.
@@ -113,6 +132,8 @@ away with the first one.
   works again once authorized, without losing what was written on it meanwhile.
 - An altered or repeated message never adds, removes or authorizes a device.
 - Devices that use a server go on without doing anything.
+- A copy saved on one device brings back every note and attachment on a new one, byte by byte, and
+  other programs can open it.
 - With the window closed, a change on the phone arrives at the computer.
 - No text says that something was erased, or is safe, when it may not be.
 - Every text is there in Spanish, and fits in 80 columns.

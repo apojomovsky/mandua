@@ -23,13 +23,12 @@ enum class CommandId : std::uint8_t {
   kDuplicate,
   kContainingFolder,
   kExportPdf,
+  /** @brief Writes all notes to one file. */
+  kSaveCopy,
+  /** @brief Adds the notes of such a file. */
+  kBringBackCopy,
   kTrash,
   kRestore,
-  kSync,
-  kSetUpSync,
-  kAddDevice,
-  /** @brief Shows who shares the notes. */
-  kDevices,
   kCloseTab,
   kCloseOthers,
   kCloseRight,
@@ -96,6 +95,11 @@ enum class CommandId : std::uint8_t {
   kMoveTabLeft,
   kMoveTabRight,
   kReveal,
+  kSync,
+  kSetUpSync,
+  kAddDevice,
+  /** @brief Shows who shares the notes. */
+  kDevices,
   kAbout,
 };
 
@@ -184,12 +188,10 @@ inline constexpr CommandInfo kCommands[] = {
      "Open Containing Folder",
      {App::kTerminal | App::kPhone, "There may be no file manager to open"}},
     {CommandId::kExportPdf, "Export to PDF..."},
+    {CommandId::kSaveCopy, "Save a Copy..."},
+    {CommandId::kBringBackCopy, "Bring Back a Copy..."},
     {CommandId::kTrash, "Move to Trash"},
     {CommandId::kRestore, "Restore Last Trashed"},
-    {CommandId::kSync, "Sync Now"},
-    {CommandId::kSetUpSync, "Connect an Always-On Device..."},
-    {CommandId::kAddDevice, "Add Another Device..."},
-    {CommandId::kDevices, "Devices..."},
     {CommandId::kCloseTab, "Close Tab", kOneNote},
     {CommandId::kCloseOthers, "Close Other Tabs", kOneNote},
     {CommandId::kCloseRight, "Close Tabs to the Right", kOneNote},
@@ -273,6 +275,10 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kMoveTabLeft, "Move Tab Left", kOneNote},
     {CommandId::kMoveTabRight, "Move Tab Right", kOneNote},
     {CommandId::kReveal, "Reveal Note in Sidebar"},
+    {CommandId::kSync, "Sync Now"},
+    {CommandId::kSetUpSync, "Connect an Always-On Device..."},
+    {CommandId::kAddDevice, "Add Another Device..."},
+    {CommandId::kDevices, "Devices..."},
     {CommandId::kAbout, "About Mandu'a"},
 };
 
@@ -301,6 +307,7 @@ inline constexpr MenuPart kMenuParts[] = {
     {Mark("&View"), CommandId::kZoomIn},
     {Mark("&View"), CommandId::kLivePreview},
     {Mark("&Go"), CommandId::kQuickOpen},
+    {Mark("&Devices"), CommandId::kSync},
     {Mark("&Help"), CommandId::kAbout},
 };
 

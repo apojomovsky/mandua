@@ -23,6 +23,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "\"{0}\" tiene que ser uno de estos: {1}"},
     {"\"{0}\" has to be true or false", "\"{0}\" tiene que ser true o false"},
     {"&Cancel", "&Cancelar"},
+    {"&Devices", "&Dispositivos"},
     {"&Discard", "&Descartar"},
     {"&Edit", "&Edición"},
     {"&File", "&Archivo"},
@@ -38,6 +39,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {", received {0}", ", recibido: {0}"},
     {", removed {0}", ", eliminado: {0}"},
     {", updated links in {0}", ", con enlaces actualizados en {0}"},
+    {", {0} beside yours", ", {0} junto a las tuyas"},
     {", {0} left for later", ", {0} para después"},
     {"1 day", "1 día"},
     {"1 hour", "1 hora"},
@@ -68,10 +70,13 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Added to {0}", "Agregada a {0}"},
     {"Added to {0}: {1}", "Agregada a {0}: {1}"},
     {"Added {0}", "Se agregó {0}"},
+    {"Adds its notes and replaces none",
+     "Agrega sus notas sin reemplazar ninguna"},
     {"Advanced", "Avanzado"},
     {"Advanced: use an address and token",
      "Avanzado: usar una dirección y un token"},
     {"All files", "Todos los archivos"},
+    {"All your notes in one file", "Todas tus notas en un solo archivo"},
     {"Allow", "Permitir"},
     {"Allow Access", "Permitir acceso"},
     {"Allow Notifications", "Permitir notificaciones"},
@@ -125,6 +130,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Bold", "Negrita"},
     {"Both versions were kept of {0} that differed.",
      "Se conservaron ambas versiones de {0} con diferencias."},
+    {"Bring Back a Copy", "Recuperar una copia"},
+    {"Bring Back a Copy...", "Recuperar una copia..."},
     {"Build", "Compilación"},
     {"Bulleted List", "Lista con viñetas"},
     {"Bulleted list", "Lista con viñetas"},
@@ -162,6 +169,10 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Choose Another Place...", "Elegir otro lugar..."},
     {"Choose a note first", "Primero elige una nota"},
     {"Choose a passphrase", "Elige una frase de contraseña"},
+    {"Choose a place outside your notes, or the copy would be one more of "
+     "their files",
+     "Elige un lugar fuera de tus notas, o la copia sería un archivo más entre "
+     "ellas"},
     {"Choose a task first", "Primero elige una tarea"},
     {"Choose the folder of your notes", "Elige la carpeta de tus notas"},
     {"Clear", "Borrar"},
@@ -212,6 +223,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Copy", "Copiar"},
     {"Copy Note Path", "Copiar ruta de la nota"},
     {"Copy Path", "Copiar ruta"},
+    {"Copy to bring back:", "Copia a recuperar:"},
     {"Could not create temporary note directory",
      "No se pudo crear la carpeta temporal de la nota"},
     {"Could not establish connection", "No se pudo establecer la conexión"},
@@ -255,6 +267,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Every synchronized file is gone; is this the right directory?",
      "No queda ninguno de los archivos sincronizados; ¿es esta la carpeta "
      "correcta?"},
+    {"Everything in the copy was here already",
+     "Todo lo de la copia ya estaba aquí"},
     {"Everything is fine.", "Todo está bien."},
     {"Everything is here", "Todo está aquí"},
     {"Everything is up to date", "Todo está al día"},
@@ -385,7 +399,10 @@ inline constexpr Translation kSpanishTexts[] = {
      "connect [folder]       Connect it to your server\n  mandua sync [folder] "
      "         Synchronize now\n  mandua status [folder]        Tell how "
      "everything is\n  mandua pdf <note> [file]      Export a note; see mandua "
-     "pdf help\n  mandua today                  List what is due\n  mandua "
+     "pdf help\n  mandua copy [file]            Save all your notes to one "
+     "file\n  mandua bring-back <file>      Add the notes of such a file; "
+     "replaces none\n  mandua today                  List what is due\n  "
+     "mandua "
      "tasks [list]           List your lists of tasks, or one of them\n  "
      "mandua add "
      "<task>             Add a task, such as \"Pay rent friday 9pm\"\n  "
@@ -409,6 +426,9 @@ inline constexpr Translation kSpanishTexts[] = {
      "Conectarla a tu servidor\n  mandua sync [carpeta]         Sincronizar "
      "ahora\n  mandua status [carpeta]       Mostrar cómo está todo\n  mandua "
      "pdf <nota> [archivo]   Exportar una nota; ver mandua pdf help\n  mandua "
+     "copy [archivo]         Guardar todas tus notas en un archivo\n  mandua "
+     "bring-back <archivo>   Agregar las notas de ese archivo, sin "
+     "reemplazar\n  mandua "
      "today                  Mostrar lo pendiente\n  mandua tasks [lista]      "
      "    Mostrar tus listas de tareas, o una de ellas\n  mandua add <tarea>   "
      "     "
@@ -523,6 +543,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Las notas se guardan solas: u deshace y :q cierra"},
     {"Notes that link to the open one",
      "Notas que enlazan a la que está abierta"},
+    {"Notes {0}", "Notas {0}"},
     {"Nothing", "Nada"},
     {"Nothing here opens {0}", "Ninguna aplicación puede abrir {0}"},
     {"Nothing is due", "No hay nada pendiente"},
@@ -657,6 +678,9 @@ inline constexpr Translation kSpanishTexts[] = {
     {"SSL connection failed", "Falló la conexión SSL"},
     {"SSL server verification failed", "No se pudo verificar el servidor SSL"},
     {"Save", "Guardar"},
+    {"Save a Copy", "Guardar una copia"},
+    {"Save a Copy...", "Guardar una copia..."},
+    {"Save a copy to:", "Guardar una copia en:"},
     {"Save failed: {0}", "No se pudo guardar: {0}"},
     {"Save the recovery key first, and say so above.",
      "Primero guarda la clave de recuperación y márcalo arriba."},
@@ -764,6 +788,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "El código de conexión es el que apareció al instalar el servidor. Para "
      "verlo\notra vez: mandua server code usuario@equipo, o \"Agregar otro "
      "dispositivo\"\nen una aplicación."},
+    {"The copy is damaged, so nothing was brought back",
+     "La copia está dañada, así que no se recuperó nada"},
     {"The file cannot be read", "No se puede leer el archivo"},
     {"The file is kept in the .trash folder.",
      "El archivo se conserva en la carpeta .trash."},
@@ -856,6 +882,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "address and token",
      "Esta carpeta se configuró sin un código. Usa la misma dirección y el "
      "mismo token en el otro dispositivo"},
+    {"This is not a copy made by Mandu'a",
+     "Esta no es una copia hecha por Mandu'a"},
     {"This is not a kind of diagram that Mermaid has",
      "Mermaid no tiene este tipo de diagrama"},
     {"This note changed on disk. Your version is in \"{0}\" (Esc to dismiss)",
@@ -927,6 +955,10 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Where to export", "Dónde exportar"},
     {"While the app is open, and every now and then when it is not",
      "Con la aplicación abierta, y de vez en cuando si no lo está"},
+    {"Whoever opens this file can read your notes. Keep it somewhere other "
+     "than this device.",
+     "Quien abra este archivo puede leer tus notas. Guárdalo en otro lugar, no "
+     "en este dispositivo."},
     {"Wider than this window: z shows it whole",
      "Más ancho que esta ventana: z lo muestra entero"},
     {"Word wrap", "Ajuste de línea"},
@@ -1092,9 +1124,12 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0} does not answer. Changes wait here until it does",
      "{0} no responde. Los cambios esperan aquí hasta que responda"},
     {"{0} does not exist", "{0} no existe"},
+    {"{0} exists already", "{0} ya existe"},
     {"{0} exists; --force replaces it", "{0} ya existe; --force lo reemplaza"},
     {"{0} file", "{0} archivo"},
+    {"{0} file is back", "Se recuperó {0} archivo"},
     {"{0} files", "{0} archivos"},
+    {"{0} files are back", "Se recuperaron {0} archivos"},
     {"{0} files were edited on two devices: your versions end in -conflict "
      "(Esc to dismiss)",
      "{0} archivos se editaron en dos dispositivos: tus versiones terminan en "
@@ -1102,12 +1137,18 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0} h", "{0} h"},
     {"{0} has other notes now", "{0} ahora tiene otras notas"},
     {"{0} hours", "{0} horas"},
+    {"{0} is not a folder here", "Aquí {0} no es una carpeta"},
+    {"{0} is too large for a copy", "{0} es demasiado grande para una copia"},
     {"{0} min", "{0} min"},
     {"{0} months after it is done", "{0} meses después de hecha"},
     {"{0} more", "{0} más"},
     {"{0} needs a value", "{0} necesita un valor"},
     {"{0} note", "{0} nota"},
+    {"{0} note is back", "Se recuperó {0} nota"},
+    {"{0} note is now also in {1}", "{0} nota está ahora también en {1}"},
     {"{0} notes", "{0} notas"},
+    {"{0} notes are back", "Se recuperaron {0} notas"},
+    {"{0} notes are now also in {1}", "{0} notas están ahora también en {1}"},
     {"{0} of {1}", "{0} de {1}"},
     {"{0} off", "{0}: no"},
     {"{0} on", "{0}: sí"},

@@ -551,6 +551,17 @@ std::string Workspace::Duplicate(std::string_view id) {
   return copy;
 }
 
+Copied Workspace::SaveCopy(const std::filesystem::path& file) const {
+  return mandua::SaveCopy(root_, file);
+}
+
+BroughtBack Workspace::BringBackCopy(const std::filesystem::path& file) {
+  const auto brought = mandua::BringBackCopy(root_, file);
+  InvalidateIndex();
+  if (brought.notes + brought.others > 0) Announce();
+  return brought;
+}
+
 bool Workspace::Trash(std::string_view id) {
   if (!store_.Read(id)) return false;
   MoveToTrash(id, ".md");

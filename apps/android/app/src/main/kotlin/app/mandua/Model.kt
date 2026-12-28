@@ -19,6 +19,7 @@ import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
 import app.mandua.core.PdfProfile
 import app.mandua.core.ReminderCheck
+import app.mandua.core.SavedCopy
 import app.mandua.core.Scope
 import app.mandua.core.Settings
 import app.mandua.core.SetupState
@@ -373,6 +374,32 @@ class Model(
         loadTree(restored.path)
         say(tr("Restored {0}", restored.path))
         shown(restored.path)
+    }
+
+    /** Writes all notes to one file in an own [folder], emptied before. */
+    fun saveCopy(folder: File, done: (SavedCopy) -> Unit) = change {
+        // What is on the screen is part of it.
+        if (!saveNow()) return@change
+        done(
+            core {
+                folder.deleteRecursively()
+                folder.mkdirs()
+                val file = File(folder, tr("Notes {0}", LocalDate.now()) + ".zip")
+                SavedCopy(file, saveCopy(file))
+            }
+        )
+    }
+
+    /** Adds the notes of a [file] by [saveCopy], which goes away. */
+    fun bringBackCopy(file: File) = change {
+        try {
+            if (!saveNow()) return@change
+            val told = core { bringBackCopy(file) }
+            loadTree()
+            say(told)
+        } finally {
+            file.delete()
+        }
     }
 
     // Finding.

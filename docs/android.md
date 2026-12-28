@@ -30,6 +30,8 @@ notes. It does not update by itself.
 - With the cursor on a task, *Today*, *Tomorrow* and *Date...* above the keyboard give it a
   date. *Time and Reminders...*, there too, or a tap on the date changes it. Tasks with an hour
   [remind](writing.md#reminders) you, also with the app closed.
+- *Save a Copy* and *Bring Back a Copy*, in the settings, [keep all notes in one
+  file](sync.md#a-copy-in-one-file).
 - *Export to PDF*, in the menu of a note, makes a file to share with another app or to save.
 - Notes are saved as you type.
 

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/copy.h"
 #include "mandua/files.h"
 #include "mandua/notes_folder.h"
 #include "mandua/pdf.h"
@@ -127,6 +128,65 @@ void MainFrame::ExportPdfCommand() {
     if (done.Ask() && !wxLaunchDefaultApplication(Utf(path.string()))) {
       Report(Tr("No app could open {0}", ShortPath(path)), /*warning=*/true);
     }
+  });
+}
+
+void MainFrame::SaveCopyCommand() {
+  // What is on the screen is part of it.
+  if (!documents_->SaveAll()) return;
+  const auto usual = UsualCopyPath();
+  wxFileDialog dialog(this, Tr("Save a Copy"),
+                      Utf(usual.parent_path().string()),
+                      Utf(usual.filename().string()), "ZIP|*.zip",
+                      wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
+  if (dialog.ShowModal() != wxID_OK) return;
+  const auto chosen = PathFromUtf8(dialog.GetPath().utf8_string());
+  const auto path = CopyPathOf(dialog.GetPath().utf8_string());
+  // The dialog asked about the name without its extension.
+  if (path != chosen && Exists(path)) {
+    Question question(this, Tr("Save a Copy"),
+                      {Tr("Replace {0}?", ShortPath(path)),
+                       Tr("The file that is there will be lost."),
+                       Tr("&Replace"), Tr("&Cancel")});
+    if (!question.Ask()) return;
+  }
+  Guard([&] {
+    Copied copied;
+    {
+      const wxBusyCursor busy;
+      copied = workspace_.SaveCopy(path);
+    }
+    RememberExportFolder(path.parent_path());
+    const auto told = Utf(Told(copied, ShortPath(path)));
+    Report(told);
+    Question done(
+        this, Tr("Save a Copy"),
+        {told, Tr(kCopyWarning), Tr("Open Containing Folder"), Tr("Close")},
+        /*harmless=*/true);
+    if (done.Ask() &&
+        !wxLaunchDefaultApplication(Utf(path.parent_path().string()))) {
+      Report(Tr("No app could open {0}", ShortPath(path.parent_path())),
+             /*warning=*/true);
+    }
+  });
+}
+
+void MainFrame::BringBackCopyCommand() {
+  if (!documents_->SaveAll()) return;
+  wxFileDialog dialog(this, Tr("Bring Back a Copy"),
+                      Utf(ExportFolder().string()), "", "ZIP|*.zip",
+                      wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+  if (dialog.ShowModal() != wxID_OK) return;
+  Guard([&] {
+    BroughtBack brought;
+    {
+      const wxBusyCursor busy;
+      brought = workspace_.BringBackCopy(
+          PathFromUtf8(dialog.GetPath().utf8_string()));
+    }
+    RefreshSidebar();
+    RefreshBoard();
+    Report(Utf(Told(brought)));
   });
 }
 

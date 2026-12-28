@@ -60,6 +60,8 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kContainingFolder, "Shift+Alt+R", "",
        &MainFrame::ContainingFolderCommand},
       {CommandId::kExportPdf, "", "", &MainFrame::ExportPdfCommand},
+      {CommandId::kSaveCopy, "", "", &MainFrame::SaveCopyCommand},
+      {CommandId::kBringBackCopy, "", "", &MainFrame::BringBackCopyCommand},
       {CommandId::kTrash, "Ctrl+Shift+D", "", &MainFrame::TrashCommand},
       {CommandId::kRestore, "", "", &MainFrame::RestoreCommand},
       {CommandId::kSync, "", "", &MainFrame::SyncCommand},

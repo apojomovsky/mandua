@@ -148,8 +148,8 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
   }
   SECTION("the menus") {
     tui->OnEvent(Event::F10);
-    look("Archivo  Edición  Formato  Ver  Ir  Ayuda");
-    for (int i = 0; i < 6; ++i) {
+    look("Archivo  Edición  Formato  Ver  Ir  Dispositivos  Ayuda");
+    for (int i = 0; i < 7; ++i) {
       tui->OnEvent(Event::ArrowRight);
       look("Archivo");
     }

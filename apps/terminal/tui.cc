@@ -32,6 +32,7 @@
 
 #include "mandua/about.h"
 #include "mandua/commands.h"
+#include "mandua/copy.h"
 #include "mandua/date_picker.h"
 #include "mandua/dates.h"
 #include "mandua/edit_session.h"
@@ -162,6 +163,8 @@ enum class Naming {
   kRename,
   kCommand,
   kExport,
+  kSaveCopy,
+  kBringBack,
   kTask,
   kList,
   kOpen
@@ -726,17 +729,22 @@ class Tui : public ftxui::ComponentBase {
               ? " " +
                     Tr("Export for {0} to:", Tr(pdf::NameOf(profile_).title)) +
                     " "
-          : task                       ? " " + Tr("New task:") + " "
-          : list                       ? " " + Tr("New list:") + " "
-          : naming_ == Naming::kFolder ? " " + Tr("New folder:") + " "
-          : naming_ == Naming::kOpen   ? " " + Tr("Folder of notes:") + " "
-                                       : " " + Tr("New note:") + " ";
+          : task                         ? " " + Tr("New task:") + " "
+          : list                         ? " " + Tr("New list:") + " "
+          : naming_ == Naming::kFolder   ? " " + Tr("New folder:") + " "
+          : naming_ == Naming::kSaveCopy ? " " + Tr("Save a copy to:") + " "
+          : naming_ == Naming::kBringBack
+              ? " " + Tr("Copy to bring back:") + " "
+          : naming_ == Naming::kOpen ? " " + Tr("Folder of notes:") + " "
+                                     : " " + Tr("New note:") + " ";
       prompt = hbox({text(label) | color(Colours().accent), Field(name_) | flex,
                      text(Printable(status_))});
       keys = naming_ == Naming::kCommand
                  ? Tr("⏎ run  e name  vs split  preview  qa quit  Esc cancel")
-             : exports                  ? Tr("⏎ export  Esc cancel")
-             : naming_ == Naming::kOpen ? Tr("⏎ accept  Esc cancel")
+             : exports ? Tr("⏎ export  Esc cancel")
+             : naming_ == Naming::kOpen || naming_ == Naming::kSaveCopy ||
+                     naming_ == Naming::kBringBack
+                 ? Tr("⏎ accept  Esc cancel")
              : task   ? Tr("⏎ add  friday 9pm is a date  Esc cancel")
              : list   ? Tr("⏎ accept  Esc cancel")
              : rename ? Tr("⏎ rename  / moves to a folder  Esc cancel")
@@ -1878,6 +1886,10 @@ class Tui : public ftxui::ComponentBase {
       RunFromList(name_text_);
     } else if (event == Event::Return && naming_ == Naming::kExport) {
       ExportPdf();
+    } else if (event == Event::Return && naming_ == Naming::kSaveCopy) {
+      SaveCopy();
+    } else if (event == Event::Return && naming_ == Naming::kBringBack) {
+      BringBackCopy();
     } else if (event == Event::Return && naming_ == Naming::kOpen) {
       OpenFolder();
     } else if (event == Event::Return && naming_ == Naming::kTask) {
@@ -1979,6 +1991,40 @@ class Tui : public ftxui::ComponentBase {
                   "Exported to {1}, {0} page", "Exported to {1}, {0} pages",
                   ShortPath(path));
     if (!document.problems.empty()) status_ += ". " + document.problems[0];
+  }
+
+  void AskSaveCopy() { AskFile(Naming::kSaveCopy, UsualCopyPath()); }
+
+  // The one that was just saved, if it was.
+  void AskBringBack() { AskFile(Naming::kBringBack, UsualCopyPath()); }
+
+  void AskFile(Naming naming, const std::filesystem::path& usual) {
+    AskName(naming);
+    if (mode_ != Mode::kName) return;
+    name_text_ = ShortPath(usual);
+    line_cursor_ = static_cast<int>(name_text_.size());
+    replaced_.clear();
+  }
+
+  void SaveCopy() {
+    const auto path = CopyPathOf(name_text_);
+    std::error_code ignored;
+    if (path != replaced_ && std::filesystem::exists(path, ignored)) {
+      replaced_ = path;
+      status_ = Tr("It exists: ⏎ again replaces it");
+      return;
+    }
+    const auto copied = workspace_.SaveCopy(path);
+    RememberExportFolder(path.parent_path());
+    mode_ = back_;
+    status_ = Told(copied, ShortPath(path));
+  }
+
+  void BringBackCopy() {
+    const auto brought = workspace_.BringBackCopy(TypedPath(name_text_));
+    mode_ = back_;
+    Reload();
+    status_ = Told(brought);
   }
 
   void CreateNote(const std::string& name) {
@@ -2791,6 +2837,8 @@ class Tui : public ftxui::ComponentBase {
         {"z", &Tui::ShowDiagrams, CommandId::kDiagrams, 'z'},
         {"", &Tui::InsertFile, CommandId::kInsertFile, 0},
         {"", &Tui::AskExport, CommandId::kExportPdf, 0},
+        {"", &Tui::AskSaveCopy, CommandId::kSaveCopy, 0},
+        {"", &Tui::AskBringBack, CommandId::kBringBackCopy, 0},
         {"Ctrl+B", &Tui::ToggleSidebar, CommandId::kToggleSidebar, 'b'},
         {"", &Tui::ToggleTheme, CommandId::kTheme, 0},
         {",", &Tui::OpenSettings, CommandId::kSettings, ','},

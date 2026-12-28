@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -43,6 +44,7 @@ import app.mandua.R
 import app.mandua.core.About
 import app.mandua.core.CoreException
 import app.mandua.core.PdfFormat
+import app.mandua.core.SavedCopy
 import app.mandua.core.Settings
 import app.mandua.core.tr
 import app.mandua.languageName
@@ -112,6 +114,15 @@ fun SettingsScreen(actions: Actions) {
             Chosen(Command.Restore.title, tr("What was last moved to the trash on this phone")) {
                 actions.run(Command.Restore)
             }
+            Chosen(Command.SaveCopy.title.removeSuffix("..."), tr("All your notes in one file")) {
+                actions.run(Command.SaveCopy)
+            }
+            Chosen(
+                Command.BringBackCopy.title.removeSuffix("..."),
+                tr("Adds its notes and replaces none"),
+            ) {
+                actions.run(Command.BringBackCopy)
+            }
             Heading(tr("Reminders"))
             Switched(
                 tr("Remind of tasks"),
@@ -164,6 +175,42 @@ fun SettingsScreen(actions: Actions) {
             Gap(32)
         }
     }
+    actions.copied?.let { CopyDialog(it, actions) }
+}
+
+/** The copy is ready: asks where to. */
+@Composable
+private fun CopyDialog(copied: SavedCopy, actions: Actions) {
+    fun close() {
+        actions.copied = null
+    }
+    AlertDialog(
+        onDismissRequest = ::close,
+        title = { Text(copied.told) },
+        text = {
+            Text(
+                tr(
+                    "Whoever opens this file can read your notes. Keep it somewhere other than this device."
+                )
+            )
+        },
+        confirmButton = {
+            TextButton({
+                close()
+                actions.store(copied.file)
+            }) {
+                Text(tr("Save"))
+            }
+        },
+        dismissButton = {
+            TextButton({
+                close()
+                actions.share(copied.file)
+            }) {
+                Text(tr("Share"))
+            }
+        },
+    )
 }
 
 private fun papers() =

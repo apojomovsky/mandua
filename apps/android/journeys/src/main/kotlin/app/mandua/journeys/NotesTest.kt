@@ -3,6 +3,8 @@ package app.mandua.journeys
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import java.time.LocalDate
 import java.util.regex.Pattern
 import org.junit.Assert.assertFalse
@@ -267,6 +269,38 @@ class NotesTest : Phone() {
         see(By.textContains("For Ana").clazz("android.widget.EditText"))
         see(By.text(Pattern.compile("SAVE", Pattern.CASE_INSENSITIVE))).click()
         text("Saved")
+    }
+
+    private fun setting(name: String): UiObject2 {
+        repeat(6) {
+            device.findObject(By.text(name))?.let {
+                return it
+            }
+            see(By.scrollable(true)).scroll(Direction.DOWN, 0.5f)
+        }
+        return see(By.text(name))
+    }
+
+    @Test
+    fun aCopyBringsNotesBack() {
+        newNote("Kept safe")
+        type("Of great value")
+        // The first one may be for the keyboard.
+        device.pressBack()
+        if (!device.wait(Until.hasObject(By.desc("Settings")), 3_000)) device.pressBack()
+        press("Settings")
+        setting("Save a Copy").click()
+        see(By.textStartsWith("Whoever opens this file"))
+        picture("copied")
+        tap("Save")
+        see(By.textContains("Notes 2").clazz("android.widget.EditText"))
+        see(By.text(Pattern.compile("SAVE", Pattern.CASE_INSENSITIVE))).click()
+        text("Saved")
+        setting("Bring Back a Copy").click()
+        // The dialog of Android, which lists what was saved last.
+        see(By.textStartsWith("Notes 2")).click()
+        text("Everything in the copy was here already")
+        picture("broughtBack")
     }
 
     @Test

@@ -50,6 +50,8 @@ constexpr const char* kUsage = Mark(
   mandua sync [folder]          Synchronize now
   mandua status [folder]        Tell how everything is
   mandua pdf <note> [file]      Export a note; see mandua pdf help
+  mandua copy [file]            Save all your notes to one file
+  mandua bring-back <file>      Add the notes of such a file; replaces none
   mandua today                  List what is due
   mandua tasks [list]           List your lists of tasks, or one of them
   mandua add <task>             Add a task, such as "Pay rent friday 9pm"
@@ -279,6 +281,26 @@ int Mcp(Words words) {
 }
 
 // Lists what is due in all notes.
+int SaveCopy(const Words& words) {
+  const auto path =
+      words.empty() ? mandua::UsualCopyPath() : mandua::CopyPathOf(words[0]);
+  // Nobody is asked here, so what is there stays.
+  if (fs::exists(path)) {
+    return Wrong(Tr("{0} exists already", mandua::ShortPath(path)));
+  }
+  const auto copied = mandua::Workspace(mandua::NotesFolder()).SaveCopy(path);
+  std::cout << mandua::Told(copied, mandua::ShortPath(path)) << '\n'
+            << Tr(mandua::kCopyWarning) << '\n';
+  return 0;
+}
+
+int BringBack(const std::string& file) {
+  std::cout << mandua::Told(mandua::Workspace(mandua::NotesFolder())
+                                .BringBackCopy(mandua::TypedPath(file)))
+            << '\n';
+  return 0;
+}
+
 int Today() {
   const auto now = mandua::Now();
   mandua::Workspace workspace(mandua::NotesFolder());
@@ -372,11 +394,16 @@ std::optional<int> RunCommand(const Words& words) {
   if (name == "agent" || name == "server") return Manage(name, rest);
   if (name == "mcp") return Mcp(rest);
   if (name == "today" && rest.empty()) return Today();
+  if (name == "copy" && rest.size() < 2) return SaveCopy(rest);
+  if (name == "bring-back" && rest.size() == 1) return BringBack(rest[0]);
   if (name == "add" && !rest.empty()) return Add(rest);
   if (name == "tasks") return Tasks(rest);
   if (name == "remind") return Become(Beside("mandua-remind"), rest);
   if (name == "pdf") return Become(Beside("mandua-pdf"), rest);
-  if (name == "today" || name == "add") return Usage();
+  if (name == "today" || name == "add" || name == "copy" ||
+      name == "bring-back") {
+    return Usage();
+  }
   const bool known = name == "gui" || name == "tui" || name == "folder" ||
                      name == "connect" || name == "sync" || name == "status";
   if (!known) {

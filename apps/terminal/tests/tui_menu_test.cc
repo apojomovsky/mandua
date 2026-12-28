@@ -37,9 +37,9 @@ TEST_CASE("menus: every command is in one, and each fits in 80 by 24") {
   bench.Press(Event::F10);
   Screen80(bench);
   std::string all;
-  for (int i = 0; i < 6; ++i) {
+  for (int i = 0; i < 7; ++i) {
     const auto screen = Screen80(bench);
-    CHECK(Holds(screen, "File  Edit  Format  View  Go  Help"));
+    CHECK(Holds(screen, "File  Edit  Format  View  Go  Devices  Help"));
     all += screen;
     bench.Press(Event::ArrowRight);
   }
@@ -72,7 +72,7 @@ TEST_CASE("menus: keys choose, and the text keeps its selection") {
 TEST_CASE("menus: what is on has a tick") {
   Bench bench("one\n");
   const auto view = [&] {
-    bench.Press(Event::F10).Press(Event::ArrowLeft, 3);
+    bench.Press(Event::F10).Press(Event::ArrowLeft, 4);
     const auto screen = Screen80(bench);
     bench.Press(Event::Escape);
     return screen;

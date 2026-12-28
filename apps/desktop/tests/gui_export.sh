@@ -169,6 +169,35 @@ if got != want:
     sys.exit(f"{got} is not {want}")
 END
 
+# All notes go to one file, with what is on the screen, and come back.
+xdotool mousemove 700 400 click 1
+key ctrl+End
+text "Also in the copy."
+key ctrl+shift+p
+text "save a copy"
+key Return
+sleep 0.7
+shot copy-dialog
+key ctrl+a
+text "$work/shared/all.zip"
+key Return
+eventually test -s "$work/shared/all.zip"
+shot copied
+key Escape
+python3 -c 'import sys, zipfile
+sys.exit(b"Also in the copy" not in zipfile.ZipFile(sys.argv[1]).read("Plan.md"))' \
+  "$work/shared/all.zip" || fail "the copy lacks the last edits"
+rm "$notes/Plan.md"
+key ctrl+shift+p
+text "bring back"
+key Return
+sleep 0.7
+key ctrl+a
+text "$work/shared/all.zip"
+key Return
+eventually grep -q "Also in the copy" "$notes/Plan.md"
+shot brought-back
+
 # A mistake in the format is told, and nothing is written.
 printf '{"paper": "A9"}' >"$notes/.mandua/pdf.json"
 export_note

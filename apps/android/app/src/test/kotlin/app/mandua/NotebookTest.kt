@@ -288,6 +288,20 @@ class NotebookTest : RealCore() {
     }
 
     @Test
+    fun `a copy brings the notes back`() {
+        write("a", odd.replace("\u0000", ""))
+        val copy = File(home, "\u00f1.zip")
+        notebook().use {
+            assertEquals("1 note", it.saveCopy(copy))
+            File(root, "a.md").delete()
+            assertEquals("1 note is back", it.bringBackCopy(copy))
+            assertEquals(odd.replace("\u0000", ""), it.read("a")!!.text)
+            copy.writeText("something else")
+            assertThrows(CoreException::class.java) { it.bringBackCopy(copy) }
+        }
+    }
+
+    @Test
     fun `the app has every command that a phone should`() {
         notebook().use {
             assertEquals(

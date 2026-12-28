@@ -34,7 +34,7 @@ sleeps, keeps an encrypted copy that it cannot read, and passes changes between 
 
 - On the home of a new, empty folder, choose *I already use Mandu'a somewhere else*.
 - Otherwise choose *Connect an Always-On Device*, which is in the settings of every app, among the
-  commands of the desktop and terminal apps, and in the File menu of the first.
+  commands of the desktop and terminal apps, and in the Devices menu of both.
 - Without opening an app: `mandua connect`.
 
 *Add Another Device* shows the code again on any device that has it, and so does
@@ -115,3 +115,22 @@ the prompts when set.
 How it works is in the specifications: [encryption](../specs/0008-sync.md),
 [automatic synchronization](../specs/0010-automatic-sync.md) and
 [setting it up](../specs/0021-easy-sync-setup.md).
+
+## A copy in one file
+
+*Save a Copy...* writes all your notes and their attachments to one `.zip` file. With a single
+device, it is what brings them back if that breaks, so keep it somewhere else. Whoever opens the
+file can read your notes, as any computer opens it, also without Mandu'a.
+
+*Bring Back a Copy...* adds the notes of such a file, on any device. It never replaces one of
+yours: what is there already is skipped, and a note that is different comes back beside yours, as
+`Name copy`. If the file is damaged, nothing is added. It only reads files that *Save a Copy* made;
+of any other `.zip`, take the files out and put them in the folder of your notes.
+
+Settings and the trash are not part of it. Both commands are in the File menu of the computer and
+in the settings of the phone, and also in the command line:
+
+```sh
+mandua copy ~/Documents/notes.zip
+mandua bring-back ~/Documents/notes.zip
+```

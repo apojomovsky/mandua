@@ -385,6 +385,8 @@ class Notebook::Impl {
         {"trash", &Impl::Trash},
         {"trashFolder", &Impl::TrashFolder},
         {"restoreLast", &Impl::RestoreLast},
+        {"saveCopy", &Impl::SaveCopy},
+        {"bringBackCopy", &Impl::BringBackCopy},
         {"find", &Impl::Find},
         {"show", &Impl::Show},
         {"read", &Impl::Read},
@@ -499,6 +501,16 @@ class Notebook::Impl {
     const auto restored = workspace_.RestoreLast();
     if (!restored) return nullptr;
     return {{"path", restored->path}, {"folder", restored->folder}};
+  }
+
+  Json SaveCopy(const Json& input) {
+    return mandua::Told(workspace_.SaveCopy(PathFromUtf8(Text(input, "path"))),
+                        "");
+  }
+
+  Json BringBackCopy(const Json& input) {
+    return mandua::Told(
+        workspace_.BringBackCopy(PathFromUtf8(Text(input, "path"))));
   }
 
   Json Find(const Json& input) {

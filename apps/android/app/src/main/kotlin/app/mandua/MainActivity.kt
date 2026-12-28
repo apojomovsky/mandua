@@ -226,7 +226,7 @@ class MainActivity : ComponentActivity(), Outside {
         val uri = addressOf(file)
         val send =
             Intent(Intent.ACTION_SEND)
-                .setType(PDF)
+                .setType(typeOf(file))
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // Lets the list of apps show its name, and those apps read it.
@@ -234,7 +234,15 @@ class MainActivity : ComponentActivity(), Outside {
         start(Intent.createChooser(send, null))
     }
 
-    override fun store(file: File) = storing.launch(file.name)
+    private fun typeOf(file: File) = if (file.extension == "zip") ZIP else PDF
+
+    override fun store(file: File) =
+        (if (file.extension == "zip") storingCopy else storing).launch(file.name)
+
+    private val storingCopy =
+        registerForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { uri ->
+            if (uri != null) lifecycleScope.launch { store(uri) }
+        }
 
     private val storing =
         registerForActivityResult(ActivityResultContracts.CreateDocument(PDF)) { uri ->
@@ -280,6 +288,29 @@ class MainActivity : ComponentActivity(), Outside {
 
     override fun chooseFile() = chooser.launch(arrayOf("*/*"))
 
+    // Some apps give another type to a file they received.
+    override fun chooseCopy() = copyChooser.launch(arrayOf("*/*"))
+
+    private val copyChooser =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) lifecycleScope.launch { bringBack(uri) }
+        }
+
+    private suspend fun bringBack(uri: Uri) {
+        val copy = File(cacheDir, "copy")
+        try {
+            withContext(Dispatchers.IO) {
+                contentResolver.openInputStream(uri)?.use { from ->
+                    copy.outputStream().use(from::copyTo)
+                } ?: throw IOException("It has no contents")
+            }
+        } catch (error: IOException) {
+            copy.delete()
+            return model.say(tr("Cannot read the file: {0}", error.message), warning = true)
+        }
+        model.bringBackCopy(copy)
+    }
+
     private suspend fun insert(uri: Uri) {
         val copy = File(cacheDir, "chosen")
         val name =
@@ -320,6 +351,7 @@ class MainActivity : ComponentActivity(), Outside {
         const val NOTE = "note"
         const val NOTIFY = "notify"
         const val PDF = "application/pdf"
+        const val ZIP = "application/zip"
         // Its constant is of Android 13; earlier ones take it too.
         const val SENSITIVE = "android.content.extra.IS_SENSITIVE"
     }

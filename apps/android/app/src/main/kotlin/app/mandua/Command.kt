@@ -14,6 +14,8 @@ enum class Command(val english: String) {
     Rename("Rename Note"),
     Duplicate("Duplicate Note"),
     ExportPdf("Export to PDF..."),
+    SaveCopy("Save a Copy..."),
+    BringBackCopy("Bring Back a Copy..."),
     Trash("Move to Trash"),
     Restore("Restore Last Trashed"),
     Sync("Sync Now"),

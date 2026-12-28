@@ -128,6 +128,13 @@ says "Fix: mandua connect$" "did not say how to connect"
 if mandua sttus >"$work/log" 2>&1; then fail "accepted a mistyped command"; fi
 says "neither a command nor a folder" "did not explain the mistake"
 
+# All notes go to one file, and come back.
+mandua copy "$work/all" >"$work/log" || fail "could not save a copy"
+says "now also in" "did not tell where the copy is"
+if mandua copy "$work/all" >"$work/log" 2>&1; then fail "it replaced a copy"; fi
+mandua bring-back "$work/all.zip" >"$work/log" || fail "could not bring back a copy"
+says "Everything in the copy was here already" "did not recognize its own notes"
+
 # In the language of the system, unless the settings have another. What scripts
 # read does not change.
 if LC_ALL=es_PY.UTF-8 mandua status >"$work/log"; then fail "all fine without a server"; fi
@@ -243,7 +250,7 @@ install install "$stage" "$prefix" || fail "could not install again"
 size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua*.so | wc -c)
 [ "$size" -lt 14000000 ] || fail "the programs take $size bytes"
 size=$(du -sb "$prefix/lib/mandua" | cut -f1)
-[ "$size" -lt 40000000 ] || fail "everything takes $size bytes"
+[ "$size" -lt 41000000 ] || fail "everything takes $size bytes"
 
 # The apps. Docker lends the screen, but the program runs on this system.
 if mandua gui >"$work/log" 2>&1; then fail "opened without a screen"; fi

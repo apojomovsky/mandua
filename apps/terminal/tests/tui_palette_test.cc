@@ -263,4 +263,34 @@ TEST_CASE("palette: a note is exported where one says") {
   CHECK(Says(bench, "There is no folder"));
 }
 
+TEST_CASE("palette: a copy of all notes is saved and brought back") {
+  Bench bench("# Title\n");
+  const TemporaryDirectory outside;
+  const auto file = (outside.Path() / "mine.zip").string();
+  Type(bench.tui, "X");
+  Command(bench, "Save a Copy");
+  CHECK(Says(bench, "Save a copy to:"));
+  // It would be one more of the notes.
+  Name(bench, (bench.temporary.Path() / "mine.zip").string());
+  CHECK(Says(bench, "outside your notes"));
+  Name(bench, file);
+  CHECK(Says(bench, "now also in"));
+  CHECK(std::filesystem::exists(file));
+
+  Command(bench, "Save a Copy");
+  Name(bench, file);
+  CHECK(Says(bench, "again replaces it"));
+  bench.Press(Event::Escape);
+
+  Type(bench.tui, "Y");
+  Command(bench, "Bring Back a Copy");
+  Name(bench, file);
+  CHECK(Says(bench, "1 note is back, 1 bes"));
+  CHECK(Disk(bench) == "XY# Title\n");
+  CHECK(Disk(bench, "n copy.md") == "X# Title\n");
+  Command(bench, "Bring Back a Copy");
+  Name(bench, (outside.Path() / "gone.zip").string());
+  CHECK(Says(bench, "Cannot read"));
+}
+
 }  // namespace mandua::testing

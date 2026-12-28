@@ -234,6 +234,8 @@ class MainFrame : public wxFrame {
   void NewFolderCommand() { NewFolder(); }
   void ContainingFolderCommand();
   void ExportPdfCommand();
+  void SaveCopyCommand();
+  void BringBackCopyCommand();
   std::optional<std::pair<std::filesystem::path, pdf::Profile>> AskExport(
       const std::string& id);
   void AboutCommand();
