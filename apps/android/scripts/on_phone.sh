@@ -64,6 +64,7 @@ fi
 adb shell "for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   settings put global \$scale 0; done
   settings put secure show_ime_with_hard_keyboard 0
+  settings put global hide_error_dialogs 1
   mkdir -p $there/home $there/pictures; chmod 777 $there"
 
 picture=$work/picture.png
