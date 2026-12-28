@@ -20,7 +20,8 @@ jobs:
       - run: sudo chmod 666 /dev/kvm
       - uses: ./.github/actions/dev-image
       - run: make build android-native
-      - run: make android-phone-test
+      # More than one phone at a time leaves Android without answering.
+      - run: make android-phone-test PHONES=1
       - if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:

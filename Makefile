@@ -458,11 +458,13 @@ android-unit-test: android-native
 	@$(KOTLIN_FILES) | xargs $(KTFMT) --dry-run --set-exit-if-changed || { echo "Run make format." >&2; exit 1; }
 	$(GRADLE) test
 
+# How many phones at a time.
+PHONES ?= 3
 android-phone-test: build android-native
 	@test -w /dev/kvm || { echo 'The emulator needs /dev/kvm, and this user cannot use it.' >&2; exit 1; }
 	$(GRADLE) phone
 	@rm -rf .build/screenshots/android
-	@$(MAKE) --no-print-directory -j3 android-phone-alone android-phone-reminders android-phone-connected
+	@$(MAKE) --no-print-directory -j$(PHONES) android-phone-alone android-phone-reminders android-phone-connected
 
 # Each has its own phone.
 android-phone-alone android-phone-reminders android-phone-editor android-phone-connected: android-phone-%:
