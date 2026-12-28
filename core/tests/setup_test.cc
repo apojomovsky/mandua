@@ -36,7 +36,7 @@ SetupState Wait(const Setup& setup) {
 }
 
 // Creates the vault of a server from a folder.
-void Found(const TestServer& server, const std::filesystem::path& root) {
+void Found(TestServer& server, const std::filesystem::path& root) {
   Setup setup(root, {}, kCheap);
   setup.Join(server.Code());
   REQUIRE(Wait(setup).step == SetupStep::kCreate);
@@ -56,7 +56,7 @@ mandua::sync::Report Synchronize(const std::filesystem::path& root) {
 }  // namespace
 
 TEST_CASE("setup: a first device creates the vault and another joins it") {
-  const TestServer server;
+  TestServer server;
   const TemporaryDirectory first;
   const TemporaryDirectory second;
   {
@@ -96,11 +96,28 @@ TEST_CASE("setup: a first device creates the vault and another joins it") {
   CHECK(setup.State().error.empty());
   CHECK(Synchronize(second.Path()).downloaded.size() == 1);
 
-  CHECK(mandua::sync::DeviceCode(second.Path()) == server.Code());
+  // Each device has a credential of its own, and any can invite.
+  const TemporaryDirectory third;
+  Setup next(third.Path());
+  const auto code = mandua::sync::InviteDevice(second.Path());
+  next.Join(code);
+  CHECK(Wait(next).step == SetupStep::kUnlock);
+  next.Unlock(kPassphrase);
+  CHECK(Wait(next).step == SetupStep::kDone);
+  CHECK(mandua::sync::LoadConfig(third.Path())->server.token !=
+        mandua::sync::LoadConfig(second.Path())->server.token);
+
+  // The code served for one.
+  const TemporaryDirectory fourth;
+  Setup late(fourth.Path());
+  late.Join(code);
+  if (Wait(late).step == SetupStep::kUnlock) late.Unlock(kPassphrase);
+  CHECK_THAT(Wait(late).error, ContainsSubstring("lasts a day"));
+  CHECK_FALSE(mandua::sync::LoadConfig(fourth.Path()));
 }
 
 TEST_CASE("setup: it tells when two sets of notes will be combined") {
-  const TestServer server;
+  TestServer server;
   const TemporaryDirectory first;
   const TemporaryDirectory second;
   mandua::WriteFileAtomically(first.Path() / "a.md", "a");
@@ -119,13 +136,13 @@ TEST_CASE("setup: it tells when two sets of notes will be combined") {
 }
 
 TEST_CASE("setup: a new address of the same server needs no passphrase") {
-  const TestServer server;
+  TestServer server;
   const TemporaryDirectory folder;
   mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
   Found(server, folder.Path());
   Synchronize(folder.Path());
 
-  auto moved = server.Access();
+  auto moved = mandua::sync::ParseConnectionCode(server.Code());
   moved.url = "https://localhost:" + std::to_string(server.port);
   Setup setup(folder.Path());
   setup.Connect(moved);
@@ -146,7 +163,7 @@ TEST_CASE("setup: what goes wrong with the server is told apart") {
   auto access = server.Access();
   access.token = std::string(access.token.size(), 'x');
   setup.Connect(access);
-  CHECK_THAT(Wait(setup).error, ContainsSubstring("rejected the token"));
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("does not know this one"));
 
   access = server.Access();
   access.fingerprint = std::string(32, 'x');
@@ -161,7 +178,7 @@ TEST_CASE("setup: what goes wrong with the server is told apart") {
 }
 
 TEST_CASE("setup: the recovery key survives a folder that cannot be written") {
-  const TestServer server;
+  TestServer server;
   const TemporaryDirectory folder;
   Setup setup(folder.Path(), {}, kCheap);
   setup.Join(server.Code());
@@ -185,12 +202,12 @@ TEST_CASE("setup: the recovery key survives a folder that cannot be written") {
 TEST_CASE("setup: another device needs a folder set up with a code") {
   const TemporaryDirectory folder;
   CHECK_THROWS_MATCHES(
-      mandua::sync::DeviceCode(folder.Path()), std::runtime_error,
+      mandua::sync::InviteDevice(folder.Path()), std::runtime_error,
       MessageMatches(ContainsSubstring("Connect an always-on device first")));
   mandua::sync::SaveConfig(folder.Path(),
                            {{"https://notes.example.org", "0123456789abcdef"},
                             {"vault", std::string(32, 'k')}});
-  CHECK_THROWS_MATCHES(mandua::sync::DeviceCode(folder.Path()),
+  CHECK_THROWS_MATCHES(mandua::sync::InviteDevice(folder.Path()),
                        std::runtime_error,
                        MessageMatches(ContainsSubstring("without a code")));
 }
@@ -217,7 +234,7 @@ TEST_CASE("setup: it is offered to new folders only") {
 }
 
 TEST_CASE("synchronizing tells how many files are done") {
-  const TestServer server;
+  TestServer server;
   const TemporaryDirectory first;
   const TemporaryDirectory second;
   Found(server, first.Path());

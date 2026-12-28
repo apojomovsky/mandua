@@ -75,8 +75,7 @@ Identity NewIdentity() {
       X509_set_issuer_name(x509, name) == 1 &&
       X509_set_pubkey(x509, key.get()) == 1 &&
       X509_sign(x509, key.get(), EVP_sha256()) > 0);
-  return {Hex(RandomBytes(16)), Encode(i2d_PrivateKey, key.get()),
-          Encode(i2d_X509, x509)};
+  return {Encode(i2d_PrivateKey, key.get()), Encode(i2d_X509, x509)};
 }
 
 std::string Fingerprint(const Identity& identity) {

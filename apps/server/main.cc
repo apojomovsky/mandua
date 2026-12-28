@@ -74,9 +74,12 @@ int PrintCode(const std::filesystem::path& directory, std::string address) {
       (bracket != std::string::npos && colon < bracket)) {
     address += ":" + std::to_string(kPort);
   }
-  const auto identity = mandua::sync::ServerStore(database).GetIdentity();
+  mandua::sync::ServerStore store(database);
+  const auto identity = store.GetIdentity();
+  const auto invitation = mandua::sync::NewInvitation();
+  store.Invite(invitation);
   std::cout << mandua::sync::ConnectionCode(
-                   {"https://" + address, identity.token, false,
+                   {"https://" + address, invitation, false,
                     mandua::sync::Fingerprint(identity)})
             << '\n';
   return 0;

@@ -66,6 +66,9 @@ interface Outside {
     /** Shows where to allow alarms on the minute. */
     fun allowExact()
 
+    /** Asks for the screen lock of the phone, if it has one, and goes on only if it is right. */
+    fun askForOwner(why: String, then: () -> Unit)
+
     /** Changes the language, also in the settings of Android. */
     fun speak(language: String)
 }
@@ -176,6 +179,8 @@ class Actions(
     fun allowNotifications() = outside.allowNotifications()
 
     fun allowExact() = outside.allowExact()
+
+    fun askForOwner(why: String, then: () -> Unit) = outside.askForOwner(why, then)
 
     /** Shows the task of a notification, or what is due if it is about several. */
     fun openReminder(tag: String) {

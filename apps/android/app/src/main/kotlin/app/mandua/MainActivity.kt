@@ -1,6 +1,7 @@
 package app.mandua
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -8,9 +9,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
@@ -114,6 +118,24 @@ class MainActivity : ComponentActivity(), Outside {
                 Uri.fromParts("package", packageName, null),
             )
         )
+    }
+
+    override fun askForOwner(why: String, then: () -> Unit) {
+        if (!getSystemService(KeyguardManager::class.java).isDeviceSecure) return then()
+        val answer =
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(
+                    result: BiometricPrompt.AuthenticationResult
+                ) = then()
+            }
+        BiometricPrompt.Builder(this)
+            .setTitle(why)
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+            .build()
+            .authenticate(CancellationSignal(), mainExecutor, answer)
     }
 
     // A notification was touched.

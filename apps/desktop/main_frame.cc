@@ -427,7 +427,7 @@ void MainFrame::ShowConnection() {
 
 void MainFrame::SyncCommand() {
   documents_->SaveAll();
-  if (!sync::DeviceJob(root_).ready()) {
+  if (connection_.refused || !sync::DeviceJob(root_).ready()) {
     SetUpSync(this);
     return;
   }
@@ -446,7 +446,7 @@ void MainFrame::SetUpSync(wxWindow* parent) {
 }
 
 void MainFrame::AddDeviceCommand() {
-  DeviceDialog(this, sync::DeviceCode(root_)).ShowModal();
+  DeviceDialog(this, root_).ShowModal();
 }
 
 void MainFrame::DevicesCommand() {

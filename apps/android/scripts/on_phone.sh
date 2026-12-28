@@ -186,6 +186,10 @@ test_app_connected() {
   journey -e class app.mandua.journeys.SyncTest#b_hears
   wait "$computer" || fail "the computer could not send its change"
   journey -e class app.mandua.journeys.SyncTest#b_namesDevices
+  journey -e class app.mandua.journeys.SyncTest#b_removesADevice
+  if on_computer sync >/dev/null 2>&1; then fail "a removed device synchronizes"; fi
+  MANDUA_CODE=$("$host/mandua-server" "$work/server" code --address 127.0.0.1:18787)
+  on_computer sync setup >/dev/null
 
   kill "$server_pid"
   wait "$server_pid" || true

@@ -52,6 +52,7 @@ import app.mandua.R
 import app.mandua.core.Device
 import app.mandua.core.DevicesState
 import app.mandua.core.Form
+import app.mandua.core.Invitation
 import app.mandua.core.tr
 
 /** While it is there the screen is left out of pictures and of the list of recent apps. */
@@ -289,46 +290,63 @@ private fun Check(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** Shows the code that connects another device. */
+/** Makes and shows the code that connects another device. */
 @Composable
 fun AddDeviceScreen(actions: Actions) {
-    var code by remember { mutableStateOf<String?>(null) }
+    val model = actions.model
+    val invitation by model.invitation.collectAsState()
     var shown by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        code = actions.model.deviceCode()
-        if (code == null) actions.places.back()
+    DisposableEffect(model) {
+        model.invite()
+        onDispose { model.endInvitation() }
     }
     Private()
-    val secret = code ?: return
+    val state = invitation ?: Invitation()
     Column(Modifier.fillMaxSize()) {
         Bar(Command.AddDevice.title.removeSuffix("..."), actions::back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text(
                 tr(
-                    "On the other device choose Connect an Always-On Device and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code gives access to your always-on device: send it only to yourself."
+                    "On the other device choose Connect an Always-On Device and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code connects one device and lasts a day. Until then it is like a password: send it only to yourself."
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Gap(20)
+            if (state.code.isEmpty()) {
+                Text(
+                    if (state.busy) tr("Making a code…") else state.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color =
+                        if (state.busy) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.error,
+                )
+                if (!state.busy) TextButton({ model.invite() }) { Text(tr("Try Again")) }
+                return@Column
+            }
             Text(
-                if (shown) secret else "mandua://" + "\u2022".repeat(24),
+                if (shown) state.code else "mandua://" + "\u2022".repeat(24),
                 Modifier.testTag("code"),
                 style =
                     MaterialTheme.typography.bodyMedium.copy(fontFamily = LocalFonts.current.code),
             )
             Row {
                 TextButton({ shown = !shown }) { Text(if (shown) tr("Hide") else tr("Show")) }
-                TextButton({ actions.copy(secret, secret = true) }) { Text(tr("Copy")) }
+                TextButton({ actions.copy(state.code, secret = true) }) { Text(tr("Copy")) }
             }
         }
     }
 }
 
 @Composable
-private fun DeviceRow(device: Device, onClick: () -> Unit) =
+private fun DeviceRow(
+    device: Device,
+    ready: Boolean,
+    onClick: () -> Unit,
+    onRemove: () -> Unit,
+) =
     Row(
         Modifier.fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(ready, onClick = onClick)
             .heightIn(min = 68.dp)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -349,14 +367,16 @@ private fun DeviceRow(device: Device, onClick: () -> Unit) =
                 else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Names(device.name, device.details, Modifier.weight(1f).padding(start = 16.dp))
+        if (!device.ours) TextButton(onRemove, enabled = ready) { Text(tr("Remove...")) }
     }
 
-/** Lists the devices that share the notes, and names them. */
+/** Lists the devices that share the notes, names them and removes them. */
 @Composable
 fun DevicesScreen(actions: Actions) {
     val model = actions.model
     val devices by model.devices.collectAsState()
     var naming by remember { mutableStateOf<Device?>(null) }
+    var removing by remember { mutableStateOf<Device?>(null) }
     DisposableEffect(model) {
         model.beginDevices()
         onDispose { model.endDevices() }
@@ -373,7 +393,8 @@ fun DevicesScreen(actions: Actions) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             for (device in state.devices) {
-                DeviceRow(device) { if (state.current && !state.busy) naming = device }
+                val ready = state.current && !state.busy
+                DeviceRow(device, ready, { naming = device }) { removing = device }
             }
             Text(
                 state.note,
@@ -389,6 +410,12 @@ fun DevicesScreen(actions: Actions) {
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Text(tr("Add Another Device"))
+        }
+    }
+    removing?.let { device ->
+        ConfirmDialog(device.removal, tr("Remove"), onDismiss = { removing = null }) {
+            // Whoever finds this phone unlocked cannot remove the others with it.
+            actions.askForOwner(tr("Remove {0}", device.name)) { model.removeDevice(device.id) }
         }
     }
     naming?.let { device ->

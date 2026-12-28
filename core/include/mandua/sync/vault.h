@@ -1,7 +1,10 @@
 #pragma once
 
+#include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mandua/sync/remote.h"
 
@@ -19,8 +22,48 @@ struct KdfCost {
 struct VaultKey {
   /** @brief Identifier of the vault. */
   std::string vault_id;
-  /** @brief Secret key bytes. */
+  /** @brief Secret bytes that never change: names of objects come from them,
+   * and the first key of their contents. */
   std::string key;
+  /** @brief Public half of the lock, which the passphrase opens; empty in a
+   * vault of the earlier form. */
+  std::string lock = {};
+  /** @brief Keys of the contents from the second on, one for each device that
+   * was removed. */
+  std::vector<std::string> later = {};
+  /** @brief The changes that brought them, in the same order. They are kept to
+   * give them back to a server that was restored from a backup. */
+  std::vector<std::string> changes = {};
+};
+
+/** @brief Gets the number of the key that encrypts what is new.
+ * @param key Unlocked vault.
+ * @return Number, from 1 on.
+ */
+[[nodiscard]] std::uint32_t KeyNumber(const VaultKey& key);
+
+/** @brief Gets the number of the key that something was sealed with.
+ * @param sealed Sealed bytes.
+ * @return Number; 1 also for what earlier versions sealed.
+ */
+[[nodiscard]] std::uint32_t KeyNumberOf(std::string_view sealed);
+
+/** @brief Gets the last change of key.
+ * @param key Unlocked vault.
+ * @return Change; empty if there was none.
+ */
+[[nodiscard]] std::string LastChange(const VaultKey& key);
+
+/** @brief Gets what tells a change of key apart.
+ * @param change Change; possibly empty, for none.
+ * @return 16 bytes.
+ */
+[[nodiscard]] std::string ChangeHash(std::string_view change);
+
+/** @brief The device needs a key that it does not have yet. */
+class KeysChanged : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
 };
 
 /** @brief A vault just created. */
@@ -45,11 +88,28 @@ struct NewVault {
 /** @brief Unlocks the vault of a server.
  * @param remote Server to use.
  * @param secret Passphrase or recovery key.
- * @return The unlocked vault.
- * @throws std::runtime_error if there is no vault, the secret is wrong or the
- * server fails.
+ * @param last Hash of a change of key that must be among those of the server;
+ * empty if none is known.
+ * @return The unlocked vault with all its keys. Its lock is empty if it is of
+ * the earlier form.
+ * @throws std::runtime_error if there is no vault, the secret is wrong, the
+ * server hides a change or it fails.
  */
-[[nodiscard]] VaultKey UnlockVault(Remote& remote, std::string_view secret);
+[[nodiscard]] VaultKey UnlockVault(Remote& remote, std::string_view secret,
+                                   std::string_view last = {});
+
+/** @brief Gives a vault of the earlier form a lock, keeping all it has.
+ * @param remote Server to use.
+ * @param key Vault without a lock.
+ * @param passphrase Its passphrase.
+ * @param cost Cost of the passphrase derivation.
+ * @return The vault, and a new recovery key: the one before stops working.
+ * @throws std::runtime_error if the passphrase is not the one that opens it,
+ * another device did it meanwhile, or the server fails.
+ */
+[[nodiscard]] NewVault RenewVault(Remote& remote, const VaultKey& key,
+                                  std::string_view passphrase,
+                                  KdfCost cost = {});
 
 /** @brief Gets the identifier under which a file is stored.
  * @param key Unlocked vault.
@@ -72,6 +132,7 @@ struct NewVault {
  * @param object_id Identifier the bytes were sealed for.
  * @param sealed Sealed bytes.
  * @return Original bytes.
+ * @throws KeysChanged if they were sealed with a later key.
  * @throws std::runtime_error if they were altered, moved or sealed with another
  * key.
  */
