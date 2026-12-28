@@ -19,7 +19,8 @@ class SpanishTest : Phone() {
     @Test
     fun followsThePhoneAndTheSettings() {
         // Nobody chose anything.
-        text("Nueva nota")
+        text("Inicio")
+        text("Notas")
         text("Tus notas en todos tus dispositivos")
         picture("spanish-start")
         tap("Conectar al servidor")
@@ -27,6 +28,7 @@ class SpanishTest : Phone() {
         text("Código de conexión")
         picture("spanish-setup")
         press("Atrás")
+        place("Notes")
         tap("Nueva nota")
         see(FIELD).text = "trabajo/Lista"
         tap("Crear")
@@ -47,7 +49,8 @@ class SpanishTest : Phone() {
         until("Android has it") { "[en]" in chosenInAndroid() }
         close()
         open()
-        text("New Note")
+        text("Home")
+        text("Tasks")
 
         // Changed in Android while the app is open, as its settings do.
         press("Settings")

@@ -26,6 +26,38 @@ that the table fits in the note, and colons in the line of dashes choose the sid
 The columns of the Markdown need not be aligned. In the terminal app, `z` shows whole a table
 that is wider than the window. See the [tables specification](../specs/0034-tables.md).
 
+## Tasks and lists
+
+*Tasks* (`Ctrl+G`) is a place of its own, beside *Home* and *Notes*. Add a task there and it is
+written in the list that you see. It needs neither a note nor a date.
+
+| | Shows |
+| --- | --- |
+| *Today* | What is overdue and due today, with the next seven days folded below |
+| *Upcoming* | Everything after today |
+| *Inbox* | Tasks that you have put in no list yet |
+| Your lists | One each, such as *House*. *New List...* makes them |
+| *In notes* | Notes that have tasks with a date |
+
+- *New Task...* (`Alt+N`) adds one from anywhere. Without a date it has none, except in *Today*.
+- *Move Task to List...* takes a task to another list, with what is indented below it.
+- A line of a checklist in an ordinary note is a task once it has a date. It stays in its note,
+  whose name is beside it. Without a date, it is only a line of that note.
+
+Lists are files too: the Inbox is `Tasks.md`, and a list named *House* is `Tasks/House.md`. All
+their checkboxes are tasks. They are not in the tree of notes, but *Quick Open* and search find
+them.
+
+*Home* (`Alt+Home`) has the last note that you used, what is due today, what comes next and the
+notes that changed lately. The apps open there, unless you turn *Open on Home* off in the settings.
+
+From the command line, `mandua today` lists what is overdue, due today and in the next seven days.
+`mandua tasks` lists your lists, and `mandua tasks House` one of them.
+`mandua add "Pay rent friday 9pm"` adds a task to the Inbox, and understands dates in English and in
+Spanish, such as `viernes 9pm`, whatever the language of Mandu'a.
+
+See the [places](../specs/0037-places.md) and [tasks](../specs/0032-tasks.md) specifications.
+
 ## Tasks with a date
 
 A line of a checklist can say when it is due, as words in its text:
@@ -84,18 +116,6 @@ the computer after synchronizing. *Reminders* in the settings turns them off on 
   your session, which does not synchronize. `mandua remind off` removes it.
 
 See the [reminders specification](../specs/0036-reminders.md).
-
-### What is due
-
-*Today* (`Ctrl+G`), above the folders, has what is due in all notes: tick it, move it to
-another day, open its note or add a task. New tasks go to the note `Tasks`, or to another
-one that you choose in the settings.
-
-`mandua today` lists what is overdue, due today and in the next seven days, from all notes.
-`mandua add "Pay rent friday 9pm"` writes a task in the note `Tasks`, and understands dates
-in English and in Spanish, such as `viernes 9pm`, whatever the language of Mandu'a. Without a
-date it is due today.
-See the [tasks specification](../specs/0032-tasks.md).
 
 ## Links between notes
 

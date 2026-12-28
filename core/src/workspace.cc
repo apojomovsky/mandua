@@ -68,6 +68,11 @@ std::string TrimParts(std::string_view name) {
   }
 }
 
+// How a new note begins.
+std::string Heading(std::string_view id) {
+  return "# " + std::string(id.substr(id.find_last_of('/') + 1)) + "\n\n";
+}
+
 constexpr const char* kTrashed = ".mandua/trashed";
 // What can be put back; the rest stays in the trash.
 constexpr std::size_t kRestorable = 50;
@@ -136,6 +141,8 @@ std::vector<std::string> Workspace::Tree() const {
   for (const auto& folder : store_.EmptyFolders()) {
     result.push_back(folder + "/");
   }
+  // Those have a place of their own.
+  std::erase_if(result, IsTaskList);
   std::sort(result.begin(), result.end(), TreeOrder);
   return result;
 }
@@ -159,7 +166,9 @@ void Workspace::RefreshIndex() {
   }
   // The listing is reused while the user types, as long as the index is.
   if (index_stale_) {
-    ids_ = index_->Refresh(store_);
+    stamps_ = index_->Refresh(store_);
+    ids_.clear();
+    for (const auto& stamp : stamps_) ids_.push_back(stamp.id);
     std::sort(ids_.begin(), ids_.end(), TreeOrder);
     index_stale_ = false;
   }
@@ -215,16 +224,14 @@ std::optional<std::pair<std::string, std::string>> Workspace::EditTask(
 }
 
 std::string Workspace::AddTask(std::string_view id, std::string_view text,
-                               const Moment& now) {
+                               const Moment& now, bool dated) {
   const auto name = TrimParts(id);
   std::string line;
   {
     const std::lock_guard lock(FilesMutex());
     const auto contents = store_.Read(name);
-    const auto added = mandua::AddTask(
-        contents.value_or("# " + name.substr(name.find_last_of('/') + 1) +
-                          "\n\n"),
-        text, now);
+    const auto added =
+        mandua::AddTask(contents.value_or(Heading(name)), text, now, dated);
     if (!added) throw std::invalid_argument(Tr("The task has no text"));
     store_.Save(name, *added);
     const auto last = Trim(*added);
@@ -232,6 +239,80 @@ std::string Workspace::AddTask(std::string_view id, std::string_view text,
   }
   Announce();
   return line;
+}
+
+std::vector<DueTask> Workspace::Tasks() {
+  RefreshIndex();
+  return index_->Tasks();
+}
+
+std::vector<std::string> Workspace::TaskLists() {
+  RefreshIndex();
+  std::vector<std::string> lists;
+  std::copy_if(ids_.begin(), ids_.end(), std::back_inserter(lists),
+               [](const std::string& id) {
+                 return id != kInbox && IsTaskList(id);
+               });
+  return lists;
+}
+
+std::string Workspace::CreateTaskList(std::string_view name) {
+  return Create(std::string(kInbox) + "/" + std::string(name));
+}
+
+std::optional<std::vector<Rewrite>> Workspace::MoveTask(std::string_view id,
+                                                        std::size_t line,
+                                                        std::string_view text,
+                                                        std::string_view to) {
+  const auto name = TrimParts(to);
+  if (name == id) return std::nullopt;
+  std::vector<Rewrite> written;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto from = store_.Read(id);
+    if (!from) return std::nullopt;
+    const auto there = store_.Read(name).value_or(Heading(name));
+    auto moved = mandua::MoveTask(*from, line, text, there);
+    if (!moved) return std::nullopt;
+    written = {{name, there, std::move(moved->to)},
+               {std::string(id), *from, std::move(moved->from)}};
+    for (const auto& one : written) store_.Save(one.id, one.after);
+  }
+  Announce();
+  return written;
+}
+
+bool Workspace::TakeBack(const std::vector<Rewrite>& rewrites) {
+  {
+    const std::lock_guard lock(FilesMutex());
+    for (const auto& one : rewrites) {
+      if (store_.Read(one.id) != one.after) return false;
+    }
+    for (auto one = rewrites.rbegin(); one != rewrites.rend(); ++one) {
+      store_.Save(one->id, one->before);
+    }
+  }
+  Announce();
+  return true;
+}
+
+std::vector<NoteStamp> Workspace::LastChanged(std::size_t limit) {
+  RefreshIndex();
+  auto stamps = stamps_;
+  std::erase_if(stamps, [](const NoteStamp& one) {
+    return IsTaskList(one.id);
+  });
+  const auto end = stamps.begin() +
+                   static_cast<std::ptrdiff_t>(std::min(limit, stamps.size()));
+  std::partial_sort(stamps.begin(), end, stamps.end(),
+                    [](const NoteStamp& one, const NoteStamp& other) {
+                      if (one.modified != other.modified) {
+                        return one.modified > other.modified;
+                      }
+                      return one.id < other.id;
+                    });
+  stamps.erase(end, stamps.end());
+  return stamps;
 }
 
 std::vector<OutgoingLink> Workspace::Links(std::string_view id) const {
@@ -268,7 +349,7 @@ std::string Workspace::Create(std::string_view name) {
   }
   {
     const std::lock_guard lock(FilesMutex());
-    store_.Save(id, "# " + id.substr(id.find_last_of('/') + 1) + "\n\n");
+    store_.Save(id, Heading(id));
   }
   Announce();
   return id;

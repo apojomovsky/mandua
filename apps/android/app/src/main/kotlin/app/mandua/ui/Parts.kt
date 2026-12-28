@@ -46,7 +46,7 @@ fun Bar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) SignButton(R.drawable.icon_back, tr("Back"), onClick = onBack)
-        else Spacer(Modifier.width(16.dp))
+        else Spacer(Modifier.width(12.dp))
         Text(
             title,
             Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },

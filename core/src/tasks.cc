@@ -194,7 +194,71 @@ std::string TitleOf(const std::string& text) {
   return title;
 }
 
+// How far a line is indented, in columns.
+std::size_t Indent(std::string_view line) {
+  std::size_t columns = 0;
+  for (const char c : line) {
+    if (c == '\t') {
+      columns += 4 - columns % 4;
+    } else if (c == ' ') {
+      ++columns;
+    } else {
+      break;
+    }
+  }
+  return columns;
+}
+
+bool IsBlank(std::string_view line) {
+  return std::all_of(line.begin(), line.end(), Blank);
+}
+
+// A task shown elsewhere: the nearest line like it, if there is any.
+std::optional<Task> FindTask(std::string_view source, std::size_t line,
+                             std::string_view text) {
+  const auto distance = [line](const Task& task) {
+    return task.line > line ? task.line - line : line - task.line;
+  };
+  std::optional<Task> found;
+  for (auto& task : TasksIn(source)) {
+    if (task.source != text) continue;
+    if (!found || distance(task) < distance(*found)) found = std::move(task);
+  }
+  return found;
+}
+
+// Adds lines at the end of a note, which use a plain line end.
+std::string Append(std::string_view source, std::string_view lines) {
+  const bool carriage = source.find("\r\n") != std::string_view::npos;
+  const std::string end = carriage ? "\r\n" : "\n";
+  std::string contents(source);
+  while (!contents.empty() &&
+         (contents.back() == '\n' || Blank(contents.back()))) {
+    contents.pop_back();
+  }
+  if (!contents.empty()) {
+    // After other tasks, or what is below one, it is one more of the same list.
+    const LiveView view = markdown::ViewLive(contents);
+    const Range last = LineAt(contents, contents.size());
+    const bool listed = BoxIn(view, last) || Indent(Part(contents, last)) >= 2;
+    contents += listed ? end : end + end;
+  }
+  for (const char c : lines) c == '\n' ? contents += end : contents += c;
+  return contents + end;
+}
+
 }  // namespace
+
+bool IsTaskList(std::string_view id) {
+  return id == kInbox ||
+         (id.starts_with(kInbox) && id.substr(kInbox.size()).starts_with('/'));
+}
+
+std::string TaskListName(std::string_view id) {
+  if (id == kInbox) return Tr("Inbox");
+  if (IsTaskList(id)) return std::string(id.substr(kInbox.size() + 1));
+  return std::string(id.substr(id.find_last_of('/') + 1));
+}
 
 std::optional<DueWords> FindDue(std::string_view text) {
   const auto day = FindDay(text);
@@ -245,6 +309,22 @@ std::vector<Task> TasksIn(std::string_view source, bool dated) {
   const LiveView view = markdown::ViewLive(source);
   std::size_t line = 1;
   std::size_t counted = 0;
+  // Where the last task that is no step is, to know what is under it.
+  std::optional<Range> parent;
+  const auto is_step = [&](Range whole) {
+    if (!parent) return false;
+    const auto indent = Indent(Part(source, *parent));
+    for (std::size_t at = parent->end; at < whole.end;) {
+      const auto next = source.find('\n', at);
+      if (next == std::string_view::npos) return false;
+      const Range below = LineAt(source, next + 1);
+      const auto shown = Part(source, below);
+      if (!IsBlank(shown) && Indent(shown) <= indent) return false;
+      if (below.begin == whole.begin) return true;
+      parent->end = at = below.end;
+    }
+    return false;
+  };
   for (const Glyph& glyph : view.glyphs) {
     if (glyph.kind != Glyph::Kind::kTask) continue;
     line += static_cast<std::size_t>(std::count(
@@ -252,6 +332,8 @@ std::vector<Task> TasksIn(std::string_view source, bool dated) {
         source.begin() + static_cast<std::ptrdiff_t>(glyph.begin), '\n'));
     counted = glyph.begin;
     const Range whole = LineAt(source, glyph.begin);
+    const bool step = is_step(whole);
+    if (!step) parent = whole;
     const Range text{TextOf(glyph, whole), whole.end};
     Dated parts{std::string(Part(source, text)),
                 TaskText(source, view, text.begin, text.end)};
@@ -263,7 +345,8 @@ std::vector<Task> TasksIn(std::string_view source, bool dated) {
     tasks.push_back({line, whole.begin, glyph.done,
                      words ? std::optional(words->due) : std::nullopt,
                      words ? words->repeat : std::nullopt,
-                     std::string(Part(source, whole)), TitleOf(parts.text)});
+                     std::string(Part(source, whole)), TitleOf(parts.text),
+                     step});
   }
   return tasks;
 }
@@ -488,14 +571,7 @@ std::optional<TextEdit> ChangeTask(std::string_view source, std::size_t line,
                                    std::string_view text,
                                    const TaskChange& change, Day today) {
   // The same line may have moved, and may be there more than once.
-  std::optional<Task> found;
-  const auto distance = [line](const Task& task) {
-    return task.line > line ? task.line - line : line - task.line;
-  };
-  for (auto& task : TasksIn(source)) {
-    if (task.source != text) continue;
-    if (!found || distance(task) < distance(*found)) found = std::move(task);
-  }
+  const auto found = FindTask(source, line, text);
   if (!found) return std::nullopt;
   const Range range{found->begin, found->begin + found->source.size()};
   TextEdit edit{range.begin, range.end, found->source, 0, 0};
@@ -520,7 +596,8 @@ std::optional<TextEdit> ChangeTask(std::string_view source, std::size_t line,
 }
 
 std::optional<std::string> AddTask(std::string_view source,
-                                   std::string_view text, const Moment& now) {
+                                   std::string_view text, const Moment& now,
+                                   bool dated) {
   std::string task(text);
   std::replace(task.begin(), task.end(), '\n', ' ');
   const auto first = task.find_first_not_of(" \t\r");
@@ -531,23 +608,42 @@ std::optional<std::string> AddTask(std::string_view source,
   if (const auto typed = FindTypedDue(line, markdown::ViewLive(line), 0, now)) {
     line.replace(typed->begin, typed->end - typed->begin,
                  WordsFor(typed->due, typed->repeat));
-  } else if (!DueAt(line, 0)) {
+  } else if (dated && !DueAt(line, 0)) {
     line += " " + WordsFor({now.day});
   }
-  const bool carriage = source.find("\r\n") != std::string_view::npos;
-  const std::string end = carriage ? "\r\n" : "\n";
-  std::string contents(source);
-  while (!contents.empty() &&
-         (contents.back() == '\n' || Blank(contents.back()))) {
-    contents.pop_back();
+  return Append(source, line);
+}
+
+std::optional<TaskMove> MoveTask(std::string_view from, std::size_t line,
+                                 std::string_view text, std::string_view to) {
+  const auto task = FindTask(from, line, text);
+  if (!task) return std::nullopt;
+  const auto indent = Indent(task->source);
+  // Its own indentation is of no use there, nor below it.
+  const auto shift = task->source.find_first_not_of(" \t");
+  std::string lines = task->source.substr(shift);
+  std::size_t end = task->begin + task->source.size();
+  std::string gap;
+  for (std::size_t at = end;;) {
+    const auto next = from.find('\n', at);
+    if (next == std::string_view::npos) break;
+    const Range below = LineAt(from, next + 1);
+    const auto shown = Part(from, below);
+    at = below.end;
+    if (IsBlank(shown)) {
+      gap += '\n';
+      continue;
+    }
+    if (Indent(shown) <= indent) break;
+    lines += gap + '\n' + std::string(shown.substr(shift));
+    gap.clear();
+    end = below.end;
   }
-  if (!contents.empty()) {
-    // After other tasks it is one more of the same list.
-    const LiveView view = markdown::ViewLive(contents);
-    const Range last = LineAt(contents, contents.size());
-    contents += BoxIn(view, last) ? end : end + end;
-  }
-  return contents + line + end;
+  if (end < from.size() && from[end] == '\r') ++end;
+  if (end < from.size() && from[end] == '\n') ++end;
+  std::string left(from.substr(0, task->begin));
+  left += from.substr(end);
+  return TaskMove{std::move(left), Append(to, lines)};
 }
 
 Agenda MakeAgenda(std::vector<DueTask> tasks, Day today, int ahead) {

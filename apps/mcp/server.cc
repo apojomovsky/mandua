@@ -369,13 +369,39 @@ Json Told(const DueTask& one) {
   Json told = {{"id", one.id},
                {"line", task.line},
                {"text", IsValidUtf8(task.source) ? task.source : ""},
-               {"title", IsValidUtf8(task.title) ? task.title : ""},
-               {"due", WriteDay(task.due->day)}};
+               {"title", IsValidUtf8(task.title) ? task.title : ""}};
+  if (!task.due) return told;
+  told["due"] = WriteDay(task.due->day);
   if (task.due->time) told["at"] = WriteTime(*task.due->time);
   if (!task.due->reminds.empty()) {
     told["remind"] = RemindWord(task.due->reminds);
   }
   return told;
+}
+
+// The note of a list, which is told by its name.
+std::string ListNote(const Json& arguments) {
+  const auto name = Text(arguments, "list");
+  // In any language of the app, it is the same file.
+  if (name == "Inbox" || name == TaskListName(kInbox)) {
+    return std::string(kInbox);
+  }
+  return std::string(kInbox) + "/" + name;
+}
+
+// All tasks of a list, with or without a date.
+Json TasksOfList(Workspace& workspace, const std::string& id) {
+  const auto lists = workspace.TaskLists();
+  if (id != kInbox &&
+      std::find(lists.begin(), lists.end(), id) == lists.end()) {
+    throw std::invalid_argument("There is no such list");
+  }
+  Json all = Json::array();
+  std::size_t total = 0;
+  for (const auto& one : workspace.Tasks()) {
+    if (one.id == id && ++total <= kLimit) all.push_back(Told(one));
+  }
+  return {{"today", WriteDay(Now().day)}, {"tasks", all}, {"total", total}};
 }
 
 Json ListTasks(Workspace& workspace, const Json& arguments) {
@@ -387,6 +413,9 @@ Json ListTasks(Workspace& workspace, const Json& arguments) {
     ahead = DaysBetween(now.day, *day);
   }
   workspace.InvalidateIndex();
+  if (arguments.contains("list")) {
+    return TasksOfList(workspace, ListNote(arguments));
+  }
   const auto agenda = workspace.DueTasks(now.day, ahead);
   Json result = {{"today", WriteDay(now.day)}};
   const auto list = [&result](const char* name,
@@ -402,18 +431,60 @@ Json ListTasks(Workspace& workspace, const Json& arguments) {
   list("later", agenda.soon);
   result["total"] =
       agenda.overdue.size() + agenda.today.size() + agenda.soon.size();
+  Json lists = Json::array({"Inbox"});
+  for (const auto& id : workspace.TaskLists()) {
+    lists.push_back(TaskListName(id));
+  }
+  result["lists"] = lists;
   return result;
 }
 
 Json AddTask(Workspace& workspace, const Json& arguments) {
-  const auto id = arguments.contains("id")
-                      ? Text(arguments, "id")
-                      : LoadSettings(workspace.Root()).task_note;
+  if (arguments.contains("id") && arguments.contains("list")) {
+    throw std::invalid_argument("A task goes to a `list` or to a note, `id`");
+  }
+  const auto id = arguments.contains("id")     ? Text(arguments, "id")
+                  : arguments.contains("list") ? ListNote(arguments)
+                                               : std::string(kInbox);
   const auto text = Text(arguments, "text");
   return {{"id", id}, {"text", workspace.AddTask(id, text, Now())}};
 }
 
+std::size_t LineOf(const Json& arguments) {
+  const auto found = arguments.find("line");
+  if (found == arguments.end()) return 1;
+  if (found->is_number_unsigned()) return found->get<std::size_t>();
+  return static_cast<std::size_t>(
+      std::strtoul(Argument(arguments, "line").c_str(), nullptr, 10));
+}
+
+[[noreturn]] void ThrowChanged() {
+  throw std::invalid_argument(
+      "That task changed since it was read. List the tasks again, then "
+      "retry.");
+}
+
+// To another list, which is made if it is not there.
+Json FileTask(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  for (const char* other : {"done", "due", "remind"}) {
+    if (arguments.contains(other)) {
+      throw std::invalid_argument("`list` goes by itself: change it before");
+    }
+  }
+  if (!IsTaskList(id)) {
+    throw std::invalid_argument(
+        "Only tasks of lists go to another; this one is part of a note");
+  }
+  const auto to = ListNote(arguments);
+  if (!workspace.MoveTask(id, LineOf(arguments), Text(arguments, "text"), to)) {
+    ThrowChanged();
+  }
+  return {{"id", to}};
+}
+
 Json ChangeTask(Workspace& workspace, const Json& arguments) {
+  if (arguments.contains("list")) return FileTask(workspace, arguments);
   const auto id = Argument(arguments, "id");
   const auto text = Text(arguments, "text");
   TaskChange change;
@@ -452,19 +523,9 @@ Json ChangeTask(Workspace& workspace, const Json& arguments) {
     change.due->reminds = reminds;
     change.move = true;
   }
-  std::size_t line = 1;
-  if (const auto found = arguments.find("line"); found != arguments.end()) {
-    line = found->is_number_unsigned()
-               ? found->get<std::size_t>()
-               : static_cast<std::size_t>(std::strtoul(
-                     Argument(arguments, "line").c_str(), nullptr, 10));
-  }
-  const auto changed = workspace.EditTask(id, line, text, change, Now().day);
-  if (!changed) {
-    throw std::invalid_argument(
-        "That task changed since it was read. List the tasks again, then "
-        "retry.");
-  }
+  const auto changed =
+      workspace.EditTask(id, LineOf(arguments), text, change, Now().day);
+  if (!changed) ThrowChanged();
   Json result = {{"id", id}, {"revision", Revision(changed->second)}};
   if (change.done == true && !change.move) {
     const auto tick = TickTask(text, 0, Now().day);
@@ -527,26 +588,30 @@ constexpr std::array<Tool, 22> kTools = {{
      "`- [ ] Pay rent due:2027-01-31 at:21:00`. `until` is the last day, as "
      "2027-01-31; if absent, a week from today. The user is reminded at the "
      "time of a task, unless `remind` says otherwise; without a time, only if "
-     "it is there.",
-     "until?", true, false, ListTasks},
+     "it is there. `lists` has the names of the user's lists of tasks, whose "
+     "tasks need no date: with `list`, which is one of them, all of its tasks "
+     "are given instead.",
+     "until? list?", true, false, ListTasks},
     {"add_task",
-     "Add a task at the end of a note, by default the one the user has for "
-     "that. The text may end with a date in English or Spanish, like "
-     "`tomorrow 9pm`, or how it repeats, like `every friday 9pm` or `every 2 "
-     "weeks`; without one it is due today. After the date it may say "
+     "Add a task to the Inbox, or to a `list`, which is made if there is none "
+     "with that name, or to a note, `id`. The text may end with a date in "
+     "English or Spanish, like `tomorrow 9pm`, or how it repeats, like `every "
+     "friday 9pm` or `every 2 weeks`; without one the task has none, and in a "
+     "note it is then only a line. After the date it may say "
      "when to remind: `remind:10m`, "
      "`remind:1h`, `remind:1d` or `remind:2w` before its time, "
      "`remind:09:00`, several like `remind:0m,1h,1d`, or `remind:no`. Days and "
      "weeks are at 09:00 for a task without a time.",
-     "text id?", false, false, AddTask},
+     "text list? id?", false, false, AddTask},
     {"change_task",
      "Tick or move a task. `id`, `line` and `text` are as list_tasks gives "
      "them. `done` is true or false; one that repeats goes to its next date "
      "instead, told as `next`. `due` is a date like `2027-01-31 21:00` "
      "or `next friday`, or `none` to take it away. `remind` is `10m`, `1h`, "
      "`1d` or `2w` before its time, a time like `09:00`, several of them like "
-     "`0m,1h,1d`, `no`, or `default` for the usual.",
-     "id line text done? due? remind?", false, true, ChangeTask},
+     "`0m,1h,1d`, `no`, or `default` for the usual. `list`, without any of "
+     "those, moves a task of a list to another one, which is made if needed.",
+     "id line text done? due? remind? list?", false, true, ChangeTask},
     {"export_pdf",
      "Get a note as a PDF file, to share or print. It writes nothing: the file "
      "is in the result. `format` is `page`, `phone` to be read on one, or "

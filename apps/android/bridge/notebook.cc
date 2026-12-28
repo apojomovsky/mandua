@@ -34,9 +34,9 @@
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/tasks.h"
+#include "mandua/tasks_view.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
-#include "mandua/today.h"
 #include "mandua/wiki_links.h"
 #include "mandua/workspace.h"
 
@@ -199,7 +199,7 @@ Json Told(const Settings& settings) {
           {"autoSync", settings.auto_sync},
           {"reminders", settings.reminders},
           {"language", settings.language},
-          {"taskNote", settings.task_note},
+          {"startHome", settings.start_home},
           {"autosaveMs", settings.autosave_ms}};
 }
 
@@ -218,18 +218,39 @@ Json Told(const std::optional<Due>& due) {
            due && !due->reminds.empty() ? WriteReminds(due->reminds) : ""}};
 }
 
-const char* NameOf(TodayRow::Kind kind) {
+const char* NameOf(TaskRow::Kind kind) {
   switch (kind) {
-    case TodayRow::Kind::kHeading:
+    case TaskRow::Kind::kHeading:
       return "heading";
-    case TodayRow::Kind::kTask:
+    case TaskRow::Kind::kTask:
       return "task";
-    case TodayRow::Kind::kFold:
+    case TaskRow::Kind::kFold:
       return "fold";
-    case TodayRow::Kind::kRemark:
+    case TaskRow::Kind::kRemark:
       return "remark";
+    case TaskRow::Kind::kMore:
+      return "more";
+    case TaskRow::Kind::kContinue:
+      return "continue";
+    case TaskRow::Kind::kNote:
+      return "note";
   }
   return "remark";
+}
+
+constexpr std::pair<const char*, TaskScope::Kind> kScopes[] = {
+    {"home", TaskScope::Kind::kHome},
+    {"today", TaskScope::Kind::kToday},
+    {"upcoming", TaskScope::Kind::kUpcoming},
+    {"note", TaskScope::Kind::kNote},
+};
+
+Json Told(const TaskScope& scope) {
+  Json told = {{"id", scope.id}};
+  for (const auto& [name, kind] : kScopes) {
+    if (kind == scope.kind) told["kind"] = name;
+  }
+  return told;
 }
 
 // What the settings of the app offer; the file may have more.
@@ -309,7 +330,7 @@ class Notebook::Impl {
         workspace_(root),
         visits_(root),
         settings_(LoadSettings(root)),
-        today_(workspace_),
+        board_(workspace_),
         reminders_(workspace_) {}
 
   ~Impl() {
@@ -375,14 +396,16 @@ class Notebook::Impl {
         {"follow", &Impl::Follow},
         {"linkNames", &Impl::LinkNames},
         {"linkedFile", &Impl::FileOf},
-        // Tasks with dates.
-        {"today", &Impl::Today},
+        // Tasks, and the home.
+        {"tasks", &Impl::Tasks},
+        {"showTasks", &Impl::ShowTasks},
+        {"fileTask", &Impl::FileTask},
+        {"createList", &Impl::CreateList},
         {"tickTask", &Impl::TickTask},
         {"moveTask", &Impl::MoveTask},
         {"addTask", &Impl::AddTask},
         {"undoTask", &Impl::UndoTask},
         {"foldTasks", &Impl::FoldTasks},
-        {"leaveToday", &Impl::LeaveToday},
         {"dateForm", &Impl::DateForm},
         {"remind", &Impl::Remind},
         {"remindDone", &Impl::RemindDone},
@@ -710,39 +733,65 @@ class Notebook::Impl {
             {"edit", Told(WriteTypedDue(*typed), text, units)}};
   }
 
-  // What is due, read again.
-  Json Today(const Json& /*input*/) {
-    today_.Refresh(Now());
-    return ToldToday(true);
+  // The tasks that are shown, read again.
+  Json Tasks(const Json& /*input*/) {
+    board_.Refresh(Now());
+    return ToldTasks(true);
   }
 
-  Json ToldToday(bool done) const {
+  Json ShowTasks(const Json& input) {
+    TaskScope scope{TaskScope::Kind::kToday, input.value("id", std::string())};
+    for (const auto& [name, kind] : kScopes) {
+      if (Text(input, "kind") == name) scope.kind = kind;
+    }
+    board_.Show(scope, Now());
+    return ToldTasks(true);
+  }
+
+  Json ToldTasks(bool done) const {
     Json rows = Json::array();
-    for (const auto& row : today_.Rows()) {
+    for (std::size_t i = 0; i < board_.Rows().size(); ++i) {
+      const auto& row = board_.Rows()[i];
       const auto& task = row.task.task;
       rows.push_back({{"kind", NameOf(row.kind)},
                       {"title", row.title},
                       {"when", row.when},
                       {"note", row.note},
+                      {"linked", row.linked},
                       {"overdue", row.overdue},
                       {"open", row.open},
                       {"done", task.done},
                       {"id", row.task.id},
                       {"source", task.source},
                       {"line", task.line},
+                      {"files", board_.CanFile(i)},
                       {"date", Told(task.due)}});
     }
+    Json entries = Json::array();
+    for (const auto& entry : board_.Entries()) {
+      entries.push_back(
+          {{"scope", Told(entry.scope)},
+           {"name", entry.name},
+           {"count", entry.count},
+           {"list", IsTaskList(entry.scope.id)},
+           {"own", entry.scope.id != kInbox && IsTaskList(entry.scope.id)}});
+    }
+    const auto today = Now().day;
     return {{"rows", rows},
-            {"count", today_.Count()},
-            {"day", WriteDay(Now().day)},
+            {"entries", entries},
+            {"scope", Told(board_.Scope())},
+            {"title", board_.Title()},
+            {"count", board_.Count()},
+            {"day", WriteDay(today)},
+            {"dayName", LongDay(today)},
             {"found", done}};
   }
 
   // The row that is meant, unless the view was read again since.
   std::optional<std::size_t> RowOf(const Json& input) const {
     const auto row = Number(input, "row");
-    const auto& rows = today_.Rows();
-    if (row >= rows.size() || rows[row].kind != TodayRow::Kind::kTask ||
+    const auto& rows = board_.Rows();
+    if (row >= rows.size() || rows[row].kind != TaskRow::Kind::kTask ||
         rows[row].task.task.source != Text(input, "source")) {
       return std::nullopt;
     }
@@ -751,29 +800,49 @@ class Notebook::Impl {
 
   Json TickTask(const Json& input) {
     const auto row = RowOf(input);
-    return ToldToday(row && today_.Tick(*row, Now()));
+    return ToldTasks(row && board_.Tick(*row, Now()));
   }
 
   Json MoveTask(const Json& input) {
     const auto row = RowOf(input);
-    return ToldToday(row && today_.Move(*row, DueOf(input), Now()));
+    return ToldTasks(row && board_.Move(*row, DueOf(input), Now()));
   }
 
+  // To the list with that name, which is made if needed.
+  Json FileTask(const Json& input) {
+    const auto row = RowOf(input);
+    return ToldTasks(row &&
+                     board_.File(*row, ListNamed(Text(input, "list")), Now()));
+  }
+
+  std::string ListNamed(const std::string& name) const {
+    for (const auto& entry : board_.Entries()) {
+      if (IsTaskList(entry.scope.id) && entry.name == name) {
+        return entry.scope.id;
+      }
+    }
+    return std::string(kInbox) + "/" + name;
+  }
+
+  Json CreateList(const Json& input) {
+    const auto id = workspace_.CreateTaskList(Text(input, "name"));
+    board_.Show({TaskScope::Kind::kNote, id}, Now());
+    return ToldTasks(true);
+  }
+
+  // `added` is the name of the list, or the note, that it went to.
   Json AddTask(const Json& input) {
-    today_.Add(settings_.task_note, Text(input, "text"), Now());
-    return ToldToday(true);
+    const auto id = board_.Add(Text(input, "text"), Now());
+    Json told = ToldTasks(true);
+    told["added"] = TaskListName(id);
+    return told;
   }
 
-  Json UndoTask(const Json& /*input*/) { return ToldToday(today_.Undo(Now())); }
+  Json UndoTask(const Json& /*input*/) { return ToldTasks(board_.Undo(Now())); }
 
   Json FoldTasks(const Json& /*input*/) {
-    today_.Fold(Now());
-    return ToldToday(true);
-  }
-
-  Json LeaveToday(const Json& /*input*/) {
-    today_.Leave();
-    return Today({});
+    board_.Fold(Now());
+    return ToldTasks(true);
   }
 
   // One step of the form that asks for a date, which begins with `open`.
@@ -926,7 +995,7 @@ class Notebook::Impl {
     change("autoSync", settings_.auto_sync);
     change("reminders", settings_.reminders);
     change("language", settings_.language);
-    change("taskNote", settings_.task_note);
+    change("startHome", settings_.start_home);
     SaveSettings(root_, settings_);
     if (sync_) sync_->SetEnabled(settings_.auto_sync);
     return Told(settings_);
@@ -1105,6 +1174,7 @@ class Notebook::Impl {
   // Overloads above are of the file, which this one would hide.
   static Json Told(const Settings& settings) { return android::Told(settings); }
   static Json Told(const std::optional<Due>& due) { return android::Told(due); }
+  static Json Told(const TaskScope& scope) { return android::Told(scope); }
   static Json Told(const pdf::Format& format) { return android::Told(format); }
   static Json Told(const std::optional<markdown::TextEdit>& edit,
                    std::string_view source, const Units& units) {
@@ -1162,7 +1232,7 @@ class Notebook::Impl {
   std::string shown_;
   Settings settings_;
   std::optional<Finder> finder_;
-  TodayView today_;
+  TasksView board_;
   Reminders reminders_;
   std::optional<DatePicker> picker_;
   // Held for what the thread that synchronizes also uses.

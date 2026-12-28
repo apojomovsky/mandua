@@ -115,6 +115,22 @@ headerbar {
 }
 .mandua-row { background-color: @sidebar@; }
 .mandua-row > image { margin: 0 8px 0 12px; }
+.mandua-places {
+  background-color: @surface@; border: 1px solid @border@; border-radius: 8px;
+  padding: 1px;
+}
+.mandua-places > button {
+  min-width: 0; min-height: @24px@; padding: 0 10px; box-shadow: none;
+  background-color: transparent; border: none; border-radius: 6px;
+}
+.mandua-places > button label {
+  color: @muted@; font-family: Inter; font-size: @10pt@; margin-left: 7px;
+}
+.mandua-places > button:hover label { color: @text@; }
+.mandua-places > button.on { background-color: @row@; }
+.mandua-places > button.on label { color: @bright@; }
+.mandua-places > button label.count,
+.mandua-places > button.on label.count { color: @accent@; }
 .mandua-row > label {
   color: @muted@; font-family: Inter; font-size: @10pt@; margin: 0 12px;
 }
@@ -158,7 +174,7 @@ void ApplyGtkStyle(bool light) {
     }
   };
   put("10pt", points + "pt");
-  for (const int length : {4, 14, 28, 30, 38}) {
+  for (const int length : {4, 14, 28, 30, 38, 24}) {
     put(std::to_string(length) + "px", pixels(length));
   }
   put("sidebar", css(theme.sidebar));

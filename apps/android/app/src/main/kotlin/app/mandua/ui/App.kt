@@ -8,14 +8,30 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,11 +43,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.R
 import app.mandua.core.tr
 import kotlinx.coroutines.delay
 
@@ -41,7 +62,7 @@ private fun AskToNotify(actions: Actions) {
     val reminds by actions.model.reminds.collectAsState()
     val settings by actions.model.settings.collectAsState()
     var asked by remember { mutableStateOf(actions.askedToNotify) }
-    val calm = actions.places.here == Place.Notes || actions.places.here == Place.Today
+    val calm = actions.places.here in roots
     if (!reminds || !settings.reminders || actions.notifies || asked || !calm) return
     ConfirmDialog(
         tr("You have tasks with an hour. Let Mandu'a remind you of them?"),
@@ -100,39 +121,110 @@ fun App(actions: Actions) {
     }
     Look(colours, settings.light) {
         val under = if (places.here == Place.Notes) colours.sidebar else colours.surface
+        // Room for the keyboard is worth more than the bar.
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val bar = places.here in roots && !typing
+        val sides = if (bar) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else null
+        val insets = WindowInsets.safeDrawing
         CompositionLocalProvider(LocalContentColor provides colours.text.shown) {
-            Box(
-                Modifier.fillMaxSize().background(under.shown).safeDrawingPadding().semantics {
+            Column(
+                Modifier.fillMaxSize().background(under.shown).semantics {
                     testTagsAsResourceId = true
                 }
             ) {
-                AnimatedContent(
-                    places.here,
-                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) },
-                    contentKey = { it::class },
-                    label = "screen",
-                ) { place ->
-                    when (place) {
-                        Place.Notes -> NotesScreen(actions)
-                        Place.Find -> FindScreen(actions)
-                        Place.Note -> NoteScreen(actions)
-                        Place.Today -> TodayScreen(actions)
-                        Place.Setup -> SetupScreen(actions)
-                        Place.AddDevice -> AddDeviceScreen(actions)
-                        Place.Devices -> DevicesScreen(actions)
-                        Place.Settings -> SettingsScreen(actions)
-                        Place.About -> AboutScreen(actions)
-                        Place.Licences -> LicencesScreen(actions)
-                        is Place.Diagram -> DiagramScreen(actions, place)
+                Box(
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(if (sides == null) insets else insets.only(sides))
+                ) {
+                    AnimatedContent(
+                        places.here,
+                        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) },
+                        contentKey = { it::class },
+                        label = "screen",
+                    ) { place ->
+                        when (place) {
+                            Place.Home -> HomeScreen(actions)
+                            Place.Notes -> NotesScreen(actions)
+                            Place.Tasks -> TasksScreen(actions)
+                            Place.Find -> FindScreen(actions)
+                            Place.Note -> NoteScreen(actions)
+                            Place.Setup -> SetupScreen(actions)
+                            Place.AddDevice -> AddDeviceScreen(actions)
+                            Place.Devices -> DevicesScreen(actions)
+                            Place.Settings -> SettingsScreen(actions)
+                            Place.About -> AboutScreen(actions)
+                            Place.Licences -> LicencesScreen(actions)
+                            is Place.Diagram -> DiagramScreen(actions, place)
+                        }
                     }
+                    AskToNotify(actions)
+                    SnackbarHost(
+                        snackbar,
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = if (places.here in roots) 84.dp else 56.dp),
+                    )
                 }
-                AskToNotify(actions)
-                SnackbarHost(
-                    snackbar,
-                    Modifier.align(Alignment.BottomCenter)
-                        .padding(bottom = if (places.here == Place.Notes) 92.dp else 56.dp),
-                )
+                if (bar) PlacesBar(actions)
             }
         }
+    }
+}
+
+/** The places of the app, at the bottom. */
+@Composable
+private fun PlacesBar(actions: Actions) {
+    val colours = LocalColours.current
+    val board by actions.model.tasks.collectAsState()
+    val sides = WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+    Row(
+        Modifier.fillMaxWidth()
+            .background(colours.sidebar.shown)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+            .heightIn(min = 64.dp)
+            .selectableGroup()
+    ) {
+        listOf(
+                Triple(Place.Home, Command.Home, R.drawable.icon_home),
+                Triple(Place.Notes, Command.Notes, R.drawable.icon_note),
+                Triple(Place.Tasks, Command.TaskLists, R.drawable.icon_check_box),
+            )
+            .forEach { (place, command, icon) ->
+                val here = actions.places.here == place
+                Column(
+                    Modifier.weight(1f)
+                        .selectable(here, role = Role.Tab) { actions.run(command) }
+                        .testTag("place${command.name}")
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(if (here) colours.raised.shown else colours.sidebar.shown)
+                            .padding(horizontal = 18.dp, vertical = 4.dp)
+                    ) {
+                        Sign(
+                            icon,
+                            Modifier.size(22.dp),
+                            if (here) colours.accent.shown else colours.muted.shown,
+                        )
+                        if (place == Place.Tasks && board.count > 0) {
+                            Text(
+                                board.count.toString(),
+                                Modifier.align(Alignment.TopEnd)
+                                    .offset(x = 14.dp, y = (-4).dp)
+                                    .testTag("due"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colours.accent.shown,
+                            )
+                        }
+                    }
+                    Text(
+                        command.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (here) colours.bright.shown else colours.muted.shown,
+                    )
+                }
+            }
     }
 }

@@ -133,7 +133,11 @@ open class Phone {
         throw AssertionError("The note should say <$text>, and says <$last>")
     }
 
+    /** To one of `Home`, `Notes` and `TaskLists`. */
+    protected fun place(name: String) = tap(By.res("place$name"))
+
     protected fun newNote(name: String) {
+        place("Notes")
         tap("New Note")
         see(FIELD).text = name
         tap("Create")

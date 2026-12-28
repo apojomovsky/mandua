@@ -479,7 +479,7 @@ TEST_CASE("bridge: what is due is ticked, moved, added and undone") {
   const std::string rent = "- [ ] Rent due:" + day(0);
   std::ofstream(phone.Root() / "n.md") << rent << "\n";
   phone("changed");
-  auto today = phone("today");
+  auto today = phone("tasks");
   CHECK(today["count"] == 1);
   CHECK(today["day"] == day(0));
   REQUIRE(today["rows"].size() == 2);
@@ -499,11 +499,47 @@ TEST_CASE("bridge: what is due is ticked, moved, added and undone") {
   CHECK(phone("moveTask", later)["count"] == 0);
   CHECK(Disk(phone, "n.md") == "- [ ] Rent due:" + day(2) + "\n");
   CHECK(phone("foldTasks")["rows"].back()["title"] == "Rent");
-  phone("changeSettings", {{"taskNote", "house/List"}});
-  CHECK(phone("addTask", {{"text", "Sweep"}})["count"] == 1);
-  CHECK(Disk(phone, "house/List.md")
-            .ends_with("- [ ] Sweep due:" + day(0) + "\n"));
-  CHECK(phone("leaveToday")["count"] == 1);
+  const auto added = phone("addTask", {{"text", "Sweep"}});
+  CHECK(added["count"] == 1);
+  CHECK(added["added"] == "Inbox");
+  CHECK(Disk(phone, "Tasks.md").ends_with("- [ ] Sweep due:" + day(0) + "\n"));
+  CHECK(phone("showTasks", {{"kind", "today"}})["count"] == 1);
+}
+
+TEST_CASE("bridge: the home, and lists of tasks") {
+  Phone phone;
+  std::ofstream(phone.Root() / "n.md") << "# n\n";
+  phone("changed");
+  phone("show", {{"id", "n"}});
+  // Searching counts it as used, however short that was.
+  phone("find", {{"query", ""}, {"fresh", true}});
+  auto told = phone("showTasks", {{"kind", "home"}});
+  CHECK(told["scope"]["kind"] == "home");
+  CHECK(told["rows"][0]["kind"] == "continue");
+  CHECK(told["rows"][0]["id"] == "n");
+  CHECK(told["dayName"] == mandua::LongDay(mandua::Now().day));
+  // From there it goes to the Inbox, and needs no date.
+  told = phone("addTask", {{"text", "Shelf"}});
+  CHECK(told["added"] == "Inbox");
+  CHECK(Disk(phone, "Tasks.md").ends_with("- [ ] Shelf\n"));
+
+  told = phone("createList", {{"name", "House"}});
+  CHECK(told["title"] == "House");
+  CHECK(told["scope"]["id"] == "Tasks/House");
+  told = phone("showTasks", {{"kind", "note"}, {"id", "Tasks"}});
+  REQUIRE(told["entries"].size() == 4);
+  CHECK(told["entries"][2]["name"] == "Inbox");
+  CHECK(told["entries"][2]["own"] == false);
+  CHECK(told["entries"][3]["own"] == true);
+  CHECK(told["rows"][0]["files"] == true);
+  Json row = {{"row", 0}, {"source", "- [ ] Shelf"}, {"list", "House"}};
+  CHECK(phone("fileTask", row)["found"] == true);
+  CHECK(Disk(phone, "Tasks/House.md").ends_with("- [ ] Shelf\n"));
+  CHECK(phone("fileTask", row)["found"] == false);
+  CHECK(phone("undoTask")["found"] == true);
+  row["list"] = "Garden";
+  CHECK(phone("fileTask", row)["found"] == true);
+  CHECK(Disk(phone, "Tasks/Garden.md").ends_with("- [ ] Shelf\n"));
 }
 
 TEST_CASE("bridge: the form for a date goes step by step") {

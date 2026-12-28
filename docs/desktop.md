@@ -3,7 +3,8 @@
 Open it from the applications menu, or with `mandua gui`. How notes are written is in
 [Writing](writing.md).
 
-A sidebar of folders and notes next to tabbed editors in split panes. Drag a tab or a
+*Home*, *Notes* and [*Tasks*](writing.md#tasks-and-lists) are at the top of the window. *Notes*
+has a sidebar of folders next to tabbed editors in split panes. Drag a tab or a
 sidebar note to a side of any pane to split it there, or to the middle to add it to that
 pane; the place where it will land is highlighted, and `Esc` cancels. Drag a divider to
 resize, or double-click it to make both sides equal. A single click in the sidebar opens a
@@ -27,7 +28,9 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
 | `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, ticking a task and more. The letters are shown below |
 | `Ctrl+E` | Set or remove the [date of a task](writing.md#tasks-with-a-date) |
-| `Ctrl+G` | *Today*: what is due in all notes |
+| `Alt+Home` | *Home* |
+| `Ctrl+G` | [*Tasks*](writing.md#tasks-and-lists); again, back to the notes |
+| `Alt+N` | New task, from anywhere |
 | `Ctrl+Shift+B` | Show or hide backlinks |
 | `Alt+P` | Switch between the source and the formatted note |
 | `Alt+V`, `Ctrl+K V` | Show the formatted note beside the source |
@@ -50,7 +53,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 
 *Export to PDF* in the File menu [makes a file to share](writing.md#exporting-to-pdf).
 
-The row at the top has the menus, the name of the note, and buttons to show the sidebar and the
+The row at the top has the menus, the three places, and buttons to show the sidebar and the
 backlinks. It is the title bar too: drag it to move the window. With *System title bar* in the
 settings, or with `GTK_CSD=0`, the desktop adds its own. The buttons at the end of the tabs show the note formatted, or beside its text. The
 foot of the sidebar tells about the connection, and synchronizes when clicked; *Settings* is
@@ -64,11 +67,12 @@ everything in it to `.trash/`, and *Restore Last Trashed* in the File menu bring
 *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
 the Help menu shows the build and the library versions.
 
-In *Today*, the arrows move, `Space` ticks, `Enter` opens the note, `Ctrl+E` changes the date,
-`Ctrl+Z` undoes and `Esc` goes back to the notes.
+In *Home* and *Tasks*, the arrows move, `Space` ticks, `Enter` opens the note, `Ctrl+E` changes the
+date, `M` moves a task to a list, `Ctrl+Z` undoes and `Esc` goes back to the notes. `←` and `→` go
+through the lists, and the other letters are [those of the terminal app](terminal.md).
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
-your main one. They cover the language, Vim mode, dark or light theme, accent colour, zoom, title bar, editor font
+your main one. They cover the language, opening on *Home*, Vim mode, dark or light theme, accent colour, zoom, title bar, editor font
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
 autosave delay, automatic sync and [reminders](writing.md#reminders). *Sync Now* is in the File menu and the command palette.
 

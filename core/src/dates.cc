@@ -889,6 +889,16 @@ std::vector<Instant> RemindsAt(const Due& due) {
   return all;
 }
 
+std::string LongDay(Day day) {
+  std::string name(
+      SpokenNames().days[static_cast<std::size_t>(WeekdayOf(day))]);
+  name[0] = static_cast<char>(name[0] - 'a' + 'A');
+  return name + " " + std::to_string(static_cast<unsigned>(day.day())) +
+         (Spoken() == Language::kSpanish ? " de " : " ") +
+         std::string(
+             SpokenNames().months[static_cast<unsigned>(day.month()) - 1]);
+}
+
 std::string MonthName(Day day) {
   return std::string(
              SpokenNames().months[static_cast<unsigned>(day.month()) - 1]) +

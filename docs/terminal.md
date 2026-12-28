@@ -22,7 +22,9 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `z` | Show the diagrams and wide tables of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `F12`, `Ctrl+]` | In the editor, follow the link at the cursor |
-| `g`, `Ctrl+G` | *Today*: what is due in all notes |
+| `g`, `Ctrl+G` | [*Tasks*](writing.md#tasks-and-lists): your lists, and what is due |
+| `Alt+Home` | *Home*: what is due, and the last notes |
+| `Alt+N` | New task, from anywhere |
 | `,` | Settings: language, Vim mode, theme, accent colour and more |
 | `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
 | `Alt+Shift` with `→` `←` | Move the tab; also `Ctrl+Shift+PageDown` and `PageUp` |
@@ -54,17 +56,21 @@ line you are on, and long lines wrap.
 | `Tab`, `Shift+Tab` | Indent, unindent |
 | `[[` | Pick a note to link to |
 
-In *Today*:
+In *Home* and *Tasks*:
 
 | Key | Action |
 | --- | --- |
-| `↑` `↓` or `k` `j` | Select a task |
-| `Space` | Tick it, or untick it |
+| `↑` `↓` or `k` `j` | Select a row |
+| `←` `→` or `h` `l` | In *Tasks*, the list before or after |
+| `Space` | Tick a task, or untick it |
 | `Enter` | Open its note there, or show the next days |
 | `Ctrl+E` | Change its date |
+| `m` | Move it to another list |
 | `a` | Add a task |
+| `f` | New list |
+| `r`, `d`, `o` | Rename the list, move it to the trash, or open it as a note |
 | `u`, `Ctrl+Z` | Undo the last change made there |
-| `Esc`, `g` | Back to the notes |
+| `Esc` | To the notes |
 
 `Alt+P` also goes from editing to reading the note, and back. Some terminals keep `F10` or
 the `Ctrl` keys with `PageUp` and `PageDown` for their own menus and tabs; the others here

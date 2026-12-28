@@ -78,13 +78,31 @@ data class TypedDate(val begin: Int, val end: Int, val label: String, val edit: 
 /** What ticking a task does. [told] is empty unless it comes again, and then says when. */
 @Serializable data class TaskTick(val edit: TextEdit, val told: String)
 
-/** A row of what is due; [kind] is `heading`, `task`, `fold` or `remark`. */
+/** Which tasks are shown; [kind] is `home`, `today`, `upcoming` or `note`, which has an [id]. */
+@Serializable data class Scope(val kind: String, val id: String = "")
+
+/** Something to choose in the tasks: [list] and [own] tell what can be done with it. */
+@Serializable
+data class TaskEntry(
+    val scope: Scope,
+    val name: String,
+    val count: Int,
+    val list: Boolean,
+    val own: Boolean,
+)
+
+/**
+ * A row of tasks or of the home; [kind] is `heading`, `task`, `fold`, `remark`, `more`, `continue`
+ * or `note`.
+ */
 @Serializable
 data class DueRow(
     val kind: String,
     val title: String,
     val `when`: String = "",
     val note: String = "",
+    /** Whether it is in an ordinary note, and not in a list. */
+    val linked: Boolean = false,
     val overdue: Boolean = false,
     val open: Boolean = false,
     val done: Boolean = false,
@@ -93,15 +111,24 @@ data class DueRow(
     val source: String = "",
     val line: Int = 0,
     val date: Due = Due(),
+    /** Whether it can go to another list. */
+    val files: Boolean = false,
 )
 
-/** What is due in all notes. [found] is false if a task was no longer there. */
+/** What is to be done. [found] is false if a task was no longer there. */
 @Serializable
-data class DueList(
+data class Board(
     val rows: List<DueRow> = emptyList(),
+    val entries: List<TaskEntry> = emptyList(),
+    val scope: Scope = Scope(""),
+    val title: String = "",
+    /** How many there are for today. */
     val count: Int = 0,
     val day: String = "",
+    val dayName: String = "",
     val found: Boolean = true,
+    /** Where a new one went. */
+    val added: String = "",
 )
 
 /** A notification to show. */
@@ -221,8 +248,8 @@ data class Settings(
     /** Whether tasks remind on this phone. */
     val reminders: Boolean = true,
     val language: String = "system",
-    /** The note for tasks that are added without one. */
-    val taskNote: String = "Tasks",
+    /** Whether the app opens on its home. */
+    val startHome: Boolean = true,
     val autosaveMs: Long = 800,
 )
 
@@ -533,17 +560,37 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("at", at)
         }
 
-    /** What is due in all notes; what was ticked stays until [leaveToday]. */
-    fun today(): DueList = call("today")
+    /** What is shown now; what was ticked stays until [showTasks]. */
+    fun tasks(): Board = call("tasks")
+
+    fun showTasks(scope: Scope): Board =
+        call("showTasks") {
+            put("kind", scope.kind)
+            put("id", scope.id)
+        }
+
+    /** Moves a task to the list with that name, which is made if needed. */
+    fun fileTask(row: Int, task: DueRow, list: String): Board =
+        call("fileTask") {
+            which(row, task)
+            put("list", list)
+        }
+
+    /** Gives a list another name. */
+    fun renameList(id: String, name: String): Moved =
+        rename(id, id.substringBeforeLast('/') + "/" + name)
+
+    /** Makes a list, and shows it. */
+    fun createList(name: String): Board = call("createList") { put("name", name) }
 
     private fun JsonObjectBuilder.which(row: Int, task: DueRow) {
         put("row", row)
         put("source", task.source)
     }
 
-    fun tickTask(row: Int, task: DueRow): DueList = call("tickTask") { which(row, task) }
+    fun tickTask(row: Int, task: DueRow): Board = call("tickTask") { which(row, task) }
 
-    fun moveTask(row: Int, task: DueRow, due: Due): DueList =
+    fun moveTask(row: Int, task: DueRow, due: Due): Board =
         call("moveTask") {
             which(row, task)
             put("day", due.day)
@@ -551,13 +598,11 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("remind", due.remind)
         }
 
-    fun addTask(text: String): DueList = call("addTask") { put("text", text) }
+    fun addTask(text: String): Board = call("addTask") { put("text", text) }
 
-    fun undoTask(): DueList = call("undoTask")
+    fun undoTask(): Board = call("undoTask")
 
-    fun foldTasks(): DueList = call("foldTasks")
-
-    fun leaveToday(): DueList = call("leaveToday")
+    fun foldTasks(): Board = call("foldTasks")
 
     /** Begins to ask for a date. @param before the one that there is. */
     fun openDateForm(before: Due): DateForm =

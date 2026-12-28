@@ -503,3 +503,45 @@ TEST_CASE("agents list, add, tick and move tasks") {
   change["due"] = "some day";
   CHECK(Failed(Call(server, "change_task", change)));
 }
+
+TEST_CASE("agents use the lists of tasks") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+  // Without a date, it has none.
+  CHECK(Data(Call(server, "add_task", {{"text", "Buy a shelf"}})) ==
+        json{{"id", "Tasks"}, {"text", "- [ ] Buy a shelf"}});
+  CHECK(Data(Call(server, "add_task", {{"text", "Paint"}, {"list", "House"}}))
+            .at("id") == "Tasks/House");
+  const auto all = Data(Call(server, "list_tasks"));
+  CHECK(all.at("total") == 0);
+  CHECK(all.at("lists") == json{"Inbox", "House"});
+  auto list = Data(Call(server, "list_tasks", {{"list", "Inbox"}}));
+  CHECK(list.at("total") == 1);
+  const auto shelf = list.at("tasks").at(0);
+  CHECK(shelf.at("title") == "Buy a shelf");
+  CHECK_FALSE(shelf.contains("due"));
+  CHECK(Failed(Call(server, "list_tasks", {{"list", "Garden"}})));
+
+  json move = {{"id", shelf.at("id")},
+               {"line", shelf.at("line")},
+               {"text", shelf.at("text")},
+               {"list", "House"}};
+  move["done"] = true;
+  CHECK(Failed(Call(server, "change_task", move)));
+  move.erase("done");
+  CHECK(Data(Call(server, "change_task", move)).at("id") == "Tasks/House");
+  CHECK(Failed(Call(server, "change_task", move)));
+  list = Data(Call(server, "list_tasks", {{"list", "House"}}));
+  CHECK(list.at("total") == 2);
+  CHECK(Data(Call(server, "list_tasks", {{"list", "Inbox"}})).at("total") == 0);
+
+  workspace.Create("plan");
+  workspace.Save("plan", *workspace.Read("plan"), "- [ ] Mint\n");
+  move["id"] = "plan";
+  move["line"] = 1;
+  move["text"] = "- [ ] Mint";
+  CHECK(Failed(Call(server, "change_task", move)));
+  CHECK(Failed(Call(server, "add_task",
+                    {{"text", "Both"}, {"id", "plan"}, {"list", "House"}})));
+}

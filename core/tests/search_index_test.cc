@@ -72,7 +72,10 @@ TEST_CASE("refresh reads only the notes that changed") {
   std::filesystem::permissions(notes / "settled.md",
                                std::filesystem::perms::none);
   store.Save("other", "more");
-  REQUIRE(index.Refresh(store) == std::vector<std::string>{"other", "settled"});
+  const auto stamps = index.Refresh(store);
+  REQUIRE(stamps.size() == 2);
+  REQUIRE(stamps[0].id == "other");
+  REQUIRE(stamps[1].id == "settled");
   REQUIRE(index.Search("quiet") == std::vector<std::string>{"settled"});
 }
 

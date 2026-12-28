@@ -68,6 +68,11 @@ printf 'Note\nNote\n' >"$notes/.mandua/session"
   printf 'The end'
 } >"$notes/Note.md"
 cp "$notes/Note.md" "$notes/before"
+# It starts at the notes, and not at the home.
+grep -qs start_home "$notes/.mandua/settings" || {
+  mkdir -p "$notes/.mandua"
+  echo 'start_home=off' >>"$notes/.mandua/settings"
+}
 "$app" "$notes" &
 pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui

@@ -16,6 +16,11 @@ notes. It does not update by itself.
 
 ## Using it
 
+- The bar at the bottom goes to *Home*, *Notes* and [*Tasks*](writing.md#tasks-and-lists), with how
+  many are due. *Home* has the last note, what is due and the notes that changed lately; its
+  button adds a task or a note.
+- In *Tasks*, choose a list at the top, and add to it at the bottom. Touch and hold a task to move
+  it to another list. The menu makes a new list, and renames one.
 - Touch and hold a note or folder to rename it, move it by putting a `/` in its name, or put
   it in the trash. *Undo* brings it back, and so does *Restore Last Trashed* in the settings.
 - The magnifying glass finds notes by name and text.
@@ -23,8 +28,7 @@ notes. It does not update by itself.
 - A tap on a diagram shows its source; one on the picture then opens it, to zoom and move
   around.
 - With the cursor on a task, *Today*, *Tomorrow* and *Date...* above the keyboard give it a
-  date. *Time and Reminders...*, there too, or a tap on the date changes it. *Today*, at the top of the list of notes, has what is
-  [due](writing.md#tasks-with-a-date) in all of them. Tasks with an hour
+  date. *Time and Reminders...*, there too, or a tap on the date changes it. Tasks with an hour
   [remind](writing.md#reminders) you, also with the app closed.
 - *Export to PDF*, in the menu of a note, makes a file to share with another app or to save.
 - Notes are saved as you type.

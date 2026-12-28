@@ -1,6 +1,7 @@
 package app.mandua
 
 import app.mandua.core.Link
+import app.mandua.core.Scope
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,11 +33,11 @@ class ModelTest : RealCore() {
         val today = java.time.LocalDate.now().toString()
         write("a", "# a\n\n- [ ] Rent due:$today\n- [ ] later\n")
         model.start().join()
-        assertEquals(1, model.today.value.count)
-        val rent = model.today.value.rows[1]
+        assertEquals(1, model.tasks.value.count)
+        val rent = model.tasks.value.rows[1]
         model.tick(1, rent).join()
         assertEquals("# a\n\n- [x] Rent due:$today\n- [ ] later\n", read("a"))
-        assertEquals(0, model.today.value.count)
+        assertEquals(0, model.tasks.value.count)
         model.undoTask().join()
         model.openTask(rent).join()
         assertEquals("a", model.id)
@@ -48,8 +49,30 @@ class ModelTest : RealCore() {
         assertEquals("- [ ] Other due:$today\n", read("a"))
         assertNotNull(model.message.value)
         model.addTask("Sweep").join()
-        assertTrue(model.tree.value.rows.any { it.path == "Tasks" })
-        assertEquals(2, model.today.value.count)
+        assertTrue(read("Tasks").endsWith("- [ ] Sweep due:$today\n"))
+        // Lists are not among the notes.
+        assertFalse(model.tree.value.rows.any { it.path == "Tasks" })
+        assertEquals(2, model.tasks.value.count)
+    }
+
+    @Test
+    fun `tasks go to lists, which are renamed`() = withModel { model ->
+        model.start().join()
+        model.showTasks(Scope("home")).join()
+        model.addTask("Shelf").join()
+        assertEquals("Added to Inbox", model.message.value!!.text)
+        model.createList("House").join()
+        assertEquals("House", model.tasks.value.title)
+        model.showTasks(Scope("note", "Tasks")).join()
+        val shelf = model.tasks.value.rows.single()
+        assertTrue(shelf.files)
+        model.file(0, shelf, "House").join()
+        assertTrue(read("Tasks/House").endsWith("- [ ] Shelf\n"))
+        model.renameList("Tasks/House", "Home").join()
+        assertEquals(Scope("note", "Tasks/Home"), model.tasks.value.scope)
+        assertEquals("Shelf", model.tasks.value.rows.single().title)
+        model.trash("Tasks/Home", folder = false).join()
+        assertEquals("today", model.tasks.value.scope.kind)
     }
 
     @Test

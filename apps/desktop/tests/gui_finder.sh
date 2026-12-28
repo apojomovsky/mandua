@@ -57,6 +57,11 @@ printf 'nana\n' >"$notes/música/Canción.md"
 } >"$notes/Trip.md"
 openbox >/dev/null 2>&1 &
 wm=$!
+# It starts at the notes, and not at the home.
+grep -qs start_home "$notes/.mandua/settings" || {
+  mkdir -p "$notes/.mandua"
+  echo 'start_home=off' >>"$notes/.mandua/settings"
+}
 "$app" "$notes" &
 pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui

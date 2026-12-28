@@ -9,6 +9,8 @@ import app.mandua.core.tr
 enum class Command(val english: String) {
     NewNote("New Note"),
     NewFolder("New Folder"),
+    NewTask("New Task..."),
+    NewList("New List..."),
     Rename("Rename Note"),
     Duplicate("Duplicate Note"),
     ExportPdf("Export to PDF..."),
@@ -35,6 +37,7 @@ enum class Command(val english: String) {
     Numbers("Numbered List"),
     Tasks("Checklist"),
     SetDate("Set Date..."),
+    FileTask("Move Task to List..."),
     Quote("Quote"),
     Preview("Toggle Preview"),
     Diagrams("Show Diagrams"),
@@ -44,7 +47,9 @@ enum class Command(val english: String) {
     Theme("Toggle Light Theme"),
     Settings("Settings"),
     QuickOpen("Quick Open"),
-    Today("Today"),
+    Home("Home"),
+    Notes("Notes"),
+    TaskLists("Tasks"),
     FollowLink("Follow Link"),
     Reveal("Reveal Note in Sidebar"),
     About("About Mandu'a");

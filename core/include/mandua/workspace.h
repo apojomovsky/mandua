@@ -18,6 +18,16 @@ namespace mandua {
 class SearchIndex;
 struct TextMatch;
 
+/** @brief What was written in a note. */
+struct Rewrite {
+  /** @brief The note. */
+  std::string id;
+  /** @brief Its contents before. */
+  std::string before;
+  /** @brief Its contents after. */
+  std::string after;
+};
+
 /** @brief Outcome of saving an edited note. */
 struct SaveResult {
   /** @brief Identifier that now holds the edited contents. */
@@ -251,13 +261,66 @@ class Workspace {
    * @param id Note for tasks.
    * @param text What to do, which may end with a date.
    * @param now The time of the device.
+   * @param dated Whether it is due today unless it says otherwise.
    * @return The line that was written.
    * @throws std::invalid_argument if there is no text or the name of the note
    * is unusable.
    * @throws std::runtime_error if the note cannot be read or written.
    */
   std::string AddTask(std::string_view id, std::string_view text,
-                      const Moment& now);
+                      const Moment& now, bool dated = false);
+
+  /** @brief Gets the tasks of all notes that are not done: those of lists, and
+   * those with a date elsewhere.
+   * @return Tasks in no order.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  [[nodiscard]] std::vector<DueTask> Tasks();
+
+  /** @brief Gets the lists of tasks besides the Inbox.
+   * @return Note identifiers in the order of a tree.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  [[nodiscard]] std::vector<std::string> TaskLists();
+
+  /** @brief Creates a list of tasks.
+   * @param name Its name for people.
+   * @return Its note.
+   * @throws std::invalid_argument if the name is unusable or taken.
+   * @throws std::runtime_error if the note cannot be written.
+   */
+  std::string CreateTaskList(std::string_view name);
+
+  /** @brief Moves a task to the end of another note, with what is below it.
+   *
+   * It is written there before it is taken from here.
+   * @param id Its note.
+   * @param line Line number where it was.
+   * @param text The whole line as it was.
+   * @param to The other note, which is made if needed.
+   * @return What was written, or an empty optional if the line is not there any
+   * more or the note is the same, and then nothing is.
+   * @throws std::runtime_error if a note cannot be read or written.
+   */
+  std::optional<std::vector<Rewrite>> MoveTask(std::string_view id,
+                                               std::size_t line,
+                                               std::string_view text,
+                                               std::string_view to);
+
+  /** @brief Takes back what was written in some notes, the last one first.
+   * @param rewrites What was written.
+   * @return False if any of them changed since; then nothing is written.
+   * @throws std::runtime_error if a note cannot be read or written.
+   */
+  bool TakeBack(const std::vector<Rewrite>& rewrites);
+
+  /** @brief Gets the notes that changed last, on any device.
+   * @param limit How many at most.
+   * @return Notes with the time of their files, the latest first; no lists of
+   * tasks.
+   * @throws std::filesystem::filesystem_error on filesystem errors.
+   */
+  [[nodiscard]] std::vector<NoteStamp> LastChanged(std::size_t limit);
 
   /** @brief Gets the wiki links written in a note.
    * @param id Note identifier.
@@ -310,6 +373,7 @@ class Workspace {
   MarkdownStore store_;
   std::unique_ptr<SearchIndex> index_;
   std::vector<std::string> ids_;
+  std::vector<NoteStamp> stamps_;
   bool index_stale_ = true;
 };
 

@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "mandua/live_view.h"
+#include "mandua/tasks_view.h"
 #include "mandua/workspace.h"
 
 #include "test_directory.h"
@@ -269,14 +270,15 @@ TEST_CASE("tasks: moving one that repeats") {
 }
 
 TEST_CASE("tasks: adding one to a note") {
-  CHECK(AddTask("", "Pay rent", kNow) == "- [ ] Pay rent due:2026-12-29\n");
-  CHECK(AddTask("# Tasks\n\n", "Pay rent friday 9pm", kNow) ==
+  CHECK(AddTask("", "Pay rent", kNow, /*dated=*/true) ==
+        "- [ ] Pay rent due:2026-12-29\n");
+  CHECK(AddTask("# Tasks\n\n", "Pay rent friday 9pm", kNow, /*dated=*/true) ==
         "# Tasks\n\n- [ ] Pay rent due:2027-01-01 at:21:00\n");
-  CHECK(AddTask("- [ ] a\n\n\n", " b\nc due:2027-01-01 ", kNow) ==
-        "- [ ] a\n- [ ] b c due:2027-01-01\n");
-  CHECK(AddTask("text\r\n", "b tomorrow", kNow) ==
+  CHECK(AddTask("- [ ] a\n\n\n", " b\nc due:2027-01-01 ", kNow,
+                /*dated=*/true) == "- [ ] a\n- [ ] b c due:2027-01-01\n");
+  CHECK(AddTask("text\r\n", "b tomorrow", kNow, /*dated=*/true) ==
         "text\r\n\r\n- [ ] b due:2026-12-30\r\n");
-  CHECK_FALSE(AddTask("a", " \n ", kNow));
+  CHECK_FALSE(AddTask("a", " \n ", kNow, /*dated=*/true));
 }
 
 TEST_CASE("tasks: the agenda has what is due until in a week") {
@@ -366,7 +368,7 @@ TEST_CASE("tasks: what is due in all notes") {
   CHECK_FALSE(
       workspace.EditTask("None", 1, "- [ ] a", {.done = true}, kNow.day));
 
-  CHECK(workspace.AddTask("Tasks", "Pay rent", kNow) ==
+  CHECK(workspace.AddTask("Tasks", "Pay rent", kNow, /*dated=*/true) ==
         "- [ ] Pay rent due:2026-12-29");
   CHECK(workspace.AddTask("Tasks", "Pay more tomorrow", kNow) ==
         "- [ ] Pay more due:2026-12-30");
@@ -381,7 +383,8 @@ TEST_CASE("tasks: what is due in all notes") {
   CHECK(workspace.DueTasks(kNow.day).soon.empty());
 }
 
-TEST_CASE("tasks: what is due among ten thousand notes comes at once") {
+TEST_CASE("tasks: what is due among ten thousand notes comes at once",
+          "[time]") {
   TemporaryDirectory temporary;
   // Files written just now would be read again each time.
   const auto before =
@@ -391,6 +394,15 @@ TEST_CASE("tasks: what is due among ten thousand notes comes at once") {
     std::ofstream(path) << "# Note\n\nSome text\n\n- [ ] Do it due:20"
                         << (i % 100 == 0 ? "26" : "40")
                         << "-12-29\n- [ ] Other\n";
+    std::filesystem::last_write_time(path, before);
+  }
+  std::filesystem::create_directory(temporary.Path() / "Tasks");
+  for (int i = 0; i < 10; ++i) {
+    const auto path =
+        temporary.Path() / "Tasks" / ("l" + std::to_string(i) + ".md");
+    std::ofstream list(path);
+    for (int j = 0; j < 100; ++j) list << "- [ ] Task " << j << "\n";
+    list.close();
     std::filesystem::last_write_time(path, before);
   }
   mandua::Workspace workspace(temporary.Path());
@@ -405,6 +417,23 @@ TEST_CASE("tasks: what is due among ten thousand notes comes at once") {
         spent, std::chrono::steady_clock::now() - start);
   }
   CHECK(spent.count() < 100);
+
+  using Kind = mandua::TaskScope::Kind;
+  mandua::TasksView view(workspace);
+  for (const auto& scope :
+       {mandua::TaskScope{Kind::kHome}, mandua::TaskScope{Kind::kUpcoming},
+        mandua::TaskScope{Kind::kNote, "Tasks/l3"}}) {
+    spent = std::chrono::hours(1);
+    for (int i = 0; i < 5; ++i) {
+      workspace.InvalidateIndex();
+      const auto start = std::chrono::steady_clock::now();
+      view.Show(scope, kNow);
+      spent = std::min<std::chrono::duration<double, std::milli>>(
+          spent, std::chrono::steady_clock::now() - start);
+    }
+    CHECK(view.Rows().size() > 5);
+    CHECK(spent.count() < 100);
+  }
 }
 
 TEST_CASE("tasks: the place of one is found after the note changed") {

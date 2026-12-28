@@ -1,6 +1,7 @@
 # 0032: Tasks with dates
 
-Status: accepted
+Status: accepted; its *Today* and the note for new tasks are now as in
+[0037](0037-places.md)
 
 Any checklist line can have a date, and one view gathers what is due from all notes. It is
 done in three steps, each useful alone:

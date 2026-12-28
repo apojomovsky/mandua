@@ -26,6 +26,7 @@
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
 
+#include "desktop/board_panel.h"
 #include "desktop/device_dialog.h"
 #include "desktop/devices_dialog.h"
 #include "desktop/language.h"
@@ -34,7 +35,6 @@
 #include "desktop/question.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/theme.h"
-#include "desktop/today_panel.h"
 
 namespace mandua::gui {
 namespace {
@@ -119,7 +119,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
       root_(root),
       workspace_(root),
       settings_(LoadSettings(root)),
-      today_view_(workspace_),
+      board_(workspace_),
       day_(Now().day),
       autosave_(this),
       recount_(this),
@@ -138,8 +138,22 @@ MainFrame::MainFrame(const std::filesystem::path& root)
                          Run(CommandOf(id));
                        }});
   }
+  std::vector<TopRow::Place> places;
+  for (const auto& [icon, id] :
+       {std::pair(Icon::kHome, CommandId::kHome),
+        std::pair(Icon::kFile, CommandId::kNotes),
+        std::pair(Icon::kTasks, CommandId::kTaskLists)}) {
+    places.push_back({icon, Tr(CommandTitle(id)), Hint(id), [this, id = id] {
+                        // Its key goes back, but not a click on where one is.
+                        if (id == CommandId::kTaskLists && board_open_ &&
+                            !HomeOpen()) {
+                          return board_panel_->Focus();
+                        }
+                        Run(CommandOf(id));
+                      }});
+  }
   top_ = std::make_unique<TopRow>(
-      this, std::move(buttons),
+      this, std::move(places), std::move(buttons),
       !settings_.system_title_bar && TopRow::FitsTitleBar());
 
   splitter_ = new Splitter(this);
@@ -149,11 +163,16 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   splitter_->SplitVertically(sidebar_, content_,
                              Px(this, settings_.sidebar_width));
   auto* sizer = new wxBoxSizer(wxVERTICAL);
+  if (auto* row = top_->Window()) sizer->Add(row, 0, wxEXPAND);
   sizer->Add(splitter_, 1, wxEXPAND);
   SetSizer(sizer);
   if (!settings_.sidebar_visible) splitter_->Unsplit(sidebar_);
   LayoutContent();
 
+  Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+    event.Skip();
+    top_->Fit();
+  });
   Bind(wxEVT_CHAR_HOOK, &MainFrame::HandleShortcut, this);
   Bind(wxEVT_CLOSE_WINDOW, &MainFrame::HandleClose, this);
   Bind(
@@ -163,7 +182,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
         Guard([this] {
           RefreshBacklinks();
         });
-        RefreshToday();
+        RefreshBoard();
       },
       autosave_.GetId());
   Bind(
@@ -181,7 +200,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
         }
         passing_.clear();
         ShowConnection();
-        if (Now().day != day_) RefreshToday();
+        if (Now().day != day_) RefreshBoard();
       },
       clock_.GetId());
   Bind(wxEVT_ACTIVATE, [this](wxActivateEvent& event) {
@@ -199,8 +218,8 @@ MainFrame::MainFrame(const std::filesystem::path& root)
   documents_->SetHandlers(
       {[this] {
          // Another note was asked for, unless none was.
-         if (documents_->Current() != nullptr && today_open_ && !adopting_) {
-           return LeaveToday();
+         if (documents_->Current() != nullptr && board_open_ && !adopting_) {
+           return LeaveBoard();
          }
          ShowCurrent();
        },
@@ -281,6 +300,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
     RefreshSidebar();
   });
   ShowCurrent();
+  if (settings_.start_home && !welcome_->IsShown()) HomeCommand();
   Centre();
   StartSync();
 }
@@ -442,7 +462,9 @@ void MainFrame::RequestSync() {
 }
 
 wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
-  auto* panel = new wxPanel(parent);
+  auto* whole = new wxPanel(parent);
+  notes_side_ = new wxPanel(whole);
+  auto* panel = notes_side_;
   search_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition,
                            wxDefaultSize, wxTE_PROCESS_ENTER);
   search_->SetHint(Tr("Search notes"));
@@ -495,16 +517,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                         documents_->EndDrag();
                       }});
 
-  today_row_ = new NoteList(panel, &Theme::sidebar);
-  NoteList::Handlers today;
-  today.activate = [this](const ListItem&) {
-    if (!today_open_) TodayCommand();
-  };
-  today_row_->SetHandlers(std::move(today));
-
-  line_ = new wxWindow(panel, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
-
-  foot_ = new Bar(panel, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 36,
+  foot_ = new Bar(whole, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 36,
                           /*leading=*/true});
   foot_->OnItemClick([this] {
     Guard([this] {
@@ -512,8 +525,9 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
     });
   });
 
-  const auto tool = [&](wxSizer* sizer, Icon icon, CommandId id) {
-    auto* button = new IconButton(panel, icon, Hint(id), [this, id] {
+  const auto tool = [&](wxWindow* parent_side, wxSizer* sizer, Icon icon,
+                        CommandId id) {
+    auto* button = new IconButton(parent_side, icon, Hint(id), [this, id] {
       Run(CommandOf(id));
     });
     sizer->Add(button, 0, wxALIGN_CENTRE_VERTICAL | wxLEFT, FromDIP(2));
@@ -522,19 +536,21 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   const int gap = FromDIP(8);
   auto* first = new wxBoxSizer(wxHORIZONTAL);
   first->Add(search_, 1, wxRIGHT, FromDIP(4));
-  tool(first, Icon::kFolderPlus, CommandId::kNewFolder);
-  tool(first, Icon::kFilePlus, CommandId::kNewNote);
+  tool(panel, first, Icon::kFolderPlus, CommandId::kNewFolder);
+  tool(panel, first, Icon::kFilePlus, CommandId::kNewNote);
   auto* last = new wxBoxSizer(wxHORIZONTAL);
   last->Add(foot_, 1);
-  tool(last, Icon::kSettings, CommandId::kSettings);
+  tool(whole, last, Icon::kSettings, CommandId::kSettings);
+  auto* notes = new wxBoxSizer(wxVERTICAL);
+  notes->Add(first, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, gap);
+  notes->Add(tree_, 1, wxEXPAND);
+  panel->SetSizer(notes);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->Add(first, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, gap);
-  sizer->Add(today_row_, 0, wxEXPAND);
-  sizer->Add(line_, 0, wxEXPAND | wxALL, gap);
-  sizer->Add(tree_, 1, wxEXPAND);
+  sizer->Add(notes_side_, 1, wxEXPAND);
+  sizer->Add(BuildLists(whole), 1, wxEXPAND);
   sizer->Add(last, 0, wxEXPAND | wxRIGHT, gap);
-  panel->SetSizer(sizer);
-  return panel;
+  whole->SetSizer(sizer);
+  return whole;
 }
 
 wxWindow* MainFrame::BuildContent(wxWindow* parent) {
@@ -543,7 +559,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   auto* panel = sheet_;
   documents_ = new Documents(panel, workspace_, settings_);
   empty_ = BuildEmptyState(panel);
-  auto* today = BuildToday(panel);
+  auto* board = BuildBoard(panel);
   status_ = new Bar(panel, {&Theme::surface, 9.5, wxFONTWEIGHT_NORMAL, 26});
 
   status_->OnItemClick([this] {
@@ -574,7 +590,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   auto* body = new wxBoxSizer(wxVERTICAL);
   body->Add(documents_, 1, wxEXPAND);
   body->Add(empty_, 1, wxEXPAND);
-  body->Add(today, 1, wxEXPAND);
+  body->Add(board, 1, wxEXPAND);
   body->Add(find_bar_, 0, wxEXPAND);
   body->Add(status_, 0, wxEXPAND);
   sheet_->SetContent(body);
@@ -722,7 +738,8 @@ void MainFrame::ApplyAppearance() {
   content_->SetBackgroundColour(colours.sidebar);
   sheet_->Restyle();
   top_->Restyle();
-  line_->SetBackgroundColour(colours.border);
+  notes_side_->SetBackgroundColour(colours.sidebar);
+  lists_side_->SetBackgroundColour(colours.sidebar);
   for (auto* button : tools_) button->Restyle();
   foot_->Restyle();
   find_bar_->SetBackgroundColour(colours.surface);
@@ -733,9 +750,10 @@ void MainFrame::ApplyAppearance() {
   status_->Restyle();
   ShowConnection();
   tree_->Restyle();
-  today_row_->SetMinSize(wxSize(-1, Px(this, 28)));
-  today_row_->Restyle();
-  today_->Restyle();
+  lists_title_->Restyle();
+  lists_title_->SetLeft(Tr("Tasks"), colours.bright);
+  lists_->Restyle();
+  board_panel_->Restyle();
   backlinks_->SetBackgroundColour(colours.sidebar);
   backlinks_title_->Restyle();
   backlinks_title_->SetLeft(Tr("Backlinks"), colours.bright);
@@ -796,25 +814,25 @@ void MainFrame::RefreshSidebar() {
   }
   tree_->SetItems(std::move(items),
                   Current() ? Utf(Current()->Id()) : wxString());
-  if (today_open_) tree_->Deselect();
   OfferSetup();
   RefreshBacklinks();
-  RefreshToday();
+  RefreshBoard();
 }
 
 void MainFrame::ShowCurrent() {
   auto* document = Current();
   documents_->Show(document != nullptr);
-  empty_->Show(document == nullptr && !today_open_);
-  today_->Show(today_open_);
-  if (today_open_) tree_->Deselect();
+  empty_->Show(document == nullptr && !board_open_);
+  board_panel_->Show(board_open_);
+  ArrangeSidebar();
   if (document == nullptr) find_bar_->Hide();
   OfferSetup();
   LayoutContent();
   message_.clear();
   visits_.Show(document != nullptr ? document->Id() : std::string());
   if (document != nullptr) {
-    tree_->Select(Utf(document->Id()));
+    // A list of tasks is in no folder.
+    if (!tree_->Select(Utf(document->Id()))) tree_->Deselect();
     if (document->Session().ReadOnly()) {
       message_ = Tr("Read-only: this file is not UTF-8 text");
       warning_ = true;
@@ -841,12 +859,15 @@ void MainFrame::UpdateState() {
   Report(message_, warning_);
   top_->SetOn(0, IsOn(CommandId::kToggleSidebar));
   top_->SetOn(1, IsOn(CommandId::kBacklinks));
+  top_->ShowButtons(!HomeOpen());
+  top_->SetPlace(!board_open_ ? kNotesPlace
+                 : HomeOpen() ? kHomePlace
+                              : kTasksPlace);
   if (document == nullptr) {
-    top_->SetName(today_open_ ? Tr("Today") : wxString());
     status_->SetRight("", Colours().muted);
-    SetTitle(today_open_
-                 ? Tr("Today") + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
-                 : wxString("Mandu'a"));
+    SetTitle(board_open_ ? Utf(board_.Title()) +
+                               wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
+                         : wxString("Mandu'a"));
     return;
   }
   Editor& editor = document->Text();
@@ -871,9 +892,6 @@ void MainFrame::UpdateState() {
   if (settings_.zoom != 0) mode += Percentage(settings_.zoom) + gap;
   status_->SetRight(mode + Trn(words_, "{0} word", "{0} words") + gap + place,
                     Colours().muted, mode + place);
-  wxString name = Utf(document->Id());
-  name.Replace("/", " / ");
-  top_->SetName(name);
   SetTitle(Utf(document->Id()) + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a"));
 }
 
@@ -886,9 +904,44 @@ void MainFrame::Report(const wxString& message, bool warning) {
   } else if (!message.empty()) {
     status_->SetLeft(message, warning ? Colours().warning : Colours().muted,
                      /*whole=*/true);
+  } else if (board_open_) {
+    status_->SetLeft(
+        HomeOpen() ? wxString()
+                   : Tr("Space tick    Enter open    Ctrl+E date    M move to "
+                        "a list"),
+        Colours().muted);
   } else {
-    status_->SetLeft("", Colours().muted);
+    // Where the note is, as its tab only has its name.
+    wxString folder;
+    if (auto* document = Current(); document != nullptr) {
+      const wxString id = Utf(document->Id());
+      if (id.Contains("/")) folder = id.BeforeLast('/');
+      folder.Replace("/", " / ");
+    }
+    status_->SetLeft(folder, Colours().muted);
   }
+}
+
+// Which sidebar there is, if any, for what is shown.
+void MainFrame::ArrangeSidebar() {
+  const bool tasks = board_open_ && !HomeOpen();
+  if (lists_side_->IsShown() != tasks) {
+    notes_side_->Show(!tasks);
+    lists_side_->Show(tasks);
+    sidebar_->Layout();
+  }
+  const bool show = settings_.sidebar_visible && !HomeOpen();
+  if (show == splitter_->IsSplit()) return;
+  if (show) {
+    sidebar_->Show();
+    splitter_->SplitVertically(sidebar_, content_,
+                               Px(this, settings_.sidebar_width));
+  } else {
+    settings_.sidebar_width = Dip(this, splitter_->GetSashPosition());
+    splitter_->Unsplit(sidebar_);
+  }
+  LayoutContent();
+  ShowConnection();
 }
 
 Document* MainFrame::OpenNote(const std::string& id, bool preview) {
@@ -897,7 +950,7 @@ Document* MainFrame::OpenNote(const std::string& id, bool preview) {
   Guard([&] {
     document = documents_->Open(id, preview);
     // It may be the one that was already shown below.
-    if (document != nullptr) LeaveToday();
+    if (document != nullptr) LeaveBoard();
     // Rescanning the notes here would make arrowing through them lag.
     if (document == nullptr) RefreshSidebar();
   });
@@ -966,6 +1019,7 @@ void MainFrame::CreateNote(const std::string& name) {
     search_->ChangeValue("");
     collapsed_.clear();
     auto* document = documents_->Open(id, /*preview=*/false);
+    LeaveBoard();
     RefreshSidebar();
     if (document == nullptr) return;
     document->Text().DocumentEnd();
@@ -1106,7 +1160,9 @@ void MainFrame::DeleteFolder(const std::string& path) {
   });
 }
 
-void MainFrame::MoveNote(const std::string& id, const std::string& name) {
+std::optional<std::string> MainFrame::MoveNote(const std::string& id,
+                                               const std::string& name) {
+  std::optional<std::string> moved;
   Guard([&] {
     // Links are rewritten on disk, so every edit has to be there first.
     if (!documents_->SaveAll()) return;
@@ -1125,7 +1181,9 @@ void MainFrame::MoveNote(const std::string& id, const std::string& name) {
     RefreshSidebar();
     UpdateState();
     Report(Tr("Renamed to {0}", Utf(renamed)) + Relinked(relinked.size()));
+    moved = renamed;
   });
+  return moved;
 }
 
 void MainFrame::DuplicateNote(const std::string& id) {

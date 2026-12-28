@@ -139,7 +139,7 @@ TEST_CASE("splits: tabs and notes are dragged to where they are shaded") {
   // A note of the list joins the pane it is dropped on, and is not opened
   // before: the tab of the preview would be lost.
   Write(bench, "d.md", "delta\n");
-  DragTo(bench, Pointer{3, 8}, Pointer{38, 9});
+  DragTo(bench, Pointer{3, 7}, Pointer{38, 9});
   CHECK(bench.Screen()[0] == "delta        │note");
   CHECK(Restarted(bench).layout ==
         Columns(Leaf({"b", "c", "d"}, "d"), Leaf({"n"}, "n")));

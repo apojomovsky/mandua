@@ -68,6 +68,11 @@ struck() {
 }
 
 start() {
+  # It starts at the notes, and not at the home.
+  grep -qs start_home "$notes/.mandua/settings" || {
+    mkdir -p "$notes/.mandua"
+    echo 'start_home=off' >>"$notes/.mandua/settings"
+  }
   "$app" "$notes" &
   pid=$!
   eventually xdotool search --onlyvisible --class mandua-gui
@@ -360,8 +365,8 @@ sleep 0.5
 shot 16-context-menu
 key Escape
 
-# Below Today is the "archive" folder; its menu creates a note inside it.
-xdotool mousemove 56 157 click 3
+# The first is the "archive" folder; its menu creates a note inside it.
+xdotool mousemove 56 112 click 3
 sleep 0.5
 key Down Return
 text "epsilon"

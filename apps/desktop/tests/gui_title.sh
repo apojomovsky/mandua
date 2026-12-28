@@ -48,6 +48,11 @@ openbox >/dev/null 2>&1 &
 wm=$!
 sleep 0.5
 start() {
+  # It starts at the notes, and not at the home.
+  grep -qs start_home "$notes/.mandua/settings" || {
+    mkdir -p "$notes/.mandua"
+    echo 'start_home=off' >>"$notes/.mandua/settings"
+  }
   "$app" "$notes" 2>"$notes/errors" &
   pid=$!
   eventually xdotool search --onlyvisible --class mandua-gui
@@ -92,7 +97,7 @@ import -window "$window" -crop 10x24+1+8 +repage "$notes/area.png"
 [ "$(identify -format %k "$notes/area.png")" -le 6 ] || fail "two logos"
 
 # Pulling at its empty part moves the window.
-xdotool mousemove --window "$window" 600 19 mousedown 1
+xdotool mousemove --window "$window" 800 19 mousedown 1
 for step in 1 2 3 4 5; do
   xdotool mousemove_relative 20 10
   sleep 0.05
@@ -104,7 +109,7 @@ sleep 0.4
 # A double click makes the window as large as the screen, and small again.
 double() {
   sleep 0.6
-  xdotool mousemove --window "$window" 600 19 click --repeat 2 --delay 80 1
+  xdotool mousemove --window "$window" 800 19 click --repeat 2 --delay 80 1
   sleep 0.8
 }
 double

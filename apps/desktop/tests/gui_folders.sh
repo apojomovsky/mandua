@@ -69,6 +69,11 @@ command() {
 }
 
 start() {
+  # It starts at the notes, and not at the home.
+  grep -qs start_home "$notes/.mandua/settings" || {
+    mkdir -p "$notes/.mandua"
+    echo 'start_home=off' >>"$notes/.mandua/settings"
+  }
   "$app" "$notes" &
   pid=$!
   eventually xdotool search --onlyvisible --class mandua-gui
@@ -122,30 +127,30 @@ key Return
 eventually test -d "$notes/ideas/later"
 shot created
 # Rows: ideas, later, work, The plan. The menu of "later".
-click 3 100 185
+click 3 100 140
 shot folder-menu
 key Down Down Return
 text "deep"
 key Return
 eventually test -d "$notes/ideas/later/deep"
-click 3 100 213
+click 3 100 168
 key Up Return
 eventually absent "$notes/ideas/later/deep"
-click 1 100 185
+click 1 100 140
 key Delete
 eventually absent "$notes/ideas/later"
 # "work" is not empty.
-click 1 100 185
+click 1 100 140
 key Delete
 shot confirm
 key Escape
 [ -f "$notes/work/The plan.md" ] || fail "a folder with notes was removed"
-click 1 100 185
+click 1 100 140
 
 key alt+shift+r
 asked ShowItems "file:///home/some%20one/notes/work/The%20plan.md"
 shot no-file-manager
-click 3 100 185
+click 3 100 140
 key Up Up Up Return
 asked ShowFolders "file:///home/some%20one/notes/work"
 command "Copy Note Path"
@@ -242,7 +247,7 @@ move() {
   # Rows: archive, Old, work, The plan, Home.
   key ctrl+End
   text "unsaved "
-  press 100 213 100 157
+  press 100 168 100 112
   shot drag-folder
   xdotool keydown Escape
   sleep 0.06
@@ -251,7 +256,7 @@ move() {
   shot drag-cancelled
   release
   [ -d "$notes/work" ] || fail "a cancelled drag moved the folder"
-  drag 100 213 100 157
+  drag 100 168 100 112
   eventually test -f "$notes/archive/work/The plan.md"
   absent "$notes/work" || fail "the folder was copied"
   # The open note followed, with its edit.
@@ -266,28 +271,28 @@ move() {
   shot moved
 
   # Rows: archive, work, The plan, Old, Home. Below them is the top level.
-  press 100 213 100 500
+  press 100 168 100 500
   shot drag-top
   release
   eventually test -f "$notes/The plan.md"
   eventually grep -qF 'see [[The plan]]' "$notes/Home.md"
   # Rows: archive, work, Old, Home, The plan. Notes go into folders too,
   # and one dropped on a note joins its folder.
-  drag 100 241 100 185
+  drag 100 196 100 140
   eventually test -f "$notes/archive/work/Home.md"
   # Rows: archive, work, Home, Old, The plan. Without effect: into itself.
-  drag 100 157 100 185
+  drag 100 112 100 140
   [ -d "$notes/archive/work" ] || fail "a folder went inside itself"
 
   # F2 renames the selected folder.
-  click 1 100 185
-  click 1 100 185
+  click 1 100 140
+  click 1 100 140
   key F2
   text "projects/2027"
   key Return
   eventually test -f "$notes/projects/2027/Home.md"
   # Rows: archive, Old, projects, 2027, Home, The plan.
-  click 3 100 213
+  click 3 100 168
   shot menu
   key Up Return
   shot trash

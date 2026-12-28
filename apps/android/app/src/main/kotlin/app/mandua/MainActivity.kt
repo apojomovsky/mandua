@@ -175,7 +175,11 @@ class MainActivity : ComponentActivity(), Outside {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         (application as MainApplication).languages.follow()
-        val places = Places(savedInstanceState?.getString(PLACES))
+        val places =
+            Places(
+                savedInstanceState?.getString(PLACES),
+                if (model.settings.value.startHome) Place.Home else Place.Notes,
+            )
         actions = Actions(model, places, Pictures(model, lifecycleScope), lifecycleScope, this)
         restore(places, savedInstanceState?.getString(NOTE))
         lifecycleScope.launch {
@@ -192,9 +196,9 @@ class MainActivity : ComponentActivity(), Outside {
 
     // Android may have ended the process since the user left; the model starts empty then.
     private fun restore(places: Places, note: String?) {
-        if (places.has(Place.Setup) && model.setup.value == null) places.home()
+        if (places.has(Place.Setup) && model.setup.value == null) places.leaveNote()
         if (!places.has(Place.Note) || model.note.value != null) return
-        places.home()
+        places.leaveNote()
         if (note != null) actions.showNote(model.open(note))
     }
 

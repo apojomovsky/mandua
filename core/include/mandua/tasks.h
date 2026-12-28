@@ -42,6 +42,21 @@ struct DueWords {
                                    const markdown::LiveView& view,
                                    std::size_t begin, std::size_t end);
 
+/** @brief The note with tasks that are in no other list, the Inbox. */
+inline constexpr std::string_view kInbox = "Tasks";
+
+/** @brief Tells whether a note is a list of tasks, where every checkbox is one.
+ * @param id Note identifier.
+ * @return True for the Inbox and the notes in the folder of its name.
+ */
+[[nodiscard]] bool IsTaskList(std::string_view id);
+
+/** @brief Names a list of tasks.
+ * @param id Its note.
+ * @return Its name for people; of any other note, the one without its folder.
+ */
+[[nodiscard]] std::string TaskListName(std::string_view id);
+
 /** @brief A line of a checklist. */
 struct Task {
   /** @brief Line number, from 1. */
@@ -59,6 +74,8 @@ struct Task {
   std::string source;
   /** @brief Its text, without marks nor the words of its date. */
   std::string title;
+  /** @brief Whether it is a step of the one it is indented under. */
+  bool step = false;
 };
 
 /** @brief Lists the tasks of a note.
@@ -241,18 +258,39 @@ struct TaskChange {
 /** @brief Writes a new task after the others of a note.
  * @param source Note contents.
  * @param text What to do, which may end with a date.
- * @param now The time of the device; it is due today unless it says otherwise.
+ * @param now The time of the device.
+ * @param dated Whether it is due today unless it says otherwise.
  * @return The new contents, or an empty optional if there is no text.
  */
 [[nodiscard]] std::optional<std::string> AddTask(std::string_view source,
                                                  std::string_view text,
-                                                 const Moment& now);
+                                                 const Moment& now, bool dated);
 
-/** @brief A task of some note that is not done and has a date. */
+/** @brief A note without a task, and one with it. */
+struct TaskMove {
+  /** @brief The contents of the note it was in. */
+  std::string from;
+  /** @brief The contents of the note it is in now. */
+  std::string to;
+};
+
+/** @brief Moves a task to the end of another note, with what is indented below.
+ * @param from Contents of its note.
+ * @param line Line number where it was, from 1.
+ * @param text The whole line as it was.
+ * @param to Contents of the other note.
+ * @return Both notes, or an empty optional if the line is not there.
+ */
+[[nodiscard]] std::optional<TaskMove> MoveTask(std::string_view from,
+                                               std::size_t line,
+                                               std::string_view text,
+                                               std::string_view to);
+
+/** @brief A task of some note that is not done. */
 struct DueTask {
   /** @brief Its note. */
   std::string id;
-  /** @brief The task, which has a date. */
+  /** @brief The task, which has a date unless its note is a list. */
   Task task;
 };
 
@@ -270,7 +308,7 @@ struct Agenda {
 };
 
 /** @brief Sorts tasks into an agenda.
- * @param tasks Tasks with a date.
+ * @param tasks Tasks; those without a date are left out.
  * @param today The day of the device.
  * @param ahead How many days after today to go.
  * @return Those until then.

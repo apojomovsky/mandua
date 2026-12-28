@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -65,7 +64,6 @@ fun NotesScreen(actions: Actions) {
     val model = actions.model
     val tree by model.tree.collectAsState()
     val sync by model.sync.collectAsState()
-    val due by model.today.collectAsState()
     var asking by remember { mutableStateOf<Asking?>(null) }
     val list = rememberLazyListState()
     val revealed = actions.revealed
@@ -78,7 +76,7 @@ fun NotesScreen(actions: Actions) {
     }
     Box(Modifier.fillMaxSize().background(LocalColours.current.sidebar.shown)) {
         Column {
-            Bar("Mandu'a", onBack = null) {
+            Bar(Command.Notes.title, onBack = null) {
                 SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
                 SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
                     asking = Asking.NewFolder("")
@@ -106,7 +104,6 @@ fun NotesScreen(actions: Actions) {
                 // The button does not cover the last ones.
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                item(TODAY) { TodayRow(due.count) { actions.run(Command.Today) } }
                 items(tree.rows, { (if (it.folder) "/" else "") + it.path }) { row ->
                     TreeRow(
                         row,
@@ -122,7 +119,7 @@ fun NotesScreen(actions: Actions) {
         }
         ExtendedFloatingActionButton(
             { asking = Asking.NewNote("") },
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp),
+            Modifier.align(Alignment.BottomEnd).padding(20.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
@@ -173,40 +170,9 @@ fun NotesScreen(actions: Actions) {
     }
 }
 
-private const val TODAY = "//today"
-
-/** Leads to what is due, and tells how much there is. */
-@Composable
-private fun TodayRow(count: Int, onClick: () -> Unit) {
-    val colours = LocalColours.current
-    Row(
-        Modifier.fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Sign(R.drawable.icon_calendar, Modifier.size(18.dp), colours.accent.shown)
-        Text(
-            Command.Today.title,
-            Modifier.weight(1f).padding(start = 10.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            color = colours.text.shown,
-        )
-        if (count > 0) {
-            Text(
-                count.toString(),
-                Modifier.testTag("due"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colours.accent.shown,
-            )
-        }
-    }
-}
-
 /** How the synchronization is; a tap does it now. */
 @Composable
-private fun SyncRow(sync: SyncState, onClick: () -> Unit) {
+fun SyncRow(sync: SyncState, onClick: () -> Unit) {
     val colours = LocalColours.current
     val dot =
         when {
@@ -245,7 +211,7 @@ private fun SyncRow(sync: SyncState, onClick: () -> Unit) {
 
 /** For who has notes on a server already, or wants them there. */
 @Composable
-private fun Offer(actions: Actions) {
+fun Offer(actions: Actions) {
     Column(
         Modifier.fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)

@@ -9,14 +9,15 @@ import kotlinx.serialization.json.Json
 /** A screen of the app. */
 @Serializable
 sealed interface Place {
+    @Serializable data object Home : Place
+
     @Serializable data object Notes : Place
+
+    @Serializable data object Tasks : Place
 
     @Serializable data object Find : Place
 
     @Serializable data object Note : Place
-
-    /** What is due. */
-    @Serializable data object Today : Place
 
     @Serializable data object Setup : Place
 
@@ -34,10 +35,13 @@ sealed interface Place {
     @Serializable data class Diagram(val sources: List<String>, val at: Int) : Place
 }
 
-/** Where the user is, and where going back leads. */
-class Places(saved: String? = null) {
+/** Those that are always in sight, in the bar at the bottom. */
+val roots = listOf(Place.Home, Place.Notes, Place.Tasks)
+
+/** Where the user is, and where going back leads: at last, to the [first] place. */
+class Places(saved: String? = null, private val first: Place = Place.Home) {
     private var stack by
-        mutableStateOf(saved?.let { Json.decodeFromString<List<Place>>(it) } ?: listOf(Place.Notes))
+        mutableStateOf(saved?.let { Json.decodeFromString<List<Place>>(it) } ?: listOf(first))
 
     val here
         get() = stack.last()
@@ -46,12 +50,13 @@ class Places(saved: String? = null) {
         get() = stack.size > 1
 
     fun go(place: Place) {
-        if (here != place) stack = stack + place
+        if (place in roots) stack = listOf(first, place).distinct()
+        else if (here != place) stack = stack + place
     }
 
     /** Goes on to [place], and going back does not return here. */
     fun replace(place: Place) {
-        stack = stack.dropLast(1).ifEmpty { listOf(Place.Notes) }
+        stack = stack.dropLast(1).ifEmpty { listOf(first) }
         go(place)
     }
 
@@ -59,14 +64,9 @@ class Places(saved: String? = null) {
         if (canLeave) stack = stack.dropLast(1)
     }
 
-    /** Out of the open note, to where it was opened. */
+    /** Out of the open note, to the place where it was opened. */
     fun leaveNote() {
-        stack = stack.takeWhile { it == Place.Notes || it == Place.Today }
-    }
-
-    /** To the notes. */
-    fun home() {
-        stack = listOf(Place.Notes)
+        stack = stack.takeWhile { it in roots }.ifEmpty { listOf(first) }
     }
 
     fun has(place: Place) = place in stack

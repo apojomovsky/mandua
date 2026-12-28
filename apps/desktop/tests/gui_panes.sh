@@ -51,6 +51,11 @@ shot() {
 start() {
   mkdir -p "$notes/.mandua"
   printf '%s\n' "$@" >"$notes/.mandua/session"
+  # It starts at the notes, and not at the home.
+  grep -qs start_home "$notes/.mandua/settings" || {
+    mkdir -p "$notes/.mandua"
+    echo 'start_home=off' >>"$notes/.mandua/settings"
+  }
   "$app" "$notes" &
   pid=$!
   eventually xdotool search --onlyvisible --class mandua-gui
@@ -127,7 +132,7 @@ for note in alpha beta delta gamma; do
 done
 
 # Screen positions: tabs are 110 pixels wide from x=281, at y=99; the text
-# area spans 281-1267 by 117-746; sidebar rows start at y=177, 28 pixels apart.
+# area spans 281-1267 by 117-746; sidebar rows start at y=132, 28 pixels apart.
 tab1=334 tab2=444 tab3=554 tab4=664 tabs=99
 
 split() {
@@ -161,11 +166,11 @@ split() {
 sidebar() {
   # Notes from the sidebar: a new one, then one that is already open.
   start alpha alpha
-  press 60 233 1200 430
+  press 60 188 1200 430
   shot 05-sidebar
   highlighted 1150 600 500 600
   release
-  drag 60 205 1200 430
+  drag 60 160 1200 430
   expect "dropping sidebar notes" \
     ".columns 500" ".tabs" alpha alpha \
     ".columns 500" ".tabs" delta delta ".tabs" beta beta ".focused beta"
@@ -179,7 +184,7 @@ sidebar() {
   expect "cancelled drag" alpha beta beta
   start alpha alpha
   drag $tab1 $tabs 1200 430
-  press 60 177 1200 430
+  press 60 132 1200 430
   escape
   release
   expect "a lone tab cannot split its pane" alpha alpha

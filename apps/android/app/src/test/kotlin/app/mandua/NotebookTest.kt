@@ -6,6 +6,7 @@ import app.mandua.core.Glyph
 import app.mandua.core.Look
 import app.mandua.core.Notebook
 import app.mandua.core.PdfProfile
+import app.mandua.core.Scope
 import app.mandua.core.What
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -156,7 +157,7 @@ class NotebookTest : RealCore() {
             val again = it.tickAt("- [ ] Rent due:$day every:day", 0)!!
             assertEquals("Done. Next: Tomorrow", again.told)
             assertNull(it.tickAt("Rent", 0))
-            assertEquals(0, it.today().count)
+            assertEquals(0, it.tasks().count)
             val task = it.addTask("Sweep").rows.last()
             assertEquals("Sweep", task.title)
             assertEquals("Tasks", task.id)
@@ -165,7 +166,7 @@ class NotebookTest : RealCore() {
             assertTrue(it.undoTask().found)
             assertEquals(0, it.moveTask(1, task, Due(day.plusDays(1).toString())).count)
             assertEquals("Sweep", it.foldTasks().rows.last().title)
-            assertEquals(0, it.leaveToday().count)
+            assertEquals(0, it.showTasks(Scope("today")).count)
 
             // One that is there begins on its own day.
             val later = day.plusDays(5).toString()

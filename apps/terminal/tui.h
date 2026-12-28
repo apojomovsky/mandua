@@ -32,6 +32,8 @@ struct TuiHost {
   std::function<void(int milliseconds)> schedule = {};
   /** @brief Takes the mouse from the terminal, or gives it back. */
   std::function<void(bool taken)> mouse = {};
+  /** @brief Whether it may open on the home, if the user wants that. */
+  bool home = false;
   /** @brief Turns synchronizing without being asked on or off. */
   std::function<void(bool enabled)> auto_sync = {};
 };

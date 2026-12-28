@@ -1,5 +1,7 @@
 #include "desktop/top_row.h"
 
+#include <wx/dcbuffer.h>
+#include <wx/dcclient.h>
 #include <wx/image.h>
 #include <wx/menu.h>
 
@@ -25,6 +27,7 @@ namespace mandua::gui {
 
 struct TopRow::Parts {
   wxFrame* frame;
+  std::vector<Place> places;
   std::vector<Button> buttons;
   std::vector<bool> on;
   GtkWidget* menus = nullptr;
@@ -32,14 +35,26 @@ struct TopRow::Parts {
   GtkWidget* before = nullptr;
   GtkWidget* row = nullptr;
   GtkWidget* logo = nullptr;
-  GtkWidget* name = nullptr;
+  // The places: each a button with a picture, a name and a number.
+  struct Choice {
+    GtkWidget* button = nullptr;
+    GtkWidget* picture = nullptr;
+    GtkWidget* name = nullptr;
+    GtkWidget* count = nullptr;
+  };
+  GtkWidget* middle = nullptr;
+  std::vector<Choice> choices;
+  std::size_t place = 0;
+  // Room that everything takes with the names.
+  int whole = 0;
   std::vector<GtkWidget*> pressed;
   // Those of the window, when the row is its title bar.
   std::vector<std::pair<GtkWidget*, Icon>> window;
   gulong state = 0;
 
+  void AddPlaces();
   // Adds the buttons of the window on one side.
-  void AddWindowButtons(const std::vector<Icon>& icons);
+  void AddWindowButtons(const std::vector<Icon>& icons, bool last = false);
 };
 
 namespace {
@@ -92,14 +107,15 @@ wxString Hint(Icon icon) {
   return Tr("Close");
 }
 
-GtkWidget* AddButton(GtkWidget* row, const wxString& hint) {
+GtkWidget* AddButton(GtkWidget* row, const wxString& hint, bool last = false) {
   auto* widget = gtk_button_new();
   gtk_button_set_image(GTK_BUTTON(widget), gtk_image_new());
   // The keyboard stays in the note.
   gtk_widget_set_can_focus(widget, FALSE);
   gtk_widget_set_valign(widget, GTK_ALIGN_CENTER);
   gtk_widget_set_tooltip_text(widget, hint.utf8_str());
-  gtk_box_pack_start(GTK_BOX(row), widget, FALSE, FALSE, 0);
+  (last ? gtk_box_pack_end : gtk_box_pack_start)(GTK_BOX(row), widget, FALSE,
+                                                 FALSE, 0);
   return widget;
 }
 
@@ -119,9 +135,10 @@ void Close(GtkWidget*, gpointer window) {
 
 }  // namespace
 
-void TopRow::Parts::AddWindowButtons(const std::vector<Icon>& icons) {
+void TopRow::Parts::AddWindowButtons(const std::vector<Icon>& icons,
+                                     bool last) {
   for (const Icon icon : icons) {
-    auto* widget = AddButton(row, Hint(icon));
+    auto* widget = AddButton(row, Hint(icon), last);
     g_signal_connect(widget, "clicked",
                      G_CALLBACK(icon == Icon::kMinimize   ? Minimize
                                 : icon == Icon::kMaximize ? Maximize
@@ -131,16 +148,51 @@ void TopRow::Parts::AddWindowButtons(const std::vector<Icon>& icons) {
   }
 }
 
+void TopRow::Parts::AddPlaces() {
+  middle = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_style_context_add_class(gtk_widget_get_style_context(middle),
+                              "mandua-places");
+  gtk_widget_set_valign(middle, GTK_ALIGN_CENTER);
+  for (Place& one : places) {
+    Choice choice;
+    choice.button = gtk_button_new();
+    auto* inside = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    choice.picture = gtk_image_new();
+    choice.name = gtk_label_new(one.name.utf8_str());
+    choice.count = gtk_label_new("");
+    gtk_style_context_add_class(gtk_widget_get_style_context(choice.count),
+                                "count");
+    for (auto* widget : {choice.picture, choice.name, choice.count}) {
+      gtk_box_pack_start(GTK_BOX(inside), widget, FALSE, FALSE, 0);
+    }
+    gtk_container_add(GTK_CONTAINER(choice.button), inside);
+    // The keyboard stays in the note.
+    gtk_widget_set_can_focus(choice.button, FALSE);
+    gtk_widget_set_tooltip_text(choice.button, one.hint.utf8_str());
+    const auto click = [](GtkButton*, gpointer data) {
+      static_cast<Place*>(data)->run();
+    };
+    g_signal_connect(
+        choice.button, "clicked",
+        G_CALLBACK(static_cast<void (*)(GtkButton*, gpointer)>(click)), &one);
+    gtk_box_pack_start(GTK_BOX(middle), choice.button, FALSE, FALSE, 0);
+    choices.push_back(choice);
+  }
+  gtk_box_set_center_widget(GTK_BOX(row), middle);
+}
+
 bool TopRow::FitsTitleBar() {
   // How GTK is told to leave the title bar to the desktop.
   const char* own = std::getenv("GTK_CSD");
   return own == nullptr || std::string_view(own) != "0";
 }
 
-TopRow::TopRow(wxFrame* frame, std::vector<Button> buttons, bool in_title_bar)
+TopRow::TopRow(wxFrame* frame, std::vector<Place> places,
+               std::vector<Button> buttons, bool in_title_bar)
     : parts_(std::make_unique<Parts>()) {
   Parts& parts = *parts_;
   parts.frame = frame;
+  parts.places = std::move(places);
   parts.buttons = std::move(buttons);
   parts.on.resize(parts.buttons.size());
   parts.menus = frame->GetMenuBar()->m_widget;
@@ -155,11 +207,15 @@ TopRow::TopRow(wxFrame* frame, std::vector<Button> buttons, bool in_title_bar)
   parts.logo = gtk_image_new();
   gtk_box_pack_start(GTK_BOX(parts.row), parts.logo, FALSE, FALSE, 0);
   MoveTo(parts.menus, parts.before, parts.row);
-  parts.name = gtk_label_new("");
-  gtk_label_set_ellipsize(GTK_LABEL(parts.name), PANGO_ELLIPSIZE_MIDDLE);
-  gtk_box_pack_start(GTK_BOX(parts.row), parts.name, TRUE, TRUE, 0);
-  for (Button& button : parts.buttons) {
-    auto* widget = AddButton(parts.row, button.hint);
+  parts.AddPlaces();
+  // From the right end.
+  if (in_title_bar) {
+    std::reverse(sides[1].begin(), sides[1].end());
+    parts.AddWindowButtons(sides[1], /*last=*/true);
+  }
+  for (std::size_t i = parts.buttons.size(); i-- > 0;) {
+    Button& button = parts.buttons[i];
+    auto* widget = AddButton(parts.row, button.hint, /*last=*/true);
     const auto click = [](GtkButton*, gpointer data) {
       static_cast<Button*>(data)->run();
     };
@@ -167,9 +223,8 @@ TopRow::TopRow(wxFrame* frame, std::vector<Button> buttons, bool in_title_bar)
         widget, "clicked",
         G_CALLBACK(static_cast<void (*)(GtkButton*, gpointer)>(click)),
         &button);
-    parts.pressed.push_back(widget);
+    parts.pressed.insert(parts.pressed.begin(), widget);
   }
-  parts.AddWindowButtons(sides[1]);
   if (in_title_bar) {
     // Without the buttons of GTK, whose icons take long to load.
     auto* bar = gtk_header_bar_new();
@@ -206,8 +261,35 @@ TopRow::~TopRow() {
   gtk_widget_destroy(parts_->row);
 }
 
-void TopRow::SetName(const wxString& name) {
-  gtk_label_set_text(GTK_LABEL(parts_->name), name.utf8_str());
+wxWindow* TopRow::Window() const {
+  return nullptr;
+}
+
+void TopRow::SetPlace(std::size_t index) {
+  if (parts_->place == index) return;
+  parts_->place = index;
+  Restyle();
+}
+
+void TopRow::SetCount(std::size_t index, std::size_t count) {
+  auto* label = GTK_LABEL(parts_->choices[index].count);
+  const std::string text = count > 0 ? std::to_string(count) : "";
+  if (text == gtk_label_get_text(label)) return;
+  gtk_label_set_text(label, text.c_str());
+  Restyle();
+}
+
+void TopRow::ShowButtons(bool show) {
+  for (auto* widget : parts_->pressed) gtk_widget_set_visible(widget, show);
+}
+
+void TopRow::Fit() {
+  const bool fits = parts_->frame->GetClientSize().GetWidth() >= parts_->whole;
+  for (const auto& choice : parts_->choices) {
+    if (gtk_widget_get_visible(choice.name) != fits) {
+      gtk_widget_set_visible(choice.name, fits);
+    }
+  }
 }
 
 void TopRow::SetOn(std::size_t index, bool on) {
@@ -235,6 +317,21 @@ void TopRow::Restyle() {
                IconPicture(parts.frame, parts.buttons[i].icon,
                            parts.on[i] ? colours.bright : colours.muted));
   }
+  for (std::size_t i = 0; i < parts.choices.size(); ++i) {
+    const bool on = i == parts.place;
+    const auto& choice = parts.choices[i];
+    auto* style = gtk_widget_get_style_context(choice.button);
+    on ? gtk_style_context_add_class(style, "on")
+       : gtk_style_context_remove_class(style, "on");
+    SetPicture(choice.picture,
+               IconPicture(parts.frame, parts.places[i].icon,
+                           on ? colours.accent : colours.muted));
+    const char* count = gtk_label_get_text(GTK_LABEL(choice.count));
+    gtk_widget_set_visible(choice.count, count[0] != '\0');
+    gtk_widget_set_visible(choice.name, TRUE);
+  }
+  gtk_widget_get_preferred_width(parts.row, nullptr, &parts_->whole);
+  Fit();
   const bool full =
       gtk_window_is_maximized(GTK_WINDOW(parts.frame->GetHandle()));
   for (const auto& [widget, icon] : parts.window) {
@@ -280,21 +377,117 @@ void MatchTitleBar(wxDialog* dialog) {
 
 #else
 
-struct TopRow::Parts {};
+// The places, drawn in a row below the menus.
+struct TopRow::Parts {
+  wxWindow* row = nullptr;
+  std::vector<Place> places;
+  std::vector<std::size_t> counts;
+  std::size_t place = 0;
+
+  // Where each of them is.
+  std::vector<wxRect> Areas(wxDC& dc) const {
+    std::vector<wxRect> areas;
+    const int height = Px(row, 28);
+    int left = 0;
+    for (std::size_t i = 0; i < places.size(); ++i) {
+      const int width = Px(row, 44) + dc.GetTextExtent(Label(i)).x;
+      areas.emplace_back(left, Px(row, 4), width, height);
+      left += width;
+    }
+    const int start = (row->GetClientSize().x - left) / 2;
+    for (auto& area : areas) area.Offset(start, 0);
+    return areas;
+  }
+
+  wxString Label(std::size_t i) const {
+    if (counts[i] == 0) return places[i].name;
+    return places[i].name + wxString::Format("  %zu", counts[i]);
+  }
+
+  void Paint() {
+    wxAutoBufferedPaintDC dc(row);
+    const Theme& colours = Colours();
+    dc.SetBackground(wxBrush(colours.sidebar));
+    dc.Clear();
+    dc.SetFont(UiFont(10));
+    const auto areas = Areas(dc);
+    for (std::size_t i = 0; i < areas.size(); ++i) {
+      const bool on = i == place;
+      const wxRect& area = areas[i];
+      if (on) {
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.SetBrush(wxBrush(colours.row));
+        dc.DrawRoundedRectangle(area, Px(row, 6));
+      }
+      DrawIcon(dc, row, places[i].icon,
+               {area.x + Px(row, 10), area.y, Px(row, 16), area.height},
+               on ? colours.accent : colours.muted);
+      dc.SetTextForeground(on ? colours.bright : colours.muted);
+      dc.DrawText(Label(i), area.x + Px(row, 34),
+                  area.y + (area.height - dc.GetCharHeight()) / 2);
+    }
+  }
+
+  void Click(const wxPoint& point) {
+    wxClientDC dc(row);
+    dc.SetFont(UiFont(10));
+    const auto areas = Areas(dc);
+    for (std::size_t i = 0; i < areas.size(); ++i) {
+      if (areas[i].Contains(point)) return places[i].run();
+    }
+  }
+};
 
 bool TopRow::FitsTitleBar() {
   return false;
 }
 
-TopRow::TopRow(wxFrame*, std::vector<Button>, bool) {}
+TopRow::TopRow(wxFrame* frame, std::vector<Place> places, std::vector<Button>,
+               bool)
+    : parts_(std::make_unique<Parts>()) {
+  parts_->places = std::move(places);
+  parts_->counts.resize(parts_->places.size());
+  auto* row = new wxWindow(frame, wxID_ANY);
+  parts_->row = row;
+  row->SetBackgroundStyle(wxBG_STYLE_PAINT);
+  row->Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+    parts_->Paint();
+  });
+  row->Bind(wxEVT_SIZE, [row](wxSizeEvent& event) {
+    row->Refresh();
+    event.Skip();
+  });
+  row->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
+    parts_->Click(event.GetPosition());
+  });
+}
 
 TopRow::~TopRow() = default;
 
-void TopRow::SetName(const wxString&) {}
+wxWindow* TopRow::Window() const {
+  return parts_->row;
+}
+
+void TopRow::SetPlace(std::size_t index) {
+  parts_->place = index;
+  parts_->row->Refresh();
+}
+
+void TopRow::SetCount(std::size_t index, std::size_t count) {
+  parts_->counts[index] = count;
+  parts_->row->Refresh();
+}
+
+void TopRow::ShowButtons(bool) {}
+
+void TopRow::Fit() {}
 
 void TopRow::SetOn(std::size_t, bool) {}
 
-void TopRow::Restyle() {}
+void TopRow::Restyle() {
+  parts_->row->SetMinSize(wxSize(-1, Px(parts_->row, 36)));
+  parts_->row->Refresh();
+}
 
 void MatchTitleBar(wxDialog*) {}
 

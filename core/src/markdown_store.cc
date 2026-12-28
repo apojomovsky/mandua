@@ -24,8 +24,9 @@ void Walk(const std::filesystem::path& root, Visit visit) {
       if (at->is_directory()) at.disable_recursion_pending();
       continue;
     }
-    if (!std::filesystem::is_regular_file(at->symlink_status()) ||
-        path.extension() != ".md") {
+    // Unlike symlink_status, these do not ask the disk again.
+    if (path.extension() != ".md" || at->is_symlink() ||
+        !at->is_regular_file()) {
       continue;
     }
     auto relative = path.lexically_relative(root);

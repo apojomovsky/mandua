@@ -281,6 +281,7 @@ int main(int argc, char** argv) {
       label.SetAutomatic(enabled);
       sync.SetEnabled(enabled);
     };
+    host.home = true;
     host.mouse = [&mouse](bool taken) {
       mouse.Set(taken);
     };

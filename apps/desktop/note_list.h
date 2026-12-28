@@ -127,6 +127,7 @@ class NoteList : public wxScrolledCanvas {
   void Activate();
 
  private:
+  bool InSidebar() const { return background_ == &Theme::sidebar; }
   int RowHeight() const;
   void Measure();
   void Reveal(int row);

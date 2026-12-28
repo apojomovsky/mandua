@@ -232,6 +232,12 @@ using Instant = std::chrono::sys_time<std::chrono::minutes>;
  */
 [[nodiscard]] std::string ShortDay(Day day);
 
+/** @brief Names a day in full, but for the year.
+ * @param day The day.
+ * @return Such as `Friday 1 January`.
+ */
+[[nodiscard]] std::string LongDay(Day day);
+
 /** @brief Names a month.
  * @param day Any day of it.
  * @return Such as `December 2026`.

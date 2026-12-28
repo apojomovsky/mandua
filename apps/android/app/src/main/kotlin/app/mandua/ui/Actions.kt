@@ -11,6 +11,7 @@ import app.mandua.core.Destination
 import app.mandua.core.Exported
 import app.mandua.core.Link
 import app.mandua.core.PdfProfile
+import app.mandua.core.Scope
 import app.mandua.core.tr
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -174,8 +175,13 @@ class Actions(
         scope.launch {
             val task = model.reminded(tag)
             if (task == null) {
-                if (places.here == Place.Note) leaveNote(toList = true)
-                return@launch places.go(Place.Today)
+                finish?.invoke()
+                trail.clear()
+                model.leave().join()
+                // What could not be saved stays on the screen.
+                if (model.note.value != null) return@launch
+                model.showTasks(Scope("today"))
+                return@launch places.go(Place.Tasks)
             }
             finish?.invoke()
             trail.clear()
@@ -184,9 +190,20 @@ class Actions(
         }
     }
 
+    /** To one of the places that are always in sight; what was ticked goes away. */
+    fun goTo(place: Place) {
+        // Of the tasks, those that were there; once more, those of today.
+        val last = model.tasks.value.scope
+        if (place == Place.Home) model.showTasks(Scope("home"))
+        if (place == Place.Tasks) {
+            val again = places.here != place && last.kind != "home"
+            model.showTasks(if (again) last else Scope("today"))
+        }
+        places.go(place)
+    }
+
     fun back() {
         if (places.here == Place.Setup) return leaveSetup()
-        if (places.here == Place.Today) model.leaveToday()
         if (places.here != Place.Note) return places.back()
         finish?.invoke()
         val before = trail.removeLastOrNull()
@@ -205,7 +222,7 @@ class Actions(
             // What could not be saved stays on the screen.
             model.leave().join()
             if (model.note.value != null) return@launch
-            if (toList) places.home() else places.leaveNote()
+            if (toList) places.go(Place.Notes) else places.leaveNote()
         }
     }
 
@@ -225,7 +242,9 @@ class Actions(
         when (command) {
             Command.QuickOpen,
             Command.Search -> places.go(Place.Find)
-            Command.Today -> places.go(Place.Today)
+            Command.Home -> goTo(Place.Home)
+            Command.Notes -> goTo(Place.Notes)
+            Command.TaskLists -> goTo(Place.Tasks)
             Command.Settings -> places.go(Place.Settings)
             Command.About -> places.go(Place.About)
             Command.Sync -> model.synchronize { run(Command.SetUpSync) }
@@ -255,6 +274,9 @@ class Actions(
             // These need a dialog, which the list of notes and the note have.
             Command.NewNote,
             Command.NewFolder,
+            Command.NewTask,
+            Command.NewList,
+            Command.FileTask,
             Command.Rename,
             Command.Trash,
             Command.Duplicate -> editing?.invoke(command)

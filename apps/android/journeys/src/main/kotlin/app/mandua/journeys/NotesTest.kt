@@ -112,7 +112,9 @@ class NotesTest : Phone() {
         says("- [ ] Sow due:$today at:21:00")
         press("Back")
 
-        tap("Today")
+        // The bar counts it.
+        see(By.res("due"))
+        place("TaskLists")
         text("Sow")
         see(By.res("newTask")).text = "Buy seeds"
         see(By.res("newTask")).click()
@@ -128,9 +130,56 @@ class NotesTest : Phone() {
         see(By.res("tasks"))
         press("Undo")
         see(By.checked(false).desc("Sow"))
-        press("Back")
+        place("Notes")
         text("Garden")
-        see(By.res("due"))
+    }
+
+    /** Tasks need neither a note nor a date. */
+    @Test
+    fun tasksHaveListsOfTheirOwn() {
+        place("Home")
+        see(By.res("home"))
+        press("Add")
+        tap("New Task")
+        see(FIELD).text = "Fix the shelf"
+        tap("Add")
+        text("Added to Inbox")
+        press("Add")
+        tap("New Note")
+        see(FIELD).text = "Trip"
+        tap("Create")
+        until("the keyboard is for the note") { editor.isFocused }
+        type("Lisbon")
+        Thread.sleep(1200)
+        press("Back")
+        // Going on with it is one touch.
+        see(By.res("continue").hasDescendant(By.text("Trip")))
+        picture("home")
+        place("TaskLists")
+        tap("Inbox")
+        text("Fix the shelf")
+        hold(By.text("Fix the shelf"))
+        picture("aTaskHeld")
+        tap("Move Task to List...")
+        tap("New List...")
+        see(FIELD).text = "The house"
+        tap("Create")
+        gone(By.text("Fix the shelf"))
+        tap("The house")
+        text("Fix the shelf")
+        see(By.res("newTask")).text = "Paint the door tomorrow"
+        see(By.res("newTask")).click()
+        enter()
+        text("Paint the door")
+        picture("aList")
+        // Its file is not among the notes.
+        place("Notes")
+        text("Trip")
+        assertFalse(device.hasObject(By.text("The house")))
+        picture("notes")
+        // Back to the home first, and then out.
+        device.pressBack()
+        see(By.res("home"))
     }
 
     /** On any phone, whatever month it is, the form shows that it can remind. */

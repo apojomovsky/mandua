@@ -6,7 +6,9 @@ The first release.
 
 - Desktop app for Linux: tabs, split panes, formatting while you type, diagrams, backlinks.
 - Terminal app with the same features, for keyboard and mouse.
-- Tasks with dates, repeated tasks, and reminders on the phone and on Linux.
+- Tasks in lists of their own or in notes, with dates, repeated tasks, and reminders on the phone
+  and on Linux.
+- A home with what is due and the last notes.
 - Export to PDF, for paper or for a phone, from every app and from the command line.
 - Android app. It asks for access to nearby devices, to reach your server.
 - In English and Latin American Spanish, following the language of the system.

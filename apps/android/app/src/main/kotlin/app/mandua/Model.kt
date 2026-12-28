@@ -3,13 +3,13 @@ package app.mandua
 import app.mandua.core.About
 import app.mandua.core.Backlink
 import app.mandua.core.Block
+import app.mandua.core.Board
 import app.mandua.core.Colours
 import app.mandua.core.CoreException
 import app.mandua.core.DateForm
 import app.mandua.core.Destination
 import app.mandua.core.DevicesState
 import app.mandua.core.Due
-import app.mandua.core.DueList
 import app.mandua.core.DueRow
 import app.mandua.core.Event
 import app.mandua.core.Exported
@@ -19,6 +19,7 @@ import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
 import app.mandua.core.PdfProfile
 import app.mandua.core.ReminderCheck
+import app.mandua.core.Scope
 import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
@@ -91,7 +92,7 @@ class Model(
     private val _settings = MutableStateFlow(notebook.settings())
     private val _colours = MutableStateFlow(notebook.colours())
     private val _sync = MutableStateFlow(SyncState())
-    private val _today = MutableStateFlow(DueList())
+    private val _tasks = MutableStateFlow(Board())
     private val _setup = MutableStateFlow<SetupState?>(null)
     private val _devices = MutableStateFlow<DevicesState?>(null)
     private val _message = MutableStateFlow<Message?>(null)
@@ -105,8 +106,8 @@ class Model(
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     val colours: StateFlow<Colours> = _colours.asStateFlow()
     val sync: StateFlow<SyncState> = _sync.asStateFlow()
-    /** What is due in all notes. */
-    val today: StateFlow<DueList> = _today.asStateFlow()
+    /** The home or the tasks, whatever was shown last. */
+    val tasks: StateFlow<Board> = _tasks.asStateFlow()
     /** Set while the folder is being connected to a server. */
     val setup: StateFlow<SetupState?> = _setup.asStateFlow()
 
@@ -179,7 +180,7 @@ class Model(
     private suspend fun loadTree(reveal: String = "") {
         val collapsed = _tree.value.collapsed
         _tree.value = core { tree(collapsed, reveal) }
-        _today.value = core { today() }
+        _tasks.value = core { tasks() }
         remindSoon()
     }
 
@@ -226,11 +227,11 @@ class Model(
     /** @return the task of a notification, or null if it is about several. */
     suspend fun reminded(tag: String): DueRow? = core { reminded(tag) }
 
-    // What is due.
+    // Tasks, and the home.
 
-    private fun changeTasks(work: Notebook.() -> DueList) = change {
+    private fun changeTasks(work: Notebook.() -> Board) = change {
         val now = core { work() }
-        _today.value = now
+        _tasks.value = now
         remindSoon()
         if (!now.found) say(tr("That task is not there any more"))
     }
@@ -239,18 +240,37 @@ class Model(
 
     fun move(row: Int, task: DueRow, due: Due) = changeTasks { moveTask(row, task, due) }
 
+    /** Moves a task to a list, which is made if there is none with that name. */
+    fun file(row: Int, task: DueRow, list: String) = changeTasks { fileTask(row, task, list) }
+
+    /** Reads again what is shown; what was ticked stays. */
+    fun readTasks() = changeTasks { tasks() }
+
+    /** Shows other tasks, or the home; what was ticked goes away. */
+    fun showTasks(scope: Scope) = changeTasks { showTasks(scope) }
+
+    fun createList(name: String) = changeTasks { createList(name) }
+
     fun addTask(text: String) = change {
-        _today.value = core { addTask(text) }
-        // Its note may be new.
+        val now = core { addTask(text) }
+        _tasks.value = now
+        // It may be out of sight.
+        if (now.scope.kind == "home" || now.scope.kind == "upcoming")
+            say(tr("Added to {0}", now.added))
+        loadTree()
+    }
+
+    /** Gives a list another name. */
+    fun renameList(id: String, name: String) = change {
+        if (!saveNow()) return@change
+        val moved = core { renameList(id, name) }
+        core { showTasks(Scope("note", moved.id)) }
         loadTree()
     }
 
     fun undoTask() = changeTasks { undoTask() }
 
     fun foldTasks() = changeTasks { foldTasks() }
-
-    /** What was ticked goes away. */
-    fun leaveToday() = changeTasks { leaveToday() }
 
     /** Shows a note, with the cursor at the end of a task of it. */
     fun openTask(task: DueRow) = change {
@@ -278,7 +298,7 @@ class Model(
 
     /** Looks whether another day has begun, which changes what is due. */
     fun passTime() {
-        if (_today.value.day != LocalDate.now().toString()) change { loadTree() }
+        if (_tasks.value.day != LocalDate.now().toString()) change { loadTree() }
     }
 
     fun fold(folder: String) = change {

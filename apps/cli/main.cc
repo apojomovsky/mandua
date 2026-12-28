@@ -51,6 +51,7 @@ constexpr const char* kUsage = Mark(
   mandua status [folder]        Tell how everything is
   mandua pdf <note> [file]      Export a note; see mandua pdf help
   mandua today                  List what is due
+  mandua tasks [list]           List your lists of tasks, or one of them
   mandua add <task>             Add a task, such as "Pay rent friday 9pm"
   mandua remind on|off          Remind of tasks also with Mandu'a closed
 
@@ -304,20 +305,52 @@ int Today() {
   return 0;
 }
 
-int Add(const Words& words) {
+std::string Joined(const Words& words) {
   std::string text;
   for (const auto& word : words) text += (text.empty() ? "" : " ") + word;
+  return text;
+}
+
+int Add(const Words& words) {
+  const auto text = Joined(words);
   const auto folder = mandua::NotesFolder();
-  const auto note = mandua::LoadSettings(folder).task_note;
+  const std::string note(mandua::kInbox);
   const auto line =
       mandua::Workspace(folder).AddTask(note, text, mandua::Now());
   const auto due = mandua::DueAt(line, 0);
-  std::cout << Tr("Added to {0}: {1}", note,
-                  due ? mandua::WithRemind(
-                            mandua::DateLabel(*due, mandua::Now()), *due)
-                      : line)
+  const auto name = mandua::TaskListName(note);
+  std::cout << (due ? Tr("Added to {0}: {1}", name,
+                         mandua::WithRemind(
+                             mandua::DateLabel(*due, mandua::Now()), *due))
+                    : Tr("Added to {0}", name))
             << '\n';
   return 0;
+}
+
+// Lists what is to be done in the lists, or in the one with that name.
+int Tasks(const Words& words) {
+  const auto wanted = Joined(words);
+  const auto now = mandua::Now();
+  mandua::Workspace workspace(mandua::NotesFolder());
+  auto lists = workspace.TaskLists();
+  lists.insert(lists.begin(), std::string(mandua::kInbox));
+  const auto tasks = workspace.Tasks();
+  bool found = false;
+  for (const auto& list : lists) {
+    const auto name = mandua::TaskListName(list);
+    if (!wanted.empty() && wanted != name) continue;
+    found = true;
+    std::cout << name << '\n';
+    for (const auto& [id, task] : tasks) {
+      if (id != list) continue;
+      std::cout << "  " << task.title;
+      if (task.due) std::cout << "  " << mandua::DateLabel(*task.due, now);
+      std::cout << '\n';
+    }
+  }
+  if (found) return 0;
+  std::cerr << Tr("There is no list with that name") << '\n';
+  return 1;
 }
 
 // Empty if the words are not a command of today.
@@ -340,6 +373,7 @@ std::optional<int> RunCommand(const Words& words) {
   if (name == "mcp") return Mcp(rest);
   if (name == "today" && rest.empty()) return Today();
   if (name == "add" && !rest.empty()) return Add(rest);
+  if (name == "tasks") return Tasks(rest);
   if (name == "remind") return Become(Beside("mandua-remind"), rest);
   if (name == "pdf") return Become(Beside("mandua-pdf"), rest);
   if (name == "today" || name == "add") return Usage();

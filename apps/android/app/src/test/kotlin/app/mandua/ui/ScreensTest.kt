@@ -18,19 +18,32 @@ class ScreensTest {
         places.replace(Place.Note)
         assertEquals(Place.Note, places.here)
         places.back()
-        assertEquals(Place.Notes, places.here)
+        assertEquals(Place.Home, places.here)
         places.back()
-        assertEquals(Place.Notes, places.here)
+        assertEquals(Place.Home, places.here)
     }
 
     @Test
     fun `a note goes back to what is due if it was opened there`() {
         val places = Places()
-        places.go(Place.Today)
+        places.go(Place.Tasks)
         places.go(Place.Note)
         places.leaveNote()
-        assertEquals(Place.Today, places.here)
-        places.home()
+        assertEquals(Place.Tasks, places.here)
+        places.go(Place.Notes)
+        assertEquals(Place.Notes, places.here)
+        // From any of them, back to the first and then out.
+        places.back()
+        assertEquals(Place.Home, places.here)
+        assertFalse(places.canLeave)
+    }
+
+    @Test
+    fun `the first place may be the notes`() {
+        val places = Places(first = Place.Notes)
+        assertEquals(Place.Notes, places.here)
+        places.go(Place.Home)
+        places.back()
         assertEquals(Place.Notes, places.here)
     }
 

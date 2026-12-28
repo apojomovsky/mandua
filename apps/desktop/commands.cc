@@ -21,13 +21,13 @@
 #include "mandua/text.h"
 
 #include "desktop/about_dialog.h"
+#include "desktop/board_panel.h"
 #include "desktop/date_dialog.h"
 #include "desktop/diagram_view.h"
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
 #include "desktop/palette.h"
 #include "desktop/settings_dialog.h"
-#include "desktop/today_panel.h"
 
 namespace mandua::gui {
 namespace {
@@ -52,6 +52,8 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
   static constexpr Command table[] = {
       {CommandId::kNewNote, "Ctrl+N", "", &MainFrame::NewNoteCommand},
       {CommandId::kNewFolder, "", "", &MainFrame::NewFolderCommand},
+      {CommandId::kNewTask, "Alt+N", "", &MainFrame::NewTaskCommand},
+      {CommandId::kNewList, "", "", &MainFrame::NewListCommand},
       {CommandId::kSave, "Ctrl+S", "", &MainFrame::SaveCommand},
       {CommandId::kRename, "F2", "", &MainFrame::RenameCommand},
       {CommandId::kDuplicate, "", "", &MainFrame::DuplicateCommand},
@@ -105,6 +107,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kTasks, "", "Ctrl+T C",
        &MainFrame::FormatCommand<markdown::Format::kTasks>},
       {CommandId::kSetDate, "Ctrl+E", "", &MainFrame::SetDateCommand},
+      {CommandId::kFileTask, "", "", &MainFrame::FileTaskCommand},
       {CommandId::kQuote, "", "Ctrl+T Q",
        &MainFrame::FormatCommand<markdown::Format::kQuote>},
       {CommandId::kToggleTask, "", "Ctrl+T X", &MainFrame::ToggleTaskCommand},
@@ -130,7 +133,9 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kTheme, "", "", &MainFrame::ThemeCommand},
       {CommandId::kSettings, "Ctrl+,", "", &MainFrame::SettingsCommand},
       {CommandId::kQuickOpen, "Ctrl+P", "", &MainFrame::QuickOpenCommand},
-      {CommandId::kToday, "Ctrl+G", "", &MainFrame::TodayCommand},
+      {CommandId::kHome, "Alt+Home", "", &MainFrame::HomeCommand},
+      {CommandId::kNotes, "", "", &MainFrame::NotesCommand},
+      {CommandId::kTaskLists, "Ctrl+G", "", &MainFrame::TasksCommand},
       {CommandId::kFollowLink, "F12", "", &MainFrame::FollowLinkCommand},
       {CommandId::kNextTab, "", "Ctrl+PgDn", &MainFrame::NextTabCommand},
       {CommandId::kPreviousTab, "", "Ctrl+PgUp",
@@ -356,7 +361,7 @@ void MainFrame::AboutCommand() {
 }
 
 void MainFrame::CloseTabCommand() {
-  if (today_open_) return LeaveToday();
+  if (board_open_) return LeaveBoard();
   if (auto* document = Current()) documents_->Close(*document);
 }
 
@@ -408,7 +413,7 @@ MarkdownView* MainFrame::ActiveReader() {
 }
 
 void MainFrame::UndoCommand() {
-  if (today_open_) return UndoToday();
+  if (board_open_) return UndoTask();
   if (auto* document = Editable()) document->Text().Undo();
 }
 
@@ -491,8 +496,8 @@ void MainFrame::FollowLinkCommand() {
 }
 
 void MainFrame::SetDateCommand() {
-  if (today_open_) {
-    if (const auto row = today_->Current()) MoveTask(*row);
+  if (board_open_) {
+    if (const auto row = board_panel_->Current()) MoveTask(*row);
     return;
   }
   auto* document = Editable();
@@ -531,6 +536,7 @@ void MainFrame::FindCommand() {
 }
 
 void MainFrame::SearchCommand() {
+  LeaveBoard();
   if (!splitter_->IsSplit()) ToggleSidebarCommand();
   workspace_.InvalidateIndex();
   search_->SetFocus();
@@ -539,24 +545,19 @@ void MainFrame::SearchCommand() {
 
 void MainFrame::ToggleSidebarCommand() {
   settings_.sidebar_visible = !splitter_->IsSplit();
-  if (splitter_->IsSplit()) {
-    settings_.sidebar_width = Dip(this, splitter_->GetSashPosition());
-    splitter_->Unsplit(sidebar_);
+  // The home has none, so it is that of the notes.
+  LeaveHome();
+  ArrangeSidebar();
+  if (!settings_.sidebar_visible) {
     if (auto* document = Current()) document->Focus();
-  } else {
-    sidebar_->Show();
-    splitter_->SplitVertically(sidebar_, content_,
-                               Px(this, settings_.sidebar_width));
   }
-  LayoutContent();
-  ShowConnection();
   UpdateState();
   SaveSettings(root_, settings_);
 }
 
 void MainFrame::FocusSidebarCommand() {
   if (!splitter_->IsSplit()) ToggleSidebarCommand();
-  tree_->SetFocus();
+  (board_open_ ? lists_ : tree_)->SetFocus();
 }
 
 void MainFrame::SplitRightCommand() {

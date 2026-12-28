@@ -26,7 +26,7 @@ void MainFrame::GoToTask(const DueTask& due) {
 void MainFrame::OpenReminder(const std::string& tag) {
   const auto task = Reminders(workspace_).Find(tag);
   if (task) return GoToTask(*task);
-  if (!today_open_) TodayCommand();
+  if (!board_open_ || HomeOpen()) ShowTasks({});
 }
 
 #ifdef __WXGTK__

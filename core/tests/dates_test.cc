@@ -362,7 +362,9 @@ TEST_CASE("dates: labels are seen from today") {
   CHECK(label("2027-12-31") == "Fri 31 Dec 2027");
   CHECK(FullDate({*ReadDay("2027-01-01"), DayTime(21 * 60)}) ==
         "Fri 1 Jan 2027, 21:00");
+  CHECK(mandua::LongDay(*ReadDay("2026-12-28")) == "Monday 28 December");
   const InSpanish spanish;
+  CHECK(mandua::LongDay(*ReadDay("2026-12-28")) == "Lunes 28 de diciembre");
   CHECK(label("2026-12-30") == "Mañana");
   CHECK(label("2027-01-02") == "sáb 2 ene");
   CHECK(mandua::MonthName(kNow.day) == "diciembre 2026");

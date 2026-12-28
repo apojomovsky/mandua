@@ -34,7 +34,7 @@ connect() {
 }
 settings() {
   mkdir -p "$notes/.mandua"
-  printf 'light=%s\nfresh=on\n' "$1" >"$notes/.mandua/settings"
+  printf 'light=%s\nfresh=on\nstart_home=off\n' "$1" >"$notes/.mandua/settings"
   printf '%s\n%s\n' "$note" "$note" >"$notes/.mandua/session"
 }
 

@@ -14,6 +14,10 @@ namespace mandua {
 enum class CommandId : std::uint8_t {
   kNewNote,
   kNewFolder,
+  /** @brief Asks for a task, to add it. */
+  kNewTask,
+  /** @brief Asks for the name of a list of tasks. */
+  kNewList,
   kSave,
   kRename,
   kDuplicate,
@@ -55,6 +59,8 @@ enum class CommandId : std::uint8_t {
   kTasks,
   /** @brief Asks when a task is due. */
   kSetDate,
+  /** @brief Asks which list the selected task goes to. */
+  kFileTask,
   kQuote,
   kToggleTask,
   kPalette,
@@ -78,8 +84,12 @@ enum class CommandId : std::uint8_t {
   kTheme,
   kSettings,
   kQuickOpen,
-  /** @brief Shows what is due in all notes. */
-  kToday,
+  /** @brief Shows a glimpse of tasks and notes. */
+  kHome,
+  /** @brief Goes back to the notes. */
+  kNotes,
+  /** @brief Shows the tasks of all notes. */
+  kTaskLists,
   kFollowLink,
   kNextTab,
   kPreviousTab,
@@ -165,6 +175,8 @@ inline constexpr Absence kSystemEdits = {
 inline constexpr CommandInfo kCommands[] = {
     {CommandId::kNewNote, "New Note"},
     {CommandId::kNewFolder, "New Folder"},
+    {CommandId::kNewTask, "New Task..."},
+    {CommandId::kNewList, "New List..."},
     {CommandId::kSave, "Save", {App::kPhone, "Notes are saved by themselves"}},
     {CommandId::kRename, "Rename Note"},
     {CommandId::kDuplicate, "Duplicate Note"},
@@ -208,6 +220,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kNumbers, "Numbered List"},
     {CommandId::kTasks, "Checklist"},
     {CommandId::kSetDate, "Set Date..."},
+    {CommandId::kFileTask, "Move Task to List..."},
     {CommandId::kQuote, "Quote"},
     {CommandId::kToggleTask,
      "Tick or Untick Task",
@@ -251,7 +264,9 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kTheme, "Toggle Light Theme", {}, Mark("Light Theme")},
     {CommandId::kSettings, "Settings"},
     {CommandId::kQuickOpen, "Quick Open"},
-    {CommandId::kToday, "Today"},
+    {CommandId::kHome, "Home"},
+    {CommandId::kNotes, "Notes"},
+    {CommandId::kTaskLists, "Tasks"},
     {CommandId::kFollowLink, "Follow Link"},
     {CommandId::kNextTab, "Next Tab", kOneNote},
     {CommandId::kPreviousTab, "Previous Tab", kOneNote},

@@ -4,15 +4,15 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "mandua/markdown_store.h"
 #include "mandua/tasks.h"
 
 namespace mandua {
-
-class MarkdownStore;
 
 /** @brief A wiki link recorded by the index. */
 struct IndexedLink {
@@ -56,10 +56,10 @@ class SearchIndex {
    * Only notes whose size or modification time changed, or which were written
    * moments ago, are read again.
    * @param store Authoritative Markdown store to scan.
-   * @return Identifiers of all indexed notes, sorted.
+   * @return All indexed notes and when they changed, sorted by identifier.
    * @throws std::runtime_error if indexing fails.
    */
-  std::vector<std::string> Refresh(const MarkdownStore& store);
+  std::vector<NoteStamp> Refresh(const MarkdownStore& store);
 
   /** @brief Finds notes containing a literal, tokenized phrase.
    * @param phrase Search text; an empty phrase has no matches.
@@ -85,12 +85,14 @@ class SearchIndex {
    */
   [[nodiscard]] std::vector<IndexedLink> Links() const;
 
-  /** @brief Gets the tasks of all indexed notes that are not done.
-   * @param last Last day that matters.
-   * @return Tasks due until then, in no order; their `begin` is 0.
-   * @throws std::runtime_error if the query fails.
+  /** @brief Gets the tasks of all indexed notes that are not done: those of
+   * lists, and those with a date elsewhere.
+   * @param last Only those with a date, until this one; if absent, all.
+   * @return Tasks in no order; their `begin` is 0.
+   * @throws std::runtime_error if the index cannot be read.
    */
-  [[nodiscard]] std::vector<DueTask> Tasks(Day last) const;
+  [[nodiscard]] std::vector<DueTask> Tasks(
+      std::optional<Day> last = std::nullopt) const;
 
  private:
   struct Impl;

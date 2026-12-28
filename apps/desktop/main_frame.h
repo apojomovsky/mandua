@@ -24,7 +24,7 @@
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
-#include "mandua/today.h"
+#include "mandua/tasks_view.h"
 #include "mandua/workspace.h"
 
 #include "desktop/bar.h"
@@ -42,7 +42,7 @@
 namespace mandua::gui {
 
 class SyncDialog;
-class TodayPanel;
+class BoardPanel;
 
 /** @brief The application window: note tree on the left, tabs on the right. */
 class MainFrame : public wxFrame {
@@ -85,6 +85,11 @@ class MainFrame : public wxFrame {
   /** @brief A context menu entry; an empty label is a separator. */
   using Choice = std::pair<wxString, std::function<void()>>;
 
+  // The places, as they are in the top row.
+  static constexpr std::size_t kHomePlace = 0;
+  static constexpr std::size_t kNotesPlace = 1;
+  static constexpr std::size_t kTasksPlace = 2;
+
   // Before the letter of a format, in what is shown.
   static constexpr const char* kFormatChord = "Ctrl+T ";
 
@@ -109,13 +114,41 @@ class MainFrame : public wxFrame {
   wxWindow* BuildEmptyState(wxWindow* parent);
   wxWindow* BuildBacklinks(wxWindow* parent);
   void RefreshBacklinks();
-  wxWindow* BuildToday(wxWindow* parent);
-  void RefreshToday();
-  void LeaveToday();
-  bool EditToday(const std::function<bool()>& edit);
+  wxWindow* BuildBoard(wxWindow* parent);
+  wxWindow* BuildLists(wxWindow* parent);
+  // Shows the home or some tasks instead of the notes.
+  void ShowBoard(const TaskScope& scope, bool focus = true);
+  void ShowTasks(const TaskScope& scope, bool focus = true) {
+    ShowBoard(scope, focus);
+  }
+  void LeaveBoard();
+  void RefreshBoard();
+  void FillBoard(bool stay);
+  bool HomeOpen() const {
+    return board_open_ && board_.Scope().kind == TaskScope::Kind::kHome;
+  }
+  void LeaveHome() {
+    if (HomeOpen()) LeaveBoard();
+  }
+  void ArrangeSidebar();
+  bool EditBoard(const std::function<bool()>& edit);
+  void ActOnRow(std::size_t row);
+  bool AddTask(const std::string& text, bool to_inbox);
   void MoveTask(std::size_t row);
-  void UndoToday();
-  void TodayCommand();
+  void UndoTask();
+  void RenameList();
+  void TrashList();
+  void OpenList();
+  void StepList(int step);
+  bool BoardLetter(char letter);
+  void TaskMenu(std::size_t row);
+  void ListMenu(bool on_list);
+  void HomeCommand();
+  void NotesCommand();
+  void TasksCommand();
+  void NewTaskCommand();
+  void NewListCommand();
+  void FileTaskCommand();
   void GoToTask(const DueTask& due);
   void CheckReminders();
   void SetDateCommand();
@@ -131,9 +164,9 @@ class MainFrame : public wxFrame {
   void UpdateState();
   void Recount();
   void Report(const wxString& message, bool warning = false);
-  // The note that commands act on, which none is while Today is shown.
+  // The note that commands act on, which none is while tasks are shown.
   Document* Current() const {
-    return today_open_ ? nullptr : documents_->Current();
+    return board_open_ ? nullptr : documents_->Current();
   }
   Document* OpenNote(const std::string& id, bool preview = false);
   std::optional<std::string> DropFolder(const ListItem& item,
@@ -143,7 +176,9 @@ class MainFrame : public wxFrame {
   void CreateNote(const std::string& name);
   void NewNote(const std::string& folder = "");
   void RenameNote(const std::string& id);
-  void MoveNote(const std::string& id, const std::string& name);
+  // Gets its new name, unless it failed.
+  std::optional<std::string> MoveNote(const std::string& id,
+                                      const std::string& name);
   void RenameFolder(const std::string& path);
   void MoveFolder(const std::string& path, const std::string& name);
   void DeleteFolder(const std::string& path);
@@ -261,7 +296,7 @@ class MainFrame : public wxFrame {
   std::filesystem::path root_;
   Workspace workspace_;
   Settings settings_;
-  TodayView today_view_;
+  TasksView board_;
   // The day that dates were named on.
   Day day_;
   std::unique_ptr<wxEventFilter> wheel_;
@@ -270,10 +305,12 @@ class MainFrame : public wxFrame {
   wxWindow* content_ = nullptr;
   wxTextCtrl* search_ = nullptr;
   NoteList* tree_ = nullptr;
-  // Opens Today, over the notes.
-  NoteList* today_row_ = nullptr;
-  wxWindow* line_ = nullptr;
-  // The buttons of the sidebar.
+  // What the sidebar has for notes, and for tasks.
+  wxWindow* notes_side_ = nullptr;
+  wxWindow* lists_side_ = nullptr;
+  Bar* lists_title_ = nullptr;
+  NoteList* lists_ = nullptr;
+  // The buttons of both.
   std::vector<IconButton*> tools_;
   // The connection, at the end of the sidebar.
   Bar* foot_ = nullptr;
@@ -284,9 +321,10 @@ class MainFrame : public wxFrame {
   Bar* status_ = nullptr;
   Documents* documents_ = nullptr;
   wxWindow* empty_ = nullptr;
-  TodayPanel* today_ = nullptr;
-  bool today_open_ = false;
-  // Set while notes that Today changed are brought up to date.
+  BoardPanel* board_panel_ = nullptr;
+  // Whether the home or the tasks are shown, and not the notes.
+  bool board_open_ = false;
+  // Set while notes that were changed there are brought up to date.
   bool adopting_ = false;
   // The choices of a new folder, over the empty state.
   wxWindow* welcome_ = nullptr;

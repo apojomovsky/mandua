@@ -1,3 +1,5 @@
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -6,6 +8,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "mandua/dates.h"
+#include "mandua/recent_notes.h"
 
 #include "bench.h"
 #include "terminal/tui.h"
@@ -295,7 +298,7 @@ TEST_CASE("tasks: Today lists, ticks, moves, adds and undoes") {
   const std::string soon = "- [ ] Soon " + DueIn(3) + "\n";
   Bench bench(late + rent + soon);
   bench.Press(Event::Escape, 2);
-  CHECK(Says(bench, "Today  2"));
+  CHECK(Says(bench, "Tasks 2"));
   Type(bench.tui, "g");
   CHECK(Says(bench, "Overdue"));
   CHECK(Says(bench, "☐ Late"));
@@ -304,7 +307,7 @@ TEST_CASE("tasks: Today lists, ticks, moves, adds and undoes") {
   Type(bench.tui, " ");
   CHECK(Disk(bench) == "- [x] Late " + DueIn(-2) + "\n" + rent + soon);
   CHECK(Says(bench, "☑ Late"));
-  CHECK(Says(bench, "Today  1"));
+  CHECK(Says(bench, "Tasks 1"));
   Type(bench.tui, "u");
   CHECK(Disk(bench) == late + rent + soon);
 
@@ -356,7 +359,7 @@ TEST_CASE("tasks: Today works with the mouse") {
   const std::string rest = " " + DueIn(0) + " at:21:00\n";
   Bench bench("- [ ] Rent" + rest);
   bench.Press(Event::Escape, 2);
-  Click(bench, "Today  1");
+  Click(bench, "Tasks 1");
   Click(bench, "☐");
   CHECK(Disk(bench) == "- [x] Rent" + rest);
   Click(bench, "☑");
@@ -380,20 +383,142 @@ TEST_CASE("tasks: a change made elsewhere is not overwritten") {
   CHECK(Says(bench, "not there any more"));
 }
 
-TEST_CASE("tasks: the note for new ones is a setting") {
+// The bench does not start on the home by itself.
+const Event kHome = Event::Special("\x1b[1;3H");
+
+TEST_CASE("places: Home shows tasks and notes, and leads to them") {
+  Bench bench("- [ ] Rent " + DueIn(0) + "\ntext\n");
+  Write(bench, "trip/Lisbon.md", "# Lisbon\n");
+  bench.Press(Event::Escape, 2);
+  mandua::RememberNote(bench.temporary.Path(), "n");
+  bench.Press(kHome);
+  CHECK(Says(bench, "Continue: n"));
+  CHECK(Says(bench, "☐ Rent"));
+  CHECK(Says(bench, "Lisbon  trip"));
+  CHECK(Says(bench, mandua::LongDay(mandua::Now().day)));
+  // The whole width is for it.
+  CHECK(Where(bench, "Lisbon  trip").x < 10);
+
+  bench.Press(Event::Return);
+  Type(bench.tui, "!");
+  CHECK(bench.Saved() == "!- [ ] Rent " + DueIn(0) + "\ntext\n");
+  bench.Press(kHome).Press(Event::ArrowDown);
+  Type(bench.tui, " ");
+  CHECK(Disk(bench).starts_with("!- [ ] Rent"));
+  bench.Press(Event::Escape);
+  CHECK(Says(bench, "Tasks "));
+  CHECK_FALSE(Says(bench, "Continue"));
+
+  bench.Press(kHome).Press(Event::ArrowDown, 9).Press(Event::Return);
+  CHECK(Says(bench, "Lisbon"));
+  CHECK_FALSE(Says(bench, "Continue"));
+  Click(bench, " Home ");
+  CHECK(Says(bench, "Recent notes"));
+  Click(bench, " Tasks ");
+  CHECK(Says(bench, "Upcoming"));
+  Click(bench, " Notes ");
+  CHECK_FALSE(Says(bench, "Upcoming"));
+}
+
+TEST_CASE("places: it opens on Home if that is wanted, and not when empty") {
+  const auto starts_home = [](const std::string& settings, bool note) {
+    TemporaryDirectory temporary;
+    std::filesystem::create_directories(temporary.Path() / ".mandua");
+    std::ofstream(temporary.Path() / ".mandua/settings") << settings;
+    if (note) std::ofstream(temporary.Path() / "n.md") << "x\n";
+    mandua::Workspace workspace(temporary.Path());
+    mandua::TuiHost host;
+    host.home = true;
+    auto tui = mandua::MakeTui(workspace, [] {}, host);
+    return Draw(tui).find("Recent notes") != std::string::npos;
+  };
+  CHECK(starts_home("", true));
+  CHECK_FALSE(starts_home("start_home=off\n", true));
+  CHECK_FALSE(starts_home("", false));
+}
+
+TEST_CASE("places: tasks have lists, with no need of a date") {
   Bench bench("x\n");
   bench.Press(Event::Escape, 2);
-  Type(bench.tui, ",");
-  bench.Press(Event::ArrowDown, 40).Press(Event::ArrowUp);
-  CHECK(Says(bench, "Note for new tasks"));
+  // From anywhere, to the Inbox.
+  bench.Press(Event::Special("\x1bn"));
+  Type(bench.tui, "Buy a shelf");
   bench.Press(Event::Return);
-  Name(bench, "house/To do");
-  Type(bench.tui, "g");
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
+  CHECK(Says(bench, "Added to Inbox"));
+  CHECK_FALSE(Says(bench, " Buy a shelf"));
+
+  bench.Press(Event::CtrlG);
+  Type(bench.tui, "f");
+  Type(bench.tui, "House");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "Tasks/House.md") == "# House\n\n");
+  CHECK(Says(bench, "Nothing to do here"));
   Type(bench.tui, "a");
-  Type(bench.tui, "Sweep tomorrow");
+  Type(bench.tui, "Paint tomorrow");
   bench.Press(Event::Return);
-  CHECK(Disk(bench, "house/To do.md")
-            .ends_with("- [ ] Sweep " + DueIn(1) + "\n"));
+  CHECK(Disk(bench, "Tasks/House.md") ==
+        "# House\n\n- [ ] Paint " + DueIn(1) + "\n");
+  CHECK(Says(bench, "☐ Paint"));
+
+  // From the Inbox, which is before it, to there.
+  bench.Press(Event::ArrowLeft);
+  CHECK(Says(bench, "☐ Buy a shelf"));
+  Type(bench.tui, "m");
+  CHECK(Says(bench, "Move to:"));
+  Type(bench.tui, "hou");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n");
+  CHECK(Disk(bench, "Tasks/House.md").ends_with("- [ ] Buy a shelf\n"));
+  CHECK(Says(bench, "Moved to House"));
+  Type(bench.tui, "u");
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
+  Type(bench.tui, "m");
+  Type(bench.tui, "Garden");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "Tasks/Garden.md") == "# Garden\n\n- [ ] Buy a shelf\n");
+  Click(bench, "Garden");
+  Type(bench.tui, "m");
+  CHECK(Says(bench, "Move to:"));
+  bench.Press(Event::Escape);
+  CHECK_FALSE(Says(bench, "Move to:"));
+
+  Click(bench, "House");
+  CHECK(Says(bench, "☐ Paint"));
+  Type(bench.tui, "r");
+  Name(bench, "Home");
+  CHECK(Disk(bench, "Tasks/Home.md").find("Paint") != std::string::npos);
+  CHECK(Says(bench, "☐ Paint"));
+  Type(bench.tui, "dy");
+  CHECK_FALSE(
+      std::filesystem::exists(bench.temporary.Path() / "Tasks/Home.md"));
+  CHECK(Says(bench, "Nothing is due today"));
+  // Neither the Inbox nor today can go.
+  Type(bench.tui, "d");
+  CHECK_FALSE(Says(bench, "to trash?"));
+  Click(bench, "Inbox");
+  Type(bench.tui, "dy");
+  CHECK(std::filesystem::exists(bench.temporary.Path() / "Tasks.md"));
+
+  // A list is a note too, though it is not in the tree.
+  Click(bench, "Garden");
+  Type(bench.tui, "o");
+  CHECK(Says(bench, "Buy a shelf"));
+  CHECK(Sidebar(bench) == Rows{" n"});
+  bench.Press(Event::Return);
+  Type(bench.tui, "!");
+  bench.Press(Event::CtrlS);
+  CHECK(Disk(bench, "Tasks/Garden.md").starts_with("!# Garden"));
+}
+
+TEST_CASE("places: a task of a note stays in it") {
+  Bench bench("- [ ] Rent " + DueIn(0) + "\n- [ ] Milk\n");
+  bench.Press(Event::Escape, 2);
+  Type(bench.tui, "g");
+  CHECK_FALSE(Says(bench, "Milk"));
+  Type(bench.tui, "m");
+  CHECK(Says(bench, "stays there"));
+  CHECK(Says(bench, "In notes"));
 }
 
 }  // namespace mandua::testing

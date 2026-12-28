@@ -43,6 +43,7 @@ constexpr Flag kFlags[] = {
     {"system_title_bar", &Settings::system_title_bar},
     {"backlinks", &Settings::backlinks},
     {"mouse", &Settings::mouse},
+    {"start_home", &Settings::start_home},
     {"fresh", &Settings::started_fresh},
 };
 
@@ -59,7 +60,6 @@ const Name kNames[] = {
     {"accent", &Settings::accent},
     {"language", &Settings::language},
     {"font", &Settings::editor_font},
-    {"task_note", &Settings::task_note},
 };
 
 void Apply(Settings& settings, std::string_view key, std::string_view value) {

@@ -274,12 +274,13 @@ TEST_CASE("settings: each one changes at once and is stored") {
   CHECK(background() != dark);
   CHECK(bench.Screen()[0] == "1 - one");
   // The list only shows for choosing notes.
+  const auto listed = Sidebar(bench);
   bench.Press(Event::Return);
-  CHECK_FALSE(Says(bench, " Notes"));
+  CHECK(Sidebar(bench) != listed);
   bench.Press(Event::Escape, 2);
-  CHECK(Says(bench, " Notes"));
+  CHECK(Sidebar(bench) == listed);
   bench.Press(Event::CtrlB).Press(Event::Return);
-  CHECK(Says(bench, " Notes"));
+  CHECK(Sidebar(bench) == listed);
 
   // Backwards, by click, and closed by a click outside.
   Command(bench, "Settings");

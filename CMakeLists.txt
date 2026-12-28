@@ -39,7 +39,7 @@ if(BUILD_TESTING)
     target_link_libraries(${target} PRIVATE mandua_test_support)
     # Otherwise they run where CMake knows nothing about.
     if(NOT CMAKE_CROSSCOMPILING)
-      catch_discover_tests(${target})
+      catch_discover_tests(${target} ${ARGN})
     endif()
   endfunction()
 endif()

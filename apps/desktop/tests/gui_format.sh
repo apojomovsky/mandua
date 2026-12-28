@@ -96,6 +96,11 @@ wm=$!
 sleep 0.5
 printf 'Note\nNote\n' >"$notes/.mandua/session"
 printf 'start' >"$notes/Note.md"
+# It starts at the notes, and not at the home.
+grep -qs start_home "$notes/.mandua/settings" || {
+  mkdir -p "$notes/.mandua"
+  echo 'start_home=off' >>"$notes/.mandua/settings"
+}
 "$app" "$notes" &
 pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui

@@ -60,13 +60,13 @@ class RemindersTest : Phone() {
         open()
         says("Weed")
         press("Back")
-        tap("Today")
+        place("TaskLists")
         see(By.checkable(true).desc("Weed")).click()
         see(By.checked(true).desc("Weed"))
         device.openNotification()
         gone(By.text("Weed"))
         device.pressBack()
-        press("Back")
+        place("Notes")
         text("New Note")
     }
 

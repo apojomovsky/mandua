@@ -40,6 +40,8 @@ server at home. It is young software, so read [Before you rely on it](#before-yo
   text in the terminal, without a browser.
 - **A note becomes a good-looking PDF** with one command, diagrams included, to send to
   somebody who has none of this.
+- **Tasks are not an afterthought.** They have a place and lists of their own, with dates, repeats
+  and reminders, and a line of a note can be a task too. All of it stays in Markdown files.
 - **AI agents can use your notes, if you want.** They connect through MCP. An agent cannot
   overwrite a change it has not seen, and you can make it read-only.
 

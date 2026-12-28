@@ -427,7 +427,12 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   if (item.kind == ListItem::Kind::kHeading) {
     colour = Colours().muted;
     dc.SetPen(wxPen(Colours().border));
-    dc.DrawLine(pill.x, area.y, pill.GetRight(), area.y);
+    if (InSidebar()) {
+      // Over the drawings of the rows, whose names begin after them.
+      left = pill.x + Px(this, 8);
+    } else {
+      dc.DrawLine(pill.x, area.y, pill.GetRight(), area.y);
+    }
   }
   const int room = right - left - detail_width;
   if (item.line.empty()) {

@@ -11,8 +11,8 @@ mandua agent install --read-only # Can read and search notes, but not change the
 It offers to add Mandu'a to Claude Code where the agent runs, and prints the configuration
 for other clients. Agents can list, find, search, read, create, edit, append to, rename and
 trash notes, create, rename and trash folders, follow their links and backlinks, attach and
-read files, list, add, tick and move tasks with a date, and synchronize, as described in the [MCP
-specification](../specs/0006-mcp-server.md). An edit is refused if the note changed since
+read files, list, add, tick and move tasks between days and [lists](writing.md#tasks-and-lists), and
+synchronize, as described in the [MCP specification](../specs/0006-mcp-server.md). An edit is refused if the note changed since
 the agent read it, and trashed notes stay in `.trash/`, from where
 agents can restore the last ones. Your client can send what it reads
 to its model provider: connect only clients you trust with your notes.

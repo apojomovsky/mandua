@@ -45,6 +45,11 @@ printf 'a\na\n' >"$notes/.mandua/session"
 
 openbox >/dev/null 2>&1 &
 wm=$!
+# It starts at the notes, and not at the home.
+grep -qs start_home "$notes/.mandua/settings" || {
+  mkdir -p "$notes/.mandua"
+  echo 'start_home=off' >>"$notes/.mandua/settings"
+}
 "$app" "$notes" &
 pid=$!
 tries=50

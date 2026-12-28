@@ -33,6 +33,8 @@ inline std::vector<std::string> EnglishIn(std::string_view screen) {
          at = screen.find(text, at + 1)) {
       const auto end = at + text.size();
       if (letter(text.front()) && at > 0 && letter(screen[at - 1])) continue;
+      // The name of a key, such as `Alt+Home`.
+      if (at > 0 && screen[at - 1] == '+') continue;
       if (letter(text.back()) && end < screen.size() && letter(screen[end])) {
         continue;
       }

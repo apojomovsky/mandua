@@ -60,6 +60,14 @@ enum class Icon {
   kMaximize,
   /** @brief The window as large as before. */
   kRestore,
+  /** @brief The home. */
+  kHome,
+  /** @brief A note. */
+  kFile,
+  /** @brief Tasks that are in no list yet. */
+  kInbox,
+  /** @brief Making something new. */
+  kPlus,
 };
 
 /** @brief Gets an icon, sharp at any zoom.

@@ -21,6 +21,7 @@ folder just once, add it to the command: `mandua gui ~/other`.
 | Place | What |
 | --- | --- |
 | `<notes>/` | Notes, with attachments in `assets/` and deleted ones in `.trash/` |
+| `<notes>/Tasks.md`, `<notes>/Tasks/` | The Inbox and the [lists of tasks](writing.md#tasks-and-lists), as notes |
 | `<notes>/.mandua/` | Settings, open tabs, search index, record of the synchronization |
 | `~/.local/state/mandua/` | The token and key of the server, readable only by you |
 | `~/.config/mandua/config` | Which folder is the main one |

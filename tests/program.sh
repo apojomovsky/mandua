@@ -112,6 +112,17 @@ mandua folder "$HOME/my notes" >"$work/log"
 says "on this computer only" "did not say that it is not connected"
 [ "$(mandua folder)" = "$HOME/my notes" ] || fail "did not remember the folder"
 echo "# One" | mandua "$HOME/my notes" put one
+mandua add Shelf >"$work/log"
+says "^Added to Inbox$" "did not add a task without a date"
+mandua add "Pay rent tomorrow 9pm" >"$work/log"
+says "^Added to Inbox: Tomorrow, 21:00" "did not understand a date"
+mkdir "$HOME/my notes/Tasks"
+echo "- [ ] Paint the door" >"$HOME/my notes/Tasks/The house.md"
+[ "$(mandua tasks | tr '\n' '|')" = "Inbox|  Shelf|  Pay rent  Tomorrow, 21:00|The house|  Paint the door|" ] ||
+  fail "did not list the tasks"
+[ "$(mandua tasks The house | wc -l)" = 2 ] || fail "did not list the tasks of a list"
+if mandua tasks none >"$work/log" 2>&1; then fail "listed what is not there"; fi
+says "There is no list with that name" "did not say that there is no such list"
 if mandua status >"$work/log"; then fail "all fine without a server"; fi
 says "Fix: mandua connect$" "did not say how to connect"
 if mandua sttus >"$work/log" 2>&1; then fail "accepted a mistyped command"; fi
@@ -230,7 +241,7 @@ install install "$stage" "$prefix" || fail "could not install again"
 
 # Each program carrying its own copy of everything would take several times this.
 size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua*.so | wc -c)
-[ "$size" -lt 13500000 ] || fail "the programs take $size bytes"
+[ "$size" -lt 14000000 ] || fail "the programs take $size bytes"
 size=$(du -sb "$prefix/lib/mandua" | cut -f1)
 [ "$size" -lt 40000000 ] || fail "everything takes $size bytes"
 

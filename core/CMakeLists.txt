@@ -29,7 +29,7 @@ add_custom_target(mandua_build_info
           -DLIBRARIES=${libraries} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_info.cmake
   BYPRODUCTS ${build_info} VERBATIM)
 
-add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/language.cc src/live_view.cc src/markdown.cc src/markdown_store.cc src/table.cc src/dates.cc src/remind.cc src/reminders.cc src/repeat.cc src/tasks.cc src/date_picker.cc src/today.cc
+add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/edit_session.cc src/files.cc src/format.cc src/language.cc src/live_view.cc src/markdown.cc src/markdown_store.cc src/table.cc src/dates.cc src/remind.cc src/reminders.cc src/repeat.cc src/tasks.cc src/date_picker.cc src/tasks_view.cc
             src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/places.cc src/text.cc src/theme.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
@@ -113,5 +113,9 @@ if(BUILD_TESTING)
     enable_language(RC)
     target_sources(mandua_core_tests PRIVATE tests/windows.rc)
   endif()
-  mandua_discover_tests(mandua_core_tests)
+  mandua_discover_tests(mandua_core_tests TEST_SPEC "~[time]")
+  # What they measure would depend on the tests beside them.
+  if(NOT CMAKE_CROSSCOMPILING)
+    catch_discover_tests(mandua_core_tests TEST_SPEC "[time]" PROPERTIES RUN_SERIAL ON)
+  endif()
 endif()
