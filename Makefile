@@ -6,6 +6,7 @@ GID_VALUE := $(shell id -g)
 DOCKER_OPTIONS = --user $(UID_VALUE):$(GID_VALUE) \
 	-e HOME=/tmp -e VCPKG_DOWNLOADS=/workspace/.cache/downloads \
 	-e VCPKG_DEFAULT_BINARY_CACHE=/workspace/.cache/vcpkg \
+	-e CCACHE_DIR=/workspace/.cache/ccache -e CCACHE_MAXSIZE=1G -e CCACHE_COMPILERCHECK=content \
 	-v "$(CURDIR):/workspace" -w /workspace
 DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 
@@ -144,7 +145,7 @@ configure: .build/build.ninja
 .build/build.ninja: .build/build-type Makefile CMakeLists.txt vcpkg.json docker/dev.Dockerfile $(wildcard engine/*) $(BUILD_FILES) | image
 	@mkdir -p .build .cache/downloads .cache/vcpkg
 	$(DOCKER_RUN) cmake -S . -B .build -G Ninja \
-	  -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) \
+	  -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
 	  -DCMAKE_TOOLCHAIN_FILE=/opt/vcpkg/scripts/buildsystems/vcpkg.cmake \
 	  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	@touch $@

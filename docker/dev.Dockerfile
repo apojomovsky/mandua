@@ -152,6 +152,12 @@ RUN mkdir /opt/overlay/ports && cp -R /opt/vcpkg/ports/openssl /opt/overlay/port
     && chmod -R a+rX /opt/overlay
 ENV VCPKG_OVERLAY_PORTS=/opt/overlay/ports VCPKG_OVERLAY_TRIPLETS=/opt/overlay/triplets
 
+# Keeps what was compiled, so that the same is not compiled again. It only runs here:
+# nothing of it goes in the programs.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ccache \
+    && rm -rf /var/lib/apt/lists/*
+
 # Independent readers of PDF files, for the tests of those that the apps make.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     poppler-utils qpdf \

@@ -79,7 +79,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/dev-image
+      - uses: ./.github/actions/compiled
       - run: make test
+      # Pull requests start from what master left: a copy from each would fill the cache
+      # of the repository, and none can use that of another.
+      - if: github.ref == 'refs/heads/master'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .cache/ccache
+          key: compiled-${{ github.sha }}
       - run: make sync-test
       - run: make install-test
       - if: failure()
@@ -97,6 +105,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/dev-image
+      - uses: ./.github/actions/compiled
       - run: make gui-test
       - if: failure()
         uses: actions/upload-artifact@v7.0.2

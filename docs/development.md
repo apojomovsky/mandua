@@ -65,7 +65,8 @@ files in `docker/`; an existing matching image is reused. vcpkg's baseline and c
 are pinned to the same commit, locking dependency resolution. The Debian base
 image is pinned, but OS packages installed during image build are not yet
 locked to a snapshot. Image builds require network access. `make clean` removes
-only `.build`; `.cache` retains downloaded packages, vcpkg binary artifacts, the emulated
+only `.build`; `.cache` retains downloaded packages, vcpkg binary artifacts, what was
+compiled (`ccache`, 1 GB at most, so that the same is not compiled twice), the emulated
 phone and the key that signs the Android app, so do not delete all of it without a copy of
 that key. Building a new image removes older ones of the same name, `mandua-dev` or
 `mandua-android`; no volume or worktree pruning is performed.
