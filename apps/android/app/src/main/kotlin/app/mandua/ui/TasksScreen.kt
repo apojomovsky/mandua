@@ -71,8 +71,6 @@ private sealed interface Wanted {
     data object NewList : Wanted
 
     data class Rename(val list: TaskEntry) : Wanted
-
-    data class Trash(val list: TaskEntry) : Wanted
 }
 
 /** The tasks, by when they are due or by list. */
@@ -253,7 +251,7 @@ private fun ListMenu(actions: Actions, here: TaskEntry?, ask: (Wanted) -> Unit) 
             }
             if (here?.own == true) {
                 item(tr("Rename...")) { ask(Wanted.Rename(here)) }
-                item(Command.Trash.title) { ask(Wanted.Trash(here)) }
+                item(Command.Trash.title) { actions.model.trash(here.scope.id, folder = false) }
             }
         }
     }
@@ -290,14 +288,6 @@ private fun Dialogs(actions: Actions, wanted: Wanted?, onDone: () -> Unit) {
                 onDismiss = onDone,
             ) {
                 model.renameList(wanted.list.scope.id, it)
-            }
-        is Wanted.Trash ->
-            ConfirmDialog(
-                tr("Move \"{0}\" to the trash?", wanted.list.name),
-                Command.Trash.title,
-                onDone,
-            ) {
-                model.trash(wanted.list.scope.id, folder = false)
             }
     }
 }

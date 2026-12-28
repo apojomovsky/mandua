@@ -11,7 +11,8 @@ The first release.
 - A home with what is due and the last notes, which in a new folder says where notes are kept.
 - A list of your devices, with what each one is and when it was last seen.
 - Save a copy of all notes in one `.zip` file and bring it back, which never replaces a note.
-- A trash for each device, where each deletion is listed and restored on its own.
+- A trash for each device, where each deletion is listed, read, restored or erased on its own,
+  and is kept for ever or for as many days as you choose.
 - Export to PDF, for paper or for a phone, from every app and from the command line.
 - Android app. It asks for access to nearby devices, to reach your server.
 - In English and Latin American Spanish, following the language of the system.

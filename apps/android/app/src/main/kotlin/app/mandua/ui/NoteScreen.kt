@@ -143,8 +143,7 @@ private class Editing(private val actions: Actions) : EditorHost {
 }
 
 private enum class Asked {
-    Rename,
-    Trash,
+    Rename
 }
 
 /** The open note. */
@@ -170,7 +169,7 @@ fun NoteScreen(actions: Actions) {
                     finding = true
                 }
                 Command.Rename -> asked = Asked.Rename
-                Command.Trash -> asked = Asked.Trash
+                Command.Trash -> model.trash(note.id, folder = false)
                 Command.Duplicate ->
                     model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
                 Command.Diagrams -> {
@@ -252,14 +251,6 @@ fun NoteScreen(actions: Actions) {
                 { asked = null },
             ) {
                 model.rename(note.id, false, it)
-            }
-        Asked.Trash ->
-            ConfirmDialog(
-                tr("Move \"{0}\" to the trash?", note.id),
-                Command.Trash.title,
-                { asked = null },
-            ) {
-                model.trash(note.id, false)
             }
         null -> Unit
     }

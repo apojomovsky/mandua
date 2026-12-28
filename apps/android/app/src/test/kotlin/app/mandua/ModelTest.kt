@@ -203,16 +203,25 @@ class ModelTest : RealCore() {
         model.trash("x", folder = true).join()
         assertNull(model.id)
         assertTrue(File(root, ".trash").walk().any { it.name.startsWith("a") })
-        assertTrue(model.message.value!!.trashed)
+        val folder = model.message.value!!.undo
+        model.beginTrash().join()
+        val note = model.trash.value!!.last()
+        assertEquals("b", note.title)
+        assertEquals("a", model.trashed(folder)!!.text.trim().removePrefix("- "))
         var shown = ""
-        model.restoreLast { shown = it }.join()
+        model.restore(listOf(folder)) { shown = it }.join()
         assertEquals("x", shown)
+        assertEquals("Restored x", model.message.value!!.text)
+        assertEquals(2, model.trash.value!!.size)
         assertTrue(File(root, "x/a.md").exists())
-        model.restoreLast { shown = it }.join()
-        assertEquals("b", shown)
-        model.restoreLast { shown = "nothing" }.join()
-        assertEquals("b", shown)
-        assertEquals("There is nothing to restore", model.message.value!!.text)
+        model.restore(listOf(folder)) { shown = "nothing" }.join()
+        assertEquals("x", shown)
+        assertEquals("It is no longer in the trash", model.message.value!!.text)
+        model.keepTrash(7) { assertTrue(it.notice.startsWith("1 thing")) }.join()
+        assertEquals("7 days left", model.trash.value!!.last().`when`)
+        model.erase(listOf(note.id)).join()
+        assertEquals(emptyList<Any>(), model.trash.value)
+        assertFalse(File(root, "b.md").exists())
     }
 
     @Test

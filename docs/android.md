@@ -22,7 +22,9 @@ notes. It does not update by itself.
 - In *Tasks*, choose a list at the top, and add to it at the bottom. Touch and hold a task to move
   it to another list. The menu makes a new list, and renames one.
 - Touch and hold a note or folder to rename it, move it by putting a `/` in its name, or put
-  it in the trash. *Undo* brings it back, and so does *Restore Last Trashed* in the settings.
+  it in the trash. *Undo* brings it back.
+- The trash can at the top has [what was deleted](files.md#the-trash), to read, restore or erase.
+  Touch and hold to mark several.
 - The magnifying glass finds notes by name and text.
 - The eye switches to the formatted note, and the menu beside it has the rest.
 - A tap on a diagram shows its source; one on the picture then opens it, to zoom and move

@@ -46,6 +46,7 @@ import app.mandua.core.CoreException
 import app.mandua.core.PdfFormat
 import app.mandua.core.SavedCopy
 import app.mandua.core.Settings
+import app.mandua.core.TrashPeriod
 import app.mandua.core.tr
 import app.mandua.languageName
 import kotlinx.coroutines.Dispatchers
@@ -111,9 +112,10 @@ fun SettingsScreen(actions: Actions) {
             Switched(tr("Open on Home"), "", settings.startHome) {
                 change(settings.copy(startHome = it))
             }
-            Chosen(Command.Restore.title, tr("What was last moved to the trash on this phone")) {
-                actions.run(Command.Restore)
+            Chosen(Command.TrashView.title, tr("What was deleted, to restore or erase it")) {
+                actions.run(Command.TrashView)
             }
+            TrashSetting(model)
             Chosen(Command.SaveCopy.title.removeSuffix("..."), tr("All your notes in one file")) {
                 actions.run(Command.SaveCopy)
             }
@@ -226,6 +228,40 @@ private val Margins = listOf(12.0, 15.0, 18.0, 22.0, 25.0, 30.0)
 private val TextSizes = listOf(9.0, 10.0, 10.5, 11.0, 12.0, 14.0)
 
 private fun written(number: Double) = number.toString().removeSuffix(".0")
+
+/** How long the trash keeps things. */
+@Composable
+private fun TrashSetting(model: Model) {
+    var period by remember { mutableStateOf<TrashPeriod?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { period = model.trashPeriod() }
+    val now = period ?: return
+    val other = -1
+    Choices(
+        tr("Erase from the trash"),
+        now.choices.map { it.days to it.name } + (other to tr("Other...")),
+        now.days,
+    ) {
+        if (it == other) asking = true else model.keepTrash(it) { kept -> period = kept }
+    }
+    Text(
+        now.notice.ifEmpty { now.about },
+        Modifier.padding(horizontal = 20.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (asking) {
+        NameDialog(
+            tr("After how many days?"),
+            tr("Choose"),
+            hint = tr("From {0} to {1} days", 7, 3650),
+            onDismiss = { asking = false },
+        ) { typed ->
+            // Whatever makes no sense is told by the core.
+            model.keepTrash(typed.toIntOrNull() ?: 1) { period = it }
+        }
+    }
+}
 
 @Composable
 private fun PdfSettings(model: Model) {

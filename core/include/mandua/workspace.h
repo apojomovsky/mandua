@@ -221,6 +221,30 @@ class Workspace {
    */
   [[nodiscard]] std::vector<Trashed> InTrash() const;
 
+  /** @brief Tells how long things stay in the trash of this device.
+   * @return Days, or an empty optional if nothing is erased by itself.
+   */
+  [[nodiscard]] std::optional<int> TrashDays() const;
+
+  /** @brief Chooses how long things stay in the trash of this device.
+   * @param days The days; empty for ever.
+   * @throws std::invalid_argument if they are too few or too many.
+   * @throws std::runtime_error if it cannot be kept.
+   */
+  void SetTrashDays(std::optional<int> days);
+
+  /** @brief Tells what is about to be erased from the trash.
+   * @return A sentence for the user; empty if nothing is.
+   */
+  [[nodiscard]] std::string TrashNotice() const;
+
+  /** @brief Erases what stayed long enough in the trash, and marks what will
+   * soon have. Only apps with a window or screen do this.
+   * @return How many things were erased.
+   * @throws std::runtime_error if the marks cannot be kept.
+   */
+  std::size_t CheckTrash();
+
   /** @brief Puts back what a deletion moved to the trash.
    * @param id Identifier of the deletion.
    * @return What came back, or an empty optional if it is not in the trash.

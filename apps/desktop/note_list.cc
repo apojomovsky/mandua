@@ -157,7 +157,9 @@ void NoteList::Release(const wxMouseEvent& event) {
   }
   // As for a button, releasing elsewhere is not a click.
   if (!GetClientRect().Contains(event.GetPosition())) return;
-  if (handlers_.select && item.kind == ListItem::Kind::kNote) {
+  if (handlers_.pick && (event.ControlDown() || event.ShiftDown())) {
+    handlers_.pick(item, event.ShiftDown());
+  } else if (handlers_.select && item.kind == ListItem::Kind::kNote) {
     handlers_.select(item);
   } else if (handlers_.activate) {
     handlers_.activate(item);
@@ -237,7 +239,15 @@ bool NoteList::Marked(const ListItem& item) const {
 void NoteList::Move(int delta) {
   if (items_.empty()) return;
   const int last = static_cast<int>(items_.size()) - 1;
+  const int from = selected_;
   selected_ = std::clamp(selected_ + delta, 0, last);
+  // A heading is passed by, except at the beginning.
+  if (IsHeading(selected_)) {
+    const int next = selected_ + (delta < 0 && selected_ > 0 ? -1 : 1);
+    selected_ = next <= last ? next : from;
+    Reveal(selected_ > 0 && IsHeading(selected_ - 1) ? selected_ - 1
+                                                     : selected_);
+  }
   const auto row = static_cast<std::size_t>(selected_);
   Reveal(selected_);
   Refresh();
@@ -335,7 +345,7 @@ void NoteList::HandleKey(wxKeyEvent& event) {
       }
       break;
     default:
-      event.Skip();
+      if (!handlers_.key || !handlers_.key(event)) event.Skip();
   }
 }
 

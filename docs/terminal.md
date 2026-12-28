@@ -16,8 +16,9 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `r`, `F2` | Rename; `/` in the name moves it to another folder |
 | `c` | Copy the note |
 | `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
-| `d` | Move a note or folder to `.trash/` (asks first) |
-| `u` | Restore what was last moved to `.trash/`; again, the one before |
+| `d` | Move a note or folder to the trash; only a folder asks first |
+| `u` | Restore what was last moved to the trash; again, the one before |
+| `D`, `Alt+Delete` | [The trash](files.md#the-trash) |
 | `p`, `Alt+P` | Show the note formatted; `PageUp`/`PageDown` scroll either way |
 | `z` | Show the diagrams and wide tables of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
@@ -69,7 +70,7 @@ In *Home* and *Tasks*:
 | `a` | Add a task |
 | `f` | New list |
 | `r`, `d`, `o` | Rename the list, move it to the trash, or open it as a note |
-| `u`, `Ctrl+Z` | Undo the last change made there |
+| `u`, `Ctrl+Z` | Undo the last change made there, or bring back the list just deleted |
 | `Esc` | To the notes |
 
 `Alt+P` also goes from editing to reading the note, and back. Some terminals keep `F10` or

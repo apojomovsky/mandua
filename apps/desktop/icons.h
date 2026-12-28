@@ -68,6 +68,12 @@ enum class Icon {
   kFolder,
   /** @brief An open folder. */
   kFolderOpen,
+  /** @brief The trash, with something in it. */
+  kTrash,
+  /** @brief The trash, with nothing in it. */
+  kTrashEmpty,
+  /** @brief A picture. */
+  kPicture,
   /** @brief Tasks that are in no list yet. */
   kInbox,
   /** @brief Making something new. */
@@ -116,6 +122,16 @@ class IconButton : public wxWindow {
   /** @brief Adopts the current theme and zoom. */
   void Restyle();
 
+  /** @brief Changes the drawing.
+   * @param icon New drawing.
+   */
+  void SetIcon(Icon icon);
+
+  /** @brief Shows whether what it opens is open.
+   * @param on Whether it is.
+   */
+  void SetOn(bool on);
+
   /** @brief Keeps the keyboard where it is.
    * @return False.
    */
@@ -127,6 +143,7 @@ class IconButton : public wxWindow {
   Icon icon_;
   std::function<void()> action_;
   bool hovered_ = false;
+  bool on_ = false;
 };
 
 }  // namespace mandua::gui

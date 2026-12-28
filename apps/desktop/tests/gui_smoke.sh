@@ -156,9 +156,7 @@ key ctrl+p
 text "Ideas"
 key Return
 key ctrl+shift+d
-shot 07-confirm
-alone "Mandu'a"
-key alt+m
+shot 07-trashed
 eventually sh -c "ls '$notes'/.trash/*/files/Ideas.md"
 [ ! -e "$notes/Ideas.md" ] || fail "note was not moved"
 key ctrl+shift+p
@@ -167,8 +165,6 @@ key Return
 eventually test -f "$notes/Ideas.md"
 eventually sh -c "! ls '$notes'/.trash/*/files/Ideas.md" || fail "note is still in the trash"
 key ctrl+shift+d
-alone "Mandu'a"
-key alt+m
 eventually sh -c "ls '$notes'/.trash/*/files/Ideas.md"
 
 # Edits still unsaved when the window is closed must reach the disk.

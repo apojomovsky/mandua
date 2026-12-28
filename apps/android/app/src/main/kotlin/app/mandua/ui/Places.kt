@@ -25,6 +25,11 @@ sealed interface Place {
 
     @Serializable data object Devices : Place
 
+    @Serializable data object Trash : Place
+
+    /** One thing of the trash, by its deletion. */
+    @Serializable data class Trashed(val id: String) : Place
+
     @Serializable data object Settings : Place
 
     @Serializable data object About : Place

@@ -25,6 +25,9 @@ import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
 import app.mandua.core.TextEdit
+import app.mandua.core.TrashPeriod
+import app.mandua.core.TrashedRow
+import app.mandua.core.TrashedText
 import app.mandua.core.Tree
 import app.mandua.core.tr
 import app.mandua.core.trn
@@ -65,13 +68,13 @@ data class OpenNote(
  * Something to tell.
  *
  * @property lasting whether it stays until it was seen.
- * @property trashed whether it is about something that can be restored.
+ * @property undo the deletion that it is about, which can be restored.
  */
 data class Message(
     val text: String,
     val warning: Boolean = false,
     val lasting: Boolean = false,
-    val trashed: Boolean = false,
+    val undo: String = "",
 )
 
 /**
@@ -96,6 +99,9 @@ class Model(
     private val _tasks = MutableStateFlow(Board())
     private val _setup = MutableStateFlow<SetupState?>(null)
     private val _devices = MutableStateFlow<DevicesState?>(null)
+    private val _trash = MutableStateFlow<List<TrashedRow>?>(null)
+    private var trashQuery = ""
+    private var trashChecked: LocalDate? = null
     private val _message = MutableStateFlow<Message?>(null)
     private val _reminds = MutableStateFlow(false)
 
@@ -114,6 +120,9 @@ class Model(
 
     /** Those that share the notes, while they are shown. */
     val devices: StateFlow<DevicesState?> = _devices.asStateFlow()
+
+    /** What is in the trash, while it is shown. */
+    val trash: StateFlow<List<TrashedRow>?> = _trash.asStateFlow()
     val message: StateFlow<Message?> = _message.asStateFlow()
 
     /** Whether some task reminds, now or later. */
@@ -299,6 +308,11 @@ class Model(
 
     /** Looks whether another day has begun, which changes what is due. */
     fun passTime() {
+        val today = LocalDate.now()
+        if (trashChecked != today) {
+            trashChecked = today
+            change { if (core { checkTrash() } > 0) readTrash() }
+        }
         if (_tasks.value.day != LocalDate.now().toString()) change { loadTree() }
     }
 
@@ -361,20 +375,48 @@ class Model(
         val within = open != null && if (folder) open.startsWith("$path/") else open == path
         // Also what was typed last goes to the trash.
         if (within && !saveNow()) return@change
-        core { if (folder) trashFolder(path) else trash(path) }
+        val deletion = core { if (folder) trashFolder(path) else trash(path) }
         if (within) forget()
         loadTree()
-        _message.value = Message(tr("Moved to the trash: {0}", path), trashed = true)
+        _message.value = Message(tr("Moved to the trash: {0}", path), undo = deletion)
     }
 
-    /** Puts back what was last moved to the trash. @param shown called with its path. */
-    fun restoreLast(shown: (String) -> Unit) = change {
-        val restored =
-            core { restoreLast() } ?: return@change say(tr("There is nothing to restore"))
+    /** Puts things of the trash back. @param shown called with the path of the last one. */
+    fun restore(ids: Collection<String>, shown: (String) -> Unit = {}) = change {
+        val restored = core { restoreTrashed(ids) }
         loadTree(restored.path)
-        say(tr("Restored {0}", restored.path))
-        shown(restored.path)
+        readTrash()
+        say(restored.message)
+        if (restored.path.isNotEmpty()) shown(restored.path)
     }
+
+    /** Erases things of the trash for good. */
+    fun erase(ids: Collection<String>) = change {
+        val told = core { eraseTrashed(ids) }
+        readTrash()
+        say(told)
+    }
+
+    /** Lists the trash until [endTrash]. */
+    fun beginTrash(query: String = "") = change {
+        trashQuery = query
+        _trash.value = core { trashRows(query) }
+    }
+
+    fun endTrash() = change { _trash.value = null }
+
+    private suspend fun readTrash() {
+        if (_trash.value != null) _trash.value = core { trashRows(trashQuery) }
+    }
+
+    suspend fun trashPeriod(): TrashPeriod = withContext(io) { notebook.trashPeriod() }
+
+    fun keepTrash(days: Int, done: (TrashPeriod) -> Unit) = change {
+        done(core { keepTrash(days) })
+        readTrash()
+    }
+
+    suspend fun trashed(id: String): TrashedText? = withContext(io) { notebook.readTrashed(id) }
 
     /** Writes all notes to one file in an own [folder], emptied before. */
     fun saveCopy(folder: File, done: (SavedCopy) -> Unit) = change {
@@ -662,6 +704,7 @@ class Model(
                 core { changed() }
                 reload()
                 loadTree()
+                readTrash()
             }
         }
     }

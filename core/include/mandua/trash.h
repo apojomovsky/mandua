@@ -21,6 +21,9 @@ struct Trashed {
   bool elsewhere = false;
   /** @brief When it came to the trash, if known. */
   std::optional<std::chrono::sys_seconds> deleted;
+  /** @brief The day when it will be erased, if that is near. Only
+   * Workspace::InTrash() tells it. */
+  std::optional<std::chrono::year_month_day> leaves = {};
 };
 
 /** @brief Something that came back from the trash. */
@@ -52,6 +55,12 @@ std::string MoveToTrash(const std::filesystem::path& root,
  * @return What can be restored.
  */
 [[nodiscard]] std::vector<Trashed> ListTrash(const std::filesystem::path& root);
+
+/** @brief Tells whether anything is in the trash, without listing it.
+ * @param root Notes directory.
+ * @return False if it is empty.
+ */
+[[nodiscard]] bool HasTrash(const std::filesystem::path& root);
 
 /** @brief Puts back what a deletion moved to the trash.
  *

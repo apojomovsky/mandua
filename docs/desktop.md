@@ -46,7 +46,8 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Ctrl+=`, `Ctrl+-`, `Ctrl+0`, `Ctrl+scroll` | Zoom the whole window in, out or reset |
 | `Ctrl+S` | Save now (edits are also saved automatically) |
 | `Ctrl+Shift+E` | Go to the sidebar |
-| `Ctrl+Shift+D` | Move the open note to `.trash/` (asks first) |
+| `Ctrl+Shift+D` | Move the open note to the trash; *Undo* at the bottom brings it back |
+| `Alt+Delete` | [The trash](files.md#the-trash) |
 | `Ctrl+,` | Settings |
 | `Esc` | Leave search or find, or dismiss a notice |
 | `Ctrl+Q` | Save and quit |
@@ -56,14 +57,14 @@ changes. *Settings* and the forms to connect stay until they are closed.
 The row at the top has the menus, the three places, and buttons to show the sidebar and the
 backlinks. It is the title bar too: drag it to move the window. With *System title bar* in the
 settings, or with `GTK_CSD=0`, the desktop adds its own. The buttons at the end of the tabs show the note formatted, or beside its text. The
-foot of the sidebar tells about the connection, and synchronizes when clicked; *Settings* is
-beside it.
+foot of the sidebar tells about the connection, and synchronizes when clicked; *Settings* and
+the trash are beside it.
 
 *New Folder* and *New Note* are the buttons beside the search, and are also in the sidebar menus. An empty folder can
 be removed from its menu; it is not synchronized until it holds a note. Drag notes and
 folders onto a folder to move them, or below the last row to take them out; `F2` renames the
 selected folder. Links to the moved notes are updated. *Move to Trash* moves a folder with
-everything in it to `.trash/`, and *Restore Last Trashed* in the File menu brings it back.
+everything in it to [the trash](files.md#the-trash), after asking.
 *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
 the Help menu shows the build and the library versions.
 

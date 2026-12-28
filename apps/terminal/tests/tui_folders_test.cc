@@ -111,7 +111,8 @@ TEST_CASE("folders: trash asks, and tells what a folder holds") {
   Type(bench.tui, "c");
   CHECK(Disk(bench, "f/b copy.md") == "b\n");
   CHECK(Says(bench, "Created f/b copy"));
-  Type(bench.tui, "dy");
+  // One note is back with one key, so nothing is asked.
+  Type(bench.tui, "d");
   CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "f/b copy.md"));
   CHECK(bench.Screen()[0] == "n");
   bench.Press(Event::ArrowUp).Press(Event::ArrowLeft);

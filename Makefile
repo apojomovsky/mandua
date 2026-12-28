@@ -62,7 +62,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -302,7 +302,7 @@ tidy: build
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j16 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j16 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
 	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots
@@ -356,6 +356,9 @@ gui-tasks:
 
 gui-places:
 	$(GUI_RUN) sh apps/desktop/tests/gui_places.sh .build/mandua-gui .build/screenshots/places
+
+gui-trash:
+	$(GUI_RUN) sh apps/desktop/tests/gui_trash.sh .build/mandua-gui .build/screenshots/trash
 
 gui-welcome:
 	$(GUI_RUN) sh apps/desktop/tests/gui_welcome.sh .build/mandua-gui .build/screenshots/welcome

@@ -96,16 +96,20 @@ fun App(actions: Actions) {
     }
     LaunchedEffect(message) {
         val now = message ?: return@LaunchedEffect
-        val long = if (now.warning || now.trashed) SnackbarDuration.Long else SnackbarDuration.Short
+        val long =
+            if (now.warning || now.undo.isNotEmpty()) SnackbarDuration.Long
+            else SnackbarDuration.Short
         val answer =
             snackbar.showSnackbar(
                 now.text,
-                actionLabel = if (now.trashed) Command.Undo.title else null,
+                actionLabel = if (now.undo.isNotEmpty()) Command.Undo.title else null,
                 withDismissAction = now.lasting,
                 duration = if (now.lasting) SnackbarDuration.Indefinite else long,
             )
         model.told(now)
-        if (answer == SnackbarResult.ActionPerformed) actions.run(Command.Restore)
+        if (answer == SnackbarResult.ActionPerformed) {
+            model.restore(listOf(now.undo)) { actions.revealed = it }
+        }
     }
     LaunchedEffect(Unit) {
         // It tells how long ago it was.
@@ -152,6 +156,8 @@ fun App(actions: Actions) {
                             Place.Setup -> SetupScreen(actions)
                             Place.AddDevice -> AddDeviceScreen(actions)
                             Place.Devices -> DevicesScreen(actions)
+                            Place.Trash -> TrashScreen(actions)
+                            is Place.Trashed -> TrashedScreen(actions, place.id)
                             Place.Settings -> SettingsScreen(actions)
                             Place.About -> AboutScreen(actions)
                             Place.Licences -> LicencesScreen(actions)

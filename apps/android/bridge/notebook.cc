@@ -37,6 +37,8 @@
 #include "mandua/tasks_view.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
+#include "mandua/trash_period.h"
+#include "mandua/trash_view.h"
 #include "mandua/wiki_links.h"
 #include "mandua/workspace.h"
 
@@ -384,7 +386,13 @@ class Notebook::Impl {
         {"renameFolder", &Impl::RenameFolder},
         {"trash", &Impl::Trash},
         {"trashFolder", &Impl::TrashFolder},
-        {"restoreLast", &Impl::RestoreLast},
+        {"trashRows", &Impl::TrashRows},
+        {"trashPeriod", &Impl::TrashPeriod},
+        {"keepTrash", &Impl::KeepTrash},
+        {"checkTrash", &Impl::CheckTrash},
+        {"readTrashed", &Impl::ReadTrashed},
+        {"restoreTrashed", &Impl::RestoreTrashed},
+        {"eraseTrashed", &Impl::EraseTrashed},
         {"saveCopy", &Impl::SaveCopy},
         {"bringBackCopy", &Impl::BringBackCopy},
         {"find", &Impl::Find},
@@ -491,18 +499,119 @@ class Notebook::Impl {
   }
 
   Json Trash(const Json& input) {
-    return workspace_.Trash(Text(input, "id")).has_value();
+    return workspace_.Trash(Text(input, "id")).value_or("");
   }
 
   Json TrashFolder(const Json& input) {
-    workspace_.TrashFolder(Text(input, "path"));
-    return true;
+    return workspace_.TrashFolder(Text(input, "path"));
   }
 
-  Json RestoreLast(const Json&) {
-    const auto restored = workspace_.RestoreLast();
-    if (!restored) return nullptr;
-    return {{"path", restored->path}, {"folder", restored->folder}};
+  static const char* KindName(TrashRow::Kind kind) {
+    switch (kind) {
+      case TrashRow::Kind::kHeading:
+        return "heading";
+      case TrashRow::Kind::kNote:
+        return "note";
+      case TrashRow::Kind::kList:
+        return "list";
+      case TrashRow::Kind::kFolder:
+        return "folder";
+      case TrashRow::Kind::kPicture:
+        return "picture";
+      case TrashRow::Kind::kFile:
+        break;
+    }
+    return "file";
+  }
+
+  Json TrashRows(const Json& input) {
+    Json rows = Json::array();
+    for (const auto& row : mandua::TrashRows(workspace_.InTrash(), Now(),
+                                             input.value("query", ""))) {
+      rows.push_back({{"kind", KindName(row.kind)},
+                      {"title", row.title},
+                      {"place", row.place},
+                      {"when", row.when},
+                      {"id", row.thing.id}});
+    }
+    return rows;
+  }
+
+  Json TrashPeriod(const Json& /*input*/) {
+    const auto days = workspace_.TrashDays();
+    auto offered = UsualTrashDays();
+    // One that was typed goes in its place.
+    if (std::find(offered.begin(), offered.end(), days) == offered.end()) {
+      offered.push_back(days);
+      std::sort(offered.begin(), offered.end());
+    }
+    // No days, or 0, are for ever.
+    Json choices = Json::array();
+    for (const auto& one : offered) {
+      choices.push_back(
+          {{"days", one.value_or(0)}, {"name", TrashDaysName(one)}});
+    }
+    return {{"days", days.value_or(0)},
+            {"choices", std::move(choices)},
+            {"about", AboutTrashDays(days)},
+            {"notice", workspace_.TrashNotice()}};
+  }
+
+  Json KeepTrash(const Json& input) {
+    const auto days = input.at("days").get<int>();
+    workspace_.SetTrashDays(days == 0 ? std::nullopt : std::optional(days));
+    // Marks what is already older, so that it can be told.
+    workspace_.CheckTrash();
+    return TrashPeriod({});
+  }
+
+  Json CheckTrash(const Json& /*input*/) { return workspace_.CheckTrash(); }
+
+  Json ReadTrashed(const Json& input) {
+    for (const auto& row : mandua::TrashRows(workspace_.InTrash(), Now())) {
+      if (row.thing.id.empty() || row.thing.id != Text(input, "id")) continue;
+      std::string about;
+      for (const auto& sentence : AboutTrashed(row)) {
+        if (!about.empty()) about += " · ";
+        about += sentence;
+      }
+      // The app looks for pictures among the notes, where this one is not.
+      const auto text = row.kind == TrashRow::Kind::kPicture
+                            ? Literal(row.title)
+                            : mandua::ReadTrashed(root_, row);
+      return {{"title", row.title}, {"about", about}, {"text", text}};
+    }
+    return nullptr;
+  }
+
+  Json RestoreTrashed(const Json& input) {
+    const auto things = workspace_.InTrash();
+    std::size_t count = 0;
+    std::string message = Tr("It is no longer in the trash");
+    std::string path;
+    for (const auto& id : input.at("ids")) {
+      const auto thing =
+          std::find_if(things.begin(), things.end(), [&id](const Trashed& one) {
+            return one.id == id.get<std::string>();
+          });
+      if (thing == things.end()) continue;
+      const auto restored = workspace_.RestoreTrashed(thing->id);
+      message = AboutRestored(*thing, restored);
+      if (!restored) continue;
+      ++count;
+      path = restored->path;
+    }
+    if (count > 1) message = Tr("Restored {0}", ThingCount(count));
+    return {{"path", path}, {"message", message}};
+  }
+
+  Json EraseTrashed(const Json& input) {
+    std::size_t count = 0;
+    for (const auto& id : input.at("ids")) {
+      workspace_.EraseTrashed(id.get<std::string>());
+      ++count;
+    }
+    return Tr("Erased from this phone: {0}", ThingCount(count));
   }
 
   Json SaveCopy(const Json& input) {

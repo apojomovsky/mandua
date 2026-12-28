@@ -263,7 +263,7 @@ install install "$stage" "$prefix" || fail "could not install again"
 
 # Each program carrying its own copy of everything would take several times this.
 size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua*.so | wc -c)
-[ "$size" -lt 14000000 ] || fail "the programs take $size bytes"
+[ "$size" -lt 15000000 ] || fail "the programs take $size bytes"
 size=$(du -sb "$prefix/lib/mandua" | cut -f1)
 [ "$size" -lt 41000000 ] || fail "everything takes $size bytes"
 

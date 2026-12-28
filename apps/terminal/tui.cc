@@ -51,6 +51,7 @@
 #include "mandua/tasks_view.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
+#include "mandua/trash_period.h"
 #include "mandua/wiki_links.h"
 
 #include "terminal/colours.h"
@@ -60,6 +61,7 @@
 #include "terminal/panes.h"
 #include "terminal/preview.h"
 #include "terminal/setup_panel.h"
+#include "terminal/trash_panel.h"
 
 namespace mandua {
 namespace {
@@ -92,6 +94,7 @@ enum class Mode {
   kSettings,
   kSetup,
   kDevices,
+  kTrash,
   kFiles,
   kMenu,
   kDate,
@@ -357,8 +360,10 @@ constexpr Option kOptions[] = {
        Speak(settings.language);
      }},
 };
-// After those, a row that opens the setup.
-constexpr std::size_t kSetupRow = std::size(kOptions);
+// After those, how long the trash keeps things, which is not of the settings,
+// and a row that opens the setup.
+constexpr std::size_t kTrashRow = std::size(kOptions);
+constexpr std::size_t kSetupRow = kTrashRow + 1;
 // Less than this has no room for the lists beside the tasks.
 constexpr int kTaskListsWidth = 60;
 
@@ -567,12 +572,12 @@ class Tui : public ftxui::ComponentBase {
               })}) |
         size(WIDTH, EQUAL, tasks ? 24 : 30);
     // The home has no list, and in a narrow window tasks matter more.
-    const bool listed = tasks ? !HomeShown() && settings_.sidebar_visible &&
-                                    Terminal::Size().dimx >= kTaskListsWidth
-                              : settings_.sidebar_visible || !AtText();
+    bool listed = tasks ? !HomeShown() && settings_.sidebar_visible &&
+                              Terminal::Size().dimx >= kTaskListsWidth
+                        : settings_.sidebar_visible || !AtText();
     if (!listed || tasks) list_box_ = {0, -1, 0, -1};
     if (!listed || !tasks) entries_box_ = {0, -1, 0, -1};
-    const std::string& open = tab_->session.Id();
+    std::string open = tab_->session.Id();
     Undraw(*root_);
     Element main = std::make_shared<Placed>([this](const Box& box) {
       return BoardShown() ? BoardBody(box) : PaneView(*root_, box);
@@ -699,6 +704,9 @@ class Tui : public ftxui::ComponentBase {
         if (!scope.id.empty()) keys += "  " + Tr("o as a note");
         keys += "  " + Tr("Esc notes");
       }
+    } else if (mode_ == Mode::kTrash) {
+      prompt = trash_->Prompt();
+      keys = trash_->Keys();
     } else if (mode_ == Mode::kDevices) {
       keys = Tr("↑↓ move  ⏎ rename  a add  Esc close");
     } else if (mode_ == Mode::kSetup) {
@@ -765,6 +773,11 @@ class Tui : public ftxui::ComponentBase {
     }
     shorten();
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
+    if (mode_ == Mode::kTrash) {
+      open = Tr("Trash");
+      listed = false;
+      main = trash_->Draw(screen_box_.x_max - screen_box_.x_min - 1);
+    }
     auto screen =
         vbox({mode_ == Mode::kMenu
                   ? MenuNames()
@@ -1018,6 +1031,7 @@ class Tui : public ftxui::ComponentBase {
       panel_->Point(mouse);
       return ClosePanel();
     }
+    if (mode_ == Mode::kTrash) return trash_->Point(mouse);
     if (mode_ == Mode::kDevices) {
       devices_->Point(mouse);
       return CloseDevices();
@@ -1471,6 +1485,11 @@ class Tui : public ftxui::ComponentBase {
       panel_->OnEvent(std::move(event));
       return ClosePanel();
     }
+    if (mode_ == Mode::kTrash) {
+      trash_->OnEvent(event);
+      if (trash_->Closed()) CloseTrash();
+      return;
+    }
     if (mode_ == Mode::kDevices) {
       devices_->OnEvent(std::move(event));
       return CloseDevices();
@@ -1481,6 +1500,7 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::CtrlG) return Tasks();
     if (IsHomeKey(code)) return Home();
     if (code == "\x1bn") return NewTask();
+    if (code == "\x1b[3;3~" || code == "\x1b\x1b[3~") return ShowTrash();
     if (mode_ == Mode::kBoard && HandleBoard(event)) return;
     if (event == kReadKey) return SwitchPreview();
     if (event == Event::CtrlP) return QuickOpen();
@@ -2069,6 +2089,9 @@ class Tui : public ftxui::ComponentBase {
           std::count_if(notes.begin(), notes.end(), [this](const auto& id) {
             return id.starts_with(target_.path + "/");
           }));
+    } else {
+      // One note is back with one key, so nothing is asked.
+      return Trash();
     }
     mode_ = Mode::kDelete;
   }
@@ -2079,7 +2102,7 @@ class Tui : public ftxui::ComponentBase {
     tab_->editor->SetEditing(false);
     const std::string path = target_.path;
     if (target_.folder) {
-      workspace_.TrashFolder(path);
+      gone_ = workspace_.TrashFolder(path);
       // Looking again each time, as showing a neighbour may close it too.
       const auto inside = [&] {
         for (auto* tab : AllTabs()) {
@@ -2089,11 +2112,36 @@ class Tui : public ftxui::ComponentBase {
       };
       while (auto* tab = inside()) Drop(*tab);
     } else {
-      if (!workspace_.Trash(path)) return;
+      const auto gone = workspace_.Trash(path);
+      if (!gone) return;
+      gone_ = *gone;
       if (auto* tab = TabOf(path)) Drop(*tab);
     }
     Reload();
     status_ = Tr("Moved to the trash: {0}", path);
+    status_ += "  " + Tr("u undo");
+  }
+
+  // Puts back the list that was just moved to the trash.
+  void RestoreList() {
+    const auto restored = workspace_.RestoreTrashed(std::exchange(gone_, {}));
+    if (restored) ShowTasks({TaskScope::Kind::kNote, restored->path});
+    status_ = restored ? Tr("Restored {0}", restored->path)
+                       : Tr("It is no longer in the trash");
+  }
+
+  void ShowTrash() {
+    if (!Save()) return;
+    status_.clear();
+    if (Editing()) Leave();
+    trash_ = std::make_unique<TrashPanel>(workspace_, diagrams_);
+    mode_ = Mode::kTrash;
+  }
+
+  void CloseTrash() {
+    trash_.reset();
+    mode_ = Mode::kList;
+    Reload();
   }
 
   void RestoreTrashed() {
@@ -2635,7 +2683,51 @@ class Tui : public ftxui::ComponentBase {
       ChangeOption(1);
     } else if (event == Event::ArrowLeft) {
       ChangeOption(-1);
+    } else if (option_ == kTrashRow && event.is_character() &&
+               event.input().size() == 1 && event.input()[0] >= '0' &&
+               event.input()[0] <= '9') {
+      return TypeTrashDays(event.input()[0]);
     }
+    typed_days_ = 0;
+  }
+
+  // Any number of days, by its digits.
+  void TypeTrashDays(char digit) {
+    typed_days_ = typed_days_ * 10 + (digit - '0');
+    if (typed_days_ > kMostTrashDays) typed_days_ = digit - '0';
+    if (typed_days_ >= kFewestTrashDays) KeepTrash(typed_days_);
+  }
+
+  void KeepTrash(std::optional<int> days) {
+    try {
+      workspace_.SetTrashDays(days);
+      // Marks what is already older, so that it can be told.
+      workspace_.CheckTrash();
+      status_ = workspace_.TrashNotice();
+    } catch (const std::exception& error) {
+      status_ = error.what();
+    }
+  }
+
+  // The usual period after the present one, or before it.
+  void StepTrashDays(int step) {
+    const auto usual = UsualTrashDays();
+    const int now = workspace_.TrashDays().value_or(0);
+    const auto days = [](const std::optional<int>& one) {
+      return one.value_or(0);
+    };
+    if (step > 0) {
+      const auto next =
+          std::find_if(usual.begin(), usual.end(), [&](const auto& one) {
+            return days(one) > now;
+          });
+      return KeepTrash(next == usual.end() ? usual.front() : *next);
+    }
+    const auto last =
+        std::find_if(usual.rbegin(), usual.rend(), [&](const auto& one) {
+          return days(one) < now;
+        });
+    KeepTrash(last == usual.rend() ? usual.back() : *last);
   }
 
   void ChangeOption(int step) {
@@ -2643,6 +2735,7 @@ class Tui : public ftxui::ComponentBase {
       mode_ = back_;
       return SetUpSync();
     }
+    if (option_ == kTrashRow) return StepTrashDays(step);
     ChangeSettings([&](Settings& settings) {
       kOptions[option_].change(settings, step);
     });
@@ -2667,6 +2760,8 @@ class Tui : public ftxui::ComponentBase {
       rows.push_back({Offer::Kind::kCommand, "", Tr(option.name),
                       "‹ " + option.value(settings_) + " ›"});
     }
+    rows.push_back({Offer::Kind::kCommand, "", Tr("Erase from the trash"),
+                    "‹ " + TrashDaysName(workspace_.TrashDays()) + " ›"});
     rows.push_back(
         {Offer::Kind::kCommand, "", Tr("Sync server"), Tr("set up…")});
     return Overlay(ftxui::text(Tr("Settings")) | ftxui::bold, std::move(rows),
@@ -2817,6 +2912,7 @@ class Tui : public ftxui::ComponentBase {
         {"c", &Tui::Duplicate, CommandId::kDuplicate, 'c'},
         {"d", &Tui::AskTrash, CommandId::kTrash, 'd'},
         {"u", &Tui::RestoreTrashed, CommandId::kRestore, 'u'},
+        {"Alt+Del", &Tui::ShowTrash, CommandId::kTrashView, 'D'},
         {"s", &Tui::SyncNow, CommandId::kSync, 's'},
         {"", &Tui::SetUpSync, CommandId::kSetUpSync, 0},
         {"", &Tui::AddDevice, CommandId::kAddDevice, 0},
@@ -3568,6 +3664,7 @@ class Tui : public ftxui::ComponentBase {
   bool HandleBoard(const Event& event) {
     if (ChooseWelcome(event)) return true;
     const std::string key = event.is_character() ? event.input() : "";
+    if (event != Event::CtrlZ && key != "u") gone_.clear();
     if (event == Event::ArrowUp || key == "k") {
       StepBoard(-1);
     } else if (event == Event::ArrowDown || key == "j") {
@@ -3579,7 +3676,7 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::Return) {
       OpenSelected();
     } else if (event == Event::CtrlZ || key == "u") {
-      UndoTask();
+      gone_.empty() ? UndoTask() : RestoreList();
     } else if (key == "a" || (key == "n" && !HomeShown())) {
       AskName(Naming::kTask);
     } else if (key == "n") {
@@ -4742,6 +4839,11 @@ class Tui : public ftxui::ComponentBase {
   // Set while a server is being set up or shared.
   std::shared_ptr<SetupPanel> panel_;
   std::shared_ptr<DevicesPanel> devices_;
+  std::unique_ptr<TrashPanel> trash_;
+  // The deletion that was just made, until another key is pressed.
+  std::string gone_;
+  // The days being typed in the settings.
+  int typed_days_ = 0;
   // The whole screen, when it was last drawn.
   ftxui::Box screen_box_{0, 79, 0, 23};
   // Whether a new folder may be connected, and which choice is selected.

@@ -20,6 +20,7 @@
 #include <utility>
 
 #include "mandua/pdf.h"
+#include "mandua/trash_period.h"
 
 #include "desktop/language.h"
 #include "desktop/theme.h"
@@ -35,6 +36,7 @@ namespace mandua::gui {
 
 SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                                const std::filesystem::path& notes,
+                               Workspace& workspace,
                                std::function<void()> apply,
                                std::function<void(wxWindow*)> set_up_sync)
     : wxDialog(parent, wxID_ANY, Tr("Settings")),
@@ -194,6 +196,8 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  set_up_sync(this);
                });
   row(Tr("Sync server"), server);
+  heading(Tr("Trash"));
+  AddTrash(grid, workspace);
 #ifdef __WXGTK__
   heading(Tr("Reminders"));
   toggle(Tr("Remind of tasks"), &Settings::reminders);
@@ -233,6 +237,70 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   Rescale();
   CentreOnParent();
   first->SetFocus();
+}
+
+void SettingsDialog::AddTrash(wxFlexGridSizer* grid, Workspace& workspace) {
+  const auto row = [&](const wxString& label, wxWindow* control) {
+    auto* name = new wxStaticText(body_, wxID_ANY, label);
+    grid->Add(name, 0, wxALIGN_CENTER_VERTICAL);
+    grid->Add(control, 0, wxEXPAND);
+    return name;
+  };
+  const auto usual = UsualTrashDays();
+  wxArrayString names;
+  for (const auto& days : usual) names.Add(Utf(TrashDaysName(days)));
+  names.Add(Tr("Other..."));
+  auto* list =
+      new wxChoice(body_, wxID_ANY, wxDefaultPosition, wxDefaultSize, names);
+  row(Tr("Erase from the trash"), list);
+  auto* spin = new wxSpinCtrl(body_);
+  spin->SetRange(kFewestTrashDays, kMostTrashDays);
+  auto* days_name = row(Tr("Days"), spin);
+  auto* about = new wxStaticText(body_, wxID_ANY, "");
+  grid->AddSpacer(0);
+  grid->Add(about, 0, wxEXPAND);
+
+  const auto days = workspace.TrashDays();
+  const auto known = std::ranges::find(usual, days);
+  list->SetSelection(static_cast<int>(known - usual.begin()));
+  spin->SetValue(days.value_or(30));
+  const auto tell = [this, &workspace, about](const std::string& problem) {
+    auto text = problem.empty() ? workspace.TrashNotice() : problem;
+    about->SetForegroundColour(text.empty() ? Colours().muted
+                                            : Colours().warning);
+    if (text.empty()) text = AboutTrashDays(workspace.TrashDays());
+    about->SetLabelText(Utf(text));
+    about->Wrap(Px(this, 190));
+  };
+  const auto show_days = [spin, days_name, list, usual] {
+    const bool other = list->GetSelection() == static_cast<int>(usual.size());
+    spin->Show(other);
+    days_name->Show(other);
+  };
+  const auto keep = [this, &workspace, tell,
+                     show_days](std::optional<int> chosen) {
+    std::string problem;
+    try {
+      workspace.SetTrashDays(chosen);
+      // Marks what is already older, so that it can be told.
+      workspace.CheckTrash();
+    } catch (const std::exception& error) {
+      problem = error.what();
+    }
+    tell(problem);
+    show_days();
+    Rescale();
+  };
+  list->Bind(wxEVT_CHOICE, [usual, spin, keep](wxCommandEvent& event) {
+    const auto index = static_cast<std::size_t>(event.GetSelection());
+    keep(index < usual.size() ? usual[index]
+                              : std::optional<int>(spin->GetValue()));
+  });
+  spin->Bind(wxEVT_SPINCTRL, [spin, keep](wxSpinEvent&) {
+    keep(spin->GetValue());
+  });
+  tell("");
+  show_days();
 }
 
 void SettingsDialog::AddPdf(wxFlexGridSizer* grid,

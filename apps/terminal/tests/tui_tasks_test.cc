@@ -489,9 +489,14 @@ TEST_CASE("places: tasks have lists, with no need of a date") {
   Name(bench, "Home");
   CHECK(Disk(bench, "Tasks/Home.md").find("Paint") != std::string::npos);
   CHECK(Says(bench, "☐ Paint"));
-  Type(bench.tui, "dy");
+  // Without a question, as one key brings it back.
+  Type(bench.tui, "d");
   CHECK_FALSE(
       std::filesystem::exists(bench.temporary.Path() / "Tasks/Home.md"));
+  Type(bench.tui, "u");
+  CHECK(std::filesystem::exists(bench.temporary.Path() / "Tasks/Home.md"));
+  CHECK(Says(bench, "☐ Paint"));
+  Type(bench.tui, "d");
   CHECK(Says(bench, "Nothing is due today"));
   // Neither the Inbox nor today can go.
   Type(bench.tui, "d");

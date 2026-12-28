@@ -89,6 +89,8 @@ enum class CommandId : std::uint8_t {
   kNotes,
   /** @brief Shows the tasks of all notes. */
   kTaskLists,
+  /** @brief Shows what was deleted. */
+  kTrashView,
   kFollowLink,
   kNextTab,
   kPreviousTab,
@@ -191,7 +193,9 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kSaveCopy, "Save a Copy..."},
     {CommandId::kBringBackCopy, "Bring Back a Copy..."},
     {CommandId::kTrash, "Move to Trash"},
-    {CommandId::kRestore, "Restore Last Trashed"},
+    {CommandId::kRestore,
+     "Restore Last Trashed",
+     {App::kPhone, "The message has Undo, and the trash the rest"}},
     {CommandId::kCloseTab, "Close Tab", kOneNote},
     {CommandId::kCloseOthers, "Close Other Tabs", kOneNote},
     {CommandId::kCloseRight, "Close Tabs to the Right", kOneNote},
@@ -269,6 +273,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kHome, "Home"},
     {CommandId::kNotes, "Notes"},
     {CommandId::kTaskLists, "Tasks"},
+    {CommandId::kTrashView, "Trash"},
     {CommandId::kFollowLink, "Follow Link"},
     {CommandId::kNextTab, "Next Tab", kOneNote},
     {CommandId::kPreviousTab, "Previous Tab", kOneNote},

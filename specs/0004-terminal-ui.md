@@ -17,7 +17,7 @@ differ.
    The editor contents are saved as a new `<id>-conflict[-N]` note instead.
 5. If saving fails, the buffer is kept and the UI does not quit. A second
    consecutive Ctrl+Q discards it.
-6. Deleting requires confirmation and moves the file to `.trash/`, keeping its
+6. Deleting moves the file to the trash, asking only for folders (see 0039), keeping its
    folder and never overwriting an earlier trashed file.
 7. Search filters notes by identifier substring or full text, where the last
    word may be a prefix. An empty query shows every note.

@@ -25,7 +25,11 @@ Bar::Bar(wxWindow* parent, const Style& style)
     Point(event.GetX());
   });
   Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
-    if (OnItem(event.GetX())) item_action_();
+    if (OnItem(event.GetX())) return item_action_();
+    if (!OnLink(event.GetX())) return;
+    // It may offer something else.
+    const auto action = link_action_;
+    action();
   });
 }
 
@@ -34,6 +38,34 @@ void Bar::SetLeft(const wxString& text, const wxColour& colour, bool whole) {
   whole_ = whole;
   left_colour_ = colour;
   Refresh();
+}
+
+void Bar::SetLink(const wxString& word) {
+  if (link_ == word) return;
+  link_ = word;
+  Point(-1);
+  Refresh();
+}
+
+void Bar::OnLinkClick(std::function<void()> action) {
+  link_action_ = std::move(action);
+}
+
+int Bar::LinkWidth() const {
+  return link_.empty() ? 0 : Px(this, 14) + GetTextExtent(link_).GetWidth();
+}
+
+int Bar::LinkLeft(const Room& room) const {
+  return Px(this, 16 + 14) +
+         std::min(GetTextExtent(left_).GetWidth(), room.left - LinkWidth());
+}
+
+bool Bar::OnLink(int x) const {
+  if (x < 0 || link_.empty() || !link_action_) return false;
+  const int left = LinkLeft(Arrange());
+  const int margin = Px(this, 6);
+  return x >= left - margin &&
+         x < left + GetTextExtent(link_).GetWidth() + margin;
 }
 
 void Bar::SetRight(const wxString& text, const wxColour& colour,
@@ -47,7 +79,7 @@ void Bar::SetRight(const wxString& text, const wxColour& colour,
 void Bar::SetItem(std::optional<Item> item) {
   item_ = std::move(item);
   // The tooltip may be showing.
-  if (pointed_) {
+  if (pointed_ && link_.empty()) {
     if (item_) {
       if (GetToolTipText() != item_->hint) SetToolTip(item_->hint);
     } else {
@@ -87,7 +119,7 @@ Bar::Room Bar::Arrange() const {
                     {text, right_},
                     {text, least},
                     {"", least}};
-  const int wanted = GetTextExtent(left_).GetWidth();
+  const int wanted = GetTextExtent(left_).GetWidth() + LinkWidth();
   const int needed = whole_ ? wanted : std::min(wanted, Px(this, 120));
   for (Room& room : choices) {
     room.left = GetClientSize().GetWidth() - (item_ ? 3 : 2) * padding -
@@ -114,11 +146,12 @@ bool Bar::OnItem(int x) const {
 }
 
 void Bar::Point(int x) {
-  const bool on = OnItem(x);
+  const bool link = OnLink(x);
+  const bool on = link || OnItem(x);
   if (on == pointed_) return;
   pointed_ = on;
   if (on) {
-    SetToolTip(item_->hint);
+    if (!link) SetToolTip(item_->hint);
     SetCursor(wxCursor(wxCURSOR_HAND));
   } else {
     UnsetToolTip();
@@ -145,8 +178,13 @@ void Bar::Paint() {
   dc.SetTextForeground(left_colour_);
   if (room.left >= Px(this, 60) ||
       room.left >= dc.GetTextExtent(left_).GetWidth()) {
-    dc.DrawText(wxControl::Ellipsize(left_, dc, wxELLIPSIZE_END, room.left),
+    dc.DrawText(wxControl::Ellipsize(left_, dc, wxELLIPSIZE_END,
+                                     std::max(0, room.left - LinkWidth())),
                 padding, top);
+    if (!link_.empty()) {
+      dc.SetTextForeground(Colours().link);
+      dc.DrawText(link_, LinkLeft(room), top);
+    }
   }
   dc.SetTextForeground(right_colour_);
   dc.DrawText(room.right, size.GetWidth() - right_width - padding, top);

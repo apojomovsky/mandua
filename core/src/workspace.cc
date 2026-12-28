@@ -11,6 +11,7 @@
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
 #include "mandua/text.h"
+#include "mandua/trash_period.h"
 #include "mandua/wiki_links.h"
 
 namespace mandua {
@@ -446,7 +447,33 @@ FolderMove Workspace::RenameFolder(std::string_view path,
 
 std::vector<Trashed> Workspace::InTrash() const {
   const std::lock_guard lock(FilesMutex());
-  return ListTrash(root_);
+  auto things = ListTrash(root_);
+  const auto marks = TrashMarks(root_);
+  for (auto& thing : things) {
+    const auto mark = marks.find(thing.id);
+    if (mark != marks.end()) thing.leaves = mark->second;
+  }
+  return things;
+}
+
+std::optional<int> Workspace::TrashDays() const {
+  const std::lock_guard lock(FilesMutex());
+  return mandua::TrashDays(root_);
+}
+
+void Workspace::SetTrashDays(std::optional<int> days) {
+  const std::lock_guard lock(FilesMutex());
+  mandua::SetTrashDays(root_, days);
+}
+
+std::string Workspace::TrashNotice() const {
+  const std::lock_guard lock(FilesMutex());
+  return AboutTrashMarks(TrashMarks(root_));
+}
+
+std::size_t Workspace::CheckTrash() {
+  const std::lock_guard lock(FilesMutex());
+  return mandua::CheckTrash(root_, Now().day);
 }
 
 std::optional<Restored> Workspace::RestoreTrashed(std::string_view id) {

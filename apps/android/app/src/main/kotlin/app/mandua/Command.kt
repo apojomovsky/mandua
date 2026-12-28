@@ -17,7 +17,7 @@ enum class Command(val english: String) {
     SaveCopy("Save a Copy..."),
     BringBackCopy("Bring Back a Copy..."),
     Trash("Move to Trash"),
-    Restore("Restore Last Trashed"),
+    TrashView("Trash"),
     Sync("Sync Now"),
     SetUpSync("Connect an Always-On Device..."),
     AddDevice("Add Another Device..."),

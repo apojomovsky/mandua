@@ -122,13 +122,7 @@ TEST_CASE("palette: commands manage notes and settings") {
   Type(bench.tui, "X");
   CHECK(bench.Saved() == "n [[other]]\n");
   CHECK(Disk(bench, "n copy.md") == "Xn [[other]]\n");
-  // Asked while editing, a no goes back to the text.
   Command(bench, "Move to Trash");
-  Type(bench.tui, "nY");
-  bench.Press(Event::CtrlS);
-  CHECK(Disk(bench, "n copy.md") == "XYn [[other]]\n");
-  Command(bench, "Move to Trash");
-  Type(bench.tui, "y");
   CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "n copy.md"));
   CHECK(bench.Screen()[0] == "n other");
   Command(bench, "Toggle Live Preview");

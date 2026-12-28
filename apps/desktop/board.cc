@@ -149,8 +149,10 @@ void MainFrame::ShowBoard(const TaskScope& scope, bool focus) {
     if (!documents_->SaveAll()) return;
     workspace_.InvalidateIndex();
   }
-  const bool other = !board_open_ || HomeOpen() != (scope.kind == Scope::kHome);
+  const bool other =
+      !board_open_ || trash_open_ || HomeOpen() != (scope.kind == Scope::kHome);
   board_open_ = true;
+  trash_open_ = false;
   Guard([&] {
     board_.Show(scope, Now());
   });
@@ -166,7 +168,7 @@ void MainFrame::HomeCommand() {
 }
 
 void MainFrame::NotesCommand() {
-  if (board_open_) return LeaveBoard();
+  if (board_open_ || trash_open_) return LeaveBoard();
   if (auto* document = Current()) document->Focus();
 }
 
@@ -176,6 +178,7 @@ void MainFrame::TasksCommand() {
 }
 
 void MainFrame::LeaveBoard() {
+  if (trash_open_) return LeaveTrash();
   if (!board_open_) return;
   board_open_ = false;
   // Only how many there are for today matters now.
@@ -188,6 +191,8 @@ void MainFrame::LeaveBoard() {
 }
 
 void MainFrame::RefreshBoard() {
+  if (trash_open_) FillTrash(TrashedKey());
+  ShowTrashIcon();
   Guard([this] {
     const Moment now = Now();
     if (now.day != day_) documents_->RefreshDates();

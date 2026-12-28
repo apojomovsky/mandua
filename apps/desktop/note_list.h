@@ -65,6 +65,10 @@ class NoteList : public wxScrolledCanvas {
     std::function<void(const ListItem&, const wxPoint&)> drop;
     /** @brief A drag was interrupted. */
     std::function<void()> cancel;
+    /** @brief A row was clicked with Ctrl, or with Shift for all up to it. */
+    std::function<void(const ListItem&, bool)> pick = nullptr;
+    /** @brief Another key was pressed; false if it does nothing. */
+    std::function<bool(const wxKeyEvent&)> key = nullptr;
   };
 
   /** @brief Creates an empty list.

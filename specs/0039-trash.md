@@ -82,7 +82,9 @@ has its own trash and its own period.
   works the dates out again.
 - A check runs some seconds after an app opens and once a day while it is open, away from the
   interface. Agents, reminders, synchronization and other commands never check.
-- Nothing is erased while today is before the last check. A time before 2026 is unknown.
+- If today is before the last check, the clock was wrong: the dates are worked out again and
+  nothing is erased. Before 2026 there is no check. A time before 2026 is unknown.
+- The setting says at once how many things are about to be erased, and when.
 - The period is in `.mandua/trash`, not in the settings, which a window writes whole from
   memory and a new folder inherits. It is read again just before erasing; if it is missing or
   damaged, nothing is erased.
@@ -126,8 +128,8 @@ all.
    back on both.
 4. Restoring never replaces, and never duplicates the same contents.
 5. With no period, or a damaged one, no check erases anything.
-6. With 30 days: there on day 29, erased on day 30 if a check saw it on days 23 to 29, and
-   otherwise 7 days after one did.
+6. With 30 days: there on day 29, erased on day 30 if a check saw it on day 23, and otherwise
+   7 days after the first check that did.
 7. Shortening the period erases nothing for 7 days, and going back before then saves all.
 8. A clock back in 1970 erases nothing; one in 2099 erases nothing that was not marked.
 9. After updating, everything that was in `.trash` is listed, and *Restore Last Trashed* puts

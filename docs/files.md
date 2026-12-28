@@ -8,8 +8,28 @@ it in a folder. Hidden files, symbolic links and names containing backslashes or
 control characters are ignored. If a file changed on disk while you were editing
 it, your version is saved as `<name>-conflict` and the other is kept.
 
-*Restore Last Trashed* puts back what was last moved to the trash on this device, and then the
-one before. The rest is there too, with what other devices deleted:
+## The trash
+
+What you delete waits in the trash: notes, folders, lists, and what another device deleted. The
+trash can opens it: beside the settings on the computer, at the top of *Notes* on the phone. There
+you read each thing before deciding.
+
+| | Desktop | Terminal |
+| --- | --- | --- |
+| Open it | `Alt+Delete` | `D`, `Alt+Delete` |
+| Restore | `U` | `u` |
+| Mark several | `Space`, or click with `Ctrl` or `Shift` | `Space` |
+| Erase for good | `D`, `Delete` | `d`, `Delete` |
+| Empty | `E` | `e` |
+| Find by name | `/` | `/` |
+
+*Erase from the trash* in the settings says how long things stay: only until you say so, as it
+comes, or 7, 30 or 90 days, a year, or any number of days from 7 to 3650. Before something is
+erased, the trash shows for at least a week how many days it has left. Each device has its own
+trash and its own time.
+
+Restoring replaces nothing. Erasing always asks. *Restore Last Trashed* puts back what was last
+deleted on this device, and then the one before. Commands do the same:
 
 ```sh
 mandua trash                  # lists it, the latest first

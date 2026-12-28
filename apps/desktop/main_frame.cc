@@ -37,6 +37,7 @@
 #include "desktop/question.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/theme.h"
+#include "desktop/trash_panel.h"
 
 namespace mandua::gui {
 namespace {
@@ -127,6 +128,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
       autosave_(this),
       recount_(this),
       clock_(this),
+      trash_check_(root_),
       visits_(root) {
   ApplyTheme(settings_);
   SetMinSize(FromDIP(wxSize(640, 400)));
@@ -203,6 +205,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
         }
         passing_.clear();
         ShowConnection();
+        trash_check_.Tick();
         if (Now().day != day_) RefreshBoard();
       },
       clock_.GetId());
@@ -221,7 +224,8 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
   documents_->SetHandlers(
       {[this] {
          // Another note was asked for, unless none was.
-         if (documents_->Current() != nullptr && board_open_ && !adopting_) {
+         if (documents_->Current() != nullptr && (board_open_ || trash_open_) &&
+             !adopting_) {
            return LeaveBoard();
          }
          ShowCurrent();
@@ -569,6 +573,8 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   tool(panel, first, Icon::kFilePlus, CommandId::kNewNote);
   auto* last = new wxBoxSizer(wxHORIZONTAL);
   last->Add(foot_, 1);
+  tool(whole, last, Icon::kTrashEmpty, CommandId::kTrashView);
+  trash_button_ = tools_.back();
   tool(whole, last, Icon::kSettings, CommandId::kSettings);
   auto* notes = new wxBoxSizer(wxVERTICAL);
   notes->Add(first, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, gap);
@@ -577,6 +583,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(notes_side_, 1, wxEXPAND);
   sizer->Add(BuildLists(whole), 1, wxEXPAND);
+  sizer->Add(BuildTrashSide(whole), 1, wxEXPAND);
   sizer->Add(last, 0, wxEXPAND | wxRIGHT, gap);
   whole->SetSizer(sizer);
   return whole;
@@ -589,6 +596,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   documents_ = new Documents(panel, workspace_, settings_);
   empty_ = BuildEmptyState(panel);
   auto* board = BuildBoard(panel);
+  auto* trash = BuildTrash(panel);
   status_ = new Bar(panel, {&Theme::surface, 9.5, wxFONTWEIGHT_NORMAL, 26});
 
   status_->OnItemClick([this] {
@@ -620,6 +628,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   body->Add(documents_, 1, wxEXPAND);
   body->Add(empty_, 1, wxEXPAND);
   body->Add(board, 1, wxEXPAND);
+  body->Add(trash, 1, wxEXPAND);
   body->Add(find_bar_, 0, wxEXPAND);
   body->Add(status_, 0, wxEXPAND);
   sheet_->SetContent(body);
@@ -760,6 +769,7 @@ void MainFrame::ApplyAppearance() {
   lists_title_->SetLeft(Tr("Tasks"), colours.bright);
   lists_->Restyle();
   board_panel_->Restyle();
+  RestyleTrash();
   backlinks_->SetBackgroundColour(colours.sidebar);
   backlinks_title_->Restyle();
   backlinks_title_->SetLeft(Tr("Backlinks"), colours.bright);
@@ -828,8 +838,10 @@ void MainFrame::RefreshSidebar() {
 void MainFrame::ShowCurrent() {
   auto* document = Current();
   documents_->Show(document != nullptr);
-  empty_->Show(document == nullptr && !board_open_);
+  empty_->Show(document == nullptr && !board_open_ && !trash_open_);
   board_panel_->Show(board_open_);
+  trash_panel_->Show(trash_open_);
+  ShowTrashIcon();
   ArrangeSidebar();
   if (document == nullptr) find_bar_->Hide();
   LayoutContent();
@@ -865,14 +877,17 @@ void MainFrame::UpdateState() {
   top_->SetOn(0, IsOn(CommandId::kToggleSidebar));
   top_->SetOn(1, IsOn(CommandId::kBacklinks));
   top_->ShowButtons(!HomeOpen());
-  top_->SetPlace(!board_open_ ? kNotesPlace
-                 : HomeOpen() ? kHomePlace
-                              : kTasksPlace);
+  top_->SetPlace(trash_open_    ? kNoPlace
+                 : !board_open_ ? kNotesPlace
+                 : HomeOpen()   ? kHomePlace
+                                : kTasksPlace);
   if (document == nullptr) {
     status_->SetRight("", Colours().muted);
-    SetTitle(board_open_ ? Utf(board_.Title()) +
-                               wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
-                         : wxString("Mandu'a"));
+    SetTitle(trash_open_
+                 ? Tr("Trash") + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
+             : board_open_ ? Utf(board_.Title()) +
+                                 wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
+                           : wxString("Mandu'a"));
     return;
   }
   Editor& editor = document->Text();
@@ -903,12 +918,19 @@ void MainFrame::UpdateState() {
 void MainFrame::Report(const wxString& message, bool warning) {
   message_ = message;
   warning_ = warning;
+  const bool offers =
+      notice_.empty() && !message.empty() && message == offered_;
+  if (!offers) offered_.clear();
+  status_->SetLink(offers ? offer_word_ : wxString());
   // A conflict notice stays until dismissed, whatever else happens.
   if (!notice_.empty()) {
     status_->SetLeft(notice_, Colours().warning, /*whole=*/true);
   } else if (!message.empty()) {
     status_->SetLeft(message, warning ? Colours().warning : Colours().muted,
                      /*whole=*/true);
+  } else if (trash_open_) {
+    status_->SetLeft(Tr("U restore    Space mark    Delete erase    Esc notes"),
+                     Colours().muted);
   } else if (board_open_) {
     status_->SetLeft(
         HomeOpen() ? wxString()
@@ -927,15 +949,42 @@ void MainFrame::Report(const wxString& message, bool warning) {
   }
 }
 
+void MainFrame::Offer(const wxString& message, const wxString& word,
+                      std::function<void()> action) {
+  offered_ = message;
+  offer_word_ = word;
+  status_->OnLinkClick([this, action = std::move(action)] {
+    offered_.clear();
+    Guard(action);
+  });
+  Report(message);
+}
+
+void MainFrame::OfferUndo(const std::string& path, const std::string& deletion,
+                          bool open) {
+  Offer(Tr("Moved to the trash: {0}", Utf(path)), Tr("Undo"),
+        [this, deletion, open] {
+          const auto restored = workspace_.RestoreTrashed(deletion);
+          if (open && restored && !restored->folder) {
+            documents_->Open(restored->path, /*preview=*/false);
+          }
+          RefreshSidebar();
+          Report(restored ? Tr("Restored {0}", Utf(restored->path))
+                          : Tr("It is no longer in the trash"));
+        });
+}
+
 // Which sidebar there is, if any, for what is shown.
 void MainFrame::ArrangeSidebar() {
   const bool tasks = board_open_ && !HomeOpen();
-  if (lists_side_->IsShown() != tasks) {
-    notes_side_->Show(!tasks);
+  if (lists_side_->IsShown() != tasks ||
+      trash_side_->IsShown() != trash_open_) {
+    notes_side_->Show(!tasks && !trash_open_);
     lists_side_->Show(tasks);
+    trash_side_->Show(trash_open_);
     sidebar_->Layout();
   }
-  const bool show = settings_.sidebar_visible && !HomeOpen();
+  const bool show = trash_open_ || (settings_.sidebar_visible && !HomeOpen());
   if (show == splitter_->IsSplit()) return;
   if (show) {
     sidebar_->Show();
@@ -1158,10 +1207,10 @@ void MainFrame::DeleteFolder(const std::string& path) {
          Tr("&Move to Trash"), Tr("&Cancel")});
     if (!question.Ask()) return;
     if (!documents_->SaveAll()) return;
-    workspace_.TrashFolder(path);
+    const auto deletion = workspace_.TrashFolder(path);
     documents_->DiscardFolder(path);
     RefreshSidebar();
-    Report(Tr("Moved to the trash: {0}", Utf(path)));
+    OfferUndo(path, deletion, /*open=*/false);
   });
 }
 
@@ -1203,18 +1252,14 @@ void MainFrame::DuplicateNote(const std::string& id) {
 
 // By value, as the name may be that of a tab that is about to close.
 void MainFrame::TrashNote(std::string id) {
-  Question question(this, "Mandu'a",
-                    {Tr("Move \"{0}\" to the trash?", Utf(id)),
-                     Tr("You can restore it from the trash."),
-                     Tr("&Move to Trash"), Tr("&Cancel")});
-  if (!question.Ask()) return;
   Guard([&] {
     auto* document = documents_->FindNote(id);
     if (document != nullptr && !documents_->Save(*document)) return;
-    if (!workspace_.Trash(id)) return;
+    const auto deletion = workspace_.Trash(id);
+    if (!deletion) return;
     if (document != nullptr) documents_->Discard(*document);
     RefreshSidebar();
-    Report(Tr("Moved to the trash: {0}", Utf(id)));
+    OfferUndo(id, *deletion, /*open=*/document != nullptr);
   });
 }
 
@@ -1558,6 +1603,9 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       find_bar_->Hide();
       LayoutContent();
       if (document) document->Focus();
+    } else if (trash_search_->HasFocus()) {
+      trash_search_->Clear();
+      trash_list_->SetFocus();
     } else if (search_->HasFocus()) {
       search_->Clear();
       if (document) document->Focus();

@@ -166,7 +166,7 @@ TEST_CASE("notebook: notes are created, edited and listed") {
   CHECK(
       phone("tree", {{"collapsed", {"work"}}, {"reveal", "work/plan"}})["rows"]
           .size() == 2);
-  CHECK(phone("trash", {{"id", "work/plan"}}) == true);
+  CHECK(phone("trash", {{"id", "work/plan"}}) != "");
   CHECK(phone("read", {{"id", "work/plan"}}).is_null());
 }
 
@@ -200,11 +200,59 @@ TEST_CASE("notebook: moving tells where notes went") {
   moved = phone("renameFolder", {{"path", "x"}, {"name", "y"}});
   CHECK(moved["id"] == "y");
   CHECK(moved["moved"]["x/c"] == "y/c");
-  phone("trashFolder", {{"path", "y"}});
+  const auto deletion = phone("trashFolder", {{"path", "y"}});
   CHECK(phone("read", {{"id", "y/c"}}).is_null());
-  CHECK(phone("restoreLast") == Json({{"path", "y"}, {"folder", true}}));
+  auto restored = phone("restoreTrashed", {{"ids", {deletion}}});
+  CHECK(restored == Json({{"path", "y"}, {"message", "Restored y"}}));
   CHECK(phone("read", {{"id", "y/c"}})["id"] == "y/c");
-  CHECK(phone("restoreLast").is_null());
+  restored = phone("restoreTrashed", {{"ids", {deletion}}});
+  CHECK(restored["path"] == "");
+}
+
+TEST_CASE("notebook: how long the trash keeps things is chosen") {
+  Phone phone;
+  phone("create", {{"name", "a"}});
+  phone("trash", {{"id", "a"}});
+  auto period = phone("trashPeriod");
+  CHECK(period["days"] == 0);
+  CHECK(period["choices"].size() == 5);
+  CHECK(period["notice"] == "");
+  CHECK(phone("checkTrash") == 0);
+  period = phone("keepTrash", {{"days", 45}});
+  CHECK(period["days"] == 45);
+  CHECK(period["choices"][3]["name"] == "After 45 days");
+  period = phone("keepTrash", {{"days", 7}});
+  CHECK(period["notice"].get<std::string>().starts_with("1 thing will be"));
+  CHECK(phone("trashRows")[1]["when"] == "7 days left");
+  CHECK(phone("keepTrash", {{"days", 0}})["days"] == 0);
+}
+
+TEST_CASE("notebook: the trash is listed, read, restored and erased") {
+  Phone phone;
+  for (const auto* name : {"x/a", "b", "c"}) {
+    phone("create", {{"name", name}});
+    phone("trash", {{"id", name}});
+  }
+  auto rows = phone("trashRows");
+  REQUIRE(rows.size() == 4);
+  CHECK(rows[0]["kind"] == "heading");
+  CHECK(rows[0]["title"] == "Today");
+  CHECK(rows[1]["title"] == "c");
+  CHECK(rows[3]["place"] == "x");
+  const auto read = phone("readTrashed", {{"id", rows[3]["id"]}});
+  CHECK(read["title"] == "a");
+  CHECK(read["text"] == "# a\n\n");
+  CHECK(read["about"].get<std::string>().starts_with("Was in x · Deleted on "));
+  CHECK(phone("trashRows", {{"query", "x"}}).size() == 2);
+
+  const auto restored =
+      phone("restoreTrashed", {{"ids", {rows[1]["id"], rows[2]["id"]}}});
+  CHECK(restored["message"] == "Restored 2 things");
+  CHECK(phone("eraseTrashed", {{"ids", {rows[3]["id"]}}}) ==
+        "Erased from this phone: 1 thing");
+  CHECK(phone("trashRows").empty());
+  CHECK(phone("readTrashed", {{"id", rows[3]["id"]}}).is_null());
+  CHECK(phone("read", {{"id", "b"}})["id"] == "b");
 }
 
 TEST_CASE("notebook: finding marks letters in units") {

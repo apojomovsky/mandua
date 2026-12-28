@@ -23,6 +23,7 @@
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
+#include "mandua/trash_period.h"
 
 #include "terminal/tui.h"
 
@@ -216,7 +217,9 @@ std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
     screen.PostEvent(mandua::AutosaveEvent());
   });
   // Keeps up how long ago the last synchronization was.
-  Later clock([&screen, &clock] {
+  mandua::DailyTrashCheck trash(root);
+  Later clock([&screen, &clock, &trash] {
+    trash.Tick();
     screen.PostEvent(ftxui::Event::Custom);
     clock.Start(kClockPause);
   });

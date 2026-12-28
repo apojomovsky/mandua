@@ -20,7 +20,7 @@ writing column and keyboard access to everything. Linux first, using wxWidgets.
 5. Content that is not valid UTF-8, or contains NUL, is shown read-only.
 6. Quick open (`Ctrl+P`) [finds notes](0022-finder.md) and offers to create one for an
    unmatched name. `Ctrl+N` creates a note.
-7. Moving a note to the trash requires confirmation.
+7. Moving a note to the trash offers *Undo*; only a folder asks first (see 0039).
 8. If saving fails, the text is kept and closing the window asks before
    discarding it.
 9. `Ctrl+Shift+F` focuses search, `Ctrl+B` toggles the sidebar, `Ctrl+Q` quits.

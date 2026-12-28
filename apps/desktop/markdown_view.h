@@ -37,6 +37,14 @@ class MarkdownView : public wxHtmlWindow {
   MarkdownView(SmoothView* parent, std::filesystem::path root,
                const Settings& settings);
 
+  /** @brief Changes where images are, for the next page.
+   * @param root Folder that images must be inside.
+   */
+  void SetRoot(std::filesystem::path root) {
+    if (root != root_) shown_.clear();
+    root_ = std::move(root);
+  }
+
   /** @brief Shows a note, keeping the scroll position if it is the same one.
    * @param id Note identifier.
    * @param source Markdown to show.

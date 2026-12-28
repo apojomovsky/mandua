@@ -79,6 +79,9 @@ fun NotesScreen(actions: Actions) {
                 SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
                     asking = Asking.NewFolder("")
                 }
+                SignButton(R.drawable.icon_trash, Command.TrashView.title) {
+                    actions.run(Command.TrashView)
+                }
                 SignButton(R.drawable.icon_settings, Command.Settings.title) {
                     actions.run(Command.Settings)
                 }
@@ -157,12 +160,11 @@ fun NotesScreen(actions: Actions) {
             }
         is Asking.Trash ->
             ConfirmDialog(
-                if (now.row.folder) tr("Move the folder \"{0}\" to the trash?", now.row.path)
-                else tr("Move \"{0}\" to the trash?", now.row.path),
+                tr("Move the folder \"{0}\" to the trash?", now.row.path),
                 Command.Trash.title,
                 { asking = null },
             ) {
-                model.trash(now.row.path, now.row.folder)
+                model.trash(now.row.path, folder = true)
             }
     }
 }
@@ -273,7 +275,10 @@ private fun TreeRow(
                     actions.showNote(model.duplicate(row.path))
                 }
             }
-            item(Command.Trash.title) { ask(Asking.Trash(row)) }
+            item(Command.Trash.title) {
+                // One note is back with one tap, so nothing is asked.
+                if (row.folder) ask(Asking.Trash(row)) else model.trash(row.path, folder = false)
+            }
         }
     }
 }

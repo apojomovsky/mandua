@@ -52,6 +52,16 @@ class Bar : public wxPanel {
   void SetLeft(const wxString& text, const wxColour& colour,
                bool whole = false);
 
+  /** @brief Puts a word to click after the left text.
+   * @param word The word; empty for none.
+   */
+  void SetLink(const wxString& word);
+
+  /** @brief Sets what clicking that word does.
+   * @param action Called on click.
+   */
+  void OnLinkClick(std::function<void()> action);
+
   /** @brief Replaces the right text.
    * @param text New text.
    * @param colour Text colour.
@@ -86,6 +96,9 @@ class Bar : public wxPanel {
   int ItemWidth(const wxString& text) const;
   int ItemLeft(const Room& room) const;
   bool OnItem(int x) const;
+  bool OnLink(int x) const;
+  int LinkWidth() const;
+  int LinkLeft(const Room& room) const;
   void Point(int x);
 
   Style style_;
@@ -98,6 +111,8 @@ class Bar : public wxPanel {
   std::optional<Item> item_;
   std::function<void()> item_action_;
   bool pointed_ = false;
+  wxString link_;
+  std::function<void()> link_action_;
 };
 
 }  // namespace mandua::gui

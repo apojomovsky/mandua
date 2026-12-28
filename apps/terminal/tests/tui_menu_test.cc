@@ -121,11 +121,13 @@ TEST_CASE("menus: the mouse opens them, chooses and closes") {
   Click(bench, Pointer{58, 17});
   CHECK_FALSE(Says(bench, "New Folder"));
   // From a question, which is left without an answer.
-  Command(bench, "Move to Trash");
+  Write(bench, "f/a.md", "a\n");
+  bench.Press(Event::Escape, 2).Press(Event::ArrowUp, 2);
+  Type(bench.tui, "d");
   Click(bench, "menu");
   bench.Press(Event::Escape);
   Type(bench.tui, "y");
-  CHECK(std::filesystem::exists(bench.temporary.Path() / "n.md"));
+  CHECK(std::filesystem::exists(bench.temporary.Path() / "f/a.md"));
 }
 
 TEST_CASE("tabs move along their row, up to its ends") {
@@ -179,7 +181,6 @@ TEST_CASE("what was trashed comes back") {
   CHECK(Disk(bench, "f/other.md") == "o\n");
   OpenNote(bench, "other");
   Command(bench, "Move to Trash");
-  Type(bench.tui, "y");
   Type(bench.tui, "u");
   bench.Press(Event::Return);
   Type(bench.tui, "X");

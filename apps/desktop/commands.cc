@@ -138,6 +138,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kHome, "Alt+Home", "", &MainFrame::HomeCommand},
       {CommandId::kNotes, "", "", &MainFrame::NotesCommand},
       {CommandId::kTaskLists, "Ctrl+G", "", &MainFrame::TasksCommand},
+      {CommandId::kTrashView, "Alt+Delete", "", &MainFrame::TrashViewCommand},
       {CommandId::kFollowLink, "F12", "", &MainFrame::FollowLinkCommand},
       {CommandId::kNextTab, "", "Ctrl+PgDn", &MainFrame::NextTabCommand},
       {CommandId::kPreviousTab, "", "Ctrl+PgUp",
@@ -363,7 +364,7 @@ void MainFrame::AboutCommand() {
 }
 
 void MainFrame::CloseTabCommand() {
-  if (board_open_) return LeaveBoard();
+  if (board_open_ || trash_open_) return LeaveBoard();
   if (auto* document = Current()) documents_->Close(*document);
 }
 
@@ -538,6 +539,10 @@ void MainFrame::FindCommand() {
 }
 
 void MainFrame::SearchCommand() {
+  if (trash_open_) {
+    trash_search_->SetFocus();
+    return trash_search_->SelectAll();
+  }
   LeaveBoard();
   if (!splitter_->IsSplit()) ToggleSidebarCommand();
   workspace_.InvalidateIndex();
@@ -549,6 +554,8 @@ void MainFrame::ToggleSidebarCommand() {
   settings_.sidebar_visible = !splitter_->IsSplit();
   // The home has none, so it is that of the notes.
   LeaveHome();
+  // The trash is nothing without its list.
+  LeaveTrash();
   ArrangeSidebar();
   if (!settings_.sidebar_visible) {
     if (auto* document = Current()) document->Focus();
@@ -559,7 +566,7 @@ void MainFrame::ToggleSidebarCommand() {
 
 void MainFrame::FocusSidebarCommand() {
   if (!splitter_->IsSplit()) ToggleSidebarCommand();
-  (board_open_ ? lists_ : tree_)->SetFocus();
+  (trash_open_ ? trash_list_ : board_open_ ? lists_ : tree_)->SetFocus();
 }
 
 void MainFrame::SplitRightCommand() {
@@ -607,7 +614,7 @@ void MainFrame::ThemeCommand() {
 
 void MainFrame::SettingsCommand() {
   SettingsDialog dialog(
-      this, settings_, root_,
+      this, settings_, root_, workspace_,
       [this] {
         Guard([this] {
           ChangeSettings();

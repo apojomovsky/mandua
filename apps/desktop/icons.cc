@@ -137,6 +137,20 @@ const char* Shapes(Icon icon) {
              R"(2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 )"
              R"(2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 )"
              R"(0 1 2 2v2"/>)";
+    case Icon::kTrash:
+      return R"(<path d="M10 11v6"/>)"
+             R"(<path d="M14 11v6"/>)"
+             R"(<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>)"
+             R"(<path d="M3 6h18"/>)"
+             R"(<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>)";
+    case Icon::kTrashEmpty:
+      return R"(<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>)"
+             R"(<path d="M3 6h18"/>)"
+             R"(<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>)";
+    case Icon::kPicture:
+      return R"(<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>)"
+             R"(<circle cx="9" cy="9" r="2"/>)"
+             R"(<path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>)";
     case Icon::kInbox:
       return R"(<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>)"
              R"(<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 )"
@@ -225,6 +239,18 @@ void IconButton::Restyle() {
   Refresh();
 }
 
+void IconButton::SetIcon(Icon icon) {
+  if (icon_ == icon) return;
+  icon_ = icon;
+  Refresh();
+}
+
+void IconButton::SetOn(bool on) {
+  if (on_ == on) return;
+  on_ = on;
+  Refresh();
+}
+
 void IconButton::Paint() {
   wxAutoBufferedPaintDC buffer(this);
   const Theme& colours = Colours();
@@ -232,12 +258,13 @@ void IconButton::Paint() {
   buffer.Clear();
   wxGCDC dc(buffer);
   const wxRect area = GetClientRect();
-  if (hovered_) {
+  if (hovered_ || on_) {
     dc.SetPen(*wxTRANSPARENT_PEN);
     dc.SetBrush(wxBrush(colours.raised));
     dc.DrawRoundedRectangle(area, Px(this, 6));
   }
-  DrawIcon(dc, this, icon_, area, hovered_ ? colours.bright : colours.muted);
+  DrawIcon(dc, this, icon_, area,
+           hovered_ || on_ ? colours.bright : colours.muted);
 }
 
 }  // namespace mandua::gui

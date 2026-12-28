@@ -121,8 +121,10 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     type(",");
     look("Modo Vim");
     look("Ancho de tabulación");
-    // Above the server.
+    // Above the trash and the server.
     for (int i = 0; i < 30; ++i) tui->OnEvent(Event::ArrowDown);
+    tui->OnEvent(Event::ArrowUp);
+    look("Solo cuando yo lo pida");
     tui->OnEvent(Event::ArrowUp);
     look("Idioma");
     tui->OnEvent(Event::ArrowRight);

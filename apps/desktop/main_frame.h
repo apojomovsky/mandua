@@ -25,6 +25,8 @@
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
 #include "mandua/tasks_view.h"
+#include "mandua/trash_period.h"
+#include "mandua/trash_view.h"
 #include "mandua/workspace.h"
 
 #include "desktop/bar.h"
@@ -32,6 +34,7 @@
 #include "desktop/file_manager.h"
 #include "desktop/icons.h"
 #include "desktop/note_list.h"
+#include "desktop/question.h"
 #include "desktop/sheet.h"
 #include "desktop/top_row.h"
 
@@ -43,6 +46,7 @@ namespace mandua::gui {
 
 class SyncDialog;
 class BoardPanel;
+class TrashPanel;
 
 /** @brief The application window: note tree on the left, tabs on the right. */
 class MainFrame : public wxFrame {
@@ -93,6 +97,7 @@ class MainFrame : public wxFrame {
   static constexpr std::size_t kHomePlace = 0;
   static constexpr std::size_t kNotesPlace = 1;
   static constexpr std::size_t kTasksPlace = 2;
+  static constexpr std::size_t kNoPlace = 3;
 
   // Before the letter of a format, in what is shown.
   static constexpr const char* kFormatChord = "Ctrl+T ";
@@ -147,6 +152,31 @@ class MainFrame : public wxFrame {
   bool BoardLetter(char letter);
   void TaskMenu(std::size_t row);
   void ListMenu(bool on_list);
+  wxWindow* BuildTrash(wxWindow* parent);
+  wxWindow* BuildTrashSide(wxWindow* parent);
+  void RestyleTrash();
+  void LeaveTrash();
+  void ShowTrashIcon();
+  void FillTrash(const std::string& key);
+  void ShowTrashed();
+  // The deletion that is selected, or nothing.
+  std::string TrashedKey() const;
+  void PickTrashed(const std::string& key, bool through);
+  bool TrashKey(const wxKeyEvent& event);
+  std::vector<TrashRow> ChosenTrash() const;
+  std::string AfterChosenTrash() const;
+  void RestoreFromTrash();
+  void EraseFromTrash();
+  void EmptyTrash();
+  void EraseTrashed(const std::vector<TrashRow>& things,
+                    const Question::Words& words);
+  // Says something with a word to click, for as long as it is said.
+  void Offer(const wxString& message, const wxString& word,
+             std::function<void()> action);
+  // Says what was moved to the trash, with a way back.
+  void OfferUndo(const std::string& path, const std::string& deletion,
+                 bool open);
+  void TrashViewCommand();
   void HomeCommand();
   void NotesCommand();
   void TasksCommand();
@@ -170,7 +200,7 @@ class MainFrame : public wxFrame {
   void Report(const wxString& message, bool warning = false);
   // The note that commands act on, which none is while tasks are shown.
   Document* Current() const {
-    return board_open_ ? nullptr : documents_->Current();
+    return board_open_ || trash_open_ ? nullptr : documents_->Current();
   }
   Document* OpenNote(const std::string& id, bool preview = false);
   std::optional<std::string> DropFolder(const ListItem& item,
@@ -332,6 +362,22 @@ class MainFrame : public wxFrame {
   BoardPanel* board_panel_ = nullptr;
   // Whether the home or the tasks are shown, and not the notes.
   bool board_open_ = false;
+  // The trash, which has a sidebar of its own too.
+  bool trash_open_ = false;
+  std::vector<TrashRow> trash_;
+  std::set<std::string> trash_picked_;
+  std::string trash_anchor_;
+  TrashPanel* trash_panel_ = nullptr;
+  wxWindow* trash_side_ = nullptr;
+  Bar* trash_title_ = nullptr;
+  wxButton* trash_empty_ = nullptr;
+  wxTextCtrl* trash_search_ = nullptr;
+  NoteList* trash_list_ = nullptr;
+  wxStaticText* trash_about_ = nullptr;
+  IconButton* trash_button_ = nullptr;
+  // What the message that is shown offers.
+  wxString offered_;
+  wxString offer_word_;
   // Set while notes that were changed there are brought up to date.
   bool adopting_ = false;
   // The choices of a new folder, over the empty state.
@@ -346,6 +392,7 @@ class MainFrame : public wxFrame {
   wxTimer autosave_;
   wxTimer recount_;
   wxTimer clock_;
+  DailyTrashCheck trash_check_;
   std::size_t words_ = 0;
   wxString message_;
   bool warning_ = false;

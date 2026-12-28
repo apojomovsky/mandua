@@ -34,9 +34,7 @@ TEST_CASE("a note can be created, edited, searched and trashed by keyboard") {
   REQUIRE(Draw(tui).find("No matching notes") != std::string::npos);
   tui->OnEvent(Event::Escape);
 
-  Type(tui, "dx");
-  REQUIRE(workspace.Read("work/Ideas").has_value());
-  Type(tui, "dy");
+  Type(tui, "d");
   REQUIRE_FALSE(workspace.Read("work/Ideas").has_value());
   Type(tui, "q");
   REQUIRE(quits == 1);

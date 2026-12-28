@@ -35,8 +35,33 @@ data class Moved(
     val moved: Map<String, String> = emptyMap(),
 )
 
-/** A note or folder that came back from the trash. */
-@Serializable data class Restored(val path: String, val folder: Boolean)
+/** What came back from the trash: where it is, or nothing, and how to tell it. */
+@Serializable data class Restored(val path: String, val message: String)
+
+/** One thing in the trash, or the heading of those below. */
+@Serializable
+data class TrashedRow(
+    val kind: String,
+    val title: String,
+    val place: String = "",
+    val `when`: String = "",
+    val id: String = "",
+)
+
+/** How long the trash keeps things; no [days] are for ever. */
+@Serializable
+data class TrashPeriod(
+    val days: Int,
+    val choices: List<Choice>,
+    val about: String,
+    /** What is about to be erased, if anything. */
+    val notice: String,
+) {
+    @Serializable data class Choice(val days: Int, val name: String)
+}
+
+/** Something in the trash, to be read. */
+@Serializable data class TrashedText(val title: String, val about: String, val text: String)
 
 /** A text and the parts of it that were looked for. */
 @Serializable data class Marked(val text: String, val marks: List<List<Int>>)
@@ -452,12 +477,30 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("name", name)
         }
 
-    fun trash(id: String): Boolean = call("trash") { put("id", id) }
+    /** @return the deletion, which restores it; empty if there is no such note. */
+    fun trash(id: String): String = call("trash") { put("id", id) }
 
-    fun trashFolder(path: String): Boolean = call("trashFolder") { put("path", path) }
+    fun trashFolder(path: String): String = call("trashFolder") { put("path", path) }
 
-    /** @return what came back from the trash, or null if there was nothing. */
-    fun restoreLast(): Restored? = callOrNull("restoreLast")
+    /** @param query what names and places must have. */
+    fun trashRows(query: String = ""): List<TrashedRow> = call("trashRows") { put("query", query) }
+
+    fun trashPeriod(): TrashPeriod = call("trashPeriod")
+
+    fun keepTrash(days: Int): TrashPeriod = call("keepTrash") { put("days", days) }
+
+    /** Erases what stayed long enough, and marks what soon will have. @return how many went. */
+    fun checkTrash(): Int = call("checkTrash")
+
+    /** @return null if it is no longer there. */
+    fun readTrashed(id: String): TrashedText? = callOrNull("readTrashed") { put("id", id) }
+
+    fun restoreTrashed(ids: Collection<String>): Restored =
+        call("restoreTrashed") { putJsonArray("ids") { ids.forEach { add(it) } } }
+
+    /** Erases for good. @return how many, as a text. */
+    fun eraseTrashed(ids: Collection<String>): String =
+        call("eraseTrashed") { putJsonArray("ids") { ids.forEach { add(it) } } }
 
     /** Writes all notes and their files to one. @return how many notes, as a text. */
     fun saveCopy(file: File): String = call("saveCopy") { put("path", file.path) }

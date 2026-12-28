@@ -72,6 +72,7 @@ TEST_CASE("the trash tells what was where, when and by whom") {
   TemporaryDirectory temporary;
   const auto& root = temporary.Path();
   CHECK(ListTrash(root).empty());
+  CHECK_FALSE(mandua::HasTrash(root));
   Write(root / "assets/a.png", "picture");
   Write(root / "Notas/Año.md", "x");
   const auto before = std::chrono::floor<std::chrono::seconds>(
@@ -80,6 +81,7 @@ TEST_CASE("the trash tells what was where, when and by whom") {
   MoveToTrash(root, "Notas/Año.md");
   const auto things = ListTrash(root);
   REQUIRE(things.size() == 2);
+  CHECK(mandua::HasTrash(root));
   CHECK(things[0].path == "Notas/Año.md");
   CHECK_FALSE(things[0].elsewhere);
   CHECK(things[1].path == "assets/a.png");

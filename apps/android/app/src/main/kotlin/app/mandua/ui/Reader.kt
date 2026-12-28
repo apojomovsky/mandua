@@ -88,6 +88,20 @@ fun Reader(actions: Actions, place: Int, onLeave: (Int) -> Unit) {
     }
 }
 
+/** Something that is not open, formatted. @param text its Markdown. */
+@Composable
+fun ReadOnly(actions: Actions, text: String, modifier: Modifier = Modifier) {
+    val blocks by produceState(emptyList<Block>(), text) { value = actions.model.blocks(text) }
+    SelectionContainer(modifier) {
+        LazyColumn(
+            Modifier.fillMaxSize().testTag("reader"),
+            contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 80.dp),
+        ) {
+            items(blocks) { BlockView(it, actions) }
+        }
+    }
+}
+
 private fun Block.start(): Int? = begin ?: children.firstNotNullOfOrNull { it.start() }
 
 @Composable

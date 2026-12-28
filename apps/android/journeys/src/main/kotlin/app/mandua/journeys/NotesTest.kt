@@ -411,6 +411,34 @@ class NotesTest : Phone() {
     }
 
     @Test
+    fun whatWasDeletedIsReadAndRestored() {
+        for (name in listOf("Boiler", "Receipt")) {
+            newNote(name)
+            type("about $name")
+            press("Back")
+            // Without a question, as the message brings it back.
+            menuOf(name, "Move to Trash")
+            gone(By.text(name))
+        }
+        press("Trash")
+        text("Today")
+        picture("trash")
+        tap("Boiler")
+        see(By.textContains("about Boiler"))
+        picture("trashed")
+        tap("Restore")
+        gone(By.text("Boiler"))
+        tap("Receipt")
+        tap("Erase...")
+        tap("Cancel")
+        tap("Erase...")
+        tap("Erase")
+        see(By.textStartsWith("The trash is empty"))
+        press("Back")
+        text("Boiler")
+    }
+
+    @Test
     fun aDiagramIsDrawnInTheNoteAndOnItsOwn() {
         newNote("Drawing")
         for (line in listOf("```mermaid", "flowchart TD", "Start --> End", "```", "")) {

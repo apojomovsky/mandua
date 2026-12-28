@@ -327,6 +327,15 @@ std::vector<Trashed> ListTrash(const fs::path& root) {
   return result;
 }
 
+bool HasTrash(const fs::path& root) {
+  std::error_code error;
+  for (fs::directory_iterator it(root / kTrash, error), end;
+       !error && it != end; it.increment(error)) {
+    if (!Utf8(it->path().filename()).starts_with('.')) return true;
+  }
+  return false;
+}
+
 std::optional<BackFromTrash> RestoreFromTrash(const fs::path& root,
                                               std::string_view id) {
   const auto thing = Find(root, id);

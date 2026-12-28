@@ -271,7 +271,7 @@ class Actions(
                 model.reveal(id)
                 leaveNote(toList = true)
             }
-            Command.Restore -> model.restoreLast { revealed = it }
+            Command.TrashView -> places.go(Place.Trash)
             Command.InsertFile -> outside.chooseFile()
             Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }
             Command.SaveCopy -> model.saveCopy(outside.exports) { copied = it }
