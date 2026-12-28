@@ -55,9 +55,6 @@ KOTLIN_FILES = find apps -name build -prune -o -type f \( -name "*.kt" -o -name 
 WINDOWS_IMAGE := mandua-windows:$(shell cat docker/dev.Dockerfile engine/* docker/windows.Dockerfile | sha256sum | cut -c1-16)
 GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
 
-# Tests of the desktop at the same time, one for each processor: more than that and what
-# they wait for comes too late.
-GUI_JOBS ?= $(shell nproc)
 GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore many)
 GUI_FOLDERS := $(addprefix gui-folders-,files move)
 # Their notes are in memory, so that a busy disk does not delay the tests.
@@ -305,7 +302,7 @@ tidy: build
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j$(GUI_JOBS) gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j16 gui-smoke gui-finder gui-sync gui-format gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
 	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots
