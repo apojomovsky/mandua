@@ -128,6 +128,15 @@ const char* Shapes(Icon icon) {
              R"(<path d="M10 9H8"/>)"
              R"(<path d="M16 13H8"/>)"
              R"(<path d="M16 17H8"/>)";
+    case Icon::kFolder:
+      return R"(<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 )"
+             R"(1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 )"
+             R"(0 0 2 2Z"/>)";
+    case Icon::kFolderOpen:
+      return R"(<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 )"
+             R"(2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 )"
+             R"(2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 )"
+             R"(0 1 2 2v2"/>)";
     case Icon::kInbox:
       return R"(<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>)"
              R"(<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 )"

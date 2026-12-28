@@ -77,7 +77,7 @@ TEST_CASE("read-only agents cannot change notes") {
 
   const auto tools =
       Send(server, Request("tools/list")).at("result").at("tools");
-  CHECK(tools.size() == 9);
+  CHECK(tools.size() == 10);
   for (const auto& tool : tools) {
     INFO(tool.at("name"));
     CHECK((tool.at("annotations").at("readOnlyHint") ||
@@ -279,7 +279,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 22);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 23);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -338,7 +338,20 @@ TEST_CASE("an agent can create, find, edit and trash notes") {
 
   Data(Call(server, "trash_note", {{"id", "work/Plan"}}));
   REQUIRE(Failed(Call(server, "read_note", {{"id", "work/Plan"}})));
-  REQUIRE(std::filesystem::exists(temporary.Path() / ".trash/work/Plan.md"));
+  workspace.Create("work/Plan");
+  Data(Call(server, "trash_note", {{"id", "work/Plan"}}));
+  const auto trash = Data(Call(server, "list_trash")).at("trash");
+  REQUIRE(trash.size() == 2);
+  CHECK(trash[1].at("path") == "work/Plan.md");
+  CHECK(trash[1].at("deleted").get<std::string>().size() == 16);
+  const auto back = Data(
+      Call(server, "restore_trashed", {{"trash_id", trash[1].at("trash_id")}}));
+  CHECK(back.at("id") == "work/Plan");
+  CHECK(workspace.Read("work/Plan") == "lost");
+  CHECK(Failed(Call(server, "restore_trashed",
+                    {{"trash_id", trash[1].at("trash_id")}})));
+  CHECK(Failed(Call(server, "restore_trashed", {{"trash_id", "../work"}})));
+  CHECK(Data(Call(server, "list_trash")).at("trash").size() == 1);
 }
 
 TEST_CASE("agents cannot escape the notes or damage unreadable files") {
@@ -408,7 +421,7 @@ TEST_CASE("agents can move and trash folders") {
   REQUIRE(Failed(
       Call(server, "rename_folder", {{"id", "old"}, {"name", "old/x"}})));
   Data(Call(server, "trash_folder", {{"id", "old"}}));
-  REQUIRE(std::filesystem::exists(temporary.Path() / ".trash/old/w/Plan.md"));
+  REQUIRE_FALSE(workspace.Read("old/w/Plan"));
   REQUIRE(Failed(Call(server, "trash_folder", {{"id", "old"}})));
   const auto back = Data(Call(server, "restore_trashed", json::object()));
   REQUIRE(back["id"] == "old");

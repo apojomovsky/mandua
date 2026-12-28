@@ -52,7 +52,7 @@ file manager.
   gets a number, as in the trash; nothing is replaced.
 - What is no longer in the trash is skipped. What another device deleted is not included, as
   that device can restore it for all.
-- `.mandua/trashed` says what was where: the place in the trash, a tab and the path, which
+- Until 0039, `.mandua/trashed` said what was where: the place in the trash, a tab and the path, which
   ends in `/` for a folder, the latest first. Without it the trash is still there.
 - The phone also offers *Undo* right after moving something to the trash.
 

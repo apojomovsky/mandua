@@ -261,6 +261,9 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Editor font", "Fuente del editor"},
     {"Encrypt and Connect", "Cifrar y conectar"},
     {"Enter", "Enter"},
+    {"Erase {0} for good from this computer? [y/N] ",
+     "¿Borrar {0} definitivamente de esta computadora? [s/N] "},
+    {"Erased from this computer: {0}", "Se borró de esta computadora: {0}"},
     {"Esc back", "Esc volver"},
     {"Esc notes", "Esc notas"},
     {"Esc stop editing", "Esc dejar de editar"},
@@ -360,13 +363,14 @@ inline constexpr Translation kSpanishTexts[] = {
      "settings there, in a hidden folder.",
      "Tiene {0} notas. No se mueve ni se convierte nada. Mandu'a guarda ahí su "
      "configuración, en una carpeta oculta."},
-    {"It holds {0}. Everything in it is kept in the .trash folder.",
-     "Contiene {0}. Todo se conserva en la carpeta .trash."},
+    {"It holds {0}. You can restore it from the trash.",
+     "Contiene {0}. Puedes restaurarla desde la papelera."},
     {"It is in a note, and stays there", "Está en una nota, y se queda ahí"},
     {"It unlocks your notes if you forget the passphrase. It is shown only "
      "now, so keep it somewhere safe.",
      "Desbloquea tus notas si olvidas la frase de contraseña. Se muestra solo "
      "ahora, así que guárdala en un lugar seguro."},
+    {"It was already back: {0}", "Ya estaba de vuelta: {0}"},
     {"Italic", "Cursiva"},
     {"Jetpack Compose, AndroidX and Kotlin",
      "Jetpack Compose, AndroidX y Kotlin"},
@@ -401,23 +405,23 @@ inline constexpr Translation kSpanishTexts[] = {
      "everything is\n  mandua pdf <note> [file]      Export a note; see mandua "
      "pdf help\n  mandua copy [file]            Save all your notes to one "
      "file\n  mandua bring-back <file>      Add the notes of such a file; "
-     "replaces none\n  mandua today                  List what is due\n  "
-     "mandua "
-     "tasks [list]           List your lists of tasks, or one of them\n  "
-     "mandua add "
-     "<task>             Add a task, such as \"Pay rent friday 9pm\"\n  "
-     "mandua remind on|off          Remind of tasks also with Mandu'a "
-     "closed\n\n  "
-     "mandua agent install          Let AI agents of this computer use the "
-     "notes\n  mandua agent install you@host    or those of another\n      "
-     "--read-only  --dir <folder there>  --setup  --yes\n  mandua agent "
-     "uninstall [you@host]\n\n  mandua server install you@host   Install or "
-     "update a server\n      --dir <folder there>  --address <host>  --port "
-     "<n>  --listen <address>\n  mandua server code|backup|restore|uninstall "
-     "[you@host]\n      --file <copy>\n\n  mandua mcp [--read-only] [folder]  "
-     "The MCP server, which agents start\n  mandua version\n\nFor scripts:\n  "
-     "mandua <folder> list|show|put|delete|restore|search [<note or phrase>]\n "
-     " mandua <folder> sync [setup [<url> [--allow-http]]]\n",
+     "replaces none\n  mandua trash                  List what is in the "
+     "trash\n  mandua trash restore <name>   Put back a note or folder\n  "
+     "mandua trash empty [--yes]    Erase all of it for good\n  mandua today   "
+     "               List what is due\n  mandua tasks [list]           List "
+     "your lists of tasks, or one of them\n  mandua add <task>             Add "
+     "a task, such as \"Pay rent friday 9pm\"\n  mandua remind on|off          "
+     "Remind of tasks also with Mandu'a closed\n\n  mandua agent install       "
+     "   Let AI agents of this computer use the notes\n  mandua agent install "
+     "you@host    or those of another\n      --read-only  --dir <folder there> "
+     " --setup  --yes\n  mandua agent uninstall [you@host]\n\n  mandua server "
+     "install you@host   Install or update a server\n      --dir <folder "
+     "there>  --address <host>  --port <n>  --listen <address>\n  mandua "
+     "server code|backup|restore|uninstall [you@host]\n      --file <copy>\n\n "
+     " mandua mcp [--read-only] [folder]  The MCP server, which agents start\n "
+     " mandua version\n\nFor scripts:\n  mandua <folder> "
+     "list|show|put|delete|restore|search [<note or phrase>]\n  mandua "
+     "<folder> sync [setup [<url> [--allow-http]]]\n",
      "Mandu'a guarda tus notas como archivos Markdown, solo en tus "
      "computadoras.\n\n  mandua [carpeta]              Abrir la aplicación de "
      "terminal (o mandua tui)\n  mandua gui [carpeta]          Abrir la "
@@ -428,17 +432,17 @@ inline constexpr Translation kSpanishTexts[] = {
      "pdf <nota> [archivo]   Exportar una nota; ver mandua pdf help\n  mandua "
      "copy [archivo]         Guardar todas tus notas en un archivo\n  mandua "
      "bring-back <archivo>   Agregar las notas de ese archivo, sin "
-     "reemplazar\n  mandua "
+     "reemplazar\n  mandua trash                  Ver lo que está en la "
+     "papelera\n  mandua trash restore <nombre> Restaurar una nota o carpeta\n "
+     " mandua trash empty [--yes]    Borrar todo definitivamente\n  mandua "
      "today                  Mostrar lo pendiente\n  mandua tasks [lista]      "
      "    Mostrar tus listas de tareas, o una de ellas\n  mandua add <tarea>   "
-     "     "
-     "    Agregar una tarea, como \"Pagar el alquiler viernes 9pm\"\n  "
+     "         Agregar una tarea, como \"Pagar el alquiler viernes 9pm\"\n  "
      "mandua remind on|off          Recordar las tareas también con Mandu'a "
-     "cerrado\n\n  "
-     "mandua agent install          Permitir que los agentes de IA de esta\n   "
-     "                             computadora usen las notas\n  mandua agent "
-     "install usuario@equipo   o los de otra\n      --read-only  --dir "
-     "<carpeta remota>  --setup  --yes\n  mandua agent uninstall "
+     "cerrado\n\n  mandua agent install          Permitir que los agentes de "
+     "IA de esta\n                                computadora usen las notas\n "
+     " mandua agent install usuario@equipo   o los de otra\n      --read-only  "
+     "--dir <carpeta remota>  --setup  --yes\n  mandua agent uninstall "
      "[usuario@equipo]\n\n  mandua server install usuario@equipo  Instalar o "
      "actualizar un servidor\n      --dir <carpeta remota>  --address <equipo> "
      " --port <n>\n      --listen <dirección>\n  mandua server "
@@ -468,7 +472,6 @@ inline constexpr Translation kSpanishTexts[] = {
      "Mover a una lista, o el nombre de una nueva"},
     {"Move to:", "Mover a:"},
     {"Move {0} to {1}", "Mover {0} a {1}"},
-    {"Moved to .trash: {0}", "Se movió a .trash: {0}"},
     {"Moved to the trash: {0}", "Se movió a la papelera: {0}"},
     {"Moved to {0}", "Ahora está en {0}"},
     {"NAVIGATE", "NAVEGAR"},
@@ -553,6 +556,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Nothing matches", "Nada coincide"},
     {"Nothing to do here", "No hay nada por hacer aquí"},
     {"Nothing to replace", "No hay nada que reemplazar"},
+    {"Nothing was erased", "No se borró nada"},
     {"Nothing was given for: {0}", "No se indicó: {0}"},
     {"Nothing was moved: the ones in {0} are still there.",
      "No se movió nada: las de {0} siguen ahí."},
@@ -791,8 +795,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"The copy is damaged, so nothing was brought back",
      "La copia está dañada, así que no se recuperó nada"},
     {"The file cannot be read", "No se puede leer el archivo"},
-    {"The file is kept in the .trash folder.",
-     "El archivo se conserva en la carpeta .trash."},
     {"The file that is there will be lost.",
      "Se perderá el archivo que está ahí."},
     {"The folder {0} is not empty", "La carpeta {0} no está vacía"},
@@ -831,6 +833,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"The task has no text", "La tarea no tiene texto"},
     {"The token needs at least 16 characters",
      "El token necesita al menos 16 caracteres"},
+    {"The trash is empty", "La papelera está vacía"},
     {"Theme", "Tema"},
     {"There are no diagrams in this note", "Esta nota no tiene diagramas"},
     {"There are no notes yet.", "Aún no hay notas."},
@@ -850,6 +853,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"There is no list with that name", "No hay ninguna lista con ese nombre"},
     {"There is no room for another pane", "No hay lugar para otro panel"},
     {"There is nothing to restore", "No hay nada que restaurar"},
+    {"There is nothing with that name in the trash",
+     "No hay nada con ese nombre en la papelera"},
     {"There is only one pane", "Hay un solo panel"},
     {"These devices share your notes. Each has a complete copy.",
      "Estos dispositivos comparten tus notas. Cada uno tiene una copia "
@@ -965,6 +970,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Wrong passphrase or recovery key",
      "Frase de contraseña o clave de recuperación incorrecta"},
     {"Yesterday", "Ayer"},
+    {"You can restore it from the trash.",
+     "Puedes restaurarla desde la papelera."},
     {"You have tasks with an hour. Let Mandu'a remind you of them?",
      "Tienes tareas con hora. ¿Quieres que Mandu'a te las recuerde?"},
     {"Your always-on device already holds notes. Enter their passphrase to add "
@@ -1169,6 +1176,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0}. Is it running, and is this device on its network?",
      "{0}. ¿Está encendido el servidor? ¿Está este dispositivo en su misma "
      "red?"},
+    {"{0}: a link leads elsewhere", "{0}: un enlace lleva a otro lugar"},
     {"{0}: changed on the server meanwhile",
      "{0}: cambió en el servidor mientras tanto"},
     {"{0}: changed while synchronizing",

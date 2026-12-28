@@ -9,6 +9,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/trash.h"
+
 #include "test_directory.h"
 
 TEST_CASE("every change made through the workspace is announced") {
@@ -105,12 +107,13 @@ TEST_CASE("trashing never overwrites earlier trashed notes") {
   }
   REQUIRE_FALSE(workspace.Trash("a"));
   REQUIRE(workspace.Notes().empty());
-  REQUIRE(std::filesystem::exists(temporary.Path() / ".trash" / "a.md"));
-  REQUIRE(std::filesystem::exists(temporary.Path() / ".trash" / "a-2.md"));
   workspace.Create("folder/a");
   REQUIRE(workspace.Trash("folder/a"));
-  REQUIRE(
-      std::filesystem::exists(temporary.Path() / ".trash" / "folder" / "a.md"));
+  const auto trash = mandua::ListTrash(temporary.Path());
+  REQUIRE(trash.size() == 3);
+  CHECK(trash[0].path == "folder/a.md");
+  CHECK(trash[1].path == "a.md");
+  CHECK(trash[2].path == "a.md");
 }
 
 TEST_CASE("queries match identifiers and word prefixes in text") {
@@ -237,10 +240,10 @@ TEST_CASE("trashed folders keep their structure and never collide") {
   const auto& root = temporary.Path();
   workspace.Create("work/a/x");
   workspace.TrashFolder("work/a");
-  REQUIRE(std::filesystem::exists(root / ".trash/work/a/x.md"));
   workspace.Create("work/a/x");
-  workspace.TrashFolder("work/a");
-  REQUIRE(std::filesystem::exists(root / ".trash/work/a-2/x.md"));
+  const auto id = workspace.TrashFolder("work/a");
+  REQUIRE(mandua::ListTrash(root).size() == 2);
+  REQUIRE(std::filesystem::exists(root / ".trash" / id / "files/work/a/x.md"));
   REQUIRE(workspace.Notes().empty());
   REQUIRE(workspace.EmptyFolders() == std::vector<std::string>{"work"});
 }
@@ -294,13 +297,14 @@ TEST_CASE("restoring replaces nothing and skips what is gone") {
   TemporaryDirectory temporary;
   const auto& root = temporary.Path();
   mandua::Workspace workspace(root);
+  std::vector<std::string> deletions;
   for (const auto* body : {"first", "second", "third"}) {
     const auto id = workspace.Create("a");
     workspace.Save(id, "# a\n\n", body);
-    workspace.Trash(id);
+    deletions.push_back(*workspace.Trash(id));
   }
   workspace.Create("a");
-  std::filesystem::remove(root / ".trash/a-2.md");
+  std::filesystem::remove_all(root / ".trash" / deletions[1]);
   CHECK(workspace.RestoreLast()->path == "a-2");
   CHECK(workspace.Read("a-2") == "third");
   CHECK(workspace.RestoreLast()->path == "a-3");
@@ -313,8 +317,9 @@ TEST_CASE("a damaged record of the trash moves nothing outside") {
   TemporaryDirectory temporary;
   const auto& root = temporary.Path();
   mandua::Workspace workspace(root);
-  workspace.Create("a");
-  workspace.Trash("a");
+  std::filesystem::create_directories(root / ".trash");
+  std::filesystem::create_directories(root / ".mandua");
+  std::ofstream(root / ".trash/a.md") << "kept";
   std::ofstream(root / ".mandua/trashed")
       << "a.md\t../out.md\n../a.md\tb.md\na.md\t.hidden.md\nnonsense\n"
          "a.md\tb.txt\na.md\tc/\na.md\tkept.md\n";

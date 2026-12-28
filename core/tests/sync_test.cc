@@ -16,6 +16,7 @@
 #include "mandua/places.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/server_store.h"
+#include "mandua/trash.h"
 #include "mandua/workspace.h"
 
 #include "sync/crypto.h"
@@ -220,12 +221,34 @@ TEST_CASE("deletions travel to the trash, but changes win over them") {
     REQUIRE(device->Read("kept-by-a.md") == "v2\n");
     REQUIRE(device->Read("kept-by-b.md") == "v2\n");
   }
-  REQUIRE(pair.b.Read(".trash/gone.md") == "bye\n");
+  const auto trash = mandua::ListTrash(pair.b.File(""));
+  REQUIRE(trash.size() == 1);
+  CHECK(trash[0].path == "gone.md");
+  CHECK(trash[0].elsewhere);
+  REQUIRE(pair.b.Read(".trash/" + trash[0].id + "/files/gone.md") == "bye\n");
   // A file created again after its deletion is uploaded.
   pair.a.Write("gone.md", "back\n");
   pair.a.Sync();
   pair.b.Sync();
   REQUIRE(pair.b.Read("gone.md") == "back\n");
+}
+
+TEST_CASE("what another device deleted is restored here, for all") {
+  Pair pair;
+  pair.Share("a.md", "kept\n");
+  pair.Share("assets/b.png", "picture");
+  pair.Share("other.md", "stays\n");
+  pair.a.Delete("a.md");
+  pair.a.Delete("assets/b.png");
+  pair.a.Sync();
+  pair.b.Sync();
+  for (const auto& thing : mandua::ListTrash(pair.b.File(""))) {
+    CHECK(mandua::RestoreFromTrash(pair.b.File(""), thing.id));
+  }
+  pair.b.Sync();
+  pair.a.Sync();
+  CHECK(pair.a.Read("a.md") == "kept\n");
+  CHECK(pair.a.Read("assets/b.png") == "picture");
 }
 
 TEST_CASE("a restored note comes back on every device") {

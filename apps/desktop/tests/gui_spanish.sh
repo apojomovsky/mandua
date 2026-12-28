@@ -128,7 +128,7 @@ eventually test -f "$notes/trabajo/Lista.md"
 command "mover a la papelera"
 shot 12-trash
 key alt+m
-eventually test -f "$notes/.trash/trabajo/Lista.md"
+eventually sh -c "ls '$notes'/.trash/*/files/trabajo/Lista.md"
 sleep 0.5
 shot 13-trashed
 quit

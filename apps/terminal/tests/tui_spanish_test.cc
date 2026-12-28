@@ -115,7 +115,7 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     look("¿Mover \"trabajo\" con 1 nota a la papelera? (s/N)");
     type("s");
     CHECK(workspace.Notes().empty());
-    look("Se movió a .trash: trabajo");
+    look("Se movió a la papelera: trabajo");
   }
   SECTION("the settings, where the language changes at once") {
     type(",");

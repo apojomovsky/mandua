@@ -13,6 +13,7 @@
 #include "mandua/copy.h"
 #include "mandua/markdown_store.h"
 #include "mandua/tasks.h"
+#include "mandua/trash.h"
 
 namespace mandua {
 
@@ -49,10 +50,12 @@ struct FolderMove {
 
 /** @brief A note or folder that came back from the trash. */
 struct Restored {
-  /** @brief Where it is now. */
+  /** @brief Where it is now, without the extension of a note. */
   std::string path;
   /** @brief Whether it is a folder. */
-  bool folder;
+  bool folder = false;
+  /** @brief Whether the same note was there already. */
+  bool already = false;
 };
 
 /** @brief A line of another note linking to a note. */
@@ -173,10 +176,11 @@ class Workspace {
 
   /** @brief Moves a note to the trash directory.
    * @param id Note identifier.
-   * @return False if the note was absent.
+   * @return Identifier of the deletion, or an empty optional if the note was
+   * absent.
    * @throws std::runtime_error if the note cannot be moved.
    */
-  bool Trash(std::string_view id);
+  std::optional<std::string> Trash(std::string_view id);
 
   /** @brief Gives a note a new name, possibly in another folder.
    *
@@ -207,11 +211,31 @@ class Workspace {
   /** @brief Moves a folder and everything in it to the trash directory.
    * @param path Existing folder.
    * @throws std::invalid_argument if it is absent or holds the attachments.
+   * @return Identifier of the deletion.
    * @throws std::runtime_error if the folder cannot be moved.
    */
-  void TrashFolder(std::string_view path);
+  std::string TrashFolder(std::string_view path);
 
-  /** @brief Puts back what was last moved to the trash through this class.
+  /** @brief Lists the trash, the latest deletion first.
+   * @return What can be restored.
+   */
+  [[nodiscard]] std::vector<Trashed> InTrash() const;
+
+  /** @brief Puts back what a deletion moved to the trash.
+   * @param id Identifier of the deletion.
+   * @return What came back, or an empty optional if it is not in the trash.
+   * @throws std::runtime_error if it cannot be moved.
+   */
+  std::optional<Restored> RestoreTrashed(std::string_view id);
+
+  /** @brief Erases for good what a deletion moved to the trash.
+   * @param id Identifier of the deletion.
+   * @return False if it is not in the trash.
+   * @throws std::runtime_error if it cannot be erased.
+   */
+  bool EraseTrashed(std::string_view id);
+
+  /** @brief Puts back what was last moved to the trash on this device.
    *
    * It goes where it was, or beside what has its name now. Calling it again
    * restores what was trashed before that.
@@ -377,8 +401,6 @@ class Workspace {
   std::vector<std::string> Relink(
       const std::vector<std::string>& before,
       const std::function<std::string(const std::string&)>& renames);
-  [[nodiscard]] std::optional<Restored> Restore(std::string_view line) const;
-  void MoveToTrash(std::string_view path, std::string_view extension) const;
   void RefreshIndex();
 
   std::function<void()> changed_;

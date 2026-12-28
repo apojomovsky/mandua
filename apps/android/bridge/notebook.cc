@@ -490,7 +490,9 @@ class Notebook::Impl {
                                                          move.notes.end())}};
   }
 
-  Json Trash(const Json& input) { return workspace_.Trash(Text(input, "id")); }
+  Json Trash(const Json& input) {
+    return workspace_.Trash(Text(input, "id")).has_value();
+  }
 
   Json TrashFolder(const Json& input) {
     workspace_.TrashFolder(Text(input, "path"));

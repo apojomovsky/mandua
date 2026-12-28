@@ -46,9 +46,9 @@ enum class Icon {
   kBold,
   /** @brief Italic text. */
   kItalic,
-  /** @brief More below, or an open folder. */
+  /** @brief More below. */
   kDown,
-  /** @brief More to the right, or a closed folder. */
+  /** @brief More to the right. */
   kRight,
   /** @brief More to the left. */
   kLeft,
@@ -64,6 +64,10 @@ enum class Icon {
   kHome,
   /** @brief A note. */
   kFile,
+  /** @brief A closed folder. */
+  kFolder,
+  /** @brief An open folder. */
+  kFolderOpen,
   /** @brief Tasks that are in no list yet. */
   kInbox,
   /** @brief Making something new. */

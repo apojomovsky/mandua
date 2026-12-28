@@ -159,17 +159,17 @@ key ctrl+shift+d
 shot 07-confirm
 alone "Mandu'a"
 key alt+m
-eventually test -f "$notes/.trash/Ideas.md"
+eventually sh -c "ls '$notes'/.trash/*/files/Ideas.md"
 [ ! -e "$notes/Ideas.md" ] || fail "note was not moved"
 key ctrl+shift+p
 text "Restore Last"
 key Return
 eventually test -f "$notes/Ideas.md"
-[ ! -e "$notes/.trash/Ideas.md" ] || fail "note is still in the trash"
+eventually sh -c "! ls '$notes'/.trash/*/files/Ideas.md" || fail "note is still in the trash"
 key ctrl+shift+d
 alone "Mandu'a"
 key alt+m
-eventually test -f "$notes/.trash/Ideas.md"
+eventually sh -c "ls '$notes'/.trash/*/files/Ideas.md"
 
 # Edits still unsaved when the window is closed must reach the disk.
 key ctrl+p

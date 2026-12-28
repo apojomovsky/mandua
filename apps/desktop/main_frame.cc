@@ -815,6 +815,7 @@ void MainFrame::RefreshSidebar() {
     item.label = Utf(row.name);
     item.depth = row.depth;
     item.expanded = !query.empty() || !collapsed_.count(row.path);
+    item.icon = Icon::kFile;
     items.push_back(std::move(item));
   }
   tree_->SetItems(std::move(items),
@@ -1151,7 +1152,7 @@ void MainFrame::DeleteFolder(const std::string& path) {
     Question question(
         this, "Mandu'a",
         {Tr("Move the folder \"{0}\" to the trash?", Utf(path)),
-         Tr("It holds {0}. Everything in it is kept in the .trash folder.",
+         Tr("It holds {0}. You can restore it from the trash.",
             Trn(static_cast<std::size_t>(notes), "{0} note", "{0} notes")),
          Tr("&Move to Trash"), Tr("&Cancel")});
     if (!question.Ask()) return;
@@ -1159,7 +1160,7 @@ void MainFrame::DeleteFolder(const std::string& path) {
     workspace_.TrashFolder(path);
     documents_->DiscardFolder(path);
     RefreshSidebar();
-    Report(Tr("Moved to .trash: {0}", Utf(path)));
+    Report(Tr("Moved to the trash: {0}", Utf(path)));
   });
 }
 
@@ -1203,7 +1204,7 @@ void MainFrame::DuplicateNote(const std::string& id) {
 void MainFrame::TrashNote(std::string id) {
   Question question(this, "Mandu'a",
                     {Tr("Move \"{0}\" to the trash?", Utf(id)),
-                     Tr("The file is kept in the .trash folder."),
+                     Tr("You can restore it from the trash."),
                      Tr("&Move to Trash"), Tr("&Cancel")});
   if (!question.Ask()) return;
   Guard([&] {
@@ -1212,7 +1213,7 @@ void MainFrame::TrashNote(std::string id) {
     if (!workspace_.Trash(id)) return;
     if (document != nullptr) documents_->Discard(*document);
     RefreshSidebar();
-    Report(Tr("Moved to .trash: {0}", Utf(id)));
+    Report(Tr("Moved to the trash: {0}", Utf(id)));
   });
 }
 

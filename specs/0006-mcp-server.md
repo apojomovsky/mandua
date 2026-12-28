@@ -36,7 +36,8 @@ read-only agents, and what agents are told when notes may be out of date.
 | `remove_folder` | Remove empty folder |
 | `rename_folder` | Rename or move a folder |
 | `trash_folder` | Move a folder to trash |
-| `restore_trashed` | Restore last trashed |
+| `list_trash` | List what is in the trash |
+| `restore_trashed` | Restore something from the trash, or the last trashed |
 | `list_tasks` | *Today* |
 | `add_task` | Adding a task to it |
 | `change_task` | Ticking and moving one |

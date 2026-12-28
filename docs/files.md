@@ -8,9 +8,17 @@ it in a folder. Hidden files, symbolic links and names containing backslashes or
 control characters are ignored. If a file changed on disk while you were editing
 it, your version is saved as `<name>-conflict` and the other is kept.
 
-*Restore Last Trashed*, or `mandua ~/mandua-notes restore`, puts back what was last moved to
-the trash on this device, and then the one before. The rest can be moved out of `.trash/` by
-hand.
+*Restore Last Trashed* puts back what was last moved to the trash on this device, and then the
+one before. The rest is there too, with what other devices deleted:
+
+```sh
+mandua trash                  # lists it, the latest first
+mandua trash restore Plan     # puts back the latest with that name; replaces nothing
+mandua trash empty            # erases all of it for good, after asking
+```
+
+Each deletion has a folder of its own in `.trash/`, named by its time in UTC. Each device has
+its own trash, so erasing on one leaves the others as they are.
 
 ## The folder of notes
 

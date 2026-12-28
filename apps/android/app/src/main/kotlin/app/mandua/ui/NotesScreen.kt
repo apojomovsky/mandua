@@ -237,7 +237,7 @@ private fun TreeRow(
         ) {
             if (row.folder) {
                 Sign(
-                    if (open) R.drawable.icon_down else R.drawable.icon_right,
+                    if (open) R.drawable.icon_folder_open else R.drawable.icon_folder,
                     Modifier.size(18.dp),
                     colours.muted.shown,
                 )

@@ -73,36 +73,6 @@ std::string Heading(std::string_view id) {
   return "# " + std::string(id.substr(id.find_last_of('/') + 1)) + "\n\n";
 }
 
-constexpr const char* kTrashed = ".mandua/trashed";
-// What can be put back; the rest stays in the trash.
-constexpr std::size_t kRestorable = 50;
-
-// A path that nothing has, numbered if it needs to be; without its extension.
-std::string FreePlace(const std::filesystem::path& folder,
-                      const std::string& name, std::string_view extension) {
-  std::string place = name;
-  for (int n = 2; std::filesystem::exists(std::filesystem::symlink_status(
-           folder / PathFromUtf8(place + std::string(extension))));
-       ++n) {
-    place = name + "-" + std::to_string(n);
-  }
-  return place;
-}
-
-// The latest first. Losing this loses no note, so failing is not an error.
-void WriteTrashed(const std::filesystem::path& root,
-                  const std::vector<std::string>& lines) {
-  std::string contents;
-  for (std::size_t i = 0; i < std::min(lines.size(), kRestorable); ++i) {
-    contents += lines[i] + '\n';
-  }
-  try {
-    WriteFileAtomically(root / kTrashed, contents);
-  } catch (const std::exception&) {
-    return;
-  }
-}
-
 }  // namespace
 
 Workspace::Workspace(const std::filesystem::path& root)
@@ -474,66 +444,37 @@ FolderMove Workspace::RenameFolder(std::string_view path,
   return move;
 }
 
-// Moves a note or folder to a free place in the trash, numbered if the name was
-// trashed before, and notes where it was.
-void Workspace::MoveToTrash(std::string_view path,
-                            std::string_view extension) const {
-  const std::string name(path);
-  const std::string end(extension);
+std::vector<Trashed> Workspace::InTrash() const {
   const std::lock_guard lock(FilesMutex());
-  const std::string place = FreePlace(root_ / ".trash", name, end);
-  const auto destination = root_ / ".trash" / PathFromUtf8(place + end);
-  std::filesystem::create_directories(destination.parent_path());
-  std::filesystem::rename(root_ / PathFromUtf8(name + end), destination);
-  auto trashed = ReadLines(root_ / kTrashed);
-  trashed.insert(trashed.begin(),
-                 place + end + '\t' + name + (end.empty() ? "/" : end));
-  WriteTrashed(root_, trashed);
+  return ListTrash(root_);
+}
+
+std::optional<Restored> Workspace::RestoreTrashed(std::string_view id) {
+  std::optional<BackFromTrash> back;
+  {
+    const std::lock_guard lock(FilesMutex());
+    back = RestoreFromTrash(root_, id);
+  }
+  if (!back) return std::nullopt;
+  Announce();
+  constexpr std::string_view ending = ".md";
+  if (!back->folder && back->path.ends_with(ending)) {
+    back->path.resize(back->path.size() - ending.size());
+  }
+  return Restored{std::move(back->path), back->folder, back->already};
 }
 
 std::optional<Restored> Workspace::RestoreLast() {
-  std::optional<Restored> restored;
-  {
-    const std::lock_guard lock(FilesMutex());
-    auto trashed = ReadLines(root_ / kTrashed);
-    const auto before = trashed.size();
-    while (!restored && !trashed.empty()) {
-      restored = Restore(trashed.front());
-      trashed.erase(trashed.begin());
-    }
-    if (trashed.size() != before) WriteTrashed(root_, trashed);
+  for (const Trashed& thing : InTrash()) {
+    if (thing.elsewhere) continue;
+    if (auto restored = RestoreTrashed(thing.id)) return restored;
   }
-  if (restored) Announce();
-  return restored;
+  return std::nullopt;
 }
 
-// Puts back what a line of the record tells, if it is still there.
-std::optional<Restored> Workspace::Restore(std::string_view line) const {
-  const auto tab = line.find('\t');
-  if (tab == std::string_view::npos) return std::nullopt;
-  const auto place = line.substr(0, tab);
-  auto path = line.substr(tab + 1);
-  const bool folder = path.ends_with('/');
-  const std::string_view end = folder ? "" : ".md";
-  if (!folder && !path.ends_with(end)) return std::nullopt;
-  path.remove_suffix(folder ? 1 : end.size());
-  if (!IsSafeRelativePath(place) || !IsSafeRelativePath(path)) {
-    return std::nullopt;
-  }
-  const auto source = root_ / ".trash" / PathFromUtf8(place);
-  const auto status = std::filesystem::symlink_status(source);
-  if (folder ? !std::filesystem::is_directory(status)
-             : !std::filesystem::is_regular_file(status)) {
-    return std::nullopt;
-  }
-  Restored restored{FreePlace(root_, std::string(path), end), folder};
-  // Refuses to go through links to elsewhere.
-  const auto destination = folder ? store_.FolderPath(restored.path)
-                                  : root_ / PathFromUtf8(restored.path + ".md");
-  if (!folder) static_cast<void>(store_.Read(restored.path));
-  std::filesystem::create_directories(destination.parent_path());
-  std::filesystem::rename(source, destination);
-  return restored;
+bool Workspace::EraseTrashed(std::string_view id) {
+  const std::lock_guard lock(FilesMutex());
+  return EraseFromTrash(root_, id);
 }
 
 std::string Workspace::Duplicate(std::string_view id) {
@@ -562,18 +503,27 @@ BroughtBack Workspace::BringBackCopy(const std::filesystem::path& file) {
   return brought;
 }
 
-bool Workspace::Trash(std::string_view id) {
-  if (!store_.Read(id)) return false;
-  MoveToTrash(id, ".md");
+std::optional<std::string> Workspace::Trash(std::string_view id) {
+  if (!store_.Read(id)) return std::nullopt;
+  std::string deletion;
+  {
+    const std::lock_guard lock(FilesMutex());
+    deletion = MoveToTrash(root_, std::string(id) + ".md");
+  }
   Announce();
-  return true;
+  return deletion;
 }
 
-void Workspace::TrashFolder(std::string_view path) {
+std::string Workspace::TrashFolder(std::string_view path) {
   // Says what is wrong with it.
   static_cast<void>(MovableFolder(path));
-  MoveToTrash(path, "");
+  std::string deletion;
+  {
+    const std::lock_guard lock(FilesMutex());
+    deletion = MoveToTrash(root_, path);
+  }
   Announce();
+  return deletion;
 }
 
 }  // namespace mandua

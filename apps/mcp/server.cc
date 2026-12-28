@@ -306,10 +306,36 @@ Json TrashFolder(Workspace& workspace, const Json& arguments) {
   return {{"id", id}, {"trashed", true}};
 }
 
-Json RestoreTrashed(Workspace& workspace, const Json&) {
-  const auto restored = workspace.RestoreLast();
-  if (!restored) throw std::invalid_argument("There is nothing to restore");
-  return {{"id", restored->path}, {"folder", restored->folder}};
+Json ListTrashed(Workspace& workspace, const Json&) {
+  Json things = Json::array();
+  for (const auto& thing : workspace.InTrash()) {
+    if (!IsValidUtf8(thing.path)) continue;
+    Json entry = {{"trash_id", thing.id},
+                  {"path", thing.path},
+                  {"folder", thing.folder},
+                  {"deleted_on_another_device", thing.elsewhere}};
+    if (thing.deleted) {
+      const auto when =
+          MomentOf(std::chrono::floor<std::chrono::minutes>(*thing.deleted));
+      entry["deleted"] = WriteDay(when.day) + " " + WriteTime(when.time);
+    }
+    things.push_back(std::move(entry));
+  }
+  return {{"trash", things}};
+}
+
+Json RestoreTrashed(Workspace& workspace, const Json& arguments) {
+  const bool last = !arguments.contains("trash_id");
+  const auto restored =
+      last ? workspace.RestoreLast()
+           : workspace.RestoreTrashed(Argument(arguments, "trash_id"));
+  if (!restored) {
+    throw std::invalid_argument(last ? "There is nothing to restore"
+                                     : "It is no longer in the trash");
+  }
+  return {{"id", restored->path},
+          {"folder", restored->folder},
+          {"was_there_already", restored->already}};
 }
 
 Json NoteLinks(Workspace& workspace, const Json& arguments) {
@@ -558,7 +584,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 22> kTools = {{
+constexpr std::array<Tool, 23> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
@@ -641,10 +667,15 @@ constexpr std::array<Tool, 22> kTools = {{
     {"trash_folder",
      "Move a folder and everything in it to the recoverable trash.", "id",
      false, true, TrashFolder},
+    {"list_trash",
+     "List what is in the trash of this computer, the latest first: its "
+     "former path, when it was deleted and the `trash_id` to restore it.",
+     "", true, false, ListTrashed},
     {"restore_trashed",
-     "Put back the note or folder last moved to the trash on this computer, by "
-     "you or by the user. Call it again for the one before.",
-     "", false, false, RestoreTrashed},
+     "Put back what list_trash calls `trash_id`; without it, what was last "
+     "moved to the trash on this computer, by you or by the user. Nothing is "
+     "replaced: if its name is taken, it gets a number.",
+     "trash_id?", false, false, RestoreTrashed},
     {"sync_notes",
      "Synchronize with the user's server now. Success means everything is "
      "synchronized; the lists cover this run only, so changes already moved by "

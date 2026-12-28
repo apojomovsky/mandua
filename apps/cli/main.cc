@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -52,6 +53,9 @@ constexpr const char* kUsage = Mark(
   mandua pdf <note> [file]      Export a note; see mandua pdf help
   mandua copy [file]            Save all your notes to one file
   mandua bring-back <file>      Add the notes of such a file; replaces none
+  mandua trash                  List what is in the trash
+  mandua trash restore <name>   Put back a note or folder
+  mandua trash empty [--yes]    Erase all of it for good
   mandua today                  List what is due
   mandua tasks [list]           List your lists of tasks, or one of them
   mandua add <task>             Add a task, such as "Pay rent friday 9pm"
@@ -301,6 +305,71 @@ int BringBack(const std::string& file) {
   return 0;
 }
 
+std::string Joined(const Words& words) {
+  std::string text;
+  for (const auto& word : words) text += (text.empty() ? "" : " ") + word;
+  return text;
+}
+
+// Lists the trash, puts back the latest with a name, or erases all of it.
+int Trash(const Words& words) {
+  mandua::Workspace workspace(mandua::NotesFolder());
+  const auto things = workspace.InTrash();
+  if (words.empty()) {
+    for (const auto& thing : things) {
+      std::cout << thing.path << (thing.folder ? "/" : "");
+      if (thing.deleted) {
+        const auto when = mandua::MomentOf(
+            std::chrono::floor<std::chrono::minutes>(*thing.deleted));
+        std::cout << "  " << mandua::FullDate({when.day, when.time});
+      }
+      std::cout << '\n';
+    }
+    if (things.empty()) std::cout << Tr("The trash is empty") << '\n';
+    return 0;
+  }
+  if (words[0] == "restore" && words.size() > 1) {
+    const auto name = Joined({words.begin() + 1, words.end()});
+    for (const auto& thing : things) {
+      if (thing.path != name && thing.path != name + ".md" &&
+          thing.path + "/" != name) {
+        continue;
+      }
+      const auto back = workspace.RestoreTrashed(thing.id);
+      if (!back) continue;
+      std::cout << (back->already ? Tr("It was already back: {0}", back->path)
+                                  : Tr("Restored {0}", back->path))
+                << '\n';
+      return 0;
+    }
+    std::cerr << Tr("There is nothing with that name in the trash") << '\n';
+    return 1;
+  }
+  const bool yes = words.size() == 2 && words[1] == "--yes";
+  if (words[0] != "empty" || (words.size() > 1 && !yes)) return Usage();
+  if (things.empty()) {
+    std::cout << Tr("The trash is empty") << '\n';
+    return 0;
+  }
+  if (!yes) {
+    std::cout << Tr("Erase {0} for good from this computer? [y/N] ",
+                    things.size())
+              << std::flush;
+    std::string answer;
+    std::getline(std::cin, answer);
+    if (answer.empty() ||
+        std::string_view("yYsS").find(answer[0]) == std::string_view::npos) {
+      std::cout << Tr("Nothing was erased") << '\n';
+      return 1;
+    }
+  }
+  // Only what was there when asking.
+  int erased = 0;
+  for (const auto& thing : things) erased += workspace.EraseTrashed(thing.id);
+  std::cout << Tr("Erased from this computer: {0}", erased) << '\n';
+  return 0;
+}
+
 int Today() {
   const auto now = mandua::Now();
   mandua::Workspace workspace(mandua::NotesFolder());
@@ -325,12 +394,6 @@ int Today() {
     std::cout << Tr("Nothing is due") << '\n';
   }
   return 0;
-}
-
-std::string Joined(const Words& words) {
-  std::string text;
-  for (const auto& word : words) text += (text.empty() ? "" : " ") + word;
-  return text;
 }
 
 int Add(const Words& words) {
@@ -398,6 +461,7 @@ std::optional<int> RunCommand(const Words& words) {
   if (name == "bring-back" && rest.size() == 1) return BringBack(rest[0]);
   if (name == "add" && !rest.empty()) return Add(rest);
   if (name == "tasks") return Tasks(rest);
+  if (name == "trash") return Trash(rest);
   if (name == "remind") return Become(Beside("mandua-remind"), rest);
   if (name == "pdf") return Become(Beside("mandua-pdf"), rest);
   if (name == "today" || name == "add" || name == "copy" ||

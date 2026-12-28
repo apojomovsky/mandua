@@ -2093,7 +2093,7 @@ class Tui : public ftxui::ComponentBase {
       if (auto* tab = TabOf(path)) Drop(*tab);
     }
     Reload();
-    status_ = Tr("Moved to .trash: {0}", path);
+    status_ = Tr("Moved to the trash: {0}", path);
   }
 
   void RestoreTrashed() {

@@ -17,6 +17,7 @@
 #include "mandua/language.h"
 #include "mandua/merge.h"
 #include "mandua/sync/devices.h"
+#include "mandua/trash.h"
 
 #include "sqlite.h"
 #include "sync/crypto.h"
@@ -349,25 +350,13 @@ class Run {
       if (content) {
         WriteFileAtomically(file, *content);
       } else if (expected) {
-        MoveToTrash(path);
+        MoveToTrash(root_, path, true);
       }
       return true;
     } catch (const std::runtime_error& error) {
       report_.pending.push_back(path + ": " + error.what());
       return false;
     }
-  }
-
-  void MoveToTrash(const std::string& path) const {
-    const auto relative = PathFromUtf8(path);
-    auto destination = root_ / ".trash" / relative;
-    for (int number = 2; fs::exists(destination); ++number) {
-      destination = root_ / ".trash" / relative.parent_path() / relative.stem();
-      destination += "-" + std::to_string(number);
-      destination += relative.extension();
-    }
-    fs::create_directories(destination.parent_path());
-    fs::rename(root_ / relative, destination);
   }
 
   void Upload(const std::string& path, const Content& content,

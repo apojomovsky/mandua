@@ -123,7 +123,10 @@ TEST_CASE("folders: trash asks, and tells what a folder holds") {
   CHECK(Disk(bench, "f/a.md") == "a\n");
   Type(bench.tui, "dy");
   CHECK(Sidebar(bench) == Rows{" n"});
-  CHECK(Disk(bench, ".trash/f-2/a.md") == "a\n");
+  const auto trash = mandua::ListTrash(bench.temporary.Path());
+  REQUIRE(trash.size() == 2);
+  CHECK(trash[0].path == "f");
+  CHECK(Disk(bench, ".trash/" + trash[0].id + "/files/f/a.md") == "a\n");
   // Nothing is left to show.
   Type(bench.tui, "dy");
   CHECK(Says(bench, "No notes yet"));

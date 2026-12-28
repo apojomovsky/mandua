@@ -135,6 +135,21 @@ if mandua copy "$work/all" >"$work/log" 2>&1; then fail "it replaced a copy"; fi
 mandua bring-back "$work/all.zip" >"$work/log" || fail "could not bring back a copy"
 says "Everything in the copy was here already" "did not recognize its own notes"
 
+# What is deleted waits in the trash.
+echo "# Two" | mandua "$HOME/my notes" put "a folder/two"
+mandua "$HOME/my notes" delete "a folder/two" >"$work/log"
+mandua trash >"$work/log"
+says "^a folder/two.md  " "did not list the trash"
+mandua trash restore a folder/two >"$work/log" || fail "could not restore a note"
+[ "$(mandua "$HOME/my notes" show "a folder/two")" = "# Two" ] || fail "did not restore the note"
+if mandua trash restore none >"$work/log" 2>&1; then fail "restored what is not there"; fi
+mandua "$HOME/my notes" delete "a folder/two" >"$work/log"
+if echo n | mandua trash empty >"$work/log"; then fail "emptied the trash without a yes"; fi
+says "Nothing was erased" "did not say that the trash stays"
+mandua trash empty --yes >"$work/log" || fail "could not empty the trash"
+mandua trash >"$work/log"
+says "The trash is empty" "did not empty the trash"
+
 # In the language of the system, unless the settings have another. What scripts
 # read does not change.
 if LC_ALL=es_PY.UTF-8 mandua status >"$work/log"; then fail "all fine without a server"; fi
@@ -194,7 +209,7 @@ grep -qx "zoom=2" "$work/new home/mandua-notes/.mandua/settings" || fail "no pre
 mandua sync >"$work/log" || fail "could not synchronize"
 [ -f "$HOME/my notes/newer.md" ] && [ -f "$HOME/my notes/restored.md" ] ||
   fail "restoring a backup lost notes"
-[ ! -e "$HOME/my notes/.trash" ] || fail "restoring a backup deleted notes"
+[ -z "$(ls "$HOME/my notes/.trash")" ] || fail "restoring a backup deleted notes"
 rm "$HOME/my notes/newer.md" "$HOME/my notes/restored.md"
 mandua sync >"$work/log" || fail "could not synchronize"
 

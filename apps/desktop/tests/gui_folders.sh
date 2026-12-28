@@ -297,7 +297,7 @@ move() {
   key Up Return
   shot trash
   key alt+m
-  eventually test -f "$notes/.trash/projects/2027/Home.md"
+  eventually sh -c "ls '$notes'/.trash/*/files/projects/2027/Home.md"
   eventually absent "$notes/projects"
   quit
   grep -qx 'The plan' "$notes/.mandua/session" || fail "the tab was lost"

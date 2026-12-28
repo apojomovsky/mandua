@@ -403,8 +403,8 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   }
   const wxRect mark(left, area.y, step, area.height);
   if (item.kind == ListItem::Kind::kFolder) {
-    DrawIcon(dc, this, item.expanded ? Icon::kDown : Icon::kRight, mark,
-             Colours().muted, 14);
+    DrawIcon(dc, this, item.expanded ? Icon::kFolderOpen : Icon::kFolder, mark,
+             selected ? Colours().bright : Colours().muted, 15);
   } else if (item.icon) {
     DrawIcon(dc, this, *item.icon, mark,
              selected ? Colours().bright : Colours().muted, 15);
