@@ -1,0 +1,25 @@
+name: dev-image
+description: Gets the development image and the compiled libraries that the job "prepare" left ready.
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@v4.4.1
+    - id: image
+      shell: bash
+      run: echo "name=$(make -s print-image)" >>"$GITHUB_OUTPUT"
+    # With this name, make finds it and does not build it again. Only "prepare" saves it:
+    # a copy from each job would fill the cache of the repository.
+    - uses: docker/build-push-action@v7.4.0
+      with:
+        context: engine
+        file: docker/dev.Dockerfile
+        load: true
+        tags: ${{ steps.image.outputs.name }}
+        cache-from: type=gha,scope=dev
+    - uses: actions/cache/restore@v6.1.0
+      with:
+        path: |
+          .cache/vcpkg
+          .cache/downloads
+        key: vcpkg-${{ hashFiles('vcpkg.json', 'docker/dev.Dockerfile', 'engine/*') }}
+        restore-keys: vcpkg-

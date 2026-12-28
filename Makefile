@@ -376,6 +376,7 @@ $(GUI_FOLDERS): gui-folders-%: | .build/passwd
 	  .build/mandua .build/mandua-server $*
 
 .build/passwd:
+	@mkdir -p .build
 	@echo "user:x:$(UID_VALUE):$(GID_VALUE)::/tmp:/bin/sh" >$@
 
 $(GUI_PANES): gui-panes-%:

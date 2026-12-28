@@ -26,8 +26,8 @@ make run ARGS=".notes list"
 
 `make android-check` runs the tests of the Android app, which `make check` does not: its
 screens, the core on Android, and the app in emulated phones with a server and a second
-device. Screenshots are left in `.build/screenshots/android`. The hook does not run it, so
-run it after changing the app or the core.
+device. Screenshots are left in `.build/screenshots/android`. GitHub runs only a part of it
+for each change, so run it after changing the app or the core.
 
 Everything also runs from the source, in Docker, on the same folder of notes or on
 `NOTES=dir`: `make gui`, `make tui`, `make sync`, `make sync-setup`, `make mcp-config`
@@ -75,8 +75,13 @@ for ARM phones has been tried by hand on very few of them. Windows, macOS, Linux
 other packages remain unverified.
 
 Run `make bootstrap` in each clone to set up the Git hooks. Commit messages must be a
-single-line Conventional Commit. Hooks check the working tree, so keep it
-consistent with the staged changes before committing.
+single-line Conventional Commit. Hooks take seconds: they format, and check texts and
+privacy in the working tree, so keep it consistent with the staged changes.
+
+`master` changes by pull request. GitHub runs there the same `make` targets as here, only
+those that the changed files can affect (`scripts/ci_jobs.py`), and all of them after the
+merge. The Android app is tried in emulated phones every night, and an issue is opened if
+that fails. The rules for a change are in [AGENTS.md](../AGENTS.md).
 
 Code is formatted as it is committed: C++ with clang-format and Kotlin with
 [ktfmt](https://github.com/facebook/ktfmt), which is in the image of the Android app. Without

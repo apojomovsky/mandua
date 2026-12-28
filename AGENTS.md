@@ -30,8 +30,9 @@ this file: edit only `AGENTS.md`.
 5. **Try it.** For anything visible, look at the pictures that the tests leave in
    `.build/screenshots`. Passing tests do not say that it looks right.
 6. **Finish it.** Texts in Spanish, `docs/`, `CHANGELOG.md`, specs that no longer hold. Then the
-   checks, then one commit.
-7. **Report honestly:** what was done, what was checked and how, and what was not.
+   tests of what changed, and a commit.
+7. **Open a pull request** (below), once the maintainer agrees to it.
+8. **Report honestly:** what was done, what was checked and how, and what was not.
 
 One feature or fix at a time. What else you find on the way is reported, not mixed in.
 
@@ -54,11 +55,11 @@ Everything runs in Docker through `make`. Install nothing on the computer, and d
 | Everything but Android | `make check` |
 
 - `gui-*` alone does not compile: without `build` before it, it tests the old program.
-- `make check` takes ten minutes or more, and the commit hook runs it. Run it in the background,
-  without editing that worktree meanwhile, and once: not after each edit.
-- `make check` leaves Android out. If you touch `apps/android` or what the core gives it, also run
-  its unit tests and the phone tests that your change can affect.
-- After a rebase over changes to other files, compile and run the tests nearby. No need for all.
+- `make check` takes ten minutes or more, and GitHub runs the same for each pull request. Here it is
+  only worth it for changes that reach everything. Do not edit that worktree meanwhile.
+- GitHub tests the Android app without a phone; the emulated ones run there only at night. If you
+  touch `apps/android` or what the core gives it, run the phone tests that your change can affect.
+- After merging changes to other files, compile and run the tests nearby. No need for all.
 - Tests with a time limit fail on a busy computer. Run them again alone before believing it, and
   never raise the limit to get a pass. Look at `docker ps` before starting something heavy.
 - If a build stops with an error, the tests that follow are running an old program.
@@ -66,21 +67,29 @@ Everything runs in Docker through `make`. Install nothing on the computer, and d
 ## Worktrees and Git
 
 ```sh
-git worktree add .worktrees/short-name -b short-name master
+git fetch origin
+git worktree add .worktrees/short-name -b feat/short-name origin/master
 ```
 
 - One worktree for each feature or fix, only under `.worktrees/`. Remove it with its branch once
   merged. Each has its own `.build` and `.cache`, which take gigabytes; copying `.cache` from
   another worktree saves the first build.
-- **One commit for each piece of work**, with a message of one line in
+- **Commits** have a message of one line in
   [Conventional Commits](https://www.conventionalcommits.org) form, which says what changes for
   whoever uses it: `fix: menus close on leaving the app`. No body, no `Co-authored-by` and no other
   trailer, whatever your tool does by default. A hook refuses them.
-- `master` only moves forward: rebase your branch on it, then `git merge --ff-only`. Others may
-  have merged meanwhile, so look at `git log master` first.
-- **Never push, publish, tag or change anything on GitHub without a clear yes for that very
-  thing.** An earlier yes was for something else.
+- **`master` changes only by pull request**, one for each feature or fix. Its commits are squashed
+  into one, whose message is the title: the same rules apply to it, and a check reads it.
+- If `master` moved and it matters, run `git merge -m "chore: merge master" origin/master` in your
+  branch. Do not rewrite what was pushed.
+- In the pull request say what changes for whoever uses it, what you ran, what you saw, and what
+  you could not check. For anything visible, say where to look.
+- The checks run what the change can affect (`scripts/ci_jobs.py`). When one fails, find out why:
+  running it again until it passes hides a bug.
+- **Never push, merge, publish, tag or change anything else on GitHub without a yes from the
+  maintainer for that very thing.** An earlier yes was for something else.
 - Never skip hooks with `--no-verify`, and never weaken them, a test or a limit so that they pass.
+  Limits of size may grow with a feature, after comparing what grew, and saying so.
 - Do not use a bare `git stash`: the stash is shared by all worktrees.
 
 ## Never
