@@ -1,0 +1,50 @@
+name: nightly
+
+# What takes too long for each change: the app in emulated phones.
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phones:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # The Android image takes more than what is free.
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - run: sudo chmod 666 /dev/kvm
+      - uses: ./.github/actions/dev-image
+      - run: make build android-native
+      - run: make android-phone-test
+      - if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: screenshots-phones
+          path: .build/screenshots
+          if-no-files-found: ignore
+
+  report:
+    needs: phones
+    if: github.event_name == 'schedule' && failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The nightly tests in phones failed"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Again: $RUN"
+          else
+            gh issue create --title "$title" --body "$RUN"
+          fi

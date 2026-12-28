@@ -1,0 +1,26 @@
+name: dev-image
+description: Gets the development image, from the cache of GitHub if it did not change.
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@v4.4.1
+    - id: image
+      shell: bash
+      run: echo "name=$(make -s print-image)" >>"$GITHUB_OUTPUT"
+    # With this name, make finds it and does not build it again.
+    - uses: docker/build-push-action@v7.4.0
+      with:
+        context: engine
+        file: docker/dev.Dockerfile
+        load: true
+        tags: ${{ steps.image.outputs.name }}
+        cache-from: type=gha,scope=dev
+        cache-to: type=gha,mode=max,scope=dev
+    # The libraries, compiled.
+    - uses: actions/cache@v6.1.0
+      with:
+        path: |
+          .cache/vcpkg
+          .cache/downloads
+        key: vcpkg-${{ github.job }}-${{ hashFiles('vcpkg.json', 'docker/*.Dockerfile') }}
+        restore-keys: vcpkg-

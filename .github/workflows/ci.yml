@@ -1,0 +1,100 @@
+name: ci
+
+# Each job runs what anybody can run on their computer with make. A pull request runs the
+# jobs that its files can affect (scripts/ci_jobs.py); master runs all of them. For the
+# protection of master, a job that was skipped counts as passed.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      core: ${{ steps.jobs.outputs.core }}
+      desktop: ${{ steps.jobs.outputs.desktop }}
+      analysis: ${{ steps.jobs.outputs.analysis }}
+      android: ${{ steps.jobs.outputs.android }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - run: python3 tests/ci_jobs.py
+      - id: jobs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci_jobs.py "${BASE:---all}" | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/dev-image
+      - run: make lint docs privacy-test format-test
+
+  core:
+    needs: plan
+    if: needs.plan.outputs.core == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/dev-image
+      - run: make test
+      - run: make sync-test
+      - run: make install-test
+      - if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: screenshots-core
+          path: .build/screenshots
+          if-no-files-found: ignore
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.desktop == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/dev-image
+      - run: make gui-test
+      - if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: screenshots-desktop
+          path: .build/screenshots
+          if-no-files-found: ignore
+
+  analysis:
+    needs: plan
+    if: needs.plan.outputs.analysis == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/dev-image
+      - run: make tidy
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.android == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # The Android image takes more than what is free.
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - uses: ./.github/actions/dev-image
+      - run: make android-unit-test

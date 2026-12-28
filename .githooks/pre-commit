@@ -1,5 +1,7 @@
 #!/bin/sh
+# Only what takes seconds. The tests of what changed are for whoever changes it to run, and
+# GitHub runs the rest on the pull request.
 set -eu
 sh scripts/privacy.sh commit
 make -s format-staged
-make check
+make -s lint
