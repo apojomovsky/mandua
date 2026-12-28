@@ -63,6 +63,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kSync, "", "", &MainFrame::SyncCommand},
       {CommandId::kSetUpSync, "", "", &MainFrame::SetUpSyncCommand},
       {CommandId::kAddDevice, "", "", &MainFrame::AddDeviceCommand},
+      {CommandId::kDevices, "", "", &MainFrame::DevicesCommand},
       {CommandId::kCloseTab, "Ctrl+W", "", &MainFrame::CloseTabCommand},
       {CommandId::kCloseOthers, "", "", &MainFrame::CloseOthersCommand},
       {CommandId::kCloseRight, "", "", &MainFrame::CloseRightCommand},

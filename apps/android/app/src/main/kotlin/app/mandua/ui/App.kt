@@ -119,6 +119,7 @@ fun App(actions: Actions) {
                         Place.Today -> TodayScreen(actions)
                         Place.Setup -> SetupScreen(actions)
                         Place.AddDevice -> AddDeviceScreen(actions)
+                        Place.Devices -> DevicesScreen(actions)
                         Place.Settings -> SettingsScreen(actions)
                         Place.About -> AboutScreen(actions)
                         Place.Licences -> LicencesScreen(actions)

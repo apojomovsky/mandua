@@ -15,6 +15,9 @@ inline constexpr std::uintmax_t kMaxFileBytes = 32U << 20U;
 /** @brief Largest sealed object a server accepts. */
 inline constexpr std::size_t kMaxObjectBytes = kMaxFileBytes + (64U << 10U);
 
+/** @brief Largest sealed record a server accepts. */
+inline constexpr std::size_t kMaxRecordBytes = 64U << 10U;
+
 /** @brief No answer came from the server, as opposed to a refusal. */
 class Unreachable : public std::runtime_error {
  public:
@@ -98,6 +101,42 @@ class Remote {
   virtual std::optional<std::int64_t> Put(std::string_view id,
                                           std::int64_t base,
                                           std::string_view data) = 0;
+
+  /** @brief Lists the records: sealed objects apart from the files, which
+   * earlier versions do not know.
+   * @return Identifiers with their latest revisions, or an empty optional if
+   * the server is of an earlier version.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual std::optional<std::vector<RemoteObject>> ListRecords() {
+    return std::nullopt;
+  }
+
+  /** @brief Gets a record.
+   * @param id Record identifier.
+   * @return Latest version, or an empty optional if unknown.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual std::optional<Blob> GetRecord(std::string_view id) {
+    static_cast<void>(id);
+    return std::nullopt;
+  }
+
+  /** @brief Writes a record if it has not moved on. Nobody is told.
+   * @param id Record identifier.
+   * @param base Revision being replaced; 0 for a new record.
+   * @param data Sealed bytes, up to `kMaxRecordBytes`.
+   * @return New revision, or an empty optional if `base` is not current.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual std::optional<std::int64_t> PutRecord(std::string_view id,
+                                                std::int64_t base,
+                                                std::string_view data) {
+    static_cast<void>(id);
+    static_cast<void>(base);
+    static_cast<void>(data);
+    return std::nullopt;
+  }
 
   /** @brief Waits until something is newer than a revision, or for a while.
    * @param since Revision up to which everything is known.

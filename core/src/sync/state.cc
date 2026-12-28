@@ -3,26 +3,21 @@
 #include <array>
 #include <charconv>
 #include <chrono>
-#include <fstream>
 #include <stdexcept>
-#include <system_error>
 
-#include <nlohmann/json.hpp>
-
-#include "mandua/files.h"
 #include "mandua/language.h"
-#include "mandua/places.h"
 #include "mandua/sync/sync.h"
 
 #include "sync/crypto.h"
+#include "sync/secret_files.h"
 
 namespace mandua::sync {
 namespace {
 
 namespace fs = std::filesystem;
-using Json = nlohmann::json;
 
-constexpr std::size_t kNameBytes = 16;
+// Folder of their secrets.
+constexpr const char* kConnections = "connections";
 // What earlier versions kept in the record.
 constexpr std::array kSecrets = {"url", "token", "allow_http", "fingerprint",
                                  "key"};
@@ -39,50 +34,27 @@ sql::Database OpenPrivately(const fs::path& root) {
   return database;
 }
 
-// Whether the state directory outlives this process: a container has to be
-// given one.
-bool KeepsSecrets() {
-  const auto& places = CurrentPlaces();
-  return places.state.is_absolute() && places.keeps_state;
-}
-
-// The name comes from the folder, which may be somebody else's.
-bool IsName(std::string_view name) {
-  return name.size() == 2 * kNameBytes &&
-         name.find_first_not_of("0123456789abcdef") == std::string_view::npos;
-}
-
-fs::path PlaceOf(std::string_view name) {
-  return CurrentPlaces().state / "connections" / std::string(name);
-}
-
 void WriteSecrets(const std::string& name, const DeviceConfig& config) {
-  const auto place = PlaceOf(name);
-  // Private before anything is in it, as is what is written on the way.
-  fs::create_directories(place.parent_path());
-  fs::permissions(place.parent_path(), fs::perms::owner_all);
-  const Json json = {{"url", config.server.url},
-                     {"token", config.server.token},
-                     {"allow_http", config.server.allow_http},
-                     {"fingerprint", Hex(config.server.fingerprint)},
-                     {"vault_id", Hex(config.key.vault_id)},
-                     {"key", Hex(config.key.key)}};
-  WriteFileAtomically(place, json.dump() + "\n");
-  fs::permissions(place, fs::perms::owner_read | fs::perms::owner_write);
+  WriteSecret(kConnections, name,
+              {{"url", config.server.url},
+               {"token", config.server.token},
+               {"allow_http", config.server.allow_http},
+               {"fingerprint", Hex(config.server.fingerprint)},
+               {"vault_id", Hex(config.key.vault_id)},
+               {"key", Hex(config.key.key)}});
 }
 
 std::optional<DeviceConfig> ReadSecrets(const std::string& name) {
-  if (!IsName(name)) return std::nullopt;
-  std::ifstream input(PlaceOf(name), std::ios::binary);
-  const auto json = Json::parse(input, nullptr, false);
-  if (!json.is_object()) return std::nullopt;
+  const auto json = ReadSecret(kConnections, name);
+  if (!json) return std::nullopt;
   const auto bytes = [&json](const char* field) {
-    return Unhex(json.at(field).get<std::string>());
+    return Unhex(json->at(field).get<std::string>());
   };
   try {
     return DeviceConfig{
-        {json.at("url").get<std::string>(), json.at("token").get<std::string>(),
-         json.at("allow_http").get<bool>(), bytes("fingerprint")},
+        {json->at("url").get<std::string>(),
+         json->at("token").get<std::string>(),
+         json->at("allow_http").get<bool>(), bytes("fingerprint")},
         {bytes("vault_id"), bytes("key")}};
   } catch (const std::exception&) {
     return std::nullopt;
@@ -250,13 +222,10 @@ namespace {
 
 void Keep(const fs::path& root, const DeviceConfig& config, bool moving) {
   State state(root);
-  const auto name = Hex(RandomBytes(kNameBytes));
+  const auto name = NewSecretName();
   WriteSecrets(name, config);
   const auto unused = state.Connect(config, name, moving);
-  if (unused && IsName(*unused)) {
-    std::error_code ignored;
-    fs::remove(PlaceOf(*unused), ignored);
-  }
+  if (unused) RemoveSecret(kConnections, *unused);
   state.ClearTraces();
 }
 
@@ -291,20 +260,24 @@ std::optional<DeviceConfig> LoadConfig(const fs::path& root) {
     State state(root);
     const auto vault = state.Setting("vault_id");
     if (!vault) return std::nullopt;
+    // As earlier versions kept it. Read before looking for the new place:
+    // another program may be moving it, and neither would be found the other
+    // way round.
+    const auto url = state.Setting("url");
+    const auto token = state.Setting("token");
+    const auto key = state.Setting("key");
+    const auto allow_http = state.Setting("allow_http");
+    const auto fingerprint = state.Setting("fingerprint");
     if (const auto name = state.Setting("connection")) {
       state.ClearTraces();
       auto config = ReadSecrets(*name);
       if (config && config->key.vault_id != *vault) return std::nullopt;
       return config;
     }
-    // As earlier versions kept it.
-    const auto url = state.Setting("url");
-    const auto token = state.Setting("token");
-    const auto key = state.Setting("key");
     if (!url || !token || !key) return std::nullopt;
-    before = DeviceConfig{{*url, *token, state.Setting("allow_http") == "1",
-                           state.Setting("fingerprint").value_or("")},
-                          {*vault, *key}};
+    before = DeviceConfig{
+        {*url, *token, allow_http == "1", fingerprint.value_or("")},
+        {*vault, *key}};
   }
   if (KeepsSecrets()) Keep(root, *before, true);
   return before;

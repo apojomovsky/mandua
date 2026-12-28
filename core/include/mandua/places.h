@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <string>
 
 namespace mandua {
 
@@ -20,6 +21,9 @@ struct Places {
   std::filesystem::path shown_home = {};
   /** @brief Whether `state` is still there the next time. */
   bool keeps_state = true;
+  /** @brief Name of this computer or phone, for the other devices of the user;
+   * may be empty. */
+  std::string device_name = {};
 };
 
 /** @brief Tells the core where to keep things. Every program does so before

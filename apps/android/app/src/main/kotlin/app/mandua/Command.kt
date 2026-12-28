@@ -17,6 +17,7 @@ enum class Command(val english: String) {
     Sync("Sync Now"),
     SetUpSync("Connect to Server..."),
     AddDevice("Add Another Device..."),
+    Devices("Devices..."),
     Undo("Undo"),
     Redo("Redo"),
     InsertFile("Insert File..."),

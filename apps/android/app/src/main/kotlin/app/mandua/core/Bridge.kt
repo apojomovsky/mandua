@@ -16,7 +16,7 @@ internal object Bridge {
         fun onEvent(event: ByteArray)
     }
 
-    external fun prepare(home: ByteArray, fonts: Array<ByteArray>)
+    external fun prepare(home: ByteArray, name: ByteArray, fonts: Array<ByteArray>)
 
     /** Gives every text followed by its translation, if the language is not English. */
     external fun speak(root: ByteArray, locale: ByteArray, setting: ByteArray): Array<ByteArray>

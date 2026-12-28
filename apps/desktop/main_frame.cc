@@ -27,6 +27,7 @@
 #include "mandua/text.h"
 
 #include "desktop/device_dialog.h"
+#include "desktop/devices_dialog.h"
 #include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/palette.h"
@@ -413,6 +414,11 @@ void MainFrame::SetUpSync(wxWindow* parent) {
 
 void MainFrame::AddDeviceCommand() {
   DeviceDialog(this, sync::DeviceCode(root_)).ShowModal();
+}
+
+void MainFrame::DevicesCommand() {
+  if (!sync::DeviceJob(root_).ready()) return SetUpSync(this);
+  if (DevicesDialog(this, root_).ShowThem()) AddDeviceCommand();
 }
 
 void MainFrame::StartFresh() {
@@ -1029,9 +1035,10 @@ void MainFrame::Reveal(const std::string& path, gui::Reveal how) {
                     });
 }
 
-std::optional<std::string> MainFrame::AskName(const std::string& current) {
+std::optional<std::string> MainFrame::AskName(wxWindow* parent,
+                                              const std::string& current) {
   Palette palette(
-      this, Tr("New name"),
+      parent, Tr("New name"),
       [&current](const wxString& query) {
         std::vector<ListItem> items;
         if (!query.Strip(wxString::both).empty() && query != Utf(current)) {
@@ -1048,11 +1055,11 @@ std::optional<std::string> MainFrame::AskName(const std::string& current) {
 }
 
 void MainFrame::RenameNote(const std::string& id) {
-  if (const auto name = AskName(id)) MoveNote(id, *name);
+  if (const auto name = AskName(this, id)) MoveNote(id, *name);
 }
 
 void MainFrame::RenameFolder(const std::string& path) {
-  if (const auto name = AskName(path)) MoveFolder(path, *name);
+  if (const auto name = AskName(this, path)) MoveFolder(path, *name);
 }
 
 void MainFrame::MoveFolder(const std::string& path, const std::string& name) {

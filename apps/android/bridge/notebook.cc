@@ -30,6 +30,7 @@
 #include "mandua/reminders.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/devices.h"
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/tasks.h"
@@ -313,6 +314,7 @@ class Notebook::Impl {
 
   ~Impl() {
     // They call this object, so they end before the rest of it.
+    devices_.reset();
     setup_.reset();
     sync_.reset();
   }
@@ -399,6 +401,10 @@ class Notebook::Impl {
         {"requestSync", &Impl::RequestSync},
         {"syncState", &Impl::SyncState},
         {"deviceCode", &Impl::DeviceCode},
+        {"beginDevices", &Impl::BeginDevices},
+        {"devices", &Impl::Devices},
+        {"renameDevice", &Impl::RenameDevice},
+        {"endDevices", &Impl::EndDevices},
         {"startFresh", &Impl::StartFresh},
         {"beginSetup", &Impl::BeginSetup},
         {"setupState", &Impl::SetupState},
@@ -1044,6 +1050,36 @@ class Notebook::Impl {
 
   Json DeviceCode(const Json& /*input*/) { return sync::DeviceCode(root_); }
 
+  Json BeginDevices(const Json& input) {
+    devices_ = std::make_unique<sync::DeviceList>(root_, [this] {
+      listener_("devices");
+    });
+    return Devices(input);
+  }
+
+  Json Devices(const Json& /*input*/) {
+    const auto state = devices_ ? devices_->State() : sync::DeviceListState();
+    const auto now = std::chrono::system_clock::now();
+    Json devices = Json::array();
+    for (const auto& device : state.devices) {
+      devices.push_back({{"id", device.id},
+                         {"name", device.name},
+                         {"seen", sync::SeenLabel(device, now)},
+                         {"ours", device.ours}});
+    }
+    return {{"busy", state.busy}, {"error", state.error}, {"devices", devices}};
+  }
+
+  Json RenameDevice(const Json& input) {
+    if (devices_) devices_->Rename(Text(input, "id"), Text(input, "name"));
+    return Devices(input);
+  }
+
+  Json EndDevices(const Json& /*input*/) {
+    devices_.reset();
+    return true;
+  }
+
   Json StartFresh(const Json& /*input*/) {
     settings_.started_fresh = true;
     SaveSettings(root_, settings_);
@@ -1137,6 +1173,7 @@ class Notebook::Impl {
   std::string progress_;
   bool changed_ = false;
   std::unique_ptr<sync::AutoSync> sync_;
+  std::unique_ptr<sync::DeviceList> devices_;
   std::unique_ptr<sync::Setup> setup_;
 };
 

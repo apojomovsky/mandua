@@ -61,6 +61,14 @@ class MainFrame : public wxFrame {
   /** @brief Begins to tell when tasks are due. */
   void StartReminding();
 
+  /** @brief Asks for another name.
+   * @param parent Window to ask over.
+   * @param current Name it has.
+   * @return New name, or an empty optional if it stays.
+   */
+  static std::optional<std::string> AskName(wxWindow* parent,
+                                            const std::string& current);
+
  private:
   /** @brief One entry of the menu bar and the command palette. */
   struct Command {
@@ -134,7 +142,6 @@ class MainFrame : public wxFrame {
   void DropRow(const ListItem& item, const wxPoint& point);
   void CreateNote(const std::string& name);
   void NewNote(const std::string& folder = "");
-  std::optional<std::string> AskName(const std::string& current);
   void RenameNote(const std::string& id);
   void MoveNote(const std::string& id, const std::string& name);
   void RenameFolder(const std::string& path);
@@ -171,6 +178,7 @@ class MainFrame : public wxFrame {
   void SetUpSync(wxWindow* parent);
   void SetUpSyncCommand() { SetUpSync(this); }
   void AddDeviceCommand();
+  void DevicesCommand();
   void StartFresh();
   void OfferSetup();
   void RequestSync();

@@ -3,6 +3,8 @@ package app.mandua.journeys
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.Until
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -64,6 +66,22 @@ class SyncTest : Phone() {
         says("Hello, computer")
         device.executeShellCommand("touch $FOLDER/listening")
         until("the change comes", 30) { "Hello again" in editor.text }
+    }
+
+    /** The phone and the computer are there, and the phone gets another name. */
+    @Test
+    fun b_namesDevices() {
+        press("Settings")
+        see(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.hasObject(By.text("Devices")))
+        tap("Devices")
+        see(By.text("In use lately"))
+        picture("devices")
+        tap("This device")
+        see(FIELD).text = "Pocket"
+        tap("Rename")
+        see(By.text("Pocket"))
+        press("Back")
+        press("Back")
     }
 
     /** The server is not there, and Android ends the app before it is again. */

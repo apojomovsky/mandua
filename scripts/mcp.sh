@@ -17,7 +17,7 @@ notes=$(cd "$notes" && pwd)
 state=${XDG_STATE_HOME:-$HOME/.local/state}/mandua
 mkdir -p "$state"
 network=$(sh "$root/scripts/network.sh" "$notes")
-exec docker run --rm -i --init --log-driver none --network "$network" --user "$(id -u):$(id -g)" \
+exec docker run --rm -i --init --log-driver none --network "$network" --hostname "$(uname -n)" --user "$(id -u):$(id -g)" \
   -v "$root/.build:/app:ro" -v "$notes:/notes" \
   -e XDG_STATE_HOME=/state \
   -v "$state:/state/mandua" \

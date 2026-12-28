@@ -9,6 +9,12 @@ namespace mandua::sync {
 struct ServerStore::Impl {
   std::mutex mutex;
   sql::Database database;
+
+  // Files and records are kept alike, each in a table.
+  std::vector<RemoteObject> List(const std::string& table);
+  std::optional<Blob> Get(const std::string& table, std::string_view id);
+  std::optional<std::int64_t> Put(const std::string& table, std::string_view id,
+                                  std::int64_t base, std::string_view data);
 };
 
 ServerStore::ServerStore(const std::filesystem::path& database)
@@ -26,6 +32,9 @@ ServerStore::ServerStore(const std::filesystem::path& database)
                "operations INTEGER, memory INTEGER, passphrase BLOB, "
                "recovery BLOB);"
                "CREATE TABLE IF NOT EXISTS objects("
+               "id TEXT PRIMARY KEY, revision INTEGER NOT NULL UNIQUE, "
+               "data BLOB NOT NULL);"
+               "CREATE TABLE IF NOT EXISTS records("
                "id TEXT PRIMARY KEY, revision INTEGER NOT NULL UNIQUE, "
                "data BLOB NOT NULL);"
                "CREATE TABLE IF NOT EXISTS identity("
@@ -91,60 +100,92 @@ bool ServerStore::CreateVault(const VaultRecord& vault) {
   return sqlite3_changes(database) == 1;
 }
 
-std::vector<RemoteObject> ServerStore::List() {
-  const std::lock_guard lock(impl_->mutex);
-  auto* database = impl_->database.get();
+std::vector<RemoteObject> ServerStore::Impl::List(const std::string& table) {
+  const std::lock_guard lock(mutex);
+  auto* open = database.get();
   const auto query = sql::Prepare(
-      database, "SELECT id, revision FROM objects ORDER BY revision");
+      open,
+      ("SELECT id, revision FROM " + table + " ORDER BY revision").c_str());
   std::vector<RemoteObject> objects;
-  while (sql::Step(database, query.get())) {
+  while (sql::Step(open, query.get())) {
     objects.push_back(
         {sql::Column(query.get(), 0), sqlite3_column_int64(query.get(), 1)});
   }
   return objects;
 }
 
-std::optional<Blob> ServerStore::Get(std::string_view id) {
-  const std::lock_guard lock(impl_->mutex);
-  auto* database = impl_->database.get();
-  const auto query =
-      sql::Prepare(database, "SELECT revision, data FROM objects WHERE id = ?");
-  sql::Bind(database, query.get(), 1, id);
-  if (!sql::Step(database, query.get())) return std::nullopt;
+std::optional<Blob> ServerStore::Impl::Get(const std::string& table,
+                                           std::string_view id) {
+  const std::lock_guard lock(mutex);
+  auto* open = database.get();
+  const auto query = sql::Prepare(
+      open, ("SELECT revision, data FROM " + table + " WHERE id = ?").c_str());
+  sql::Bind(open, query.get(), 1, id);
+  if (!sql::Step(open, query.get())) return std::nullopt;
   return Blob{sqlite3_column_int64(query.get(), 0),
               sql::Column(query.get(), 1)};
 }
 
-std::optional<std::int64_t> ServerStore::Put(std::string_view id,
-                                             std::int64_t base,
-                                             std::string_view data) {
-  const std::lock_guard lock(impl_->mutex);
-  auto* database = impl_->database.get();
+std::optional<std::int64_t> ServerStore::Impl::Put(const std::string& table,
+                                                   std::string_view id,
+                                                   std::int64_t base,
+                                                   std::string_view data) {
+  const std::lock_guard lock(mutex);
+  auto* open = database.get();
   std::optional<std::int64_t> revision;
-  sql::Transaction(database, [&] {
-    const auto current =
-        sql::Prepare(database, "SELECT revision FROM objects WHERE id = ?");
-    sql::Bind(database, current.get(), 1, id);
-    const std::int64_t found = sql::Step(database, current.get())
+  sql::Transaction(open, [&] {
+    const auto current = sql::Prepare(
+        open, ("SELECT revision FROM " + table + " WHERE id = ?").c_str());
+    sql::Bind(open, current.get(), 1, id);
+    const std::int64_t found = sql::Step(open, current.get())
                                    ? sqlite3_column_int64(current.get(), 0)
                                    : 0;
     if (found != base) return;
     // Objects are never removed, so the highest revision only grows. The user
     // version is the revision a restored backup continues from.
     const auto last = sql::Prepare(
-        database,
-        "SELECT MAX(COALESCE(MAX(revision), 0), "
-        "(SELECT user_version FROM pragma_user_version)) + 1 FROM objects");
-    sql::Step(database, last.get());
+        open, ("SELECT MAX(COALESCE(MAX(revision), 0), "
+               "(SELECT user_version FROM pragma_user_version)) + 1 FROM " +
+               table)
+                  .c_str());
+    sql::Step(open, last.get());
     revision = sqlite3_column_int64(last.get(), 0);
     const auto write = sql::Prepare(
-        database, "INSERT OR REPLACE INTO objects VALUES(?, ?, ?)");
-    sql::Bind(database, write.get(), 1, id);
-    sql::Bind(database, write.get(), 2, static_cast<sqlite3_int64>(*revision));
-    sql::BindBlob(database, write.get(), 3, data);
-    sql::Run(database, write.get());
+        open, ("INSERT OR REPLACE INTO " + table + " VALUES(?, ?, ?)").c_str());
+    sql::Bind(open, write.get(), 1, id);
+    sql::Bind(open, write.get(), 2, static_cast<sqlite3_int64>(*revision));
+    sql::BindBlob(open, write.get(), 3, data);
+    sql::Run(open, write.get());
   });
   return revision;
+}
+
+std::vector<RemoteObject> ServerStore::List() {
+  return impl_->List("objects");
+}
+
+std::optional<Blob> ServerStore::Get(std::string_view id) {
+  return impl_->Get("objects", id);
+}
+
+std::optional<std::int64_t> ServerStore::Put(std::string_view id,
+                                             std::int64_t base,
+                                             std::string_view data) {
+  return impl_->Put("objects", id, base, data);
+}
+
+std::optional<std::vector<RemoteObject>> ServerStore::ListRecords() {
+  return impl_->List("records");
+}
+
+std::optional<Blob> ServerStore::GetRecord(std::string_view id) {
+  return impl_->Get("records", id);
+}
+
+std::optional<std::int64_t> ServerStore::PutRecord(std::string_view id,
+                                                   std::int64_t base,
+                                                   std::string_view data) {
+  return impl_->Put("records", id, base, data);
 }
 
 }  // namespace mandua::sync

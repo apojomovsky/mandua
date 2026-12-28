@@ -25,7 +25,7 @@ file(READ ${CMAKE_SOURCE_DIR}/assets/logo-dark.svg LOGO_DARK)
 configure_file(logo.h.in generated/mandua_logo.h @ONLY)
 add_executable(mandua-gui about_dialog.cc attach.cc bar.cc commands.cc date_dialog.cc documents.cc editor.cc export.cc file_manager.cc format_bar.cc frames.cc icons.cc insets.cc logo.cc main.cc
                main_frame.cc markdown_view.cc marks.cc menus.cc page.cc note_list.cc popup.cc question.cc palette.cc
-               scroll.cc settings_dialog.cc sheet.cc strike.cc device_dialog.cc diagram_view.cc sync_dialog.cc
+               scroll.cc settings_dialog.cc sheet.cc strike.cc device_dialog.cc devices_dialog.cc diagram_view.cc sync_dialog.cc
                tab_art.cc tab_pane.cc table_view.cc theme.cc top_row.cc
                reminders.cc today.cc today_panel.cc)
 target_include_directories(mandua-gui PRIVATE .. "${CMAKE_CURRENT_BINARY_DIR}/generated")

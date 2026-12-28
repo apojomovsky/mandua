@@ -389,6 +389,23 @@ TEST_CASE("notebook: two phones share notes through a server") {
     return told;
   });
   CHECK(Disk(second, "plan.md") == "changed");
+
+  // Each knows the other, which has not told its name.
+  second("beginDevices");
+  const auto quiet = [](const Json& state) {
+    return state["busy"] == false;
+  };
+  auto listed = second.Until("devices", quiet);
+  REQUIRE(listed["devices"].size() == 2);
+  CHECK(listed["error"] == "");
+  CHECK(listed["devices"][0]["ours"] == true);
+  CHECK(listed["devices"][0]["seen"] == "This device");
+  second("renameDevice",
+         {{"id", listed["devices"][1]["id"]}, {"name", "Tablet"}});
+  listed = second.Until("devices", quiet);
+  CHECK(listed["devices"][1]["name"] == "Tablet");
+  second("endDevices");
+  CHECK(second("devices")["devices"].empty());
 }
 
 TEST_CASE("notebook: a folder without a server has nothing to synchronize") {

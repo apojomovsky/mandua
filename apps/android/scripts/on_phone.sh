@@ -185,6 +185,7 @@ test_app_connected() {
   computer=$!
   journey -e class app.mandua.journeys.SyncTest#b_hears
   wait "$computer" || fail "the computer could not send its change"
+  journey -e class app.mandua.journeys.SyncTest#b_namesDevices
 
   kill "$server_pid"
   wait "$server_pid" || true

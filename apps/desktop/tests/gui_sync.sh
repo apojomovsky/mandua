@@ -208,6 +208,25 @@ mkdir "$work/e"
 "$cli" "$work/e" show first | grep -q "^# First$" ||
   fail "created vault did not receive the notes"
 
+# Both devices are listed, and one is given another name.
+start
+key ctrl+shift+p
+text "devices"
+key Return
+sleep 1
+shot 27-devices
+key Tab Tab space
+shot 27-device-name
+key ctrl+a
+text "Kitchen"
+key Return
+sleep 1
+shot 27-device-named
+key Escape
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
 # A new folder offers both, until told to start fresh.
 notes=$work/f
 mkdir "$notes"

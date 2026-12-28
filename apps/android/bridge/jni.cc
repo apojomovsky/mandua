@@ -137,12 +137,14 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
 JNIEXPORT void JNICALL Java_app_mandua_core_Bridge_prepare(JNIEnv* env,
                                                            jobject /*self*/,
                                                            jbyteArray home,
+                                                           jbyteArray name,
                                                            jobjectArray fonts) {
   Guard(env, 0, [&] {
     mandua::Places places;
     places.home = mandua::PathFromUtf8(FromBytes(env, home));
     places.config = places.home / "config";
     places.state = places.home / "state";
+    places.device_name = FromBytes(env, name);
     mandua::SetPlaces(places);
     Fonts().clear();
     for (jsize i = 0; i < env->GetArrayLength(fonts); ++i) {

@@ -32,6 +32,10 @@ class ServerStore : public Remote {
   std::optional<Blob> Get(std::string_view id) override;
   std::optional<std::int64_t> Put(std::string_view id, std::int64_t base,
                                   std::string_view data) override;
+  std::optional<std::vector<RemoteObject>> ListRecords() override;
+  std::optional<Blob> GetRecord(std::string_view id) override;
+  std::optional<std::int64_t> PutRecord(std::string_view id, std::int64_t base,
+                                        std::string_view data) override;
 
  private:
   /** @brief Database connection and its lock. */

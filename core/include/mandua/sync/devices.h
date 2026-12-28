@@ -1,0 +1,141 @@
+#pragma once
+
+#include <chrono>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "mandua/language.h"
+#include "mandua/sync/remote.h"
+#include "mandua/sync/vault.h"
+
+namespace mandua::sync {
+
+/** @brief A folder of notes, on some computer or phone, that shares a vault. */
+struct Device {
+  /** @brief Identifier, made from its public key. */
+  std::string id;
+  /** @brief Name to show, never empty. */
+  std::string name;
+  /** @brief When it was connected, by its own clock. */
+  std::chrono::system_clock::time_point joined;
+  /** @brief When it last synchronized, give or take an hour. */
+  std::chrono::system_clock::time_point seen;
+  /** @brief Whether it is the one asking. */
+  bool ours = false;
+};
+
+/** @brief Tells the others that this device is there, now and then.
+ *
+ * Makes its identity the first time. Does nothing if it was told lately, or if
+ * there is no lasting place for the key.
+ * @param root Notes directory, being synchronized.
+ * @param remote Server to use.
+ * @param key Unlocked vault.
+ * @throws std::runtime_error if the server or the disk fails.
+ */
+void CheckIn(const std::filesystem::path& root, Remote& remote,
+             const VaultKey& key);
+
+/** @brief Gets the devices that share the vault.
+ * @param root Notes directory.
+ * @param remote Server to use.
+ * @param key Unlocked vault.
+ * @return This device and then the others, the last seen first; an empty
+ * optional if the server is of a version that does not know them.
+ * @throws std::runtime_error if the server fails or served altered content.
+ */
+[[nodiscard]] std::optional<std::vector<Device>> ListDevices(
+    const std::filesystem::path& root, Remote& remote, const VaultKey& key);
+
+/** @brief Names a device, for all of them.
+ * @param root Notes directory.
+ * @param remote Server to use.
+ * @param key Unlocked vault.
+ * @param id Device to name.
+ * @param name New name.
+ * @throws std::invalid_argument if the name is empty.
+ * @throws std::runtime_error if this device was never told to the server, the
+ * other is not known, or the server fails.
+ */
+void RenameDevice(const std::filesystem::path& root, Remote& remote,
+                  const VaultKey& key, std::string_view id,
+                  std::string_view name);
+
+/** @brief Gets what to say about when a device was seen.
+ * @param device Device.
+ * @param now Current time.
+ * @return Text for the user.
+ */
+[[nodiscard]] std::string SeenLabel(const Device& device,
+                                    std::chrono::system_clock::time_point now);
+
+/** @brief What the list of devices is for; translated by Tr(). */
+inline constexpr const char* kDevicesHelp =
+    Mark("These devices share your notes. Each has a complete copy.");
+
+/** @brief What a list of devices shows. */
+struct DeviceListState {
+  /** @brief Whether the server is being asked. */
+  bool busy = false;
+  /** @brief Devices, as last known. */
+  std::vector<Device> devices;
+  /** @brief Why the last request failed, for the user; empty if it did not. */
+  std::string error;
+};
+
+/** @brief The devices of a folder, for an interface that must not wait.
+ *
+ * The server is contacted on another thread. What is asked for while busy is
+ * ignored.
+ */
+class DeviceList {
+ public:
+  /** @brief Starts by asking for the devices.
+   * @param root Notes directory.
+   * @param changed Told, on another thread, that there is an answer; may be
+   * empty.
+   */
+  explicit DeviceList(std::filesystem::path root,
+                      std::function<void()> changed = {});
+
+  /** @brief Abandons what is running. */
+  ~DeviceList();
+
+  DeviceList(const DeviceList&) = delete;
+  DeviceList& operator=(const DeviceList&) = delete;
+
+  /** @brief Gets what to show.
+   * @return Copy of the state.
+   */
+  [[nodiscard]] DeviceListState State() const;
+
+  /** @brief Asks again. */
+  void Refresh();
+
+  /** @brief Names a device and asks again.
+   * @param id Device to name.
+   * @param name New name.
+   */
+  void Rename(std::string id, std::string name);
+
+ private:
+  void Run(std::function<void(Remote&, const VaultKey&)> work);
+
+  const std::filesystem::path root_;
+  const std::function<void()> changed_;
+  mutable std::mutex mutex_;
+  DeviceListState state_;
+  // Shared with the thread that uses it; under the mutex.
+  std::shared_ptr<Remote> remote_;
+  bool leaving_ = false;
+  std::thread worker_;
+};
+
+}  // namespace mandua::sync

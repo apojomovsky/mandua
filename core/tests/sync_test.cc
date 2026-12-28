@@ -449,6 +449,22 @@ TEST_CASE("the secrets of an earlier version are moved out of the folder") {
   REQUIRE(mandua::sync::State(root).Find("a.md")->revision == 7);
 }
 
+TEST_CASE("a folder never seems disconnected while its secrets are moved") {
+  for (int time = 0; time < 25; ++time) {
+    const TemporaryDirectory directory;
+    KeepAsBefore(directory.Path());
+    std::vector<std::thread> programs;
+    std::atomic<int> connected = 0;
+    for (int i = 0; i < 6; ++i) {
+      programs.emplace_back([&] {
+        if (mandua::sync::LoadConfig(directory.Path())) ++connected;
+      });
+    }
+    for (auto& program : programs) program.join();
+    REQUIRE(connected == 6);
+  }
+}
+
 TEST_CASE("a container without a place for secrets moves none") {
   const TemporaryDirectory directory;
   KeepAsBefore(directory.Path());

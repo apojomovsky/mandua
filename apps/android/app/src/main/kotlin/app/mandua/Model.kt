@@ -7,6 +7,7 @@ import app.mandua.core.Colours
 import app.mandua.core.CoreException
 import app.mandua.core.DateForm
 import app.mandua.core.Destination
+import app.mandua.core.DevicesState
 import app.mandua.core.Due
 import app.mandua.core.DueList
 import app.mandua.core.DueRow
@@ -92,6 +93,7 @@ class Model(
     private val _sync = MutableStateFlow(SyncState())
     private val _today = MutableStateFlow(DueList())
     private val _setup = MutableStateFlow<SetupState?>(null)
+    private val _devices = MutableStateFlow<DevicesState?>(null)
     private val _message = MutableStateFlow<Message?>(null)
     private val _reminds = MutableStateFlow(false)
 
@@ -107,6 +109,9 @@ class Model(
     val today: StateFlow<DueList> = _today.asStateFlow()
     /** Set while the folder is being connected to a server. */
     val setup: StateFlow<SetupState?> = _setup.asStateFlow()
+
+    /** Those that share the notes, while they are shown. */
+    val devices: StateFlow<DevicesState?> = _devices.asStateFlow()
     val message: StateFlow<Message?> = _message.asStateFlow()
 
     /** Whether some task reminds, now or later. */
@@ -591,6 +596,7 @@ class Model(
     private suspend fun heard(event: Event) {
         when (event) {
             Event.Setup -> if (_setup.value != null) readSetup()
+            Event.Devices -> if (_devices.value != null) readDevices()
             Event.Sync -> readSync()
         }
     }
@@ -626,6 +632,23 @@ class Model(
             say(error.message.orEmpty(), warning = true)
             null
         }
+
+    private suspend fun readDevices() {
+        val now = core { devices() }
+        if (_devices.value != null) _devices.value = now
+    }
+
+    fun beginDevices() = change { _devices.value = core { beginDevices() } }
+
+    fun renameDevice(id: String, name: String) = change {
+        val now = core { renameDevice(id, name) }
+        if (_devices.value != null) _devices.value = now
+    }
+
+    fun endDevices() = change {
+        _devices.value = null
+        core { endDevices() }
+    }
 
     /** The user will not connect to a server now. */
     fun startFresh() = change {

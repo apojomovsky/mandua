@@ -310,10 +310,28 @@ data class SetupState(
     val configured: Boolean = false,
 )
 
+/** One of those that share the notes. */
+@Serializable
+data class Device(
+    val id: String,
+    val name: String,
+    /** When, in words. */
+    val seen: String,
+    val ours: Boolean = false,
+)
+
+@Serializable
+data class DevicesState(
+    val busy: Boolean = false,
+    val error: String = "",
+    val devices: List<Device> = emptyList(),
+)
+
 /** What an event of the core is about. */
 enum class Event {
     Sync,
     Setup,
+    Devices,
 }
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -329,7 +347,13 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     private val listener =
         object : Bridge.Listener {
             override fun onEvent(event: ByteArray) {
-                onEvent(if (event.decodeToString() == "setup") Event.Setup else Event.Sync)
+                onEvent(
+                    when (event.decodeToString()) {
+                        "setup" -> Event.Setup
+                        "devices" -> Event.Devices
+                        else -> Event.Sync
+                    }
+                )
             }
         }
     private val handle = Bridge.open(root.path.encodeToByteArray(), listener)
@@ -634,6 +658,19 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun deviceCode(): String = call("deviceCode")
 
+    /** Asks the server for the devices, until [endDevices]. */
+    fun beginDevices(): DevicesState = call("beginDevices")
+
+    fun devices(): DevicesState = call("devices")
+
+    fun renameDevice(id: String, name: String): DevicesState =
+        call("renameDevice") {
+            put("id", id)
+            put("name", name)
+        }
+
+    fun endDevices(): Boolean = call("endDevices")
+
     fun startFresh(): Boolean = call("startFresh")
 
     fun beginSetup(): SetupState = call("beginSetup")
@@ -666,11 +703,13 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
          * Tells the core where to keep things. Goes before anything else.
          *
          * @param home private folder of the app.
+         * @param name what this phone is called on the other devices.
          * @param fonts files for the text of diagrams.
          */
-        fun prepare(home: File, fonts: List<File>) =
+        fun prepare(home: File, name: String, fonts: List<File>) =
             Bridge.prepare(
                 home.path.encodeToByteArray(),
+                name.encodeToByteArray(),
                 fonts.map { it.path.encodeToByteArray() }.toTypedArray(),
             )
 

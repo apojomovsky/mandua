@@ -43,6 +43,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.core.Device
+import app.mandua.core.DevicesState
 import app.mandua.core.tr
 
 /** While it is there the screen is left out of pictures and of the list of recent apps. */
@@ -308,6 +310,56 @@ fun AddDeviceScreen(actions: Actions) {
                 TextButton({ shown = !shown }) { Text(if (shown) tr("Hide") else tr("Show")) }
                 TextButton({ actions.copy(secret, secret = true) }) { Text(tr("Copy")) }
             }
+        }
+    }
+}
+
+/** Lists the devices that share the notes, and names them. */
+@Composable
+fun DevicesScreen(actions: Actions) {
+    val model = actions.model
+    val devices by model.devices.collectAsState()
+    var naming by remember { mutableStateOf<Device?>(null) }
+    DisposableEffect(model) {
+        model.beginDevices()
+        onDispose { model.endDevices() }
+    }
+    val state = devices ?: DevicesState(busy = true)
+    Column(Modifier.fillMaxSize()) {
+        Bar(tr("Devices"), actions::back)
+        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(
+                tr("These devices share your notes. Each has a complete copy."),
+                Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            for (device in state.devices) {
+                Chosen(device.name, device.seen) { if (!state.busy) naming = device }
+            }
+            if (state.error.isNotEmpty()) {
+                Text(
+                    state.error,
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            TextButton(
+                { actions.run(Command.AddDevice) },
+                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                Text(tr("Add Another Device"))
+            }
+        }
+    }
+    naming?.let { device ->
+        NameDialog(
+            tr("Name of the device"),
+            tr("Rename"),
+            device.name,
+            onDismiss = { naming = null },
+        ) {
+            model.renameDevice(device.id, it)
         }
     }
 }

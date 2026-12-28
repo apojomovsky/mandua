@@ -24,6 +24,8 @@ enum class CommandId : std::uint8_t {
   kSync,
   kSetUpSync,
   kAddDevice,
+  /** @brief Shows who shares the notes. */
+  kDevices,
   kCloseTab,
   kCloseOthers,
   kCloseRight,
@@ -175,6 +177,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kSync, "Sync Now"},
     {CommandId::kSetUpSync, "Connect to Server..."},
     {CommandId::kAddDevice, "Add Another Device..."},
+    {CommandId::kDevices, "Devices..."},
     {CommandId::kCloseTab, "Close Tab", kOneNote},
     {CommandId::kCloseOthers, "Close Other Tabs", kOneNote},
     {CommandId::kCloseRight, "Close Tabs to the Right", kOneNote},

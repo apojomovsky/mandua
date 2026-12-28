@@ -5,6 +5,10 @@
 #include <stdexcept>
 #include <utility>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 #include "mandua/language.h"
 
 namespace mandua {
@@ -19,6 +23,13 @@ std::filesystem::path FromEnvironment(const char* name) {
   const char* value = std::getenv(name);
   return value == nullptr ? std::filesystem::path() : value;
 }
+
+#ifndef _WIN32
+std::string NameOfComputer() {
+  char name[256] = {};
+  return gethostname(name, sizeof(name) - 1) == 0 ? name : "";
+}
+#endif
 
 }  // namespace
 
@@ -38,6 +49,7 @@ Places PlacesOfUser() {
   places.config = FromEnvironment("APPDATA") / "mandua";
   places.state = FromEnvironment("LOCALAPPDATA") / "mandua";
   places.keeps_state = true;
+  places.device_name = FromEnvironment("COMPUTERNAME").string();
   return places;
 #else
   places.home = FromEnvironment("HOME");
@@ -48,6 +60,7 @@ Places PlacesOfUser() {
   places.state =
       (state.is_absolute() ? state : places.home / ".local" / "state") /
       "mandua";
+  places.device_name = NameOfComputer();
   places.shown_notes = FromEnvironment("MANDUA_HOST_NOTES");
   places.shown_home = FromEnvironment("MANDUA_HOST_HOME");
   // A container only keeps the folder it was given.

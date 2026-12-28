@@ -1,6 +1,8 @@
 package app.mandua
 
 import android.app.Application
+import android.os.Build
+import android.provider.Settings
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -29,7 +31,7 @@ class MainApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        Notebook.prepare(filesDir, fonts())
+        Notebook.prepare(filesDir, deviceName(), fonts())
         languages.speak()
         ProcessLifecycleOwner.get()
             .lifecycle
@@ -51,6 +53,11 @@ class MainApplication : Application() {
                 }
             )
     }
+
+    // As the user named it in the settings of Android, or its model.
+    private fun deviceName() =
+        Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.ifBlank { null }
+            ?: Build.MODEL
 
     // The engine of diagrams and of PDF files reads files, not what is inside of the package.
     private fun fonts(): List<File> {

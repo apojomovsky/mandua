@@ -15,6 +15,7 @@
 #include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/merge.h"
+#include "mandua/sync/devices.h"
 
 #include "sqlite.h"
 #include "sync/crypto.h"
@@ -405,6 +406,11 @@ Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& key,
       "synced_at",
       std::to_string(
           std::chrono::duration_cast<std::chrono::seconds>(now).count()));
+  try {
+    CheckIn(root, remote, key);
+  } catch (const std::exception&) {
+    // The notes are synchronized, which is what matters; told the next time.
+  }
   return report;
 }
 

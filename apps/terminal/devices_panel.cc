@@ -1,0 +1,199 @@
+#include "terminal/devices_panel.h"
+
+#include <algorithm>
+#include <chrono>
+#include <iterator>
+#include <utility>
+
+#include <ftxui/component/component.hpp>
+#include <ftxui/component/component_options.hpp>
+
+#include "mandua/language.h"
+
+#include "terminal/colours.h"
+
+namespace mandua {
+namespace {
+
+using ftxui::Event;
+
+constexpr int kWidth = 64;
+// Of everything but the devices.
+constexpr int kOtherRows = 12;
+
+}  // namespace
+
+DevicesPanel::DevicesPanel(const std::filesystem::path& root,
+                           std::function<void()> wake)
+    // FTXUI shows no cursor in an empty field, so this takes its place.
+    : empty_(ftxui::Renderer([] {
+        auto cursor = ftxui::text(" ") | ftxui::focusCursorBarBlinking;
+        return ftxui::hbox({cursor, ftxui::filler()});
+      })),
+      list_(root, std::move(wake)) {
+  ftxui::InputOption option;
+  option.multiline = false;
+  option.cursor_position = &cursor_;
+  option.transform = [](ftxui::InputState state) {
+    return state.element;
+  };
+  input_ = ftxui::Input(&name_, option);
+  Add(input_);
+  Add(empty_);
+}
+
+void DevicesPanel::Refresh() {
+  state_ = list_.State();
+  const auto& devices = state_.devices;
+  if (devices.empty()) return;
+  if (std::none_of(devices.begin(), devices.end(), [this](const auto& device) {
+        return device.id == chosen_;
+      })) {
+    chosen_ = devices.front().id;
+    naming_ = false;
+  }
+}
+
+void DevicesPanel::Move(int step) {
+  const auto& devices = state_.devices;
+  if (devices.empty()) return;
+  const auto at = std::find_if(devices.begin(), devices.end(),
+                               [this](const auto& device) {
+                                 return device.id == chosen_;
+                               }) -
+                  devices.begin();
+  chosen_ = devices[static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(
+                        at + step, 0, std::ssize(devices) - 1))]
+                .id;
+}
+
+void DevicesPanel::Name() {
+  if (state_.busy) return;
+  for (const auto& device : state_.devices) {
+    if (device.id != chosen_) continue;
+    name_ = device.name;
+    cursor_ = static_cast<int>(name_.size());
+    naming_ = true;
+  }
+}
+
+void DevicesPanel::Accept() {
+  naming_ = false;
+  list_.Rename(chosen_, name_);
+}
+
+void DevicesPanel::Another() {
+  another_ = true;
+  closed_ = true;
+}
+
+bool DevicesPanel::OnEvent(Event event) {
+  Refresh();
+  if (naming_) {
+    if (event == Event::Escape) {
+      naming_ = false;
+    } else if (event == Event::Return) {
+      Accept();
+    } else {
+      input_->OnEvent(std::move(event));
+    }
+    return true;
+  }
+  if (event == Event::Escape || event == Event::Character('q')) {
+    closed_ = true;
+  } else if (event == Event::ArrowDown || event == Event::Character('j')) {
+    Move(1);
+  } else if (event == Event::ArrowUp || event == Event::Character('k')) {
+    Move(-1);
+  } else if (event == Event::Return || event == Event::Character('r') ||
+             event == Event::F2) {
+    Name();
+  } else if (event == Event::Character('a')) {
+    Another();
+  }
+  return true;
+}
+
+void DevicesPanel::Paste(std::string text) {
+  Refresh();
+  if (!naming_) return;
+  text.resize(std::min(text.find('\n'), text.size()));
+  if (!text.empty()) input_->OnEvent(Event::Character(std::move(text)));
+}
+
+void DevicesPanel::Point(const ftxui::Mouse& mouse) {
+  Refresh();
+  if (naming_) return;
+  if (mouse.button == ftxui::Mouse::WheelDown) return Move(1);
+  if (mouse.button == ftxui::Mouse::WheelUp) return Move(-1);
+  if (mouse.button != ftxui::Mouse::Left ||
+      mouse.motion != ftxui::Mouse::Pressed) {
+    return;
+  }
+  if (add_box_.Contain(mouse.x, mouse.y)) return Another();
+  if (close_box_.Contain(mouse.x, mouse.y)) {
+    closed_ = true;
+    return;
+  }
+  for (std::size_t i = 0; i < std::min(boxes_.size(), state_.devices.size());
+       ++i) {
+    if (!boxes_[i].Contain(mouse.x, mouse.y)) continue;
+    // Again on the same one names it.
+    if (std::exchange(chosen_, state_.devices[i].id) == chosen_) Name();
+    return;
+  }
+}
+
+ftxui::Component DevicesPanel::ActiveChild() {
+  if (!naming_) return nullptr;
+  return name_.empty() ? empty_ : input_;
+}
+
+ftxui::Element DevicesPanel::Draw(int columns, int rows) {
+  using namespace ftxui;  // NOLINT(google-build-using-namespace)
+  Refresh();
+  const int width = std::min(kWidth, std::max(columns - 6, 20));
+  const auto now = std::chrono::system_clock::now();
+  Elements lines;
+  boxes_.resize(state_.devices.size());
+  for (std::size_t i = 0; i < state_.devices.size(); ++i) {
+    const auto& device = state_.devices[i];
+    const bool here = device.id == chosen_;
+    auto mark = text(here ? "› " : "  ") | color(Colours().accent);
+    if (here && naming_) {
+      auto field = name_.empty() ? empty_->Render() : input_->Render();
+      lines.push_back(hbox({std::move(mark), std::move(field) | flex}) |
+                      bgcolor(Colours().raised) | reflect(boxes_[i]));
+      continue;
+    }
+    auto line =
+        hbox({std::move(mark), text(device.name) | flex_shrink, filler(),
+              text("  " + sync::SeenLabel(device, now) + " ") |
+                  color(Colours().muted)});
+    if (here) line = line | bold | bgcolor(Colours().raised) | focus;
+    lines.push_back(std::move(line) | reflect(boxes_[i]));
+  }
+  Elements all{text(Tr("Devices")) | bold | color(Colours().accent), text(""),
+               paragraph(Tr(sync::kDevicesHelp)), text("")};
+  if (!lines.empty()) {
+    all.push_back(vbox(std::move(lines)) | yframe |
+                  size(HEIGHT, LESS_THAN, std::max(rows - kOtherRows, 3)));
+    all.push_back(text(""));
+  }
+  if (state_.busy) {
+    all.push_back(text(Tr("Contacting the server…")) | color(Colours().muted));
+    all.push_back(text(""));
+  } else if (!state_.error.empty()) {
+    all.push_back(paragraph(state_.error) | color(Colours().warning));
+    all.push_back(text(""));
+  }
+  all.push_back(hbox({text(Tr("Add Another Device...")) |
+                          color(Colours().accent) | reflect(add_box_),
+                      filler(), text(Tr("Close")) | reflect(close_box_)}));
+  auto box = hbox({text(" "), vbox(std::move(all)) | flex, text(" ")}) |
+             size(WIDTH, EQUAL, width + 2) | border |
+             bgcolor(Colours().sidebar) | clear_under;
+  return vbox({text(""), hbox({filler(), std::move(box), filler()}), filler()});
+}
+
+}  // namespace mandua

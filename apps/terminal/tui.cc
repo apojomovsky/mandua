@@ -53,6 +53,7 @@
 #include "mandua/wiki_links.h"
 
 #include "terminal/colours.h"
+#include "terminal/devices_panel.h"
 #include "terminal/editor.h"
 #include "terminal/folder.h"
 #include "terminal/panes.h"
@@ -89,6 +90,7 @@ enum class Mode {
   kDiagram,
   kSettings,
   kSetup,
+  kDevices,
   kFiles,
   kMenu,
   kDate,
@@ -506,6 +508,7 @@ class Tui : public ftxui::ComponentBase {
       return wanted_.empty() ? empty_ : palette_;
     }
     if (mode_ == Mode::kSetup) return panel_;
+    if (mode_ == Mode::kDevices) return devices_;
     if (mode_ == Mode::kDate) {
       using Part = DatePicker::Part;
       if (picker_->Where() == Part::kList) {
@@ -654,6 +657,8 @@ class Tui : public ftxui::ComponentBase {
                  color(Colours().muted);
       }
       keys = Tr("↑↓ select  Ctrl+P open  Esc back");
+    } else if (mode_ == Mode::kDevices) {
+      keys = Tr("↑↓ move  ⏎ rename  a add  Esc close");
     } else if (mode_ == Mode::kSetup) {
       keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kAbout) {
@@ -734,6 +739,11 @@ class Tui : public ftxui::ComponentBase {
       // Not Placed, which would hide the cursor of its fields.
       const int columns = screen_box_.x_max - screen_box_.x_min + 1;
       screen = dbox({std::move(screen), panel_->Draw(columns)});
+    } else if (mode_ == Mode::kDevices) {
+      screen =
+          dbox({std::move(screen),
+                devices_->Draw(screen_box_.x_max - screen_box_.x_min + 1,
+                               screen_box_.y_max - screen_box_.y_min + 1)});
     }
     return std::make_shared<Canvas>(
         std::move(screen) | reflect(screen_box_),
@@ -768,7 +778,8 @@ class Tui : public ftxui::ComponentBase {
            mode_ == Mode::kFormat ||
            ((mode_ == Mode::kPalette || mode_ == Mode::kSettings ||
              mode_ == Mode::kFiles || mode_ == Mode::kSetup ||
-             mode_ == Mode::kMenu || mode_ == Mode::kDate) &&
+             mode_ == Mode::kDevices || mode_ == Mode::kMenu ||
+             mode_ == Mode::kDate) &&
             back_ == Mode::kEditor);
   }
 
@@ -938,6 +949,10 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kSetup) {
       panel_->Point(mouse);
       return ClosePanel();
+    }
+    if (mode_ == Mode::kDevices) {
+      devices_->Point(mouse);
+      return CloseDevices();
     }
     if (mode_ == Mode::kToday && today_box_.Contain(mouse.x, mouse.y)) {
       return PointToday(mouse);
@@ -1379,6 +1394,10 @@ class Tui : public ftxui::ComponentBase {
       panel_->OnEvent(std::move(event));
       return ClosePanel();
     }
+    if (mode_ == Mode::kDevices) {
+      devices_->OnEvent(std::move(event));
+      return CloseDevices();
+    }
     if (mode_ == Mode::kDate) return HandleDate(std::move(event));
     if (event == Event::F10 || event == kMenuKey) return OpenMenu();
     if (event == Event::CtrlE) return SetDate();
@@ -1672,6 +1691,7 @@ class Tui : public ftxui::ComponentBase {
 
   void Paste(std::string text) {
     if (mode_ == Mode::kSetup) return panel_->Paste(std::move(text));
+    if (mode_ == Mode::kDevices) return devices_->Paste(std::move(text));
     if (mode_ == Mode::kEditor) return tab_->editor->Paste(text);
     const auto field = mode_ == Mode::kSearch    ? search_
                        : mode_ == Mode::kName    ? name_
@@ -2094,6 +2114,26 @@ class Tui : public ftxui::ComponentBase {
     panel_.reset();
     mode_ = back_;
     Relist();
+  }
+
+  void Devices() {
+    if (!sync::DeviceJob(workspace_.Root()).ready()) return SetUpSync();
+    if (!Save()) return;
+    status_.clear();
+    devices_ = std::make_shared<DevicesPanel>(workspace_.Root(), host_.wake);
+    Add(devices_);
+    back_ = Editing() ? Mode::kEditor : Mode::kList;
+    mode_ = Mode::kDevices;
+  }
+
+  // Once the user is done with them.
+  void CloseDevices() {
+    if (!devices_->Closed()) return;
+    const bool another = devices_->WantsAnother();
+    devices_->Detach();
+    devices_.reset();
+    mode_ = back_;
+    if (another) AddDevice();
   }
 
   void Welcome(std::size_t choice) {
@@ -2605,6 +2645,7 @@ class Tui : public ftxui::ComponentBase {
         {"s", &Tui::SyncNow, CommandId::kSync, 's'},
         {"", &Tui::SetUpSync, CommandId::kSetUpSync, 0},
         {"", &Tui::AddDevice, CommandId::kAddDevice, 0},
+        {"", &Tui::Devices, CommandId::kDevices, 0},
         {"Ctrl+W", &Tui::CloseCurrent, CommandId::kCloseTab, 'w'},
         {"", &Tui::CloseOthers, CommandId::kCloseOthers, 0},
         {"", &Tui::CloseRight, CommandId::kCloseRight, 0},
@@ -4287,6 +4328,7 @@ class Tui : public ftxui::ComponentBase {
   std::size_t option_ = 0;
   // Set while a server is being set up or shared.
   std::shared_ptr<SetupPanel> panel_;
+  std::shared_ptr<DevicesPanel> devices_;
   // The whole screen, when it was last drawn.
   ftxui::Box screen_box_{0, 79, 0, 23};
   // Whether a new folder may be connected, and which choice is selected.

@@ -1,0 +1,357 @@
+#include "mandua/sync/devices.h"
+
+#include <chrono>
+#include <condition_variable>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "mandua/files.h"
+#include "mandua/places.h"
+#include "mandua/sync/http.h"
+#include "mandua/sync/sync.h"
+
+#include "sync/state.h"
+#include "test_directory.h"
+#include "test_server.h"
+
+namespace {
+
+namespace fs = std::filesystem;
+using mandua::sync::Device;
+using mandua::sync::ListDevices;
+using mandua::sync::SeenLabel;
+using std::chrono::hours;
+using std::chrono::system_clock;
+
+void CallThisComputer(const std::string& name) {
+  auto places = mandua::CurrentPlaces();
+  places.device_name = name;
+  mandua::SetPlaces(places);
+}
+
+// A new vault, which any number of folders share.
+struct Vault {
+  Vault() {
+    remote = mandua::sync::Connect(server.Access());
+    key =
+        mandua::sync::CreateVault(*remote, "correct horse", {1, 8U << 10U}).key;
+  }
+
+  // Synchronizes a folder of a computer.
+  void Sync(const TemporaryDirectory& folder, const std::string& computer) {
+    CallThisComputer(computer);
+    mandua::sync::Synchronize(folder.Path(), *remote, key);
+  }
+
+  std::vector<Device> List(const TemporaryDirectory& folder) {
+    return ListDevices(folder.Path(), *remote, key).value();
+  }
+
+  TestServer server;
+  std::unique_ptr<mandua::sync::Remote> remote;
+  mandua::sync::VaultKey key;
+};
+
+// A server as it was before records.
+class Older : public mandua::sync::Remote {
+ public:
+  explicit Older(mandua::sync::Remote& real) : real_(real) {}
+  std::optional<mandua::sync::VaultRecord> Vault() override {
+    return real_.Vault();
+  }
+  bool CreateVault(const mandua::sync::VaultRecord& vault) override {
+    return real_.CreateVault(vault);
+  }
+  std::vector<mandua::sync::RemoteObject> List() override {
+    return real_.List();
+  }
+  std::optional<mandua::sync::Blob> Get(std::string_view id) override {
+    return real_.Get(id);
+  }
+  std::optional<std::int64_t> Put(std::string_view id, std::int64_t base,
+                                  std::string_view data) override {
+    return real_.Put(id, base, data);
+  }
+
+ private:
+  mandua::sync::Remote& real_;
+};
+
+std::vector<std::string> Names(const std::vector<Device>& devices) {
+  std::vector<std::string> names;
+  for (const auto& device : devices) names.push_back(device.name);
+  return names;
+}
+
+}  // namespace
+
+TEST_CASE("devices that synchronize know each other") {
+  Vault vault;
+  const TemporaryDirectory laptop;
+  const TemporaryDirectory phone;
+  vault.Sync(laptop, "laptop");
+  vault.Sync(phone, "phone");
+
+  const auto seen = vault.List(laptop);
+  REQUIRE(Names(seen) == std::vector<std::string>{"laptop", "phone"});
+  CHECK(seen[0].ours);
+  CHECK_FALSE(seen[1].ours);
+  CHECK(seen[0].id != seen[1].id);
+  CHECK(system_clock::now() - seen[1].seen < hours(1));
+  CHECK(Names(vault.List(phone)) ==
+        std::vector<std::string>{"phone", "laptop"});
+}
+
+TEST_CASE("a device is the same after synchronizing and connecting again") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  vault.Sync(folder, "laptop");
+  const auto before = vault.List(folder);
+  vault.Sync(folder, "laptop");
+  mandua::sync::SaveConfig(folder.Path(), {vault.server.Access(), vault.key});
+  vault.Sync(folder, "laptop");
+  const auto after = vault.List(folder);
+  REQUIRE(after.size() == 1);
+  CHECK(after[0].id == before[0].id);
+}
+
+TEST_CASE("telling that a device is there wakes nobody and is rare") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
+  vault.Sync(folder, "laptop");
+  const auto objects = vault.remote->List();
+  const auto records = vault.remote->ListRecords().value();
+  REQUIRE(objects.size() == 1);
+  REQUIRE(records.size() == 1);
+  vault.Sync(folder, "laptop");
+  CHECK(vault.remote->List()[0].revision == objects[0].revision);
+  CHECK(vault.remote->ListRecords()->at(0).revision == records[0].revision);
+
+  // An hour later it tells again, and is here since the same time.
+  const auto before = vault.List(folder);
+  mandua::sync::State(folder.Path()).Set("checked_in", "1000");
+  vault.Sync(folder, "laptop");
+  CHECK(vault.remote->ListRecords()->at(0).revision > records[0].revision);
+  CHECK(vault.List(folder)[0].joined == before[0].joined);
+}
+
+TEST_CASE("any device can name another") {
+  Vault vault;
+  const TemporaryDirectory laptop;
+  const TemporaryDirectory phone;
+  vault.Sync(laptop, "laptop");
+  vault.Sync(phone, "SM-G991B");
+  const auto id = vault.List(phone)[0].id;
+  const auto rename = [&](const TemporaryDirectory& from,
+                          const std::string& name) {
+    mandua::sync::RenameDevice(from.Path(), *vault.remote, vault.key, id, name);
+  };
+  rename(laptop, "  My phone\n");
+  CHECK(vault.List(phone)[0].name == "My phone");
+  rename(phone, "Teléfono");
+  CHECK(vault.List(laptop)[1].name == "Teléfono");
+  // The name of the system does not come back.
+  mandua::sync::State(phone.Path()).Set("checked_in", "1000");
+  vault.Sync(phone, "SM-G991B");
+  CHECK(vault.List(laptop)[1].name == "Teléfono");
+
+  CHECK_THROWS_AS(rename(laptop, " \t"), std::invalid_argument);
+  CHECK_THROWS(mandua::sync::RenameDevice(laptop.Path(), *vault.remote,
+                                          vault.key, "nobody", "x"));
+  const TemporaryDirectory stranger;
+  fs::create_directories(stranger.Path() / ".mandua");
+  CHECK_THROWS(rename(stranger, "x"));
+  CHECK(vault.List(laptop)[1].name == "Teléfono");
+}
+
+TEST_CASE("names of devices cannot disturb a terminal, and are never cut") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  vault.Sync(folder, "\x1b[2Jevil\xc2\x9b");
+  CHECK(vault.List(folder)[0].name == "[2Jevil");
+  std::string longest;
+  for (int i = 0; i < 100; ++i) longest += "ñ";
+  mandua::sync::RenameDevice(folder.Path(), *vault.remote, vault.key,
+                             vault.List(folder)[0].id, longest);
+  CHECK(vault.List(folder)[0].name == longest.substr(0, 120));
+}
+
+TEST_CASE("a device without a name still has something to show") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  vault.Sync(folder, "");
+  CHECK(vault.List(folder)[0].name == "Unnamed device");
+}
+
+TEST_CASE("a server cannot make up, change or swap devices") {
+  Vault vault;
+  const TemporaryDirectory laptop;
+  const TemporaryDirectory phone;
+  vault.Sync(laptop, "laptop");
+  vault.Sync(phone, "phone");
+  const auto records = vault.remote->ListRecords().value();
+  REQUIRE(records.size() == 2);
+  const auto first = vault.remote->GetRecord(records[0].id).value();
+  const auto second = vault.remote->GetRecord(records[1].id).value();
+  // It has no names in sight.
+  CHECK(first.data.find("laptop") == std::string::npos);
+  CHECK(first.data.find("phone") == std::string::npos);
+
+  SECTION("changed") {
+    auto data = second.data;
+    data.back() = static_cast<char>(data.back() ^ 1);
+    REQUIRE(vault.remote->PutRecord(records[1].id, second.revision, data));
+    CHECK_THROWS(vault.List(laptop));
+  }
+  SECTION("swapped") {
+    REQUIRE(
+        vault.remote->PutRecord(records[1].id, second.revision, first.data));
+    CHECK_THROWS(vault.List(laptop));
+  }
+}
+
+TEST_CASE("what is not signed by its device is not believed") {
+  Vault vault;
+  const TemporaryDirectory laptop;
+  const TemporaryDirectory phone;
+  vault.Sync(laptop, "laptop");
+  vault.Sync(phone, "phone");
+  // Somebody with the key of the vault, but not with that of the device.
+  const auto records = vault.remote->ListRecords().value();
+  for (const auto& record : records) {
+    const auto blob = vault.remote->GetRecord(record.id).value();
+    auto text = mandua::sync::Unseal(vault.key, record.id, blob.data);
+    const auto at = text.find("\"phone\"");
+    if (at == std::string::npos) continue;
+    text.replace(at, 7, "\"other\"");
+    REQUIRE(vault.remote->PutRecord(
+        record.id, blob.revision,
+        mandua::sync::Seal(vault.key, record.id, text)));
+  }
+  CHECK(Names(vault.List(laptop)) == std::vector<std::string>{"laptop"});
+}
+
+TEST_CASE("a folder copied from another computer becomes another device") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  vault.Sync(folder, "old");
+  const auto before = vault.List(folder);
+  fs::remove_all(mandua::CurrentPlaces().state / "devices");
+  vault.Sync(folder, "new");
+  const auto now = vault.List(folder);
+  REQUIRE(now.size() == 2);
+  CHECK(now[0].name == "new");
+  CHECK(now[0].id != before[0].id);
+  CHECK(now[1].id == before[0].id);
+}
+
+TEST_CASE("the key of a device is only for its user, and outside the folder") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  vault.Sync(folder, "laptop");
+  const auto keys = mandua::CurrentPlaces().state / "devices";
+  int files = 0;
+  for (const auto& entry : fs::directory_iterator(keys)) {
+    ++files;
+#ifndef _WIN32
+    CHECK((entry.status().permissions() &
+           (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
+#endif
+  }
+  CHECK(files == 1);
+}
+
+TEST_CASE("without a place for secrets a folder synchronizes unlisted") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
+  auto places = mandua::CurrentPlaces();
+  places.keeps_state = false;
+  mandua::SetPlaces(places);
+  vault.Sync(folder, "container");
+  CHECK(vault.remote->List().size() == 1);
+  CHECK(vault.List(folder).empty());
+}
+
+TEST_CASE("a server of an earlier version works, and joins in when updated") {
+  Vault vault;
+  Older older(*vault.remote);
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
+  CallThisComputer("laptop");
+  const auto report =
+      mandua::sync::Synchronize(folder.Path(), older, vault.key);
+  CHECK(report.uploaded == std::vector<std::string>{"a.md"});
+  CHECK_FALSE(ListDevices(folder.Path(), older, vault.key));
+  // Without waiting for the hour.
+  CHECK(Names(vault.List(folder)) == std::vector<std::string>{"laptop"});
+}
+
+TEST_CASE("a server refuses a record that is too large") {
+  Vault vault;
+  const std::string id(64, 'a');
+  CHECK_THROWS(vault.remote->PutRecord(
+      id, 0, std::string(mandua::sync::kMaxRecordBytes + 1, 'x')));
+  CHECK(vault.remote->PutRecord(
+      id, 0, std::string(mandua::sync::kMaxRecordBytes, 'x')));
+  CHECK_FALSE(vault.remote->PutRecord(id, 0, "late"));
+}
+
+TEST_CASE("devices tell when they were seen") {
+  const auto now = system_clock::now();
+  const auto said = [now](system_clock::duration ago) {
+    return SeenLabel({"id", "x", {}, now - ago, false}, now);
+  };
+  CHECK(said(hours(1)) == "In use lately");
+  CHECK(said(hours(-5)) == "In use lately");
+  CHECK(said(hours(3)) == "Seen 3 h ago");
+  CHECK(said(hours(30)) == "Seen 1 day ago");
+  CHECK(said(hours(24 * 9)) == "Seen 9 days ago");
+  CHECK(SeenLabel({"id", "x", {}, {}, true}, now) == "This device");
+}
+
+TEST_CASE("an interface gets the devices without waiting") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  mandua::sync::SaveConfig(folder.Path(), {vault.server.Access(), vault.key});
+  vault.Sync(folder, "laptop");
+  std::mutex mutex;
+  std::condition_variable told;
+  int answers = 0;
+  mandua::sync::DeviceList list(folder.Path(), [&] {
+    const std::lock_guard lock(mutex);
+    ++answers;
+    told.notify_all();
+  });
+  const auto wait = [&](int number) {
+    std::unique_lock lock(mutex);
+    return told.wait_for(lock, std::chrono::seconds(10), [&] {
+      return answers >= number;
+    });
+  };
+  REQUIRE(wait(1));
+  auto state = list.State();
+  REQUIRE(state.devices.size() == 1);
+  CHECK(state.error.empty());
+  list.Rename(state.devices[0].id, "Desk");
+  REQUIRE(wait(2));
+  CHECK(list.State().devices[0].name == "Desk");
+  list.Rename(state.devices[0].id, "");
+  REQUIRE(wait(3));
+  state = list.State();
+  CHECK(state.error == "Give it a name");
+  CHECK(state.devices[0].name == "Desk");
+  vault.server.Stop();
+  list.Refresh();
+  REQUIRE(wait(4));
+  state = list.State();
+  CHECK_FALSE(state.error.empty());
+  CHECK(state.devices.size() == 1);
+}

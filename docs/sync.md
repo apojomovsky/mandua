@@ -37,6 +37,10 @@ Open an app and paste the code:
 *Add Another Device* shows the code again on any device that has it, and so does
 `mandua server code you@host`.
 
+*Devices...*, among the commands and in the settings of the phone, lists every device that shares
+the notes, with when it was last seen. There you can give each a name that you recognize. A
+server installed before this has to be updated for it, with the command that installed it.
+
 ## 3. Keep the passphrase and the recovery key
 
 The first device chooses the passphrase that encrypts the notes, and shows a recovery key

@@ -234,6 +234,7 @@ class Actions(
                 places.go(Place.Setup)
             }
             Command.AddDevice -> places.go(Place.AddDevice)
+            Command.Devices -> places.go(Place.Devices)
             Command.Backlinks -> model.change(settings.copy(backlinks = !settings.backlinks))
             Command.LivePreview -> model.change(settings.copy(livePreview = !settings.livePreview))
             Command.FormatBar -> model.change(settings.copy(formatBar = !settings.formatBar))

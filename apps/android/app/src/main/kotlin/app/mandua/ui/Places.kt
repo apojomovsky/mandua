@@ -22,6 +22,8 @@ sealed interface Place {
 
     @Serializable data object AddDevice : Place
 
+    @Serializable data object Devices : Place
+
     @Serializable data object Settings : Place
 
     @Serializable data object About : Place

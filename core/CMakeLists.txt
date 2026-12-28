@@ -43,8 +43,8 @@ else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/http.cc
-            src/sync/identity.cc src/sync/server_store.cc src/sync/setup.cc
+add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/http.cc
+            src/sync/identity.cc src/sync/secret_files.cc src/sync/server_store.cc src/sync/setup.cc
             src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc)
 target_include_directories(mandua_sync PRIVATE src)
 find_package(Threads REQUIRED)

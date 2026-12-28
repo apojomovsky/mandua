@@ -9,8 +9,12 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "mandua/files.h"
+#include "mandua/places.h"
 #include "mandua/settings.h"
+#include "mandua/sync/http.h"
 #include "mandua/sync/setup.h"
+#include "mandua/sync/sync.h"
+#include "mandua/sync/vault.h"
 
 #include "terminal/tui.h"
 #include "test_directory.h"
@@ -272,4 +276,71 @@ TEST_CASE("terminal setup: a new folder can start fresh, and remembers it") {
   writing.Press(Event::Return);
   writing.Press(Event::Escape, 2);
   CHECK_FALSE(writing.Says("Start Fresh"));
+}
+
+TEST_CASE("terminal devices: they are listed, named and added") {
+  const TestServer server;
+  const TemporaryDirectory here;
+  const TemporaryDirectory there;
+  const auto remote = mandua::sync::Connect(server.Access());
+  const auto key =
+      mandua::sync::CreateVault(*remote, kPassphrase, {1, 8U << 10U}).key;
+  auto places = mandua::CurrentPlaces();
+  for (const auto* folder : {&there, &here}) {
+    mandua::sync::SaveConfig(folder->Path(), {server.Access(), key});
+    places.device_name = folder == &here ? "laptop" : "SM-G991B";
+    mandua::SetPlaces(places);
+    mandua::sync::Synchronize(folder->Path(), *remote, key);
+  }
+  const App app(here.Path());
+  app.Command("Devices");
+  CHECK(app.Says("These devices share your notes"));
+  REQUIRE(app.Shows("laptop"));
+  CHECK(app.Says("This device"));
+  CHECK(app.Says("In use lately"));
+
+  // Changing one's mind changes nothing.
+  app.Press(Event::ArrowDown);
+  app.Press(Event::Return);
+  app.Type("X");
+  CHECK(app.Says("SM-G991BX"));
+  app.Press(Event::Escape);
+  CHECK_FALSE(app.Says("SM-G991BX"));
+
+  app.Press(Event::Return);
+  app.Press(Event::Backspace, 8);
+  CHECK(app.Cursor() > 0);
+  app.Paste("My phone\n");
+  app.Press(Event::Return);
+  REQUIRE(app.Shows("My phone"));
+  CHECK_FALSE(app.Says("SM-G991B"));
+  CHECK(app.Says("laptop"));
+
+  SECTION("adding one shows the code") {
+    app.Type("a");
+    CHECK(app.Says("Add another device"));
+    app.Press(Event::Return);
+    CHECK(app.copied == server.Code());
+  }
+  SECTION("with the mouse") {
+    app.Click("laptop");
+    app.Click("laptop");
+    app.Type("!");
+    CHECK(app.Says("laptop!"));
+    app.Press(Event::Escape);
+    app.Click("Close");
+    CHECK_FALSE(app.Says("These devices share"));
+  }
+  SECTION("closing it") {
+    app.Press(Event::Escape);
+    CHECK_FALSE(app.Says("These devices share"));
+  }
+}
+
+TEST_CASE("terminal devices: without a server it offers to connect") {
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
+  const App app(folder.Path());
+  app.Command("Devices");
+  CHECK(app.Says("Connect to your server"));
 }

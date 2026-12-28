@@ -3,6 +3,7 @@
 //   GET     /v1/objects           JSON [[id, revision], ...]
 //   GET     /v1/objects/<id>      sealed bytes, revision in a header
 //   PUT     /v1/objects/<id>?base=<revision>
+//   The same three requests for /v1/records, which change nothing below
 //   GET     /v1/changes?since=<revision>  latest revision, once later
 #include "mandua/sync/http.h"
 
@@ -37,6 +38,7 @@ using Json = nlohmann::json;
 
 constexpr const char* kRevisionHeader = "X-Mandua-Revision";
 constexpr const char* kObjectPath = "/v1/objects/([0-9a-f]{64})";
+constexpr const char* kRecordPath = "/v1/records/([0-9a-f]{64})";
 constexpr const char* kBinary = "application/octet-stream";
 constexpr const char* kJson = "application/json";
 
@@ -64,6 +66,23 @@ VaultRecord Decode(const std::string& text) {
           json.at("memory").get<std::uint64_t>(),
           Unhex(json.at("passphrase").get<std::string>()),
           Unhex(json.at("recovery").get<std::string>())};
+}
+
+std::string Encode(const std::vector<RemoteObject>& objects) {
+  Json json = Json::array();
+  for (const auto& object : objects) {
+    json.push_back({object.id, object.revision});
+  }
+  return json.dump();
+}
+
+std::vector<RemoteObject> DecodeList(const std::string& text) {
+  std::vector<RemoteObject> objects;
+  for (const auto& entry : Json::parse(text)) {
+    objects.push_back(
+        {entry.at(0).get<std::string>(), entry.at(1).get<std::int64_t>()});
+  }
+  return objects;
 }
 
 std::int64_t Number(const std::string& text) {
@@ -153,30 +172,32 @@ class HttpRemote : public Remote {
   }
 
   std::vector<RemoteObject> List() override {
-    const auto response = Check(Ready().Get(prefix_ + "/v1/objects"), {200});
-    std::vector<RemoteObject> objects;
-    for (const auto& entry : Json::parse(response.body)) {
-      objects.push_back(
-          {entry.at(0).get<std::string>(), entry.at(1).get<std::int64_t>()});
-    }
-    return objects;
+    return DecodeList(Check(Ready().Get(prefix_ + "/v1/objects"), {200}).body);
   }
 
   std::optional<Blob> Get(std::string_view id) override {
-    const auto response = Check(Ready().Get(Object(id)), {200, 404});
+    return GetFrom("/v1/objects/", id);
+  }
+
+  std::optional<std::vector<RemoteObject>> ListRecords() override {
+    const auto response =
+        Check(Ready().Get(prefix_ + "/v1/records"), {200, 404});
     if (response.status == 404) return std::nullopt;
-    return Blob{Number(response.get_header_value(kRevisionHeader)),
-                response.body};
+    return DecodeList(response.body);
+  }
+
+  std::optional<Blob> GetRecord(std::string_view id) override {
+    return GetFrom("/v1/records/", id);
+  }
+
+  std::optional<std::int64_t> PutRecord(std::string_view id, std::int64_t base,
+                                        std::string_view data) override {
+    return PutInto("/v1/records/", id, base, data);
   }
 
   std::optional<std::int64_t> Put(std::string_view id, std::int64_t base,
                                   std::string_view data) override {
-    const auto response =
-        Check(Ready().Put(Object(id) + "?base=" + std::to_string(base),
-                          data.data(), data.size(), kBinary),
-              {200, 409});
-    if (response.status == 409) return std::nullopt;
-    return Number(response.get_header_value(kRevisionHeader));
+    return PutInto("/v1/objects/", id, base, data);
   }
 
   std::optional<std::int64_t> WaitForChange(std::int64_t since) override {
@@ -197,8 +218,23 @@ class HttpRemote : public Remote {
     return client_;
   }
 
-  std::string Object(std::string_view id) const {
-    return prefix_ + "/v1/objects/" + std::string(id);
+  std::optional<Blob> GetFrom(const char* place, std::string_view id) {
+    const auto response =
+        Check(Ready().Get(prefix_ + place + std::string(id)), {200, 404});
+    if (response.status == 404) return std::nullopt;
+    return Blob{Number(response.get_header_value(kRevisionHeader)),
+                response.body};
+  }
+
+  std::optional<std::int64_t> PutInto(const char* place, std::string_view id,
+                                      std::int64_t base,
+                                      std::string_view data) {
+    const auto response = Check(Ready().Put(prefix_ + place + std::string(id) +
+                                                "?base=" + std::to_string(base),
+                                            data.data(), data.size(), kBinary),
+                                {200, 409});
+    if (response.status == 409) return std::nullopt;
+    return Number(response.get_header_value(kRevisionHeader));
   }
 
   httplib::Response Check(const httplib::Result& result,
@@ -308,19 +344,46 @@ void HttpServer::Prepare(Remote& storage, const std::string& token) {
   });
   server.Get("/v1/objects",
              [&storage](const auto&, httplib::Response& response) {
-               Json objects = Json::array();
-               for (const auto& object : storage.List()) {
-                 objects.push_back({object.id, object.revision});
-               }
-               response.set_content(objects.dump(), kJson);
+               response.set_content(Encode(storage.List()), kJson);
              });
-  server.Get(kObjectPath, [&storage](const httplib::Request& request,
-                                     httplib::Response& response) {
-    if (const auto blob = storage.Get(request.matches[1].str())) {
+  server.Get("/v1/records",
+             [&storage](const auto&, httplib::Response& response) {
+               if (const auto records = storage.ListRecords()) {
+                 response.set_content(Encode(*records), kJson);
+               } else {
+                 response.status = 404;
+               }
+             });
+  const auto answer = [](const std::optional<Blob>& blob,
+                         httplib::Response& response) {
+    if (blob) {
       response.set_header(kRevisionHeader, std::to_string(blob->revision));
       response.set_content(blob->data, kBinary);
     } else {
       response.status = 404;
+    }
+  };
+  server.Get(kObjectPath, [&storage, answer](const httplib::Request& request,
+                                             httplib::Response& response) {
+    answer(storage.Get(request.matches[1].str()), response);
+  });
+  server.Get(kRecordPath, [&storage, answer](const httplib::Request& request,
+                                             httplib::Response& response) {
+    answer(storage.GetRecord(request.matches[1].str()), response);
+  });
+  server.Put(kRecordPath, [&storage](const httplib::Request& request,
+                                     httplib::Response& response) {
+    if (request.body.size() > kMaxRecordBytes) {
+      response.status = 413;
+      return;
+    }
+    const auto revision = storage.PutRecord(
+        request.matches[1].str(), Number(request.get_param_value("base")),
+        request.body);
+    if (revision) {
+      response.set_header(kRevisionHeader, std::to_string(*revision));
+    } else {
+      response.status = 409;
     }
   });
   server.Get(

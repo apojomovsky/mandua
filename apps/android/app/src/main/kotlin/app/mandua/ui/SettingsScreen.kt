@@ -160,6 +160,9 @@ fun SettingsScreen(actions: Actions) {
                 actions.run(Command.SetUpSync)
             }
             if (sync.connected) {
+                Chosen(tr("Devices"), tr("Those that share your notes")) {
+                    actions.run(Command.Devices)
+                }
                 Chosen(tr("Add Another Device"), tr("Show the code that connects it")) {
                     actions.run(Command.AddDevice)
                 }
@@ -277,7 +280,7 @@ private fun Switched(name: String, details: String, value: Boolean, onChange: (B
 }
 
 @Composable
-private fun Chosen(name: String, details: String, onClick: () -> Unit) {
+fun Chosen(name: String, details: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .clickable(onClick = onClick)
