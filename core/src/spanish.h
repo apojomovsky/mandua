@@ -195,6 +195,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Close Tab", "Cerrar pestaña"},
     {"Close Tabs to the Right", "Cerrar las pestañas de la derecha"},
     {"Close to the Right", "Cerrar las de la derecha"},
+    {"Closing the window", "Al cerrar la ventana"},
     {"Code", "Código"},
     {"Collapse", "Contraer"},
     {"Collapsed", "Contraída"},
@@ -410,6 +411,13 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Italic", "Cursiva"},
     {"Jetpack Compose, AndroidX and Kotlin",
      "Jetpack Compose, AndroidX y Kotlin"},
+    {"Keep Mandu'a running?", "¿Dejar Mandu'a en marcha?"},
+    {"Keep Running", "Dejar en marcha"},
+    {"Keep running with the window closed",
+     "Seguir en marcha con la ventana cerrada"},
+    {"Keep running with the window closed, so that devices stay up to date",
+     "Seguir en marcha con la ventana cerrada, para que los dispositivos se "
+     "mantengan al día"},
     {"Language", "Idioma"},
     {"Language (after reopening)", "Idioma (al volver a abrir)"},
     {"Last 7 days", "Últimos 7 días"},
@@ -642,6 +650,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Open", "Abrir"},
     {"Open Containing Folder", "Abrir carpeta contenedora"},
     {"Open Folder", "Abrir carpeta"},
+    {"Open Mandu'a", "Abrir Mandu'a"},
     {"Open Notes Folder", "Abrir carpeta de notas"},
     {"Open a Folder...", "Abrir una carpeta..."},
     {"Open another note first: splitting moves the tab shown",
@@ -1083,6 +1092,14 @@ inline constexpr Translation kSpanishTexts[] = {
      "otro dispositivo cualquier día."},
     {"Your notes, on your devices, encrypted end to end.",
      "Tus notas, en tus dispositivos, con cifrado de extremo a extremo."},
+    {"Your other devices stay up to date with this computer while it runs, "
+     "also with its window closed. To see it again, use its icon beside those "
+     "of the system, or open it as always. You can change this in the "
+     "settings.",
+     "Mientras esté en marcha, tus otros dispositivos se mantienen al día con "
+     "esta computadora, aunque la ventana esté cerrada. Para volver a verla, "
+     "usa su ícono, junto a los del sistema, o ábrela como siempre. Puedes "
+     "cambiarlo en la configuración."},
     {"Zoom", "Zoom"},
     {"Zoom In", "Acercar"},
     {"Zoom Out", "Alejar"},

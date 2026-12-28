@@ -59,6 +59,11 @@ another device sends one, and before closing. Turn *Automatic sync* off in the s
 synchronize only on request. A [phone](android.md) does what Android allows while the app is
 closed.
 
+On Linux, closing the window of the desktop app leaves it running once a device is connected,
+with an icon beside those of the system. It asks the first time, and *Keep running with the
+window closed* in the settings changes it. `Ctrl+Q` ends it. A computer that sleeps does not
+synchronize.
+
 The apps show the state of synchronization, such as *Up to date*, *Changes to send* or
 *Only on this computer*, and name what arrives. Click or tap that to synchronize now, press
 `s` in the terminal app, or run `mandua sync`. On the desktop, point at it for details.

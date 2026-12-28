@@ -367,6 +367,7 @@ void MainFrame::ReadServer() {
 }
 
 void MainFrame::ShowConnection() {
+  TellTray();
   const Theme& colours = Colours();
   Bar::Item item;
   // In the corner while there is no sidebar.
@@ -436,12 +437,21 @@ void MainFrame::SyncCommand() {
 
 void MainFrame::SetUpSync(wxWindow* parent) {
   documents_->SaveAll();
-  SyncDialog dialog(parent, root_, [this] {
-    RequestSync();
-  });
+#ifdef __WXGTK__
+  bool* stay_open = &settings_.stay_open;
+#else
+  bool* stay_open = nullptr;
+#endif
+  SyncDialog dialog(
+      parent, root_,
+      [this] {
+        RequestSync();
+      },
+      stay_open);
   sync_dialog_ = &dialog;
   dialog.ShowModal();
   sync_dialog_ = nullptr;
+  SaveSettings(root_, settings_);
   RefreshBoard();
 }
 
@@ -1704,6 +1714,10 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
     return;
   }
   SaveLayout();
+  if (event.CanVeto() && Stays()) {
+    event.Veto();
+    return StayHidden();
+  }
   autosave_.Stop();
   recount_.Stop();
   // Sending the last edits may take a few seconds.
@@ -1711,6 +1725,7 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   workspace_.OnChange({});
   sync_.reset();
 #ifdef __WXGTK__
+  tray_.reset();
   // Another window may take its place.
   notifier_.reset();
 #endif

@@ -29,6 +29,8 @@ NAMES = {
     "core/include/mandua/commands.h": r'\{CommandId::\w+,\s*"([^"]+)"',
     KOTLIN + "/kotlin/app/mandua/Command.kt": r'\w+\("([^"]+)"\)',
 }
+# Only what is marked is shown there: the rest are words of protocols.
+PROTOCOLS = {"apps/desktop/tray.cc"}
 # Words that no language changes, code of others, and mistakes of our own.
 EXCUSED = [
     r"^ ?Mandu'a",
@@ -155,7 +157,7 @@ def main():
         for line, text, marked in literals(path):
             if marked:
                 used.setdefault(text, f"{name}:{line}")
-            elif not looks_shown(text) or name in NAMES:
+            elif not looks_shown(text) or name in NAMES or name in PROTOCOLS:
                 continue
             elif not any(re.search(excuse, text) for excuse in EXCUSED):
                 problems.append(f"{name}:{line}: not translated: {text!r}")

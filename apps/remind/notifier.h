@@ -24,7 +24,8 @@ struct Handlers {
   /** @brief A note was changed. Optional. */
   std::function<void()> changed = {};
   /** @brief Shows the task of a notification, or what is due if Reminders does
-   * not find it. `token` lets a window come to the front; possibly empty. */
+   * not find it, or only the window if `tag` is empty. `token` lets it come to
+   * the front; possibly empty. */
   std::function<void(const std::string& tag, const std::string& token)> open =
       {};
   /** @brief Another one took its place. Optional. */
@@ -64,7 +65,7 @@ void StopBackground(const std::filesystem::path& root);
 
 /** @brief Asks the app that is open to show the task of a notification.
  * @param root Its notes.
- * @param tag Tag of the notification.
+ * @param tag Tag of the notification; empty to show only the window.
  * @param token What lets its window come to the front; possibly empty.
  * @return False if none is open.
  */
