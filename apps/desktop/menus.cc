@@ -3,7 +3,10 @@
 #include <wx/defs.h>
 
 #ifdef __WXGTK__
+#include <gdk/gdkx.h>
 #include <gtk/gtk.h>
+
+#include <cstring>
 #endif
 
 namespace mandua::gui {
@@ -51,6 +54,39 @@ gboolean Press(GtkWidget* bar, GdkEventButton* event, gpointer) {
   return TRUE;
 }
 
+// Whether the window with the keyboard is one of this app.
+bool Active(GdkWindow* root) {
+  int length = 0;
+  guchar* data = nullptr;
+  if (!gdk_property_get(root, gdk_atom_intern("_NET_ACTIVE_WINDOW", FALSE),
+                        gdk_atom_intern("WINDOW", FALSE), 0, sizeof(gulong),
+                        FALSE, nullptr, nullptr, &length, &data)) {
+    return true;
+  }
+  gulong window = 0;
+  if (length >= static_cast<int>(sizeof(window))) {
+    std::memcpy(&window, data, sizeof(window));
+  }
+  g_free(data);
+  return gdk_x11_window_lookup_for_display(gdk_window_get_display(root),
+                                           window) != nullptr;
+}
+
+// GTK hears nothing of the keyboard while a menu is open, but the desktop tells
+// everybody who has it.
+GdkFilterReturn Leave(GdkXEvent* native, GdkEvent*, gpointer data) {
+  const auto& event = *static_cast<XEvent*>(native);
+  if (event.type != PropertyNotify ||
+      event.xproperty.atom != gdk_x11_get_xatom_by_name("_NET_ACTIVE_WINDOW")) {
+    return GDK_FILTER_CONTINUE;
+  }
+  auto* open = gtk_grab_get_current();
+  if (GTK_IS_MENU_SHELL(open) && !Active(static_cast<GdkWindow*>(data))) {
+    gtk_menu_shell_cancel(GTK_MENU_SHELL(open));
+  }
+  return GDK_FILTER_CONTINUE;
+}
+
 }  // namespace
 #endif
 
@@ -74,6 +110,12 @@ void ImproveMenus() {
   };
   g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0,
                              watch, nullptr, nullptr);
+  auto* root = gdk_get_default_root_window();
+  if (!GDK_IS_X11_WINDOW(root)) return;
+  gdk_window_set_events(root,
+                        static_cast<GdkEventMask>(gdk_window_get_events(root) |
+                                                  GDK_PROPERTY_CHANGE_MASK));
+  gdk_window_add_filter(root, Leave, root);
 #endif
 }
 

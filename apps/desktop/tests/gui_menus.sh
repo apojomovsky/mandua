@@ -99,6 +99,23 @@ xdotool click 1
 sleep 0.15
 [ -z "$(menu)" ] || fail "the second menu did not close"
 
+# Going to another window closes it, also where the desktop itself has the keys
+# for that, as then no key comes here.
+xdotool mousemove 208 38 click 1
+sleep 0.3
+[ -n "$(menu)" ] || fail "the menu did not open"
+import -window root "$shots/view.png"
+xmessage -name other "Another window" &
+other=$!
+eventually xdotool search --onlyvisible --name other
+xdotool windowfocus "$(xdotool search --onlyvisible --name other | head -n 1)"
+sleep 0.5
+[ -z "$(menu)" ] || fail "the menu stayed over another window"
+kill "$other"
+sleep 0.3
+xdotool windowactivate --sync "$window"
+sleep 0.3
+
 # Pressing, dragging and letting go picks a command, as ever.
 xdotool mousemove 67 38 mousedown 1
 sleep 0.7

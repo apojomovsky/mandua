@@ -142,14 +142,28 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   toggle(Tr("System title bar (after reopening)"), &Settings::system_title_bar);
 #endif
   heading(Tr("Editor"));
-  wxArrayString fonts = wxFontEnumerator::GetFacenames();
-  fonts.Sort();
   const wxString font = wxString::FromUTF8(settings.editor_font.c_str());
-  if (fonts.Index(font) == wxNOT_FOUND) fonts.Insert(font, 0);
-  choice(Tr("Editor font"), fonts, font,
-         [&settings](int, const wxString& value) {
-           settings.editor_font = value.utf8_string();
-         });
+  auto* fonts = choice(Tr("Editor font"), wxArrayString(1, &font), font,
+                       [&settings](int, const wxString& value) {
+                         settings.editor_font = value.utf8_string();
+                       });
+  // As wide with one as with all of them.
+  fonts->SetMinSize(wxSize(Px(this, 180), -1));
+  // There may be hundreds, which take longer than all the rest: they come once
+  // the window is there.
+  body_->Bind(wxEVT_PAINT,
+              [this, fonts, font, asked = false](wxPaintEvent& event) mutable {
+                event.Skip();
+                if (std::exchange(asked, true)) return;
+                CallAfter([fonts, font] {
+                  wxArrayString names = wxFontEnumerator::GetFacenames();
+                  names.Sort();
+                  if (names.Index(font) == wxNOT_FOUND) names.Insert(font, 0);
+                  const wxString chosen = fonts->GetStringSelection();
+                  fonts->Set(names);
+                  fonts->SetStringSelection(chosen);
+                });
+              });
   number(Tr("Font size"), &Settings::font_size, 8, 32, 1);
   number(Tr("Column width"), &Settings::line_width, 480, 1600, 20);
   toggle(Tr("Live preview"), &Settings::live_preview);

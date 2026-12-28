@@ -148,6 +148,9 @@ menu {
 }
 menu menuitem { padding: 4px 10px; border-radius: 6px; }
 menu menuitem:hover { background-color: @row@; color: @bright@; }
+menu menuitem check, menu menuitem check:checked, menu menuitem check:hover {
+  background-color: transparent; border-color: transparent; color: @accent@;
+}
 menu separator { background-color: @outline@; min-height: 1px; margin: 4px 6px; }
 menu accelerator { color: @muted@; }
 scrollbar, scrollbar trough { background-color: transparent; border: none; }
