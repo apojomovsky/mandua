@@ -1,5 +1,5 @@
 name: dev-image
-description: Gets the development image, from the cache of GitHub if it did not change.
+description: Gets the development image and the compiled libraries that the job "prepare" left ready.
 runs:
   using: composite
   steps:
@@ -7,7 +7,8 @@ runs:
     - id: image
       shell: bash
       run: echo "name=$(make -s print-image)" >>"$GITHUB_OUTPUT"
-    # With this name, make finds it and does not build it again.
+    # With this name, make finds it and does not build it again. Only "prepare" saves it:
+    # a copy from each job would fill the cache of the repository.
     - uses: docker/build-push-action@v7.4.0
       with:
         context: engine
@@ -15,12 +16,10 @@ runs:
         load: true
         tags: ${{ steps.image.outputs.name }}
         cache-from: type=gha,scope=dev
-        cache-to: type=gha,mode=max,scope=dev
-    # The libraries, compiled.
-    - uses: actions/cache@v6.1.0
+    - uses: actions/cache/restore@v6.1.0
       with:
         path: |
           .cache/vcpkg
           .cache/downloads
-        key: vcpkg-${{ github.job }}-${{ hashFiles('vcpkg.json', 'docker/*.Dockerfile') }}
+        key: vcpkg-${{ hashFiles('vcpkg.json', 'docker/dev.Dockerfile', 'engine/*') }}
         restore-keys: vcpkg-
