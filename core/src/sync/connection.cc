@@ -43,7 +43,8 @@ std::string ConnectionCode(const ServerAccess& server) {
   if (!server.url.starts_with(kHttps) ||
       server.fingerprint.size() != kFingerprintBytes ||
       token.size() != kTokenBytes) {
-    throw std::invalid_argument(Tr("This server has no connection code"));
+    throw std::invalid_argument(
+        Tr("Your always-on device has no connection code"));
   }
   const std::string secret = server.fingerprint + token;
   std::string letters(kSecretLetters + 1, '\0');

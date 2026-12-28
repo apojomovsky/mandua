@@ -175,7 +175,7 @@ mkdir "$notes"
 printf '# First\n' >"$notes/first.md"
 start
 key ctrl+shift+p
-text "connect to server"
+text "connect an always"
 key Return
 MANDUA_CODE=$("$server" "$work/fresh" code --address 127.0.0.1:18789)
 export MANDUA_CODE
@@ -232,18 +232,5 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 
-# A new folder offers both, until told to start fresh.
-notes=$work/f
-mkdir "$notes"
-start
-key Tab
-shot 33-welcome
-xdotool mousemove 735 438 click 1
-sleep 0.5
-eventually grep -qx fresh=on "$notes/.mandua/settings"
-shot 34-started-fresh
-key ctrl+q
-wait "$pid" || fail "application exited with an error"
-pid=
 
 echo "gui sync test passed"

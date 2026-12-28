@@ -95,9 +95,10 @@ sync::VaultKey Unlock(sync::Remote& remote,
       }
     }
   }
-  std::cerr << Tr("This server is new. Choose a passphrase: it encrypts your "
-                  "notes, and your other devices will ask for it.")
-            << '\n';
+  std::cerr
+      << Tr("Your always-on device is new. Choose a passphrase: it encrypts "
+            "your notes, and your other devices will ask for it.")
+      << '\n';
   const auto passphrase = Secret("MANDUA_PASSPHRASE", Tr("Passphrase"));
   if (std::getenv("MANDUA_PASSPHRASE") == nullptr &&
       Secret(nullptr, Tr("Passphrase again")) != passphrase) {

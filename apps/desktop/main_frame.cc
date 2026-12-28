@@ -2,10 +2,12 @@
 
 #include <wx/datetime.h>
 #include <wx/dcbuffer.h>
+#include <wx/dirdlg.h>
 #include <wx/eventfilter.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
+#include <wx/utils.h>
 #include <wx/weakref.h>
 
 #include <algorithm>
@@ -114,9 +116,10 @@ constexpr int kClockPause = 10000;
 
 }  // namespace
 
-MainFrame::MainFrame(const std::filesystem::path& root)
+MainFrame::MainFrame(const std::filesystem::path& root, Open open)
     : wxFrame(nullptr, wxID_ANY, "Mandu'a"),
       root_(root),
+      open_(std::move(open)),
       workspace_(root),
       settings_(LoadSettings(root)),
       board_(workspace_),
@@ -300,7 +303,7 @@ MainFrame::MainFrame(const std::filesystem::path& root)
     RefreshSidebar();
   });
   ShowCurrent();
-  if (settings_.start_home && !welcome_->IsShown()) HomeCommand();
+  if (settings_.start_home) HomeCommand();
   Centre();
   if (settings_.maximized) Maximize();
   // The session may end without closing the window.
@@ -373,10 +376,10 @@ void MainFrame::ShowConnection() {
   const wxString folder = IsNotesFolder(root_) ? wxString() : path + "    ";
   if (server_.empty()) {
     item.colour = colours.muted;
-    item.text = Tr("On this computer only");
+    item.text = Tr("Only on this computer");
     item.more = folder;
     item.hint =
-        Tr("These notes are not connected to a server\nClick to connect them");
+        Tr("These notes are not on any other device\nClick to connect one");
     item.hint += "\n" + Tr("Notes in {0}", path);
     return show(std::move(item));
   }
@@ -435,7 +438,7 @@ void MainFrame::SetUpSync(wxWindow* parent) {
   sync_dialog_ = &dialog;
   dialog.ShowModal();
   sync_dialog_ = nullptr;
-  OfferSetup();
+  RefreshBoard();
 }
 
 void MainFrame::AddDeviceCommand() {
@@ -447,18 +450,37 @@ void MainFrame::DevicesCommand() {
   if (DevicesDialog(this, root_).ShowThem()) AddDeviceCommand();
 }
 
-void MainFrame::StartFresh() {
+void MainFrame::StartHere() {
   settings_.started_fresh = true;
-  SaveSettings(root_, settings_);
-  OfferSetup();
+  Guard([this] {
+    SaveSettings(root_, settings_);
+  });
+  RefreshBoard();
 }
 
-void MainFrame::OfferSetup() {
-  const bool offer = Current() == nullptr && sync::OffersSetup(root_);
-  if (offer == welcome_->IsShown()) return;
-  welcome_->Show(offer);
-  empty_->Layout();
-  empty_->Refresh();
+void MainFrame::ChooseFolder() {
+  wxDirDialog chooser(this, Tr("Choose the folder of your notes"),
+                      wxGetHomeDir(), wxDD_DIR_MUST_EXIST);
+  if (chooser.ShowModal() != wxID_OK) return;
+  Guard([&] {
+    const auto folder = PathFromUtf8(chooser.GetPath().utf8_string());
+    const auto notes = LookAtFolder(folder);
+    const Question::Words words{
+        Tr("Use {0}?", Utf(ShortPath(folder))),
+        Trn(notes,
+            "It has {0} note. Nothing is moved or converted. Mandu'a "
+            "keeps its settings there, in a hidden folder.",
+            "It has {0} notes. Nothing is moved or converted. Mandu'a keeps "
+            "its settings there, in a hidden folder."),
+        Tr("Use This Folder"), Tr("Cancel")};
+    if (!Question(this, Tr("Use this folder"), words, /*harmless=*/true)
+             .Ask()) {
+      return;
+    }
+    if (!documents_->SaveAll()) return;
+    RememberNotesFolder(folder);
+    open_(folder);
+  });
 }
 
 void MainFrame::RequestSync() {
@@ -691,7 +713,6 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
     };
     line("Mandu'a", 24, wxFONTWEIGHT_BOLD, colours.bright);
     line(Tr("your second brain"), 12, wxFONTWEIGHT_NORMAL, colours.muted);
-    if (welcome_->IsShown()) return;
     top += Px(panel, 20);
     for (const auto& hint :
          {"Ctrl+N   " + Tr("new note"), "Ctrl+P   " + Tr("quick open"),
@@ -704,28 +725,6 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
     event.Skip();
   });
 
-  welcome_ = new wxPanel(panel);
-  auto* choices = new wxBoxSizer(wxVERTICAL);
-  const auto choice = [&](const wxString& label, void (MainFrame::*run)()) {
-    auto* button = new wxButton(welcome_, wxID_ANY, label);
-    button->Bind(wxEVT_BUTTON, [this, run](wxCommandEvent&) {
-      Guard([this, run] {
-        (this->*run)();
-      });
-    });
-    choices->Add(button, 0, wxEXPAND | wxBOTTOM, Px(this, 10));
-  };
-  choice(Tr("Start Fresh"), &MainFrame::StartFresh);
-  choice(Tr("Connect to Server"), &MainFrame::SetUpSyncCommand);
-  welcome_->SetSizer(choices);
-  welcome_->Hide();
-  // Below the name, which is drawn from the middle too.
-  auto* column = new wxBoxSizer(wxVERTICAL);
-  column->AddStretchSpacer(1);
-  column->AddSpacer(Px(this, 140));
-  column->Add(welcome_, 0, wxALIGN_CENTRE_HORIZONTAL);
-  column->AddStretchSpacer(1);
-  panel->SetSizer(column);
   return panel;
 }
 
@@ -820,7 +819,6 @@ void MainFrame::RefreshSidebar() {
   }
   tree_->SetItems(std::move(items),
                   Current() ? Utf(Current()->Id()) : wxString());
-  OfferSetup();
   RefreshBacklinks();
   RefreshBoard();
 }
@@ -832,7 +830,6 @@ void MainFrame::ShowCurrent() {
   board_panel_->Show(board_open_);
   ArrangeSidebar();
   if (document == nullptr) find_bar_->Hide();
-  OfferSetup();
   LayoutContent();
   message_.clear();
   visits_.Show(document != nullptr ? document->Id() : std::string());
@@ -1663,6 +1660,10 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   Hide();
   workspace_.OnChange({});
   sync_.reset();
+#ifdef __WXGTK__
+  // Another window may take its place.
+  notifier_.reset();
+#endif
   // Tearing down the tabs must not call back into a half-destroyed window.
   documents_->SetHandlers({});
   wheel_.reset();

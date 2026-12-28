@@ -175,7 +175,10 @@ fun SetupScreen(actions: Actions) {
             }
             Gap(8)
             if (state.busy) {
-                Text(tr("Contacting the server\u2026"), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    tr("Contacting your device\u2026"),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
             } else if (state.error.isNotEmpty()) {
                 Text(
@@ -217,7 +220,7 @@ fun HomeBlocked(actions: Actions, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(
             tr(
-                "Android does not let Mandu'a reach computers of your own network. If your server is there, allow access to nearby devices."
+                "Android does not let Mandu'a reach devices of your own network. If your always-on device is there, allow access to nearby devices."
             ),
             Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
@@ -295,7 +298,7 @@ fun AddDeviceScreen(actions: Actions) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text(
                 tr(
-                    "On the other device choose Connect to Server and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code gives access to the server: send it only to yourself."
+                    "On the other device choose Connect an Always-On Device and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code gives access to your always-on device: send it only to yourself."
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )

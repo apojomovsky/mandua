@@ -126,6 +126,8 @@ data class Board(
     val count: Int = 0,
     val day: String = "",
     val dayName: String = "",
+    /** Whether there is nothing yet, and what to do is shown instead of the rows. */
+    val welcome: Boolean = false,
     val found: Boolean = true,
     /** Where a new one went. */
     val added: String = "",
@@ -312,7 +314,6 @@ data class Colours(
 @Serializable
 data class SyncState(
     val connected: Boolean = false,
-    val offersSetup: Boolean = false,
     val state: String = "off",
     val label: String = "",
     val progress: String = "",

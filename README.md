@@ -99,7 +99,8 @@ do. Renaming a note also updates the `[[links]]` to it in other notes.
 If you come from Obsidian, `[[links]]` and `[[links|with a label]]` work. Front matter,
 `![[embeds]]` and plugins have no special support.
 
-Without a folder, `mandua` and `mandua gui` use `~/mandua-notes`.
+Without a folder, `mandua` and `mandua gui` use `~/mandua-notes`. While it is empty, the home of
+both apps also lets you choose another.
 
 ## Synchronize your devices
 
@@ -110,7 +111,8 @@ where you run this:
 mandua server install you@host
 ```
 
-1. It prints a **connection code**. On each device, choose *Connect to Server* and paste it.
+1. It prints a **connection code**. The apps call the server your
+   *always-on device*. On each device, choose *Connect an Always-On Device* and paste it.
 2. On the first device, choose a passphrase and save the **recovery key**, which is shown once.
    The other devices ask for either one.
 

@@ -110,7 +110,7 @@ TEST_CASE("status tells how the folder and the server are") {
   CHECK(About(mandua::LookAtEverything(notes), "Server").fix == "mandua sync");
   mandua::sync::Synchronize(notes, *remote, key);
   all = mandua::LookAtEverything(notes);
-  CHECK(About(all, "Server").text.find("answers. Synced just now") !=
+  CHECK(About(all, "Server").text.find("answers. Up to date") !=
         std::string::npos);
   CHECK(About(all, "Server").fix.empty());
 

@@ -156,7 +156,16 @@ struct Item {
 };
 
 // What a name is asked for.
-enum class Naming { kNote, kFolder, kRename, kCommand, kExport, kTask, kList };
+enum class Naming {
+  kNote,
+  kFolder,
+  kRename,
+  kCommand,
+  kExport,
+  kTask,
+  kList,
+  kOpen
+};
 
 std::string FolderOf(const std::string& path) {
   const auto slash = path.find_last_of('/');
@@ -376,8 +385,14 @@ std::vector<Menu> BuildMenus() {
 }
 
 // The choices of a new folder.
-constexpr const char* kWelcome[] = {Mark("Start Fresh"),
-                                    Mark("Connect to Server")};
+struct Choice {
+  const char* title;
+  const char* about;
+};
+constexpr Choice kWelcome[] = {
+    {Mark("Start Here"), Mark("They stay here and go nowhere else")},
+    {Mark("Open a Folder..."), Mark("I already have notes")},
+    {Mark("Connect..."), Mark("I already use Mandu'a somewhere else")}};
 
 // Gives everything the colours of the theme, where nothing else was chosen.
 class Canvas : public ftxui::Node {
@@ -492,7 +507,7 @@ class Tui : public ftxui::ComponentBase {
       Restore();
       Reload();
       WaitForMidnight();
-      if (host_.home && settings_.start_home && !offers_setup_) Home();
+      if (host_.home && settings_.start_home) Home();
     });
     if (host_.mouse) host_.mouse(settings_.mouse);
   }
@@ -597,9 +612,8 @@ class Tui : public ftxui::ComponentBase {
                color(Colours().muted);
     }
     if (mode_ == Mode::kList && offers_setup_ && status_.empty()) {
-      prompt = text(" " +
-                    Tr("Keep these notes here, or on a server of yours too.")) |
-               color(Colours().muted);
+      prompt =
+          text(" " + Tr("Or just press n and write.")) | color(Colours().muted);
       keys = Tr("↑↓ select  ⏎ accept  n new note  q quit");
     }
     if (mode_ == Mode::kEditor) {
@@ -662,7 +676,9 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kDate) {
       keys = Tr("↑↓ select  Tab calendar and time  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kBoard) {
-      if (HomeShown()) {
+      if (Welcomes()) {
+        keys = Tr("↑↓ select  ⏎ accept  a add a task  n new note  Esc notes");
+      } else if (HomeShown()) {
         keys =
             Tr("⏎ open  Space tick  a add a task  n new note  Esc notes  "
                "Ctrl+G tasks");
@@ -713,16 +729,18 @@ class Tui : public ftxui::ComponentBase {
           : task                       ? " " + Tr("New task:") + " "
           : list                       ? " " + Tr("New list:") + " "
           : naming_ == Naming::kFolder ? " " + Tr("New folder:") + " "
+          : naming_ == Naming::kOpen   ? " " + Tr("Folder of notes:") + " "
                                        : " " + Tr("New note:") + " ";
       prompt = hbox({text(label) | color(Colours().accent), Field(name_) | flex,
                      text(Printable(status_))});
       keys = naming_ == Naming::kCommand
                  ? Tr("⏎ run  e name  vs split  preview  qa quit  Esc cancel")
-             : exports ? Tr("⏎ export  Esc cancel")
-             : task    ? Tr("⏎ add  friday 9pm is a date  Esc cancel")
-             : list    ? Tr("⏎ accept  Esc cancel")
-             : rename  ? Tr("⏎ rename  / moves to a folder  Esc cancel")
-                       : Tr("⏎ create  / puts it in a folder  Esc cancel");
+             : exports                  ? Tr("⏎ export  Esc cancel")
+             : naming_ == Naming::kOpen ? Tr("⏎ accept  Esc cancel")
+             : task   ? Tr("⏎ add  friday 9pm is a date  Esc cancel")
+             : list   ? Tr("⏎ accept  Esc cancel")
+             : rename ? Tr("⏎ rename  / moves to a folder  Esc cancel")
+                      : Tr("⏎ create  / puts it in a folder  Esc cancel");
     } else if (mode_ == Mode::kDelete) {
       prompt =
           text(" " +
@@ -820,6 +838,11 @@ class Tui : public ftxui::ComponentBase {
 
   bool HomeShown() const {
     return BoardShown() && board_.Scope().kind == TaskScope::Kind::kHome;
+  }
+
+  // Whether the choices of a new folder are on screen.
+  bool Welcomes() const {
+    return offers_setup_ && (mode_ == Mode::kList || HomeShown());
   }
 
   // Where to go back to from what is about to be opened.
@@ -995,6 +1018,12 @@ class Tui : public ftxui::ComponentBase {
         (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown)) {
       return StepEntry(mouse.button == Mouse::WheelUp ? -1 : 1);
     }
+    if (Welcomes() && (mode_ == Mode::kList || mode_ == Mode::kBoard) &&
+        mouse.button == Mouse::Left && mouse.motion == Mouse::Pressed) {
+      for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
+        if (welcome_boxes_[i].Contain(mouse.x, mouse.y)) return Welcome(i);
+      }
+    }
     if (mode_ == Mode::kBoard && board_box_.Contain(mouse.x, mouse.y)) {
       return PointBoard(mouse);
     }
@@ -1029,11 +1058,6 @@ class Tui : public ftxui::ComponentBase {
         if (format_boxes_[i].Contain(mouse.x, mouse.y)) {
           return PickFormat(i < std::size(kFormats) ? kFormats[i].key : 'x');
         }
-      }
-    }
-    if (offers_setup_ && mode_ == Mode::kList) {
-      for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
-        if (welcome_boxes_[i].Contain(mouse.x, mouse.y)) return Welcome(i);
       }
     }
     if (menu_word_.Contain(mouse.x, mouse.y)) return OpenMenu();
@@ -1584,13 +1608,7 @@ class Tui : public ftxui::ComponentBase {
   void HandleList(const Event& event) {
     status_.clear();
     list_follow_ = true;
-    if (offers_setup_) {
-      if (event == Event::Return) return Welcome(welcome_);
-      if (event == Event::ArrowUp || event == Event::ArrowDown) {
-        welcome_ = event == Event::ArrowUp ? 0 : 1;
-        return;
-      }
-    }
+    if (ChooseWelcome(event)) return;
     if (event == Event::ArrowUp || event == Event::Character('k')) {
       Move(-1);
     } else if (event == Event::ArrowDown || event == Event::Character('j')) {
@@ -1860,6 +1878,8 @@ class Tui : public ftxui::ComponentBase {
       RunFromList(name_text_);
     } else if (event == Event::Return && naming_ == Naming::kExport) {
       ExportPdf();
+    } else if (event == Event::Return && naming_ == Naming::kOpen) {
+      OpenFolder();
     } else if (event == Event::Return && naming_ == Naming::kTask) {
       AddTask();
     } else if (event == Event::Return && naming_ == Naming::kList) {
@@ -2204,8 +2224,42 @@ class Tui : public ftxui::ComponentBase {
     if (another) AddDevice();
   }
 
+  // Asks once more, now that it is known what the folder has.
+  void OpenFolder() {
+    const auto path = TypedPath(name_text_);
+    const auto notes = LookAtFolder(path);
+    if (path != looked_at_) {
+      looked_at_ = path;
+      status_ = Tr("{0} there. ⏎ again uses it", Notes(notes));
+      return;
+    }
+    if (!Save()) return;
+    RememberNotesFolder(path);
+    if (host_.open) host_.open(path);
+  }
+
+  bool ChooseWelcome(const Event& event) {
+    if (!Welcomes()) return false;
+    const std::string key = event.is_character() ? event.input() : "";
+    const std::size_t last = std::size(kWelcome) - 1;
+    if (event == Event::Return) {
+      Welcome(welcome_);
+    } else if (event == Event::ArrowUp || key == "k") {
+      welcome_ -= welcome_ > 0 ? 1 : 0;
+    } else if (event == Event::ArrowDown || key == "j") {
+      welcome_ += welcome_ < last ? 1 : 0;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   void Welcome(std::size_t choice) {
-    if (choice == 1) return SetUpSync();
+    if (choice == 2) return SetUpSync();
+    if (choice == 1) {
+      looked_at_.clear();
+      return AskName(Naming::kOpen);
+    }
     ChangeSettings([](Settings& settings) {
       settings.started_fresh = true;
     });
@@ -2215,17 +2269,28 @@ class Tui : public ftxui::ComponentBase {
   Element WelcomeView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Elements rows{
-        text(Tr("Welcome to Mandu'a")) | bold | color(Colours().accent) |
-            hcenter,
-        text(Tr("your second brain")) | color(Colours().muted) | hcenter,
+        text(""),
+        text(Tr("Your notes and tasks live with you")) | bold |
+            color(Colours().accent),
+        text(""),
+        paragraph(Tr("There is no account, and nothing is sent to us. Notes "
+                     "are ordinary files in a folder of this computer.")),
         text("")};
-    for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
-      auto row = text(std::string(i == welcome_ ? " › " : "   ") +
-                      Tr(kWelcome[i]) + " ");
-      if (i == welcome_) row = row | bold | Picked();
-      rows.push_back(row | reflect(welcome_boxes_[i]));
+    int width = 0;
+    for (const auto& choice : kWelcome) {
+      width = std::max(width, string_width(Tr(choice.title)));
     }
-    return vbox(std::move(rows)) | center;
+    for (std::size_t i = 0; i < std::size(kWelcome); ++i) {
+      auto title = text(std::string(i == welcome_ ? " › " : "   ") +
+                        Tr(kWelcome[i].title)) |
+                   size(WIDTH, EQUAL, width + 5);
+      if (i == welcome_) title = title | bold | Picked();
+      rows.push_back(hbox({std::move(title), text("  "),
+                           paragraph(Tr(kWelcome[i].about)) |
+                               color(Colours().muted) | flex}) |
+                     reflect(welcome_boxes_[i]));
+    }
+    return hbox({text(" "), vbox(std::move(rows)) | flex, text(" ")});
   }
 
   void CopyPath() {
@@ -3347,6 +3412,8 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void RefreshBoard() {
+    offers_setup_ = query_.empty() && entries_.empty() &&
+                    sync::OffersSetup(workspace_.Root());
     const Moment now = Now();
     day_ = now.day;
     board_.Refresh(now);
@@ -3451,6 +3518,7 @@ class Tui : public ftxui::ComponentBase {
 
   // False for the keys that mean the same everywhere.
   bool HandleBoard(const Event& event) {
+    if (ChooseWelcome(event)) return true;
     const std::string key = event.is_character() ? event.input() : "";
     if (event == Event::ArrowUp || key == "k") {
       StepBoard(-1);
@@ -3555,6 +3623,10 @@ class Tui : public ftxui::ComponentBase {
     const int title_width = when_column_ - when_width - 5;
     Elements shown;
     if (HomeShown()) shown.push_back(text(" " + LongDay(day_)) | bold);
+    if (Welcomes()) {
+      shown.push_back(WelcomeView());
+      return vbox(std::move(shown));
+    }
     const auto last = std::min(rows.size(), board_top_ + height);
     for (std::size_t i = board_top_; i < last; ++i) {
       const TaskRow& row = rows[i];
@@ -4554,8 +4626,6 @@ class Tui : public ftxui::ComponentBase {
 
   void Relist() {
     entries_ = query_.empty() ? workspace_.Tree() : workspace_.Notes(query_);
-    offers_setup_ = query_.empty() && entries_.empty() &&
-                    sync::OffersSetup(workspace_.Root());
     Arrange();
     RefreshBoard();
   }
@@ -4629,6 +4699,8 @@ class Tui : public ftxui::ComponentBase {
   // Whether a new folder may be connected, and which choice is selected.
   bool offers_setup_ = false;
   std::size_t welcome_ = 0;
+  // The one that was looked at, to use it if it is accepted again.
+  std::filesystem::path looked_at_;
   ftxui::Box welcome_boxes_[std::size(kWelcome)];
   ftxui::Component search_;
   ftxui::Component name_;

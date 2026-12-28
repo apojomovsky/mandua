@@ -39,6 +39,12 @@ namespace mandua {
  */
 [[nodiscard]] std::string ShortPath(const std::filesystem::path& path);
 
+/** @brief Reads a path as somebody types it.
+ * @param typed Path in UTF-8, where `~` is the home directory.
+ * @return The path, absolute.
+ */
+[[nodiscard]] std::filesystem::path TypedPath(std::string_view typed);
+
 /** @brief Serializes writers of note files within this process.
  *
  * Held while checking a file and then replacing it, so that a save and a

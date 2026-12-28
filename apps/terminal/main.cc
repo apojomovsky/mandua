@@ -199,6 +199,90 @@ class NoFlowControl {
   bool active_;
 };
 
+// Shows the notes of a folder until the user quits. Returns another folder, if
+// that is what the user wants to see.
+std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
+  mandua::Workspace workspace(root);
+  const NoFlowControl no_flow_control;
+  auto screen = ftxui::ScreenInteractive::Fullscreen();
+  screen.TrackMouse(false);
+  screen.ForceHandleCtrlC(false);
+  screen.ForceHandleCtrlZ(false);
+  const BracketedPaste bracketed_paste;
+  MouseTracking mouse;
+  SyncLabel label;
+  // Destroyed before the screen it posts to, as is the synchronization.
+  Later autosave([&screen] {
+    screen.PostEvent(mandua::AutosaveEvent());
+  });
+  // Keeps up how long ago the last synchronization was.
+  Later clock([&screen, &clock] {
+    screen.PostEvent(ftxui::Event::Custom);
+    clock.Start(kClockPause);
+  });
+  clock.Start(kClockPause);
+  mandua::AdoptSettings(root);
+  mandua::Speak(mandua::LoadSettings(root).language);
+  const bool automatic = mandua::LoadSettings(root).auto_sync;
+  label.SetAutomatic(automatic);
+  if (!mandua::sync::DeviceJob(root).ready()) {
+    mandua::sync::AutoStatus local;
+    local.finished = true;
+    label.Set(local);
+  }
+  mandua::sync::AutoSync sync(
+      mandua::sync::DeviceJob(root),
+      [&](const mandua::sync::AutoStatus& status) {
+        label.Set(status);
+        if (mandua::sync::ChangedLocalFiles(status.report)) {
+          screen.PostEvent(mandua::NotesChangedEvent());
+        } else {
+          screen.PostEvent(ftxui::Event::Custom);
+        }
+      },
+      automatic);
+  workspace.OnChange([&sync] {
+    sync.Changed();
+  });
+  mandua::TuiHost host;
+  host.status = [&label] {
+    return label.Get();
+  };
+  host.news = [&label] {
+    return label.Take();
+  };
+  host.sync = [&label] {
+    return label.Status();
+  };
+  host.wake = [&screen] {
+    screen.PostEvent(ftxui::Event::Custom);
+  };
+  host.request = [&sync, &label] {
+    label.Ask();
+    sync.Request();
+  };
+  host.copy = Copy;
+  host.schedule = [&autosave](int milliseconds) {
+    autosave.Start(milliseconds);
+  };
+  host.auto_sync = [&sync, &label](bool enabled) {
+    label.SetAutomatic(enabled);
+    sync.SetEnabled(enabled);
+  };
+  std::optional<std::filesystem::path> next;
+  host.open = [&next, &screen](const std::filesystem::path& folder) {
+    next = folder;
+    screen.ExitLoopClosure()();
+  };
+  host.home = true;
+  host.mouse = [&mouse](bool taken) {
+    mouse.Set(taken);
+  };
+  screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(), host));
+  workspace.OnChange({});
+  return next;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -214,79 +298,7 @@ int main(int argc, char** argv) {
   try {
     const std::filesystem::path root =
         argc == 2 ? std::filesystem::path(argv[1]) : mandua::NotesFolder();
-    mandua::Workspace workspace(root);
-    const NoFlowControl no_flow_control;
-    auto screen = ftxui::ScreenInteractive::Fullscreen();
-    screen.TrackMouse(false);
-    screen.ForceHandleCtrlC(false);
-    screen.ForceHandleCtrlZ(false);
-    const BracketedPaste bracketed_paste;
-    MouseTracking mouse;
-    SyncLabel label;
-    // Destroyed before the screen it posts to, as is the synchronization.
-    Later autosave([&screen] {
-      screen.PostEvent(mandua::AutosaveEvent());
-    });
-    // Keeps up how long ago the last synchronization was.
-    Later clock([&screen, &clock] {
-      screen.PostEvent(ftxui::Event::Custom);
-      clock.Start(kClockPause);
-    });
-    clock.Start(kClockPause);
-    mandua::AdoptSettings(root);
-    mandua::Speak(mandua::LoadSettings(root).language);
-    const bool automatic = mandua::LoadSettings(root).auto_sync;
-    label.SetAutomatic(automatic);
-    if (!mandua::sync::DeviceJob(root).ready()) {
-      mandua::sync::AutoStatus local;
-      local.finished = true;
-      label.Set(local);
-    }
-    mandua::sync::AutoSync sync(
-        mandua::sync::DeviceJob(root),
-        [&](const mandua::sync::AutoStatus& status) {
-          label.Set(status);
-          if (mandua::sync::ChangedLocalFiles(status.report)) {
-            screen.PostEvent(mandua::NotesChangedEvent());
-          } else {
-            screen.PostEvent(ftxui::Event::Custom);
-          }
-        },
-        automatic);
-    workspace.OnChange([&sync] {
-      sync.Changed();
-    });
-    mandua::TuiHost host;
-    host.status = [&label] {
-      return label.Get();
-    };
-    host.news = [&label] {
-      return label.Take();
-    };
-    host.sync = [&label] {
-      return label.Status();
-    };
-    host.wake = [&screen] {
-      screen.PostEvent(ftxui::Event::Custom);
-    };
-    host.request = [&sync, &label] {
-      label.Ask();
-      sync.Request();
-    };
-    host.copy = Copy;
-    host.schedule = [&autosave](int milliseconds) {
-      autosave.Start(milliseconds);
-    };
-    host.auto_sync = [&sync, &label](bool enabled) {
-      label.SetAutomatic(enabled);
-      sync.SetEnabled(enabled);
-    };
-    host.home = true;
-    host.mouse = [&mouse](bool taken) {
-      mouse.Set(taken);
-    };
-    screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(), host));
-    workspace.OnChange({});
+    for (auto next = Run(root); next;) next = Run(*next);
   } catch (const std::exception& error) {
     std::cerr << "mandua-tui: " << error.what() << '\n';
     return 1;

@@ -62,8 +62,8 @@ struct StepText {
 
 /** @brief What to do with the code of DeviceCode(); translated by Tr(). */
 inline constexpr const char* kDeviceHelp = Mark(
-    "On the other device, open Connect to Server and paste this code, "
-    "then enter your passphrase. Treat it like a password: send it only "
+    "On the other device, open Connect an Always-On Device and paste this "
+    "code, then enter your passphrase. Treat it like a password: send it only "
     "through something you trust.");
 
 /** @brief Takes a folder through being connected to a server.

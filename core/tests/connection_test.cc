@@ -157,8 +157,9 @@ TEST_CASE("a server with another certificate never gets the token") {
   const Server server(storage, impostor);
 
   const auto remote = mandua::sync::Connect(Access(identity, server.port));
-  CHECK_THROWS_MATCHES(remote->Vault(), std::runtime_error,
-                       MessageMatches(ContainsSubstring("Another server")));
+  CHECK_THROWS_MATCHES(
+      remote->Vault(), std::runtime_error,
+      MessageMatches(ContainsSubstring("Another device answers")));
   // Not taken for being offline, which would be retried in silence.
   try {
     static_cast<void>(remote->Vault());

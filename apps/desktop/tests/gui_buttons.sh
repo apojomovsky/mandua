@@ -140,7 +140,7 @@ shot settings
 key Escape
 sleep 0.3
 click 60 761
-eventually xdotool search --onlyvisible --name '^Connect to Server$'
+eventually xdotool search --onlyvisible --name '^Connect an Always-On Device$'
 key Escape
 
 key ctrl+q

@@ -151,7 +151,7 @@ TEST_CASE("setup: what goes wrong with the server is told apart") {
   access = server.Access();
   access.fingerprint = std::string(32, 'x');
   setup.Connect(access);
-  CHECK_THAT(Wait(setup).error, ContainsSubstring("Another server"));
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("Another device answers"));
 
   server.Stop();
   setup.Join(server.Code());
@@ -186,7 +186,7 @@ TEST_CASE("setup: another device needs a folder set up with a code") {
   const TemporaryDirectory folder;
   CHECK_THROWS_MATCHES(
       mandua::sync::DeviceCode(folder.Path()), std::runtime_error,
-      MessageMatches(ContainsSubstring("Connect to a server first")));
+      MessageMatches(ContainsSubstring("Connect an always-on device first")));
   mandua::sync::SaveConfig(folder.Path(),
                            {{"https://notes.example.org", "0123456789abcdef"},
                             {"vault", std::string(32, 'k')}});

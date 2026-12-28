@@ -338,7 +338,7 @@ TEST_CASE("the top row tells the folder and how it is") {
   mandua::SetPlaces(places);
   mandua::sync::AutoStatus status;
   status.finished = true;
-  std::string label = "On this computer only";
+  std::string label = "Only on this computer";
   int asked = 0;
   mandua::TuiHost host;
   host.status = [&] {
@@ -354,16 +354,16 @@ TEST_CASE("the top row tells the folder and how it is") {
   Draw(tui);
   auto shown = Draw(tui);
   CHECK(shown.find("~/notes") != std::string::npos);
-  CHECK(shown.find("On this computer only") != std::string::npos);
+  CHECK(shown.find("Only on this computer") != std::string::npos);
   tui->OnEvent(ftxui::Event::Character('s'));
   CHECK(asked == 0);
   CHECK(Draw(tui).find("connection code") != std::string::npos);
   tui->OnEvent(ftxui::Event::Escape);
 
-  label = "Synced just now";
+  label = "Up to date";
   status.state = mandua::sync::AutoState::kIdle;
   shown = Draw(tui);
-  CHECK(shown.find("Synced just now") != std::string::npos);
+  CHECK(shown.find("Up to date") != std::string::npos);
   tui->OnEvent(ftxui::Event::Character('s'));
   CHECK(asked == 1);
 }

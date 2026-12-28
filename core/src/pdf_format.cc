@@ -262,11 +262,7 @@ std::filesystem::path UsualPath(std::string_view id) {
 }
 
 std::filesystem::path PathOf(std::string_view typed, std::string_view id) {
-  auto path = PathFromUtf8(typed);
-  if (typed == "~" || typed.starts_with("~/")) {
-    path = CurrentPlaces().home / PathFromUtf8(typed.substr(1)).relative_path();
-  }
-  path = std::filesystem::absolute(path).lexically_normal();
+  auto path = TypedPath(typed);
   std::error_code ignored;
   if (!path.has_filename() || std::filesystem::is_directory(path, ignored)) {
     return path / FileName(id);

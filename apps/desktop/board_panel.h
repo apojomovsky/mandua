@@ -16,6 +16,7 @@
 #include "mandua/tasks_view.h"
 
 #include "desktop/scroll.h"
+#include "desktop/welcome_panel.h"
 
 class wxButton;  // NOLINT(readability-identifier-naming)
 
@@ -46,6 +47,8 @@ class BoardPanel : public wxPanel {
     std::function<void()> undo;
     /** @brief The user is done here. */
     std::function<void()> leave;
+    /** @brief What the welcome of a new folder does. */
+    WelcomePanel::Handlers welcome;
   };
 
   /** @brief What it shows. */
@@ -56,6 +59,8 @@ class BoardPanel : public wxPanel {
     wxString more;
     /** @brief Whether it is the home, which has two columns if they fit. */
     bool home = false;
+    /** @brief Whether it welcomes to a new folder, instead of the rows. */
+    bool welcome = false;
     /** @brief The rows. */
     std::vector<TaskRow> rows;
   };
@@ -94,6 +99,7 @@ class BoardPanel : public wxPanel {
   enum class Spot { kNone, kTick, kDate, kRow };
 
   void Arrange();
+  void ShowInWelcome(const wxWindow* button);
   void Measure();
   // Where everything begins and how wide it is.
   [[nodiscard]] wxRect Column() const;
@@ -117,6 +123,9 @@ class BoardPanel : public wxPanel {
   wxTextCtrl* add_;
   wxButton* note_;
   wxScrolledCanvas* list_;
+  // Scrolls it in a window that is too low.
+  wxScrolledWindow* welcome_room_;
+  WelcomePanel* welcome_;
   Content content_;
   // Where each row is, before scrolling.
   std::vector<wxRect> places_;

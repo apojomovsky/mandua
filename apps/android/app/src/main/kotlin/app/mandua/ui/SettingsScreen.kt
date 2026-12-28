@@ -145,7 +145,8 @@ fun SettingsScreen(actions: Actions) {
                 change(settings.copy(autoSync = it))
             }
             Chosen(
-                if (sync.connected) tr("Change Server") else tr("Connect to Server"),
+                if (sync.connected) tr("Change Always-On Device")
+                else tr("Connect an Always-On Device"),
                 if (sync.connected) sync.told else tr("For the same notes on every device"),
             ) {
                 actions.run(Command.SetUpSync)

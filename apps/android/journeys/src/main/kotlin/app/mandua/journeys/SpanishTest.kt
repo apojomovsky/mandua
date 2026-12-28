@@ -21,10 +21,10 @@ class SpanishTest : Phone() {
         // Nobody chose anything.
         text("Inicio")
         text("Notas")
-        text("Tus notas en todos tus dispositivos")
+        text("Tus notas y tareas viven contigo")
         picture("spanish-start")
-        tap("Conectar al servidor")
-        text("Conéctate a tu servidor")
+        tap("Ya uso Mandu'a en otro lugar...")
+        text("Conecta tu dispositivo siempre encendido")
         text("Código de conexión")
         picture("spanish-setup")
         press("Atrás")

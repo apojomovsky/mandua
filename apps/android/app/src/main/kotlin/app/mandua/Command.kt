@@ -17,7 +17,7 @@ enum class Command(val english: String) {
     Trash("Move to Trash"),
     Restore("Restore Last Trashed"),
     Sync("Sync Now"),
-    SetUpSync("Connect to Server..."),
+    SetUpSync("Connect an Always-On Device..."),
     AddDevice("Add Another Device..."),
     Devices("Devices..."),
     Undo("Undo"),

@@ -97,7 +97,7 @@ void DevicesDialog::Follow() {
   }
   const bool failed = !state.error.empty();
   status_->SetForegroundColour(failed ? Colours().warning : Colours().muted);
-  status_->SetLabel(state.busy ? Tr("Contacting the server…")
+  status_->SetLabel(state.busy ? Tr("Contacting your device…")
                                : Utf(state.error));
   status_->Wrap(Px(this, kWidth));
   rows_->FitInside();

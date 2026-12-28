@@ -375,7 +375,7 @@ Element SetupPanel::Draw(int columns) {
   const std::string& problem = message_.empty() ? state.error : message_;
   if (state.busy || !problem.empty()) {
     rows.push_back(text(""));
-    rows.push_back(state.busy ? text(Tr("Contacting the server…")) |
+    rows.push_back(state.busy ? text(Tr("Contacting your device…")) |
                                     color(Colours().muted)
                               : Text(problem, width) | color(Colours().accent));
   }

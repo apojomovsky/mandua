@@ -45,7 +45,7 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 
 SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
                        std::function<void()> configured)
-    : wxDialog(parent, wxID_ANY, Tr("Connect to Server")),
+    : wxDialog(parent, wxID_ANY, Tr("Connect an Always-On Device")),
       configured_(std::move(configured)),
       setup_(root, [this] {
         // Called on another thread.
@@ -264,7 +264,7 @@ void SyncDialog::Follow() {
     focused_->SetFocus();
   }
   if (busy_) {
-    Say(wxString::FromUTF8(Tr("Contacting the server…")), /*warning=*/false);
+    Say(wxString::FromUTF8(Tr("Contacting your device…")), /*warning=*/false);
   } else if (!state.error.empty()) {
     Say(Utf(state.error), /*warning=*/true);
   }

@@ -784,6 +784,8 @@ class Notebook::Impl {
             {"count", board_.Count()},
             {"day", WriteDay(today)},
             {"dayName", LongDay(today)},
+            {"welcome", board_.Scope().kind == TaskScope::Kind::kHome &&
+                            sync::OffersSetup(root_)},
             {"found", done}};
   }
 
@@ -1097,12 +1099,11 @@ class Notebook::Impl {
     const std::lock_guard lock(status_mutex_);
     const bool idle = status_.state == sync::AutoState::kIdle;
     Json state = {{"connected", connected},
-                  {"offersSetup", sync::OffersSetup(root_)},
                   {"state", NameOf(status_.state)},
                   {"label", connected ? sync::StatusLabel(
                                             status_, settings_.auto_sync,
                                             std::chrono::system_clock::now())
-                                      : Tr("On this phone only")},
+                                      : Tr("Only on this phone")},
                   {"progress", progress_},
                   {"error", status_.error},
                   {"good", idle && !status_.unsent && settings_.auto_sync},

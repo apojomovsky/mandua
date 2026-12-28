@@ -36,12 +36,20 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
       note_(new wxButton(this, wxID_ANY, Tr("New Note"))),
       list_(new wxScrolledCanvas(this, wxID_ANY, wxDefaultPosition,
                                  wxDefaultSize, wxBORDER_NONE | wxWANTS_CHARS)),
+      welcome_room_(new wxScrolledWindow(this, wxID_ANY)),
+      welcome_(new WelcomePanel(welcome_room_, handlers_.welcome)),
       glide_(std::make_unique<Glide>(list_, ScrolledTarget(list_, [this] {
                                        list_->Refresh();
                                      }))) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   list_->SetBackgroundStyle(wxBG_STYLE_PAINT);
   list_->SetScrollRate(0, 1);
+  welcome_room_->SetScrollRate(0, 10);
+  welcome_room_->Bind(wxEVT_CHILD_FOCUS, [this](wxChildFocusEvent& event) {
+    // wxWidgets would go to the card, and not to the button in it.
+    ShowInWelcome(event.GetWindow());
+  });
+  welcome_room_->Hide();
   add_->SetHint(Tr("Add a task, such as Pay rent friday 9pm"));
   add_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     if (handlers_.add(add_->GetValue().utf8_string())) add_->Clear();
@@ -151,8 +159,35 @@ void BoardPanel::Arrange() {
   const int below = top + height + gap;
   list_->SetSize(0, below, GetClientSize().GetWidth(),
                  std::max(0, GetClientSize().GetHeight() - below));
+  list_->Show(!content_.welcome);
+  welcome_room_->Show(content_.welcome);
+  if (content_.welcome) {
+    welcome_room_->SetBackgroundColour(Colours().surface);
+    welcome_room_->SetSize(
+        0, below + gap, GetClientSize().GetWidth(),
+        std::max(0, GetClientSize().GetHeight() - below - gap));
+    const int needed = welcome_->Fit(column.width);
+    welcome_room_->SetVirtualSize(1, needed + gap);
+    const auto at = welcome_room_->CalcScrolledPosition({column.x, 0});
+    welcome_->SetSize(wxRect(at, wxSize(column.width, needed)));
+  }
   Measure();
   Refresh();
+}
+
+void BoardPanel::ShowInWelcome(const wxWindow* button) {
+  const int top = welcome_room_->ScreenToClient(button->GetScreenPosition()).y;
+  const int room = welcome_room_->GetClientSize().GetHeight();
+  const int margin = Px(this, 12);
+  const int bottom = top + button->GetSize().GetHeight() + margin;
+  int step = 0;
+  welcome_room_->GetScrollPixelsPerUnit(nullptr, &step);
+  const int now = welcome_room_->GetViewStart().y;
+  if (top < margin) {
+    welcome_room_->Scroll(0, now + (top - margin) / step);
+  } else if (bottom > room) {
+    welcome_room_->Scroll(0, now + (bottom - room + step - 1) / step);
+  }
 }
 
 wxRect BoardPanel::Column() const {
@@ -218,7 +253,8 @@ void BoardPanel::Show(Content content, bool stay) {
       }
     }
   }
-  const bool other = content.home != content_.home;
+  const bool other =
+      content.home != content_.home || content.welcome != content_.welcome;
   content_ = std::move(content);
   const int before = std::exchange(selected_, now);
   hover_ = -1;
@@ -248,6 +284,8 @@ std::optional<std::size_t> BoardPanel::Current() const {
 }
 
 void BoardPanel::Focus() {
+  // In the field, what to write in it would no longer be seen.
+  if (content_.welcome) return welcome_->Focus();
   list_->SetFocus();
 }
 

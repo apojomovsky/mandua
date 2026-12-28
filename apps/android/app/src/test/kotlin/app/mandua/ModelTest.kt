@@ -56,10 +56,24 @@ class ModelTest : RealCore() {
     }
 
     @Test
+    fun `the welcome goes away when told, for good`() = withModel { model ->
+        model.start().join()
+        model.showTasks(Scope("home")).join()
+        assertTrue(model.tasks.value.welcome)
+        model.startHere().join()
+        assertTrue(!model.tasks.value.welcome)
+        assertTrue(model.tasks.value.rows.isNotEmpty())
+        model.showTasks(Scope("home")).join()
+        assertTrue(!model.tasks.value.welcome)
+    }
+
+    @Test
     fun `tasks go to lists, which are renamed`() = withModel { model ->
         model.start().join()
         model.showTasks(Scope("home")).join()
+        assertTrue(model.tasks.value.welcome)
         model.addTask("Shelf").join()
+        assertTrue(!model.tasks.value.welcome)
         assertEquals("Added to Inbox", model.message.value!!.text)
         model.createList("House").join()
         assertEquals("House", model.tasks.value.title)

@@ -34,6 +34,8 @@ struct TuiHost {
   std::function<void(bool taken)> mouse = {};
   /** @brief Whether it may open on the home, if the user wants that. */
   bool home = false;
+  /** @brief Closes these notes and opens those of another folder. */
+  std::function<void(const std::filesystem::path&)> open = {};
   /** @brief Turns synchronizing without being asked on or off. */
   std::function<void(bool enabled)> auto_sync = {};
 };

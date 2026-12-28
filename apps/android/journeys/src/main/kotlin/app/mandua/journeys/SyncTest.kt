@@ -17,7 +17,9 @@ class SyncTest : Phone() {
     /** The computer already has a vault there. */
     @Test
     fun a_connects() {
-        tap("Connect to Server")
+        see(By.text("Your notes and tasks live with you"))
+        picture("welcome")
+        tap("I already use Mandu'a somewhere else...")
         see(By.res("Connection code")).text = "mandua://nothing"
         tap("Continue")
         // Android asks before it lets the app reach the server.
@@ -40,22 +42,22 @@ class SyncTest : Phone() {
         see(By.desc("A picture"))
         press("Edit")
         press("Back")
-        see(By.textStartsWith("Synced"))
+        see(By.textStartsWith("Up to date"))
         newNote("From the phone")
         type("Hello, computer")
         press("Back")
         see(By.textStartsWith("Changes to send"))
-        see(By.textStartsWith("Synced"))
+        see(By.textStartsWith("Up to date"))
     }
 
     /** As after an update of a connected app, or when Android takes the permission back. */
     @Test
     fun isBlocked() {
-        see(By.textStartsWith("Offline"), 60)
+        see(By.textStartsWith("Not reachable now"), 60)
         picture("home_blocked")
         tap("Allow Access")
         tap(ALLOW)
-        see(By.textStartsWith("Synced"), 30)
+        see(By.textStartsWith("Up to date"), 30)
         gone(By.text("Allow Access"))
     }
 
@@ -90,7 +92,7 @@ class SyncTest : Phone() {
         newNote("Alone")
         type("Written alone")
         press("Back")
-        see(By.textStartsWith("Offline"), 60)
+        see(By.textStartsWith("Not reachable now"), 60)
         device.pressHome()
         Thread.sleep(1000)
         // Ends the process, but not what it left to do.

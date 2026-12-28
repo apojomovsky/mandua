@@ -157,7 +157,7 @@ mandua connect >"$work/log" 2>&1 || fail "could not connect"
 says "Connected. From now on ~/my notes" "did not say what was connected"
 mandua sync >"$work/log" || fail "could not synchronize"
 mandua status >"$work/log" || fail "something is wrong after connecting"
-says "Synced just now" "did not tell when it was synchronized"
+says "Up to date" "did not tell when it was synchronized"
 says "Everything is fine" "did not say that all is fine"
 
 # The secrets are not with the notes, which can be moved.
@@ -288,9 +288,17 @@ app=
   timeout 5 script -qec "'$prefix/lib/mandua/mandua-tui' '$work/drawings'" /dev/null >"$work/log" 2>&1 || true
 says "┌" "the terminal app does not draw diagrams"
 says "Second" "the terminal app does not draw diagrams"
-timeout 3 script -qec "mandua" /dev/null </dev/null >"$work/log" 2>&1 || true
+# Runs the terminal app for a moment, or for longer on a busy computer, until it
+# shows a text.
+shown() {
+  for limit in 3 8 20; do
+    timeout "$limit" script -qec "$1" /dev/null </dev/null >"$work/log" 2>&1 || true
+    if grep -q "$2" "$work/log"; then return; fi
+  done
+}
+shown "mandua" "two"
 says "two" "the terminal app does not show the usual folder"
-timeout 3 script -qec "mandua tui '$work/drawings'" /dev/null </dev/null >"$work/log" 2>&1 || true
+shown "mandua tui '$work/drawings'" "Second"
 says "Second" "mandua tui does not open another folder"
 
 # Other computers: the installed program makes the images it sends by itself.

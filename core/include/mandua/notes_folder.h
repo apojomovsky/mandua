@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -21,6 +22,14 @@ namespace mandua {
  * @return True if it needs no mention.
  */
 [[nodiscard]] bool IsNotesFolder(const std::filesystem::path& folder);
+
+/** @brief Looks at a folder somebody wants for notes, without changing it.
+ * @param folder Folder.
+ * @return How many notes it has.
+ * @throws std::invalid_argument if it is not a folder, or it is the home
+ * directory or the whole disk, which hold much more than notes.
+ */
+[[nodiscard]] std::size_t LookAtFolder(const std::filesystem::path& folder);
 
 /** @brief Remembers a folder of notes, for every program of this user.
  * @param folder Folder; made absolute.

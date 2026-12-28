@@ -670,10 +670,10 @@ class Model(
         core { endDevices() }
     }
 
-    /** The user will not connect to a server now. */
-    fun startFresh() = change {
-        core { startFresh() }
-        readSync()
+    /** The user begins on this phone only. */
+    fun startHere() = changeTasks {
+        startFresh()
+        tasks()
     }
 
     private suspend fun readSetup() {

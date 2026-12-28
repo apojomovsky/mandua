@@ -4,6 +4,8 @@
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 
+#include <algorithm>
+
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -40,7 +42,9 @@ Question::Question(wxWindow* parent, const wxString& title, const Words& words,
   buttons->AddStretchSpacer();
   for (auto* button : {no_, yes_}) {
     button->SetFont(UiFont(10.5));
-    button->SetMinSize(wxSize(Px(this, 110), Px(this, 34)));
+    const int text = button->GetTextExtent(button->GetLabelText()).x;
+    button->SetMinSize(
+        wxSize(std::max(Px(this, 110), text + Px(this, 32)), Px(this, 34)));
     buttons->Add(button, 0, wxLEFT, Px(this, 10));
   }
   column->Add(buttons, 0, wxEXPAND | wxALL, Px(this, 20));

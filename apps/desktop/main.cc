@@ -144,10 +144,7 @@ class Application : public wxApp {
       const auto root = argc == 2 && !reminded
                             ? mandua::PathFromUtf8(argv[1].utf8_string())
                             : mandua::NotesFolder();
-      mandua::AdoptSettings(root);
-      mandua::Speak(mandua::LoadSettings(root).language);
-      auto* frame = new mandua::gui::MainFrame(root);
-      frame_ = frame;
+      auto* frame = Show(root);
       frame->CallAfter([frame, reminder, reminded] {
         // First, as it would not find what the other forgets.
         if (reminded) frame->OpenReminder(reminder.utf8_string());
@@ -157,7 +154,6 @@ class Application : public wxApp {
       wxMessageBox(wxString::FromUTF8(error.what()), "Mandu'a");
       return false;
     }
-    frame_->Show();
 #ifdef __UNIX__
     // Closing the window saves, so termination requests go through it.
     for (const int signal : {SIGINT, SIGTERM}) {
@@ -180,6 +176,25 @@ class Application : public wxApp {
 #endif
 
  private:
+  mandua::gui::MainFrame* Show(const std::filesystem::path& root) {
+    mandua::AdoptSettings(root);
+    mandua::Speak(mandua::LoadSettings(root).language);
+    auto* frame = new mandua::gui::MainFrame(
+        root, [this](const std::filesystem::path& other) {
+          // The app ends when it has no window, so the new one comes first.
+          auto* before = frame_;
+          auto* next = Show(other);
+          before->Close(/*force=*/true);
+          next->CallAfter([next] {
+            next->StartReminding();
+          });
+        });
+    frame_ = frame;
+    SetTopWindow(frame);
+    frame->Show();
+    return frame;
+  }
+
   wxFrame* frame_ = nullptr;
 };
 

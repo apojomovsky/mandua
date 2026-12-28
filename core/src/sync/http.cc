@@ -241,11 +241,11 @@ class HttpRemote : public Remote {
                           std::initializer_list<int> expected) const {
     if (!result && stranger_) {
       throw std::runtime_error(
-          Tr("Another server answers at this address. If yours was installed "
-             "anew, connect to it again with its new code"));
+          Tr("Another device answers at this address. If yours was installed "
+             "anew, connect it again with its new code"));
     }
     if (!result) {
-      throw Unreachable(Tr("Cannot reach the server: {0}",
+      throw Unreachable(Tr("Cannot reach your always-on device: {0}",
                            Tr(httplib::to_string(result.error()))));
     }
     for (const int status : expected) {

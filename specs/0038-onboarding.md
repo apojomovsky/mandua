@@ -1,0 +1,118 @@
+# 0038: First run, connecting devices, and losing one
+
+Status: accepted
+
+For people who know nothing of servers. Changes the first launch and the joining of
+[0021](0021-easy-sync-setup.md), and brings forward from [0033](0033-mesh.md) what a computer
+and a phone need to do without a server.
+
+## Goal
+
+- Somebody installs the app, opens it, and knows where their notes are and who can see them.
+- A phone and a computer are connected by scanning a QR code: no server, no passphrase.
+- A lost device is shut out from another one, and a new one takes its place.
+
+Not included: synchronizing over the internet, a phone with a phone, a tutorial, sharing notes.
+
+## Approaches considered
+
+| | For | Against |
+| --- | --- | --- |
+| **The computer serves the phone, with what the server already does** (chosen) | No server to install; the synchronization that exists and is tested | The computer has to be on, and both on one network |
+| All of the mesh first | Any two devices | Much more to build before anybody gains from it |
+| A QR code for a server that was installed | Little work | Still needs a server |
+
+## Words
+
+| Before | On screen |
+| --- | --- |
+| Server | *Always-on device*. The command stays `mandua server`, and the guide says that they are the same |
+| Connect to Server | *Connect an Always-On Device* for one; *Connect a Device* for the others; on the first run, *Connect My Phone* or *Connect My Computer* |
+| Start Fresh | *Start Here* |
+| Synced | *Up to date* |
+| Offline | *Not reachable now* |
+| Recovery key | *Recovery sheet* |
+
+## First run
+
+A card in *Home*, not a wizard. Notes and tasks can be written without choosing, and the card goes
+away with the first one.
+
+- **Use it on this computer**: no account, nothing is sent to anybody, notes are files in a folder.
+- **Use it with your phone**: both have everything, and pass changes on the same Wi-Fi. It is shown
+  once connecting works.
+- *I already have a folder of notes...* and *I already use Mandu'a somewhere else...*
+- The phone also says that what is only there is lost with it.
+- The state, *Only on this computer*, is always in sight and leads to connecting.
+
+## Connecting
+
+1. The computer shows a QR code, and the phone scans it inside the app. No link opens it.
+2. The phone connects over TLS 1.3, accepts only the key told by the code, and only an address of a
+   local network. It asks *Is this your computer?*
+3. The phone shows four digits, and they are typed on the computer. Only then are the key of the
+   notes and a credential handed over.
+4. The notes of both are combined, and nothing is deleted.
+
+- The code has an address, 128 bits of the fingerprint of the key, and a secret of 40 bits. It
+  serves once and for two minutes, and renews itself for ten.
+- The number is random, made by the computer and sent over that connection. Three mistakes cancel.
+  Whoever photographs the code can use it up, but the phone of the user then shows no number.
+- The same code can be typed, for a computer or a phone without a camera, and then lasts ten
+  minutes.
+- The computer is found again when its address changes.
+- The name that a device gives itself proves nothing, and is shown as such.
+- The key of the notes is random. There is no passphrase, but for who already has one.
+
+## Staying reachable
+
+- Once a device is connected, closing the window leaves Mandu'a running, with an icon in the
+  system tray: *Open Mandu'a*, how things are, *Quit*. The app says so the first time.
+- It is on by default from then on. It is a switch when connecting, and in the settings at any
+  time. Without a connected device it is off.
+- *Quit* ends it all. Without a tray, as on some desktops, opening the app again shows the window.
+- A computer that sleeps is out of reach, and the app says so.
+
+## Removing a device
+
+- Each device has a credential of its own. Any connected device can remove another; the phone asks
+  for its screen lock first, as somebody may have taken it unlocked.
+- The removed one is refused from then on, and a new key encrypts what comes after. Other devices
+  get it when they next connect.
+- **Nothing is erased from it.** It is told, signed, that it was removed. It keeps its notes, stops
+  synchronizing, and offers to be authorized again.
+- **Authorizing it again** is done from any connected device, the one that removed it or another,
+  with the same QR code and number. What was written on it meanwhile is combined.
+- Before removing, the app says what it cannot do: whoever has the device can read the notes that
+  are on it if they get past its screen lock.
+
+| Case | What to do |
+| --- | --- |
+| Lost phone | Remove it from the computer; connect the new one |
+| Found again | Authorize it again |
+| Lost computer | Remove it from the phone; a new computer shows the code and gets everything |
+| Selling a device | *Disconnect* there, which offers to erase its notes once others have them |
+| All lost | Only a copy, or an always-on device with a recovery sheet, brings the notes back |
+
+*Save a Copy...* writes all notes to one file, which is the protection of who has one device.
+
+## Steps
+
+1. The first run, the words and the icons.
+2. *Save a Copy...*
+3. A credential for each device, removing and authorizing again.
+4. The computer serves, the QR code, the number, finding it again, and the tray.
+5. *Your devices* with its picture, *Disconnect*, and the recovery sheet.
+
+## Acceptance criteria
+
+- From a new installation on both, a phone and a computer share notes without a terminal, a
+  passphrase or a server.
+- Somebody with the QR code but not the number gets no key, credential or name of a note.
+- A removed device gets nothing new and cannot read what is written after, keeps its own notes, and
+  works again once authorized, without losing what was written on it meanwhile.
+- An altered or repeated message never adds, removes or authorizes a device.
+- Devices that use a server go on without doing anything.
+- With the window closed, a change on the phone arrives at the computer.
+- No text says that something was erased, or is safe, when it may not be.
+- Every text is there in Spanish, and fits in 80 columns.

@@ -136,6 +136,9 @@ const char* Shapes(Icon icon) {
     case Icon::kPlus:
       return R"(<path d="M5 12h14"/>)"
              R"(<path d="M12 5v14"/>)";
+    case Icon::kComputer:
+      return R"(<rect x="4" y="4" width="16" height="11.5" rx="2"/>)"
+             R"(<path d="M2 19.5h20"/>)";
   }
   return "";
 }

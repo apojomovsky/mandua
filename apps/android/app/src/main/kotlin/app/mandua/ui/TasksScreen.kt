@@ -144,13 +144,16 @@ fun HomeScreen(actions: Actions) {
             if (sync.state == "failed" && !actions.reachesHome) {
                 HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
             }
-            if (sync.offersSetup) Offer(actions)
             LazyColumn(
                 Modifier.weight(1f).testTag("home"),
                 // The button does not cover the last ones.
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                itemsIndexed(board.rows) { i, row -> BoardRow(actions, i, row) { wanted = it } }
+                if (board.welcome) {
+                    item { Welcome(actions) }
+                } else {
+                    itemsIndexed(board.rows) { i, row -> BoardRow(actions, i, row) { wanted = it } }
+                }
             }
         }
         Box(Modifier.align(Alignment.BottomEnd).padding(20.dp)) {

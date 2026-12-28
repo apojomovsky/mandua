@@ -27,11 +27,11 @@ void Add(std::string& text, const char* first, const char* next,
 
 std::string Ago(std::chrono::system_clock::duration passed) {
   using std::chrono::duration_cast;
-  const auto seconds = duration_cast<std::chrono::seconds>(passed).count();
-  if (seconds < 10) return Tr("Synced just now");
-  if (seconds < 60) return Tr("Synced {0} s ago", seconds / 10 * 10);
-  if (seconds < 3600) return Tr("Synced {0} min ago", seconds / 60);
-  return Tr("Synced {0} h ago", seconds / 3600);
+  const auto minutes = duration_cast<std::chrono::minutes>(passed).count();
+  // It looks far more often than this while it can.
+  if (minutes < 10) return Tr("Up to date");
+  if (minutes < 60) return Tr("Up to date {0} min ago", minutes);
+  return Tr("Up to date {0} h ago", minutes / 60);
 }
 
 }  // namespace
@@ -40,22 +40,22 @@ std::string StatusLabel(const AutoStatus& status, bool automatic,
                         std::chrono::system_clock::time_point now) {
   switch (status.state) {
     case AutoState::kOff:
-      return status.finished ? Tr("On this computer only") : "";
+      return status.finished ? Tr("Only on this computer") : "";
     case AutoState::kSyncing:
       return Tr("Syncing…");
     case AutoState::kFailed:
       if (status.unsent) {
-        return status.unreachable ? Tr("Offline, changes to send")
+        return status.unreachable ? Tr("Not reachable now, changes to send")
                                   : Tr("Sync error, changes to send");
       }
-      return status.unreachable ? Tr("Offline") : Tr("Sync error");
+      return status.unreachable ? Tr("Not reachable now") : Tr("Sync error");
     case AutoState::kIdle:
       break;
   }
   if (status.unsent) return Tr("Changes to send");
   if (!automatic) return Tr("Auto sync off");
   std::string text =
-      status.synced_at ? Ago(now - *status.synced_at) : Tr("Synced");
+      status.synced_at ? Ago(now - *status.synced_at) : Tr("Up to date");
   if (const auto left = status.report.pending.size(); left > 0) {
     text += Tr(", {0} left for later", left);
   }
@@ -82,10 +82,10 @@ SyncMessage SyncNews::Read(const AutoStatus& status) {
     if (message.text.empty() && asked_ && report.conflicts.empty()) {
       message.text = report.uploaded.empty()
                          ? Tr("Everything is up to date")
-                         : Tr("Synced, {0} sent", report.uploaded.size());
+                         : Tr("Up to date, {0} sent", report.uploaded.size());
     }
     // Replaces the failure still on screen.
-    if (message.text.empty() && back) message.text = Tr("Synced again");
+    if (message.text.empty() && back) message.text = Tr("Up to date again");
     asked_ = false;
     if (report.conflicts.size() == 1) {
       message.notice =

@@ -80,25 +80,33 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Also when Mandu'a is closed", "También con Mandu'a cerrado"},
     {"Alt+M menu", "Alt+M menú"},
     {"Alt+V preview", "Alt+V vista previa"},
+    {"An always-on device, such as a small computer at home, keeps an "
+     "encrypted copy that it cannot read, and passes changes between your "
+     "devices. Paste the connection code that installing it printed, or that "
+     "another device shows in Add Another Device.",
+     "Un dispositivo siempre encendido, como una computadora pequeña en casa, "
+     "guarda una copia cifrada que no puede leer y pasa los cambios entre tus "
+     "dispositivos. Pega el código de conexión que apareció al instalarlo, o "
+     "el que muestra otro dispositivo en \"Agregar otro dispositivo\"."},
     {"Android blocks notifications, so nothing reminds",
      "Android bloquea las notificaciones y nada avisa"},
     {"Android blocks those of Mandu'a, so nothing reminds",
      "Android bloquea las de Mandu'a, así que nada te avisa"},
-    {"Android does not let Mandu'a reach computers of your own network. If "
-     "your server is there, allow access to nearby devices.",
-     "Android no permite que Mandu'a se conecte a las computadoras de tu "
-     "propia red. Si tu servidor está ahí, permite el acceso a dispositivos "
-     "cercanos."},
+    {"Android does not let Mandu'a reach devices of your own network. If your "
+     "always-on device is there, allow access to nearby devices.",
+     "Android no permite que Mandu'a se conecte a dispositivos de tu propia "
+     "red. Si tu dispositivo siempre encendido está ahí, permite el acceso a "
+     "dispositivos cercanos."},
     {"Android may delay reminders while the phone sleeps, unless you allow "
      "alarms",
      "Android puede retrasar los avisos mientras el teléfono duerme, salvo que "
      "permitas las alarmas"},
+    {"Another device answers at this address. If yours was installed anew, "
+     "connect it again with its new code",
+     "Otro dispositivo responde en esta dirección. Si reinstalaste el tuyo, "
+     "vuelve a conectarlo con su nuevo código"},
     {"Another folder before the / moves it",
      "Otra carpeta antes de la / la mueve"},
-    {"Another server answers at this address. If yours was installed anew, "
-     "connect to it again with its new code",
-     "Otro servidor responde en esta dirección. Si reinstalaste el tuyo, "
-     "vuelve a conectarte con su nuevo código"},
     {"Another synchronization is running",
      "Ya hay otra sincronización en curso"},
     {"Appearance", "Apariencia"},
@@ -130,8 +138,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "No se puede crear o leer un certificado"},
     {"Cannot open note: {0}", "No se puede abrir la nota: {0}"},
     {"Cannot open {0}: {1}", "No se puede abrir {0}: {1}"},
-    {"Cannot reach the server: {0}",
-     "No se puede conectar con el servidor: {0}"},
+    {"Cannot reach your always-on device: {0}",
+     "No se puede llegar a tu dispositivo siempre encendido: {0}"},
     {"Cannot read note: {0}", "No se puede leer la nota: {0}"},
     {"Cannot read the file: {0}", "No se puede leer el archivo: {0}"},
     {"Cannot read the picture", "No se puede leer la imagen"},
@@ -146,7 +154,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Cannot write temporary note", "No se puede escribir la nota temporal"},
     {"Cannot write the file: {0}", "No se puede escribir el archivo: {0}"},
     {"Cannot write {0}", "No se puede escribir {0}"},
-    {"Change Server", "Cambiar de servidor"},
+    {"Change Always-On Device", "Cambiar de dispositivo siempre encendido"},
     {"Changed on disk! Your version is in {0} (Esc to dismiss)",
      "¡Cambió en el disco! Tu versión está en {0} (Esc para cerrar)"},
     {"Changes to send", "Cambios por enviar"},
@@ -155,6 +163,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Choose a note first", "Primero elige una nota"},
     {"Choose a passphrase", "Elige una frase de contraseña"},
     {"Choose a task first", "Primero elige una tarea"},
+    {"Choose the folder of your notes", "Elige la carpeta de tus notas"},
     {"Clear", "Borrar"},
     {"Click to synchronize now", "Haz clic para sincronizar ahora"},
     {"Clock", "Reloj"},
@@ -175,15 +184,16 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Commit", "Commit"},
     {"Compiler", "Compilador"},
     {"Connect", "Conectar"},
-    {"Connect to Server", "Conectar al servidor"},
-    {"Connect to Server...", "Conectar al servidor..."},
-    {"Connect to a server first, to have one to share",
-     "Primero conéctate a un servidor, para tener uno que compartir"},
-    {"Connect to your own server. Until then they are only on this phone, and "
-     "removing the app removes them.",
-     "Conéctate a tu propio servidor. Hasta entonces están solo en este "
-     "teléfono, y si eliminas la aplicación se eliminan con ella."},
-    {"Connect to your server", "Conéctate a tu servidor"},
+    {"Connect an Always-On Device",
+     "Conectar un dispositivo siempre encendido"},
+    {"Connect an Always-On Device...",
+     "Conectar un dispositivo siempre encendido..."},
+    {"Connect an always-on device first, to have one to share",
+     "Primero conecta un dispositivo siempre encendido, para tener uno que "
+     "compartir"},
+    {"Connect your always-on device",
+     "Conecta tu dispositivo siempre encendido"},
+    {"Connect...", "Conectar..."},
     {"Connected to {0}", "Conectado a {0}"},
     {"Connected. From now on {0} synchronizes by itself while an app is open.",
      "Listo, conectado. Desde ahora {0} se sincroniza por sí sola mientras "
@@ -192,7 +202,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Connecting {0} to your server.", "Conectando {0} a tu servidor."},
     {"Connection code", "Código de conexión"},
     {"Connection timed out", "Se agotó el tiempo de espera"},
-    {"Contacting the server…", "Contactando al servidor…"},
+    {"Contacting your device…", "Contactando a tu dispositivo…"},
     {"Content needs a newer version of Mandu'a",
      "El contenido necesita una versión más nueva de Mandu'a"},
     {"Contents", "Contenido"},
@@ -246,6 +256,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "No queda ninguno de los archivos sincronizados; ¿es esta la carpeta "
      "correcta?"},
     {"Everything is fine.", "Todo está bien."},
+    {"Everything is here", "Todo está aquí"},
     {"Everything is up to date", "Todo está al día"},
     {"Expand", "Expandir"},
     {"Expanded", "Expandida"},
@@ -290,6 +301,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Focus Next Pane", "Ir al siguiente panel"},
     {"Focus Sidebar", "Ir a la barra lateral"},
     {"Folder not found: {0}", "No se encontró la carpeta: {0}"},
+    {"Folder of notes:", "Carpeta de notas:"},
     {"Follow Link", "Seguir enlace"},
     {"Font size", "Tamaño de la fuente"},
     {"For the same notes on every device",
@@ -304,6 +316,11 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Hide the code", "Ocultar el código"},
     {"Home", "Inicio"},
     {"How many", "Cuántos"},
+    {"I already have a folder of notes...", "Ya tengo una carpeta de notas..."},
+    {"I already have notes", "Ya tengo notas"},
+    {"I already use Mandu'a somewhere else", "Ya uso Mandu'a en otro lugar"},
+    {"I already use Mandu'a somewhere else...",
+     "Ya uso Mandu'a en otro lugar..."},
     {"I saved the recovery key", "Guardé la clave de recuperación"},
     {"INSERT", "INSERTAR"},
     {"In an hour", "En una hora"},
@@ -321,6 +338,14 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Invalid vault key", "Clave de la bóveda no válida"},
     {"It cannot be drawn", "No se puede dibujar"},
     {"It exists: ⏎ again replaces it", "Ya existe: ⏎ otra vez lo reemplaza"},
+    {"It has {0} note. Nothing is moved or converted. Mandu'a keeps its "
+     "settings there, in a hidden folder.",
+     "Tiene {0} nota. No se mueve ni se convierte nada. Mandu'a guarda ahí su "
+     "configuración, en una carpeta oculta."},
+    {"It has {0} notes. Nothing is moved or converted. Mandu'a keeps its "
+     "settings there, in a hidden folder.",
+     "Tiene {0} notas. No se mueve ni se convierte nada. Mandu'a guarda ahí su "
+     "configuración, en una carpeta oculta."},
     {"It holds {0}. Everything in it is kept in the .trash folder.",
      "Contiene {0}. Todo se conserva en la carpeta .trash."},
     {"It is in a note, and stays there", "Está en una nota, y se queda ahí"},
@@ -331,15 +356,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Italic", "Cursiva"},
     {"Jetpack Compose, AndroidX and Kotlin",
      "Jetpack Compose, AndroidX y Kotlin"},
-    {"Keep these notes here, or on a server of yours too.",
-     "Deja estas notas aquí, o tenlas también en un servidor tuyo."},
-    {"Keep these notes on your own server. They are encrypted before they "
-     "leave this device. Paste the connection code that installing the server "
-     "printed, or that another device shows in Add Another Device.",
-     "Guarda estas notas en tu propio servidor. Se cifran antes de salir de "
-     "este dispositivo. Pega el código de conexión que apareció al instalar el "
-     "servidor, o el que muestra otro dispositivo en \"Agregar otro "
-     "dispositivo\"."},
     {"Language", "Idioma"},
     {"Language (after reopening)", "Idioma (al volver a abrir)"},
     {"Last synchronized at {0}", "Última sincronización: {0}"},
@@ -482,7 +498,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"No time", "Sin hora"},
     {"Nobody told where to keep files",
      "Nadie indicó dónde guardar los archivos"},
-    {"Not Now", "Ahora no"},
     {"Not a command: {0}", "No es un comando: {0}"},
     {"Not a file the app can see: {0} (add its folder to FILES)",
      "La aplicación no puede ver ese archivo: {0} (agrega su carpeta a FILES)"},
@@ -492,6 +507,9 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Not a valid diagram, line {0}", "El diagrama no es válido, línea {0}"},
     {"Not found", "No se encontró"},
     {"Not found: {0}", "No se encontró: {0}"},
+    {"Not reachable now", "Fuera de alcance por ahora"},
+    {"Not reachable now, changes to send",
+     "Fuera de alcance, cambios por enviar"},
     {"Note", "Nota"},
     {"Note folder is not a directory: {0}",
      "La ubicación de la nota no es una carpeta: {0}"},
@@ -527,25 +545,25 @@ inline constexpr Translation kSpanishTexts[] = {
      "Ahora es {1}, con los enlaces de {0} notas"},
     {"Numbered List", "Lista numerada"},
     {"Numbered list", "Lista numerada"},
-    {"Offline", "Sin conexión"},
-    {"Offline, changes to send", "Sin conexión, cambios por enviar"},
     {"On the Minute", "Al minuto"},
-    {"On the other device choose Connect to Server and paste this code. It "
-     "will also ask for the passphrase, or the recovery key.\n\nThe code gives "
-     "access to the server: send it only to yourself.",
-     "En el otro dispositivo, elige \"Conectar al servidor\" y pega este "
-     "código. También te pedirá la frase de contraseña o la clave de "
-     "recuperación.\n\nEl código da acceso al servidor: envíatelo solo a ti."},
-    {"On the other device, open Connect to Server and paste this code, then "
-     "enter your passphrase. Treat it like a password: send it only through "
-     "something you trust.",
-     "En el otro dispositivo, abre \"Conectar al servidor\", pega este código "
-     "y luego escribe tu frase de contraseña. Trata el código como una "
-     "contraseña: envíalo solo por un medio de confianza."},
-    {"On this computer only", "Solo en esta computadora"},
-    {"On this phone only", "Solo en este teléfono"},
+    {"On the other device choose Connect an Always-On Device and paste this "
+     "code. It will also ask for the passphrase, or the recovery key.\n\nThe "
+     "code gives access to your always-on device: send it only to yourself.",
+     "En el otro dispositivo, elige \"Conectar un dispositivo siempre "
+     "encendido\" y pega este código. También te pedirá la frase de contraseña "
+     "o la clave de recuperación.\n\nEl código da acceso a tu dispositivo "
+     "siempre encendido: envíatelo solo a ti."},
+    {"On the other device, open Connect an Always-On Device and paste this "
+     "code, then enter your passphrase. Treat it like a password: send it only "
+     "through something you trust.",
+     "En el otro dispositivo, abre \"Conectar un dispositivo siempre "
+     "encendido\", pega este código y luego escribe tu frase de contraseña. "
+     "Trata el código como una contraseña: envíalo solo por un medio de "
+     "confianza."},
     {"On this phone, when they are due", "En este teléfono, cuando vencen"},
     {"Only notes can be copied", "Solo se pueden copiar notas"},
+    {"Only on this computer", "Solo en esta computadora"},
+    {"Only on this phone", "Solo en este teléfono"},
     {"Only the clipboard register, \"+, is available",
      "Solo está disponible el registro del portapapeles, \"+"},
     {"Only the flags g and i are available",
@@ -554,6 +572,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Open Containing Folder", "Abrir carpeta contenedora"},
     {"Open Folder", "Abrir carpeta"},
     {"Open Notes Folder", "Abrir carpeta de notas"},
+    {"Open a Folder...", "Abrir una carpeta..."},
     {"Open another note first: splitting moves the tab shown",
      "Primero abre otra nota: dividir mueve la pestaña visible"},
     {"Open as a Note", "Abrir como nota"},
@@ -562,6 +581,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Open to the Side", "Abrir al lado"},
     {"Open {0}", "Abrir {0}"},
     {"Opened {0}", "Se abrió {0}"},
+    {"Or just press n and write.", "O simplemente presiona n y escribe."},
     {"Other...", "Otra..."},
     {"Overdue", "Vencidas"},
     {"Overdue {0}", "Vencida {0}"},
@@ -692,7 +712,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Espacio marcar    Enter abrir    Ctrl+E fecha    M mover a una lista"},
     {"Split Down", "Dividir hacia abajo"},
     {"Split Right", "Dividir a la derecha"},
-    {"Start Fresh", "Empezar de cero"},
+    {"Start Here", "Empezar aquí"},
     {"Subtitle", "Subtítulo"},
     {"Such as Pay rent friday 9pm", "Como Pagar el alquiler viernes 9pm"},
     {"Sync Now", "Sincronizar ahora"},
@@ -702,13 +722,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Sync failed: {0}. It will be tried again.",
      "No se pudo sincronizar: {0}. Se volverá a intentar."},
     {"Sync server", "Servidor"},
-    {"Synced", "Sincronizado"},
-    {"Synced again", "Sincronizado otra vez"},
-    {"Synced just now", "Sincronizado ahora mismo"},
-    {"Synced {0} h ago", "Sincronizado hace {0} h"},
-    {"Synced {0} min ago", "Sincronizado hace {0} min"},
-    {"Synced {0} s ago", "Sincronizado hace {0} s"},
-    {"Synced, {0} sent", "Sincronizado, {0} enviadas"},
     {"Synchronization", "Sincronización"},
     {"Synchronization is not set up", "La sincronización no está configurada"},
     {"Synchronization was cancelled", "Se canceló la sincronización"},
@@ -736,6 +749,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Text style", "Estilo de texto"},
     {"That device is not known any more", "Ese dispositivo ya no se conoce"},
     {"That is another folder", "Esa es otra carpeta"},
+    {"That one has much more than notes. Choose a folder inside it",
+     "Esa tiene mucho más que notas. Elige una carpeta dentro de ella"},
     {"That task changed", "Esa tarea cambió"},
     {"That task is not there any more", "Esa tarea ya no está ahí"},
     {"The PDF could not be made: {0}", "No se pudo hacer el PDF: {0}"},
@@ -793,6 +808,14 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Theme", "Tema"},
     {"There are no diagrams in this note", "Esta nota no tiene diagramas"},
     {"There are no notes yet.", "Aún no hay notas."},
+    {"There is no account, and nothing is sent to us. If you lose this phone "
+     "or remove the app, what is only here is lost.",
+     "No hay ninguna cuenta y no se nos envía nada. Si pierdes este teléfono o "
+     "eliminas la aplicación, lo que está solo aquí se pierde."},
+    {"There is no account, and nothing is sent to us. Notes are ordinary files "
+     "in a folder of this computer.",
+     "No hay ninguna cuenta y no se nos envía nada. Las notas son archivos "
+     "comunes en una carpeta de esta computadora."},
     {"There is no folder {0}", "No existe la carpeta {0}"},
     {"There is no lasting place here for the key to the notes. Start Mandu'a "
      "with its own commands",
@@ -805,16 +828,22 @@ inline constexpr Translation kSpanishTexts[] = {
     {"These devices share your notes. Each has a complete copy.",
      "Estos dispositivos comparten tus notas. Cada uno tiene una copia "
      "completa."},
-    {"These notes are not connected to a server\nClick to connect them",
-     "Estas notas no están conectadas a un servidor\nHaz clic para "
-     "conectarlas"},
     {"These notes are not connected to a server yet. To do it: mandua connect",
      "Estas notas aún no están conectadas a un servidor. Para hacerlo: mandua "
      "connect"},
+    {"These notes are not on any other device\nClick to connect one",
+     "Estas notas no están en ningún otro dispositivo\nHaz clic para conectar "
+     "uno"},
     {"They are on this computer only. To connect them: mandua connect",
      "Están solo en esta computadora. Para conectarlas: mandua connect"},
+    {"They stay here and go nowhere else",
+     "Se quedan aquí y no van a ningún otro lado"},
     {"This computer", "Esta computadora"},
     {"This device", "Este dispositivo"},
+    {"This device and your others both have files: they will be combined, and "
+     "nothing is deleted.",
+     "Tanto este dispositivo como los otros tienen archivos: se combinarán y "
+     "no se eliminará nada."},
     {"This device is connected. From now on it synchronizes by itself, and you "
      "can go on working meanwhile.",
      "Este dispositivo está conectado. Desde ahora se sincroniza por sí solo, "
@@ -823,10 +852,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"This diagram is too large to draw",
      "Este diagrama es demasiado grande para dibujarlo"},
     {"This file is not UTF-8 text", "Este archivo no es texto UTF-8"},
-    {"This folder and the server both have files: they will be combined, and "
-     "nothing is deleted.",
-     "Tanto esta carpeta como el servidor tienen archivos: se combinarán y no "
-     "se eliminará nada."},
     {"This folder was set up without a code. Give the other device the same "
      "address and token",
      "Esta carpeta se configuró sin un código. Usa la misma dirección y el "
@@ -841,20 +866,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Esta nota no tiene diagramas ni tablas anchas"},
     {"This note is no longer there", "Esta nota ya no está"},
     {"This note is read-only", "Esta nota es de solo lectura"},
-    {"This server already holds notes. Enter their passphrase to add this "
-     "device.",
-     "Este servidor ya tiene notas. Escribe su frase de contraseña para "
-     "agregar este dispositivo."},
-    {"This server has no connection code",
-     "Este servidor no tiene código de conexión"},
-    {"This server is new. Choose a passphrase: it encrypts your notes, and "
-     "your other devices will ask for it.",
-     "Este servidor es nuevo. Elige una frase de contraseña: cifra tus notas, "
-     "y tus otros dispositivos la pedirán."},
-    {"This server is new. The passphrase encrypts your notes, and the server "
-     "never learns it. Your other devices will ask for it.",
-     "Este servidor es nuevo. La frase de contraseña cifra tus notas, y el "
-     "servidor nunca la conoce. Tus otros dispositivos la pedirán."},
+    {"This phone", "Este teléfono"},
     {"This task can only be ticked in the editor",
      "Esta tarea solo se puede marcar en el editor"},
     {"This weekend", "Este fin de semana"},
@@ -884,19 +896,27 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Unnamed device", "Dispositivo sin nombre"},
     {"Unsafe note id", "Nombre de nota no seguro"},
     {"Unsaved", "Sin guardar"},
+    {"Up to date", "Al día"},
+    {"Up to date again", "Al día otra vez"},
+    {"Up to date {0} h ago", "Al día hace {0} h"},
+    {"Up to date {0} min ago", "Al día hace {0} min"},
+    {"Up to date, {0} sent", "Al día, {0} enviados"},
     {"Upcoming", "Próximas"},
+    {"Use This Folder", "Usar esta carpeta"},
     {"Use a Code", "Usar un código"},
     {"Use a connection code instead", "Usar un código de conexión"},
     {"Use a passphrase of at least 8 characters",
      "Usa una frase de contraseña de al menos 8 caracteres"},
     {"Use an http:// or https:// server URL",
      "Usa una URL de servidor http:// o https://"},
+    {"Use it on this computer", "Úsalo en esta computadora"},
+    {"Use this folder", "Usar esta carpeta"},
+    {"Use {0}?", "¿Usar {0}?"},
     {"VISUAL", "VISUAL"},
     {"VISUAL LINE", "VISUAL LÍNEA"},
     {"Version", "Versión"},
     {"Vim Mode", "Modo Vim"},
     {"Vim mode", "Modo Vim"},
-    {"Welcome to Mandu'a", "Te damos la bienvenida a Mandu'a"},
     {"What was last moved to the trash on this phone",
      "Lo último que se movió a la papelera en este teléfono"},
     {"Wheel or + - to zoom, drag to move, 0 to fit",
@@ -915,12 +935,30 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Yesterday", "Ayer"},
     {"You have tasks with an hour. Let Mandu'a remind you of them?",
      "Tienes tareas con hora. ¿Quieres que Mandu'a te las recuerde?"},
+    {"Your always-on device already holds notes. Enter their passphrase to add "
+     "this device.",
+     "Tu dispositivo siempre encendido ya tiene notas. Escribe su frase de "
+     "contraseña para agregar este dispositivo."},
+    {"Your always-on device has no connection code",
+     "Tu dispositivo siempre encendido no tiene código de conexión"},
+    {"Your always-on device is new. Choose a passphrase: it encrypts your "
+     "notes, and your other devices will ask for it.",
+     "Tu dispositivo siempre encendido es nuevo. Elige una frase de "
+     "contraseña: cifra tus notas, y tus otros dispositivos la pedirán."},
+    {"Your always-on device is new. The passphrase encrypts your notes, and it "
+     "never learns it. Your other devices will ask for it.",
+     "Tu dispositivo siempre encendido es nuevo. La frase de contraseña cifra "
+     "tus notas, y él nunca la conoce. Tus otros dispositivos la pedirán."},
     {"Your last edits could not be saved. Discard them?",
      "No se pudieron guardar tus últimos cambios. ¿Descartarlos?"},
+    {"Your notes and tasks live with you", "Tus notas y tareas viven contigo"},
     {"Your notes are being encrypted, one moment.",
      "Se están cifrando tus notas, un momento."},
     {"Your notes are now those in {0}.", "Tus notas ahora son las de {0}."},
-    {"Your notes on every device", "Tus notas en todos tus dispositivos"},
+    {"Your notes stay here and go nowhere else. You can connect another device "
+     "any day.",
+     "Tus notas se quedan aquí y no van a ningún otro lado. Puedes conectar "
+     "otro dispositivo cualquier día."},
     {"Your notes, on your devices, encrypted end to end.",
      "Tus notas, en tus dispositivos, con cifrado de extremo a extremo."},
     {"Zoom", "Zoom"},
@@ -1079,6 +1117,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"{0} replacement", "{0} reemplazo"},
     {"{0} replacements", "{0} reemplazos"},
     {"{0} tasks are due", "Vencen {0} tareas"},
+    {"{0} there. ⏎ again uses it", "{0} ahí. ⏎ otra vez la usa"},
     {"{0} was deleted or renamed somewhere else",
      "{0} se eliminó o renombró en otro lugar"},
     {"{0} weeks", "{0} semanas"},
@@ -1108,6 +1147,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "↑↓ elegir  Tab calendario y hora  ⏎ aceptar  Esc cerrar"},
     {"↑↓ select  ←→ ⏎ change  Esc close",
      "↑↓ elegir  ←→ ⏎ cambiar  Esc cerrar"},
+    {"↑↓ select  ⏎ accept  a add a task  n new note  Esc notes",
+     "↑↓ elegir  ⏎ aceptar  a agregar tarea  n nueva nota  Esc notas"},
     {"↑↓ select  ⏎ accept  n new note  q quit",
      "↑↓ elegir  ⏎ aceptar  n nueva nota  q salir"},
     {"↑↓ select  ⏎ open  Esc back", "↑↓ elegir  ⏎ abrir  Esc volver"},

@@ -187,7 +187,7 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
   }
   SECTION("the setup and the rest") {
     command(mandua::CommandId::kSetUpSync);
-    look("Conéctate a tu servidor");
+    look("Conecta tu dispositivo siempre encendido");
     tui->OnEvent(Event::Escape);
     command(mandua::CommandId::kAbout);
     look("Bibliotecas");
@@ -204,6 +204,6 @@ TEST_CASE("an empty folder is welcomed in Spanish") {
   const auto tui = mandua::MakeTui(workspace, [] {});
   const auto screen = Draw(tui, 80);
   INFO(screen);
-  CHECK(screen.find("Empezar de cero") != std::string::npos);
+  CHECK(screen.find("Empezar aquí") != std::string::npos);
   CHECK(EnglishIn(screen).empty());
 }

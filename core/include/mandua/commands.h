@@ -187,7 +187,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kTrash, "Move to Trash"},
     {CommandId::kRestore, "Restore Last Trashed"},
     {CommandId::kSync, "Sync Now"},
-    {CommandId::kSetUpSync, "Connect to Server..."},
+    {CommandId::kSetUpSync, "Connect an Always-On Device..."},
     {CommandId::kAddDevice, "Add Another Device..."},
     {CommandId::kDevices, "Devices..."},
     {CommandId::kCloseTab, "Close Tab", kOneNote},

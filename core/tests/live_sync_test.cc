@@ -352,13 +352,15 @@ TEST_CASE("status: a few words tell how the synchronization is") {
   CHECK(StatusLabel({}, true, now).empty());
   mandua::sync::AutoStatus local;
   local.finished = true;
-  CHECK(StatusLabel(local, true, now) == "On this computer only");
-  CHECK(StatusLabel(status, true, now) == "Synced just now");
-  CHECK(StatusLabel(status, true, now + seconds(26)) == "Synced 20 s ago");
-  CHECK(StatusLabel(status, true, now + seconds(200)) == "Synced 3 min ago");
+  CHECK(StatusLabel(local, true, now) == "Only on this computer");
+  CHECK(StatusLabel(status, true, now) == "Up to date");
+  CHECK(StatusLabel(status, true, now + seconds(200)) == "Up to date");
+  CHECK(StatusLabel(status, true, now + seconds(1200)) ==
+        "Up to date 20 min ago");
+  CHECK(StatusLabel(status, true, now + seconds(7300)) == "Up to date 2 h ago");
   CHECK(StatusLabel(status, false, now) == "Auto sync off");
   status.report.pending = {"a"};
-  CHECK(StatusLabel(status, true, now) == "Synced just now, 1 left for later");
+  CHECK(StatusLabel(status, true, now) == "Up to date, 1 left for later");
   status.unsent = true;
   CHECK(StatusLabel(status, true, now) == "Changes to send");
   CHECK(StatusLabel(status, false, now) == "Changes to send");
@@ -366,7 +368,7 @@ TEST_CASE("status: a few words tell how the synchronization is") {
   CHECK(StatusLabel(status, true, now) == "Sync error, changes to send");
   status.unreachable = true;
   status.unsent = false;
-  CHECK(StatusLabel(status, true, now) == "Offline");
+  CHECK(StatusLabel(status, true, now) == "Not reachable now");
   status.state = AutoState::kSyncing;
   CHECK(StatusLabel(status, true, now) == "Syncing…");
 }
@@ -402,7 +404,7 @@ TEST_CASE("status: what arrived is named, and failures are told once") {
   news.Ask();
   CHECK(news.Read(status).warning);
   status.state = AutoState::kIdle;
-  CHECK(news.Read(status).text == "Synced again");
+  CHECK(news.Read(status).text == "Up to date again");
   CHECK(news.Read(status).text.empty());
   // The notice says it; "nothing new" would be wrong.
   news.Ask();

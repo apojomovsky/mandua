@@ -68,6 +68,8 @@ enum class Icon {
   kInbox,
   /** @brief Making something new. */
   kPlus,
+  /** @brief A computer. */
+  kComputer,
 };
 
 /** @brief Gets an icon, sharp at any zoom.

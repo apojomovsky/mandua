@@ -37,7 +37,8 @@ Tabs, panes, the command palette and Vim mode are only on a computer.
 
 ## Synchronizing
 
-Choose *Connect to Server* and paste the code of your [server](sync.md), which the phone has
+Choose *I already use Mandu'a somewhere else* on the first screen, or *Connect an Always-On
+Device* in the settings, and paste the code of your [server](sync.md), which the phone has
 to reach: at home through its network, elsewhere through a VPN. From Android 17 on, the phone
 asks whether the app may find *nearby devices*: allow it, as a server at home is one of them,
 and is out of reach otherwise. While the app is open changes

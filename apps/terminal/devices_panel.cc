@@ -181,7 +181,7 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
     all.push_back(text(""));
   }
   if (state_.busy) {
-    all.push_back(text(Tr("Contacting the server…")) | color(Colours().muted));
+    all.push_back(text(Tr("Contacting your device…")) | color(Colours().muted));
     all.push_back(text(""));
   } else if (!state_.error.empty()) {
     all.push_back(paragraph(state_.error) | color(Colours().warning));

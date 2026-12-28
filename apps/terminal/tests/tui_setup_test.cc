@@ -9,6 +9,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "mandua/files.h"
+#include "mandua/notes_folder.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
 #include "mandua/sync/http.h"
@@ -29,8 +30,13 @@ constexpr const char* kPassphrase = "correct horse";
 
 // The terminal app on a folder, with a synchronization that only counts.
 struct App {
-  explicit App(const std::filesystem::path& root) : workspace(root) {
+  explicit App(const std::filesystem::path& root, bool home = false)
+      : workspace(root) {
     mandua::TuiHost host;
+    host.home = home;
+    host.open = [this](const std::filesystem::path& folder) {
+      opened = folder;
+    };
     host.sync = [this] {
       return status;
     };
@@ -131,6 +137,7 @@ struct App {
   int requests = 0;
   int quits = 0;
   std::string copied;
+  std::filesystem::path opened;
   ftxui::Component tui;
 };
 
@@ -142,10 +149,10 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   const TemporaryDirectory second;
   {
     App app(first.Path());
-    CHECK(app.Says("Start Fresh"));
-    app.Press(Event::ArrowDown);
+    CHECK(app.Says("Start Here"));
+    app.Press(Event::ArrowDown, 2);
     app.Press(Event::Return);
-    REQUIRE(app.Says("Connect to your server"));
+    REQUIRE(app.Says("Connect your always-on device"));
     app.Paste(server.Code() + "\n");
     // Hidden, as everything that is secret.
     CHECK_FALSE(app.Says("mandua://"));
@@ -187,7 +194,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     CHECK(app.Says("Synchronized: 0 files received, 1 sent."));
     app.Press(Event::Return);
     CHECK_FALSE(app.Says("First synchronization"));
-    CHECK_FALSE(app.Says("Start Fresh"));
+    CHECK_FALSE(app.Says("Start Here"));
 
     app.Command("Add Another");
     REQUIRE(app.Says("Add another device"));
@@ -202,7 +209,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
 
   App app(second.Path());
   app.Type("s");
-  REQUIRE(app.Says("Connect to your server"));
+  REQUIRE(app.Says("Connect your always-on device"));
   app.Paste(server.Code());
   app.Press(Event::Return);
   REQUIRE(app.Shows("Unlock your notes"));
@@ -224,20 +231,20 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   const TemporaryDirectory folder;
   mandua::WriteFileAtomically(folder.Path() / "n.md", "note\n");
   App app(folder.Path());
-  CHECK_FALSE(app.Says("Start Fresh"));
+  CHECK_FALSE(app.Says("Start Here"));
   // From the settings, whose last row it is.
   app.Type(",");
   app.Press(Event::ArrowUp);
   app.Press(Event::ArrowDown, 30);
   app.Press(Event::Return);
-  REQUIRE(app.Says("Connect to your server"));
+  REQUIRE(app.Says("Connect your always-on device"));
   app.Paste("mandua://nothing");
   app.Press(Event::Return);
   CHECK(app.Says("The connection code is not complete"));
   app.Press(Event::Backspace, 20);
   app.Paste(server.Code());
   app.Press(Event::Return);
-  CHECK(app.Shows("Is it running"));
+  CHECK(app.Shows("Cannot reach your always-on device"));
 
   app.Click("Advanced");
   REQUIRE(app.Says("Server address"));
@@ -251,31 +258,77 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   app.Click("Use a connection code instead");
   CHECK(app.Says("Connection code"));
   app.Press(Event::Escape);
-  CHECK_FALSE(app.Says("Connect to your server"));
+  CHECK_FALSE(app.Says("Connect your always-on device"));
   CHECK(app.requests == 0);
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
 
   app.Command("Add Another");
-  CHECK(app.Says("Connect to a server first"));
+  CHECK(app.Says("Connect an always-on device first"));
 }
 
-TEST_CASE("terminal setup: a new folder can start fresh, and remembers it") {
+TEST_CASE("terminal setup: a new folder can start here, and remembers it") {
   const TemporaryDirectory folder;
   {
     App app(folder.Path());
-    app.Click("Start Fresh");
-    CHECK_FALSE(app.Says("Connect to Server"));
+    app.Click("Start Here");
+    CHECK_FALSE(app.Says("I already have notes"));
     CHECK(app.Says("Press n to write your first note"));
   }
   App app(folder.Path());
-  CHECK_FALSE(app.Says("Start Fresh"));
+  CHECK_FALSE(app.Says("Start Here"));
 
   const TemporaryDirectory other;
   App writing(other.Path());
   writing.Type("nIdea");
   writing.Press(Event::Return);
   writing.Press(Event::Escape, 2);
-  CHECK_FALSE(writing.Says("Start Fresh"));
+  CHECK_FALSE(writing.Says("Start Here"));
+}
+
+TEST_CASE("terminal setup: a new folder begins on the home") {
+  const TemporaryDirectory folder;
+  {
+    App app(folder.Path(), /*home=*/true);
+    CHECK(app.Says("Your notes and tasks live with you"));
+    CHECK(app.Says("There is no account"));
+    // Writing needs no choice.
+    app.Type("aBuy bread");
+    app.Press(Event::Return);
+    CHECK_FALSE(app.Says("Start Here"));
+    CHECK(app.Says("Added to Inbox"));
+  }
+  const TemporaryDirectory other;
+  App app(other.Path(), /*home=*/true);
+  app.Click("Start Here");
+  CHECK_FALSE(app.Says("There is no account"));
+  // It is still the home.
+  CHECK(app.Says("Space tick"));
+}
+
+TEST_CASE("terminal setup: a folder that has notes can be used") {
+  const TemporaryDirectory config;
+  const auto before = mandua::CurrentPlaces();
+  auto places = before;
+  places.config = config.Path();
+  mandua::SetPlaces(places);
+  const TemporaryDirectory folder;
+  const TemporaryDirectory notes;
+  mandua::WriteFileAtomically(notes.Path() / "a.md", "a");
+  App app(folder.Path(), /*home=*/true);
+  app.Press(Event::ArrowDown);
+  app.Press(Event::Return);
+  REQUIRE(app.Says("Folder of notes:"));
+  app.Paste((notes.Path() / "gone").string());
+  app.Press(Event::Return);
+  CHECK(app.Says("There is no folder"));
+  app.Press(Event::Backspace, 5);
+  app.Press(Event::Return);
+  CHECK(app.Says("1 note there"));
+  CHECK(app.opened.empty());
+  app.Press(Event::Return);
+  CHECK(app.opened == notes.Path());
+  CHECK(mandua::IsNotesFolder(notes.Path()));
+  mandua::SetPlaces(before);
 }
 
 TEST_CASE("terminal devices: they are listed, named and added") {
@@ -342,5 +395,5 @@ TEST_CASE("terminal devices: without a server it offers to connect") {
   mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
   const App app(folder.Path());
   app.Command("Devices");
-  CHECK(app.Says("Connect to your server"));
+  CHECK(app.Says("Connect your always-on device"));
 }

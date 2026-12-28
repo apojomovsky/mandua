@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -86,7 +87,10 @@ Content ReadFile(const fs::path& root, std::string_view path) {
   return bytes;
 }
 
-std::vector<std::string> LocalFiles(const fs::path& root) {
+// The first ones, up to a number.
+std::vector<std::string> LocalFiles(
+    const fs::path& root,
+    std::size_t most = std::numeric_limits<std::size_t>::max()) {
   std::vector<std::string> paths;
   fs::recursive_directory_iterator entries(root);
   for (auto at = begin(entries); at != end(entries); ++at) {
@@ -99,6 +103,7 @@ std::vector<std::string> LocalFiles(const fs::path& root) {
     std::string path(utf8.begin(), utf8.end());
     if (IsSafeRelativePath(path) && Inspect(root, path) == Kind::kFile) {
       paths.push_back(std::move(path));
+      if (paths.size() == most) break;
     }
   }
   return paths;
@@ -394,7 +399,7 @@ class Run {
 }  // namespace
 
 bool HoldsFiles(const fs::path& root) {
-  return !LocalFiles(root).empty();
+  return !LocalFiles(root, 1).empty();
 }
 
 Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& key,

@@ -10,6 +10,7 @@
 
 #include "mandua/dates.h"
 #include "mandua/fuzzy.h"
+#include "mandua/sync/setup.h"
 #include "mandua/tasks.h"
 #include "mandua/tasks_view.h"
 
@@ -84,6 +85,15 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
   handlers.leave = [this] {
     LeaveBoard();
   };
+  handlers.welcome = {[this] {
+                        StartHere();
+                      },
+                      [this] {
+                        ChooseFolder();
+                      },
+                      [this] {
+                        SetUpSyncCommand();
+                      }};
   board_panel_ = new BoardPanel(parent, settings_, std::move(handlers));
   board_panel_->Hide();
   return board_panel_;
@@ -193,6 +203,7 @@ void MainFrame::FillBoard(bool stay) {
   const wxString day = Utf(LongDay(day_));
   BoardPanel::Content content;
   content.home = HomeOpen();
+  content.welcome = content.home && sync::OffersSetup(root_);
   content.title = content.home ? day : Utf(board_.Title());
   if (board_.Scope().kind == Scope::kToday) content.more = day;
   content.rows = board_.Rows();

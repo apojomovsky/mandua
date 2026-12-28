@@ -89,6 +89,14 @@ std::filesystem::path HostPath(const std::filesystem::path& root,
   return relative.empty() ? base : base / relative;
 }
 
+std::filesystem::path TypedPath(std::string_view typed) {
+  auto path = PathFromUtf8(typed);
+  if (typed == "~" || typed.starts_with("~/")) {
+    path = CurrentPlaces().home / PathFromUtf8(typed.substr(1)).relative_path();
+  }
+  return std::filesystem::absolute(path).lexically_normal();
+}
+
 std::string ShortPath(const std::filesystem::path& path) {
   const auto text = path.lexically_normal().generic_u8string();
   std::string shown(text.begin(), text.end());

@@ -16,13 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,7 +87,6 @@ fun NotesScreen(actions: Actions) {
             if (sync.state == "failed" && !actions.reachesHome) {
                 HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
             }
-            if (sync.offersSetup) Offer(actions)
             if (tree.rows.isEmpty()) {
                 Text(
                     tr("There are no notes yet."),
@@ -206,37 +203,6 @@ fun SyncRow(sync: SyncState, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = colours.warning.shown,
         )
-    }
-}
-
-/** For who has notes on a server already, or wants them there. */
-@Composable
-fun Offer(actions: Actions) {
-    Column(
-        Modifier.fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(LocalColours.current.raised.shown)
-            .padding(16.dp)
-    ) {
-        Text(
-            tr("Your notes on every device"),
-            style = MaterialTheme.typography.titleSmall,
-            color = LocalColours.current.bright.shown,
-        )
-        Text(
-            tr(
-                "Connect to your own server. Until then they are only on this phone, and removing the app removes them."
-            ),
-            Modifier.padding(vertical = 6.dp),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Row {
-            Button({ actions.run(Command.SetUpSync) }) { Text(tr("Connect to Server")) }
-            TextButton({ actions.model.startFresh() }, Modifier.padding(start = 8.dp)) {
-                Text(tr("Not Now"))
-            }
-        }
     }
 }
 

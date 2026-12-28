@@ -47,11 +47,15 @@ class BoardPanel;
 /** @brief The application window: note tree on the left, tabs on the right. */
 class MainFrame : public wxFrame {
  public:
+  /** @brief Shows another notes directory instead of this one. */
+  using Open = std::function<void(const std::filesystem::path& root)>;
+
   /** @brief Creates the window showing a notes directory.
    * @param root Notes directory.
+   * @param open Called when the user chooses another one.
    * @throws std::filesystem::filesystem_error on filesystem errors.
    */
-  explicit MainFrame(const std::filesystem::path& root);
+  MainFrame(const std::filesystem::path& root, Open open);
 
   /** @brief Shows the task of a notification, or what is due if there is none.
    * @param tag Tag of the notification; see Reminders.
@@ -214,8 +218,8 @@ class MainFrame : public wxFrame {
   void SetUpSyncCommand() { SetUpSync(this); }
   void AddDeviceCommand();
   void DevicesCommand();
-  void StartFresh();
-  void OfferSetup();
+  void StartHere();
+  void ChooseFolder();
   void RequestSync();
   void Insert(Document& document, const std::string& markdown);
   void AttachFiles(Document& document, const wxArrayString& files);
@@ -295,6 +299,7 @@ class MainFrame : public wxFrame {
   }
 
   std::filesystem::path root_;
+  Open open_;
   Workspace workspace_;
   Settings settings_;
   TasksView board_;
@@ -328,7 +333,6 @@ class MainFrame : public wxFrame {
   // Set while notes that were changed there are brought up to date.
   bool adopting_ = false;
   // The choices of a new folder, over the empty state.
-  wxWindow* welcome_ = nullptr;
   // Open while a server is being set up.
   SyncDialog* sync_dialog_ = nullptr;
   wxWindow* backlinks_ = nullptr;

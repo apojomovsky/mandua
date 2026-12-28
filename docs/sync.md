@@ -29,8 +29,11 @@ though not read your notes.
 
 Open an app and paste the code:
 
-- A new, empty folder offers *Connect to Server* right away.
-- Otherwise choose *Connect to Server*, which is in the settings of every app, among the
+The apps call the server your **always-on device**, which is all that it is: one that never
+sleeps, keeps an encrypted copy that it cannot read, and passes changes between the others.
+
+- On the home of a new, empty folder, choose *I already use Mandu'a somewhere else*.
+- Otherwise choose *Connect an Always-On Device*, which is in the settings of every app, among the
   commands of the desktop and terminal apps, and in the File menu of the first.
 - Without opening an app: `mandua connect`.
 
@@ -56,8 +59,8 @@ another device sends one, and before closing. Turn *Automatic sync* off in the s
 synchronize only on request. A [phone](android.md) does what Android allows while the app is
 closed.
 
-The apps show the state of synchronization, such as *Synced 20 s ago*, *Changes to send* or
-*On this computer only*, and name what arrives. Click or tap that to synchronize now, press
+The apps show the state of synchronization, such as *Up to date*, *Changes to send* or
+*Only on this computer*, and name what arrives. Click or tap that to synchronize now, press
 `s` in the terminal app, or run `mandua sync`. On the desktop, point at it for details.
 
 ## When two devices change the same note

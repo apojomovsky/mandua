@@ -75,7 +75,7 @@ std::string Describe(const AutoStatus& status) {
     return Tr("Sync failed: {0}. It will be tried again.", status.error);
   }
   if (status.state != AutoState::kIdle) {
-    if (!status.progress) return Tr("Contacting the server…");
+    if (!status.progress) return Tr("Contacting your device…");
     return Tr(status.progress->sending ? Mark("Sending {0} of {1}…")
                                        : Mark("Receiving {0} of {1}…"),
               status.progress->done, count(status.progress->total));

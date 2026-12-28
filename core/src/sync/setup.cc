@@ -160,26 +160,26 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
 StepText TextOf(const SetupState& state) {
   switch (state.step) {
     case SetupStep::kServer:
-      return {Tr("Connect to your server"),
-              Tr("Keep these notes on your own server. They are encrypted "
-                 "before they leave this device. Paste the connection code "
-                 "that installing the server printed, or that another device "
-                 "shows in Add Another Device.")};
+      return {
+          Tr("Connect your always-on device"),
+          Tr("An always-on device, such as a small computer at home, keeps an "
+             "encrypted copy that it cannot read, and passes changes between "
+             "your devices. Paste the connection code that installing it "
+             "printed, or that another device shows in Add Another Device.")};
     case SetupStep::kUnlock:
       return {
           Tr("Unlock your notes"),
-          Tr("This server already holds notes. Enter their passphrase to add "
-             "this device.") +
+          Tr("Your always-on device already holds notes. Enter their "
+             "passphrase to add this device.") +
               (state.combines
-                   ? ' ' + Tr("This folder and the server both have files: "
-                              "they will be combined, and nothing is "
-                              "deleted.")
+                   ? ' ' + Tr("This device and your others both have files: "
+                              "they will be combined, and nothing is deleted.")
                    : "")};
     case SetupStep::kCreate:
-      return {
-          Tr("Choose a passphrase"),
-          Tr("This server is new. The passphrase encrypts your notes, and the "
-             "server never learns it. Your other devices will ask for it.")};
+      return {Tr("Choose a passphrase"),
+              Tr("Your always-on device is new. The passphrase encrypts your "
+                 "notes, and it never learns it. Your other devices will ask "
+                 "for it.")};
     case SetupStep::kRecovery:
       return {Tr("Save your recovery key"),
               Tr("It unlocks your notes if you forget the passphrase. It is "
@@ -196,7 +196,7 @@ std::string DeviceCode(const std::filesystem::path& root) {
   const auto config = LoadConfig(root);
   if (!config) {
     throw std::runtime_error(
-        Tr("Connect to a server first, to have one to share"));
+        Tr("Connect an always-on device first, to have one to share"));
   }
   if (config->server.fingerprint.empty()) {
     throw std::runtime_error(

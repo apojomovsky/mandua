@@ -7,6 +7,7 @@
 
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/markdown_store.h"
 #include "mandua/places.h"
 
 namespace mandua {
@@ -82,6 +83,21 @@ std::filesystem::path NotesFolder() {
 bool IsNotesFolder(const std::filesystem::path& folder) {
   std::error_code ignored;
   return std::filesystem::equivalent(folder, NotesFolder(), ignored);
+}
+
+std::size_t LookAtFolder(const std::filesystem::path& folder) {
+  std::error_code ignored;
+  if (!std::filesystem::is_directory(folder, ignored)) {
+    throw std::invalid_argument(
+        Tr("There is no folder {0}", ShortPath(folder)));
+  }
+  const auto whole = std::filesystem::canonical(folder);
+  if (whole == whole.root_path() ||
+      std::filesystem::equivalent(whole, CurrentPlaces().home, ignored)) {
+    throw std::invalid_argument(
+        Tr("That one has much more than notes. Choose a folder inside it"));
+  }
+  return MarkdownStore(whole).List().size();
 }
 
 void RememberNotesFolder(const std::filesystem::path& folder) {
