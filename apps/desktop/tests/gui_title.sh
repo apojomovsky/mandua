@@ -122,6 +122,19 @@ xdotool mousemove --window "$window" 948 19 click 1
 sleep 0.8
 [ "$(size)" = "1280 800" ] || fail "the button does not fill the screen: $(size)"
 shot full
+
+# The box around the places keeps away from the edge of the window and from the line under
+# the title bar, which is 39 pixels below. Each row of a column through the box is compared
+# with the bar beside it.
+gaps=$(convert "$shots/full.png" -depth 8 -crop 1x39+640+0 +repage txt:- |
+  awk -v bar="$(convert "$shots/full.png" -depth 8 -crop 1x1+440+20 +repage txt:- | awk 'END { print $3 }')" '
+    /^#/ { next }
+    { if ($3 == bar) { run++; if (!box) top++ } else { box = 1; run = 0 } }
+    END { print top + 0, run + 0 }')
+above=${gaps% *}
+below=${gaps#* }
+[ "$above" -ge 4 ] && [ "$below" -ge 4 ] && [ $((above - below)) -ge -1 ] &&
+  [ $((above - below)) -le 1 ] || fail "the box of the places has gaps of $gaps"
 xdotool mousemove --window "$window" 1228 19 click 1
 sleep 0.8
 [ "$(size)" = "1000 600" ] || fail "the button does not go back: $(size)"

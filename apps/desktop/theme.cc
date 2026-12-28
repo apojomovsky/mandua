@@ -121,6 +121,7 @@ headerbar {
 }
 .mandua-places > button {
   min-width: 0; min-height: @24px@; padding: 0 10px; box-shadow: none;
+  margin: 0;
   background-color: transparent; border: none; border-radius: 6px;
 }
 .mandua-places > button label {
