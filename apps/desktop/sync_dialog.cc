@@ -146,7 +146,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   sizer->Add(status_, 0, wxEXPAND | side, Px(this, 24));
   sizer->Add(buttons, 0, wxEXPAND | wxALL, Px(this, 24));
   SetSizer(sizer);
-  SetMinSize(wxSize(Px(this, kWidth + 48), -1));
+  sizer->SetMinSize(Px(this, kWidth + 48), -1);
 
   wxString problem;
   try {
@@ -281,8 +281,7 @@ void SyncDialog::Say(const wxString& text, bool warning) {
   status_->SetForegroundColour(warning ? Colours().warning : Colours().text);
   status_->SetLabel(text);
   status_->Wrap(Px(this, kWidth));
-  Layout();
-  Fit();
+  FitDialog(this);
 }
 
 }  // namespace mandua::gui

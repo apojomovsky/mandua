@@ -94,6 +94,17 @@ away with the first one.
 | Selling a device | *Disconnect* there, which offers to erase its notes once others have them |
 | All lost | Only a copy, or an always-on device with a recovery sheet, brings the notes back |
 
+## The list of devices
+
+- Each device writes in its own signed and encrypted card which system it runs (Linux, Windows,
+  Android) and whether it is a computer, a phone or a tablet. The others only repeat it: like its
+  name, it proves nothing. The always-on device cannot read it.
+- All have a drawing for what they are, and below the name the system and when they were seen.
+- The last list is kept, and is there at once. While there is no answer it says from when it is,
+  and names cannot be changed.
+- The window is as high as its list, and scrolls only when it would take most of the screen.
+- Only cards with all of this are listed: a device of an earlier version appears once updated.
+
 ## A copy in one file
 
 *Save a Copy...* writes all notes to one file, which is the protection of who has one device.
@@ -131,7 +142,7 @@ app.
 - A removed device gets nothing new and cannot read what is written after, keeps its own notes, and
   works again once authorized, without losing what was written on it meanwhile.
 - An altered or repeated message never adds, removes or authorizes a device.
-- Devices that use a server go on without doing anything.
+- In the title bar of the app or that of the desktop, at any zoom, no dialog hides its buttons.
 - A copy saved on one device brings back every note and attachment on a new one, byte by byte, and
   other programs can open it.
 - With the window closed, a change on the phone arrives at the computer.

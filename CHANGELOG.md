@@ -9,6 +9,7 @@ The first release.
 - Tasks in lists of their own or in notes, with dates, repeated tasks, and reminders on the phone
   and on Linux.
 - A home with what is due and the last notes, which in a new folder says where notes are kept.
+- A list of your devices, with what each one is and when it was last seen.
 - Save a copy of all notes in one `.zip` file and bring it back, which never replaces a note.
 - A trash for each device, where each deletion is listed and restored on its own.
 - Export to PDF, for paper or for a phone, from every app and from the command line.

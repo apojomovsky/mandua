@@ -1,3 +1,4 @@
+#include <chrono>
 #include <exception>
 #include <stdexcept>
 #include <utility>
@@ -6,11 +7,21 @@
 #include "mandua/sync/http.h"
 #include "mandua/sync/sync.h"
 
+#include "sync/kept_devices.h"
+
 namespace mandua::sync {
 
 DeviceList::DeviceList(std::filesystem::path root,
                        std::function<void()> changed)
     : root_(std::move(root)), changed_(std::move(changed)) {
+  try {
+    if (const auto config = LoadConfig(root_)) {
+      state_ = KeptDevices(root_, config->key);
+    }
+  } catch (const std::exception&) {
+    // Asking for them meets the same, and tells it.
+    state_ = {};
+  }
   Refresh();
 }
 
@@ -45,11 +56,14 @@ void DeviceList::Run(std::function<void(Remote&, const VaultKey&)> work) {
     if (state_.busy) return;
     state_.busy = true;
     state_.error.clear();
+    state_.unreachable = false;
   }
   if (worker_.joinable()) worker_.join();
   worker_ = std::thread([this, work = std::move(work)] {
     std::optional<std::vector<Device>> devices;
     std::string error;
+    bool unreachable = false;
+    const auto now = std::chrono::system_clock::now();
     try {
       const auto config = LoadConfig(root_);
       if (!config) {
@@ -63,9 +77,13 @@ void DeviceList::Run(std::function<void(Remote&, const VaultKey&)> work) {
       }
       if (work) work(*remote, config->key);
       devices = ListDevices(root_, *remote, config->key);
-      if (!devices) {
+      if (devices) {
+        KeepDevices(root_, config->key, *devices, now);
+      } else {
         error = Tr("The server needs an update to tell which devices use it");
       }
+    } catch (const Unreachable&) {
+      unreachable = true;
     } catch (const std::exception& failure) {
       error = failure.what();
     }
@@ -74,7 +92,12 @@ void DeviceList::Run(std::function<void(Remote&, const VaultKey&)> work) {
       remote_.reset();
       state_.busy = false;
       state_.error = std::move(error);
-      if (devices) state_.devices = *std::move(devices);
+      state_.unreachable = unreachable;
+      if (devices) {
+        state_.devices = *std::move(devices);
+        state_.known = now;
+        state_.current = true;
+      }
     }
     if (changed_) changed_();
   });

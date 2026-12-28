@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "mandua/language.h"
+#include "mandua/places.h"
 #include "mandua/sync/remote.h"
 #include "mandua/sync/vault.h"
 
@@ -23,6 +24,10 @@ struct Device {
   std::string id;
   /** @brief Name to show, never empty. */
   std::string name;
+  /** @brief System that it says it runs, such as "Android"; never empty. */
+  std::string system;
+  /** @brief What it says it looks like. */
+  DeviceForm form = DeviceForm::kComputer;
   /** @brief When it was connected, by its own clock. */
   std::chrono::system_clock::time_point joined;
   /** @brief When it last synchronized, give or take an hour. */
@@ -76,6 +81,14 @@ void RenameDevice(const std::filesystem::path& root, Remote& remote,
 [[nodiscard]] std::string SeenLabel(const Device& device,
                                     std::chrono::system_clock::time_point now);
 
+/** @brief Gets what to say about a device, below its name.
+ * @param device Device.
+ * @param now Current time.
+ * @return Its system and when it was seen, for the user.
+ */
+[[nodiscard]] std::string DeviceLabel(
+    const Device& device, std::chrono::system_clock::time_point now);
+
 /** @brief What the list of devices is for; translated by Tr(). */
 inline constexpr const char* kDevicesHelp =
     Mark("These devices share your notes. Each has a complete copy.");
@@ -84,11 +97,26 @@ inline constexpr const char* kDevicesHelp =
 struct DeviceListState {
   /** @brief Whether the server is being asked. */
   bool busy = false;
-  /** @brief Devices, as last known. */
+  /** @brief Whether the list came from the server since it was opened, and not
+   * from an earlier time. Only then can devices be named. */
+  bool current = false;
+  /** @brief When the server gave the list; nothing if it never did. */
+  std::optional<std::chrono::system_clock::time_point> known;
+  /** @brief Devices, as last known. At least this one. */
   std::vector<Device> devices;
-  /** @brief Why the last request failed, for the user; empty if it did not. */
+  /** @brief Whether the last request got no answer. */
+  bool unreachable = false;
+  /** @brief Why it failed otherwise, for the user; empty if it did not. */
   std::string error;
 };
+
+/** @brief Gets what to say below a list of devices.
+ * @param state What it shows.
+ * @param now Current time.
+ * @return Text for the user.
+ */
+[[nodiscard]] std::string DeviceListNote(
+    const DeviceListState& state, std::chrono::system_clock::time_point now);
 
 /** @brief The devices of a folder, for an interface that must not wait.
  *
@@ -97,7 +125,7 @@ struct DeviceListState {
  */
 class DeviceList {
  public:
-  /** @brief Starts by asking for the devices.
+  /** @brief Starts with the last known devices, and asks for them.
    * @param root Notes directory.
    * @param changed Told, on another thread, that there is an answer; may be
    * empty.

@@ -397,9 +397,12 @@ TEST_CASE("notebook: two phones share notes through a server") {
   };
   auto listed = second.Until("devices", quiet);
   REQUIRE(listed["devices"].size() == 2);
-  CHECK(listed["error"] == "");
+  CHECK(listed["wrong"] == false);
+  CHECK(listed["current"] == true);
+  CHECK(listed["note"] == "Up to date");
   CHECK(listed["devices"][0]["ours"] == true);
-  CHECK(listed["devices"][0]["seen"] == "This device");
+  CHECK(listed["devices"][0]["details"] == "Linux · This device");
+  CHECK(listed["devices"][0]["form"] == "computer");
   second("renameDevice",
          {{"id", listed["devices"][1]["id"]}, {"name", "Tablet"}});
   listed = second.Until("devices", quiet);

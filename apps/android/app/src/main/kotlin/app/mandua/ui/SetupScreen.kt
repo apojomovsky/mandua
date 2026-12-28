@@ -2,6 +2,7 @@ package app.mandua.ui
 
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,8 +22,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,8 +48,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.R
 import app.mandua.core.Device
 import app.mandua.core.DevicesState
+import app.mandua.core.Form
 import app.mandua.core.tr
 
 /** While it is there the screen is left out of pictures and of the list of recent apps. */
@@ -317,6 +324,33 @@ fun AddDeviceScreen(actions: Actions) {
     }
 }
 
+@Composable
+private fun DeviceRow(device: Device, onClick: () -> Unit) =
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 68.dp)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(
+                when (device.form) {
+                    Form.Computer -> R.drawable.icon_computer
+                    Form.Phone -> R.drawable.icon_phone
+                    Form.Tablet -> R.drawable.icon_tablet
+                }
+            ),
+            // The line below its name says what it is.
+            null,
+            Modifier.size(24.dp),
+            tint =
+                if (device.ours) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Names(device.name, device.details, Modifier.weight(1f).padding(start = 16.dp))
+    }
+
 /** Lists the devices that share the notes, and names them. */
 @Composable
 fun DevicesScreen(actions: Actions) {
@@ -330,29 +364,31 @@ fun DevicesScreen(actions: Actions) {
     val state = devices ?: DevicesState(busy = true)
     Column(Modifier.fillMaxSize()) {
         Bar(tr("Devices"), actions::back)
-        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
-                tr("These devices share your notes. Each has a complete copy."),
+                tr("These devices share your notes. Each has a complete copy.") +
+                    " " +
+                    tr("Tap a device to rename it."),
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )
             for (device in state.devices) {
-                Chosen(device.name, device.seen) { if (!state.busy) naming = device }
+                DeviceRow(device) { if (state.current && !state.busy) naming = device }
             }
-            if (state.error.isNotEmpty()) {
-                Text(
-                    state.error,
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            TextButton(
-                { actions.run(Command.AddDevice) },
-                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            ) {
-                Text(tr("Add Another Device"))
-            }
+            Text(
+                state.note,
+                Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color =
+                    if (state.wrong) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedButton(
+            { actions.run(Command.AddDevice) },
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Text(tr("Add Another Device"))
         }
     }
     naming?.let { device ->

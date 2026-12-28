@@ -13,9 +13,11 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mandua/dates.h"
 #include "mandua/places.h"
 
 #include "sync/crypto.h"
+#include "sync/kept_devices.h"
 #include "sync/secret_files.h"
 #include "sync/state.h"
 
@@ -30,9 +32,12 @@ constexpr const char* kKeys = "devices";
 // Settings of the folder.
 constexpr const char* kDevice = "device";
 constexpr const char* kCheckedIn = "checked_in";
+constexpr const char* kKept = "devices";
 // Kinds of statements: a device about itself, and any about the name of one.
 constexpr const char* kCard = "device";
 constexpr const char* kName = "name";
+// How each form is written, in the order of DeviceForm.
+constexpr const char* kForms[] = {"computer", "phone", "tablet"};
 constexpr std::int64_t kBetweenCheckIns = 3600;
 constexpr std::size_t kIdBytes = 16;
 constexpr std::size_t kLongestName = 60;
@@ -164,6 +169,16 @@ std::string Clean(std::string_view name) {
   return clean;
 }
 
+const char* Text(DeviceForm form) {
+  return kForms[static_cast<std::size_t>(form)];
+}
+
+DeviceForm FormOf(const std::string& text) {
+  const auto* const at = std::find(std::begin(kForms), std::end(kForms), text);
+  if (at == std::end(kForms)) throw std::runtime_error("unknown form");
+  return static_cast<DeviceForm>(at - std::begin(kForms));
+}
+
 // What the server has that is well signed. Kinds of later versions are left
 // out. Empty if it does not keep records.
 std::optional<Statements> Read(Remote& remote, const VaultKey& key) {
@@ -187,6 +202,8 @@ std::optional<Statements> Read(Remote& remote, const VaultKey& key) {
       if (kind == kCard) {
         static_cast<void>(body.at("joined").get<std::int64_t>());
         static_cast<void>(body.at("seen").get<std::int64_t>());
+        static_cast<void>(FormOf(body.at("form").get<std::string>()));
+        if (Clean(body.at("system").get<std::string>()).empty()) continue;
         const auto theirs = Unhex(body.at("key").get<std::string>());
         if (by != about || IdOf(theirs) != about) continue;
         keys.emplace(about, theirs);
@@ -252,6 +269,8 @@ void Announce(Remote& remote, const VaultKey& key, const Self& self) {
                        {"count", count + 1},
                        {"key", Hex(self.public_key)},
                        {"name", Clean(CurrentPlaces().device_name)},
+                       {"system", CurrentPlaces().device_system},
+                       {"form", Text(CurrentPlaces().device_form)},
                        {"joined", joined},
                        {"seen", now}};
     if (remote.PutRecord(record, revision,
@@ -305,6 +324,8 @@ std::optional<std::vector<Device>> ListDevices(
       device.name = Clean(body["name"].get<std::string>());
     }
     if (device.name.empty()) device.name = Tr("Unnamed device");
+    device.system = Clean(body["system"].get<std::string>());
+    device.form = FormOf(body["form"].get<std::string>());
     devices.push_back(std::move(device));
   }
   std::sort(devices.begin(), devices.end(), [](const auto& a, const auto& b) {
@@ -355,6 +376,89 @@ std::string SeenLabel(const Device& device, Clock::time_point now) {
   if (hours < 24) return Tr("Seen {0} h ago", hours);
   const auto days = static_cast<std::size_t>(hours / 24);
   return Trn(days, "Seen {0} day ago", "Seen {0} days ago");
+}
+
+std::string DeviceLabel(const Device& device, Clock::time_point now) {
+  return device.system + " · " + SeenLabel(device, now);
+}
+
+std::string DeviceListNote(const DeviceListState& state,
+                           Clock::time_point now) {
+  if (state.busy) return Tr("Looking for changes…");
+  if (!state.unreachable) {
+    return state.error.empty() ? Tr("Up to date") : state.error;
+  }
+  if (!state.known) {
+    return Tr(
+        "Your always-on device cannot be reached. The others will "
+        "appear when it can.");
+  }
+  const auto moment = [](Clock::time_point time) {
+    return MomentOf(std::chrono::floor<std::chrono::minutes>(time));
+  };
+  const auto known = moment(*state.known);
+  if (known.day == moment(now).day) {
+    return Tr(
+        "Your always-on device cannot be reached. This is the list from "
+        "{0}.",
+        WriteTime(known.time));
+  }
+  return Tr("Your always-on device cannot be reached. This is the list of {0}.",
+            LongDay(known.day));
+}
+
+void KeepDevices(const std::filesystem::path& root, const VaultKey& key,
+                 const std::vector<Device>& devices, Clock::time_point now) {
+  Json list = Json::array();
+  for (const auto& device : devices) {
+    list.push_back({{"id", device.id},
+                    {"name", device.name},
+                    {"system", device.system},
+                    {"form", Text(device.form)},
+                    {"joined", Seconds(device.joined)},
+                    {"seen", Seconds(device.seen)},
+                    {"ours", device.ours}});
+  }
+  const Json kept = {
+      {"vault_id", key.vault_id}, {"known", Seconds(now)}, {"devices", list}};
+  State(root).Set(kKept,
+                  kept.dump(-1, ' ', false, Json::error_handler_t::replace));
+}
+
+DeviceListState KeptDevices(const std::filesystem::path& root,
+                            const VaultKey& key) {
+  DeviceListState state;
+  const auto text = State(root).Setting(kKept);
+  const auto kept = Json::parse(text.value_or(""), nullptr, false);
+  try {
+    if (kept.at("vault_id").get<std::string>() == key.vault_id) {
+      for (const auto& each : kept.at("devices")) {
+        state.devices.push_back({each.at("id").get<std::string>(),
+                                 each.at("name").get<std::string>(),
+                                 each.at("system").get<std::string>(),
+                                 FormOf(each.at("form").get<std::string>()),
+                                 Time(each.at("joined").get<std::int64_t>()),
+                                 Time(each.at("seen").get<std::int64_t>()),
+                                 each.at("ours").get<bool>()});
+      }
+      state.known = Time(kept.at("known").get<std::int64_t>());
+    }
+  } catch (const std::exception&) {
+    // It is only what to show until there is an answer.
+    state = {};
+  }
+  if (state.devices.empty()) {
+    const auto& places = CurrentPlaces();
+    Device self;
+    self.name = Clean(places.device_name);
+    if (self.name.empty()) self.name = Tr("Unnamed device");
+    self.system = places.device_system;
+    self.form = places.device_form;
+    self.ours = true;
+    state.devices.push_back(std::move(self));
+    state.known.reset();
+  }
+  return state;
 }
 
 }  // namespace mandua::sync

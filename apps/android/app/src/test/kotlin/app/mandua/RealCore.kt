@@ -26,7 +26,7 @@ open class RealCore {
     fun prepareHome() {
         home = Files.createTempDirectory("mandua").toFile()
         val fonts = File(System.getProperty("mandua.fonts")!!)
-        Notebook.prepare(home, "Test phone", fonts.listFiles().orEmpty().toList())
+        Notebook.prepare(home, "Test phone", false, fonts.listFiles().orEmpty().toList())
     }
 
     @After

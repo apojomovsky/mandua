@@ -74,6 +74,10 @@ enum class Icon {
   kPlus,
   /** @brief A computer. */
   kComputer,
+  /** @brief A phone. */
+  kPhone,
+  /** @brief A tablet, on its side to tell it from a phone. */
+  kTablet,
 };
 
 /** @brief Gets an icon, sharp at any zoom.

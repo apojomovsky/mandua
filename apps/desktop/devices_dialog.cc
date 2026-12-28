@@ -1,9 +1,11 @@
 #include "desktop/devices_dialog.h"
 
+#include <wx/display.h>
 #include <wx/sizer.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
@@ -14,8 +16,8 @@ namespace mandua::gui {
 namespace {
 
 constexpr int kWidth = 480;
-// Beyond this the list scrolls.
-constexpr int kTallest = 320;
+// How much of the screen it may take before the list scrolls.
+constexpr double kTallest = 0.85;
 
 }  // namespace
 
@@ -30,92 +32,88 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
-  auto* title = new wxStaticText(this, wxID_ANY, Tr("Devices"));
-  title->SetFont(UiFont(14, wxFONTWEIGHT_BOLD));
   auto* help = new wxStaticText(this, wxID_ANY, Tr(sync::kDevicesHelp));
   help->Wrap(Px(this, kWidth));
-  rows_ = new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                               wxVSCROLL | wxTAB_TRAVERSAL);
-  rows_->SetScrollRate(0, Px(this, 12));
-  rows_->SetSizer(new wxBoxSizer(wxVERTICAL));
+  rows_ = new DeviceRows(this, [this](const sync::Device& device) {
+    Rename(device);
+  });
+  dot_ = new wxStaticText(this, wxID_ANY, wxString(wxUniChar(0x25CF)));
   status_ = new wxStaticText(this, wxID_ANY, "");
-
-  auto* add = new wxButton(this, wxID_ANY, Tr("Add Another Device..."));
-  add->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+  add_ = new wxButton(this, wxID_ANY, Tr("Add Another Device..."));
+  add_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     EndModal(wxID_ADD);
   });
-  close_ = new wxButton(this, wxID_CANCEL, Tr("Close"));
+  auto* close = new wxButton(this, wxID_CANCEL, Tr("Close"));
+  rows_->Bind(wxEVT_CHAR, [this](wxKeyEvent& event) {
+    switch (event.GetKeyCode()) {
+      case 'a':
+        return EndModal(wxID_ADD);
+      case 'q':
+        return EndModal(wxID_CANCEL);
+      default:
+        event.Skip();
+    }
+  });
+
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
-  buttons->Add(add);
+  buttons->Add(add_);
   buttons->AddStretchSpacer(1);
-  buttons->Add(close_);
+  buttons->Add(close);
+  auto* state = new wxBoxSizer(wxHORIZONTAL);
+  state->Add(dot_, 0, wxRIGHT, Px(this, 8));
+  state->Add(status_, 1);
   auto* column = new wxBoxSizer(wxVERTICAL);
-  column->Add(title, 0, wxBOTTOM, Px(this, 10));
-  column->Add(help, 0, wxBOTTOM, Px(this, 16));
-  column->Add(rows_, 1, wxEXPAND | wxBOTTOM, Px(this, 8));
-  column->Add(status_, 0, wxEXPAND | wxBOTTOM, Px(this, 16));
+  column->SetMinSize(Px(this, kWidth), -1);
+  column->Add(help, 0, wxBOTTOM, Px(this, 14));
+  column->Add(rows_, 0, wxEXPAND | wxBOTTOM, Px(this, 14));
+  column->Add(state, 0, wxEXPAND | wxBOTTOM, Px(this, 20));
   column->Add(buttons, 0, wxEXPAND);
   auto* margin = new wxBoxSizer(wxVERTICAL);
   margin->Add(column, 1, wxEXPAND | wxALL, Px(this, 24));
   SetSizer(margin);
-  SetMinSize(wxSize(Px(this, kWidth + 48), -1));
   Follow();
-  CentreOnParent();
-  close_->SetDefault();
-  close_->SetFocus();
+  rows_->SetFocus();
 }
 
 void DevicesDialog::Follow() {
   const auto state = list_.State();
-  // The buttons go away, and without the keyboard not even Esc would work.
-  auto* focused = wxWindow::FindFocus();
-  if (focused == nullptr || rows_->IsDescendant(focused)) close_->SetFocus();
-  rows_->DestroyChildren();
-  auto* list = rows_->GetSizer();
-  list->Clear();
-  const auto now = std::chrono::system_clock::now();
-  for (const auto& device : state.devices) {
-    auto* name =
-        new wxStaticText(rows_, wxID_ANY, Utf(device.name), wxDefaultPosition,
-                         wxDefaultSize, wxST_ELLIPSIZE_END);
-    name->SetFont(UiFont(10, wxFONTWEIGHT_BOLD));
-    auto* seen =
-        new wxStaticText(rows_, wxID_ANY, Utf(sync::SeenLabel(device, now)));
-    seen->SetForegroundColour(Colours().muted);
-    auto* rename = new wxButton(rows_, wxID_ANY, Tr("Rename..."));
-    rename->Enable(!state.busy);
-    rename->Bind(wxEVT_BUTTON, [this, device](wxCommandEvent&) {
-      Rename(device);
-    });
-    auto* texts = new wxBoxSizer(wxVERTICAL);
-    texts->Add(name, 0, wxEXPAND);
-    texts->Add(seen, 0, wxTOP, Px(this, 2));
-    auto* row = new wxBoxSizer(wxHORIZONTAL);
-    row->Add(texts, 1, wxALIGN_CENTRE_VERTICAL | wxRIGHT, Px(this, 12));
-    row->Add(rename, 0, wxALIGN_CENTRE_VERTICAL);
-    list->Add(row, 0, wxEXPAND | wxTOP | wxBOTTOM, Px(this, 6));
+  const auto count = state.devices.size();
+  const bool wrong = state.unreachable || !state.error.empty();
+  rows_->Show(state.devices, state.current && !state.busy);
+  dot_->SetForegroundColour(state.busy ? Colours().muted
+                            : wrong    ? Colours().warning
+                                       : Colours().good);
+  status_->SetForegroundColour(wrong ? Colours().warning : Colours().muted);
+  status_->SetLabel(
+      count == 1 && state.current && !state.busy && !wrong
+          ? Tr("No other device shares your notes yet.")
+          : Utf(sync::DeviceListNote(state, std::chrono::system_clock::now())));
+  status_->Wrap(Px(this, kWidth - 20));
+  // With nothing else to do here, it is what stands out.
+  if (count == 1 && state.current) add_->SetDefault();
+
+  rows_->SetMinSize(wxSize(-1, 0));
+  const int rest = GetSizer()->CalcMin().y + Px(this, 48);
+  const int most =
+      static_cast<int>(wxDisplay(this).GetClientArea().height * kTallest) -
+      rest;
+  int height = rows_->HeightOf(static_cast<double>(count));
+  if (height > most) {
+    // Half a row tells that there are more.
+    const double shown =
+        std::floor(static_cast<double>(most) / rows_->HeightOf(1) - 0.5) + 0.5;
+    height = rows_->HeightOf(std::max(shown, 1.5));
   }
-  const bool failed = !state.error.empty();
-  status_->SetForegroundColour(failed ? Colours().warning : Colours().muted);
-  status_->SetLabel(state.busy ? Tr("Contacting your device…")
-                               : Utf(state.error));
-  status_->Wrap(Px(this, kWidth));
-  rows_->FitInside();
-  rows_->SetMinSize(
-      wxSize(-1, std::min(list->GetMinSize().GetHeight(), Px(this, kTallest))));
-  Layout();
-  Fit();
+  rows_->SetMinSize(wxSize(-1, height));
+  FitDialog(this);
+  CentreOnParent();
 }
 
 void DevicesDialog::Rename(const sync::Device& device) {
   const auto name = MainFrame::AskName(this, device.name);
-  // Not from within the event of a button that goes away.
-  if (name) {
-    CallAfter([this, id = device.id, name = *name] {
-      list_.Rename(id, name);
-      Follow();
-    });
-  }
+  if (!name) return;
+  list_.Rename(device.id, *name);
+  Follow();
 }
 
 }  // namespace mandua::gui

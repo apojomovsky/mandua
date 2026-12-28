@@ -2,13 +2,14 @@
 
 #include <wx/button.h>
 #include <wx/dialog.h>
-#include <wx/scrolwin.h>
 #include <wx/stattext.h>
 
 #include <filesystem>
 #include <string>
 
 #include "mandua/sync/devices.h"
+
+#include "desktop/device_rows.h"
 
 namespace mandua::gui {
 
@@ -30,9 +31,10 @@ class DevicesDialog : public wxDialog {
   void Follow();
   void Rename(const sync::Device& device);
 
+  DeviceRows* rows_;
+  wxStaticText* dot_;
   wxStaticText* status_;
-  wxScrolledWindow* rows_;
-  wxButton* close_;
+  wxButton* add_;
   // Last, so that it stops before what it tells goes away.
   sync::DeviceList list_;
 };

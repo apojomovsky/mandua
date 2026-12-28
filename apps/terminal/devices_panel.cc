@@ -19,7 +19,7 @@ using ftxui::Event;
 
 constexpr int kWidth = 64;
 // Of everything but the devices.
-constexpr int kOtherRows = 12;
+constexpr int kOtherRows = 15;
 
 }  // namespace
 
@@ -68,7 +68,7 @@ void DevicesPanel::Move(int step) {
 }
 
 void DevicesPanel::Name() {
-  if (state_.busy) return;
+  if (state_.busy || !state_.current) return;
   for (const auto& device : state_.devices) {
     if (device.id != chosen_) continue;
     name_ = device.name;
@@ -168,7 +168,7 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
     }
     auto line =
         hbox({std::move(mark), text(device.name) | flex_shrink, filler(),
-              text("  " + sync::SeenLabel(device, now) + " ") |
+              text("  " + sync::DeviceLabel(device, now) + " ") |
                   color(Colours().muted)});
     if (here) line = line | bold | bgcolor(Colours().raised) | focus;
     lines.push_back(std::move(line) | reflect(boxes_[i]));
@@ -180,16 +180,15 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
                   size(HEIGHT, LESS_THAN, std::max(rows - kOtherRows, 3)));
     all.push_back(text(""));
   }
-  if (state_.busy) {
-    all.push_back(text(Tr("Contacting your device…")) | color(Colours().muted));
-    all.push_back(text(""));
-  } else if (!state_.error.empty()) {
-    all.push_back(paragraph(state_.error) | color(Colours().warning));
-    all.push_back(text(""));
-  }
+  const bool wrong = state_.unreachable || !state_.error.empty();
+  all.push_back(paragraph(sync::DeviceListNote(state_, now)) |
+                color(wrong ? Colours().warning : Colours().muted));
+  all.push_back(text(""));
   all.push_back(hbox({text(Tr("Add Another Device...")) |
                           color(Colours().accent) | reflect(add_box_),
                       filler(), text(Tr("Close")) | reflect(close_box_)}));
+  all.push_back(text(Tr("r rename   a add   Esc close")) |
+                color(Colours().muted));
   auto box = hbox({text(" "), vbox(std::move(all)) | flex, text(" ")}) |
              size(WIDTH, EQUAL, width + 2) | border |
              bgcolor(Colours().sidebar) | clear_under;

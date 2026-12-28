@@ -395,6 +395,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Live Preview", "Vista previa en vivo"},
     {"Live preview", "Vista previa en vivo"},
     {"Ln {0}, Col {1}", "Lín {0}, Col {1}"},
+    {"Looking for changes…", "Buscando cambios…"},
     {"Made with", "Hecho con"},
     {"Mandu'a keeps your notes as Markdown files, on your computers only.\n\n  "
      "mandua [folder]               Open the terminal app; also mandua tui\n  "
@@ -514,6 +515,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"No matching notes", "Ninguna nota coincide"},
     {"No note is open", "No hay ninguna nota abierta"},
     {"No notes yet. Press n.", "Aún no hay notas. Presiona n."},
+    {"No other device shares your notes yet.",
+     "Ningún otro dispositivo comparte tus notas todavía."},
     {"No such date", "No existe esa fecha"},
     {"No such note: {0}", "No existe la nota: {0}"},
     {"No such time", "No existe esa hora"},
@@ -766,6 +769,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Tab ↑↓ move  ⏎ accept  Esc close", "Tab ↑↓ mover  ⏎ aceptar  Esc cerrar"},
     {"Table of contents", "Índice"},
     {"Table {0} of {1}", "Tabla {0} de {1}"},
+    {"Tap a device to rename it.",
+     "Toca un dispositivo para cambiarle el nombre."},
     {"Tasks", "Tareas"},
     {"Tasks remind also when Mandu'a is closed.",
      "Las tareas se recuerdan también con Mandu'a cerrado."},
@@ -978,6 +983,16 @@ inline constexpr Translation kSpanishTexts[] = {
      "this device.",
      "Tu dispositivo siempre encendido ya tiene notas. Escribe su frase de "
      "contraseña para agregar este dispositivo."},
+    {"Your always-on device cannot be reached. The others will appear when it "
+     "can.",
+     "No se puede llegar a tu dispositivo siempre encendido. Los demás "
+     "aparecerán cuando se pueda."},
+    {"Your always-on device cannot be reached. This is the list from {0}.",
+     "No se puede llegar a tu dispositivo siempre encendido. Esta es la lista "
+     "de las {0}."},
+    {"Your always-on device cannot be reached. This is the list of {0}.",
+     "No se puede llegar a tu dispositivo siempre encendido. Esta es la lista "
+     "del {0}."},
     {"Your always-on device has no connection code",
      "Tu dispositivo siempre encendido no tiene código de conexión"},
     {"Your always-on device is new. Choose a passphrase: it encrypts your "
@@ -1073,6 +1088,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"pending", "pendiente"},
     {"quick open", "abrir rápido"},
     {"quote", "cita"},
+    {"r rename   a add   Esc close", "r renombrar   a agregar   Esc cerrar"},
     {"r rename  d trash", "r renombrar  d papelera"},
     {"received", "recibido"},
     {"reminds at the time", "avisa a la hora"},

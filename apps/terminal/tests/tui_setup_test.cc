@@ -348,9 +348,11 @@ TEST_CASE("terminal devices: they are listed, named and added") {
   const App app(here.Path());
   app.Command("Devices");
   CHECK(app.Says("These devices share your notes"));
-  REQUIRE(app.Shows("laptop"));
+  // This one is there at once, and the others with the answer.
+  CHECK(app.Says("laptop"));
+  REQUIRE(app.Shows("In use lately"));
   CHECK(app.Says("This device"));
-  CHECK(app.Says("In use lately"));
+  CHECK(app.Says("Up to date"));
 
   // Changing one's mind changes nothing.
   app.Press(Event::ArrowDown);

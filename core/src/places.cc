@@ -50,6 +50,7 @@ Places PlacesOfUser() {
   places.state = FromEnvironment("LOCALAPPDATA") / "mandua";
   places.keeps_state = true;
   places.device_name = FromEnvironment("COMPUTERNAME").string();
+  places.device_system = "Windows";
   return places;
 #else
   places.home = FromEnvironment("HOME");
@@ -61,6 +62,7 @@ Places PlacesOfUser() {
       (state.is_absolute() ? state : places.home / ".local" / "state") /
       "mandua";
   places.device_name = NameOfComputer();
+  places.device_system = "Linux";
   places.shown_notes = FromEnvironment("MANDUA_HOST_NOTES");
   places.shown_home = FromEnvironment("MANDUA_HOST_HOME");
   // A container only keeps the folder it was given.

@@ -148,6 +148,12 @@ const char* Shapes(Icon icon) {
     case Icon::kComputer:
       return R"(<rect x="4" y="4" width="16" height="11.5" rx="2"/>)"
              R"(<path d="M2 19.5h20"/>)";
+    case Icon::kPhone:
+      return R"(<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/>)"
+             R"(<path d="M12 18h.01"/>)";
+    case Icon::kTablet:
+      return R"(<rect x="2" y="4" width="20" height="16" rx="2" ry="2"/>)"
+             R"(<path d="M18 12h.01"/>)";
   }
   return "";
 }

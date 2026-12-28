@@ -1141,6 +1141,18 @@ class Notebook::Impl {
     return Devices(input);
   }
 
+  static const char* FormName(DeviceForm form) {
+    switch (form) {
+      case DeviceForm::kPhone:
+        return "phone";
+      case DeviceForm::kTablet:
+        return "tablet";
+      case DeviceForm::kComputer:
+        break;
+    }
+    return "computer";
+  }
+
   Json Devices(const Json& /*input*/) {
     const auto state = devices_ ? devices_->State() : sync::DeviceListState();
     const auto now = std::chrono::system_clock::now();
@@ -1148,10 +1160,15 @@ class Notebook::Impl {
     for (const auto& device : state.devices) {
       devices.push_back({{"id", device.id},
                          {"name", device.name},
-                         {"seen", sync::SeenLabel(device, now)},
+                         {"details", sync::DeviceLabel(device, now)},
+                         {"form", FormName(device.form)},
                          {"ours", device.ours}});
     }
-    return {{"busy", state.busy}, {"error", state.error}, {"devices", devices}};
+    return {{"busy", state.busy},
+            {"current", state.current},
+            {"note", sync::DeviceListNote(state, now)},
+            {"wrong", state.unreachable || !state.error.empty()},
+            {"devices", devices}};
   }
 
   Json RenameDevice(const Json& input) {

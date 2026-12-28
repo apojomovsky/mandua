@@ -134,17 +134,18 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
   return JNI_VERSION_1_6;
 }
 
-JNIEXPORT void JNICALL Java_app_mandua_core_Bridge_prepare(JNIEnv* env,
-                                                           jobject /*self*/,
-                                                           jbyteArray home,
-                                                           jbyteArray name,
-                                                           jobjectArray fonts) {
+JNIEXPORT void JNICALL Java_app_mandua_core_Bridge_prepare(
+    JNIEnv* env, jobject /*self*/, jbyteArray home, jbyteArray name,
+    jboolean tablet, jobjectArray fonts) {
   Guard(env, 0, [&] {
     mandua::Places places;
     places.home = mandua::PathFromUtf8(FromBytes(env, home));
     places.config = places.home / "config";
     places.state = places.home / "state";
     places.device_name = FromBytes(env, name);
+    places.device_system = "Android";
+    places.device_form = tablet == JNI_TRUE ? mandua::DeviceForm::kTablet
+                                            : mandua::DeviceForm::kPhone;
     mandua::SetPlaces(places);
     Fonts().clear();
     for (jsize i = 0; i < env->GetArrayLength(fonts); ++i) {

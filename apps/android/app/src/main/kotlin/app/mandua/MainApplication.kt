@@ -31,7 +31,9 @@ class MainApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        Notebook.prepare(filesDir, deviceName(), fonts())
+        // The line that Android itself draws between them.
+        val tablet = resources.configuration.smallestScreenWidthDp >= 600
+        Notebook.prepare(filesDir, deviceName(), tablet, fonts())
         languages.speak()
         ProcessLifecycleOwner.get()
             .lifecycle

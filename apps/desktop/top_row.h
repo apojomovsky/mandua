@@ -106,4 +106,12 @@ class TopRow {
  */
 void MatchTitleBar(wxDialog* dialog);
 
+/** @brief Gives a dialog the size of its contents, whatever its title bar and
+ * its shadow take.
+ *
+ * Also when it is open and its contents have changed.
+ * @param dialog Dialog with a sizer.
+ */
+void FitDialog(wxDialog* dialog);
+
 }  // namespace mandua::gui

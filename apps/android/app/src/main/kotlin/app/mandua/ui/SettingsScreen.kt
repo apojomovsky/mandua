@@ -292,7 +292,7 @@ private fun Heading(text: String) =
     )
 
 @Composable
-private fun Names(name: String, details: String, modifier: Modifier) =
+fun Names(name: String, details: String, modifier: Modifier) =
     Column(modifier) {
         Text(name, style = MaterialTheme.typography.bodyLarge)
         if (details.isNotEmpty()) {

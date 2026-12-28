@@ -2,6 +2,7 @@ package app.mandua.core
 
 import java.io.Closeable
 import java.io.File
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -341,20 +342,33 @@ data class SetupState(
     val configured: Boolean = false,
 )
 
+/** What a device looks like. */
+@Serializable
+enum class Form {
+    @SerialName("computer") Computer,
+    @SerialName("phone") Phone,
+    @SerialName("tablet") Tablet,
+}
+
 /** One of those that share the notes. */
 @Serializable
 data class Device(
     val id: String,
     val name: String,
-    /** When, in words. */
-    val seen: String,
+    /** Its system and when it was seen, in words. */
+    val details: String,
+    val form: Form,
     val ours: Boolean = false,
 )
 
 @Serializable
 data class DevicesState(
     val busy: Boolean = false,
-    val error: String = "",
+    /** Whether the server answered, so that they can be named. */
+    val current: Boolean = false,
+    /** How the list is, in words, and whether that is a problem. */
+    val note: String = "",
+    val wrong: Boolean = false,
     val devices: List<Device> = emptyList(),
 )
 
@@ -759,12 +773,14 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
          *
          * @param home private folder of the app.
          * @param name what this phone is called on the other devices.
+         * @param tablet whether it is a tablet, and not a phone.
          * @param fonts files for the text of diagrams.
          */
-        fun prepare(home: File, name: String, fonts: List<File>) =
+        fun prepare(home: File, name: String, tablet: Boolean, fonts: List<File>) =
             Bridge.prepare(
                 home.path.encodeToByteArray(),
                 name.encodeToByteArray(),
+                tablet,
                 fonts.map { it.path.encodeToByteArray() }.toTypedArray(),
             )
 

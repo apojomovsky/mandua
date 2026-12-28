@@ -5,6 +5,16 @@
 
 namespace mandua {
 
+/** @brief What a device looks like, for who has to tell one from another. */
+enum class DeviceForm {
+  /** @brief A computer. */
+  kComputer,
+  /** @brief A phone. */
+  kPhone,
+  /** @brief A tablet. */
+  kTablet,
+};
+
 /** @brief Where a program keeps what is not a note, as it runs in different
  * systems and in containers. */
 struct Places {
@@ -24,6 +34,10 @@ struct Places {
   /** @brief Name of this computer or phone, for the other devices of the user;
    * may be empty. */
   std::string device_name = {};
+  /** @brief System that it runs, such as "Linux", as its makers write it. */
+  std::string device_system = {};
+  /** @brief What it looks like. */
+  DeviceForm device_form = DeviceForm::kComputer;
 };
 
 /** @brief Tells the core where to keep things. Every program does so before

@@ -52,6 +52,8 @@ EXCUSED = [
     r"^(Documents|Mono)$",
     # The note for tasks, which is the same whatever the language is.
     r"^Tasks$",
+    # Systems of devices, as their makers write them.
+    r"^(Linux|Windows|Android|unknown form)$",
     # Names of days and months, whose translations are beside them.
     r"^(Mon?|Tue?|Wed?|Thu?|Fri?|Sat?|Sun?|January|February|March|April|May|June|July)$",
     r"^(August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct)$",

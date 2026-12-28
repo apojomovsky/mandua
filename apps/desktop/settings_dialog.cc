@@ -26,6 +26,8 @@
 #include "desktop/top_row.h"
 
 #ifdef __WXGTK__
+#include <gtk/gtk.h>
+
 #include "remind/background.h"
 #endif
 
@@ -40,6 +42,11 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                                  wxDefaultSize, wxVSCROLL | wxBORDER_NONE)),
       glide_(new Glide(body_, ScrolledTarget(body_))) {
   MatchTitleBar(this);
+#ifdef __WXGTK__
+  // One that hides would not tell that there is more.
+  gtk_scrolled_window_set_overlay_scrolling(
+      GTK_SCROLLED_WINDOW(body_->m_widget), FALSE);
+#endif
   auto* grid = new wxFlexGridSizer(2, Px(this, 10), Px(this, 24));
   grid->AddGrowableCol(1);
   const auto row = [&](const wxString& label, wxWindow* control) {
@@ -213,9 +220,15 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   body_->SetSizer(margin);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->Add(body_, 1, wxEXPAND);
+  // Not a panel, which the keyboard would stop at.
+  auto* line = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
+  line->DisableFocusFromKeyboard();
+  line->SetBackgroundColour(Colours().border);
+  sizer->Add(line, 0, wxEXPAND);
   auto* close = new wxButton(this, wxID_CANCEL, Tr("Close"));
-  sizer->Add(close, 0, wxALIGN_RIGHT | wxLEFT | wxRIGHT | wxBOTTOM,
-             Px(this, 24));
+  sizer->Add(close, 0, wxALIGN_RIGHT | wxLEFT | wxRIGHT, Px(this, 24));
+  sizer->Insert(2, 0, Px(this, 12));
+  sizer->AddSpacer(Px(this, 16));
   SetSizer(sizer);
   Rescale();
   CentreOnParent();
@@ -331,9 +344,7 @@ void SettingsDialog::Rescale() {
   body_->SetMinSize(
       wxSize(std::max(Px(this, 420), content.x) + (scrolls ? Px(this, 16) : 0),
              std::min(content.y, limit)));
-  SetMinSize(wxDefaultSize);
-  Fit();
-  Layout();
+  FitDialog(this);
 }
 
 }  // namespace mandua::gui

@@ -220,7 +220,7 @@ text "devices"
 key Return
 sleep 1
 shot 27-devices
-key Tab Tab space
+key Return
 shot 27-device-name
 key ctrl+a
 text "Kitchen"

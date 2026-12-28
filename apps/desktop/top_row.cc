@@ -4,6 +4,7 @@
 #include <wx/dcclient.h>
 #include <wx/image.h>
 #include <wx/menu.h>
+#include <wx/sizer.h>
 
 #include <algorithm>
 #include <array>
@@ -22,6 +23,23 @@
 #endif
 
 namespace mandua::gui {
+
+void FitDialog(wxDialog* dialog) {
+  // Those that it had for other contents would stay.
+  dialog->SetMinSize(wxDefaultSize);
+  dialog->SetMaxSize(wxDefaultSize);
+  dialog->Layout();
+  dialog->GetSizer()->SetSizeHints(dialog);
+  // Only when it is on the screen is it known what the title bar takes.
+  dialog->CallAfter([dialog] {
+    const wxSize wanted = dialog->GetSizer()->CalcMin();
+    const wxSize given = dialog->GetClientSize();
+    if (given.x >= wanted.x && given.y >= wanted.y) return;
+    dialog->SetClientSize(std::max(given.x, wanted.x),
+                          std::max(given.y, wanted.y));
+    dialog->Layout();
+  });
+}
 
 #ifdef __WXGTK__
 

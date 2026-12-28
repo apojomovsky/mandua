@@ -76,9 +76,9 @@ class SyncTest : Phone() {
         press("Settings")
         see(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.hasObject(By.text("Devices")))
         tap("Devices")
-        see(By.text("In use lately"))
+        see(By.text("Linux · In use lately"))
         picture("devices")
-        tap("This device")
+        tap("Android · This device")
         see(FIELD).text = "Pocket"
         tap("Rename")
         see(By.text("Pocket"))

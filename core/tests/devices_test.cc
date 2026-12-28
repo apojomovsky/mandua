@@ -16,6 +16,7 @@
 #include "mandua/sync/http.h"
 #include "mandua/sync/sync.h"
 
+#include "sync/kept_devices.h"
 #include "sync/state.h"
 #include "test_directory.h"
 #include "test_server.h"
@@ -28,6 +29,12 @@ using mandua::sync::ListDevices;
 using mandua::sync::SeenLabel;
 using std::chrono::hours;
 using std::chrono::system_clock;
+
+// Kept by State, and shown before the first answer.
+std::vector<Device> Kept(const fs::path& root,
+                         const mandua::sync::VaultKey& key) {
+  return mandua::sync::KeptDevices(root, key).devices;
+}
 
 void CallThisComputer(const std::string& name) {
   auto places = mandua::CurrentPlaces();
@@ -307,14 +314,96 @@ TEST_CASE("a server refuses a record that is too large") {
 TEST_CASE("devices tell when they were seen") {
   const auto now = system_clock::now();
   const auto said = [now](system_clock::duration ago) {
-    return SeenLabel({"id", "x", {}, now - ago, false}, now);
+    Device device;
+    device.seen = now - ago;
+    return SeenLabel(device, now);
   };
   CHECK(said(hours(1)) == "In use lately");
   CHECK(said(hours(-5)) == "In use lately");
   CHECK(said(hours(3)) == "Seen 3 h ago");
   CHECK(said(hours(30)) == "Seen 1 day ago");
   CHECK(said(hours(24 * 9)) == "Seen 9 days ago");
-  CHECK(SeenLabel({"id", "x", {}, {}, true}, now) == "This device");
+  Device ours;
+  ours.system = "Linux";
+  ours.ours = true;
+  CHECK(SeenLabel(ours, now) == "This device");
+  CHECK(mandua::sync::DeviceLabel(ours, now) == "Linux · This device");
+}
+
+TEST_CASE("devices say what they are") {
+  Vault vault;
+  const TemporaryDirectory laptop;
+  const TemporaryDirectory tablet;
+  const auto before = mandua::CurrentPlaces();
+  vault.Sync(laptop, "laptop");
+  auto places = before;
+  places.device_system = "Android\n";
+  places.device_form = mandua::DeviceForm::kTablet;
+  mandua::SetPlaces(places);
+  vault.Sync(tablet, "SM-X200");
+  mandua::SetPlaces(before);
+
+  const auto devices = vault.List(laptop);
+  REQUIRE(devices.size() == 2);
+#ifndef _WIN32
+  CHECK(devices[0].system == "Linux");
+#endif
+  CHECK(devices[0].form == mandua::DeviceForm::kComputer);
+  CHECK(devices[1].system == "Android");
+  CHECK(devices[1].form == mandua::DeviceForm::kTablet);
+}
+
+TEST_CASE("the last known devices are there before an answer") {
+  Vault vault;
+  const TemporaryDirectory folder;
+  CallThisComputer("laptop");
+  // Before the first answer there is this one.
+  auto kept = Kept(folder.Path(), vault.key);
+  REQUIRE(Names(kept) == std::vector<std::string>{"laptop"});
+  CHECK(kept[0].ours);
+  CHECK_FALSE(mandua::sync::KeptDevices(folder.Path(), vault.key).known);
+
+  const TemporaryDirectory phone;
+  vault.Sync(phone, "phone");
+  vault.Sync(folder, "laptop");
+  const auto listed = vault.List(folder);
+  const auto now = system_clock::now();
+  mandua::sync::KeepDevices(folder.Path(), vault.key, listed, now);
+  kept = Kept(folder.Path(), vault.key);
+  REQUIRE(Names(kept) == std::vector<std::string>{"laptop", "phone"});
+  CHECK(kept[1].id == listed[1].id);
+  CHECK(kept[1].seen == listed[1].seen);
+  CHECK(mandua::sync::KeptDevices(folder.Path(), vault.key).known);
+
+  // Not those of another vault, nor what cannot be read.
+  auto other = vault.key;
+  other.vault_id = "another";
+  CHECK(Kept(folder.Path(), other).size() == 1);
+  mandua::sync::State(folder.Path()).Set("devices", "{\"known\": 3}");
+  CHECK(Kept(folder.Path(), vault.key).size() == 1);
+}
+
+TEST_CASE("a list of devices says how it is") {
+  using mandua::sync::DeviceListNote;
+  const auto now = system_clock::now();
+  mandua::sync::DeviceListState state;
+  CHECK(DeviceListNote(state, now) == "Up to date");
+  state.busy = true;
+  CHECK(DeviceListNote(state, now) == "Looking for changes…");
+  state.busy = false;
+  state.error = "Give it a name";
+  CHECK(DeviceListNote(state, now) == "Give it a name");
+  state.error.clear();
+  state.unreachable = true;
+  CHECK(DeviceListNote(state, now) ==
+        "Your always-on device cannot be reached. The others will appear when "
+        "it can.");
+  state.known = now;
+  CHECK(DeviceListNote(state, now).find("This is the list from ") !=
+        std::string::npos);
+  state.known = now - hours(72);
+  CHECK(DeviceListNote(state, now).find("This is the list of ") !=
+        std::string::npos);
 }
 
 TEST_CASE("an interface gets the devices without waiting") {
@@ -340,6 +429,7 @@ TEST_CASE("an interface gets the devices without waiting") {
   auto state = list.State();
   REQUIRE(state.devices.size() == 1);
   CHECK(state.error.empty());
+  CHECK(state.current);
   list.Rename(state.devices[0].id, "Desk");
   REQUIRE(wait(2));
   CHECK(list.State().devices[0].name == "Desk");
@@ -352,6 +442,14 @@ TEST_CASE("an interface gets the devices without waiting") {
   list.Refresh();
   REQUIRE(wait(4));
   state = list.State();
-  CHECK_FALSE(state.error.empty());
+  CHECK(state.unreachable);
+  CHECK(state.error.empty());
   CHECK(state.devices.size() == 1);
+
+  // The next time they are there at once, but cannot be named.
+  const mandua::sync::DeviceList again(folder.Path());
+  state = again.State();
+  CHECK(Names(state.devices) == std::vector<std::string>{"Desk"});
+  CHECK(state.known);
+  CHECK_FALSE(state.current);
 }

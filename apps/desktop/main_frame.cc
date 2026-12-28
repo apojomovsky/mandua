@@ -447,7 +447,8 @@ void MainFrame::AddDeviceCommand() {
 
 void MainFrame::DevicesCommand() {
   if (!sync::DeviceJob(root_).ready()) return SetUpSync(this);
-  if (DevicesDialog(this, root_).ShowThem()) AddDeviceCommand();
+  // Adding one was asked for there, so it goes back there.
+  while (DevicesDialog(this, root_).ShowThem()) AddDeviceCommand();
 }
 
 void MainFrame::StartHere() {
