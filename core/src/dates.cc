@@ -257,13 +257,18 @@ class Reader {
       }
     }
     if (spanish_) {
-      // As they say every other day there.
-      if (Eat({"dia", "por", "medio"})) return Repeats(phrase, Unit::kDay, 2);
-      if (Eat({"semana", "por", "medio"})) {
+      // As they say every other day there, with "de" or without.
+      const auto alternate = [this] {
+        return Eat({"por", "medio"}) || Eat({"de", "por", "medio"});
+      };
+      if (Eat({"dia"}) && alternate()) return Repeats(phrase, Unit::kDay, 2);
+      at_ = before;
+      if (Eat({"semana"}) && alternate()) {
         return Repeats(phrase, Unit::kWeek, 2);
       }
+      at_ = before;
       Eat({"el"});
-      if (const auto day = ReadDayName(); day && Eat({"por", "medio"})) {
+      if (const auto day = ReadDayName(); day && alternate()) {
         weekday_ = day;
         return Repeats(phrase, Unit::kWeek, 2);
       }

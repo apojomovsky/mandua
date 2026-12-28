@@ -114,7 +114,7 @@ click, `Ctrl+G`, or `g` in the list of the terminal.
 - It can be typed at the end of a task, as its date can, in either language and in any order
   with a day and an hour: "every friday 9pm", "every 2 weeks", "every other day", "daily",
   "every month on the 14th", "every 14 jan"; "cada viernes", "todos los días a las 9",
-  "cada 2 semanas", "el 14 de cada mes", "día por medio".
+  "cada 2 semanas", "el 14 de cada mes", "día por medio" or "día de por medio".
 - Without a day it begins with the next one that comes, which may be today. What the words
   above cannot say is left alone, such as "every weekday" or "every friday and monday".
 - The field of *Set Date* is for the date only, and the task keeps how it repeats.
