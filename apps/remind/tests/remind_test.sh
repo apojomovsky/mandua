@@ -92,16 +92,32 @@ eventually grep -q '^close 4$' "$said"
 
 # It waits for a time that has not come.
 soon=$(($(date +%s) / 60 * 60 + 60))
-if [ $((soon - $(date +%s))) -lt 4 ]; then soon=$((soon + 60)); fi
+if [ $((soon - $(date +%s))) -lt 15 ]; then soon=$((soon + 60)); fi
 echo "- [ ] On time $(at "@$soon")" >"$notes/Phone.md"
 sleep 1.5
 if grep -q 'On time' "$said"; then fail "too early"; fi
 # Meanwhile it does nothing, and is small.
 pid=$(running)
-ticks() { cut -d' ' -f14,15 "/proc/$pid/stat"; }
-before=$(ticks)
+# How often it woke up. Threads that end by themselves do not count.
+wakes() {
+  for each in /proc/"$pid"/task/*; do
+    case $(cat "$each/comm" 2>/dev/null) in
+      mandua-remind | gmain) grep '^voluntary' "$each/status" ;;
+    esac
+  done
+}
+# GLib tells of a change once more when two seconds have passed.
+settled() {
+  before=$(wakes)
+  sleep 2.5
+  [ "$(wakes)" = "$before" ]
+}
+eventually settled
 while [ "$(date +%s)" -lt "$soon" ]; do
-  [ "$(ticks)" = "$before" ] || fail "it worked while nothing happened"
+  now=$(wakes)
+  # The minute may have come since.
+  [ "$(date +%s)" -lt "$soon" ] || break
+  [ "$now" = "$before" ] || fail "it worked while nothing happened"
   sleep 0.5
 done
 eventually grep -q 'On time' "$said"

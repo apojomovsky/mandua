@@ -66,7 +66,11 @@ int Run() {
   };
   // The user may choose another folder.
   bool moved = false;
-  GFile* file = g_file_new_for_path(mandua::ConfigPath().c_str());
+  // The folder, as GLib looks every few seconds for a file that is not there.
+  const auto folder = mandua::ConfigPath().parent_path();
+  std::error_code ignored;
+  fs::create_directories(folder, ignored);
+  GFile* file = g_file_new_for_path(folder.c_str());
   GFileMonitor* choice =
       g_file_monitor(file, G_FILE_MONITOR_NONE, nullptr, nullptr);
   g_object_unref(file);

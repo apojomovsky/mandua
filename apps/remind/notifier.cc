@@ -36,6 +36,7 @@ constexpr char kDoorFace[] =
 // Many files may change together. In an app, looking at thousands of notes
 // would be felt while typing, so it waits for a longer pause.
 constexpr guint kPause = 400;
+constexpr const char* kOwnFolder = ".mandua";
 constexpr guint kAppPause = 3000;
 constexpr std::chrono::minutes kRetry{5};
 
@@ -217,9 +218,14 @@ class Notifier::Impl {
 
   // Follows the folders of the notes, and what else changes what is told.
   void Watch() {
-    std::set<fs::path> wanted = {workspace_.Root(), "/etc/localtime",
-                                 workspace_.Root() / ".mandua" / "settings"};
+    // GLib looks every few seconds for a file that is not there, so of one that
+    // may be missing it is the folder that is followed.
+    std::set<fs::path> wanted = {workspace_.Root()};
     std::error_code error;
+    for (const fs::path& path :
+         {fs::path("/etc/localtime"), workspace_.Root() / kOwnFolder}) {
+      if (fs::exists(path, error)) wanted.insert(path);
+    }
     for (fs::recursive_directory_iterator it(workspace_.Root(), error), end;
          !error && it != end; it.increment(error)) {
       const bool hidden = it->path().filename().string().starts_with('.');
@@ -250,10 +256,17 @@ class Notifier::Impl {
                                       GFileMonitorEvent event, gpointer self) {
                          if (event == G_FILE_MONITOR_EVENT_ATTRIBUTE_CHANGED)
                            return;
-                         gchar* name = g_file_get_basename(changed);
-                         const bool hidden = name != nullptr && *name == '.';
-                         g_free(name);
-                         if (!hidden) static_cast<Impl*>(self)->Soon();
+                         gchar* path = g_file_get_path(changed);
+                         const fs::path file = path != nullptr ? path : "";
+                         g_free(path);
+                         const auto name = file.filename().string();
+                         if (name.starts_with('.')) return;
+                         // Of ours, the rest is what is remembered.
+                         if (file.parent_path().filename() == kOwnFolder &&
+                             name != "settings") {
+                           return;
+                         }
+                         static_cast<Impl*>(self)->Soon();
                        }),
                        this);
       watched_.emplace(path, monitor);
