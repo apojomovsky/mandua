@@ -18,6 +18,17 @@ this file: edit only `AGENTS.md`.
    checkout, nor in a worktree that you did not make: another agent may be using it.
 4. Run `make build`. The first one takes long; `.cache` makes the next ones quick.
 
+## Read when you need it
+
+| Before | Read |
+| --- | --- |
+| Writing C++, Kotlin or a text that people see | [Code and texts](docs/contributing/code.md) |
+| Writing a test, or if one fails for no clear reason | [Tests](docs/contributing/testing.md) |
+| Opening, labelling or closing an issue | [Tickets](docs/contributing/tickets.md) |
+| Opening a pull request, or if its checks fail | [Pull requests](docs/contributing/pull-requests.md) |
+
+What only some changes need goes in those files, not here.
+
 ## The cycle
 
 1. **Agree on it.** For anything that people will notice, propose the design in a few lines, with
@@ -31,7 +42,7 @@ this file: edit only `AGENTS.md`.
    `.build/screenshots`. Passing tests do not say that it looks right.
 6. **Finish it.** Texts in Spanish, `docs/`, `CHANGELOG.md`, specs that no longer hold. Then the
    tests of what changed, and a commit.
-7. **Open a pull request** (below), once the maintainer agrees to it.
+7. **Open a pull request**, once the maintainer agrees to it.
 8. **Report honestly:** what was done, what was checked and how, and what was not.
 
 One feature or fix at a time. What else you find on the way is reported, not mixed in.
@@ -39,7 +50,8 @@ One feature or fix at a time. What else you find on the way is reported, not mix
 ## Commands
 
 Everything runs in Docker through `make`. Install nothing on the computer, and do not call `cmake`,
-`gradle` or `clang-format` directly. While working, run only what your change can affect:
+`gradle` or `clang-format` directly. While working, run only what your change can affect.
+`gui-*` alone does not compile: without `build` before it, it tests the old program.
 
 | To | Run |
 | --- | --- |
@@ -53,16 +65,6 @@ Everything runs in Docker through `make`. Install nothing on the computer, and d
 | Test the Android app without a phone | `make android-unit-test` |
 | Test it in emulated phones | `make android-phone-alone` (also `-reminders`, `-editor`, `-connected`) |
 | Everything but Android | `make check` |
-
-- `gui-*` alone does not compile: without `build` before it, it tests the old program.
-- `make check` takes ten minutes or more, and GitHub runs the same for each pull request. Here it is
-  only worth it for changes that reach everything. Do not edit that worktree meanwhile.
-- GitHub tests the Android app without a phone; the emulated ones run there only at night. If you
-  touch `apps/android` or what the core gives it, run the phone tests that your change can affect.
-- After merging changes to other files, compile and run the tests nearby. No need for all.
-- Tests with a time limit fail on a busy computer. Run them again alone before believing it, and
-  never raise the limit to get a pass. Look at `docker ps` before starting something heavy.
-- If a build stops with an error, the tests that follow are running an old program.
 
 ## Worktrees and Git
 
@@ -78,14 +80,7 @@ git worktree add .worktrees/short-name -b feat/short-name origin/master
   [Conventional Commits](https://www.conventionalcommits.org) form, which says what changes for
   whoever uses it: `fix: menus close on leaving the app`. No body, no `Co-authored-by` and no other
   trailer, whatever your tool does by default. A hook refuses them.
-- **`master` changes only by pull request**, one for each feature or fix. Its commits are squashed
-  into one, whose message is the title: the same rules apply to it, and a check reads it.
-- If `master` moved and it matters, run `git merge -m "chore: merge master" origin/master` in your
-  branch. Do not rewrite what was pushed.
-- In the pull request say what changes for whoever uses it, what you ran, what you saw, and what
-  you could not check. For anything visible, say where to look.
-- The checks run what the change can affect (`scripts/ci_jobs.py`). When one fails, find out why:
-  running it again until it passes hides a bug.
+- **`master` changes only by pull request**, one for each piece of work.
 - **Never push, merge, publish, tag or change anything else on GitHub without a yes from the
   maintainer for that very thing.** An earlier yes was for something else.
 - Never skip hooks with `--no-verify`, and never weaken them, a test or a limit so that they pass.
@@ -126,37 +121,6 @@ git worktree add .worktrees/short-name -b feat/short-name origin/master
   cost of real notes. Say so when all devices have to be updated together.
 - The desktop is tested on Linux with GTK 3. Keep what is only for Linux inside `#ifdef __WXGTK__`,
   and mention it, as Windows is to have the same.
-
-## Code
-
-- C++20 in the style of [Drake](https://drake.mit.edu/styleguide/cppguide.html), based on Google's.
-  `make format` and clang-tidy settle the rest. Kotlin goes through ktfmt.
-- Doxygen comments with `@`, never `\`, for everything in a header: `make docs` refuses gaps.
-- Comments say why, not what, in full and short sentences. None that tells the story of the change.
-- Files that change notes hold `FilesMutex()`; the comment of each function says who takes it.
-- No emojis anywhere: code, documents, commits or replies.
-
-### Texts
-
-- Every text that people see goes through `Tr()`, `Trn()` for numbers or `Mark()` for constants,
-  and `tr()` or `trn()` in Kotlin, with whole sentences: never join pieces of one.
-- Each has its Latin American Spanish in `core/src/spanish.h`, in the order of the keys, as somebody
-  would say it and not word for word. `make lint` finds those missing and those left over.
-
-### Tests
-
-- Unit tests are in the `tests/` of the core and of each app, with Catch2. In the core the
-  build finds new `*_test.cc` files by itself; other tests, and all sources, are listed in the
-  `CMakeLists.txt` of their app.
-- The terminal is tested by keys and screen with `Bench` (`apps/terminal/tests/bench.h`). A
-  paragraph leaves other blanks between its words, so look for one word of it.
-- The desktop is tested by scripts with a virtual display, in `apps/desktop/tests/gui_*.sh`. Wait
-  with `eventually`, never with a fixed pause nor `xdotool search --sync`, which may hang. A new
-  script needs its target in the `Makefile`, also in the list of `gui-test`.
-- Most of them have the title bar of the system. For the size or the title of a window, test with
-  ours too, as `gui_title.sh` and `gui_dialogs.sh` do: things have been cut off only there.
-- The phone has unit tests with the real core, and journeys in `apps/android/journeys`.
-- Test what goes wrong as well: a full disk, a damaged file, a wrong clock, no network.
 
 ## Documents
 
