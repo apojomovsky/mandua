@@ -25,6 +25,9 @@
 #include "desktop/main_frame.h"
 #include "desktop/menus.h"
 #include "desktop/theme.h"
+#ifdef __WXGTK__
+#include "desktop/tray.h"
+#endif
 
 namespace {
 
@@ -119,6 +122,9 @@ void SkipTextsOfQuestions() {
 }
 #endif
 
+// The app was running already, and showed its window.
+bool handed_over = false;
+
 class Application : public wxApp {
  public:
   bool OnInit() override {
@@ -144,6 +150,11 @@ class Application : public wxApp {
       const auto root = argc == 2 && !reminded
                             ? mandua::PathFromUtf8(argv[1].utf8_string())
                             : mandua::NotesFolder();
+#ifdef __WXGTK__
+      // It may be running with its window closed.
+      handed_over = mandua::gui::ShowOpenApp(root, reminder.utf8_string());
+      if (handed_over) return false;
+#endif
       auto* frame = Show(root);
       frame->CallAfter([frame, reminder, reminded] {
         // First, as it would not find what the other forgets.
@@ -158,7 +169,12 @@ class Application : public wxApp {
     // Closing the window saves, so termination requests go through it.
     for (const int signal : {SIGINT, SIGTERM}) {
       SetSignalHandler(signal, [](int) {
-        if (auto* window = wxTheApp->GetTopWindow()) window->Close();
+        auto* window = wxTheApp->GetTopWindow();
+        if (auto* frame = dynamic_cast<mandua::gui::MainFrame*>(window)) {
+          frame->QuitCommand();
+        } else if (window != nullptr) {
+          window->Close();
+        }
       });
     }
 #endif
@@ -209,5 +225,7 @@ int main(int argc, char** argv) {
   if (std::getenv("DISPLAY") != nullptr) setenv("GDK_BACKEND", "x11", 0);
   UseOwnFonts();
 #endif
-  return wxEntry(argc, argv);
+  const int code = wxEntry(argc, argv);
+  // For wxWidgets, not beginning is an error.
+  return handed_over ? 0 : code;
 }

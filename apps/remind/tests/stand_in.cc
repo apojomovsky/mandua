@@ -1,4 +1,5 @@
-// Stands in for the notifications of a desktop. It writes what it is asked to
+// Stands in for the notifications of a desktop, and for its place for icons, of
+// which it writes who puts one there. It writes what it is asked to
 // show, and what is read from its input, such as `3 done`, is what the user
 // touches.
 #include <gio/gio.h>
@@ -25,7 +26,23 @@ constexpr char kFace[] =
     "<method name='CloseNotification'><arg type='u' direction='in'/></method>"
     "</interface></node>";
 
+constexpr char kIcons[] = "org.kde.StatusNotifierWatcher";
+constexpr char kIconsPath[] = "/StatusNotifierWatcher";
+constexpr char kIconsFace[] =
+    "<node><interface name='org.kde.StatusNotifierWatcher'>"
+    "<method name='RegisterStatusNotifierItem'>"
+    "<arg type='s' direction='in'/></method></interface></node>";
+
 guint32 last = 0;
+
+void TakeIcon(GDBusConnection*, const gchar*, const gchar*, const gchar*,
+              const gchar*, GVariant* values, GDBusMethodInvocation* call,
+              gpointer) {
+  const gchar* who = nullptr;
+  g_variant_get(values, "(&s)", &who);
+  std::cout << "icon " << who << std::endl;
+  g_dbus_method_invocation_return_value(call, nullptr);
+}
 
 void Answer(GDBusConnection*, const gchar*, const gchar*, const gchar*,
             const gchar* method, GVariant* values, GDBusMethodInvocation* call,
@@ -68,6 +85,12 @@ int main() {
                                     nullptr, nullptr, nullptr);
   g_bus_own_name_on_connection(bus, kName, G_BUS_NAME_OWNER_FLAGS_NONE, nullptr,
                                nullptr, nullptr, nullptr);
+  static const GDBusInterfaceVTable icons = {TakeIcon, nullptr, nullptr, {}};
+  face = g_dbus_node_info_new_for_xml(kIconsFace, nullptr);
+  g_dbus_connection_register_object(bus, kIconsPath, face->interfaces[0],
+                                    &icons, nullptr, nullptr, nullptr);
+  g_bus_own_name_on_connection(bus, kIcons, G_BUS_NAME_OWNER_FLAGS_NONE,
+                               nullptr, nullptr, nullptr, nullptr);
   g_unix_fd_add(
       STDIN_FILENO, G_IO_IN,
       [](gint, GIOCondition, gpointer data) -> gboolean {

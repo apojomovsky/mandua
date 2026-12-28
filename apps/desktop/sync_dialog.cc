@@ -44,7 +44,7 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 }
 
 SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
-                       std::function<void()> configured)
+                       std::function<void()> configured, bool* stay_open)
     : wxDialog(parent, wxID_ANY, Tr("Connect an Always-On Device")),
       configured_(std::move(configured)),
       setup_(root, [this] {
@@ -109,6 +109,15 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   });
   recovery_page_->GetSizer()->Add(saved_, 0, wxBOTTOM, Px(this, 14));
 
+  if (stay_open != nullptr) {
+    stay_ = new wxCheckBox(this, wxID_ANY,
+                           Tr("Keep running with the window closed, so that "
+                              "devices stay up to date"));
+    stay_->SetValue(*stay_open);
+    stay_->Bind(wxEVT_CHECKBOX, [this, stay_open](wxCommandEvent&) {
+      *stay_open = stay_->GetValue();
+    });
+  }
   status_ = new wxStaticText(this, wxID_ANY, "");
   swap_ = new wxButton(this, wxID_ANY, Tr("Advanced"));
   swap_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
@@ -144,6 +153,9 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
     sizer->Add(page, 0, wxEXPAND | side, Px(this, 24));
   }
   sizer->Add(status_, 0, wxEXPAND | side, Px(this, 24));
+  if (stay_ != nullptr) {
+    sizer->Add(stay_, 0, side | wxTOP, Px(this, 24));
+  }
   sizer->Add(buttons, 0, wxEXPAND | wxALL, Px(this, 24));
   SetSizer(sizer);
   sizer->SetMinSize(Px(this, kWidth + 48), -1);
@@ -180,6 +192,7 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   create_page_->Show(step_ == SetupStep::kCreate);
   recovery_page_->Show(step_ == SetupStep::kRecovery);
   recovery_->SetValue(Utf(state.recovery_key));
+  if (stay_ != nullptr) stay_->Show(done);
   swap_->Show(server);
   swap_->SetLabel(advanced_ ? Tr("Use a Code") : Tr("Advanced"));
   cancel_->Show(step_ != SetupStep::kRecovery && !done);

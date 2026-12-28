@@ -39,6 +39,7 @@
 #include "desktop/top_row.h"
 
 #ifdef __WXGTK__
+#include "desktop/tray.h"
 #include "remind/notifier.h"
 #endif
 
@@ -68,6 +69,9 @@ class MainFrame : public wxFrame {
 
   /** @brief Begins to tell when tasks are due. */
   void StartReminding();
+
+  /** @brief Ends the app, also when closing its window would not. */
+  void QuitCommand();
 
   /** @brief Asks for another name.
    * @param parent Window to ask over.
@@ -259,6 +263,16 @@ class MainFrame : public wxFrame {
   void SaveLayout();
   void HandleShortcut(wxKeyEvent& event);
   void HandleClose(wxCloseEvent& event);
+  // Whether closing the window leaves the app running. The first time it asks.
+  bool Stays();
+  void StayHidden();
+  // How things are, in the icon that stands for the window.
+  void TellTray();
+#ifdef __WXGTK__
+  // Shows the window again; `token` lets it come to the front, if any.
+  void ComeBack(const std::string& token);
+  std::string StateForTray() const;
+#endif
 
   void NewNoteCommand() { NewNote(); }
   void NewFolderCommand() { NewFolder(); }
@@ -279,7 +293,6 @@ class MainFrame : public wxFrame {
   void CloseRightCommand();
   void CloseAllCommand();
   void ReopenCommand();
-  void QuitCommand() { Close(); }
   void UndoCommand();
   void RedoCommand();
   void CutCommand();
@@ -413,7 +426,11 @@ class MainFrame : public wxFrame {
   std::unique_ptr<sync::AutoSync> sync_;
 #ifdef __WXGTK__
   std::unique_ptr<remind::Notifier> notifier_;
+  // Only while the window is closed.
+  std::unique_ptr<Tray> tray_;
 #endif
+  // The app was asked to end, and not only to close its window.
+  bool quitting_ = false;
 };
 
 }  // namespace mandua::gui

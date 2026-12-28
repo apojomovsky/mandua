@@ -55,6 +55,8 @@ TEST_CASE("every preference persists and is kept in range") {
   settings.maximized = true;
   settings.backlinks = true;
   settings.mouse = false;
+  settings.stay_open = false;
+  settings.told_stays = true;
   mandua::SaveSettings(root, settings);
   const auto loaded = mandua::LoadSettings(root);
   CHECK(loaded.light_theme);
@@ -75,6 +77,8 @@ TEST_CASE("every preference persists and is kept in range") {
   CHECK(loaded.maximized);
   CHECK(loaded.backlinks);
   CHECK_FALSE(loaded.mouse);
+  CHECK_FALSE(loaded.stay_open);
+  CHECK(loaded.told_stays);
 
   std::ofstream(root / ".mandua/settings")
       << "zoom=99\nfont_size=-1\ntab_width=many\nautosave_ms=1e9\n";

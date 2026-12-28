@@ -9,8 +9,7 @@
 #include "desktop/main_frame.h"
 
 #ifdef __WXGTK__
-#include <gtk/gtk.h>
-
+#include "desktop/tray.h"
 #include "remind/notifier.h"
 #endif
 
@@ -40,12 +39,9 @@ void MainFrame::StartReminding() {
     ReloadExternalChanges();
   };
   handlers.open = [this](const std::string& tag, const std::string& token) {
-    auto* window = GTK_WINDOW(GetHandle());
-    // Without what the desktop gave, it may not let the window come forward.
-    if (!token.empty()) gtk_window_set_startup_id(window, token.c_str());
-    if (IsIconized()) Iconize(false);
-    gtk_window_present(window);
-    OpenReminder(tag);
+    ComeBack(token);
+    // Without one, the app was opened again and not a notification.
+    if (!tag.empty()) OpenReminder(tag);
   };
   notifier_ = std::make_unique<remind::Notifier>(workspace_, remind::Role::kApp,
                                                  std::move(handlers));
