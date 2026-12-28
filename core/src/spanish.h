@@ -272,6 +272,11 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Duplicate", "Duplicar"},
     {"Duplicate Note", "Duplicar nota"},
     {"EDIT", "EDITAR"},
+    {"Each device needs a new connection code. To get one: mandua server "
+     "code\nyou@host, or Add Another Device in an app that is connected.",
+     "Cada dispositivo necesita un código de conexión nuevo. Para obtenerlo: "
+     "mandua\nserver code usuario@equipo, o \"Agregar otro dispositivo\" en "
+     "una aplicación conectada."},
     {"Edit", "Editar"},
     {"Edit Source", "Editar el texto"},
     {"Edited on two devices: your version is in {0} (Esc to dismiss)",
@@ -870,12 +875,6 @@ inline constexpr Translation kSpanishTexts[] = {
      "La carpeta assets contiene los adjuntos"},
     {"The connection code is not complete; copy all of it",
      "El código de conexión no está completo; cópialo entero"},
-    {"The connection code is the one that installing the server printed. To "
-     "see it\nagain: mandua server code you@host, or Add Another Device in an "
-     "app.",
-     "El código de conexión es el que apareció al instalar el servidor. Para "
-     "verlo\notra vez: mandua server code usuario@equipo, o \"Agregar otro "
-     "dispositivo\"\nen una aplicación."},
     {"The copy is damaged, so nothing was brought back",
      "La copia está dañada, así que no se recuperó nada"},
     {"The file cannot be read", "No se puede leer el archivo"},
