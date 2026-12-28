@@ -779,15 +779,10 @@ void Documents::Glide(const TabPane* added, DropZone side) {
     // From where it is seen now, also on the way somewhere else.
     node.from = node.pane->GetParent()->GetRect();
     if (node.pane != added) return false;
-    node.from = node.area;
-    node.from_end = side == DropZone::kLeft || side == DropZone::kTop;
-    if (side == DropZone::kLeft || side == DropZone::kRight) {
-      if (side == DropZone::kRight) node.from.x += node.area.width;
-      node.from.width = 0;
-    } else {
-      if (side == DropZone::kBottom) node.from.y += node.area.height;
-      node.from.height = 0;
-    }
+    const GlideOrigin origin = NewPaneOrigin(
+        node.area.x, node.area.y, node.area.width, node.area.height, side);
+    node.from = wxRect(origin.x, origin.y, origin.width, origin.height);
+    node.from_end = origin.from_end;
     return false;
   });
   PutPanes(0);

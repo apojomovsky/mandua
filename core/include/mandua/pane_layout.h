@@ -29,6 +29,37 @@ enum class DropZone {
  */
 [[nodiscard]] DropZone ZoneAt(int x, int y, int width, int height);
 
+/** @brief Where a new pane glides in from: a line on the side of the pane it
+ * was split from. */
+struct GlideOrigin {
+  /** @brief Distance from the left side. */
+  int x = 0;
+  /** @brief Distance from the top. */
+  int y = 0;
+  /** @brief Width; none along the way it glides. */
+  int width = 0;
+  /** @brief Height; none along the way it glides. */
+  int height = 0;
+  /** @brief Whether its end shows first, so it slides in from its start. */
+  bool from_end = false;
+
+  /** @brief Compares two origins.
+   * @return True if they are the same.
+   */
+  bool operator==(const GlideOrigin&) const = default;
+};
+
+/** @brief Finds where a new pane glides in from.
+ * @param x Distance of its final place from the left side.
+ * @param y Distance of its final place from the top.
+ * @param width Its final width.
+ * @param height Its final height.
+ * @param side Side of the pane that was split where the new one goes.
+ * @return A line on the split, and whether its end shows first.
+ */
+[[nodiscard]] GlideOrigin NewPaneOrigin(int x, int y, int width, int height,
+                                        DropZone side);
+
 /** @brief A pane with tabs, or a split into two layouts. */
 struct PaneLayout {
   /** @brief What a layout is made of. */

@@ -106,20 +106,21 @@ moves() {
 shot start
 moves "a tab" 400x36+280+62 ctrl+shift+Prior ctrl+shift+Next
 
-# A new pane comes in from the right. The line below its tab crosses a place that
-# is empty before and after.
+# A new pane comes in from the left, where the pane it was split from is:
+# on the way its place looks like neither the note alone nor the split.
 seen=
 for try in 1 2 3 4 5 6; do
-  grab before 270x1+900+93
+  grab before 400x200+850+70
   xdotool key --delay 0 ctrl+backslash
   for picture in 1 2 3 4 5 6 7 8; do
-    grab "way$picture" 270x1+900+93
+    grab "way$picture" 400x200+850+70
   done
   sleep 0.5
-  grab after 270x1+900+93
-  cmp -s "$notes/before" "$notes/after" || fail "the new pane is elsewhere"
+  grab after 400x200+850+70
+  cmp -s "$notes/before" "$notes/after" && fail "the new pane is elsewhere"
   for picture in 1 2 3 4 5 6 7 8; do
-    cmp -s "$notes/way$picture" "$notes/before" || seen=yes
+    cmp -s "$notes/way$picture" "$notes/before" ||
+      cmp -s "$notes/way$picture" "$notes/after" || seen=yes
   done
   shot split
   # Closing its only tab closes the pane, and the note comes back as a tab.

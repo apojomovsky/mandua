@@ -14,6 +14,8 @@
 namespace {
 
 using mandua::DropZone;
+using mandua::GlideOrigin;
+using mandua::NewPaneOrigin;
 using mandua::PaneLayout;
 using mandua::Session;
 using mandua::ZoneAt;
@@ -56,6 +58,22 @@ TEST_CASE("a drop near a side of a pane splits it there") {
   CHECK(ZoneAt(50, 120, 1000, 600) == DropZone::kLeft);
   CHECK(ZoneAt(200, 12, 1000, 600) == DropZone::kTop);
   CHECK(ZoneAt(0, 0, 0, 0) == DropZone::kCenter);
+}
+
+TEST_CASE("a new pane glides in from the pane it was split from") {
+  // Split to the right: the new pane is the right half, its split line is its
+  // left side, and its far end shows first as it slides from left to right.
+  CHECK(NewPaneOrigin(500, 0, 500, 600, DropZone::kRight) ==
+        GlideOrigin{500, 0, 0, 600, true});
+  // The other sides are the same, turned around.
+  CHECK(NewPaneOrigin(0, 0, 500, 600, DropZone::kLeft) ==
+        GlideOrigin{500, 0, 0, 600, false});
+  CHECK(NewPaneOrigin(0, 300, 1000, 300, DropZone::kBottom) ==
+        GlideOrigin{0, 300, 1000, 0, true});
+  CHECK(NewPaneOrigin(0, 0, 1000, 300, DropZone::kTop) ==
+        GlideOrigin{0, 300, 1000, 0, false});
+  CHECK(NewPaneOrigin(10, 20, 300, 200, DropZone::kCenter) ==
+        GlideOrigin{10, 20, 300, 200, false});
 }
 
 TEST_CASE("the open notes are remembered in order") {

@@ -396,7 +396,7 @@ class Documents : public wxPanel {
   TabPane* Split(TabPane& pane, DropZone side);
   void Collapse(TabPane& pane);
   void Arrange();
-  // The same, but the panes glide there; a new one comes from its side.
+  // The same, but the panes glide there; a new one comes from the split.
   void Glide(const TabPane* added = nullptr, DropZone side = DropZone::kCenter);
   void PutPanes(double progress);
   void Arrange(Node& node, const wxRect& area);

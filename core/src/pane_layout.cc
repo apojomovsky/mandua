@@ -133,6 +133,21 @@ DropZone ZoneAt(int x, int y, int width, int height) {
   return zone;
 }
 
+GlideOrigin NewPaneOrigin(int x, int y, int width, int height, DropZone side) {
+  // From the split line, not the far side: a pane split to the right comes
+  // from the pane on its left, sliding from left to right, and so on.
+  GlideOrigin origin{x, y, width, height,
+                     side == DropZone::kRight || side == DropZone::kBottom};
+  if (side == DropZone::kLeft || side == DropZone::kRight) {
+    if (side == DropZone::kLeft) origin.x += width;
+    origin.width = 0;
+  } else if (side == DropZone::kTop || side == DropZone::kBottom) {
+    if (side == DropZone::kTop) origin.y += height;
+    origin.height = 0;
+  }
+  return origin;
+}
+
 std::vector<std::string> OpenNotes(const PaneLayout& layout) {
   auto notes = layout.notes;
   for (const auto& part : layout.parts) {
