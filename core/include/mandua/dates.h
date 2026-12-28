@@ -96,12 +96,44 @@ struct Due {
  */
 [[nodiscard]] std::string WriteTime(DayTime time);
 
+/** @brief How a task repeats. */
+struct Repeat {
+  /** @brief What it counts. */
+  enum class Unit {
+    /** @brief Days. */
+    kDay,
+    /** @brief Weeks. */
+    kWeek,
+    /** @brief Months. */
+    kMonth,
+    /** @brief Years. */
+    kYear,
+  };
+
+  /** @brief What it counts. */
+  Unit unit = Unit::kDay;
+  /** @brief How many of them. */
+  int count = 1;
+  /** @brief Whether it counts from when it is done, and not from its date. */
+  bool after = false;
+  /** @brief The day of the month, if some months are too short for it. */
+  std::optional<int> day = std::nullopt;
+
+  /** @brief Compares two of them.
+   * @param other The other one.
+   * @return True if they are the same.
+   */
+  bool operator==(const Repeat& other) const = default;
+};
+
 /** @brief What words say about a date. */
 struct Phrase {
   /** @brief The day, if they name one. */
   std::optional<Day> day;
   /** @brief The time, if they name one. */
   std::optional<DayTime> time;
+  /** @brief How it repeats, if they say so. */
+  std::optional<Repeat> repeat = std::nullopt;
 
   /** @brief Completes it.
    * @param now The time of the device.
@@ -116,13 +148,14 @@ struct Phrase {
  *
  * English and Spanish are both understood, whatever the language in use.
  * @param text Whole text, where short forms such as `14/1` count.
+ * How a task repeats is no date.
  * @param now The time of the device.
  * @return What it says, or an empty optional if it is something else.
  */
 [[nodiscard]] std::optional<Phrase> ReadPhrase(std::string_view text,
                                                const Moment& now);
 
-/** @brief A date found at the end of some text. */
+/** @brief A date found at the end of some text, and maybe how it repeats. */
 struct TypedDate {
   /** @brief Byte where its words begin. */
   std::size_t begin;

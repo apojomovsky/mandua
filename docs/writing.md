@@ -43,7 +43,9 @@ You need not write those words. In every app:
 - With live preview, the date shows as *Today, 21:00* or *Overdue 27 Dec*. Click or tap it to
   change it.
 
-A task with a date can repeat. Add one of these words to it:
+A task with a date can repeat. End it with something like "every friday 9pm", "every 2 weeks",
+"every month on the 14th", "cada viernes" or "todos los días a las 9", or add one of these
+words to it:
 
 | Word | The next date |
 | --- | --- |

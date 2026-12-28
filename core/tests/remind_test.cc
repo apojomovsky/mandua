@@ -181,6 +181,10 @@ TEST_CASE("remind: it may follow a date that is typed") {
   const mandua::Moment now{*ReadDay("2026-12-29"), DayTime(10 * 60)};
   CHECK(mandua::AddTask("", "Rent friday 9pm remind:1h", now) ==
         "- [ ] Rent due:2027-01-01 at:21:00 remind:1h\n");
+  CHECK(mandua::AddTask("", "Rent every month on the 1st 9pm remind:1d", now) ==
+        "- [ ] Rent due:2027-01-01 at:21:00 remind:1d every:month\n");
+  CHECK(mandua::AddTask("", "Rent every:month cada semana", now) ==
+        "- [ ] Rent every:month cada semana due:2026-12-29\n");
   CHECK(mandua::AddTask("", "Rent friday remind:09:00", now) ==
         "- [ ] Rent due:2027-01-01 remind:09:00\n");
   CHECK(mandua::AddTask("", "Rent remind:09:00", now) ==

@@ -1159,7 +1159,7 @@ void Editor::NoticeDate() {
   pending_ = read_only_ ? std::nullopt : typing_.Pending(text_, live_, Now());
   if (!pending_) return;
   if (LineOf(cursor_) != LineOf(pending_->begin)) return FinishDate();
-  if (message_.empty()) message_ = "→ " + DateLabel(pending_->due, Now());
+  if (message_.empty()) message_ = "→ " + TypedLabel(*pending_, Now());
 }
 
 void Editor::FinishDate() {

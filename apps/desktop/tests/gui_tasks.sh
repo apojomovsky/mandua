@@ -232,15 +232,15 @@ if grep -q Rent "$notes/Plan.md"; then fail "the line is still there"; fi
 
 # Words become a date on leaving the line, and undoing keeps them.
 key End Return
-text "Pay rent tomorrow 9pm"
+text "Pay rent tomorrow 9pm every month"
 shot words
 key Return
 key ctrl+s
-has Plan "- [ ] Pay rent due:$(day 1) at:21:00"
+has Plan "- [ ] Pay rent due:$(day 1) at:21:00 every:month"
 key ctrl+z
 key Down
 key ctrl+s
-has Plan "- [ ] Pay rent tomorrow 9pm"
+has Plan "- [ ] Pay rent tomorrow 9pm every month"
 key ctrl+z ctrl+z ctrl+z
 key ctrl+s
 

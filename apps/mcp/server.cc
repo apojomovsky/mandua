@@ -532,7 +532,8 @@ constexpr std::array<Tool, 22> kTools = {{
     {"add_task",
      "Add a task at the end of a note, by default the one the user has for "
      "that. The text may end with a date in English or Spanish, like "
-     "`tomorrow 9pm`; without one it is due today. After the date it may say "
+     "`tomorrow 9pm`, or how it repeats, like `every friday 9pm` or `every 2 "
+     "weeks`; without one it is due today. After the date it may say "
      "when to remind: `remind:10m`, "
      "`remind:1h`, `remind:1d` or `remind:2w` before its time, "
      "`remind:09:00`, several like `remind:0m,1h,1d`, or `remind:no`. Days and "

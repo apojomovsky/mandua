@@ -444,10 +444,8 @@ const Editor::Label& Editor::LabelOf(const markdown::DateWords& date) {
 void Editor::NoticeDate() {
   auto found =
       GetReadOnly() ? std::nullopt : typing_.Pending(Contents(), live_, Now());
-  const bool same =
-      found.has_value() == pending_.has_value() &&
-      (!found || (found->begin == pending_->begin &&
-                  found->end == pending_->end && found->due == pending_->due));
+  const bool same = found.has_value() == pending_.has_value() &&
+                    (!found || *found == *pending_);
   if (same) return;
   pending_ = std::move(found);
   SetIndicatorCurrent(kDateIndicator);
@@ -500,9 +498,9 @@ void Editor::DrawDates(wxGraphicsContext& gc) {
   }
   if (pending_ && pending_->end <= styles_.size()) {
     const wxPoint at = PointFromPosition(static_cast<int>(pending_->end));
-    write(wxString::FromUTF8("\xe2\x86\x92 ") +
-              Utf(DateLabel(pending_->due, Now())),
-          at.x + Px(this, 14), at.y, colours.muted);
+    write(
+        wxString::FromUTF8("\xe2\x86\x92 ") + Utf(TypedLabel(*pending_, Now())),
+        at.x + Px(this, 14), at.y, colours.muted);
   }
 }
 

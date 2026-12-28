@@ -50,10 +50,12 @@ std::string_view Part(std::string_view text, Range range) {
   return text.substr(range.begin, range.end - range.begin);
 }
 
-std::string WordsFor(const Due& due) {
+std::string WordsFor(const Due& due,
+                     const std::optional<Repeat>& repeat = std::nullopt) {
   std::string words = std::string(kDue) + WriteDay(due.day);
   if (due.time) words += " " + std::string(kAt) + WriteTime(*due.time);
   if (!due.reminds.empty()) words += " " + WriteReminds(due.reminds);
+  if (repeat) words += " " + WriteRepeat(*repeat);
   return words;
 }
 
@@ -404,11 +406,19 @@ std::optional<TypedDue> FindTypedDue(std::string_view source,
   while (Blank(source[end - 1])) --end;
   Due due = typed->phrase.When(now);
   due.reminds = reminds;
-  return TypedDue{from + typed->begin, end, due};
+  const auto& repeat = typed->phrase.repeat;
+  // It says already how it repeats.
+  if (repeat && FindRepeat(text)) return std::nullopt;
+  return TypedDue{from + typed->begin, end, due, repeat};
+}
+
+std::string TypedLabel(const TypedDue& typed, const Moment& now) {
+  return WithRemind(WithRepeat(DateLabel(typed.due, now), typed.repeat),
+                    typed.due);
 }
 
 TextEdit WriteTypedDue(const TypedDue& typed) {
-  auto words = WordsFor(typed.due);
+  auto words = WordsFor(typed.due, typed.repeat);
   const std::size_t after = typed.begin + words.size();
   return {typed.begin, typed.end, std::move(words), after, after};
 }
@@ -519,7 +529,8 @@ std::optional<std::string> AddTask(std::string_view source,
   while (Blank(task.back())) task.pop_back();
   std::string line = "- [ ] " + task;
   if (const auto typed = FindTypedDue(line, markdown::ViewLive(line), 0, now)) {
-    line.replace(typed->begin, typed->end - typed->begin, WordsFor(typed->due));
+    line.replace(typed->begin, typed->end - typed->begin,
+                 WordsFor(typed->due, typed->repeat));
   } else if (!DueAt(line, 0)) {
     line += " " + WordsFor({now.day});
   }

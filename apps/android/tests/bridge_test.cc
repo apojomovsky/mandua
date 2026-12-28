@@ -435,6 +435,10 @@ TEST_CASE("bridge: a date is set, read and noticed while it is typed") {
   CHECK(typed["end"] == 22);
   CHECK(typed["label"] == "Tomorrow, 21:00");
   CHECK(typed["edit"]["text"] == "due:" + tomorrow + " at:21:00");
+  const auto daily =
+      phone("typedDate", {{"text", text + " tomorrow every day"}, {"at", 22}});
+  CHECK(daily["label"] == "Tomorrow, every day");
+  CHECK(daily["edit"]["text"] == "due:" + tomorrow + " every:day");
   CHECK(phone("typedDate", {{"text", text}, {"at", 9}}).is_null());
 
   CHECK(phone("tickAt", {{"text", "ñ\n- [ ] b"}, {"at", 2}})["edit"] ==

@@ -8,36 +8,6 @@
 
 namespace mandua {
 
-/** @brief How a task repeats. */
-struct Repeat {
-  /** @brief What it counts. */
-  enum class Unit {
-    /** @brief Days. */
-    kDay,
-    /** @brief Weeks. */
-    kWeek,
-    /** @brief Months. */
-    kMonth,
-    /** @brief Years. */
-    kYear,
-  };
-
-  /** @brief What it counts. */
-  Unit unit = Unit::kDay;
-  /** @brief How many of them. */
-  int count = 1;
-  /** @brief Whether it counts from when it is done, and not from its date. */
-  bool after = false;
-  /** @brief The day of the month, if some months are too short for it. */
-  std::optional<int> day = std::nullopt;
-
-  /** @brief Compares two of them.
-   * @param other The other one.
-   * @return True if they are the same.
-   */
-  bool operator==(const Repeat& other) const = default;
-};
-
 /** @brief Reads a word such as `every:2weeks`, `every:month:31` or
  * `after:3days`.
  * @param word The whole word.

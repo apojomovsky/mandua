@@ -111,6 +111,13 @@ click, `Ctrl+G`, or `g` in the list of the terminal.
 - Ticking it moves `due:` to the next date on the same line, still unticked, and says which.
   There is no history. In *Today* it stays in sight, ticked, with the next date; ticking it
   there again brings it back.
+- It can be typed at the end of a task, as its date can, in either language and in any order
+  with a day and an hour: "every friday 9pm", "every 2 weeks", "every other day", "daily",
+  "every month on the 14th", "every 14 jan"; "cada viernes", "todos los días a las 9",
+  "cada 2 semanas", "el 14 de cada mes", "día por medio".
+- Without a day it begins with the next one that comes, which may be today. What the words
+  above cannot say is left alone, such as "every weekday" or "every friday and monday".
+- The field of *Set Date* is for the date only, and the task keeps how it repeats.
 - Its label says so: "Fri 1 Jan, every month". Only a task with a date repeats, so one whose
   date is taken away is ticked for good.
 - `every:` skips what was missed: a monthly rent ticked two months late goes to the next

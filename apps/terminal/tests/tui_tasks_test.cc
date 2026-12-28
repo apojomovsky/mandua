@@ -66,6 +66,16 @@ TEST_CASE("tasks: ticking one that repeats moves it") {
   CHECK(bench.Saved() == "- [ ] Rent " + DueIn(1) + " every:day\nend\n");
 }
 
+TEST_CASE("tasks: how one repeats can be typed, in Spanish too") {
+  Bench bench("");
+  Type(bench.tui, "- [ ] Regar pasado mañana todos los días");
+  CHECK(Says(bench, ", every day"));
+  bench.Press(Event::Return);
+  CHECK(bench.Saved() == "- [ ] Regar " + DueIn(2) + " every:day\n- [ ] ");
+  bench.Press(Event::CtrlZ);
+  CHECK(bench.Saved().find("todos los días") != std::string::npos);
+}
+
 TEST_CASE("tasks: the form sets, moves and removes a date") {
   Bench bench("Pay rent\nother\n");
   bench.Press(Event::CtrlE);

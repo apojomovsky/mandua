@@ -122,7 +122,22 @@ struct TypedDue {
   std::size_t end;
   /** @brief What they mean. */
   Due due;
+  /** @brief How it repeats, if they say so. */
+  std::optional<Repeat> repeat = std::nullopt;
+
+  /** @brief Compares two of them.
+   * @param other The other one.
+   * @return True if they are at the same place and mean the same.
+   */
+  bool operator==(const TypedDue& other) const = default;
 };
+
+/** @brief Says what words that were typed mean.
+ * @param typed The words.
+ * @param now The time of the device.
+ * @return Such as `Fri 1 Jan, 21:00, every week`.
+ */
+[[nodiscard]] std::string TypedLabel(const TypedDue& typed, const Moment& now);
 
 /** @brief Finds a date typed at the end of the task at a position.
  * @param source Note contents.

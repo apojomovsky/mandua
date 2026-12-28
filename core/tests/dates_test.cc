@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "mandua/language.h"
+#include "mandua/repeat.h"
 
 namespace {
 
@@ -43,7 +44,10 @@ std::string Typed(std::string_view text, const Moment& now = kNow) {
   const auto typed = DateAtEnd(text, now);
   if (!typed) return "";
   return std::string(text.substr(0, typed->begin)) + "| " +
-         Written(typed->phrase.When(now));
+         Written(typed->phrase.When(now)) +
+         (typed->phrase.repeat
+              ? " " + mandua::WriteRepeat(*typed->phrase.repeat)
+              : "");
 }
 
 // Speaks Spanish for as long as it lives.
@@ -165,7 +169,6 @@ TEST_CASE("dates: words that only look like dates are left alone") {
                            "Buy eggs 12",
                            "friday",
                            "tomorrow 9pm",
-                           "Water the plants every friday",
                            "Read what came last friday",
                            "Wait until friday",
                            "Finish the plan for monday",
@@ -179,7 +182,6 @@ TEST_CASE("dates: words that only look like dates are left alone") {
                            "Run 5 h",
                            "Let them vie",
                            "Llamar el vie",
-                           "Regar cada viernes",
                            "Correr por la mañana"}) {
     CAPTURE(text);
     CHECK(Typed(text).empty());
@@ -221,8 +223,7 @@ TEST_CASE("dates: Spanish is understood when it is spoken") {
   CHECK(Typed("Llamar a Ana mañana a las 9") ==
         "Llamar a Ana | 2026-12-30 09:00");
   for (const auto* text :
-       {"Correr por la mañana", "Mirar el mar", "Regar cada viernes",
-        "Regar todos los viernes", "Esperar hasta el viernes",
+       {"Correr por la mañana", "Mirar el mar", "Esperar hasta el viernes",
         "Leer el informe del lunes", "mañana", "Leer el libro 3"}) {
     CAPTURE(text);
     CHECK(Typed(text).empty());
@@ -243,6 +244,74 @@ TEST_CASE("dates: both languages are understood whatever the app speaks") {
     CHECK(Field("vie") == "2027-01-01");
   };
   check();
+  const InSpanish spanish;
+  check();
+}
+
+TEST_CASE("dates: how a task repeats is noticed too, in both languages") {
+  // It is a Tuesday, at 10:00.
+  const std::pair<const char*, const char*> table[] = {
+      {"every day", "2026-12-29 every:day"},
+      {"daily", "2026-12-29 every:day"},
+      {"every day at 9am", "2026-12-30 09:00 every:day"},
+      {"every day 9pm", "2026-12-29 21:00 every:day"},
+      {"9pm every day", "2026-12-29 21:00 every:day"},
+      {"every friday", "2027-01-01 every:week"},
+      {"every friday 9pm", "2027-01-01 21:00 every:week"},
+      {"every fri", "2027-01-01 every:week"},
+      {"every sun", "2027-01-03 every:week"},
+      {"each tuesday", "2026-12-29 every:week"},
+      {"every tuesday 9am", "2027-01-05 09:00 every:week"},
+      {"every other friday", "2027-01-01 every:2weeks"},
+      {"every other day", "2026-12-29 every:2days"},
+      {"every 2 weeks", "2026-12-29 every:2weeks"},
+      {"every three months", "2026-12-29 every:3months"},
+      {"friday every 2 weeks", "2027-01-01 every:2weeks"},
+      {"every 2 weeks on friday", "2027-01-01 every:2weeks"},
+      {"every month", "2026-12-29 every:month"},
+      {"every month on the 14th", "2027-01-14 every:month"},
+      {"on the 31st of every month", "2026-12-31 every:month"},
+      {"every month on the 29th at 9am", "2027-01-29 09:00 every:month"},
+      {"every year", "2026-12-29 every:year"},
+      {"every 14 jan", "2027-01-14 every:year"},
+      {"every january 14", "2027-01-14 every:year"},
+      {"cada día", "2026-12-29 every:day"},
+      {"todos los días a las 9 de la noche", "2026-12-29 21:00 every:day"},
+      {"cada viernes", "2027-01-01 every:week"},
+      {"todos los viernes 9pm", "2027-01-01 21:00 every:week"},
+      {"todos los sábados", "2027-01-02 every:week"},
+      {"todas las semanas", "2026-12-29 every:week"},
+      {"cada dos semanas", "2026-12-29 every:2weeks"},
+      {"viernes por medio", "2027-01-01 every:2weeks"},
+      {"día por medio", "2026-12-29 every:2days"},
+      {"cada mes el 14", "2027-01-14 every:month"},
+      {"el 14 de cada mes", "2027-01-14 every:month"},
+      {"el día 14 de cada mes a las 9 de la noche",
+       "2027-01-14 21:00 every:month"},
+      {"todos los años", "2026-12-29 every:year"},
+      {"cada 14 de enero", "2027-01-14 every:year"},
+      {"mensualmente", "2026-12-29 every:month"},
+  };
+  const auto check = [&table] {
+    for (const auto& [text, date] : table) {
+      CAPTURE(text);
+      CHECK(Typed("Water it " + std::string(text)) ==
+            "Water it | " + std::string(date));
+    }
+  };
+  check();
+  // The field for a date has no place for it.
+  CHECK(Field("every friday").empty());
+  for (const auto* text :
+       {"every friday", "Work every weekday", "Work every weekday 9am",
+        "Run every morning 7am", "Pay every first monday",
+        "Meet every friday and monday", "Meet every friday 14 jan",
+        "Not every day", "Wait for every friday", "Read the daily",
+        "Do it every 0 days", "Do it every 2 fridays", "Thank everyone",
+        "Regar cada tanto", "Leer cada 3", "Casi todos los días"}) {
+    CAPTURE(text);
+    CHECK(Typed(text).empty());
+  }
   const InSpanish spanish;
   check();
 }

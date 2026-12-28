@@ -31,7 +31,13 @@ using ftxui::Event;
 using ftxui::Mouse;
 
 inline void Type(const ftxui::Component& tui, const std::string& text) {
-  for (const char c : text) tui->OnEvent(Event::Character(c));
+  // As a terminal does, a letter at a time and not a byte.
+  for (std::size_t at = 0; at < text.size();) {
+    std::size_t end = at + 1;
+    while (end < text.size() && (text[end] & 0xC0) == 0x80) ++end;
+    tui->OnEvent(Event::Character(text.substr(at, end - at)));
+    at = end;
+  }
 }
 
 // Changes the first of the settings.

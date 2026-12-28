@@ -1312,9 +1312,13 @@ class Tui : public ftxui::ComponentBase {
     state += tab_->session.ReadOnly() ? Tr("Read-only")
              : Dirty()                ? Tr("Unsaved")
                                       : Tr("Saved");
-    state += "  " + Trn(words_, "{0} word", "{0} words");
-    return ftxui::text(state + "  " + tab_->editor->Place() + " ") |
-           ftxui::color(Colours().muted);
+    // On a narrow screen they would cut what the editor has to say.
+    const int columns = screen_box_.x_max - screen_box_.x_min + 1;
+    if (columns >= 80 || tab_->editor->Message().empty()) {
+      state += "  " + Trn(words_, "{0} word", "{0} words");
+      state += "  " + tab_->editor->Place();
+    }
+    return ftxui::text(state + " ") | ftxui::color(Colours().muted);
   }
 
   void Handle(Event event) {

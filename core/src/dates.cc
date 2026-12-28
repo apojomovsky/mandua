@@ -20,7 +20,7 @@ using std::chrono::sys_days;
 
 constexpr DayTime kNoon = std::chrono::hours(12);
 // The longest date has fewer words than this.
-constexpr std::size_t kMostWords = 9;
+constexpr std::size_t kMostWords = 13;
 // Dates further than this show their year.
 constexpr int kFar = 180;
 
@@ -62,11 +62,13 @@ constexpr std::string_view kSpanishNumbers[] = {
 
 // Words before a date that say that it is not when the task is due.
 constexpr std::string_view kDenials[] = {
-    "every",  "each",    "last",  "since", "until", "till",   "from",
-    "before", "after",   "the",   "a",     "for",   "of",     "to",
-    "cada",   "todos",   "los",   "las",   "la",    "una",    "esta",
-    "hasta",  "desde",   "antes", "del",   "de",    "pasado", "tras",
-    "entre",  "between", "and",   "y",     "or",    "o",      "than"};
+    "every",  "each",    "last",  "since", "until",   "till",    "from",
+    "before", "after",   "the",   "a",     "for",     "of",      "to",
+    "cada",   "todos",   "los",   "las",   "la",      "una",     "esta",
+    "hasta",  "desde",   "antes", "del",   "de",      "pasado",  "tras",
+    "entre",  "between", "and",   "y",     "or",      "o",       "than",
+    "not",    "almost",  "casi",  "todas", "weekday", "morning", "first",
+    "primer"};
 
 const Names& SpokenNames() {
   return Spoken() == Language::kSpanish ? kSpanish : kEnglish;
@@ -154,15 +156,174 @@ class Reader {
         }
         at_ = before;
       }
-      if (reading.phrase.day || !ReadDate(reading.phrase)) return std::nullopt;
+      if (!reading.phrase.repeat) {
+        if (ReadRepeat(reading.phrase)) continue;
+        at_ = before;
+      }
+      if (reading.phrase.day || weekday_ || month_day_ ||
+          !ReadDate(reading.phrase)) {
+        return std::nullopt;
+      }
     }
-    if (!reading.phrase.day && !reading.phrase.time) return std::nullopt;
-    reading.doubtful =
-        (!reading.phrase.day && !sure_time) || (short_ && !reading.phrase.time);
+    Phrase& phrase = reading.phrase;
+    if (!phrase.day && !phrase.time && !phrase.repeat) return std::nullopt;
+    if (weekday_ || month_day_) {
+      if (phrase.day) return std::nullopt;
+      phrase.day = Begin(phrase.time);
+    }
+    reading.doubtful = !phrase.repeat && ((!phrase.day && !sure_time) ||
+                                          (short_ && !phrase.time));
     return reading;
   }
 
  private:
+  // The first of the days that were named for a task that repeats, which may be
+  // today if its hour is still to come.
+  std::optional<Day> Begin(const std::optional<DayTime>& time) const {
+    const int past = time && *time <= now_.time ? 1 : 0;
+    const Day from = AddDays(now_.day, past);
+    if (weekday_) {
+      return AddDays(from, (*weekday_ - WeekdayOf(from) + 7) % 7);
+    }
+    for (int i = 0; i < 3; ++i) {
+      const Day day =
+          (from.year() / from.month() + std::chrono::months(i)) / *month_day_;
+      if (day.ok() && day >= from) return day;
+    }
+    return std::nullopt;
+  }
+
+  bool Repeats(Phrase& phrase, Repeat::Unit unit, int count = 1) const {
+    phrase.repeat = Repeat{unit, count};
+    return true;
+  }
+
+  std::optional<Repeat::Unit> ReadUnit() {
+    using Unit = Repeat::Unit;
+    struct Name {
+      std::string_view one;
+      std::string_view many;
+      Unit unit;
+    };
+    static constexpr Name english[] = {{"day", "days", Unit::kDay},
+                                       {"week", "weeks", Unit::kWeek},
+                                       {"month", "months", Unit::kMonth},
+                                       {"year", "years", Unit::kYear}};
+    static constexpr Name spanish[] = {{"dia", "dias", Unit::kDay},
+                                       {"semana", "semanas", Unit::kWeek},
+                                       {"mes", "meses", Unit::kMonth},
+                                       {"ano", "anos", Unit::kYear}};
+    for (const Name& name : spanish_ ? spanish : english) {
+      if (Eat({name.one}) || Eat({name.many})) return name.unit;
+    }
+    return std::nullopt;
+  }
+
+  // Such as "every 2 weeks", "every friday" and "the 14th of every month".
+  bool ReadRepeat(Phrase& phrase) {
+    using Unit = Repeat::Unit;
+    const std::size_t before = at_;
+    // The day of the month may go first.
+    if (spanish_) {
+      Eat({"el"});
+      Eat({"dia"});
+    } else {
+      Eat({"on"});
+      Eat({"the"});
+    }
+    if (const auto day = ReadDayNumber()) {
+      if (spanish_
+              ? Eat({"de", "cada", "mes"}) ||
+                    Eat({"de", "todos", "los", "meses"})
+              : Eat({"of", "every", "month"}) || Eat({"of", "each", "month"})) {
+        month_day_ = day;
+        return Repeats(phrase, Unit::kMonth);
+      }
+    }
+    at_ = before;
+    struct Adverb {
+      std::string_view english;
+      std::string_view spanish;
+      Unit unit;
+    };
+    static constexpr Adverb adverbs[] = {
+        {"daily", "diariamente", Unit::kDay},
+        {"weekly", "semanalmente", Unit::kWeek},
+        {"monthly", "mensualmente", Unit::kMonth},
+        {"yearly", "anualmente", Unit::kYear}};
+    for (const Adverb& adverb : adverbs) {
+      if (Eat({spanish_ ? adverb.spanish : adverb.english})) {
+        return Repeats(phrase, adverb.unit);
+      }
+    }
+    if (spanish_) {
+      // As they say every other day there.
+      if (Eat({"dia", "por", "medio"})) return Repeats(phrase, Unit::kDay, 2);
+      if (Eat({"semana", "por", "medio"})) {
+        return Repeats(phrase, Unit::kWeek, 2);
+      }
+      Eat({"el"});
+      if (const auto day = ReadDayName(); day && Eat({"por", "medio"})) {
+        weekday_ = day;
+        return Repeats(phrase, Unit::kWeek, 2);
+      }
+      at_ = before;
+    }
+    if (spanish_
+            ? !Eat({"cada"}) && !Eat({"todos", "los"}) && !Eat({"todas", "las"})
+            : !Eat({"every"}) && !Eat({"each"})) {
+      return false;
+    }
+    const std::size_t after = at_;
+    int count = 1;
+    if (!spanish_ && Eat({"other"})) count = 2;
+    if (const auto day = ReadDayName()) {
+      weekday_ = day;
+      return Repeats(phrase, Unit::kWeek, count);
+    }
+    if (count == 1) count = ReadCount().value_or(1);
+    if (const auto unit = ReadUnit(); unit && count > 0) {
+      if (*unit == Unit::kMonth) ReadDayOfMonth();
+      return Repeats(phrase, *unit, count);
+    }
+    // A birthday.
+    at_ = after;
+    return !phrase.day && ReadMonth(phrase) && Repeats(phrase, Unit::kYear);
+  }
+
+  // Such as "on the 14th", after a month; not the day of "on the 14 of may".
+  void ReadDayOfMonth() {
+    const std::size_t before = at_;
+    if (spanish_) {
+      if (Eat({"el"})) Eat({"dia"});
+    } else if (Eat({"on"})) {
+      Eat({"the"});
+    }
+    const auto day = at_ > before ? ReadDayNumber() : std::nullopt;
+    const std::size_t after = at_;
+    if (day) Eat({spanish_ ? "de" : "of"});
+    if (!day || ReadMonthName()) {
+      at_ = before;
+      return;
+    }
+    at_ = after;
+    month_day_ = day;
+  }
+
+  // The name of a day of the week, also of many of them.
+  std::optional<int> ReadDayName() {
+    std::string_view word = Next();
+    for (int i = 0; i < 7; ++i) {
+      if (names_.days[i] != word && Plain(names_.short_days[i]) != word &&
+          (!spanish_ || word != std::string(names_.days[i]) + "s")) {
+        continue;
+      }
+      ++at_;
+      return i;
+    }
+    return std::nullopt;
+  }
+
   // Goes past some words if they come next.
   bool Eat(std::initializer_list<std::string_view> wanted) {
     if (wanted.size() > words_.size() - at_) return false;
@@ -435,6 +596,9 @@ class Reader {
   std::size_t at_ = 0;
   // Whether the day was a short name that is also a word.
   bool short_ = false;
+  // The days on which it repeats, if they were named.
+  std::optional<int> weekday_;
+  std::optional<int> month_day_;
 };
 
 std::optional<Reading> ReadWords(std::span<const Word> words,
@@ -583,12 +747,15 @@ Due Phrase::When(const Moment& now, const std::optional<Due>& before) const {
 std::optional<Phrase> ReadPhrase(std::string_view text, const Moment& now) {
   const auto words = WordsOf(text);
   if (words.empty() || words.size() > kMostWords) return std::nullopt;
-  if (const auto reading = ReadWords(words, now)) return reading->phrase;
+  if (const auto reading = ReadWords(words, now)) {
+    if (reading->phrase.repeat) return std::nullopt;
+    return reading->phrase;
+  }
   const auto day = ReadFigures(words[0].text, now);
   if (!day) return std::nullopt;
   if (words.size() == 1) return Phrase{day, std::nullopt};
   const auto rest = ReadWords(std::span(words).subspan(1), now);
-  if (!rest || rest->phrase.day) return std::nullopt;
+  if (!rest || rest->phrase.day || rest->phrase.repeat) return std::nullopt;
   return Phrase{day, rest->phrase.time};
 }
 
@@ -603,6 +770,11 @@ std::optional<TypedDate> DateAtEnd(std::string_view text, const Moment& now) {
     // this one behind.
     if (i == 0 || reading->doubtful || Denies(words[i - 1].text))
       return std::nullopt;
+    // "every friday 14 jan" says two things.
+    for (std::size_t j = first; j < i; ++j) {
+      const auto other = ReadWords(std::span(words).subspan(j, i - j), now);
+      if (other && other->phrase.repeat) return std::nullopt;
+    }
     return TypedDate{words[i].begin, reading->phrase};
   }
   return std::nullopt;

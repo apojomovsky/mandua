@@ -700,7 +700,7 @@ class Notebook::Impl {
     if (!typed) return nullptr;
     return {{"begin", units.FromByte(typed->begin)},
             {"end", units.FromByte(typed->end)},
-            {"label", DateLabel(typed->due, now)},
+            {"label", TypedLabel(*typed, now)},
             {"edit", Told(WriteTypedDue(*typed), text, units)}};
   }
 
