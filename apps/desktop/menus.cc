@@ -1,17 +1,12 @@
 #include "desktop/menus.h"
 
-#include <wx/defs.h>
-
-#ifdef __WXGTK__
 #include <gdk/gdkx.h>
 #include <gtk/gtk.h>
 
 #include <cstring>
-#endif
 
 namespace mandua::gui {
 
-#ifdef __WXGTK__
 namespace {
 
 // GTK tells widgets of a new style only once their window is shown, which for a
@@ -88,10 +83,8 @@ GdkFilterReturn Leave(GdkXEvent* native, GdkEvent*, gpointer data) {
 }
 
 }  // namespace
-#endif
 
 void ImproveMenus() {
-#ifdef __WXGTK__
   const auto watch = [](GSignalInvocationHint*, guint, const GValue* values,
                         gpointer) -> gboolean {
     auto* widget = GTK_WIDGET(g_value_get_object(values));
@@ -116,7 +109,6 @@ void ImproveMenus() {
                         static_cast<GdkEventMask>(gdk_window_get_events(root) |
                                                   GDK_PROPERTY_CHANGE_MASK));
   gdk_window_add_filter(root, Leave, root);
-#endif
 }
 
 }  // namespace mandua::gui
