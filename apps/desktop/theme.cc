@@ -81,6 +81,7 @@ entry, spinbutton {
 }
 entry { padding: 0 10px; }
 textview, textview text { background-color: @surface@; color: @text@; }
+textview { padding: @6px@ @10px@; }
 selection, entry selection { background-color: @selection@; color: @bright@; }
 treeview.view, treeview.view header button {
   background-color: @surface@; color: @text@; border-color: @border@;
@@ -91,6 +92,7 @@ treeview.view:selected, row:selected {
 button {
   background-image: none; background-color: @raised@; color: @text@;
   border: 1px solid @outline@; border-radius: 8px;
+  min-height: @30px@; padding-top: 1px; padding-bottom: 1px;
   box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
 }
 button:hover { background-color: @row@; color: @bright@; }
@@ -108,6 +110,7 @@ messagedialog button.default:focus { border-color: @accent@; }
 spinbutton button, combobox entry button {
   background-color: transparent; border-color: transparent;
 }
+spinbutton button { min-width: @22px@; }
 entry:focus, spinbutton:focus-within { border-color: @accent@; }
 menubar, menu { color: @text@; font-family: Inter; font-size: @10pt@; }
 menubar {
@@ -184,7 +187,7 @@ void ApplyGtkStyle(bool light) {
     }
   };
   put("10pt", points + "pt");
-  for (const int length : {4, 14, 28, 30, 42, 24}) {
+  for (const int length : {4, 6, 10, 14, 22, 24, 28, 30, 42}) {
     put(std::to_string(length) + "px", pixels(length));
   }
   put("sidebar", css(theme.sidebar));

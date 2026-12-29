@@ -80,6 +80,8 @@ class Palette : public Popup {
   wxStaticText* hint_;
   // As many as fit in the usual size, if 0.
   int rows_ = 0;
+  // Rows that the last answer of the provider had.
+  int count_ = 0;
   NoteList* list_;
   // Only with something to show beside the list.
   wxWindow* divider_ = nullptr;

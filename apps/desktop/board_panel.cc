@@ -583,7 +583,9 @@ void BoardPanel::DrawTaskRow(wxDC& dc, wxGraphicsContext& gc, int index,
   }
   const wxString when = Utf(row.when);
   Write(dc, when, when_right - dc.GetTextExtent(when).x, when_right + 1, area,
-        row.overdue ? colours.overdue : muted);
+        row.overdue ? colours.overdue
+        : done      ? muted
+                    : colours.date);
   if (row.note.empty()) return;
   // One that is written in a note leads there; a list is only a name.
   Write(dc, Utf(row.note), when_right + gap, area.GetRight(), area,
