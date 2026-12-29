@@ -74,7 +74,7 @@ struct TaskRow {
   /** @brief Main text. */
   std::string title;
   /** @brief The date or time of a task, how many there are in a fold, or how
-   * long ago a note changed. */
+   * long ago a note changed; the day, beside the heading of today at home. */
   std::string when = {};
   /** @brief Name of the list or the note of a task; empty if the view is of
    * it. Of a note, its folder. */

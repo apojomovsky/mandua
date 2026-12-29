@@ -32,6 +32,7 @@
 #include "desktop/board_panel.h"
 #include "desktop/device_dialog.h"
 #include "desktop/devices_dialog.h"
+#include "desktop/empty_panel.h"
 #include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/palette.h"
@@ -727,43 +728,20 @@ void MainFrame::RefreshBacklinks() {
 }
 
 wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
-  auto* panel = new wxPanel(parent);
-  panel->SetBackgroundStyle(wxBG_STYLE_PAINT);
-  panel->Bind(wxEVT_PAINT, [this, panel](wxPaintEvent&) {
-    wxAutoBufferedPaintDC dc(panel);
-    UseScaleOf(dc, panel);
-    const Theme& colours = Colours();
-    dc.SetBackground(wxBrush(colours.surface));
-    dc.Clear();
-    const wxSize size = panel->GetClientSize();
-    int top = size.GetHeight() / 2 - Px(panel, 145);
-    const int side = Px(panel, 72);
-    dc.DrawBitmap(Logo(side).GetBitmap(wxSize(side, side)),
-                  (size.GetWidth() - side) / 2, top, /*useMask=*/true);
-    top += side + Px(panel, 14);
-    const auto line = [&](const wxString& text, double points,
-                          wxFontWeight weight, const wxColour& colour) {
-      dc.SetFont(UiFont(points, weight));
-      dc.SetTextForeground(colour);
-      dc.DrawText(
-          text, (size.GetWidth() - dc.GetTextExtent(text).GetWidth()) / 2, top);
-      top += dc.GetCharHeight() + Px(panel, 10);
-    };
-    line("Mandu'a", 24, wxFONTWEIGHT_BOLD, colours.bright);
-    line(Tr("your second brain"), 12, wxFONTWEIGHT_NORMAL, colours.muted);
-    top += Px(panel, 20);
-    for (const auto& hint :
-         {"Ctrl+N   " + Tr("new note"), "Ctrl+P   " + Tr("quick open"),
-          "Ctrl+Shift+P   " + Tr("commands"), "Ctrl+,   " + Tr("settings")}) {
-      line(hint, 11, wxFONTWEIGHT_NORMAL, colours.muted);
-    }
-  });
-  panel->Bind(wxEVT_SIZE, [panel](wxSizeEvent& event) {
-    panel->Refresh();
-    event.Skip();
-  });
-
-  return panel;
+  const auto offer = [this](const wxString& label, CommandId id) {
+    const Command& command = CommandOf(id);
+    return EmptyPanel::Offer{label, command.shortcut, [this, &command] {
+                               Run(command);
+                             }};
+  };
+  std::vector<EmptyPanel::Offer> offers{
+      offer(Tr("New Note"), CommandId::kNewNote),
+      offer(Tr("Open a Note"), CommandId::kQuickOpen),
+      offer(Tr("Reopen Closed Tab"), CommandId::kReopen)};
+  offers.back().possible = [this] {
+    return documents_->CanReopen();
+  };
+  return new EmptyPanel(parent, std::move(offers));
 }
 
 void MainFrame::ApplyAppearance() {

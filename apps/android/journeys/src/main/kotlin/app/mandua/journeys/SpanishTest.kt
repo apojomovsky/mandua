@@ -13,7 +13,7 @@ class SpanishTest : Phone() {
 
     private fun chosen(language: String) =
         until("$language is chosen") {
-            see(By.text(language)).run { isChecked || parent.isChecked }
+            see(By.res("language-$language")).isChecked
         }
 
     @Test
@@ -41,7 +41,7 @@ class SpanishTest : Phone() {
         text("Lista")
         press("Configuración")
         text("Apariencia")
-        chosen("Sistema")
+        chosen("system")
         picture("spanish-settings")
         // At once, and Android knows.
         tap("English")
@@ -57,8 +57,8 @@ class SpanishTest : Phone() {
         text("Appearance")
         device.executeShellCommand("cmd locale set-app-locales $APP --user 0 --locales es")
         text("Apariencia")
-        chosen("Español")
-        tap("Sistema")
+        chosen("es")
+        tap(By.res("language-system"))
         until("Android forgot it") { "[]" in chosenInAndroid() }
         text("Apariencia")
     }

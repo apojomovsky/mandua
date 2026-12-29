@@ -59,13 +59,19 @@ overdue or due today.
 
 From top to bottom, on the desktop in two columns:
 
-1. The day.
+1. The logo, the name and *your second brain*.
 2. A field to add a task, and *New Note*.
 3. *Continue*: the last note.
-4. *Today*: at most three that are overdue, then those of today, up to eight in all, and how many
+4. *Today*, with the date beside it: at most three that are overdue, then those of today, up to eight in all, and how many
    more there are. Then the next three, however far.
 5. *Recent notes*: the last eight that changed, here or on another device, with their folder.
 
+- On the desktop the logo is large and in the middle if everything on the page then fits without
+  scrolling, with some of the height left over above it. If not, it is one line. This is decided
+  when *Home* opens, and when the window or the zoom changes: ticking or adding a task moves
+  nothing. The terminal and the phone only have the name, in their first row.
+- With no note open, *Notes* says so and offers *New Note*, *Open a Note* and, if a tab was closed,
+  *Reopen Closed Tab*, with their keys. It does not greet again.
 - *Continue* has the keyboard, so `Enter` goes on where one was.
 - Tasks are ticked, moved and opened as in *Tasks*.
 - The app opens on *Home*. With the setting *Open on Home* off it opens on the notes. Only

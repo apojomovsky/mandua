@@ -275,6 +275,11 @@ class Documents : public wxPanel {
   /** @brief Opens the most recently closed note again. */
   void Reopen();
 
+  /** @brief Tells whether a note was closed, to open it again.
+   * @return True if there is one.
+   */
+  [[nodiscard]] bool CanReopen() const { return !closed_.empty(); }
+
   /** @brief Moves the current tab to a new pane, if its pane has others.
    * @param side Side of the pane that gets the new one.
    */

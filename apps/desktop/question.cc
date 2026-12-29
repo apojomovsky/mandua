@@ -7,6 +7,9 @@
 #include <algorithm>
 
 #include "desktop/theme.h"
+#ifdef __WXMSW__
+#include "desktop/controls_windows.h"
+#endif
 
 namespace mandua::gui {
 
@@ -52,6 +55,9 @@ Question::Question(wxWindow* parent, const wxString& title, const Words& words,
   panel->SetSizer(column);
   auto* outer = new wxBoxSizer(wxVERTICAL);
   outer->Add(panel, 1, wxEXPAND | wxALL, 1);
+#ifdef __WXMSW__
+  SizeControls(this);
+#endif
   SetSizerAndFit(outer);
   CentreOnParent();
   Bind(wxEVT_CHAR_HOOK, &Question::HandleKey, this);

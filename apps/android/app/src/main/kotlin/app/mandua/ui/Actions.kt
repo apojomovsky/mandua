@@ -149,6 +149,8 @@ class Actions(
         if (!opened) model.say(tr("Nothing here opens {0}", address ?: file), warning = true)
     }
 
+    fun openAddress(address: String) = outside.open(address)
+
     fun copy(text: String, secret: Boolean = false) = outside.copy(text, secret)
 
     fun share(file: File) = outside.share(file)

@@ -361,7 +361,11 @@ eventually setting sidebar=on
 
 key ctrl+k ctrl+w
 shot 17-empty
-key ctrl+shift+t
+# "Reopen Closed Tab", in the middle.
+xdotool mousemove 650 456
+sleep 0.1
+xdotool click 1
+sleep 0.5
 key ctrl+shift+t
 key ctrl+q
 wait "$pid" || fail "application exited with an error"

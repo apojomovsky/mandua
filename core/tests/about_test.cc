@@ -11,6 +11,8 @@ TEST_CASE("the build describes itself") {
   const auto build = mandua::AboutBuild();
   REQUIRE_FALSE(build.version.empty());
   REQUIRE_FALSE(build.commit.empty());
+  // Only the number, and not where it was made.
+  CHECK(build.compiler.size() < 20);
   REQUIRE_FALSE(build.type.empty());
   REQUIRE_FALSE(build.compiler.empty());
 }

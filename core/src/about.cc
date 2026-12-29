@@ -1,6 +1,7 @@
 #include "mandua/about.h"
 
 #include <algorithm>
+#include <format>
 #include <string_view>
 
 #include "mandua/language.h"
@@ -11,7 +12,8 @@ namespace mandua {
 
 BuildInfo AboutBuild() {
 #if defined(__clang__)
-  const std::string compiler = "Clang " __clang_version__;
+  const std::string compiler = std::format(
+      "Clang {}.{}.{}", __clang_major__, __clang_minor__, __clang_patchlevel__);
 #elif defined(__GNUC__)
   const std::string compiler = "GCC " __VERSION__;
 #elif defined(_MSC_VER)

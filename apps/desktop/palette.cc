@@ -6,6 +6,9 @@
 
 #include "desktop/language.h"
 #include "desktop/theme.h"
+#ifdef __WXMSW__
+#include "desktop/controls_windows.h"
+#endif
 
 namespace mandua::gui {
 
@@ -64,6 +67,9 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
   auto* outer = new wxBoxSizer(wxVERTICAL);
   outer->Add(panel, 1, wxEXPAND | wxALL, 1);
   SetSizer(outer);
+#ifdef __WXMSW__
+  SizeControls(this);
+#endif
 
   Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
     ShowSelected();
@@ -127,7 +133,7 @@ void Palette::Arrange() {
   const int wide = Px(this, kWidth + kPeekWidth);
   const bool peek = preview_ && !query_->GetValue().StartsWith(">") &&
                     frame.width >= wide + Px(this, 40);
-  const int above = query_->GetBestSize().y + hint_->GetBestSize().y +
+  const int above = query_->GetEffectiveMinSize().y + hint_->GetBestSize().y +
                     Px(this, 10) * 2 + Px(this, 12);
   const wxSize size(
       peek ? wide : Px(this, kWidth),
