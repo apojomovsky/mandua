@@ -744,6 +744,8 @@ void Editor::DrawCode(wxGraphicsContext& gc) {
   const int row = TextHeight(0);
   const auto is_code = [this](int line) {
     if (line < 0 || line >= GetLineCount()) return false;
+    // A picture is there instead.
+    if (insets_.Over(line) != nullptr) return false;
     const auto at = static_cast<std::size_t>(PositionFromLine(line));
     return at < styles_.size() && IsBlockStyle(styles_[at]);
   };
