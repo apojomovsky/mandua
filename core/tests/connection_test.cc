@@ -176,6 +176,24 @@ TEST_CASE("a server with another certificate never gets the token") {
   CHECK(mandua::sync::Connect(Access(impostor, server.port))->List().empty());
 }
 
+TEST_CASE("no answer is told in our words, with the detail apart") {
+  const TemporaryDirectory storage;
+  const auto identity = mandua::sync::NewIdentity();
+  int port = 0;
+  {
+    const Server server(storage, identity);
+    port = server.port;
+  }
+  const auto remote = mandua::sync::Connect(Access(identity, port));
+  try {
+    static_cast<void>(remote->Vault());
+    FAIL("a server that is not there was not reported");
+  } catch (const mandua::sync::Unreachable& error) {
+    CHECK(std::string(error.what()) == "Cannot reach your always-on device");
+    CHECK_FALSE(error.Detail().empty());
+  }
+}
+
 TEST_CASE("without a code, only certificates the system trusts are accepted") {
   const TemporaryDirectory storage;
   const auto identity = mandua::sync::NewIdentity();

@@ -154,16 +154,6 @@ void SurviveClosedConnections() {
 #endif
 }
 
-// What httplib says when a server is out of reach.
-[[maybe_unused]] constexpr const char* kReasons[] = {
-    Mark("Could not establish connection"),
-    Mark("Connection timed out"),
-    Mark("Failed to read connection"),
-    Mark("Failed to write connection"),
-    Mark("SSL connection failed"),
-    Mark("SSL server verification failed"),
-};
-
 class HttpRemote : public Remote {
  public:
   HttpRemote(const std::string& origin, std::string prefix,
@@ -325,8 +315,9 @@ class HttpRemote : public Remote {
              "anew, connect it again with its new code"));
     }
     if (!result) {
-      throw Unreachable(Tr("Cannot reach your always-on device: {0}",
-                           Tr(httplib::to_string(result.error()))));
+      // The words of the library go apart, for whoever looks for them.
+      throw Unreachable(Tr("Cannot reach your always-on device"),
+                        httplib::to_string(result.error()));
     }
     for (const int status : expected) {
       if (result->status == status) return *result;
