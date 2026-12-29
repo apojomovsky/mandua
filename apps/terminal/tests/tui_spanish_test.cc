@@ -97,7 +97,7 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     look("texto");
     type("p");
     type("/zz");
-    look("Ninguna nota coincide");
+    look("No se encontraron notas");
   }
   SECTION("the names") {
     type("n");
@@ -124,7 +124,7 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     // Above the trash and the server.
     for (int i = 0; i < 30; ++i) tui->OnEvent(Event::ArrowDown);
     tui->OnEvent(Event::ArrowUp);
-    look("Solo cuando yo lo pida");
+    look("Solo manualmente");
     tui->OnEvent(Event::ArrowUp);
     look("Idioma");
     tui->OnEvent(Event::ArrowRight);
@@ -143,7 +143,7 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     tui->OnEvent(Event::CtrlG);
     look("marcar");
     type("a");
-    look("Tarea nueva:");
+    look("Nueva tarea:");
     type("Regar");
     tui->OnEvent(Event::Return);
     look("Regar");
@@ -155,7 +155,7 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
       tui->OnEvent(Event::ArrowRight);
       look("Archivo");
     }
-    look("Restaurar lo último de la papelera");
+    look("Restaurar lo último eliminado");
   }
   SECTION("the palette") {
     type(">");

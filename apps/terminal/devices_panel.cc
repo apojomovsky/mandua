@@ -113,9 +113,11 @@ bool DevicesPanel::OnEvent(Event event) {
     return true;
   }
   if (removing_) {
-    if (event == Event::Character('y')) list_.Remove(chosen_);
-    if (event == Event::Character('y') || event == Event::Escape ||
-        event == Event::Character('n')) {
+    const bool yes =
+        event == Event::Character('y') ||
+        (Spoken() == Language::kSpanish && event == Event::Character('s'));
+    if (yes) list_.Remove(chosen_);
+    if (yes || event == Event::Escape || event == Event::Character('n')) {
       removing_ = false;
     }
     return true;
