@@ -489,4 +489,4 @@ print-image:
 	@echo $(IMAGE)
 
 print-images:
-	@printf '%s\n' $(IMAGE) $(ANDROID_IMAGE)
+	@printf '%s\n' $(IMAGE) $(ANDROID_IMAGE) $(WINDOWS_IMAGE)
