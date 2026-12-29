@@ -85,7 +85,7 @@ fun SettingsScreen(actions: Actions) {
                         settings.theme == theme,
                         { change(settings.copy(theme = theme)) },
                         { Text(name) },
-                        // The languages have one called the same.
+                        // Both rows have one called the same.
                         Modifier.padding(end = 8.dp).testTag("theme-$theme"),
                     )
                 }
@@ -116,7 +116,7 @@ fun SettingsScreen(actions: Actions) {
                         settings.language == language,
                         { actions.speak(language) },
                         { Text(languageName(language)) },
-                        Modifier.padding(end = 8.dp),
+                        Modifier.padding(end = 8.dp).testTag("language-$language"),
                     )
                 }
             }

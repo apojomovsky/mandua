@@ -232,6 +232,26 @@ LRESULT CALLBACK PaintField(HWND window, UINT message, WPARAM first,
   return result;
 }
 
+// Lists and buttons are as high as those of the app for Linux.
+int ControlHeight(const wxWindow* window) {
+  return Px(window, 34);
+}
+
+// Windows gives a list its own height again each time that it is resized.
+void KeepHeight(HWND window, const wxWindow* list) {
+  // What is around the text, whatever the scale.
+  constexpr int kEdges = 6;
+  const LRESULT wanted = ControlHeight(list) - kEdges;
+  static bool busy = false;
+  if (busy || SendMessageW(window, CB_GETITEMHEIGHT, WPARAM(-1), 0) == wanted) {
+    return;
+  }
+  // Doing it resizes the list.
+  busy = true;
+  SendMessageW(window, CB_SETITEMHEIGHT, WPARAM(-1), wanted);
+  busy = false;
+}
+
 LRESULT CALLBACK PaintControl(HWND window, UINT message, WPARAM first,
                               LPARAM second, UINT_PTR /*id*/, DWORD_PTR data) {
   switch (message) {
@@ -268,6 +288,14 @@ LRESULT CALLBACK PaintControl(HWND window, UINT message, WPARAM first,
     case WM_MOUSELEAVE:
       InvalidateRect(window, nullptr, FALSE);
       break;
+    case WM_WINDOWPOSCHANGED:
+    case WM_SETFONT: {
+      const LRESULT result = DefSubclassProc(window, message, first, second);
+      const auto* list =
+          wxDynamicCast(reinterpret_cast<wxWindow*>(data), wxChoice);
+      if (list != nullptr) KeepHeight(window, list);
+      return result;
+    }
     default:
       break;
   }
@@ -296,22 +324,13 @@ void SizeControls(wxWindow* window) {
   int height = 0;
   if (wxDynamicCast(window, wxButton) != nullptr ||
       wxDynamicCast(window, wxChoice) != nullptr) {
-    height = Px(window, 34);
+    height = ControlHeight(window);
   } else if (wxDynamicCast(window, wxSpinCtrl) != nullptr ||
              (wxDynamicCast(window, wxTextCtrl) != nullptr &&
               !window->HasFlag(wxTE_MULTILINE | wxBORDER_NONE))) {
     height = Px(window, 32);
   }
   if (height > 0) window->SetMinSize(wxSize(window->GetMinWidth(), height));
-  if (wxDynamicCast(window, wxChoice) != nullptr) {
-    // Its height is that of its text, plus an edge.
-    auto* handle = window->GetHWND();
-    RECT area;
-    GetWindowRect(handle, &area);
-    const auto text = SendMessageW(handle, CB_GETITEMHEIGHT, WPARAM(-1), 0);
-    SendMessageW(handle, CB_SETITEMHEIGHT, WPARAM(-1),
-                 text + height - (area.bottom - area.top));
-  }
   for (auto* child : window->GetChildren()) {
     if (!child->IsTopLevel()) SizeControls(child);
   }
