@@ -112,14 +112,10 @@ image:
 	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { docker build -t $(IMAGE) -f docker/dev.Dockerfile engine && \
 	  { sh scripts/old_images.sh mandua-dev | xargs -r docker rmi || true; }; }
 
-# The stage with the diagram engine is in the cache of the other image, if that was built
-# here; otherwise it takes minutes.
+# Compiling the diagram engine for phones takes many minutes, so .cache keeps it.
 android-image: image
-	@docker image inspect $(ANDROID_IMAGE) >/dev/null 2>&1 || { \
-	  docker build --target diagrams -t mandua-engine:building -f docker/dev.Dockerfile engine && \
-	  docker build -t $(ANDROID_IMAGE) --build-arg BASE=$(IMAGE) \
-	    --build-arg ENGINE=mandua-engine:building - <docker/android.Dockerfile && \
-	  docker rmi mandua-engine:building >/dev/null && \
+	@$(HAS_ANDROID_IMAGE) || { \
+	  sh scripts/android_image.sh $(IMAGE) $(ANDROID_IMAGE) .cache/engines && \
 	  { sh scripts/old_images.sh mandua-android | xargs -r docker rmi || true; }; }
 
 # A trial of the desktop app for Windows, in .build/windows-trial. Only made when asked

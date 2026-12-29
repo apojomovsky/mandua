@@ -15,10 +15,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7.0.1
-      # The Android image takes more than what is free.
-      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
       - run: sudo chmod 666 /dev/kvm
-      - uses: ./.github/actions/dev-image
+      - uses: ./.github/actions/android
       - run: make build android-native
       # More than one phone at a time leaves Android without answering.
       - run: make android-phone-test PHONES=1
