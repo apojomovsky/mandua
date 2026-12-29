@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
@@ -114,7 +115,11 @@ abstract class Screen {
     protected fun press(name: String) = tap(named(name))
 
     protected fun hold(text: String) {
-        text(text).performTouchInput { longClick() }
+        // The title of a note that is being left has the same text as its row.
+        see(hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+            .performTouchInput {
+                longClick()
+            }
     }
 
     protected fun menuOf(name: String, item: String) {
