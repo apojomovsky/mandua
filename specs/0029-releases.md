@@ -3,7 +3,7 @@
 Status: accepted
 
 Trying Mandu'a should take a download, not a compiler. A release is a set of files on
-GitHub, made from one commit by one command.
+GitHub, made from one commit.
 
 ## Files
 
@@ -13,13 +13,14 @@ GitHub, made from one commit by one command.
 | `mandua-linux-x86_64.AppImage` | Any Linux; one file, nothing to install |
 | `mandua-linux-amd64.deb` | Debian 13, Ubuntu 24.04, what derives from them, and newer |
 | `mandua-android-arm64.apk` | Android 11 or newer |
+| `mandua-windows-x86_64.exe` | Windows 10 or newer, as a preview: only the desktop app ([0042](0042-windows.md)) |
 | `SHA256SUMS` | Checking the others |
 
 - Names have no version, so that a link to the latest release never changes. The version is
   inside, in `mandua version` and in the name of the release.
 - The version is the one in `CMakeLists.txt`, for every file, the Android app included.
-- All have the same programs as `make install`, with the licences of everything inside.
-- All need glibc 2.38 or newer, and the desktop app GTK 3 of the system.
+- Those for Linux have the same programs as `make install`, with the licences of everything inside.
+- They need glibc 2.38 or newer, and the desktop app GTK 3 of the system.
 
 ## The archive
 
@@ -45,20 +46,24 @@ runs while it is installed, and removing it leaves notes and preferences.
 
 The app is `io.github.apojomovsky.mandua`, a name that belongs to who publishes it. It and
 the key it is signed with can never change without losing the notes of whoever installed it,
-so releases are made only where that key is, and never create one.
+so a release never creates one: it checks the fingerprint of the one it signs with.
 
 ## Making one
 
-    make release         # Build the files into .build/release
-    make release-test    # Try them on several distributions, and the app on Android
-    make release-publish # Put them on GitHub
+1. **A rehearsal**, started by hand in GitHub (*Actions*, *release*). It builds every file, tries
+   them on several distributions and on Windows, and the app in emulated phones. It publishes
+   nothing.
+2. **A tag** with the version, such as `v0.1.0`, on a commit of `master`. It does the same again,
+   and refuses another version or one without notes in `CHANGELOG.md`.
+3. **An approval** by the maintainer, in GitHub. Only then does the last job sign the Android app
+   and publish the files, with those notes.
 
-- `release` refuses changes that are not committed, as the files say which commit they are.
-- `release-publish` refuses files that were not tested, or a commit that is not on GitHub.
-  It takes the notes from the section of that version in `CHANGELOG.md`, and refuses a
-  version that has none or was already published. It asks before publishing.
-- They are made on a computer of the author, not by GitHub: the key of the Android app
-  stays there.
+- The key of the Android app is a secret of the environment `release`, which only that job can
+  read, and only once approved. That job builds nothing and runs nothing of the repository. What
+  was tested before is the same app, signed with a key that is thrown away.
+- The maintainer keeps a copy of the key elsewhere, as GitHub does not give secrets back.
+- `make release`, `make release-test` and `make release-publish` do it on a computer that has the
+  key, if GitHub cannot.
 
 ## Not included
 

@@ -1,6 +1,7 @@
 #!/bin/sh
-# Packs an installed program and the Android app, inside the image for that.
-# Usage: release.sh <stage> <apk> <version> <time of the commit> <destination>
+# Packs an installed program, the Android app and the installer for Windows, inside the image
+# for that.
+# Usage: release.sh <stage> <apk> <version> <time of the commit> <destination> <installer>
 set -eu
 
 stage=$1
@@ -8,6 +9,7 @@ apk=$2
 version=$3
 export SOURCE_DATE_EPOCH="$4"
 out=$5
+installer=$6
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 umask 022
@@ -92,5 +94,6 @@ lintian --fail-on error --suppress-tags \
   "$out/mandua-linux-amd64.deb" >"$work/lintian" 2>&1 || { cat "$work/lintian" >&2; exit 1; }
 
 cp "$apk" "$out/mandua-android-arm64.apk"
+cp "$installer" "$out/mandua-windows-x86_64.exe"
 cd "$out"
 sha256sum mandua-* >SHA256SUMS

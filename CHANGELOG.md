@@ -6,6 +6,7 @@ The first release.
 
 - Desktop app for Linux: tabs, split panes, formatting while you type, diagrams, backlinks.
 - Code blocks with colours for a dozen languages, in every app and in PDF files.
+- A preview of the desktop app for Windows, without reminders nor the icon beside the clock yet.
 - Terminal app with the same features, for keyboard and mouse.
 - Tasks in lists of their own or in notes, with dates, repeated tasks, and reminders on the phone
   and on Linux.
@@ -30,3 +31,6 @@ audit, so do not expose the server to the internet.
 On Debian 13, Ubuntu 24.04 or newer, take the `.deb`. On other distributions with glibc 2.38 or
 newer, take the AppImage, or the `tar.gz` to install it in your home directory. All are for
 x86_64. The `.apk` is for Android 11 or newer.
+
+The `.exe` is for Windows 10 or newer, and installs without an administrator. It is not signed yet,
+so Windows says that it does not know who made it: choose *More info* and *Run anyway*.
