@@ -182,6 +182,8 @@ TEST_CASE("Enormous diagrams give up soon") {
     source += "  n" + std::to_string(i * 7 % 400) + " --> n" +
               std::to_string(i * 13 % 397) + "\n";
   }
+  // The first one also reads the fonts, which has a limit of its own.
+  diagrams.Picture("flowchart LR\n  A", {});
   // Twice the limit, as one that is too large is tried again at a smaller size.
   CHECK(Seconds([&] {
           CHECK_FALSE(
@@ -215,8 +217,8 @@ TEST_CASE("Diagrams cannot read files") {
 }
 
 TEST_CASE("Other alphabets are drawn with the fonts of the system") {
-#ifdef __ANDROID__
-  // Beside the tests; the others are those of the phone.
+#if defined(__ANDROID__) || defined(_WIN32)
+  // Beside the tests; the others are those of the device.
   const std::filesystem::path inter = "fonts/Inter-Regular.otf";
 #else
   const std::filesystem::path inter =
