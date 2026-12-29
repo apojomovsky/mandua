@@ -7,10 +7,27 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/files.h"
+
 #include "test_directory.h"
 
 namespace fs = std::filesystem;
 using mandua::MarkdownStore;
+
+TEST_CASE("a stamp has the time and the size of its file") {
+  const TemporaryDirectory temporary;
+  const mandua::MarkdownStore store(temporary.Path());
+  store.Save("a", "text");
+  store.Save("b/\u00e1", "longer text");
+  const auto stamps = store.Stamps();
+  REQUIRE(stamps.size() == 2);
+  CHECK(stamps[1].id == "b/\u00e1");
+  for (const auto& stamp : stamps) {
+    const auto file = temporary.Path() / mandua::PathFromUtf8(stamp.id + ".md");
+    CHECK(stamp.modified == std::filesystem::last_write_time(file));
+    CHECK(stamp.size == std::filesystem::file_size(file));
+  }
+}
 
 TEST_CASE("notes persist exact Markdown and can be replaced") {
   TemporaryDirectory temporary;
