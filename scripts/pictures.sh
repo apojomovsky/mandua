@@ -61,7 +61,7 @@ case $app in
     ;;
   terminal)
     connect
-    settings off
+    settings dark
     mkdir -p "$HOME/.local/share/fonts"
     cp "$stage"/fonts/*.ttf "$HOME/.local/share/fonts/"
     fc-cache >/dev/null 2>&1
