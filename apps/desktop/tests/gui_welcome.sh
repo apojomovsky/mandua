@@ -72,9 +72,7 @@ stop() {
 mkdir -p "$shots" "$HOME"
 usual=$HOME/mandua-notes
 accent=FB7A5E
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 
 # Nothing was chosen, and it begins at the home, where one can write already.
 start

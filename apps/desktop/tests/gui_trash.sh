@@ -76,9 +76,7 @@ open_note() {
   key Return
 }
 
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 start
 
 # A note goes without a question, and the message brings it back.

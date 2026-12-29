@@ -54,9 +54,7 @@ differ() {
 }
 
 mkdir -p "$shots" "$notes/.mandua"
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 printf 'Note\nNote\n' >"$notes/.mandua/session"
 {
   printf '# Title\n\n## Subtitle\n\nSome text with\ntwo lines and a [link](Other.md).\n\n'

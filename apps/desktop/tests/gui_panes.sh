@@ -119,8 +119,7 @@ drag() {
 }
 
 mkdir -p "$shots"
-openbox &
-wm=$!
+. "$(dirname "$0")/window_manager.sh"
 # GTK paints differently under a compositor; "split" runs without one.
 if [ "$part" != split ]; then
   python3 "$(dirname "$0")/fake_compositor.py" &
