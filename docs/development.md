@@ -102,12 +102,10 @@ In examples use `example.org`, `/home/ana` and `192.0.2.5`. `scripts/privacy.sh`
 
 ## Releases
 
-```sh
-make release         # The files that people download, into .build/release
-make release-test    # Try them on several distributions, and the app on Android
-make release-publish # Put them on GitHub, asking first
-make pictures        # Take the pictures of the documentation again
-```
+Pushing a tag such as `v0.1.0` makes GitHub build, test and, once the maintainer approves it,
+publish the files. The workflow `release`, started by hand, is a rehearsal that publishes nothing.
+On a computer, `make release` leaves the files in `.build/release` and `make release-test` tries
+them. `make pictures` takes the pictures of the documentation again.
 
 The version is the one in `CMakeLists.txt`, and its notes are in
 [CHANGELOG.md](../CHANGELOG.md). See the [specification](../specs/0029-releases.md).

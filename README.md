@@ -60,6 +60,7 @@ attachments, and light and dark themes.
 | Ubuntu 24.04, Debian 13, or newer | [mandua-linux-amd64.deb](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-amd64.deb) |
 | Any other Linux, one file and nothing to install | [mandua-linux-x86_64.AppImage](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-x86_64.AppImage) |
 | Any other Linux, into your home directory | [mandua-linux-x86_64.tar.gz](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-x86_64.tar.gz) |
+| Windows 10 or newer, as a preview | [mandua-windows-x86_64.exe](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-windows-x86_64.exe) |
 | Android 11 or newer | [mandua-android-arm64.apk](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-android-arm64.apk) |
 
 ```sh
@@ -80,6 +81,9 @@ GTK 3, which most desktops have.
 
 **On Android,** open the APK on the phone and allow the installation when asked. It has been
 tried on very few real phones so far, so reports are welcome.
+
+**On Windows,** the file is not signed yet, so Windows says that it does not know who made it:
+choose *More info* and *Run anyway*. It installs only for you, without an administrator.
 
 [SHA256SUMS](https://github.com/apojomovsky/mandua/releases/latest/download/SHA256SUMS) checks
 the downloads. To build it yourself, see [Development](docs/development.md).
@@ -147,8 +151,8 @@ as with any new program that can edit them.
 - **The server cannot read your notes, but it does learn** how many files there are, their
   sizes and when they change.
 - **Notes are not encrypted on your own devices.** Use disk encryption if you need that.
-- **On computers it only runs on x86_64 Linux.** There is no version for Windows, macOS, iOS or
-  Linux on ARM.
+- **The version for Windows is a preview**, with only the desktop app: no reminders, no icon beside
+  the clock, no terminal app. There is none for macOS, iOS or Linux on ARM.
 - **On Android, notes live inside the app.** Removing it deletes any that were not
   synchronized.
 

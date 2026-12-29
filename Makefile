@@ -63,7 +63,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -427,23 +427,28 @@ android-reset:
 RELEASE_IMAGE := mandua-release:$(shell sha256sum docker/release.Dockerfile | cut -c1-16)
 VERSION := $(shell awk '/^project/ { print $$3 }' CMakeLists.txt)
 
-# What people download. The key that signs the app is only on the computer of the author.
+# What people download. With KEY=temporary it needs no key of the Android app, for GitHub, which
+# signs it later. With INSTALLER=<file> it does not make that of Windows.
+INSTALLER ?=
 release:
 	@[ -z "$$(git status --porcelain)" ] || { echo 'Commit the changes first: the files say which commit they are.' >&2; exit 1; }
-	@[ -f .cache/android/key.p12 ] || { echo 'The key of the Android app is not here, .cache/android/key.p12: nobody could update it.' >&2; exit 1; }
-	@$(MAKE) --no-print-directory .build/stage android-apk
+	@[ -f .cache/android/key.p12 ] || [ "$(KEY)" = temporary ] || { echo 'The key of the Android app is not here, .cache/android/key.p12: nobody could update it.' >&2; exit 1; }
+	@$(MAKE) --no-print-directory .build/stage android-apk $(if $(INSTALLER),,windows-trial)
 	@docker image inspect $(RELEASE_IMAGE) >/dev/null 2>&1 || \
 	  docker build -t $(RELEASE_IMAGE) - <docker/release.Dockerfile
 	docker run --rm $(DOCKER_OPTIONS) $(RELEASE_IMAGE) sh scripts/release.sh .build/stage \
-	  $(ANDROID_APK) $(VERSION) "$$(git log -1 --format=%ct)" .build/release
+	  $(ANDROID_APK) $(VERSION) "$$(git log -1 --format=%ct)" .build/release \
+	  $(or $(INSTALLER),.build/windows-trial/mandua-windows-x86_64.exe)
 	@git rev-parse HEAD >.build/release/commit
 	@ls -lh .build/release
 
 # The Android app is the one that android-check tries, so that has to be of this commit too.
-release-test: android-image
-	@sh tests/release.sh $(VERSION) $(IMAGE) $(ANDROID_IMAGE)
+release-test: release-files-test
 	@$(MAKE) --no-print-directory android-check
 	@cp .build/release/commit .build/release/tested
+
+release-files-test: android-image
+	@sh tests/release.sh $(VERSION) $(IMAGE) $(ANDROID_IMAGE)
 
 # The pictures of the documentation, when the apps look different.
 pictures: .build/stage android-apk
