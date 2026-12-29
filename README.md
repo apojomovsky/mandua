@@ -170,15 +170,18 @@ Mandu'a is young: it was started in December 2026. **Keep a copy of your notes s
 with any new program that can change them.
 
 - **Nobody independent has reviewed its encryption.** Keep your always-on device on your home
-  network or behind a VPN, and never open to the internet. It cannot read your notes, but it does
-  learn how many files there are, their sizes and when they change.
+  network or behind a VPN, and never open it to the internet.
+- **Your always-on device cannot read your notes.** They are encrypted before they reach it, but
+  whoever got into it could still see how many files there are, how big each one is and when each
+  one changes.
 - **Keep the passphrase and the recovery key.** If you lose both, nobody can read the encrypted
   copy, including you.
 - **On your own devices, notes are not encrypted**, so that other programs can open them. Use the
   disk encryption of your system if you need it.
 - **On Android, removing the app deletes the notes that were not synchronized.** It has been tried
   on very few real phones.
-- **Windows is a preview**, with only the desktop app, and no reminders yet.
+- **Windows is a preview**, with only the desktop app, and no reminders yet. Closing its window
+  closes the app: nothing stays beside the clock to keep it running.
 
 ## Guides
 
