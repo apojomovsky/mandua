@@ -45,7 +45,7 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 
 SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
                        std::function<void()> configured, bool* stay_open)
-    : wxDialog(parent, wxID_ANY, Tr("Connect an Always-On Device")),
+    : wxDialog(parent, wxID_ANY, Tr("Synchronization")),
       configured_(std::move(configured)),
       setup_(root, [this] {
         // Called on another thread.
@@ -85,6 +85,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   recovery_ =
       new wxTextCtrl(recovery_page_, wxID_ANY, "", wxDefaultPosition,
                      wxSize(-1, Px(this, 60)), wxTE_READONLY | wxTE_MULTILINE);
+  recovery_->SetMargins(wxPoint(Px(this, 10), Px(this, 6)));
   // It may be copied by hand, and there each letter is unlike any digit.
   wxFont plain = UiFont(11);
   plain.SetFaceName("JetBrains Mono");

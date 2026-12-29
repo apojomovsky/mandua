@@ -211,7 +211,7 @@ sleep 1
 shot error
 # Synchronizing leads to connecting again once it was refused.
 command "Sync Now"
-eventually xdotool search --onlyvisible --name "Connect an Always-On Device"
+eventually xdotool search --onlyvisible --name "Synchronization"
 key Escape
 quit
 kill "$served"
