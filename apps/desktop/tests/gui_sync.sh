@@ -197,11 +197,15 @@ key Return
 key ctrl+shift+p
 text "add another"
 key Return
-sleep 0.5
+sleep 1
 shot 26-device-hidden
 key Return
-[ "$(timeout 5 xclip -selection clipboard -o)" = "$MANDUA_CODE" ] ||
-  fail "the code for another device was not copied"
+given=$(timeout 5 xclip -selection clipboard -o)
+case $given in
+  "$MANDUA_CODE") fail "the code of the server was given to another device" ;;
+  mandua://*) MANDUA_CODE=$given ;;
+  *) fail "the code for another device was not copied" ;;
+esac
 key shift+Tab space
 shot 26-device-shown
 key Escape
@@ -227,6 +231,20 @@ text "Kitchen"
 key Return
 sleep 1
 shot 27-device-named
+# The other one is removed, after a question that can be answered no.
+key Down
+key Delete
+shot 27-device-remove
+key Escape
+"$cli" "$work/e" sync >/dev/null || fail "removed without a yes"
+key Delete
+key alt+r
+sleep 1
+shot 27-device-removed
+if "$cli" "$work/e" sync >/dev/null 2>"$work/removed.log"; then
+  fail "a removed device synchronizes"
+fi
+grep -q "was removed" "$work/removed.log" || fail "it was not told why"
 key Escape
 key ctrl+q
 wait "$pid" || fail "application exited with an error"

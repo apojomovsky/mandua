@@ -15,9 +15,11 @@ constexpr std::string_view kScheme = "mandua://";
 constexpr std::string_view kHttps = "https://";
 constexpr std::size_t kFingerprintBytes = 32;
 constexpr std::size_t kTokenBytes = 16;
-constexpr std::size_t kSecretBytes = kFingerprintBytes + kTokenBytes;
-// Base64 without padding, as the size is a multiple of three.
-constexpr std::size_t kSecretLetters = kSecretBytes / 3 * 4;
+constexpr std::size_t kChangeBytes = 16;
+constexpr std::size_t kSecretBytes =
+    kFingerprintBytes + kTokenBytes + kChangeBytes;
+// Base64 without padding.
+constexpr std::size_t kSecretLetters = (kSecretBytes * 4 + 2) / 3;
 constexpr int kAlphabet = sodium_base64_VARIANT_URLSAFE_NO_PADDING;
 
 std::string_view Trim(std::string_view text) {
@@ -33,6 +35,10 @@ bool LooksLikeCode(std::string_view text) {
   return Trim(text).starts_with(kScheme);
 }
 
+std::string NewInvitation() {
+  return Hex(RandomBytes(kTokenBytes));
+}
+
 std::string ConnectionCode(const ServerAccess& server) {
   std::string token;
   try {
@@ -46,7 +52,9 @@ std::string ConnectionCode(const ServerAccess& server) {
     throw std::invalid_argument(
         Tr("Your always-on device has no connection code"));
   }
-  const std::string secret = server.fingerprint + token;
+  auto change = server.last_change;
+  change.resize(kChangeBytes, '\0');
+  const std::string secret = server.fingerprint + token + change;
   std::string letters(kSecretLetters + 1, '\0');
   sodium_bin2base64(letters.data(), letters.size(), Bytes(secret),
                     secret.size(), kAlphabet);
@@ -82,9 +90,12 @@ ServerAccess ParseConnectionCode(std::string_view code) {
     throw std::invalid_argument(
         Tr("The connection code is not complete; copy all of it"));
   }
+  auto change = secret.substr(kFingerprintBytes + kTokenBytes);
+  // As the server writes it, which is not to be believed about this.
+  if (change == std::string(kChangeBytes, '\0')) change.clear();
   return {std::string(kHttps) + std::string(address),
-          Hex(std::string_view(secret).substr(kFingerprintBytes)), false,
-          secret.substr(0, kFingerprintBytes)};
+          Hex(std::string_view(secret).substr(kFingerprintBytes, kTokenBytes)),
+          false, secret.substr(0, kFingerprintBytes), change};
 }
 
 }  // namespace mandua::sync

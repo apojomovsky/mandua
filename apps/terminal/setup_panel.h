@@ -45,7 +45,6 @@ class SetupPanel : public ftxui::ComponentBase {
    * @param root Notes directory.
    * @param purpose What it is for.
    * @param host Callbacks into the app.
-   * @throws std::runtime_error if there is no code to share.
    */
   SetupPanel(const std::filesystem::path& root, Purpose purpose, Host host);
 
@@ -111,10 +110,13 @@ class SetupPanel : public ftxui::ComponentBase {
   void Submit();
   void Leave();
   void Copy(const std::string& text);
+  void Invite();
 
+  const std::filesystem::path root_;
   const Purpose purpose_;
   const Host host_;
-  std::string shared_;
+  // Only to share.
+  std::unique_ptr<sync::Invitation> invitation_;
   // What was typed; first, as the fields refer to it.
   std::string code_;
   std::string url_;

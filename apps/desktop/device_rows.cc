@@ -38,10 +38,12 @@ Icon IconOf(DeviceForm form) {
 }  // namespace
 
 DeviceRows::DeviceRows(wxWindow* parent,
-                       std::function<void(const sync::Device&)> rename)
+                       std::function<void(const sync::Device&)> rename,
+                       std::function<void(const sync::Device&)> remove)
     : wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                        wxVSCROLL | wxBORDER_NONE | wxWANTS_CHARS),
-      rename_(std::move(rename)) {
+      rename_(std::move(rename)),
+      remove_(std::move(remove)) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   SetFont(UiFont(10));
   // The line around it stays where it is, so nothing is moved on the screen.
@@ -74,19 +76,22 @@ DeviceRows::DeviceRows(wxWindow* parent,
   });
   Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
     Point(event.GetPosition());
-    if (pointed_ >= 0 && pointed_ == selected_) Rename(pointed_);
+    if (pointed_ == selected_) Press(pointed_, word_);
   });
   Bind(wxEVT_LEFT_DCLICK, [this](wxMouseEvent& event) {
-    Rename(RowAt(event.GetY()));
+    const int row = RowAt(event.GetY());
+    if (WordAt(row, event.GetPosition()) == Word::kNone) {
+      Press(row, Word::kRename);
+    }
   });
 }
 
-void DeviceRows::Show(std::vector<sync::Device> devices, bool can_rename) {
+void DeviceRows::Show(std::vector<sync::Device> devices, bool can_change) {
   const auto chosen = selected_ < static_cast<int>(devices_.size())
                           ? devices_[static_cast<std::size_t>(selected_)].id
                           : std::string();
   devices_ = std::move(devices);
-  can_rename_ = can_rename;
+  can_change_ = can_change;
   const auto at = std::find_if(devices_.begin(), devices_.end(),
                                [&chosen](const sync::Device& device) {
                                  return device.id == chosen;
@@ -94,6 +99,7 @@ void DeviceRows::Show(std::vector<sync::Device> devices, bool can_rename) {
   selected_ =
       at == devices_.end() ? 0 : static_cast<int>(at - devices_.begin());
   pointed_ = -1;
+  word_ = Word::kNone;
   SetCursor(wxNullCursor);
   SetVirtualSize(-1, HeightOf(static_cast<double>(devices_.size())));
   Refresh();
@@ -119,20 +125,39 @@ int DeviceRows::RowAt(int y) const {
   return -1;
 }
 
-wxRect DeviceRows::Button(const wxRect& row) const {
-  const int width = GetTextExtent(Tr("Rename...")).GetWidth() + Px(this, 24);
+wxRect DeviceRows::Button(int row, Word word) const {
+  const auto area = RowArea(row);
+  const auto width = [this](const wxString& text) {
+    return GetTextExtent(text).GetWidth() + Px(this, 24);
+  };
   const int height = Px(this, 32);
-  return {row.GetRight() - Px(this, 10) - width,
-          row.y + (row.height - height) / 2, width, height};
+  const int removes = width(Tr("Remove..."));
+  const int top = area.y + (area.height - height) / 2;
+  const int right = area.GetRight() - Px(this, 10);
+  if (word == Word::kRemove) return {right - removes, top, removes, height};
+  // In a column, also beside this device, which has no other word.
+  const int renames = width(Tr("Rename..."));
+  const int rest = devices_.size() > 1 ? removes : 0;
+  return {right - rest - renames, top, renames, height};
+}
+
+DeviceRows::Word DeviceRows::WordAt(int row, const wxPoint& at) const {
+  if (row < 0 || !can_change_) return Word::kNone;
+  if (Button(row, Word::kRename).Contains(at)) return Word::kRename;
+  if (!devices_[static_cast<std::size_t>(row)].ours &&
+      Button(row, Word::kRemove).Contains(at)) {
+    return Word::kRemove;
+  }
+  return Word::kNone;
 }
 
 void DeviceRows::Point(const wxPoint& at) {
   int row = RowAt(at.y);
-  if (row >= 0 && (!can_rename_ || !Button(RowArea(row)).Contains(at))) {
-    row = -1;
-  }
-  if (row == pointed_) return;
+  const auto word = WordAt(row, at);
+  if (word == Word::kNone) row = -1;
+  if (row == pointed_ && word == word_) return;
   pointed_ = row;
+  word_ = word;
   SetCursor(row < 0 ? wxNullCursor : wxCursor(wxCURSOR_HAND));
   Refresh();
 }
@@ -152,13 +177,18 @@ void DeviceRows::Select(int row) {
   Refresh();
 }
 
-void DeviceRows::Rename(int row) {
-  if (!can_rename_ || row < 0 || row >= static_cast<int>(devices_.size())) {
+void DeviceRows::Press(int row, Word word) {
+  if (word == Word::kNone || !can_change_ || row < 0 ||
+      row >= static_cast<int>(devices_.size())) {
     return;
   }
   // A copy, as the list may change meanwhile.
   const auto device = devices_[static_cast<std::size_t>(row)];
-  rename_(device);
+  if (word == Word::kRename) {
+    rename_(device);
+  } else if (!device.ours) {
+    remove_(device);
+  }
 }
 
 void DeviceRows::HandleKey(wxKeyEvent& event) {
@@ -181,7 +211,10 @@ void DeviceRows::HandleKey(wxKeyEvent& event) {
     case WXK_NUMPAD_ENTER:
     case WXK_F2:
     case 'R':
-      return Rename(selected_);
+      return Press(selected_, Word::kRename);
+    case WXK_DELETE:
+    case 'D':
+      return Press(selected_, Word::kRemove);
     case WXK_TAB:
       Navigate(event.ShiftDown() ? wxNavigationKeyEvent::IsBackward
                                  : wxNavigationKeyEvent::IsForward);
@@ -228,7 +261,8 @@ void DeviceRows::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   DrawIcon(dc, this, IconOf(device.form), icon,
            device.ours ? Colours().accent : Colours().muted, kIconSize);
 
-  const auto button = Button(area);
+  const int at = static_cast<int>(row);
+  const auto button = Button(at, Word::kRename);
   const int left = icon.GetRight() + 1 + Px(this, 14);
   const int room = std::max(button.x - Px(this, 8) - left, 1);
   const wxFont bold = UiFont(10, wxFONTWEIGHT_BOLD);
@@ -251,13 +285,18 @@ void DeviceRows::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
       left, second);
 
   dc.SetFont(UiFont(10));
-  if (static_cast<int>(row) == pointed_) {
-    dc.SetPen(wxPen(Colours().outline));
-    dc.SetBrush(wxBrush(Colours().raised));
-    dc.DrawRoundedRectangle(button, Px(this, 8));
-  }
-  dc.SetTextForeground(can_rename_ ? Colours().text : Colours().muted);
-  dc.DrawLabel(Tr("Rename..."), button, wxALIGN_CENTRE);
+  const auto word = [&](Word which, const wxString& text) {
+    const auto place = Button(at, which);
+    if (at == pointed_ && which == word_) {
+      dc.SetPen(wxPen(Colours().outline));
+      dc.SetBrush(wxBrush(Colours().raised));
+      dc.DrawRoundedRectangle(place, Px(this, 8));
+    }
+    dc.SetTextForeground(can_change_ ? Colours().text : Colours().muted);
+    dc.DrawLabel(text, place, wxALIGN_CENTRE);
+  };
+  word(Word::kRename, Tr("Rename..."));
+  if (!device.ours) word(Word::kRemove, Tr("Remove..."));
 }
 
 }  // namespace mandua::gui

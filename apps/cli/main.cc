@@ -150,9 +150,9 @@ int OpenDesktop(const fs::path& folder) {
 int Connect(const fs::path& folder) {
   const auto shown = mandua::ShortPath(fs::absolute(folder));
   std::cout << Tr("Connecting {0} to your server.", shown) << '\n'
-            << Tr("The connection code is the one that installing the server "
-                  "printed. To see it\nagain: mandua server code you@host, or "
-                  "Add Another Device in an app.")
+            << Tr("Each device needs a new connection code. To get one: mandua "
+                  "server code\nyou@host, or Add Another Device in an app that "
+                  "is connected.")
             << '\n'
             << std::flush;
   const int result = mandua::SyncCommand(folder, {"setup"});

@@ -9,7 +9,8 @@ The first release.
 - Tasks in lists of their own or in notes, with dates, repeated tasks, and reminders on the phone
   and on Linux.
 - A home with what is due and the last notes, which in a new folder says where notes are kept.
-- A list of your devices, with what each one is and when it was last seen.
+- A list of your devices, with what each one is and when it was last seen. A lost one can be removed:
+  it gets nothing new, and connects again only if you let it.
 - On Linux, closing the window leaves the app beside the icons of the system, so that your devices
   stay up to date. It asks the first time.
 - Save a copy of all notes in one `.zip` file and bring it back, which never replaces a note.
@@ -18,7 +19,8 @@ The first release.
 - Export to PDF, for paper or for a phone, from every app and from the command line.
 - Android app. It asks for access to nearby devices, to reach your server.
 - In English and Latin American Spanish, following the language of the system.
-- A server of your own with end-to-end encryption, installed with one command.
+- A server of your own with end-to-end encryption, installed with one command. Each device joins with
+  a code of its own, which lasts a day.
 - An MCP server for AI agents, which can be read-only.
 
 This is early software: keep a backup of your notes. The encryption design has had no security

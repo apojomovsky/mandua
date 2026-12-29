@@ -13,7 +13,8 @@
 
 namespace mandua::gui {
 
-/** @brief Shows the devices that share the notes, and names them. */
+/** @brief Shows the devices that share the notes, names them and removes them.
+ */
 class DevicesDialog : public wxDialog {
  public:
   /** @brief Creates the dialog, which asks the server at once.
@@ -30,6 +31,7 @@ class DevicesDialog : public wxDialog {
  private:
   void Follow();
   void Rename(const sync::Device& device);
+  void Remove(const sync::Device& device);
 
   DeviceRows* rows_;
   wxStaticText* dot_;

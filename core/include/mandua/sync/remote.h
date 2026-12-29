@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace mandua::sync {
@@ -24,6 +25,32 @@ class Unreachable : public std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
+/** @brief The server does not let this device in, which has to be connected
+ * again. */
+class Refused : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
+/** @brief The server refuses this device, which another one removed. */
+class Removed : public Refused {
+ public:
+  /** @brief Tells why.
+   * @param message Explanation for the user.
+   * @param change Change of key that the server gives as the reason.
+   */
+  Removed(const std::string& message, std::string change)
+      : Refused(message), change_(std::move(change)) {}
+
+  /** @brief Gets the reason.
+   * @return Change of key, not checked.
+   */
+  [[nodiscard]] const std::string& Change() const { return change_; }
+
+ private:
+  std::string change_;
+};
+
 /** @brief The vault key as the server keeps it: wrapped, never usable. */
 struct VaultRecord {
   /** @brief Random identifier of the vault. */
@@ -38,6 +65,9 @@ struct VaultRecord {
   std::string passphrase_wrap;
   /** @brief Vault key sealed under the recovery key. */
   std::string recovery_wrap;
+  /** @brief Public half of the lock; empty in the earlier form, in which the
+   * wraps hold no secret half. */
+  std::string lock = {};
 };
 
 /** @brief An object the server holds. */
@@ -77,6 +107,42 @@ class Remote {
    * @throws std::runtime_error if the server cannot be used.
    */
   virtual bool CreateVault(const VaultRecord& vault) = 0;
+
+  /** @brief Stores the vault in place of one of the earlier form, once.
+   * @param vault The same vault, with a lock.
+   * @return False if the one there has a lock already, or is another.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual bool RenewVault(const VaultRecord& vault) = 0;
+
+  /** @brief Gets the changes of key.
+   * @return All of them, from the one that brought the second key on.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual std::vector<std::string> Changes() = 0;
+
+  /** @brief Stores the next change of key, and refuses from then on the device
+   * that it removes. Invitations that were not used stop working.
+   * @param change Change.
+   * @return False if it is not the next one, as when another came first.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual bool PutChange(std::string_view change) = 0;
+
+  /** @brief Lets a device in, using up the invitation this was asked with.
+   * @param id Identifier of the device.
+   * @param credential Secret that it will present; only its hash is kept. Empty
+   * for a device that is in already, which goes on with the one it has.
+   * @return False if that device was removed, and needs another identity.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual bool Join(std::string_view id, std::string_view credential) = 0;
+
+  /** @brief Lets one more device join, within a day.
+   * @param invitation Secret that it will present; only its hash is kept.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual void Invite(std::string_view invitation) = 0;
 
   /** @brief Lists every object.
    * @return Identifiers with their latest revisions.

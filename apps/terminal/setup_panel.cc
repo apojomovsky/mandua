@@ -67,9 +67,9 @@ Element Text(std::string_view text, int width) {
 
 SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
                        Host host)
-    : purpose_(purpose),
+    : root_(root),
+      purpose_(purpose),
       host_(std::move(host)),
-      shared_(purpose == Purpose::kShare ? sync::DeviceCode(root) : ""),
       code_input_(Input(&code_, /*hidden=*/true)),
       url_input_(Input(&url_, /*hidden=*/false)),
       token_input_(Input(&token_, /*hidden=*/true)),
@@ -97,8 +97,15 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
       message_ = error.what();
     }
   }
+  if (purpose_ == Purpose::kShare) Invite();
   cursor_ = static_cast<int>(url_.size());
   controls_ = Controls(setup_.State());
+}
+
+void SetupPanel::Invite() {
+  // Waits for the one before, which has answered.
+  invitation_.reset();
+  invitation_ = std::make_unique<sync::Invitation>(root_, host_.wake);
 }
 
 ftxui::Component SetupPanel::Input(std::string* text, bool hidden) {
@@ -137,9 +144,18 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
     Leave();
   };
   if (purpose_ == Purpose::kShare) {
+    const auto invited = invitation_->State();
+    if (invited.busy) return {button(Tr("Close"), leave)};
+    if (invited.code.empty()) {
+      return {button(Tr("Try Again"),
+                     [this] {
+                       Invite();
+                     }),
+              button(Tr("Close"), leave)};
+    }
     return {button(Tr("Copy"),
                    [this] {
-                     Copy(shared_);
+                     Copy(invitation_->State().code);
                    }),
             button(shown_ ? Tr("Hide the code") : Tr("Show the code"),
                    [this] {
@@ -334,8 +350,13 @@ Element SetupPanel::Draw(int columns) {
                 Text(share ? Tr(sync::kDeviceHelp) : told.explanation, width),
                 text("")};
   if (share) {
-    rows.push_back(shown_ ? Text(shared_, width) | bold
-                          : text("mandua://••••••••") | bold);
+    const auto invited = invitation_->State();
+    rows.push_back(invited.busy
+                       ? text(Tr("Making a code…")) | color(Colours().muted)
+                   : invited.code.empty()
+                       ? Text(invited.error, width) | color(Colours().warning)
+                   : shown_ ? Text(invited.code, width) | bold
+                            : text("mandua://••••••••") | bold);
     rows.push_back(text(""));
   } else if (state.step == SetupStep::kRecovery) {
     rows.push_back(Text(state.recovery_key, width) | bold);

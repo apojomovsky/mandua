@@ -9,6 +9,7 @@
 
 #include "mandua/language.h"
 
+#include "sync/changes.h"
 #include "sync/crypto.h"
 
 namespace mandua::sync {
@@ -21,6 +22,9 @@ constexpr std::size_t kTagBytes = crypto_aead_xchacha20poly1305_ietf_ABYTES;
 // A server must not be able to make a device exhaust itself.
 constexpr std::uint64_t kMaxOperations = 10;
 constexpr std::uint64_t kMaxMemory = 1ULL << 30U;
+// What is sealed begins with this and the number of its key.
+constexpr std::string_view kMark = "\1MK";
+constexpr std::size_t kHeadBytes = kMark.size() + 4;
 
 std::optional<std::string> Open(std::string_view key,
                                 std::string_view associated,
@@ -86,8 +90,10 @@ std::optional<std::string> ParseRecoveryKey(std::string_view text) {
   return bytes;
 }
 
-std::string Associated(std::string_view vault_id) {
-  return "vault:" + std::string(vault_id);
+// The lock is bound too, so that the server cannot put another in its place.
+std::string Associated(std::string_view vault_id, std::string_view lock) {
+  return "vault:" + std::string(vault_id) +
+         (lock.empty() ? "" : ":" + Hex(lock));
 }
 
 std::string Subkey(const VaultKey& key, std::uint64_t number) {
@@ -99,6 +105,10 @@ std::string Subkey(const VaultKey& key, std::uint64_t number) {
   crypto_kdf_derive_from_key(Bytes(subkey), subkey.size(), number, "mandua01",
                              Bytes(key.key));
   return subkey;
+}
+
+std::string ContentKey(const VaultKey& key, std::uint32_t number) {
+  return number == 1 ? Subkey(key, 1) : key.later.at(number - 2);
 }
 
 }  // namespace
@@ -142,6 +152,39 @@ std::string Hash(std::string_view data, std::string_view key) {
   return hash;
 }
 
+namespace {
+
+// What the passphrase and the recovery key open: the secret of the lock, and
+// the key of the vault.
+VaultRecord Lock(const VaultKey& key, std::string_view lock_secret,
+                 std::string_view recovery, std::string_view passphrase,
+                 KdfCost cost) {
+  VaultRecord record;
+  record.id = key.vault_id;
+  record.salt = RandomBytes(crypto_pwhash_SALTBYTES);
+  record.operations = cost.operations;
+  record.memory = cost.memory;
+  record.lock = key.lock;
+  const auto associated = Associated(record.id, record.lock);
+  const auto secrets = std::string(lock_secret) + key.key;
+  record.passphrase_wrap = Close(
+      PassphraseKey(passphrase, record.salt, cost.operations, cost.memory),
+      associated, secrets);
+  record.recovery_wrap = Close(Hash(recovery, {}), associated, secrets);
+  return record;
+}
+
+// Gives a vault a lock, and returns the secret half.
+std::string MakeLock(VaultKey& key) {
+  Initialize();
+  key.lock.resize(crypto_box_PUBLICKEYBYTES);
+  std::string secret(crypto_box_SECRETKEYBYTES, '\0');
+  crypto_box_keypair(Bytes(key.lock), Bytes(secret));
+  return secret;
+}
+
+}  // namespace
+
 NewVault CreateVault(Remote& remote, std::string_view passphrase,
                      KdfCost cost) {
   if (passphrase.size() < 8) {
@@ -151,37 +194,123 @@ NewVault CreateVault(Remote& remote, std::string_view passphrase,
   const std::string recovery = RandomBytes(kKeyBytes);
   NewVault created{{Hex(RandomBytes(16)), RandomBytes(kKeyBytes)},
                    FormatRecoveryKey(recovery)};
-  VaultRecord record;
-  record.id = created.key.vault_id;
-  record.salt = RandomBytes(crypto_pwhash_SALTBYTES);
-  record.operations = cost.operations;
-  record.memory = cost.memory;
-  const std::string associated = Associated(record.id);
-  record.passphrase_wrap = Close(
-      PassphraseKey(passphrase, record.salt, cost.operations, cost.memory),
-      associated, created.key.key);
-  record.recovery_wrap = Close(Hash(recovery, {}), associated, created.key.key);
-  if (!remote.CreateVault(record)) {
+  const auto secret = MakeLock(created.key);
+  if (!remote.CreateVault(
+          Lock(created.key, secret, recovery, passphrase, cost))) {
     throw std::runtime_error(Tr("The server already has a vault"));
   }
   return created;
 }
 
-VaultKey UnlockVault(Remote& remote, std::string_view secret) {
+NewVault RenewVault(Remote& remote, const VaultKey& key,
+                    std::string_view passphrase, KdfCost cost) {
+  const auto before = remote.Vault();
+  if (!before || before->id != key.vault_id ||
+      Open(PassphraseKey(passphrase, before->salt, before->operations,
+                         before->memory),
+           Associated(before->id, {}), before->passphrase_wrap) != key.key) {
+    throw std::runtime_error(
+        Tr("This once, enter the passphrase and not the recovery key: you will "
+           "get a new recovery key"));
+  }
+  const std::string recovery = RandomBytes(kKeyBytes);
+  NewVault renewed{key, FormatRecoveryKey(recovery)};
+  const auto secret = MakeLock(renewed.key);
+  const auto record = Lock(renewed.key, secret, recovery, passphrase, cost);
+  bool done = false;
+  try {
+    done = remote.RenewVault(record);
+  } catch (const std::exception&) {
+    // It may have been done and only the answer be missing: without looking,
+    // nobody would ever see the new recovery key.
+    const auto now = remote.Vault();
+    if (!now || now->lock != record.lock) throw;
+    done = true;
+  }
+  if (!done) {
+    throw std::runtime_error(
+        Tr("Another device connected at the same time; try again"));
+  }
+  return renewed;
+}
+
+VaultKey UnlockVault(Remote& remote, std::string_view secret,
+                     std::string_view last) {
   const auto record = remote.Vault();
   if (!record) throw std::runtime_error(Tr("The server has no vault"));
-  const std::string associated = Associated(record->id);
-  std::optional<std::string> key;
+  const auto associated = Associated(record->id, record->lock);
+  std::optional<std::string> opened;
   if (const auto recovery = ParseRecoveryKey(secret)) {
-    key = Open(Hash(*recovery, {}), associated, record->recovery_wrap);
+    opened = Open(Hash(*recovery, {}), associated, record->recovery_wrap);
   }
-  if (!key) {
-    key = Open(
+  if (!opened) {
+    opened = Open(
         PassphraseKey(secret, record->salt, record->operations, record->memory),
         associated, record->passphrase_wrap);
   }
-  if (!key) throw std::runtime_error(Tr("Wrong passphrase or recovery key"));
-  return {record->id, *key};
+  if (!opened) {
+    throw std::runtime_error(Tr("Wrong passphrase or recovery key"));
+  }
+  if (record->lock.empty()) return {record->id, *opened};
+  if (opened->size() != crypto_box_SECRETKEYBYTES + kKeyBytes) {
+    throw std::runtime_error(Tr("The server returned altered content"));
+  }
+  VaultKey key{record->id, opened->substr(crypto_box_SECRETKEYBYTES),
+               record->lock};
+  bool found = last.empty() || last == ChangeHash({});
+  for (const auto& change : remote.Changes()) {
+    key = TakeChange(
+        key, change,
+        std::string_view(*opened).substr(0, crypto_box_SECRETKEYBYTES));
+    found = found || last == ChangeHash(change);
+  }
+  if (!found) {
+    throw std::runtime_error(
+        Tr("Your always-on device does not know of a device that was removed. "
+           "Was it restored from a backup? Remove that device again, and use a "
+           "new code"));
+  }
+  return key;
+}
+
+std::uint32_t KeyNumber(const VaultKey& key) {
+  return static_cast<std::uint32_t>(key.later.size()) + 1;
+}
+
+std::uint32_t KeyNumberOf(std::string_view sealed) {
+  if (!sealed.starts_with(kMark) || sealed.size() < kHeadBytes) return 1;
+  std::uint32_t number = 0;
+  for (std::size_t i = kMark.size(); i < kHeadBytes; ++i) {
+    number = (number << 8U) | static_cast<unsigned char>(sealed[i]);
+  }
+  return number;
+}
+
+std::string LastChange(const VaultKey& key) {
+  return key.changes.empty() ? "" : key.changes.back();
+}
+
+std::string ChangeHash(std::string_view change) {
+  return Hash(change, {}).substr(0, 16);
+}
+
+std::string LegacyWrap(const VaultKey& key, std::string_view passphrase,
+                       std::string_view salt, KdfCost cost) {
+  return Close(PassphraseKey(passphrase, salt, cost.operations, cost.memory),
+               Associated(key.vault_id, {}), key.key);
+}
+
+std::string LegacySeal(const VaultKey& key, std::string_view object_id,
+                       std::string_view plaintext) {
+  return Close(ContentKey(key, 1), object_id, plaintext);
+}
+
+std::string ProofKey(const VaultKey& key) {
+  return Subkey(key, 3);
+}
+
+std::string CurrentProofKey(const VaultKey& key) {
+  return Hash("mandua change", ContentKey(key, KeyNumber(key)));
 }
 
 std::string ObjectId(const VaultKey& key, std::string_view path) {
@@ -190,12 +319,31 @@ std::string ObjectId(const VaultKey& key, std::string_view path) {
 
 std::string Seal(const VaultKey& key, std::string_view object_id,
                  std::string_view plaintext) {
-  return Close(Subkey(key, 1), object_id, plaintext);
+  std::string head(kMark);
+  const auto number = KeyNumber(key);
+  for (int shift = 24; shift >= 0; shift -= 8) {
+    head += static_cast<char>((number >> shift) & 0xffU);
+  }
+  return head + Close(ContentKey(key, number), head + std::string(object_id),
+                      plaintext);
 }
 
 std::string Unseal(const VaultKey& key, std::string_view object_id,
                    std::string_view sealed) {
-  auto plaintext = Open(Subkey(key, 1), object_id, sealed);
+  std::optional<std::string> plaintext;
+  if (sealed.starts_with(kMark) && sealed.size() >= kHeadBytes) {
+    const auto number = KeyNumberOf(sealed);
+    if (number >= 1 && number <= KeyNumber(key)) {
+      const auto head = std::string(sealed.substr(0, kHeadBytes));
+      plaintext = Open(ContentKey(key, number), head + std::string(object_id),
+                       sealed.substr(kHeadBytes));
+    }
+  }
+  // Earlier versions put no number, and theirs may look like one by chance.
+  if (!plaintext) plaintext = Open(ContentKey(key, 1), object_id, sealed);
+  if (!plaintext && KeyNumberOf(sealed) > KeyNumber(key)) {
+    throw KeysChanged(Tr("A device was removed; synchronize again"));
+  }
   if (!plaintext) {
     throw std::runtime_error(Tr("The server returned altered content"));
   }

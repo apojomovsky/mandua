@@ -14,6 +14,7 @@ import app.mandua.core.DueRow
 import app.mandua.core.Event
 import app.mandua.core.Exported
 import app.mandua.core.Findings
+import app.mandua.core.Invitation
 import app.mandua.core.Link
 import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
@@ -99,6 +100,7 @@ class Model(
     private val _tasks = MutableStateFlow(Board())
     private val _setup = MutableStateFlow<SetupState?>(null)
     private val _devices = MutableStateFlow<DevicesState?>(null)
+    private val _invitation = MutableStateFlow<Invitation?>(null)
     private val _trash = MutableStateFlow<List<TrashedRow>?>(null)
     private var trashQuery = ""
     private var trashChecked: LocalDate? = null
@@ -120,6 +122,9 @@ class Model(
 
     /** Those that share the notes, while they are shown. */
     val devices: StateFlow<DevicesState?> = _devices.asStateFlow()
+
+    /** The code for another device, while it is shown. */
+    val invitation: StateFlow<Invitation?> = _invitation.asStateFlow()
 
     /** What is in the trash, while it is shown. */
     val trash: StateFlow<List<TrashedRow>?> = _trash.asStateFlow()
@@ -686,6 +691,8 @@ class Model(
         when (event) {
             Event.Setup -> if (_setup.value != null) readSetup()
             Event.Devices -> if (_devices.value != null) readDevices()
+            Event.Invitation ->
+                if (_invitation.value != null) _invitation.value = core { invitation() }
             Event.Sync -> readSync()
         }
     }
@@ -715,13 +722,11 @@ class Model(
         if (core { requestSync() }) readSync() else connect()
     }
 
-    suspend fun deviceCode(): String? =
-        try {
-            core { deviceCode() }
-        } catch (error: CoreException) {
-            say(error.message.orEmpty(), warning = true)
-            null
-        }
+    fun invite() = change { _invitation.value = core { beginInvitation() } }
+
+    fun endInvitation() {
+        _invitation.value = null
+    }
 
     private suspend fun readDevices() {
         val now = core { devices() }
@@ -732,6 +737,11 @@ class Model(
 
     fun renameDevice(id: String, name: String) = change {
         val now = core { renameDevice(id, name) }
+        if (_devices.value != null) _devices.value = now
+    }
+
+    fun removeDevice(id: String) = change {
+        val now = core { removeDevice(id) }
         if (_devices.value != null) _devices.value = now
     }
 

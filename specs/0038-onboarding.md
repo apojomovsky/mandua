@@ -134,7 +134,7 @@ app.
 
 1. The first run, the words and the icons.
 2. *Save a Copy...* and *Bring Back a Copy...*
-3. A credential for each device, removing and authorizing again.
+3. A credential for each device, removing and authorizing again ([0040](0040-device-keys.md)).
 4. The computer serves, the QR code, the number, and finding it again. The tray came before.
 5. *Your devices* with its picture, *Disconnect*, and the recovery sheet.
 
