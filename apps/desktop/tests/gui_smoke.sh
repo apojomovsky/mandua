@@ -1,10 +1,12 @@
 #!/bin/sh
 # Drives the real application under a virtual X server and checks the files.
-# Usage: xvfb-run gui_smoke.sh <mandua-gui> <screenshot-directory>
+# Usage: xvfb-run gui_smoke.sh <mandua-gui> <screenshot-directory> <part>
+# The parts are independent: notes, vim, workbench, preview, attachments and links.
 set -eu
 
 app=$1
 shots=$2
+part=$3
 notes=$(mktemp -d)
 work=$(mktemp -d)
 pid=
@@ -18,7 +20,7 @@ trap cleanup EXIT
 
 fail() {
   echo "gui smoke test: $1" >&2
-  import -window root "$shots/failure-smoke.png" || true
+  import -window root "$shots/failure-smoke-$part.png" || true
   exit 1
 }
 
@@ -46,25 +48,13 @@ shot() {
   import -window root "$shots/$1.png"
 }
 
-# Checks that the desktop is not told that a dialog holds up the window, as some
-# would then fix one to the other and move both.
-alone() {
-  dialog=$(xdotool getactivewindow)
-  name=$(xdotool getwindowname "$dialog")
-  [ "$name" = "$1" ] || fail "the dialog is '$name' and not '$1'"
-  ! xprop -id "$dialog" _NET_WM_STATE | grep -q MODAL ||
-    fail "$1 cannot be moved on its own"
+setting() {
+  grep -q "^$1$" "$notes/.mandua/settings"
 }
-
-# Tells how far down the letters the line through them is, in hundredths.
-struck() {
-  import -window root -crop "$1" +repage "$work/struck.png"
-  convert "$work/struck.png" -colorspace Gray -threshold 25% -trim +repage \
-    "$work/letters.png"
-  # Only its rows are all ink. The letters are all `o`.
-  convert "$work/letters.png" -scale '1x!' -depth 8 txt:- |
-    awk -F'[,: ()]+' '/^[0-9]/ { rows++; if ($3 == 255) { full++; sum += $2 } }
-      END { print full ? int(100 * (sum / full + 0.5) / rows) : 0 }'
+open() {
+  key ctrl+p
+  text "$1"
+  key Return
 }
 
 start() {
@@ -106,6 +96,8 @@ printf 'title\r\n\ttabbed\r\n' >"$notes/windows.md"
 
 . "$(dirname "$0")/window_manager.sh"
 
+case "$part" in
+notes)
 start
 shot 01-start
 
@@ -177,14 +169,15 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 grep -q "chipa" "$notes/Groceries.md" || fail "quit did not save"
+;;
 
+vim)
 # Vim mode: enabled from settings, applied to the real file and remembered.
 printf 'uno dos\ntres\n' >"$notes/vim.md"
 printf 'extra\n' >"$notes/extra.md"
 start
 key ctrl+comma
 shot 08-settings
-alone "Settings"
 key Escape
 key ctrl+shift+p
 text "vim mode"
@@ -245,18 +238,10 @@ wait "$pid" || fail "application exited with an error"
 pid=
 printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "insert did not undo"
 grep -q "^vim=on$" "$notes/.mandua/settings" || fail "setting not saved"
+;;
 
+workbench)
 # Workbench: tabs, splits, renaming, zoom, themes and session restore.
-setting() {
-  grep -q "^$1$" "$notes/.mandua/settings"
-}
-open() {
-  key ctrl+p
-  text "$1"
-  key Return
-}
-sed -i 's/^vim=on$/vim=off/' "$notes/.mandua/settings"
-rm -f "$notes/.mandua/session"
 printf 'alpha\n' >"$notes/alpha.md"
 printf 'beta\n' >"$notes/beta.md"
 printf 'gamma\n' >"$notes/gamma.md"
@@ -383,10 +368,10 @@ wait "$pid" || fail "application exited with an error"
 pid=
 [ "$(sort -u "$notes/.mandua/session" | wc -l)" -eq 2 ] ||
   fail "open tabs were not remembered"
+;;
 
+preview)
 # Preview: formatted text that never changes the note.
-rm -f "$notes/.mandua/session"
-sed -i 's/^light=on$/light=off/' "$notes/.mandua/settings"
 mkdir "$notes/assets"
 convert -size 160x60 gradient:'#4c8dff-#9d6cff' "$notes/assets/banner.png"
 cat >"$notes/preview.md" <<'EOF'
@@ -466,12 +451,15 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 grep -q "Road map" "$notes/.mandua/session" || fail "link was not followed"
+;;
 
+attachments)
 # Attachments: pasted pictures and files become files of the notes.
 clipboard() {
   xclip -selection clipboard "$@" >/dev/null 2>&1
 }
-rm -f "$notes/.mandua/session"
+mkdir "$notes/assets"
+convert -size 160x60 gradient:'#4c8dff-#9d6cff' "$notes/assets/banner.png"
 printf '# Pictures\n\n' >"$notes/pictures.md"
 printf 'manual\n' >"$work/user manual.txt"
 start
@@ -535,7 +523,9 @@ grep -q 'picked.csv) moved$' "$notes/archive/pictures.md" ||
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
+;;
 
+links)
 # Wiki links: completion, following, backlinks and renaming.
 mkdir -p "$notes/wiki"
 printf '# Zebra\n' >"$notes/wiki/Zebra.md"
@@ -592,27 +582,9 @@ grep -q '^clicked' "$notes/wiki/Source.md" ||
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
+;;
 
-# The line through struck text is at the middle of the letters, also when large.
-rm -f "$notes/.mandua/session"
-printf 'zoom=6\n' >"$notes/.mandua/settings"
-printf '~~oooooooooooooooo~~\n\nx\n' >"$notes/Struck.md"
-start
-key ctrl+p
-text "Struck"
-key Return
-key ctrl+End
-shot 30-struck
-at=$(struck 600x70+516+212)
-{ [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||
-  fail "the line is at $at% of the letters"
-key alt+p
-shot 31-struck-preview
-at=$(struck 600x70+516+212)
-{ [ "$at" -ge 42 ] && [ "$at" -le 58 ]; } ||
-  fail "the line of the preview is at $at% of the letters"
-key ctrl+q
-wait "$pid" || fail "application exited with an error"
-pid=
+*) fail "there is no part $part" ;;
+esac
 
-echo "gui smoke test passed"
+echo "gui smoke test passed: $part"

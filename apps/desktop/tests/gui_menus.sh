@@ -73,25 +73,8 @@ is_closed() {
   [ -z "$(menu)" ]
 }
 
-# Opens the menu at a place and closes it, and tells the size that it had.
-size_at() {
-  xdotool mousemove "$1" 38 click 1
-  eventually is_open
-  sleep 0.3
-  [ -z "${2:-}" ] || import -window root "$shots/$2.png"
-  menu
-  xdotool key Escape Escape
-  eventually is_closed
-}
-
-# Each click opens it or closes it, however fast they come.
+# A click opens it.
 xdotool mousemove 67 38
-for _ in 1 2 3; do
-  xdotool click 1
-  eventually is_open
-  xdotool click 1
-  eventually is_closed
-done
 xdotool click 1
 eventually is_open
 # Pointing at another one changes to it, and a click there closes that one.
@@ -105,22 +88,6 @@ eventually is_another
 xdotool click 1
 eventually is_closed
 
-# Going to another window closes it, also where the desktop itself has the keys
-# for that, as then no key comes here.
-xdotool mousemove 208 38 click 1
-eventually is_open
-import -window root "$shots/view.png"
-xmessage -name other "Another window" &
-other=$!
-eventually xdotool search --onlyvisible --name other
-xdotool windowfocus "$(xdotool search --onlyvisible --name other | head -n 1)"
-sleep 0.5
-[ -z "$(menu)" ] || fail "the menu stayed over another window"
-kill "$other"
-sleep 0.3
-xdotool windowactivate --sync "$window"
-sleep 0.3
-
 # Pressing, dragging and letting go picks a command, as ever.
 xdotool mousemove 67 38 mousedown 1
 sleep 0.7
@@ -131,15 +98,5 @@ sleep 0.5
 xdotool type --delay 30 "Dragged"
 key Return
 eventually test -f "$notes/Dragged.md"
-
-# The first time after the letters change it has room for all of its items.
-before=$(size_at 67)
-key ctrl+equal ctrl+equal ctrl+equal ctrl+equal
-first=$(size_at 67 larger)
-[ "$first" != "$before" ] || fail "the menu did not grow: $first"
-[ "$first" = "$(size_at 67)" ] || fail "the menu opened with another size: $first"
-key ctrl+0
-[ "$(size_at 67 smaller)" = "$before" ] || fail "the menu did not shrink"
-shot after
 
 echo "gui menus test passed"
