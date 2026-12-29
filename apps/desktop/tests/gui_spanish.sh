@@ -79,8 +79,7 @@ dialog() {
 }
 
 mkdir -p "$shots" "$notes/trabajo"
-openbox >/dev/null 2>&1 &
-wm=$!
+. "$(dirname "$0")/window_manager.sh"
 
 # Chosen in the settings, for the next time.
 printf '# Plan\n\n- [ ] uno\n\n```mermaid\nflowchart TD\nA-->B\n```\n' \

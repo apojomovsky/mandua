@@ -67,9 +67,7 @@ printf '# Boiler\n' >"$notes/Boiler.md"
 printf -- '- [ ] Call Ana due:%s at:17:30\n- [ ] Buy a shelf\n' "$today" >"$notes/Tasks.md"
 printf -- '# House\n\n- [ ] Pay rent due:%s at:21:00 every:month\n- [ ] Wash the car\n' \
   "$today" >"$notes/Tasks/House.md"
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 "$app" "$notes" &
 pid=$!
 eventually xdotool search --onlyvisible --class mandua-gui

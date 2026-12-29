@@ -1,0 +1,11 @@
+name: compiled
+description: Gets what the last run of master compiled, so that only what changed is compiled again.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v6.1.0
+      with:
+        path: .cache/ccache
+        # There is none with this name: it takes the last one that begins alike.
+        key: compiled-${{ github.sha }}
+        restore-keys: compiled-

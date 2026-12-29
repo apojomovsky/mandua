@@ -73,9 +73,7 @@ echo 'start_home=off' >"$notes/.mandua/settings"
 mkfifo "$work/touch"
 "$(dirname "$app")/mandua-stand-in" <>"$work/touch" >"$said" &
 desktop=$!
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 
 # With nobody to stay for, closing the window ends the app.
 start
