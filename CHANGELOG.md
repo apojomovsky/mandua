@@ -20,13 +20,14 @@ The first release.
   and is kept for ever or for as many days as you choose.
 - Export to PDF, for paper or for a phone, from every app and from the command line.
 - Android app. It asks for access to nearby devices, to reach your server.
-- In English and Latin American Spanish, following the language of the system.
+- In English and Latin American Spanish, and light or dark, as the system is.
 - A server of your own with end-to-end encryption, installed with one command. Each device joins with
   a code of its own, which lasts a day.
 - An MCP server for AI agents, which can be read-only.
 
 This is early software: keep a backup of your notes. The encryption design has had no security
-audit, so do not expose the server to the internet.
+audit, so do not expose the server to the internet: away from home, your devices reach it through a
+VPN.
 
 On Debian 13, Ubuntu 24.04 or newer, take the `.deb`. On other distributions with glibc 2.38 or
 newer, take the AppImage, or the `tar.gz` to install it in your home directory. All are for
