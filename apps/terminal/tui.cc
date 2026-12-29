@@ -306,10 +306,18 @@ constexpr Option kOptions[] = {
     Flag<&Settings::vim_mode>(Mark("Vim mode")),
     {Mark("Theme"),
      [](const Settings& settings) {
-       return settings.light_theme ? Tr("light") : Tr("dark");
+       return settings.theme == "light"  ? Tr("light")
+              : settings.theme == "dark" ? Tr("dark")
+                                         : Tr("system");
      },
-     [](Settings& settings, int) {
-       settings.light_theme = !settings.light_theme;
+     [](Settings& settings, int step) {
+       // A terminal does not tell what the system has: that is dark here.
+       const auto count = std::ssize(kThemeNames);
+       const auto now = std::find(std::begin(kThemeNames),
+                                  std::end(kThemeNames), settings.theme) -
+                        std::begin(kThemeNames);
+       settings.theme = kThemeNames[(now + step + count) % count];
+       ResolveTheme(settings, /*system_light=*/false);
      }},
     {Mark("Accent colour"),
      [](const Settings& settings) {
@@ -2643,7 +2651,11 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void ToggleTheme() {
-    ToggleSetting(&Settings::light_theme, Mark("Light theme"));
+    ChangeSettings([](Settings& settings) {
+      mandua::ToggleTheme(settings);
+    });
+    status_ = Tr(settings_.light_theme ? Mark("{0} on") : Mark("{0} off"),
+                 Tr("Light theme"));
   }
   void ToggleSidebar() {
     ToggleSetting(&Settings::sidebar_visible, Mark("List beside the editor"));

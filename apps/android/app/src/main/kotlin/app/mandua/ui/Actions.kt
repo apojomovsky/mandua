@@ -269,7 +269,8 @@ class Actions(
             Command.Backlinks -> model.change(settings.copy(backlinks = !settings.backlinks))
             Command.LivePreview -> model.change(settings.copy(livePreview = !settings.livePreview))
             Command.FormatBar -> model.change(settings.copy(formatBar = !settings.formatBar))
-            Command.Theme -> model.change(settings.copy(light = !settings.light))
+            Command.Theme ->
+                model.change(settings.copy(theme = if (settings.light) "dark" else "light"))
             Command.Reveal -> {
                 val id = model.note.value?.id ?: return
                 revealed = id

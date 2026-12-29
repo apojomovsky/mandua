@@ -41,7 +41,7 @@ and undo are those of the system.
 - **Note**: editing with [live preview](0015-live-editing.md), and a row of formats above
   the keyboard. The formatted view is one tap away.
 - **Connect to Server**: the steps of [spec 0021](0021-easy-sync-setup.md).
-- **Settings**: light or dark, accent, live preview, formatting bar, backlinks and automatic
+- **Settings**: theme of the system, light or dark, accent, live preview, formatting bar, backlinks and automatic
   synchronization; the connection; and *About*, with the licences of everything inside.
 - **Diagram**: one diagram, to zoom and move around.
 

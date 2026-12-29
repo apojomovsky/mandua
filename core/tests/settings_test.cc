@@ -37,7 +37,7 @@ TEST_CASE("every preference persists and is kept in range") {
   TemporaryDirectory directory;
   const auto root = directory.Path();
   mandua::Settings settings;
-  settings.light_theme = true;
+  settings.theme = "light";
   settings.accent = "green";
   settings.zoom = 3;
   settings.editor_font = "JetBrains Mono";
@@ -171,4 +171,21 @@ TEST_CASE("paths are shown from the home directory") {
   places.shown_home = "/srv";
   mandua::SetPlaces(places);
   CHECK(mandua::ShortPath("/srv/notes") == "~/notes");
+}
+
+TEST_CASE("the theme is that of the system until one is chosen") {
+  mandua::Settings settings;
+  mandua::ResolveTheme(settings, /*system_light=*/true);
+  CHECK(settings.light_theme);
+  mandua::ResolveTheme(settings, /*system_light=*/false);
+  CHECK_FALSE(settings.light_theme);
+  mandua::ToggleTheme(settings);
+  CHECK(settings.theme == "light");
+  CHECK(settings.light_theme);
+  mandua::ResolveTheme(settings, /*system_light=*/false);
+  CHECK(settings.light_theme);
+  mandua::ToggleTheme(settings);
+  CHECK(settings.theme == "dark");
+  mandua::ResolveTheme(settings, /*system_light=*/true);
+  CHECK_FALSE(settings.light_theme);
 }

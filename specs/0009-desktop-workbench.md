@@ -107,7 +107,7 @@ question, and codes that are there to be copied with their button, are not stops
 
 ## Settings
 
-Changes apply immediately and persist: theme (dark, light), accent colour, zoom,
+Changes apply immediately and persist: theme (system, light, dark), accent colour, zoom,
 editor font and size, column width, live preview, formatting bar, line numbers, word
 wrap, tab width, autosave delay, automatic sync and Vim mode. Zoom goes in round steps from
 70% to 220% and scales the whole
@@ -118,6 +118,20 @@ same anywhere in the window.
 
 A name follows the rules for new notes and may move the note to another folder.
 An existing note is never replaced. The MCP server offers the same operation.
+
+## Light or dark
+
+Until somebody chooses, the app is light or dark as the system is, on Linux, Windows and
+Android, from the first window on and also when the system changes. *Light* and *Dark* stay,
+whatever the system has, and *Toggle Light Theme* chooses one of them.
+
+- Linux tells through the settings portal of the desktop, which GNOME and KDE have. The app
+  waits 300 ms for it at most. Windows is asked when the window comes to the front and every
+  ten seconds; Android tells by itself.
+- A system that does not say is taken as dark.
+- The terminal app is dark until light is chosen, as a terminal does not tell.
+
+A stand-in for the portal checks it on Linux, unit tests on the phone, and pictures on Windows.
 
 ## About
 

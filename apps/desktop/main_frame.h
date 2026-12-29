@@ -241,6 +241,8 @@ class MainFrame : public wxFrame {
   MarkdownView* ActiveReader();
   void CopyText(const wxString& text, const wxString& message);
   void SetZoom(int zoom);
+  // Takes the theme that the system has now, if that is what was chosen.
+  void FollowSystem();
   void Find(bool forward);
   void ReloadExternalChanges();
   void StartSync();

@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity(), Outside {
     // Also when the language is changed in the settings of Android.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        model.followSystem(newConfig.light)
         (application as MainApplication).languages.follow()
     }
 
@@ -197,6 +198,7 @@ class MainActivity : ComponentActivity(), Outside {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         (application as MainApplication).languages.follow()
+        model.followSystem(resources.configuration.light)
         val places =
             Places(
                 savedInstanceState?.getString(PLACES),

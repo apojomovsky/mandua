@@ -1,0 +1,4 @@
+<resources>
+    <color name="first">#1f1c1d</color>
+    <bool name="light">false</bool>
+</resources>

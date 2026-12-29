@@ -35,7 +35,8 @@ Tabs follow the desktop ([spec 0009](0009-desktop-workbench.md)):
 ## Theme
 
 The theme and accent of the settings apply, with the colours of the desktop,
-background included, so that both themes read well in any terminal.
+background included, so that both themes read well in any terminal. *System* is dark here
+([0009](0009-desktop-workbench.md#light-or-dark)).
 
 ## Sidebar
 

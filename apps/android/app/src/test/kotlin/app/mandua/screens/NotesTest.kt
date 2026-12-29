@@ -193,12 +193,12 @@ class NotesTest : Screen() {
     @Test
     fun `settings stay`() {
         press("Settings")
-        tap("Light theme")
+        tap("Light")
         tap("Green")
         press("Back")
         picture("light")
         val kept = File(rule.activity.filesDir, "notes/.mandua/settings")
-        until("they are in their file") { "light=on" in kept.readText() }
+        until("they are in their file") { "theme=light" in kept.readText() }
         rule.activityRule.scenario.recreate()
         press("Settings")
         see(isToggleable()).assertIsOn()

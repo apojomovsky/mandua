@@ -86,6 +86,7 @@ class Model(
     root: File,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
+    systemLight: Boolean = false,
 ) : Closeable {
     private val notebook = Notebook(root) { event -> scope.launch { heard(event) } }
     private val order = Mutex()
@@ -94,7 +95,7 @@ class Model(
     private val _note = MutableStateFlow<OpenNote?>(null)
     private val _found = MutableStateFlow(Findings(emptyList(), exists = true))
     private val _backlinks = MutableStateFlow<List<Backlink>>(emptyList())
-    private val _settings = MutableStateFlow(notebook.settings())
+    private val _settings = MutableStateFlow(notebook.followSystem(systemLight))
     private val _colours = MutableStateFlow(notebook.colours())
     private val _sync = MutableStateFlow(SyncState())
     private val _tasks = MutableStateFlow(Board())
@@ -651,6 +652,12 @@ class Model(
         readLinks()
         readSync()
         remindSoon()
+    }
+
+    /** The phone is now [light], or dark. */
+    fun followSystem(light: Boolean) = change {
+        _settings.value = core { followSystem(light) }
+        _colours.value = core { colours() }
     }
 
     /** The language changed. @param setting what to store, or null to keep it. */

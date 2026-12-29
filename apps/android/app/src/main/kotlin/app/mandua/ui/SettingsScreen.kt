@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -68,7 +69,27 @@ fun SettingsScreen(actions: Actions) {
         Bar(Command.Settings.title, actions::back)
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Heading(tr("Appearance"))
-            Switched(tr("Light theme"), "", settings.light) { actions.run(Command.Theme) }
+            Text(
+                tr("Theme"),
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            FlowRow(Modifier.padding(horizontal = 20.dp)) {
+                for ((theme, name) in
+                    listOf(
+                        "system" to tr("System"),
+                        "light" to tr("Light"),
+                        "dark" to tr("Dark"),
+                    )) {
+                    FilterChip(
+                        settings.theme == theme,
+                        { change(settings.copy(theme = theme)) },
+                        { Text(name) },
+                        // The languages have one called the same.
+                        Modifier.padding(end = 8.dp).testTag("theme-$theme"),
+                    )
+                }
+            }
             Text(
                 tr("Accent colour"),
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),

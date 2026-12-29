@@ -1,6 +1,7 @@
 package app.mandua
 
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Build
 import android.provider.Settings
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -22,7 +23,9 @@ class MainApplication : Application() {
 
     val model by lazy {
         val io = Executors.newSingleThreadExecutor { Thread(it, "notes") }
-        Model(root, scope, io.asCoroutineDispatcher()).also { it.onRemind = reminding::apply }
+        Model(root, scope, io.asCoroutineDispatcher(), resources.configuration.light).also {
+            it.onRemind = reminding::apply
+        }
     }
 
     val reminding by lazy { Reminding(this) }
@@ -78,3 +81,7 @@ class MainApplication : Application() {
         return names.map { File(folder, it) }
     }
 }
+
+/** Whether the phone is light, and not dark. */
+val Configuration.light: Boolean
+    get() = uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES

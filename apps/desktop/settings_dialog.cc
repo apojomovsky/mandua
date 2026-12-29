@@ -23,6 +23,7 @@
 #include "mandua/trash_period.h"
 
 #include "desktop/language.h"
+#include "desktop/system_look.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -107,11 +108,15 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   };
 
   heading(Tr("Appearance"));
-  auto* first = choice(Tr("Theme"), names({Mark("Dark"), Mark("Light")}),
-                       settings.light_theme ? Tr("Light") : Tr("Dark"),
-                       [&settings](int index, const wxString&) {
-                         settings.light_theme = index == 1;
-                       });
+  auto* first =
+      choice(Tr("Theme"), names({Mark("System"), Mark("Light"), Mark("Dark")}),
+             settings.theme == "light"  ? Tr("Light")
+             : settings.theme == "dark" ? Tr("Dark")
+                                        : Tr("System"),
+             [&settings](int index, const wxString&) {
+               settings.theme = kThemeNames[index];
+               ResolveTheme(settings, SystemIsLight());
+             });
   const auto capital = [](const wxString& name) {
     return name.Left(1).Upper() + name.Mid(1);
   };

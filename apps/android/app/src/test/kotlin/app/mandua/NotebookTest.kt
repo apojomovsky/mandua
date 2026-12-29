@@ -87,7 +87,9 @@ class NotebookTest : RealCore() {
     fun `settings and colours are kept`() {
         notebook().use {
             val dark = it.colours()
-            val changed = it.settings().copy(light = true, accent = "green", backlinks = true)
+            val changed =
+                it.settings()
+                    .copy(theme = "light", light = true, accent = "green", backlinks = true)
             assertEquals(changed, it.changeSettings(changed))
             assertTrue(dark != it.colours())
         }

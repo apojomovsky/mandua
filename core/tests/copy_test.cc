@@ -58,7 +58,7 @@ TEST_CASE("a copy brings back every note and file") {
   WriteFileAtomically(at.notes / "empty.md", "");
   WriteFileAtomically(at.notes / PathFromUtf8("casa/Ñandutí.md"), "tejido");
   WriteFileAtomically(at.notes / "assets/photo.png", picture);
-  WriteFileAtomically(at.notes / ".mandua/settings", "light=on");
+  WriteFileAtomically(at.notes / ".mandua/settings", "theme=light");
   WriteFileAtomically(at.notes / ".hidden.md", "no");
 
   const auto copied = SaveCopy(at.notes, at.copy);

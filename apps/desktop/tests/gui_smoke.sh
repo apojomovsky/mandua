@@ -334,7 +334,7 @@ done
 key ctrl+shift+p
 text "light"
 key Return
-eventually setting light=on
+eventually setting theme=light
 shot 14-light
 key ctrl+comma
 shot 15-settings-light

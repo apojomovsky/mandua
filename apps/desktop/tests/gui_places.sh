@@ -185,7 +185,7 @@ shot off
 light=$notes/.mandua/settings
 key ctrl+q
 wait "$pid" 2>/dev/null || true
-printf 'light=on\n' >"$light"
+printf 'theme=light\n' >"$light"
 "$app" "$notes" &
 pid=$!
 eventually shown Home

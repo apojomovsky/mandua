@@ -210,7 +210,8 @@ const char* NameOf(sync::SetupStep step) {
 }
 
 Json Told(const Settings& settings) {
-  return {{"light", settings.light_theme},
+  return {{"theme", settings.theme},
+          {"light", settings.light_theme},
           {"accent", settings.accent},
           {"livePreview", settings.live_preview},
           {"formatBar", settings.format_bar},
@@ -445,6 +446,7 @@ class Notebook::Impl {
         {"pdfFormat", &Impl::ReadPdfFormat},
         {"changePdfFormat", &Impl::ChangePdfFormat},
         {"colours", &Impl::ReadColours},
+        {"followSystem", &Impl::FollowSystem},
         {"about", &Impl::About},
         // Synchronization.
         {"startSync", &Impl::StartSync},
@@ -1125,13 +1127,20 @@ class Notebook::Impl {
 
   Json ReadSettings(const Json& /*input*/) { return Told(settings_); }
 
+  // The phone is light or dark now.
+  Json FollowSystem(const Json& input) {
+    input.at("light").get_to(system_light_);
+    ResolveTheme(settings_, system_light_);
+    return Told(settings_);
+  }
+
   Json ChangeSettings(const Json& input) {
     // Kept as they are: those of other apps may have changed since.
     settings_ = LoadSettings(root_);
     const auto change = [&input](const char* name, auto& field) {
       if (input.contains(name)) input.at(name).get_to(field);
     };
-    change("light", settings_.light_theme);
+    change("theme", settings_.theme);
     change("accent", settings_.accent);
     change("livePreview", settings_.live_preview);
     change("formatBar", settings_.format_bar);
@@ -1140,6 +1149,7 @@ class Notebook::Impl {
     change("reminders", settings_.reminders);
     change("language", settings_.language);
     change("startHome", settings_.start_home);
+    ResolveTheme(settings_, system_light_);
     SaveSettings(root_, settings_);
     if (sync_) sync_->SetEnabled(settings_.auto_sync);
     return Told(settings_);
@@ -1423,6 +1433,7 @@ class Notebook::Impl {
   NoteVisits visits_;
   std::string shown_;
   Settings settings_;
+  bool system_light_ = false;
   std::optional<Finder> finder_;
   TasksView board_;
   Reminders reminders_;
