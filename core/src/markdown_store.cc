@@ -1,8 +1,14 @@
 #include "mandua/markdown_store.h"
 
+#ifdef __unix__
+#include <sys/stat.h>
+#endif
+
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -34,6 +40,31 @@ void Walk(const std::filesystem::path& root, Visit visit) {
     std::string id(utf8.begin(), utf8.end());
     if (IsSafeRelativePath(id)) visit(std::move(id), *at);
   }
+}
+
+// When a file was written and its size, or nothing if it is no longer there.
+std::optional<std::pair<std::filesystem::file_time_type, std::uintmax_t>>
+StampOf(const std::filesystem::directory_entry& entry) {
+#ifdef __unix__
+  // The library would ask the disk once for each, and there may be many notes.
+  struct stat status{};
+  if (::stat(entry.path().c_str(), &status) != 0) return std::nullopt;
+  const auto since = std::chrono::seconds(status.st_mtim.tv_sec) +
+                     std::chrono::nanoseconds(status.st_mtim.tv_nsec);
+  const auto modified = std::chrono::file_clock::from_sys(
+      std::chrono::sys_time<std::chrono::nanoseconds>(since));
+  return std::pair(
+      std::chrono::time_point_cast<std::filesystem::file_time_type::duration>(
+          modified),
+      static_cast<std::uintmax_t>(status.st_size));
+#else
+  std::error_code no_time;
+  std::error_code no_size;
+  const auto modified = entry.last_write_time(no_time);
+  const auto size = entry.file_size(no_size);
+  if (no_time || no_size) return std::nullopt;
+  return std::pair(modified, size);
+#endif
 }
 
 }  // namespace
@@ -98,11 +129,9 @@ std::vector<std::string> MarkdownStore::List() const {
 std::vector<NoteStamp> MarkdownStore::Stamps() const {
   std::vector<NoteStamp> stamps;
   Walk(root_, [&](std::string id, const auto& entry) {
-    std::error_code no_time;
-    std::error_code no_size;
-    const auto modified = entry.last_write_time(no_time);
-    const auto size = entry.file_size(no_size);
-    if (!no_time && !no_size) stamps.push_back({std::move(id), modified, size});
+    if (const auto stamp = StampOf(entry)) {
+      stamps.push_back({std::move(id), stamp->first, stamp->second});
+    }
   });
   std::sort(stamps.begin(), stamps.end(),
             [](const NoteStamp& left, const NoteStamp& right) {

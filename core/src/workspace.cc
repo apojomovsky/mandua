@@ -137,10 +137,19 @@ void Workspace::RefreshIndex() {
   }
   // The listing is reused while the user types, as long as the index is.
   if (index_stale_) {
-    stamps_ = index_->Refresh(store_);
-    ids_.clear();
-    for (const auto& stamp : stamps_) ids_.push_back(stamp.id);
-    std::sort(ids_.begin(), ids_.end(), TreeOrder);
+    auto stamps = index_->Refresh(store_);
+    // Ordering many names takes longer than seeing that they are the same.
+    const bool same =
+        std::equal(stamps.begin(), stamps.end(), stamps_.begin(), stamps_.end(),
+                   [](const auto& one, const auto& other) {
+                     return one.id == other.id;
+                   });
+    stamps_ = std::move(stamps);
+    if (!same) {
+      ids_.clear();
+      for (const auto& stamp : stamps_) ids_.push_back(stamp.id);
+      std::sort(ids_.begin(), ids_.end(), TreeOrder);
+    }
     index_stale_ = false;
   }
 }
