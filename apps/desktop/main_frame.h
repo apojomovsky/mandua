@@ -241,6 +241,9 @@ class MainFrame : public wxFrame {
   MarkdownView* ActiveReader();
   void CopyText(const wxString& text, const wxString& message);
   void SetZoom(int zoom);
+  // Takes the theme that the system has now, if that is what was chosen.
+  void FollowSystem();
+  void AskSystem();
   void Find(bool forward);
   void ReloadExternalChanges();
   void StartSync();
@@ -410,6 +413,9 @@ class MainFrame : public wxFrame {
   DailyTrashCheck trash_check_;
   // Notes changed on disk while a dialog or a menu was open.
   bool reload_later_ = false;
+#ifdef __WXGTK__
+  bool asked_again_ = false;
+#endif
   std::size_t words_ = 0;
   wxString message_;
   bool warning_ = false;

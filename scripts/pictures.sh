@@ -34,7 +34,7 @@ connect() {
 }
 settings() {
   mkdir -p "$notes/.mandua"
-  printf 'light=%s\nfresh=on\nstart_home=off\n' "$1" >"$notes/.mandua/settings"
+  printf 'theme=%s\nfresh=on\nstart_home=off\n' "$1" >"$notes/.mandua/settings"
   printf '%s\n%s\n' "$note" "$note" >"$notes/.mandua/session"
 }
 
@@ -44,7 +44,7 @@ case $app in
     openbox >/dev/null 2>&1 &
     export GDK_SCALE=2
     for theme in dark light; do
-      if [ $theme = light ]; then settings on; else settings off; fi
+      settings $theme
       "$stage/mandua-gui" >/dev/null 2>&1 &
       gui=$!
       sleep 4
@@ -61,7 +61,7 @@ case $app in
     ;;
   terminal)
     connect
-    settings off
+    settings dark
     mkdir -p "$HOME/.local/share/fonts"
     cp "$stage"/fonts/*.ttf "$HOME/.local/share/fonts/"
     fc-cache >/dev/null 2>&1

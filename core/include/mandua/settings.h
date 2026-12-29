@@ -15,7 +15,10 @@ namespace mandua {
 struct Settings {
   /** @brief Whether editors use modal Vim keys. */
   bool vim_mode = false;
-  /** @brief Whether the light theme is used instead of the dark one. */
+  /** @brief Chosen theme: `system`, `light` or `dark`. */
+  std::string theme = "system";
+  /** @brief Whether the light theme is in use, as ResolveTheme() works out. It
+   * is not stored. */
   bool light_theme = false;
   /** @brief Language of the texts: `system`, `en` or `es`. */
   std::string language = "system";
@@ -69,6 +72,21 @@ struct Settings {
   bool started_fresh = false;
 };
 
+/** @brief Themes to choose from, the default first. */
+inline constexpr const char* kThemeNames[] = {"system", "light", "dark"};
+
+/** @brief Works out which theme is in use.
+ * @param settings Preferences with the chosen theme; `light_theme` is set.
+ * @param system_light Whether the system is light, where that is known.
+ */
+void ResolveTheme(Settings& settings, bool system_light);
+
+/** @brief Changes from the light theme to the dark one, or back, and chooses it
+ * whatever the system has.
+ * @param settings Preferences to change.
+ */
+void ToggleTheme(Settings& settings);
+
 /** @brief Size of the interface at every zoom step, in hundredths. */
 inline constexpr int kZooms[] = {70,  75,  80,  90,  100, 110, 120,
                                  130, 150, 160, 180, 200, 220};
@@ -91,8 +109,8 @@ static_assert(ZoomPercent(0) == 100);
  *
  * If it has none, those of the main notes directory, as given by NotesFolder().
  * @param root Notes directory.
- * @return Stored preferences; absent or unusable values keep their defaults,
- * and numbers are limited to sensible ranges.
+ * @return Stored preferences, with the system taken as dark; absent or unusable
+ * values keep their defaults, and numbers are limited to sensible ranges.
  */
 [[nodiscard]] Settings LoadSettings(const std::filesystem::path& root);
 

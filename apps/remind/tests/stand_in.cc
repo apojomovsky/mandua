@@ -1,7 +1,8 @@
 // Stands in for the notifications of a desktop, and for its place for icons, of
 // which it writes who puts one there. It writes what it is asked to
 // show, and what is read from its input, such as `3 done`, is what the user
-// touches.
+// touches. With a number, it also tells whether the desktop is dark, 1, or
+// light, 2, which `2 scheme` changes.
 #include <gio/gio.h>
 #include <glib-unix.h>
 #include <unistd.h>
@@ -33,7 +34,17 @@ constexpr char kIconsFace[] =
     "<method name='RegisterStatusNotifierItem'>"
     "<arg type='s' direction='in'/></method></interface></node>";
 
+constexpr char kPortal[] = "org.freedesktop.portal.Desktop";
+constexpr char kPortalPath[] = "/org/freedesktop/portal/desktop";
+constexpr char kPortalFace[] =
+    "<node><interface name='org.freedesktop.portal.Settings'>"
+    "<method name='Read'><arg type='s' direction='in'/>"
+    "<arg type='s' direction='in'/><arg type='v' direction='out'/></method>"
+    "</interface></node>";
+
 guint32 last = 0;
+// What it says of dark, 1, or light, 2.
+guint32 scheme = 0;
 
 void TakeIcon(GDBusConnection*, const gchar*, const gchar*, const gchar*,
               const gchar*, GVariant* values, GDBusMethodInvocation* call,
@@ -76,7 +87,7 @@ void Answer(GDBusConnection*, const gchar*, const gchar*, const gchar*,
 
 }  // namespace
 
-int main() {
+int main(int count, char* words[]) {
   GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
   if (bus == nullptr) return 1;
   static const GDBusInterfaceVTable table = {Answer, nullptr, nullptr, {}};
@@ -91,6 +102,24 @@ int main() {
                                     &icons, nullptr, nullptr, nullptr);
   g_bus_own_name_on_connection(bus, kIcons, G_BUS_NAME_OWNER_FLAGS_NONE,
                                nullptr, nullptr, nullptr, nullptr);
+  if (count > 1) {
+    scheme = static_cast<guint32>(std::stoul(words[1]));
+    static const GDBusInterfaceVTable look = {
+        [](GDBusConnection*, const gchar*, const gchar*, const gchar*,
+           const gchar*, GVariant*, GDBusMethodInvocation* call, gpointer) {
+          g_dbus_method_invocation_return_value(
+              call, g_variant_new("(v)", g_variant_new_variant(
+                                             g_variant_new_uint32(scheme))));
+        },
+        nullptr,
+        nullptr,
+        {}};
+    face = g_dbus_node_info_new_for_xml(kPortalFace, nullptr);
+    g_dbus_connection_register_object(bus, kPortalPath, face->interfaces[0],
+                                      &look, nullptr, nullptr, nullptr);
+    g_bus_own_name_on_connection(bus, kPortal, G_BUS_NAME_OWNER_FLAGS_NONE,
+                                 nullptr, nullptr, nullptr, nullptr);
+  }
   g_unix_fd_add(
       STDIN_FILENO, G_IO_IN,
       [](gint, GIOCondition, gpointer data) -> gboolean {
@@ -100,6 +129,16 @@ int main() {
         guint32 number = 0;
         std::string action;
         words >> number >> action;
+        if (action == "scheme") {
+          scheme = number;
+          g_dbus_connection_emit_signal(
+              static_cast<GDBusConnection*>(data), nullptr, kPortalPath,
+              "org.freedesktop.portal.Settings", "SettingChanged",
+              g_variant_new("(ssv)", "org.freedesktop.appearance",
+                            "color-scheme", g_variant_new_uint32(scheme)),
+              nullptr);
+          return G_SOURCE_CONTINUE;
+        }
         g_dbus_connection_emit_signal(
             static_cast<GDBusConnection*>(data), nullptr, kPath, kName,
             "ActionInvoked", g_variant_new("(us)", number, action.c_str()),

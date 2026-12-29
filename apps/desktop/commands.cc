@@ -608,7 +608,7 @@ void MainFrame::VimCommand() {
 }
 
 void MainFrame::ThemeCommand() {
-  settings_.light_theme = !settings_.light_theme;
+  ToggleTheme(settings_);
   ChangeSettings();
 }
 

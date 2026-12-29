@@ -73,7 +73,7 @@ date, `M` moves a task to a list, `Ctrl+Z` undoes and `Esc` goes back to the not
 through the lists, and the other letters are [those of the terminal app](terminal.md).
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
-your main one. They cover the language, opening on *Home*, Vim mode, dark or light theme, accent colour, zoom, title bar, editor font
+your main one. They cover the language, opening on *Home*, Vim mode, the theme (that of your system, light or dark), accent colour, zoom, title bar, editor font
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
 autosave delay, automatic sync, [running with the window closed](sync.md#while-you-work) and [reminders](writing.md#reminders). *Sync Now* is in the Devices menu and the command palette.
 

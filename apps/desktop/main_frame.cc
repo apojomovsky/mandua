@@ -38,6 +38,7 @@
 #include "desktop/popup.h"
 #include "desktop/question.h"
 #include "desktop/sync_dialog.h"
+#include "desktop/system_look.h"
 #include "desktop/theme.h"
 #include "desktop/trash_panel.h"
 
@@ -132,6 +133,11 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
       clock_(this),
       trash_check_(root_),
       visits_(root) {
+  ResolveTheme(settings_, SystemIsLight());
+  // Not while it is being told, as this makes everything again.
+  OnSystemLook([frame = wxWeakRef<MainFrame>(this)] {
+    if (frame) frame->CallAfter(&MainFrame::FollowSystem);
+  });
   ApplyTheme(settings_);
   SetMinSize(FromDIP(wxSize(640, 400)));
   const wxSize usual = FromDIP(wxSize(1200, 780));
@@ -212,6 +218,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
         passing_.clear();
         ShowConnection();
         trash_check_.Tick();
+        AskSystem();
         if (reload_later_) ReloadExternalChanges();
         if (Now().day != day_) RefreshBoard();
       },
@@ -220,6 +227,9 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
     if (!IsBeingDeleted()) {
       if (event.GetActive()) {
         ReloadExternalChanges();
+#ifndef __WXGTK__
+        FollowSystem();
+#endif
       } else {
         documents_->SaveAll();
         SaveLayout();
@@ -822,6 +832,23 @@ void MainFrame::ChangeSettings() {
   SaveSettings(root_, settings_);
   sync_->SetEnabled(settings_.auto_sync);
   CheckReminders();
+}
+
+void MainFrame::AskSystem() {
+#ifdef __WXGTK__
+  // It tells of changes, but may have been too late for the first window.
+  if (asked_again_) return;
+  asked_again_ = true;
+#endif
+  FollowSystem();
+}
+
+void MainFrame::FollowSystem() {
+  const bool light = settings_.light_theme;
+  ResolveTheme(settings_, settings_.theme == "system" && SystemIsLight());
+  if (settings_.light_theme == light) return;
+  ApplyAppearance();
+  UpdateState();
 }
 
 void MainFrame::SetZoom(int zoom) {

@@ -1251,6 +1251,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"set up…", "configurar…"},
     {"settings", "configuración"},
     {"subtitle", "subtítulo"},
+    {"system", "sistema"},
     {"text", "texto"},
     {"the desktop app is not installed",
      "la aplicación de escritorio no está instalada"},

@@ -336,18 +336,30 @@ TEST_CASE("notebook: the formatted note") {
   CHECK(blocks[2]["diagram"].get<std::string>().starts_with("pie"));
 }
 
+TEST_CASE("notebook: the theme is that of the phone until one is chosen") {
+  Phone phone;
+  CHECK(phone("settings")["light"] == false);
+  const auto dark = phone("colours");
+  CHECK(phone("followSystem", {{"light", true}})["light"] == true);
+  CHECK(phone("colours") != dark);
+  // Other settings do not change it.
+  CHECK(phone("changeSettings", {{"accent", "coral"}})["light"] == true);
+  CHECK(phone("changeSettings", {{"theme", "dark"}})["light"] == false);
+  CHECK(phone("followSystem", {{"light", true}})["light"] == false);
+}
+
 TEST_CASE("notebook: settings keep those of other apps") {
   Phone phone;
   std::filesystem::create_directories(phone.Root() / ".mandua");
   std::ofstream(phone.Root() / ".mandua/settings") << "vim=on\ntab_width=2\n";
   const auto now =
-      phone("changeSettings", {{"light", true}, {"accent", "green"}});
+      phone("changeSettings", {{"theme", "light"}, {"accent", "green"}});
   CHECK(now["light"] == true);
   CHECK(phone("colours")["accent"] == 0x1f673f);
   const auto file = Disk(phone, ".mandua/settings");
   CHECK(file.find("vim=on") != std::string::npos);
   CHECK(file.find("tab_width=2") != std::string::npos);
-  CHECK(file.find("light=on") != std::string::npos);
+  CHECK(file.find("theme=light") != std::string::npos);
 }
 
 TEST_CASE(

@@ -1,10 +1,11 @@
 <resources>
     <string name="app_name">Mandu\'a</string>
     <color name="launcher">#f6f6f1</color>
-    <color name="first">#1f1c1d</color>
+    <color name="first">#fffdfb</color>
+    <bool name="light">true</bool>
     <!-- Until the app draws its own. -->
     <style name="First" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/first</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
     </style>
 </resources>

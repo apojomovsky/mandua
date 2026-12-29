@@ -129,7 +129,7 @@ stop
 # The same, narrow and light.
 rm -rf -- "${usual:?}" "$HOME/.config/mandua"
 mkdir -p "$usual/.mandua"
-printf 'light=on\nzoom=3\n' >"$usual/.mandua/settings"
+printf 'theme=light\nzoom=3\n' >"$usual/.mandua/settings"
 start
 shot light
 xdotool getactivewindow windowsize 660 700

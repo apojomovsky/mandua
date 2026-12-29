@@ -71,12 +71,27 @@ mkdir -p "$shots" "$notes/.mandua" "$other"
 printf '# Shared\n' >"$notes/shared.md"
 echo 'start_home=off' >"$notes/.mandua/settings"
 mkfifo "$work/touch"
-"$(dirname "$app")/mandua-stand-in" <>"$work/touch" >"$said" &
+"$(dirname "$app")/mandua-stand-in" 2 <>"$work/touch" >"$said" &
 desktop=$!
 . "$(dirname "$0")/window_manager.sh"
 
 # With nobody to stay for, closing the window ends the app.
+# The desktop is light, and so is the app, until the desktop is dark.
+colour() { import -window root -crop 1x1+600+500 -format '%[fx:int(100*luminance)]' info:; }
+looks() { [ "$(colour)" -gt 50 ] && is=light || is=dark; [ "$is" = "$1" ]; }
 start
+eventually looks light
+import -window root "$shots/light.png"
+echo "1 scheme" >"$work/touch"
+eventually looks dark
+echo "2 scheme" >"$work/touch"
+eventually looks light
+# Whoever chooses one keeps it.
+key ctrl+shift+p
+xdotool type --delay 30 "light theme"
+key Return
+eventually looks dark
+eventually grep -qx theme=dark "$notes/.mandua/settings"
 close_window
 eventually gone
 [ "$(icons)" = 0 ] || fail "there is an icon with no device"

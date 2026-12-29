@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -32,7 +33,6 @@ struct Name {
 
 constexpr Flag kFlags[] = {
     {"vim", &Settings::vim_mode},
-    {"light", &Settings::light_theme},
     {"line_numbers", &Settings::line_numbers},
     {"wrap", &Settings::word_wrap},
     {"sidebar", &Settings::sidebar_visible},
@@ -60,6 +60,7 @@ constexpr Number kNumbers[] = {
 };
 
 const Name kNames[] = {
+    {"theme", &Settings::theme},
     {"accent", &Settings::accent},
     {"language", &Settings::language},
     {"font", &Settings::editor_font},
@@ -129,9 +130,24 @@ void Apply(Settings& settings, const Lines& lines) {
     const std::string_view view = line;
     Apply(settings, view.substr(0, equals), view.substr(equals + 1));
   }
+  if (std::find(std::begin(kThemeNames), std::end(kThemeNames),
+                settings.theme) == std::end(kThemeNames)) {
+    settings.theme = kThemeNames[0];
+  }
+  ResolveTheme(settings, /*system_light=*/false);
 }
 
 }  // namespace
+
+void ResolveTheme(Settings& settings, bool system_light) {
+  settings.light_theme =
+      settings.theme == "light" || (settings.theme == "system" && system_light);
+}
+
+void ToggleTheme(Settings& settings) {
+  settings.light_theme = !settings.light_theme;
+  settings.theme = settings.light_theme ? "light" : "dark";
+}
 
 Settings LoadSettings(const std::filesystem::path& root) {
   Settings settings;

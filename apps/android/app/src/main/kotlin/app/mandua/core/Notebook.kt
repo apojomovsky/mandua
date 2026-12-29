@@ -268,6 +268,9 @@ data class Block(
 
 @Serializable
 data class Settings(
+    /** What was chosen: `system`, `light` or `dark`. */
+    val theme: String = "system",
+    /** Whether it is light now, which the core works out. */
     val light: Boolean = false,
     val accent: String = "coral",
     val livePreview: Boolean = true,
@@ -754,6 +757,10 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun reminded(tag: String): DueRow? = callOrNull("reminded") { put("tag", tag) }
 
     fun settings(): Settings = call("settings")
+
+    /** Tells whether the phone is [light]. @return the settings, with the theme in use. */
+    fun followSystem(light: Boolean): Settings =
+        json.decodeFromJsonElement(ask("followSystem", buildJsonObject { put("light", light) }))
 
     fun changeSettings(settings: Settings): Settings =
         json.decodeFromJsonElement(
