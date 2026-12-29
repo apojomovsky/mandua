@@ -6,37 +6,7 @@ permissions:
   actions: read
   contents: read
 jobs:
-  before:
-    runs-on: windows-2025
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: mandua-windows-trial
-          path: app
-          run-id: 52489606424
-          github-token: ${{ github.token }}
-      - run: ./scripts/windows_pictures.ps1 app pictures 2
-        shell: pwsh
-      - if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: before
-          path: pictures
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: ./.github/actions/dev-image
-      - run: make windows-trial
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: trial
-          path: .build/windows-trial
   after:
-    needs: build
     runs-on: windows-2025
     timeout-minutes: 10
     strategy:
@@ -48,6 +18,8 @@ jobs:
         with:
           name: trial
           path: trial
+          run-id: 52524610145
+          github-token: ${{ github.token }}
       - run: ./scripts/windows_pictures.ps1 trial/Mandua pictures ${{ matrix.steps }}
         shell: pwsh
       - if: always()

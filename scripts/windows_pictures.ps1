@@ -8,7 +8,8 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public static class Native {
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr kind);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int which);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect area);
   public struct Rect { public int Left, Top, Right, Bottom; }
@@ -32,7 +33,8 @@ public static class Native {
   }
 }
 "@
-[Native]::SetProcessDPIAware() | Out-Null
+# In real pixels, whatever the scale.
+[Native]::SetThreadDpiAwarenessContext([IntPtr]-4) | Out-Null
 if ($Steps -gt 0) {
   Set-DisplayResolution -Width 1920 -Height 1080 -Force
   Start-Sleep 2
@@ -42,10 +44,10 @@ if ($Steps -gt 0) {
 New-Item -ItemType Directory -Force $Out | Out-Null
 
 function Shot($Name) {
-  $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+  $size = New-Object System.Drawing.Size ([Native]::GetSystemMetrics(0)), ([Native]::GetSystemMetrics(1))
+  $picture = New-Object System.Drawing.Bitmap $size.Width, $size.Height
   $pen = [System.Drawing.Graphics]::FromImage($picture)
-  $pen.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+  $pen.CopyFromScreen([System.Drawing.Point]::Empty, [System.Drawing.Point]::Empty, $size)
   $picture.Save((Join-Path $Out "$Name.png"))
   $pen.Dispose()
 }
@@ -66,10 +68,9 @@ for ($i = 0; $i -lt 60 -and $program.MainWindowHandle -eq 0; $i++) {
 if ($program.MainWindowHandle -eq 0) { throw "The app does not open" }
 Start-Sleep 3
 [Native]::SetForegroundWindow($program.MainWindowHandle) | Out-Null
-$screen = [System.Windows.Forms.Screen]::PrimaryScreen
 $area = New-Object Native+Rect
 [Native]::GetWindowRect($program.MainWindowHandle, [ref]$area) | Out-Null
-"screen $($screen.Bounds.Width)x$($screen.Bounds.Height), window $($area.Left),$($area.Top) to $($area.Right),$($area.Bottom)"
+"screen $([Native]::GetSystemMetrics(0))x$([Native]::GetSystemMetrics(1)), window $($area.Left),$($area.Top) to $($area.Right),$($area.Bottom)"
 Shot "1-home"
 Press "{F10}"; Press "{DOWN}"; Shot "2-menu"
 Press "{RIGHT}"; Press "{RIGHT}"; Press "{RIGHT}"; Shot "3-menu-view"
