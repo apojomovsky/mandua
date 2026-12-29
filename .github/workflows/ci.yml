@@ -143,10 +143,16 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: ./.github/actions/android
+      - id: android
+        uses: ./.github/actions/android
       - run: make android-unit-test
       - if: github.ref == 'refs/heads/master'
         uses: actions/cache/save@v6.1.0
         with:
           path: .cache/ccache
           key: compiled-phone-${{ github.sha }}
+      - if: github.ref == 'refs/heads/master' && steps.android.outputs.libraries != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .cache/gradle/caches/modules-2
+          key: ${{ steps.android.outputs.libraries-key }}
