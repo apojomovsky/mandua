@@ -52,8 +52,8 @@ EXCUSED = [
     r"^(Reminders|App|Open|Notify|GetCapabilities|RequestName|ActionInvoked|ActivationToken)$",
     r"^(Close)?Notification(Closed)?$|^\n(Exec|Icon)=",
     r"^(Clang |Inter, Roboto, sans-serif|Cache-Control|ShowFolders|ShowItems)$",
-    # A function of Windows.
-    r"^RtlGetVersion$",
+    # A function and a look of Windows.
+    r"^(RtlGetVersion|(DarkMode_)?Explorer)$",
     # The folder of documents where none is configured, and part of the name of a font.
     r"^(Documents|Mono)$",
     # The note for tasks, which is the same whatever the language is.

@@ -86,6 +86,58 @@ Glide::Target ScrolledTarget(Window* window, std::function<void()> moved = {}) {
           }};
 }
 
+#ifdef __WXGTK__
+using ScrollBar = wxScrollBar;
+#else
+/** @brief Scroll bar in our colours, like that of GTK, for other systems. */
+class ScrollBar : public wxWindow {
+ public:
+  /** @brief Creates a vertical bar with nothing to scroll.
+   * @param parent Owning window, whose colour it has behind.
+   */
+  explicit ScrollBar(wxWindow* parent);
+
+  /** @brief Says what there is to scroll.
+   * @param position Position.
+   * @param thumb Visible part.
+   * @param range All that there is.
+   * @param page How far a click beside the thumb goes.
+   */
+  void SetScrollbar(int position, int thumb, int range, int page);
+
+  /** @brief Moves the thumb.
+   * @param position Position.
+   */
+  void SetThumbPosition(int position);
+
+  /** @brief Gets the position. @return As given last. */
+  [[nodiscard]] int GetThumbPosition() const { return position_; }
+
+  /** @brief Gets the visible part. @return As given last. */
+  [[nodiscard]] int GetThumbSize() const { return thumb_; }
+
+  /** @brief Gets all that there is. @return As given last. */
+  [[nodiscard]] int GetRange() const { return range_; }
+
+ protected:
+  wxSize DoGetBestClientSize() const override;
+
+ private:
+  wxRect Thumb() const;
+  void Paint();
+  void Press(wxMouseEvent& event);
+  void Drag(wxMouseEvent& event);
+  void Tell(int position);
+
+  int position_ = 0;
+  int thumb_ = 0;
+  int range_ = 0;
+  int page_ = 0;
+  // Where the thumb is held, from its top; -1 if it is not.
+  int held_ = -1;
+};
+#endif
+
 /** @brief Scrolls by pixels a window that can only scroll by larger steps.
  *
  * The window is a little taller than this one and is moved up by what its own
@@ -149,7 +201,7 @@ class SmoothView : public wxWindow {
   wxWindow* window_ = nullptr;
   Steps steps_;
   int spare_ = 0;
-  wxScrollBar* bar_;
+  ScrollBar* bar_;
   int position_ = 0;
   // As left by the last move, to notice those of the window itself.
   int step_ = 0;

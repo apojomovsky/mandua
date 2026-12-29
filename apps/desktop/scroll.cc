@@ -1,5 +1,7 @@
 #include "desktop/scroll.h"
 
+#include <wx/dcbuffer.h>
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -99,11 +101,101 @@ void Glide::Stop() {
   frames_.Stop();
 }
 
+#ifndef __WXGTK__
+namespace {
+
+int Scaled(int value, int by, int over) {
+  return static_cast<int>(std::lround(static_cast<double>(value) * by / over));
+}
+
+}  // namespace
+
+ScrollBar::ScrollBar(wxWindow* parent) : wxWindow(parent, wxID_ANY) {
+  SetBackgroundStyle(wxBG_STYLE_PAINT);
+  Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+    Paint();
+  });
+  Bind(wxEVT_LEFT_DOWN, &ScrollBar::Press, this);
+  Bind(wxEVT_LEFT_DCLICK, &ScrollBar::Press, this);
+  Bind(wxEVT_MOTION, &ScrollBar::Drag, this);
+  Bind(wxEVT_LEFT_UP, [this](wxMouseEvent&) {
+    held_ = -1;
+    if (HasCapture()) ReleaseMouse();
+  });
+  Bind(wxEVT_MOUSE_CAPTURE_LOST, [this](wxMouseCaptureLostEvent&) {
+    held_ = -1;
+  });
+}
+
+wxSize ScrollBar::DoGetBestClientSize() const {
+  return {Px(this, 10), -1};
+}
+
+void ScrollBar::SetScrollbar(int position, int thumb, int range, int page) {
+  position_ = position;
+  thumb_ = thumb;
+  range_ = range;
+  page_ = page;
+  Refresh();
+}
+
+void ScrollBar::SetThumbPosition(int position) {
+  position_ = position;
+  Refresh();
+}
+
+wxRect ScrollBar::Thumb() const {
+  const wxSize size = GetClientSize();
+  if (range_ <= thumb_) return {};
+  const int height =
+      std::min(std::max(Px(this, 40), Scaled(size.y, thumb_, range_)), size.y);
+  const int top = Scaled(size.y - height, position_, range_ - thumb_);
+  return {0, top, size.x, height};
+}
+
+void ScrollBar::Paint() {
+  wxAutoBufferedPaintDC dc(this);
+  dc.SetBackground(wxBrush(GetParent()->GetBackgroundColour()));
+  dc.Clear();
+  dc.SetPen(*wxTRANSPARENT_PEN);
+  dc.SetBrush(wxBrush(Colours().thumb));
+  dc.DrawRoundedRectangle(Thumb().Deflate(Px(this, 2)), Px(this, 3));
+}
+
+void ScrollBar::Press(wxMouseEvent& event) {
+  const wxRect thumb = Thumb();
+  const int y = event.GetY();
+  if (y < thumb.y) return Tell(position_ - page_);
+  if (y >= thumb.y + thumb.height) return Tell(position_ + page_);
+  held_ = y - thumb.y;
+  CaptureMouse();
+}
+
+void ScrollBar::Drag(wxMouseEvent& event) {
+  const int room = GetClientSize().y - Thumb().height;
+  if (held_ < 0 || room <= 0) return;
+  Tell(Scaled(event.GetY() - held_, range_ - thumb_, room));
+}
+
+void ScrollBar::Tell(int position) {
+  wxScrollEvent event(wxEVT_SCROLL_THUMBTRACK, GetId(),
+                      std::clamp(position, 0, std::max(range_ - thumb_, 0)),
+                      wxVERTICAL);
+  event.SetEventObject(this);
+  ProcessWindowEvent(event);
+}
+#endif
+
 SmoothView::SmoothView(wxWindow* parent)
     : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                wxBORDER_NONE),
-      bar_(new wxScrollBar(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                           wxSB_VERTICAL)),
+#ifdef __WXGTK__
+      bar_(new ScrollBar(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                         wxSB_VERTICAL)),
+#else
+      bar_(new ScrollBar(this)),
+#endif
+
       glide_(this, {[this] {
                       return position_;
                     },

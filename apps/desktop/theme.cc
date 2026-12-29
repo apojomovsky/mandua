@@ -1,6 +1,7 @@
 #include "desktop/theme.h"
 
 #ifdef __WXMSW__
+#include "desktop/controls_windows.h"
 #include "desktop/menus.h"
 #endif
 
@@ -272,6 +273,9 @@ void Dress(wxWindow* window) {
                                 : button ? theme.raised
                                          : theme.popup);
     }
+#ifdef __WXMSW__
+    DressControl(each);
+#endif
     for (auto* child : each->GetChildren()) self(self, child);
     each->Refresh();
   };

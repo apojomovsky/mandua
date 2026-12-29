@@ -20,6 +20,8 @@ uses Windows finds that its windows still behave as all the others there.
 - **The menus open from the row**, in our colours, by clicking or with `Alt` and their letter,
   unless that is a shortcut. With one open, the pointer or the arrows go to the next. `F10` opens
   the first.
+- **Fields, buttons, ticks and the scroll bars of notes** are drawn as on Linux. The scroll bars
+  of dialogs are the dark or light ones of Windows.
 - **Dialogs** have the title bar of Windows in the colours of the theme, where Windows allows it.
 
 ## Left out for now
