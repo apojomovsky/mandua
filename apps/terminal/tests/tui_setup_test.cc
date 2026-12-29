@@ -9,6 +9,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/notes_folder.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
@@ -390,6 +391,16 @@ TEST_CASE("terminal devices: they are listed, named and added") {
     // This one is not removed from here.
     app.Type("d");
     CHECK_FALSE(app.Says("Remove"));
+  }
+  SECTION("removing one takes the yes of Spanish") {
+    mandua::Speak("es");
+    app.Type("d");
+    const bool asked = app.Says("s quitar");
+    app.Type("s");
+    const bool removed = app.Shows("Sincronizado") && !app.Says("My phone");
+    mandua::Speak("en");
+    CHECK(asked);
+    CHECK(removed);
   }
   SECTION("with the mouse") {
     app.Click("laptop");

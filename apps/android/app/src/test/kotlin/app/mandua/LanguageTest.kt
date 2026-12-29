@@ -37,8 +37,14 @@ class LanguageTest : RealCore() {
         val one = "Now it is {1}, with the links of {0} note"
         val many = "Now it is {1}, with the links of {0} notes"
         Language.speak(root, "es")
-        assertEquals("Ahora es a, con los enlaces de 1 nota", trn(1, one, many, "a"))
-        assertEquals("Ahora es a, con los enlaces de 2 notas", trn(2, one, many, "a"))
+        assertEquals(
+            "Ahora se llama a; se actualizaron los enlaces de 1 nota",
+            trn(1, one, many, "a"),
+        )
+        assertEquals(
+            "Ahora se llama a; se actualizaron los enlaces de 2 notas",
+            trn(2, one, many, "a"),
+        )
     }
 
     @Test
