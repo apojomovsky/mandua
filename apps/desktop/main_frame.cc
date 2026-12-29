@@ -35,6 +35,7 @@
 #include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/palette.h"
+#include "desktop/popup.h"
 #include "desktop/question.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/system_look.h"
@@ -217,7 +218,8 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
         passing_.clear();
         ShowConnection();
         trash_check_.Tick();
-        FollowSystem();
+        AskSystem();
+        if (reload_later_) ReloadExternalChanges();
         if (Now().day != day_) RefreshBoard();
       },
       clock_.GetId());
@@ -225,7 +227,9 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
     if (!IsBeingDeleted()) {
       if (event.GetActive()) {
         ReloadExternalChanges();
+#ifndef __WXGTK__
         FollowSystem();
+#endif
       } else {
         documents_->SaveAll();
         SaveLayout();
@@ -830,6 +834,15 @@ void MainFrame::ChangeSettings() {
   CheckReminders();
 }
 
+void MainFrame::AskSystem() {
+#ifdef __WXGTK__
+  // It tells of changes, but may have been too late for the first window.
+  if (asked_again_) return;
+  asked_again_ = true;
+#endif
+  FollowSystem();
+}
+
 void MainFrame::FollowSystem() {
   const bool light = settings_.light_theme;
   ResolveTheme(settings_, settings_.theme == "system" && SystemIsLight());
@@ -1321,7 +1334,10 @@ void MainFrame::Popup(const std::vector<Choice>& choices) {
       menu.Append(id, label);
     }
   }
-  const int chosen = GetPopupMenuSelectionFromUser(menu);
+  const int chosen = [&] {
+    const MenuOpen open;
+    return GetPopupMenuSelectionFromUser(menu);
+  }();
   if (chosen > 0 && chosen <= id) {
     Guard(choices[static_cast<std::size_t>(chosen - 1)].second);
   }
@@ -1567,6 +1583,9 @@ void MainFrame::Find(bool forward) {
 }
 
 void MainFrame::ReloadExternalChanges() {
+  // A note that is gone closes, and the answer may be for it.
+  reload_later_ = MenuOpen::Answering();
+  if (reload_later_) return;
   Guard([this] {
     workspace_.InvalidateIndex();
     documents_->Reload();

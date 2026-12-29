@@ -80,7 +80,7 @@ NOTE
 look() {
   theme=$1
   shift
-  printf 'start_home=off\nlight=%s\n' "$([ "$theme" = light ] && echo on || echo off)" >"$notes/.mandua/settings"
+  printf 'start_home=off\ntheme=%s\n' "$theme" >"$notes/.mandua/settings"
   "$app" "$notes" &
   pid=$!
   eventually xdotool search --onlyvisible --class mandua-gui

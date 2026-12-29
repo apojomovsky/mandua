@@ -24,4 +24,20 @@ class Popup : public wxDialog {
   Popup& operator=(const Popup&) = delete;
 };
 
+/** @brief Tells that a pop-up menu is open, for as long as it exists. */
+class MenuOpen {
+ public:
+  MenuOpen();
+  ~MenuOpen();
+  MenuOpen(const MenuOpen&) = delete;
+  MenuOpen& operator=(const MenuOpen&) = delete;
+
+  /** @brief Tells whether somebody is answering a dialog or a pop-up menu.
+   *
+   * What they were opened for has to stay until then.
+   * @return True if one of them is open.
+   */
+  [[nodiscard]] static bool Answering();
+};
+
 }  // namespace mandua::gui
