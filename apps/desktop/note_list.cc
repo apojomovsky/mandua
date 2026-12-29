@@ -368,6 +368,7 @@ void NoteList::Turn(bool right) {
 
 void NoteList::Paint() {
   wxAutoBufferedPaintDC buffer(this);
+  UseScaleOf(buffer, this);
   const bool all = marked_ && marked_->empty();
   buffer.SetBackground(
       wxBrush(all ? Colours().selection : Colours().*background_));

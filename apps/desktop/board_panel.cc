@@ -429,6 +429,7 @@ BoardPanel::Spot BoardPanel::SpotAt(const wxPoint& point) const {
 
 void BoardPanel::PaintTitle() {
   wxAutoBufferedPaintDC dc(this);
+  UseScaleOf(dc, this);
   const Theme& colours = Colours();
   dc.SetBackground(wxBrush(colours.surface));
   dc.Clear();
@@ -451,6 +452,7 @@ void BoardPanel::PaintTitle() {
 
 void BoardPanel::Paint() {
   wxAutoBufferedPaintDC buffer(list_);
+  UseScaleOf(buffer, list_);
   buffer.SetBackground(wxBrush(Colours().surface));
   buffer.Clear();
   wxGCDC dc(buffer);

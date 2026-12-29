@@ -8,6 +8,7 @@
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/choice.h>
+#include <wx/dc.h>
 #include <wx/dialog.h>
 #include <wx/panel.h>
 #include <wx/spinctrl.h>
@@ -290,6 +291,13 @@ wxFont UiFont(double points, wxFontWeight weight) {
 
 wxString Percentage(int zoom) {
   return wxString::Format("%d%%", ZoomPercent(zoom));
+}
+
+void UseScaleOf([[maybe_unused]] wxDC& dc,
+                [[maybe_unused]] const wxWindow* window) {
+#ifdef __WXMSW__
+  dc.GetImpl()->SetWindow(const_cast<wxWindow*>(window));
+#endif
 }
 
 int Px(const wxWindow* window, int dip) {

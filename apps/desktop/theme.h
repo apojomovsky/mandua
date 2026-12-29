@@ -99,6 +99,14 @@ inline constexpr double kRowScale = 1.4;
  */
 wxFont UiFont(double points, wxFontWeight weight = wxFONTWEIGHT_NORMAL);
 
+/** @brief Makes what is drawn first in memory have texts as large as in a
+ * window. On Windows they would have the scale that the screen had on logging
+ * in.
+ * @param dc Where it is drawn, before it is given a font.
+ * @param window Window that it is for.
+ */
+void UseScaleOf(wxDC& dc, const wxWindow* window);
+
 /** @brief Scales a length by the display density and the current zoom.
  * @param window Window the length belongs to.
  * @param dip Length in device-independent pixels at normal zoom.

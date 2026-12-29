@@ -260,6 +260,8 @@ class MainFrame : public wxFrame {
   bool PasteAttachment(Document& document);
   void InsertFileCommand();
   void KeepMaximized(bool maximized);
+  // Whether the usual size of the window is within the screen.
+  bool fits_ = true;
   void SaveLayout();
   void HandleShortcut(wxKeyEvent& event);
   void HandleClose(wxCloseEvent& event);

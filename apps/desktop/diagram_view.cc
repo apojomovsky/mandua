@@ -233,6 +233,7 @@ class DiagramCanvas final : public wxWindow {
 
   void Paint() {
     wxAutoBufferedPaintDC dc(this);
+    UseScaleOf(dc, this);
     const Theme& colours = Colours();
     dc.SetBackground(colours.surface);
     dc.Clear();
@@ -282,9 +283,14 @@ Diagrams& SharedDiagrams() {
     std::vector<std::filesystem::path> fonts;
     const std::filesystem::path program(
         wxStandardPaths::Get().GetExecutablePath().utf8_string());
+#ifdef __WXMSW__
+    constexpr const char* kKind = ".ttf";
+#else
+    constexpr const char* kKind = ".otf";
+#endif
     for (const char* style : {"Regular", "Italic", "Bold", "BoldItalic"}) {
       const auto font = program.parent_path() / "fonts" /
-                        ("Inter-" + std::string(style) + ".otf");
+                        ("Inter-" + std::string(style) + kKind);
       std::error_code ignored;
       if (std::filesystem::is_regular_file(font, ignored)) {
         fonts.push_back(font);

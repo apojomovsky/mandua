@@ -193,6 +193,7 @@ void TopRow::Parts::Lay(wxDC& dc) {
 
 void TopRow::Parts::Paint() {
   wxAutoBufferedPaintDC dc(row);
+  UseScaleOf(dc, row);
   Lay(dc);
   const Theme& colours = Colours();
   dc.SetBackground(wxBrush(colours.sidebar));

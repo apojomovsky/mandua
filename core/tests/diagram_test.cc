@@ -217,7 +217,9 @@ TEST_CASE("Diagrams cannot read files") {
 }
 
 TEST_CASE("Other alphabets are drawn with the fonts of the system") {
-#if defined(__ANDROID__) || defined(_WIN32)
+#if defined(_WIN32)
+  const std::filesystem::path inter = "fonts/Inter-Regular.ttf";
+#elif defined(__ANDROID__)
   // Beside the tests; the others are those of the device.
   const std::filesystem::path inter = "fonts/Inter-Regular.otf";
 #else

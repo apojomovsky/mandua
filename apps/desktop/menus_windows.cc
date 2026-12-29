@@ -25,9 +25,10 @@ constexpr DWORD kFirstDark = 18362;
 constexpr int kGap = 28;
 
 // Something to measure with; menus are measured before they have a window.
-wxSize Extent(const wxString& text) {
+wxSize Extent(const wxWindow* window, const wxString& text) {
   wxBitmap one(1, 1);
   wxMemoryDC dc(one);
+  UseScaleOf(dc, window);
   dc.SetFont(UiFont(10));
   return dc.GetTextExtent(text);
 }
@@ -47,8 +48,8 @@ void Measure(const wxMenuItem& item, MEASUREITEMSTRUCT& size) {
     return;
   }
   const wxString keys = KeysOf(item);
-  int width = Px(window, 30 + 24) + Extent(item.GetItemLabelText()).x;
-  if (!keys.empty()) width += Px(window, kGap) + Extent(keys).x;
+  int width = Px(window, 30 + 24) + Extent(window, item.GetItemLabelText()).x;
+  if (!keys.empty()) width += Px(window, kGap) + Extent(window, keys).x;
   size.itemWidth = static_cast<UINT>(width);
   size.itemHeight = static_cast<UINT>(Px(window, 27));
 }
@@ -62,6 +63,7 @@ void Draw(const wxMenuItem& item, const DRAWITEMSTRUCT& what) {
   // Whole and at once, so that it does not flicker.
   wxBitmap picture(whole.GetSize());
   wxMemoryDC dc(picture);
+  UseScaleOf(dc, window);
   dc.SetBackground(wxBrush(colours.popup));
   dc.Clear();
   const wxRect area(whole.GetSize());
@@ -104,6 +106,26 @@ void Draw(const wxMenuItem& item, const DRAWITEMSTRUCT& what) {
          static_cast<HDC>(dc.GetHDC()), 0, 0, SRCCOPY);
 }
 
+// The line around a menu, which Windows draws white once its items are ours.
+void PaintLine(HWND menu) {
+  auto* screen = GetWindowDC(menu);
+  RECT area;
+  GetWindowRect(menu, &area);
+  OffsetRect(&area, -area.left, -area.top);
+  auto* line = CreateSolidBrush(Colours().outline.GetPixel());
+  FrameRect(screen, &area, line);
+  DeleteObject(line);
+  ReleaseDC(menu, screen);
+}
+
+LRESULT CALLBACK PaintAround(HWND menu, UINT message, WPARAM first,
+                             LPARAM second, UINT_PTR /*id*/,
+                             DWORD_PTR /*data*/) {
+  const LRESULT result = DefSubclassProc(menu, message, first, second);
+  if (message == WM_NCPAINT) PaintLine(menu);
+  return result;
+}
+
 LRESULT CALLBACK Paint(HWND window, UINT message, WPARAM first, LPARAM second,
                        UINT_PTR /*id*/, DWORD_PTR /*data*/) {
   if (message == WM_MEASUREITEM) {
@@ -111,6 +133,13 @@ LRESULT CALLBACK Paint(HWND window, UINT message, WPARAM first, LPARAM second,
     if (size.CtlType == ODT_MENU && size.itemData != 0) {
       Measure(*reinterpret_cast<const wxMenuItem*>(size.itemData), size);
       return TRUE;
+    }
+  } else if (message == WM_ENTERIDLE && first == MSGF_MENU) {
+    // It is on the screen now, in a window that Windows uses for others later.
+    auto* menu = reinterpret_cast<HWND>(second);
+    if (menu != nullptr) {
+      SetWindowSubclass(menu, PaintAround, kPainter, 0);
+      PaintLine(menu);
     }
   } else if (message == WM_DRAWITEM) {
     const auto& what = *reinterpret_cast<const DRAWITEMSTRUCT*>(second);

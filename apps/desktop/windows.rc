@@ -6,8 +6,8 @@
 #include "windows_version.h"
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "windows.manifest"
 
-// The first one is that of the program.
-1 ICON "mandua.ico"
+// Windows shows the first one by name, and wxWidgets has its own, wxICON_AAA.
+AAA_MANDUA ICON "mandua.ico"
 
 1 VERSIONINFO
 FILEVERSION MANDUA_VERSION_NUMBERS

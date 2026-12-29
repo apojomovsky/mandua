@@ -67,6 +67,43 @@ END
 ENV PATH=/opt/mingw/bin:$PATH
 ENV CC= CXX= LDFLAGS=
 # The installer, and pictures for the icon.
-RUN apt-get update && apt-get install -y --no-install-recommends nsis librsvg2-bin \
+RUN apt-get update && apt-get install -y --no-install-recommends nsis librsvg2-bin fonttools \
     && rm -rf /var/lib/apt/lists/*
+# GDI+, which draws a part of the texts, does not know the curves of OpenType fonts.
+COPY <<'END' /opt/truetype.py
+import pathlib, sys
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont, newTable
+
+for path in pathlib.Path(sys.argv[1]).glob("*.otf"):
+    font = TTFont(path)
+    order, glyphs, drawn = font.getGlyphOrder(), font.getGlyphSet(), {}
+    for name in order:
+        pen = TTGlyphPen(None)
+        glyphs[name].draw(Cu2QuPen(pen, 1.0, reverse_direction=True))
+        drawn[name] = pen.glyph()
+    font["loca"] = newTable("loca")
+    font["glyf"] = glyf = newTable("glyf")
+    glyf.glyphOrder, glyf.glyphs = order, drawn
+    for name in order:
+        drawn[name].recalcBounds(glyf)
+        font["hmtx"][name] = (font["hmtx"][name][0], getattr(drawn[name], "xMin", 0))
+    maxp = font["maxp"]
+    maxp.tableVersion = 0x00010000
+    for name in ("maxTwilightPoints", "maxStorage", "maxFunctionDefs", "maxInstructionDefs",
+                 "maxStackElements", "maxSizeOfInstructions", "maxComponentElements"):
+        setattr(maxp, name, 0)
+    maxp.maxZones = 1
+    # Smooth at every size, as it has no instructions for small ones.
+    font["gasp"] = gasp = newTable("gasp")
+    gasp.version, gasp.gaspRange = 1, {0xFFFF: 0x000F}
+    del font["CFF "]
+    if "VORG" in font:
+        del font["VORG"]
+    font.sfntVersion = "\0\1\0\0"
+    font.save(path.with_suffix(".ttf"))
+    path.unlink()
+END
+RUN python3 /opt/truetype.py /opt/fonts
 RUN chmod -R a+rX /opt/mingw /opt/windows-merman /opt/windows-wx /opt/overlay

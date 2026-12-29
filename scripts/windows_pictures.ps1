@@ -1,6 +1,7 @@
 # Opens the app on Windows and takes pictures of it, to see how it really looks there.
-# Usage: windows_pictures.ps1 <folder of the app> <folder for the pictures>
-param([string]$App, [string]$Out)
+# Usage: windows_pictures.ps1 <folder of the app> <folder for the pictures> [steps of scale]
+# With 2 steps the screen goes from 100% to 150%, as if somebody changed it in the settings.
+param([string]$App, [string]$Out, [int]$Steps = 0)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
@@ -11,9 +12,33 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect area);
   public struct Rect { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint what, out uint paths, out uint modes);
+  [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint what, ref uint paths, byte[] path, ref uint modes, byte[] mode, IntPtr none);
+  [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(byte[] packet);
+  // What the settings of Windows do; it has no documented name.
+  public static int Scale(int steps) {
+    uint paths, modes;
+    GetDisplayConfigBufferSizes(2, out paths, out modes);
+    var path = new byte[72 * paths];
+    var mode = new byte[64 * modes];
+    int error = QueryDisplayConfig(2, ref paths, path, ref modes, mode, IntPtr.Zero);
+    if (error != 0) return error;
+    var packet = new byte[24];
+    BitConverter.GetBytes(-4).CopyTo(packet, 0);
+    BitConverter.GetBytes(24).CopyTo(packet, 4);
+    Array.Copy(path, 0, packet, 8, 12);
+    BitConverter.GetBytes(steps).CopyTo(packet, 20);
+    return DisplayConfigSetDeviceInfo(packet);
+  }
 }
 "@
 [Native]::SetProcessDPIAware() | Out-Null
+if ($Steps -gt 0) {
+  Set-DisplayResolution -Width 1920 -Height 1080 -Force
+  Start-Sleep 2
+  "scale: $([Native]::Scale($Steps))"
+  Start-Sleep 3
+}
 New-Item -ItemType Directory -Force $Out | Out-Null
 
 function Shot($Name) {

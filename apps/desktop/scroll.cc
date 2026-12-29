@@ -155,6 +155,7 @@ wxRect ScrollBar::Thumb() const {
 
 void ScrollBar::Paint() {
   wxAutoBufferedPaintDC dc(this);
+  UseScaleOf(dc, this);
   dc.SetBackground(wxBrush(GetParent()->GetBackgroundColour()));
   dc.Clear();
   dc.SetPen(*wxTRANSPARENT_PEN);

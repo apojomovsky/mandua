@@ -29,6 +29,7 @@ constexpr int kPictureWidth = 150;
 // This computer, with the border that tells it from other devices.
 void PaintPicture(wxWindow* window) {
   wxAutoBufferedPaintDC buffer(window);
+  UseScaleOf(buffer, window);
   const Theme& colours = Colours();
   buffer.SetBackground(wxBrush(colours.raised));
   buffer.Clear();
@@ -152,6 +153,7 @@ int WelcomePanel::Fit(int width) {
 
 void WelcomePanel::Paint() {
   wxAutoBufferedPaintDC buffer(this);
+  UseScaleOf(buffer, this);
   const Theme& colours = Colours();
   buffer.SetBackground(wxBrush(colours.surface));
   buffer.Clear();

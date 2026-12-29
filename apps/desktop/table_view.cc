@@ -112,6 +112,7 @@ wxBitmap TableView::Draw(const markdown::Block& table, int width) const {
   }
   const Theme& colours = Colours();
   wxMemoryDC dc(bitmap);
+  UseScaleOf(dc, window_);
   dc.SetPen(*wxTRANSPARENT_PEN);
   dc.SetBrush(wxBrush(colours.surface));
   dc.DrawRectangle(size);

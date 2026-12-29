@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "desktop/theme.h"
+
 namespace mandua::gui {
 
 Bar::Bar(wxWindow* parent, const Style& style)
@@ -167,6 +169,7 @@ void Bar::Restyle() {
 
 void Bar::Paint() {
   wxAutoBufferedPaintDC dc(this);
+  UseScaleOf(dc, this);
   dc.SetBackground(wxBrush(Colours().*style_.background));
   dc.Clear();
   dc.SetFont(GetFont());

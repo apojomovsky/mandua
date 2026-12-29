@@ -189,6 +189,7 @@ void FormatBar::ChooseStyle() {
 
 void FormatBar::Paint() {
   wxAutoBufferedPaintDC dc(this);
+  UseScaleOf(dc, this);
   const Theme& colours = Colours();
   dc.SetBackground(wxBrush(colours.surface));
   dc.Clear();
