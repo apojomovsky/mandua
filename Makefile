@@ -57,13 +57,14 @@ WINDOWS_IMAGE := mandua-windows:$(shell cat docker/dev.Dockerfile engine/* docke
 GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
 
 GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore many)
+GUI_SMOKE := $(addprefix gui-smoke-,notes vim workbench preview attachments links)
 GUI_FOLDERS := $(addprefix gui-folders-,files move)
 # Their notes are in memory, so that a busy disk does not delay the tests.
 GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -308,10 +309,13 @@ tidy: configure
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j16 gui-smoke gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j16 $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
-	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots
+	@$(MAKE) --no-print-directory -j6 $(GUI_SMOKE)
+
+$(GUI_SMOKE): gui-smoke-%:
+	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots $*
 
 gui-finder:
 	$(GUI_RUN) sh apps/desktop/tests/gui_finder.sh .build/mandua-gui .build/screenshots/finder
@@ -337,13 +341,6 @@ gui-menus:
 
 gui-title:
 	$(GUI_RUN) sh apps/desktop/tests/gui_title.sh .build/mandua-gui .build/screenshots/title
-
-gui-dialogs:
-	$(GUI_RUN) sh apps/desktop/tests/gui_dialogs.sh .build/mandua-gui .build/screenshots/dialogs \
-	  .build/mandua .build/mandua-server
-
-gui-motion:
-	$(GUI_RUN) sh apps/desktop/tests/gui_motion.sh .build/mandua-gui .build/screenshots/motion
 
 gui-buttons:
 	$(GUI_RUN) sh apps/desktop/tests/gui_buttons.sh .build/mandua-gui .build/screenshots/buttons

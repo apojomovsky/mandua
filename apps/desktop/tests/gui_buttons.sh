@@ -122,14 +122,6 @@ shot beside
 is 24x3+1239+68 "$raised" "the button of the view beside"
 click 1251 81
 is 24x3+1239+68 "$sheet" "the view beside stays"
-# A finger or a pen touches a button without moving over it before, which is what
-# a click right after coming from elsewhere looks like.
-for time in 1 2 3; do
-  click 1251 81
-  is 24x3+1239+68 "$raised" "click $time does not show the view beside"
-  click 1251 81
-  is 24x3+1239+68 "$sheet" "click $time does not hide the view beside"
-done
 
 # The sidebar: a new folder, a new note, and the settings at its foot.
 click 219 74

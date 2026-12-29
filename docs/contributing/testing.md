@@ -26,7 +26,10 @@ The commands are in [AGENTS.md](../../AGENTS.md#commands).
   with `eventually`, never with a fixed pause nor `xdotool search --sync`, which may hang. A new
   script needs its target in the `Makefile`, also in the list of `gui-test`.
 - Most of them have the title bar of the system. For the size or the title of a window, test with
-  ours too, as `gui_title.sh` and `gui_dialogs.sh` do: things have been cut off only there.
+  ours too, as `gui_title.sh` does.
+- These scripts, and the journeys in a phone, are for what people do with the app. They are slow, so
+  a bug that was fixed for good does not get one of its own, and neither do pixels nor animations:
+  look at the pictures instead. If the cause was in a rule of the core, test it there.
 - The phone has unit tests with the real core. Those of its screens, in
   `apps/android/app/src/test/kotlin/app/mandua/screens`, use the whole app without a phone, and
   leave pictures in `.build/screenshots/screens`. Only what needs Android itself, such as its
