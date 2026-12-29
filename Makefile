@@ -63,7 +63,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-trial help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-motion gui-title gui-dialogs gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -118,16 +118,22 @@ android-image: image
 	  sh scripts/android_image.sh $(IMAGE) $(ANDROID_IMAGE) .cache/engines && \
 	  { sh scripts/old_images.sh mandua-android | xargs -r docker rmi || true; }; }
 
-# A trial of the desktop app for Windows, in .build/windows-trial. Only made when asked
-# for: nothing else needs it, and its image is made from the development image.
-windows-trial: image
+# Compiles for Windows. Its image is made from the development image.
+windows-image: image
 	@docker image inspect $(WINDOWS_IMAGE) >/dev/null 2>&1 || { \
 	  docker build --target diagrams -t mandua-engine:windows -f docker/dev.Dockerfile engine && \
 	  docker build -t $(WINDOWS_IMAGE) --build-arg BASE=$(IMAGE) \
 	    --build-arg ENGINE=mandua-engine:windows - <docker/windows.Dockerfile && \
 	  docker rmi mandua-engine:windows >/dev/null && \
 	  { sh scripts/old_images.sh mandua-windows | xargs -r docker rmi || true; }; }
+
+# A trial of the desktop app for Windows, in .build/windows-trial.
+windows-trial: windows-image
 	docker run --rm $(DOCKER_OPTIONS) $(WINDOWS_IMAGE) sh scripts/windows.sh
+
+# The tests of the core for Windows, in .build/windows-tests/run. They have to run there.
+windows-tests: windows-image
+	docker run --rm $(DOCKER_OPTIONS) $(WINDOWS_IMAGE) sh scripts/windows.sh tests
 
 bootstrap:
 	git config --local core.hooksPath .githooks
