@@ -9,14 +9,23 @@ namespace mandua::sync {
 struct ServerAccess {
   /** @brief Address: `https://host[:port][/prefix]`, or `http://`. */
   std::string url;
-  /** @brief Secret of the server. */
+  /** @brief Credential of the device; an invitation in a code. */
   std::string token;
   /** @brief Whether unencrypted HTTP to other computers was accepted. */
   bool allow_http = false;
   /** @brief SHA-256 of the only public key accepted from the server, as bytes;
    * empty to require a certificate the system trusts. */
   std::string fingerprint = {};
+  /** @brief Hash of the last change of key that whoever made the code knew;
+   * empty if it was the server. */
+  std::string last_change = {};
 };
+
+/** @brief Makes a secret that lets one device join, for Remote::Invite and a
+ * code.
+ * @return Random secret in hexadecimal.
+ */
+[[nodiscard]] std::string NewInvitation();
 
 /** @brief Writes the code that gives a device access to a server.
  * @param server Server with its own certificate.

@@ -6,7 +6,6 @@
 
 #include "mandua/language.h"
 #include "mandua/settings.h"
-#include "mandua/sync/http.h"
 
 namespace mandua::sync {
 
@@ -16,7 +15,7 @@ Setup::Setup(std::filesystem::path root, std::function<void()> changed,
 
 Setup::~Setup() {
   // Creating a vault goes on, as the server may already have it.
-  if (remote_ && State().may_leave) remote_->Cancel();
+  if (joiner_ && State().may_leave) joiner_->Cancel();
   if (worker_.joinable()) worker_.join();
 }
 
@@ -53,35 +52,51 @@ void Setup::Connect(const ServerAccess& server) {
   }
 }
 
-void Setup::Start(ServerAccess server) {
-  remote_ = sync::Connect(server);
-  config_.server = std::move(server);
+void Setup::Start(const ServerAccess& server) {
+  joiner_ = std::make_unique<Joiner>(root_, server);
   Run([this](SetupState& next) {
-    const auto vault = remote_->Vault();
-    if (!vault) {
+    if (!joiner_->HasVault()) {
       next.step = SetupStep::kCreate;
       return;
     }
-    const auto before = LoadConfig(root_);
-    if (before && before->key.vault_id == vault->id) {
-      // Only the address or the code changed.
-      Save(before->key);
+    if (joiner_->Enter()) {
+      joiner_->Save();
       next.step = SetupStep::kDone;
       next.configured = true;
       return;
     }
-    next.combines = HoldsFiles(root_) && !remote_->List().empty();
+    next.combines = HoldsFiles(root_);
     next.step = SetupStep::kUnlock;
   });
 }
 
-void Setup::Unlock(std::string secret) {
-  if (!At(SetupStep::kUnlock)) return;
-  Run([this, secret = std::move(secret)](SetupState& next) {
-    Save(UnlockVault(*remote_, secret));
+void Setup::Keep(SetupState& next, std::string recovery) {
+  if (recovery.empty()) {
+    joiner_->Save();
     next.step = SetupStep::kDone;
     next.configured = true;
-  });
+    return;
+  }
+  // Shown whatever happens next, as nothing else can recover it.
+  next.recovery_key = std::move(recovery);
+  next.step = SetupStep::kRecovery;
+  next.may_leave = false;
+  try {
+    joiner_->Save();
+    next.configured = true;
+  } catch (const std::exception& error) {
+    next.error = error.what();
+  }
+}
+
+void Setup::Unlock(std::string secret) {
+  if (!At(SetupStep::kUnlock)) return;
+  Run(
+      [this, secret = std::move(secret)](SetupState& next) {
+        Keep(next, joiner_->Unlock(secret, cost_));
+        next.may_leave = next.step == SetupStep::kDone;
+      },
+      /*may_leave=*/false);
 }
 
 void Setup::Create(std::string passphrase, std::string_view repeated) {
@@ -89,18 +104,7 @@ void Setup::Create(std::string passphrase, std::string_view repeated) {
   if (passphrase != repeated) return Fail(Tr("The passphrases differ"));
   Run(
       [this, passphrase = std::move(passphrase)](SetupState& next) {
-        const auto created = CreateVault(*remote_, passphrase, cost_);
-        // Shown whatever happens next, as nothing else can recover it.
-        next.recovery_key = created.recovery_key;
-        next.step = SetupStep::kRecovery;
-        next.may_leave = false;
-        config_.key = created.key;
-        try {
-          Save(created.key);
-          next.configured = true;
-        } catch (const std::exception& error) {
-          next.error = error.what();
-        }
+        Keep(next, joiner_->Create(passphrase, cost_));
       },
       /*may_leave=*/false);
 }
@@ -109,7 +113,7 @@ void Setup::ConfirmSaved() {
   if (!At(SetupStep::kRecovery)) return;
   try {
     // Unless that failed before.
-    if (!State().configured) Save(config_.key);
+    if (!State().configured) joiner_->Save();
     const std::lock_guard lock(mutex_);
     state_ = {};
     state_.step = SetupStep::kDone;
@@ -120,11 +124,6 @@ void Setup::ConfirmSaved() {
     state_.error = error.what();
     state_.may_leave = true;
   }
-}
-
-void Setup::Save(const VaultKey& key) {
-  config_.key = key;
-  SaveConfig(root_, config_);
 }
 
 void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
@@ -192,18 +191,31 @@ StepText TextOf(const SetupState& state) {
              "and you can go on working meanwhile.")};
 }
 
-std::string DeviceCode(const std::filesystem::path& root) {
-  const auto config = LoadConfig(root);
-  if (!config) {
-    throw std::runtime_error(
-        Tr("Connect an always-on device first, to have one to share"));
-  }
-  if (config->server.fingerprint.empty()) {
-    throw std::runtime_error(
-        Tr("This folder was set up without a code. Give the other device the "
-           "same address and token"));
-  }
-  return ConnectionCode(config->server);
+Invitation::Invitation(std::filesystem::path root,
+                       std::function<void()> changed) {
+  worker_ =
+      std::thread([this, root = std::move(root), changed = std::move(changed)] {
+        InvitationState next{false, {}, {}};
+        try {
+          next.code = InviteDevice(root);
+        } catch (const std::exception& error) {
+          next.error = error.what();
+        }
+        {
+          const std::lock_guard lock(mutex_);
+          state_ = std::move(next);
+        }
+        if (changed) changed();
+      });
+}
+
+Invitation::~Invitation() {
+  worker_.join();
+}
+
+InvitationState Invitation::State() const {
+  const std::lock_guard lock(mutex_);
+  return state_;
 }
 
 bool OffersSetup(const std::filesystem::path& root) {

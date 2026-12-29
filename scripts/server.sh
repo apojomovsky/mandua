@@ -179,13 +179,13 @@ EOF
   fi
   echo
   if [ "$state" = update ]; then
-    echo "Updated the server on $place. Its notes and connection code are the same."
+    echo "Updated the server on $place. Its notes are the same."
     [ -z "$reached" ] || echo "Your devices keep working: there is nothing to do."
   else
     echo "The server is running on $place, and starts again after a reboot."
     echo "Its data is in $data there."
     echo
-    echo "Connection code, for each device. Treat it like a password:"
+    echo "Connection code, for one device and for a day. Treat it like a password:"
     echo "  $code"
     echo
   fi
@@ -198,8 +198,8 @@ this again with $(sh -c "$(common); option ADDRESS")"
   [ "$state" = new ] || return 0
   echo "This computer reaches it."
   connect_here && return
-  echo "On each device, open Mandu'a, choose Connect an Always-On Device and paste the code."
-  echo "To see it again: $(suggest server code)"
+  echo "On that device, open Mandu'a, choose Connect an Always-On Device and paste the code."
+  echo "For another device: $(suggest server code)"
 }
 
 # Offers to connect the notes of this computer, which saves pasting the code.
@@ -209,8 +209,8 @@ connect_here() {
   confirm "Connect the notes of this computer, in $NOTES, to it?" y || return 1
   MANDUA_CODE=$code sh -c "$CONNECT" || return 1
   echo
-  echo "On other devices, open Mandu'a, choose Connect an Always-On Device and paste the code."
-  echo "To see it again: $(suggest server code)"
+  echo "On other devices, open Mandu'a, choose Connect an Always-On Device and paste a new code."
+  echo "To get one: $(suggest server code)"
 }
 
 back_up() {

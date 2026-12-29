@@ -12,10 +12,17 @@
 
 /** @brief A server with its own certificate, on a loopback port. */
 struct TestServer {
-  TestServer() { http.WaitUntilReady(); }
+  /** @brief Credential of a device that is in already. */
+  static constexpr const char* kCredential =
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+  TestServer() {
+    store.Join("a-device", kCredential);
+    http.WaitUntilReady();
+  }
   ~TestServer() { Stop(); }
-  TestServer(const TestServer&) = delete;
-  TestServer& operator=(const TestServer&) = delete;
+  TestServer(TestServer&) = delete;
+  TestServer& operator=(TestServer&) = delete;
 
   /** @brief Stops answering. */
   void Stop() {
@@ -24,19 +31,22 @@ struct TestServer {
     thread.join();
   }
 
-  /** @brief Gets what a code of the server carries.
-   * @return Access with the right token and fingerprint.
+  /** @brief Gets the access of a device that is in already.
+   * @return Access with its credential and the right fingerprint.
    */
   [[nodiscard]] mandua::sync::ServerAccess Access() const {
-    return {"https://127.0.0.1:" + std::to_string(port), identity.token, false,
+    return {"https://127.0.0.1:" + std::to_string(port), kCredential, false,
             mandua::sync::Fingerprint(identity)};
   }
 
-  /** @brief Gets the code of the server.
+  /** @brief Makes a code for one more device, as the server does.
    * @return Connection code.
    */
-  [[nodiscard]] std::string Code() const {
-    return mandua::sync::ConnectionCode(Access());
+  [[nodiscard]] std::string Code() {
+    auto access = Access();
+    access.token = mandua::sync::NewInvitation();
+    store.Invite(access.token);
+    return mandua::sync::ConnectionCode(access);
   }
 
   TemporaryDirectory directory;

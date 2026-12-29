@@ -79,8 +79,11 @@ make --no-print-directory -s server-image agent-image \
   SERVER_IMAGE="$SERVER_IMAGE" AGENT_IMAGE="$AGENT_IMAGE" >/dev/null
 DATA="$work/server" PORT=$port ADDRESS=127.0.0.1 sh scripts/server.sh install \
   >"$work/log" || fail "no server"
-MANDUA_CODE=$(sh scripts/server.sh code)
-export MANDUA_CODE
+new_code() {
+  MANDUA_CODE=$(SERVER_NAME=${real_server:-$SERVER_NAME} sh scripts/server.sh code)
+  export MANDUA_CODE
+}
+new_code
 mkdir "$work/laptop" "$work/home" "$work/far home"
 home=$work/home
 notes=$home/mandua-notes
@@ -96,6 +99,7 @@ says "sync server is on that computer too" "did not explain what that means"
 # As if the server was elsewhere, from here on.
 real_server=$SERVER_NAME
 SERVER_NAME=mandua-no-server-$$
+new_code
 
 # Refusals change nothing.
 for directory in "~" / "$work"; do
@@ -196,6 +200,7 @@ says "was kept" "did not say what is installed"
 ask read_note '{"id":"plan"}' "" >"$work/log"
 says "for the trip" "a failed update broke it"
 # The vault is the same, so only the code is asked for.
+new_code
 printf "%s\n" "$MANDUA_CODE" | SETUP=1 agent install >"$work/log" 2>&1 ||
   fail "could not set up again"
 
@@ -227,6 +232,7 @@ cd "$FAR_HOME" && HOME=$FAR_HOME exec sh -c "$line"
 END
 chmod 755 "$work/bin/ssh"
 home="$work/far home"
+new_code
 printf '%s\n' "$MANDUA_CODE" "$passphrase" |
   FAR_HOME=$home PATH="$work/bin:$PATH" TARGET=me@far DIR="my notes" \
     sh scripts/agent.sh install >"$work/log" 2>&1 || fail "not through SSH"

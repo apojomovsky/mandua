@@ -4,10 +4,8 @@
 
 namespace mandua::sync {
 
-/** @brief What tells a server apart and proves that a device may use it. */
+/** @brief What tells a server apart. */
 struct Identity {
-  /** @brief Secret that devices present, in hexadecimal. */
-  std::string token;
   /** @brief Private key in DER. */
   std::string key;
   /** @brief Certificate for the key in DER, signed by itself. */

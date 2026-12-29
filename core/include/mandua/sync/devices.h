@@ -48,6 +48,33 @@ struct Device {
 void CheckIn(const std::filesystem::path& root, Remote& remote,
              const VaultKey& key);
 
+/** @brief Takes the changes of key that other devices made.
+ *
+ * Gives the server back those that it lost, as when it was restored from a
+ * backup.
+ * @param root Notes directory; its connection is updated if it has one.
+ * @param remote Server to use.
+ * @param key Unlocked vault, which gets the new keys.
+ * @return Whether there was any.
+ * @throws std::runtime_error if the server fails, or returned a change that no
+ * device of the vault made for this one.
+ */
+bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key);
+
+/** @brief Shuts a device out: the server refuses it, and what comes after is
+ * encrypted with a key that it does not get. Nothing is erased from it.
+ * @param root Notes directory; its connection is updated if it has one.
+ * @param remote Server to use.
+ * @param key Unlocked vault.
+ * @param id Device to remove.
+ * @return The vault with its new key.
+ * @throws std::invalid_argument if it is this device.
+ * @throws std::runtime_error if this device was never told to the server, or
+ * the server fails.
+ */
+VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
+                      VaultKey key, std::string_view id);
+
 /** @brief Gets the devices that share the vault.
  * @param root Notes directory.
  * @param remote Server to use.
@@ -153,8 +180,13 @@ class DeviceList {
    */
   void Rename(std::string id, std::string name);
 
+  /** @brief Removes a device and asks again.
+   * @param id Device to remove.
+   */
+  void Remove(std::string id);
+
  private:
-  void Run(std::function<void(Remote&, const VaultKey&)> work);
+  void Run(std::function<void(Remote&, VaultKey&)> work);
 
   const std::filesystem::path root_;
   const std::function<void()> changed_;
@@ -165,5 +197,17 @@ class DeviceList {
   bool leaving_ = false;
   std::thread worker_;
 };
+
+/** @brief Asks whether to remove a device, for people; say kRemovalHelp too.
+ * @param device The device.
+ * @return Question.
+ */
+[[nodiscard]] std::string RemovalQuestion(const Device& device);
+
+/** @brief What removing a device does and does not. */
+inline constexpr const char* kRemovalHelp = Mark(
+    "It stops receiving your notes. Those already on it stay there, and "
+    "whoever gets past its screen lock can read them. You can connect it again "
+    "whenever you want.");
 
 }  // namespace mandua::sync

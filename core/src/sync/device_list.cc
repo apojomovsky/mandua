@@ -50,7 +50,13 @@ void DeviceList::Rename(std::string id, std::string name) {
   });
 }
 
-void DeviceList::Run(std::function<void(Remote&, const VaultKey&)> work) {
+void DeviceList::Remove(std::string id) {
+  Run([this, id = std::move(id)](Remote& remote, VaultKey& key) {
+    key = RemoveDevice(root_, remote, key, id);
+  });
+}
+
+void DeviceList::Run(std::function<void(Remote&, VaultKey&)> work) {
   {
     const std::lock_guard lock(mutex_);
     if (state_.busy) return;
@@ -65,7 +71,7 @@ void DeviceList::Run(std::function<void(Remote&, const VaultKey&)> work) {
     bool unreachable = false;
     const auto now = std::chrono::system_clock::now();
     try {
-      const auto config = LoadConfig(root_);
+      auto config = LoadConfig(root_);
       if (!config) {
         throw std::runtime_error(Tr("Synchronization is not set up"));
       }
@@ -75,6 +81,7 @@ void DeviceList::Run(std::function<void(Remote&, const VaultKey&)> work) {
         if (leaving_) return;
         remote_ = remote;
       }
+      CatchUp(root_, *remote, config->key);
       if (work) work(*remote, config->key);
       devices = ListDevices(root_, *remote, config->key);
       if (devices) {

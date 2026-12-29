@@ -20,7 +20,9 @@
 #include "mandua/trash.h"
 
 #include "sqlite.h"
+#include "sync/changes.h"
 #include "sync/crypto.h"
+#include "sync/self.h"
 #include "sync/state.h"
 
 namespace mandua::sync {
@@ -391,10 +393,32 @@ bool HoldsFiles(const fs::path& root) {
   return !LocalFiles(root, 1).empty();
 }
 
-Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& key,
+Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& given,
                    const ProgressListener& progress) {
   const auto lock = Lock(root);
-  auto report = Run(root, remote, key, progress).Execute();
+  auto key = given;
+  const auto run = [&] {
+    CatchUp(root, remote, key);
+    return Run(root, remote, key, progress).Execute();
+  };
+  const auto again = [&] {
+    try {
+      return run();
+    } catch (const KeysChanged&) {
+      // A device was removed in between. What was done until then stays done.
+      return run();
+    }
+  };
+  Report report;
+  try {
+    report = again();
+  } catch (const Removed& removed) {
+    const auto self = FindSelf(State(root), key.vault_id);
+    if (self && TellsRemoval(key, removed.Change(), self->id)) throw;
+    throw std::runtime_error(
+        Tr("Your always-on device refuses this one, and does not prove that "
+           "another of your devices removed it"));
+  }
   const auto now = std::chrono::system_clock::now().time_since_epoch();
   State(root).Set(
       "synced_at",

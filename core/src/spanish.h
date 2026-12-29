@@ -33,6 +33,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"&Help", "A&yuda"},
     {"&Keep Editing", "&Seguir editando"},
     {"&Move to Trash", "&Mover a la papelera"},
+    {"&Remove", "&Quitar"},
     {"&Replace", "&Reemplazar"},
     {"&View", "&Ver"},
     {"(y/N)", "(s/N)"},
@@ -52,6 +53,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "Una / crea carpetas, como en trabajo/Plan"},
     {"A connection code starts with mandua://",
      "Un código de conexión empieza con mandua://"},
+    {"A device was removed; synchronize again",
+     "Se quitó un dispositivo; vuelve a sincronizar"},
     {"A folder cannot go inside itself",
      "Una carpeta no puede ir dentro de sí misma"},
     {"A folder named {0} already exists", "Ya existe una carpeta llamada {0}"},
@@ -116,6 +119,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "connect it again with its new code",
      "Otro dispositivo responde en esta dirección. Si reinstalaste el tuyo, "
      "vuelve a conectarlo con su nuevo código"},
+    {"Another device connected at the same time; try again",
+     "Otro dispositivo se conectó al mismo tiempo; vuelve a intentarlo"},
     {"Another folder before the / moves it",
      "Otra carpeta antes de la / la mueve"},
     {"Another synchronization is running",
@@ -267,6 +272,11 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Duplicate", "Duplicar"},
     {"Duplicate Note", "Duplicar nota"},
     {"EDIT", "EDITAR"},
+    {"Each device needs a new connection code. To get one: mandua server "
+     "code\nyou@host, or Add Another Device in an app that is connected.",
+     "Cada dispositivo necesita un código de conexión nuevo. Para obtenerlo: "
+     "mandua\nserver code usuario@equipo, o \"Agregar otro dispositivo\" en "
+     "una aplicación conectada."},
     {"Edit", "Editar"},
     {"Edit Source", "Editar el texto"},
     {"Edited on two devices: your version is in {0} (Esc to dismiss)",
@@ -403,6 +413,11 @@ inline constexpr Translation kSpanishTexts[] = {
      "Contiene {0}. Puedes restaurarla desde la papelera."},
     {"It is in a note, and stays there", "Está en una nota, y se queda ahí"},
     {"It is no longer in the trash", "Ya no está en la papelera"},
+    {"It stops receiving your notes. Those already on it stay there, and "
+     "whoever gets past its screen lock can read them. You can connect it "
+     "again whenever you want.",
+     "Deja de recibir tus notas. Las que ya tiene se quedan ahí, y quien logre "
+     "desbloquearlo puede leerlas. Puedes volver a conectarlo cuando quieras."},
     {"It unlocks your notes if you forget the passphrase. It is shown only "
      "now, so keep it somewhere safe.",
      "Desbloquea tus notas si olvidas la frase de contraseña. Se muestra solo "
@@ -444,6 +459,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Ln {0}, Col {1}", "Lín {0}, Col {1}"},
     {"Looking for changes…", "Buscando cambios…"},
     {"Made with", "Hecho con"},
+    {"Making a code…", "Creando un código…"},
     {"Mandu'a keeps your notes as Markdown files, on your computers only.\n\n  "
      "mandua [folder]               Open the terminal app; also mandua tui\n  "
      "mandua gui [folder]           Open the desktop app\n  mandua folder "
@@ -626,18 +642,20 @@ inline constexpr Translation kSpanishTexts[] = {
     {"On the Minute", "Al minuto"},
     {"On the other device choose Connect an Always-On Device and paste this "
      "code. It will also ask for the passphrase, or the recovery key.\n\nThe "
-     "code gives access to your always-on device: send it only to yourself.",
-     "En el otro dispositivo, elige \"Conectar un dispositivo siempre "
-     "encendido\" y pega este código. También te pedirá la frase de contraseña "
-     "o la clave de recuperación.\n\nEl código da acceso a tu dispositivo "
-     "siempre encendido: envíatelo solo a ti."},
+     "code connects one device and lasts a day. Until then it is like a "
+     "password: send it only to yourself.",
+     "En el otro dispositivo elige Conectar un dispositivo siempre encendido y "
+     "pega este código. También pedirá la frase de contraseña o la clave de "
+     "recuperación.\n\nEl código conecta un solo dispositivo y dura un día. "
+     "Hasta entonces es como una contraseña: envíatelo solo a ti."},
     {"On the other device, open Connect an Always-On Device and paste this "
-     "code, then enter your passphrase. Treat it like a password: send it only "
-     "through something you trust.",
-     "En el otro dispositivo, abre \"Conectar un dispositivo siempre "
-     "encendido\", pega este código y luego escribe tu frase de contraseña. "
-     "Trata el código como una contraseña: envíalo solo por un medio de "
-     "confianza."},
+     "code, then enter your passphrase. The code connects one device and lasts "
+     "a day. Treat it like a password: send it only through something you "
+     "trust.",
+     "En el otro dispositivo, abre Conectar un dispositivo siempre encendido, "
+     "pega este código y escribe tu frase de contraseña. El código conecta un "
+     "solo dispositivo y dura un día. Cuídalo como una contraseña: envíalo "
+     "solo por un medio de confianza."},
     {"On this phone, when they are due", "En este teléfono, cuando vencen"},
     {"Only notes can be copied", "Solo se pueden copiar notas"},
     {"Only on this computer", "Solo en esta computadora"},
@@ -717,7 +735,13 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Reminders of Mandu'a", "Recordatorios de Mandu'a"},
     {"Reminders with Mandu'a closed need it to be installed",
      "Para recordar con Mandu'a cerrado hay que instalarlo"},
+    {"Remove", "Quitar"},
     {"Remove Empty Folder", "Eliminar carpeta vacía"},
+    {"Remove this device from another one",
+     "Quita este dispositivo desde otro"},
+    {"Remove {0}", "Quitar {0}"},
+    {"Remove {0}?", "¿Quitar {0}?"},
+    {"Remove...", "Quitar..."},
     {"Removed elsewhere: {0}", "Se eliminó en otro lugar: {0}"},
     {"Removed folder {0}", "Se eliminó la carpeta {0}"},
     {"Removed {0}", "Eliminado: {0}"},
@@ -851,12 +875,6 @@ inline constexpr Translation kSpanishTexts[] = {
      "La carpeta assets contiene los adjuntos"},
     {"The connection code is not complete; copy all of it",
      "El código de conexión no está completo; cópialo entero"},
-    {"The connection code is the one that installing the server printed. To "
-     "see it\nagain: mandua server code you@host, or Add Another Device in an "
-     "app.",
-     "El código de conexión es el que apareció al instalar el servidor. Para "
-     "verlo\notra vez: mandua server code usuario@equipo, o \"Agregar otro "
-     "dispositivo\"\nen una aplicación."},
     {"The copy is damaged, so nothing was brought back",
      "La copia está dañada, así que no se recuperó nada"},
     {"The file cannot be read", "No se puede leer el archivo"},
@@ -886,8 +904,6 @@ inline constexpr Translation kSpanishTexts[] = {
     {"The server needs an update to tell which devices use it",
      "El servidor necesita una actualización para decir qué dispositivos lo "
      "usan"},
-    {"The server rejected the token. Connect again with its current code",
-     "El servidor rechazó el token. Vuelve a conectarte con su código actual"},
     {"The server returned altered content",
      "El servidor devolvió contenido alterado"},
     {"The server returned an unsafe file name",
@@ -949,10 +965,16 @@ inline constexpr Translation kSpanishTexts[] = {
      "nothing is deleted.",
      "Tanto este dispositivo como los otros tienen archivos: se combinarán y "
      "no se eliminará nada."},
+    {"This device has no key for what is new. Connect it again",
+     "Este dispositivo no tiene la clave de lo nuevo. Vuelve a conectarlo"},
     {"This device is connected. From now on it synchronizes by itself, and you "
      "can go on working meanwhile.",
      "Este dispositivo está conectado. Desde ahora se sincroniza por sí solo, "
      "y mientras tanto puedes seguir trabajando."},
+    {"This device was removed. Its notes are still here. To synchronize again, "
+     "connect it with a new code",
+     "Este dispositivo fue quitado. Sus notas siguen aquí. Para volver a "
+     "sincronizar, conéctalo con un código nuevo"},
     {"This diagram cannot be drawn", "No se puede dibujar este diagrama"},
     {"This diagram is too large to draw",
      "Este diagrama es demasiado grande para dibujarlo"},
@@ -977,6 +999,10 @@ inline constexpr Translation kSpanishTexts[] = {
      "Esta nota no tiene diagramas ni tablas anchas"},
     {"This note is no longer there", "Esta nota ya no está"},
     {"This note is read-only", "Esta nota es de solo lectura"},
+    {"This once, enter the passphrase and not the recovery key: you will get a "
+     "new recovery key",
+     "Por esta vez, escribe la frase de contraseña y no la clave de "
+     "recuperación: recibirás una clave de recuperación nueva"},
     {"This phone", "Este teléfono"},
     {"This task can only be ticked in the editor",
      "Esta tarea solo se puede marcar en el editor"},
@@ -998,6 +1024,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Toggle Vim Mode", "Activar o desactivar modo Vim"},
     {"Tomorrow", "Mañana"},
     {"Trash", "Papelera"},
+    {"Try Again", "Reintentar"},
     {"Try again.", "Inténtalo otra vez."},
     {"Turn On", "Activar"},
     {"Type It", "Escribir"},
@@ -1070,6 +1097,15 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Your always-on device cannot be reached. This is the list of {0}.",
      "No se puede llegar a tu dispositivo siempre encendido. Esta es la lista "
      "del {0}."},
+    {"Your always-on device does not know of a device that was removed. Was it "
+     "restored from a backup? Remove that device again, and use a new code",
+     "Tu dispositivo siempre encendido no sabe de un dispositivo que fue "
+     "quitado. ¿Se restauró desde un respaldo? Quita de nuevo ese dispositivo "
+     "y usa un código nuevo"},
+    {"Your always-on device does not know this one. A code connects one device "
+     "and lasts a day: connect again with a new one",
+     "Tu dispositivo siempre encendido no reconoce a este. Cada código conecta "
+     "un solo dispositivo y dura un día: vuelve a conectarte con uno nuevo"},
     {"Your always-on device has no connection code",
      "Tu dispositivo siempre encendido no tiene código de conexión"},
     {"Your always-on device is new. Choose a passphrase: it encrypts your "
@@ -1080,6 +1116,13 @@ inline constexpr Translation kSpanishTexts[] = {
      "never learns it. Your other devices will ask for it.",
      "Tu dispositivo siempre encendido es nuevo. La frase de contraseña cifra "
      "tus notas, y él nunca la conoce. Tus otros dispositivos la pedirán."},
+    {"Your always-on device refuses this one, and does not prove that another "
+     "of your devices removed it",
+     "Tu dispositivo siempre encendido rechaza a este, y no demuestra que otro "
+     "de tus dispositivos lo haya quitado"},
+    {"Your always-on device returned a key that none of your devices made",
+     "Tu dispositivo siempre encendido entregó una clave que ninguno de tus "
+     "dispositivos creó"},
     {"Your last edits could not be saved. Discard them?",
      "No se pudieron guardar tus últimos cambios. ¿Descartarlos?"},
     {"Your notes and tasks live with you", "Tus notas y tareas viven contigo"},
@@ -1173,7 +1216,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"pending", "pendiente"},
     {"quick open", "abrir rápido"},
     {"quote", "cita"},
-    {"r rename   a add   Esc close", "r renombrar   a agregar   Esc cerrar"},
+    {"r rename   d remove   a add   Esc close",
+     "r renombrar   d quitar   a agregar   Esc cerrar"},
     {"r rename  d trash", "r renombrar  d papelera"},
     {"received", "recibido"},
     {"reminds at the time", "avisa a la hora"},
@@ -1222,6 +1266,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"what is `{0}`?", "¿qué es `{0}`?"},
     {"y confirm  any other key cancels",
      "s confirmar  cualquier otra tecla cancela"},
+    {"y remove   Esc cancel", "y quitar   Esc cancelar"},
     {"your second brain", "tu segundo cerebro"},
     {"{0} answers", "{0} responde"},
     {"{0} answers, but nothing was synchronized yet",

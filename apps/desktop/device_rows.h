@@ -11,21 +11,24 @@
 
 namespace mandua::gui {
 
-/** @brief A list of devices, each with its drawing and a way to name it. */
+/** @brief A list of devices, each with its drawing and ways to name it and to
+ * remove it. */
 class DeviceRows : public wxScrolledCanvas {
  public:
   /** @brief Creates an empty list.
    * @param parent Owning window.
    * @param rename Called to name a device.
+   * @param remove Called to remove one that is not this.
    */
   DeviceRows(wxWindow* parent,
-             std::function<void(const sync::Device& device)> rename);
+             std::function<void(const sync::Device& device)> rename,
+             std::function<void(const sync::Device& device)> remove);
 
   /** @brief Replaces the devices, keeping the one that is selected.
    * @param devices What to list.
-   * @param can_rename Whether they can be named now.
+   * @param can_change Whether they can be named and removed now.
    */
-  void Show(std::vector<sync::Device> devices, bool can_rename);
+  void Show(std::vector<sync::Device> devices, bool can_change);
 
   /** @brief Gets how high it is with some devices.
    * @param count How many are in sight; may have a fraction.
@@ -46,18 +49,22 @@ class DeviceRows : public wxScrolledCanvas {
   void HandleKey(wxKeyEvent& event);
   void Point(const wxPoint& at);
   void Select(int row);
-  void Rename(int row);
-  // Where the word to click is, within a row.
-  wxRect Button(const wxRect& row) const;
+  // The words to click of a row.
+  enum class Word { kNone, kRename, kRemove };
+  void Press(int row, Word word);
+  wxRect Button(int row, Word word) const;
+  Word WordAt(int row, const wxPoint& at) const;
   int RowAt(int y) const;
   wxRect RowArea(int row) const;
 
   std::function<void(const sync::Device&)> rename_;
+  std::function<void(const sync::Device&)> remove_;
   std::vector<sync::Device> devices_;
-  bool can_rename_ = false;
+  bool can_change_ = false;
   int selected_ = 0;
-  // The row whose word to click has the pointer, or none.
+  // The word that has the pointer, and its row.
   int pointed_ = -1;
+  Word word_ = Word::kNone;
 };
 
 }  // namespace mandua::gui

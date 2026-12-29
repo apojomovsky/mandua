@@ -1,10 +1,18 @@
 // The HTTP protocol, both sides:
 //   GET/PUT /v1/vault             JSON, binary fields in hex
+//   PUT     /v1/vault/lock        the same, in place of one without a lock
+//   GET/PUT /v1/keys              changes of key: all of them, or the next one
+//   POST    /v1/devices           JSON {id, credential}: joins
+//   POST    /v1/invitations       a secret that lets one more device join
 //   GET     /v1/objects           JSON [[id, revision], ...]
 //   GET     /v1/objects/<id>      sealed bytes, revision in a header
 //   PUT     /v1/objects/<id>?base=<revision>
 //   The same three requests for /v1/records, which change nothing below
 //   GET     /v1/changes?since=<revision>  latest revision, once later
+// Every request carries the credential of a device. An invitation allows only
+// reading the vault and the changes of key, and joining. Answers: 401 to who is
+// not known, 403 to a device that was removed, with the change that did it, and
+// 412 to what was sealed with an earlier key.
 #include "mandua/sync/http.h"
 
 #ifdef _WIN32
@@ -27,6 +35,7 @@
 #include <nlohmann/json.hpp>
 
 #include "mandua/language.h"
+#include "mandua/sync/vault.h"
 
 #include "sync/crypto.h"
 #include "sync/tls.h"
@@ -41,6 +50,10 @@ constexpr const char* kObjectPath = "/v1/objects/([0-9a-f]{64})";
 constexpr const char* kRecordPath = "/v1/records/([0-9a-f]{64})";
 constexpr const char* kBinary = "application/octet-stream";
 constexpr const char* kJson = "application/json";
+constexpr const char* kBearer = "Bearer ";
+// 256 and 128 bits in hexadecimal.
+constexpr std::size_t kCredentialLetters = 64;
+constexpr std::size_t kInvitationLetters = 32;
 
 // Less than the minute after which many proxies give up.
 constexpr auto kLongestWait = std::chrono::seconds(25);
@@ -54,7 +67,8 @@ std::string Encode(const VaultRecord& vault) {
               {"operations", vault.operations},
               {"memory", vault.memory},
               {"passphrase", Hex(vault.passphrase_wrap)},
-              {"recovery", Hex(vault.recovery_wrap)}}
+              {"recovery", Hex(vault.recovery_wrap)},
+              {"lock", Hex(vault.lock)}}
       .dump();
 }
 
@@ -65,7 +79,8 @@ VaultRecord Decode(const std::string& text) {
           json.at("operations").get<std::uint64_t>(),
           json.at("memory").get<std::uint64_t>(),
           Unhex(json.at("passphrase").get<std::string>()),
-          Unhex(json.at("recovery").get<std::string>())};
+          Unhex(json.at("recovery").get<std::string>()),
+          Unhex(json.value("lock", ""))};
 }
 
 std::string Encode(const std::vector<RemoteObject>& objects) {
@@ -171,6 +186,35 @@ class HttpRemote : public Remote {
                .status == 201;
   }
 
+  bool RenewVault(const VaultRecord& vault) override {
+    return Check(Ready().Put(prefix_ + "/v1/vault/lock", Encode(vault), kJson),
+                 {201, 409})
+               .status == 201;
+  }
+
+  std::vector<std::string> Changes() override {
+    return Json::parse(Check(Ready().Get(prefix_ + "/v1/keys"), {200}).body)
+        .get<std::vector<std::string>>();
+  }
+
+  bool PutChange(std::string_view change) override {
+    return Check(Ready().Put(prefix_ + "/v1/keys", std::string(change), kJson),
+                 {201, 409})
+               .status == 201;
+  }
+
+  bool Join(std::string_view id, std::string_view credential) override {
+    const auto body = Json{{"id", id}, {"credential", credential}}.dump();
+    return Check(Ready().Post(prefix_ + "/v1/devices", body, kJson), {201, 409})
+               .status == 201;
+  }
+
+  void Invite(std::string_view invitation) override {
+    Check(Ready().Post(prefix_ + "/v1/invitations", std::string(invitation),
+                       "text/plain"),
+          {201});
+  }
+
   std::vector<RemoteObject> List() override {
     return DecodeList(Check(Ready().Get(prefix_ + "/v1/objects"), {200}).body);
   }
@@ -252,9 +296,17 @@ class HttpRemote : public Remote {
       if (result->status == status) return *result;
     }
     if (result->status == 401) {
-      throw std::runtime_error(
-          Tr("The server rejected the token. Connect again with its current "
-             "code"));
+      throw Refused(Tr(
+          "Your always-on device does not know this one. A code connects one "
+          "device and lasts a day: connect again with a new one"));
+    }
+    if (result->status == 403) {
+      throw Removed(Tr("This device was removed. Its notes are still here. To "
+                       "synchronize again, connect it with a new code"),
+                    result->body);
+    }
+    if (result->status == 412) {
+      throw KeysChanged(Tr("A device was removed; synchronize again"));
     }
     throw std::runtime_error(Tr("The server answered {0}", result->status));
   }
@@ -284,7 +336,7 @@ struct HttpServer::Impl {
   bool stopping = false;
 };
 
-HttpServer::HttpServer(Remote& storage, const Identity& identity)
+HttpServer::HttpServer(ServerStore& storage, const Identity& identity)
     : impl_(std::make_unique<Impl>()) {
   impl_->server = std::make_unique<httplib::SSLServer>([&identity](
                                                            SSL_CTX& context) {
@@ -296,19 +348,19 @@ HttpServer::HttpServer(Remote& storage, const Identity& identity)
   if (!impl_->server->is_valid()) {
     throw std::runtime_error(Tr("The server's certificate cannot be used"));
   }
-  Prepare(storage, identity.token);
+  Prepare(storage, {});
 }
 
-HttpServer::HttpServer(Remote& storage, const std::string& token)
+HttpServer::HttpServer(ServerStore& storage, const std::string& token)
     : impl_(std::make_unique<Impl>()) {
+  if (token.size() < 16) {
+    throw std::invalid_argument(Tr("The token needs at least 16 characters"));
+  }
   impl_->server = std::make_unique<httplib::Server>();
   Prepare(storage, token);
 }
 
-void HttpServer::Prepare(Remote& storage, const std::string& token) {
-  if (token.size() < 16) {
-    throw std::invalid_argument(Tr("The token needs at least 16 characters"));
-  }
+void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
   auto& server = *impl_->server;
   server.set_payload_max_length(kMaxObjectBytes);
   server.set_tcp_nodelay(true);
@@ -319,17 +371,92 @@ void HttpServer::Prepare(Remote& storage, const std::string& token) {
   for (const auto& object : storage.List()) {
     impl_->latest = std::max(impl_->latest, object.revision);
   }
+  // Whoever has the token of a server without encryption may always join.
+  const std::string open = token.empty() ? "" : Hash(token, {});
+  const auto secret_of = [](const httplib::Request& request) {
+    const auto header = request.get_header_value("Authorization");
+    return header.starts_with(kBearer)
+               ? header.substr(std::string_view(kBearer).size())
+               : std::string();
+  };
+  const auto is_open = [open](const std::string& secret) {
+    const auto given = Hash(secret, {});
+    return !open.empty() &&
+           sodium_memcmp(given.data(), open.data(), open.size()) == 0;
+  };
   // Runs before the body of a request is read.
-  const std::string expected = Hash("Bearer " + token, {});
-  server.set_pre_routing_handler([expected](const httplib::Request& request,
-                                            httplib::Response& response) {
-    const std::string given =
-        Hash(request.get_header_value("Authorization"), {});
-    if (sodium_memcmp(given.data(), expected.data(), expected.size()) == 0) {
-      return httplib::Server::HandlerResponse::Unhandled;
+  server.set_pre_routing_handler(
+      [&storage, secret_of, is_open](const httplib::Request& request,
+                                     httplib::Response& response) {
+        using Guest = ServerStore::Guest;
+        const auto secret = secret_of(request);
+        const auto known = is_open(secret) ? ServerStore::Known{Guest::kInvited}
+                                           : storage.Recognize(secret);
+        const bool joining =
+            (request.method == "GET" &&
+             (request.path == "/v1/vault" || request.path == "/v1/keys")) ||
+            (request.method == "POST" && request.path == "/v1/devices");
+        if (known.guest == Guest::kDevice ||
+            (known.guest == Guest::kInvited && joining)) {
+          return httplib::Server::HandlerResponse::Unhandled;
+        }
+        response.status = 401;
+        if (known.guest == Guest::kRemoved) {
+          response.status = 403;
+          response.set_content(known.change, kJson);
+        }
+        return httplib::Server::HandlerResponse::Handled;
+      });
+  server.set_exception_handler([](const httplib::Request&,
+                                  httplib::Response& response,
+                                  const std::exception_ptr& failure) {
+    try {
+      std::rethrow_exception(failure);
+    } catch (const KeysChanged&) {
+      response.status = 412;
+    } catch (...) {
+      response.status = 500;
     }
-    response.status = 401;
-    return httplib::Server::HandlerResponse::Handled;
+  });
+  server.Post("/v1/devices", [&storage, secret_of, is_open](
+                                 const httplib::Request& request,
+                                 httplib::Response& response) {
+    const auto json = Json::parse(request.body);
+    const auto id = json.at("id").get<std::string>();
+    const auto credential = json.at("credential").get<std::string>();
+    const auto secret = secret_of(request);
+    if (storage.Recognize(secret).guest == ServerStore::Guest::kDevice) {
+      response.status = storage.Join(id, secret) ? 201 : 409;
+      return;
+    }
+    if (id.empty() || credential.size() < kCredentialLetters) {
+      response.status = 400;
+      return;
+    }
+    const auto joined = is_open(secret)
+                            ? std::optional(storage.Join(id, credential))
+                            : storage.Redeem(secret, id, credential);
+    response.status = !joined ? 401 : *joined ? 201 : 409;
+  });
+  server.Post("/v1/invitations", [&storage](const httplib::Request& request,
+                                            httplib::Response& response) {
+    if (request.body.size() < kInvitationLetters) {
+      response.status = 400;
+      return;
+    }
+    storage.Invite(request.body);
+    response.status = 201;
+  });
+  server.Get("/v1/keys", [&storage](const auto&, httplib::Response& response) {
+    response.set_content(Json(storage.Changes()).dump(), kJson);
+  });
+  server.Put("/v1/keys", [&storage](const httplib::Request& request,
+                                    httplib::Response& response) {
+    response.status = storage.PutChange(request.body) ? 201 : 409;
+  });
+  server.Put("/v1/vault/lock", [&storage](const httplib::Request& request,
+                                          httplib::Response& response) {
+    response.status = storage.RenewVault(Decode(request.body)) ? 201 : 409;
   });
   server.Get("/v1/vault", [&storage](const auto&, httplib::Response& response) {
     if (const auto vault = storage.Vault()) {

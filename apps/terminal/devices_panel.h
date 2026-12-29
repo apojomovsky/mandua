@@ -73,6 +73,8 @@ class DevicesPanel : public ftxui::ComponentBase {
   void Move(int step);
   void Name();
   void Accept();
+  void AskToRemove();
+  [[nodiscard]] const sync::Device* Chosen() const;
   void Another();
 
   bool closed_ = false;
@@ -80,6 +82,8 @@ class DevicesPanel : public ftxui::ComponentBase {
   // The one selected, by its identifier as the list may change.
   std::string chosen_;
   bool naming_ = false;
+  // Whether removing the one selected is being asked.
+  bool removing_ = false;
   std::string name_;
   int cursor_ = 0;
   ftxui::Component input_;

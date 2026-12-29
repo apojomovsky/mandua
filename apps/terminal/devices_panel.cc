@@ -51,6 +51,7 @@ void DevicesPanel::Refresh() {
       })) {
     chosen_ = devices.front().id;
     naming_ = false;
+    removing_ = false;
   }
 }
 
@@ -82,6 +83,18 @@ void DevicesPanel::Accept() {
   list_.Rename(chosen_, name_);
 }
 
+const sync::Device* DevicesPanel::Chosen() const {
+  for (const auto& device : state_.devices) {
+    if (device.id == chosen_) return &device;
+  }
+  return nullptr;
+}
+
+void DevicesPanel::AskToRemove() {
+  const auto* device = Chosen();
+  removing_ = device && !device->ours && !state_.busy && state_.current;
+}
+
 void DevicesPanel::Another() {
   another_ = true;
   closed_ = true;
@@ -99,6 +112,14 @@ bool DevicesPanel::OnEvent(Event event) {
     }
     return true;
   }
+  if (removing_) {
+    if (event == Event::Character('y')) list_.Remove(chosen_);
+    if (event == Event::Character('y') || event == Event::Escape ||
+        event == Event::Character('n')) {
+      removing_ = false;
+    }
+    return true;
+  }
   if (event == Event::Escape || event == Event::Character('q')) {
     closed_ = true;
   } else if (event == Event::ArrowDown || event == Event::Character('j')) {
@@ -110,6 +131,8 @@ bool DevicesPanel::OnEvent(Event event) {
     Name();
   } else if (event == Event::Character('a')) {
     Another();
+  } else if (event == Event::Character('d') || event == Event::Delete) {
+    AskToRemove();
   }
   return true;
 }
@@ -123,7 +146,7 @@ void DevicesPanel::Paste(std::string text) {
 
 void DevicesPanel::Point(const ftxui::Mouse& mouse) {
   Refresh();
-  if (naming_) return;
+  if (naming_ || removing_) return;
   if (mouse.button == ftxui::Mouse::WheelDown) return Move(1);
   if (mouse.button == ftxui::Mouse::WheelUp) return Move(-1);
   if (mouse.button != ftxui::Mouse::Left ||
@@ -180,6 +203,20 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
                   size(HEIGHT, LESS_THAN, std::max(rows - kOtherRows, 3)));
     all.push_back(text(""));
   }
+  const auto finish = [&] {
+    auto box = hbox({text(" "), vbox(std::move(all)) | flex, text(" ")}) |
+               size(WIDTH, EQUAL, width + 2) | border |
+               bgcolor(Colours().sidebar) | clear_under;
+    return vbox(
+        {text(""), hbox({filler(), std::move(box), filler()}), filler()});
+  };
+  if (const auto* device = Chosen(); removing_ && device) {
+    all.push_back(paragraph(sync::RemovalQuestion(*device)) | bold);
+    all.push_back(paragraph(Tr(sync::kRemovalHelp)));
+    all.push_back(text(""));
+    all.push_back(text(Tr("y remove   Esc cancel")) | color(Colours().muted));
+    return finish();
+  }
   const bool wrong = state_.unreachable || !state_.error.empty();
   all.push_back(paragraph(sync::DeviceListNote(state_, now)) |
                 color(wrong ? Colours().warning : Colours().muted));
@@ -187,12 +224,9 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
   all.push_back(hbox({text(Tr("Add Another Device...")) |
                           color(Colours().accent) | reflect(add_box_),
                       filler(), text(Tr("Close")) | reflect(close_box_)}));
-  all.push_back(text(Tr("r rename   a add   Esc close")) |
+  all.push_back(text(Tr("r rename   d remove   a add   Esc close")) |
                 color(Colours().muted));
-  auto box = hbox({text(" "), vbox(std::move(all)) | flex, text(" ")}) |
-             size(WIDTH, EQUAL, width + 2) | border |
-             bgcolor(Colours().sidebar) | clear_under;
-  return vbox({text(""), hbox({filler(), std::move(box), filler()}), filler()});
+  return finish();
 }
 
 }  // namespace mandua

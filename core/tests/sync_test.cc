@@ -42,13 +42,16 @@ std::string Slurp(const fs::path& path) {
 struct Server {
   TemporaryDirectory directory;
   mandua::sync::ServerStore store{directory.Path() / "server.sqlite"};
-  mandua::sync::HttpServer http{store, kToken};
+  mandua::sync::HttpServer http{store, "for-whoever-joins"};
   int port = http.Bind("127.0.0.1", 0);
   std::thread thread{[this] {
     http.Serve();
   }};
 
-  Server() { http.WaitUntilReady(); }
+  Server() {
+    store.Join("a-device", kToken);
+    http.WaitUntilReady();
+  }
   ~Server() {
     http.Stop();
     thread.join();

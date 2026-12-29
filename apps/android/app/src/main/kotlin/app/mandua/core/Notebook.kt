@@ -384,6 +384,16 @@ data class Device(
     val details: String,
     val form: Form,
     val ours: Boolean = false,
+    /** What to ask before removing it. */
+    val removal: String = "",
+)
+
+/** Where making a code for another device is. */
+@Serializable
+data class Invitation(
+    val busy: Boolean = true,
+    val code: String = "",
+    val error: String = "",
 )
 
 @Serializable
@@ -402,6 +412,7 @@ enum class Event {
     Sync,
     Setup,
     Devices,
+    Invitation,
 }
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -421,6 +432,7 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
                     when (event.decodeToString()) {
                         "setup" -> Event.Setup
                         "devices" -> Event.Devices
+                        "invitation" -> Event.Invitation
                         else -> Event.Sync
                     }
                 )
@@ -768,7 +780,10 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     /** Messages in it are told once. */
     fun syncState(): SyncState = call("syncState")
 
-    fun deviceCode(): String = call("deviceCode")
+    /** Asks the server for a code that connects another device. */
+    fun beginInvitation(): Invitation = call("beginInvitation")
+
+    fun invitation(): Invitation = call("invitation")
 
     /** Asks the server for the devices, until [endDevices]. */
     fun beginDevices(): DevicesState = call("beginDevices")
@@ -780,6 +795,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("id", id)
             put("name", name)
         }
+
+    /** It gets nothing more from now on. */
+    fun removeDevice(id: String): DevicesState = call("removeDevice") { put("id", id) }
 
     fun endDevices(): Boolean = call("endDevices")
 
