@@ -21,6 +21,15 @@ trap cleanup EXIT
 mkdir -p "$out" "$notes"
 cp -R "$from/." "$notes"
 note="Projects/Balcony garden"
+# Always due around the day of the picture.
+day() { date -d "$1 day" +%F; }
+mkdir -p "$notes/Tasks"
+printf -- '- [ ] Answer the insurance letter due:%s\n- [ ] Call Ana about the keys due:%s at:17:30\n- [ ] Buy a shelf\n' \
+  "$(day -1)" "$(day 0)" >"$notes/Tasks.md"
+printf -- '# House\n\n- [ ] Pay rent due:%s at:21:00 every:month\n- [ ] Clean the gutters due:%s\n- [ ] Wash the curtains\n' \
+  "$(day 0)" "$(day 3)" >"$notes/Tasks/House.md"
+printf -- '# Work\n\n- [ ] Send the invoice due:%s\n- [ ] Prepare the meeting due:%s at:10:00\n' \
+  "$(day 0)" "$(day 1)" >"$notes/Tasks/Work.md"
 
 # A window that looks like a real one: with its server.
 connect() {
@@ -52,9 +61,12 @@ case $app in
       xdotool windowsize --sync "$window" 2200 1500 || true
       sleep 1
       # The cursor at the end, where it opens no source.
-      xdotool mousemove 1300 1330 click 1 mousemove 2540 1590
+      xdotool mousemove 1300 1330 click 1 key End mousemove 2540 1590
       sleep 2
       import -window "$window" "$out/desktop-$theme.png"
+      xdotool key ctrl+g mousemove 2540 1590
+      sleep 2
+      import -window "$window" "$out/tasks-$theme.png"
       kill "$gui"
       wait "$gui" || true
     done
@@ -84,6 +96,8 @@ case $app in
     sh "$here/../apps/android/scripts/emulator.sh" pictures -no-window -no-snapshot -wipe-data \
       -gpu swiftshader_indirect
     adb install "$5" >/dev/null
+    # Or it asks for it over the picture.
+    adb shell pm grant $id android.permission.POST_NOTIFICATIONS
     adb shell am start -W -n $id/app.mandua.MainActivity >/dev/null
     sleep 3
     adb shell am force-stop $id
@@ -110,6 +124,8 @@ case $app in
       adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
       sleep 2
     }
+    adb exec-out screencap -p >"$out/android-home.png"
+    tap Notes
     adb shell uiautomator dump /sdcard/window.xml >/dev/null
     adb shell cat /sdcard/window.xml | grep -q 'text="Balcony garden"' || tap Projects
     tap "Balcony garden"
