@@ -400,16 +400,11 @@ TEST_CASE("a device remembers its setup privately") {
   REQUIRE(loaded->server.url == "https://host");
   REQUIRE(loaded->server.fingerprint == "print");
   REQUIRE(loaded->key.key == "key");
-  const auto permissions =
-      fs::status(directory.Path() / ".mandua" / "sync.sqlite").permissions();
-  REQUIRE((permissions & (fs::perms::group_all | fs::perms::others_all)) ==
-          fs::perms::none);
+  REQUIRE(IsPrivate(directory.Path() / ".mandua" / "sync.sqlite"));
   const auto secrets = Connections();
   REQUIRE(secrets.size() == 1);
   for (const auto& place : {secrets.front(), secrets.front().parent_path()}) {
-    REQUIRE((fs::status(place).permissions() &
-             (fs::perms::group_all | fs::perms::others_all)) ==
-            fs::perms::none);
+    REQUIRE(IsPrivate(place));
   }
 }
 

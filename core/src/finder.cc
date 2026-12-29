@@ -76,7 +76,9 @@ Line BestLine(const std::u32string& text,
     }
     if (found.size() > most) {
       most = found.size();
-      best = {begin, end, std::move(marks)};
+      // Without the rest of a line end of Windows.
+      const bool cut = end > begin && text[end - 1] == U'\r';
+      best = {begin, cut ? end - 1 : end, std::move(marks)};
     }
     begin = end + 1;
   }

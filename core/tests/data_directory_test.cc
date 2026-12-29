@@ -39,11 +39,6 @@ std::string Content(const fs::path& database, const char* id) {
   return blob ? blob->data : "";
 }
 
-bool IsPrivate(const fs::path& path) {
-  return (fs::status(path).permissions() &
-          (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none;
-}
-
 }  // namespace
 
 TEST_CASE("only a mounted directory is safe for the server's data") {

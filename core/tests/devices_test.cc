@@ -242,10 +242,7 @@ TEST_CASE("the key of a device is only for its user, and outside the folder") {
   int files = 0;
   for (const auto& entry : fs::directory_iterator(keys)) {
     ++files;
-#ifndef _WIN32
-    CHECK((entry.status().permissions() &
-           (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
-#endif
+    CHECK(IsPrivate(entry.path()));
   }
   CHECK(files == 1);
 }
