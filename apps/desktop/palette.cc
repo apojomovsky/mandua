@@ -137,9 +137,11 @@ void Palette::Arrange() {
                     frame.width >= wide + Px(this, 40);
   const int above = query_->GetEffectiveMinSize().y + hint_->GetBestSize().y +
                     Px(this, 10) * 2 + Px(this, 12);
-  // As high as its rows, never fewer than three nor more than ten; its top
-  // stays where it is, so that it does not jump while typing.
-  const int shown = rows_ > 0 ? rows_ : std::clamp(count_, 3, 10);
+  // As high as its rows. One that chooses has from three to ten, or ten if it
+  // shows a note beside them. Its top stays where it is.
+  const int shown = rows_ > 0 ? std::min(rows_, count_)
+                    : peek    ? 10
+                              : std::clamp(count_, 3, 10);
   const wxSize size(peek ? wide : Px(this, kWidth),
                     above + shown * Px(this, 30) + Px(this, 8));
   if (preview_) {

@@ -23,13 +23,12 @@ DeviceDialog::DeviceDialog(wxWindow* parent, const std::filesystem::path& root)
   MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
-  auto* title = new wxStaticText(this, wxID_ANY, Tr("Add another device"));
-  title->SetFont(UiFont(14, wxFONTWEIGHT_BOLD));
   auto* help = new wxStaticText(this, wxID_ANY, Tr(sync::kDeviceHelp));
   help->Wrap(Px(this, kWidth));
   field_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
                           wxSize(-1, Px(this, 78)),
                           wxTE_READONLY | wxTE_MULTILINE | wxTE_CHARWRAP);
+  field_->SetMargins(wxPoint(Px(this, 10), Px(this, 6)));
   // There is a button to copy it.
   field_->DisableFocusFromKeyboard();
   status_ = new wxStaticText(this, wxID_ANY, "");
@@ -62,7 +61,6 @@ DeviceDialog::DeviceDialog(wxWindow* parent, const std::filesystem::path& root)
   buttons->Add(close);
   auto* column = new wxBoxSizer(wxVERTICAL);
   column->SetMinSize(Px(this, kWidth), -1);
-  column->Add(title, 0, wxBOTTOM, Px(this, 10));
   column->Add(help, 0, wxBOTTOM, Px(this, 16));
   column->Add(field_, 0, wxEXPAND | wxBOTTOM, Px(this, 8));
   column->Add(status_, 0, wxEXPAND | wxBOTTOM, Px(this, 20));
