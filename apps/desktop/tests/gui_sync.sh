@@ -70,8 +70,7 @@ setting() {
 }
 
 mkdir -p "$shots"
-openbox >/dev/null 2>&1 &
-wm=$!
+. "$(dirname "$0")/window_manager.sh"
 
 # Automatic sync: edits reach another device, and theirs appear here.
 export MANDUA_TOKEN=smoke-test-token-0123456789

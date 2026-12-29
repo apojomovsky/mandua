@@ -104,8 +104,7 @@ printf '# Groceries\n\n- yerba\n- mandió\n' >"$notes/Groceries.md"
 printf '# Yesterday\n' >"$notes/journal/2026-12-21.md"
 printf 'title\r\n\ttabbed\r\n' >"$notes/windows.md"
 
-openbox >/dev/null 2>&1 &
-wm=$!
+. "$(dirname "$0")/window_manager.sh"
 
 start
 shot 01-start

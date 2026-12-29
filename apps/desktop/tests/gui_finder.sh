@@ -55,8 +55,7 @@ printf 'nana\n' >"$notes/música/Canción.md"
   printf 'On the old map, a road.\n'
   seq -f 'Later %g' 1 100
 } >"$notes/Trip.md"
-openbox >/dev/null 2>&1 &
-wm=$!
+. "$(dirname "$0")/window_manager.sh"
 # It starts at the notes, and not at the home.
 grep -qs start_home "$notes/.mandua/settings" || {
   mkdir -p "$notes/.mandua"
