@@ -172,9 +172,14 @@ until curl -sk -o /dev/null "https://127.0.0.1:$port"; do
   [ "$tries" -gt 0 ] || fail "no server"
   sleep 0.1
 done
-MANDUA_CODE=$("$prefix/lib/mandua/mandua-server" "$work/server" code --address 127.0.0.1:$port)
+# Each one connects a single device.
+new_code() {
+  MANDUA_CODE=$("$prefix/lib/mandua/mandua-server" "$work/server" code --address 127.0.0.1:$port)
+  export MANDUA_CODE
+}
+new_code
 MANDUA_PASSPHRASE="correct horse"
-export MANDUA_CODE MANDUA_PASSPHRASE
+export MANDUA_PASSPHRASE
 mandua connect >"$work/log" 2>&1 || fail "could not connect"
 says "Connected. From now on ~/my notes" "did not say what was connected"
 mandua sync >"$work/log" || fail "could not synchronize"
@@ -202,6 +207,7 @@ if HOME="$work/new home" mandua sync >"$work/log" 2>&1; then
 fi
 says "mandua connect" "did not say how to connect a backup"
 echo "# Restored" >"$work/new home/mandua-notes/restored.md"
+new_code
 HOME="$work/new home" mandua connect >"$work/log" 2>&1 || fail "backup not connected"
 says "Sent 1, received 2, conflicts 0, pending 0" "restoring moved the wrong notes"
 grep -q changed "$work/new home/mandua-notes/one.md" || fail "kept an old note"
@@ -223,7 +229,8 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
   mandua mcp >"$work/log"
 says "synchronized with the user's server" "the agent does not know where it is"
 [ -f "$HOME/my notes/two.md" ] || fail "the agent could not write"
-MANDUA_CODE=$MANDUA_CODE mandua "$work/elsewhere" sync setup >/dev/null 2>&1
+new_code
+mandua "$work/elsewhere" sync setup >/dev/null 2>&1
 [ -f "$work/elsewhere/two.md" ] || fail "what the agent wrote did not arrive"
 mandua folder "$HOME/other" >/dev/null
 mandua agent install --yes --dir "$HOME/my notes" --read-only >"$work/log" 2>&1 </dev/null
@@ -344,7 +351,7 @@ export FAR
 PATH=$PATH:$real_path
 mandua server install me@far --address 127.0.0.1 --port 18795 >"$work/log" 2>&1 </dev/null ||
   fail "could not install a server"
-says "To see it again: mandua server code me@far" "did not name the command"
+says "For another device: mandua server code me@far" "did not name the command"
 [ -f "$FAR/mandua-server/server.sqlite" ] || fail "the server is not there"
 code=$(mandua server code me@far)
 if printf '%s\n' "$code" "correct horse" "correct horse" |

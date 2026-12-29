@@ -15,6 +15,7 @@
 #include "mandua/sync/http.h"
 #include "mandua/sync/server_store.h"
 #include "mandua/sync/sync.h"
+#include "mandua/sync/vault.h"
 
 #include "test_directory.h"
 
@@ -39,6 +40,7 @@ struct Server {
         thread([this] {
           http.Serve();
         }) {
+    store.Join("a-device", "0123456789abcdef0123456789abcdef");
     http.WaitUntilReady();
   }
   ~Server() {
@@ -52,8 +54,11 @@ struct Server {
   std::thread thread;
 };
 
+// Presented by every device of these tests; each server lets it in.
+constexpr const char* kInvitation = "0123456789abcdef0123456789abcdef";
+
 ServerAccess Access(const Identity& identity, int port) {
-  return {"https://127.0.0.1:" + std::to_string(port), identity.token, false,
+  return {"https://127.0.0.1:" + std::to_string(port), kInvitation, false,
           mandua::sync::Fingerprint(identity)};
 }
 
@@ -68,16 +73,21 @@ TEST_CASE("a connection code holds all a device needs") {
     access.url = address;
     const auto code = ConnectionCode(access);
     CHECK(code.starts_with("mandua://" + std::string(address + 8) + "/#"));
-    CHECK(code.size() == std::strlen(address) + 1 + 2 + 64);
+    CHECK(code.size() == std::strlen(address) + 1 + 2 + 86);
     CHECK(mandua::sync::LooksLikeCode(code));
     const auto read = ParseConnectionCode(" " + code + "\n");
     CHECK(read.url == address);
-    CHECK(read.token == identity.token);
+    CHECK(read.token == kInvitation);
     CHECK(read.fingerprint == access.fingerprint);
     CHECK_FALSE(read.allow_http);
+    CHECK(read.last_change.empty());
+    access.last_change = mandua::sync::ChangeHash("a change");
+    CHECK(ParseConnectionCode(ConnectionCode(access)).last_change ==
+          access.last_change);
+    access.last_change.clear();
   }
 
-  CHECK(mandua::sync::NewIdentity().token != identity.token);
+  CHECK(mandua::sync::NewInvitation() != mandua::sync::NewInvitation());
   CHECK(Fingerprint(mandua::sync::NewIdentity()) != access.fingerprint);
 }
 
@@ -116,7 +126,6 @@ TEST_CASE("a server keeps its identity, also in a backup") {
   const auto database = mandua::sync::ServerDatabase(directory.Path());
   const auto identity = ServerStore(database).GetIdentity();
   const auto again = ServerStore(database).GetIdentity();
-  CHECK(again.token == identity.token);
   CHECK(Fingerprint(again) == Fingerprint(identity));
 
   const auto backup = mandua::sync::BackUp(directory.Path());
@@ -124,7 +133,6 @@ TEST_CASE("a server keeps its identity, also in a backup") {
   mandua::sync::Restore(other.Path(), backup);
   const auto restored =
       ServerStore(mandua::sync::ServerDatabase(other.Path())).GetIdentity();
-  CHECK(restored.token == identity.token);
   CHECK(Fingerprint(restored) == Fingerprint(identity));
 }
 
@@ -151,9 +159,8 @@ TEST_CASE("two devices join with the same code and synchronize") {
 TEST_CASE("a server with another certificate never gets the token") {
   const TemporaryDirectory storage;
   const auto identity = mandua::sync::NewIdentity();
-  auto impostor = mandua::sync::NewIdentity();
+  const auto impostor = mandua::sync::NewIdentity();
   // Were the token sent, this server would accept it.
-  impostor.token = identity.token;
   const Server server(storage, impostor);
 
   const auto remote = mandua::sync::Connect(Access(identity, server.port));
@@ -178,10 +185,10 @@ TEST_CASE("without a code, only certificates the system trusts are accepted") {
   CHECK_THROWS(mandua::sync::Connect(access)->Vault());
 
   access = Access(identity, server.port);
-  access.token = "0123456789abcdef0123456789abcdef";
-  CHECK_THROWS_MATCHES(mandua::sync::Connect(access)->Vault(),
-                       std::runtime_error,
-                       MessageMatches(ContainsSubstring("rejected the token")));
+  access.token = std::string(32, 'x');
+  CHECK_THROWS_MATCHES(
+      mandua::sync::Connect(access)->Vault(), std::runtime_error,
+      MessageMatches(ContainsSubstring("does not know this one")));
 }
 
 #ifndef _WIN32

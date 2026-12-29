@@ -144,7 +144,7 @@ struct App {
 }  // namespace
 
 TEST_CASE("terminal setup: a vault is created and shared with a second one") {
-  const TestServer server;
+  TestServer server;
   const TemporaryDirectory first;
   const TemporaryDirectory second;
   {
@@ -183,11 +183,8 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     app.Click("I saved the recovery key");
     app.Click("Continue");
     REQUIRE(app.Says("First synchronization"));
-    app.status = {AutoState::kSyncing,
-                  {},
-                  {},
-                  false,
-                  mandua::sync::Progress{true, 3, 40}};
+    app.status = {AutoState::kSyncing, {}, {}};
+    app.status.progress = mandua::sync::Progress{true, 3, 40};
     CHECK(app.Says("Sending 3 of 40 files"));
     app.status = {AutoState::kIdle, {}, {}};
     app.status.report.uploaded = {"a.md"};
@@ -198,11 +195,13 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
 
     app.Command("Add Another");
     REQUIRE(app.Says("Add another device"));
-    CHECK_FALSE(app.Says(server.Code().substr(0, 30)));
+    REQUIRE(app.Shows("Show the code"));
     app.Press(Event::Return);
-    CHECK(app.copied == server.Code());
+    CHECK(mandua::sync::ParseConnectionCode(app.copied).fingerprint ==
+          server.Access().fingerprint);
+    CHECK_FALSE(app.Says(app.copied.substr(0, 60)));
     app.Click("Show the code");
-    CHECK(app.Says(server.Code().substr(0, 60)));
+    CHECK(app.Says(app.copied.substr(0, 60)));
     app.Press(Event::Escape);
     CHECK_FALSE(app.Says("Add another device"));
   }
@@ -263,7 +262,7 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
 
   app.Command("Add Another");
-  CHECK(app.Says("Connect an always-on device first"));
+  CHECK(app.Shows("Connect an always-on device first"));
 }
 
 TEST_CASE("terminal setup: a new folder can start here, and remembers it") {
@@ -332,7 +331,7 @@ TEST_CASE("terminal setup: a folder that has notes can be used") {
 }
 
 TEST_CASE("terminal devices: they are listed, named and added") {
-  const TestServer server;
+  TestServer server;
   const TemporaryDirectory here;
   const TemporaryDirectory there;
   const auto remote = mandua::sync::Connect(server.Access());
@@ -374,8 +373,23 @@ TEST_CASE("terminal devices: they are listed, named and added") {
   SECTION("adding one shows the code") {
     app.Type("a");
     CHECK(app.Says("Add another device"));
+    REQUIRE(app.Shows("Show the code"));
     app.Press(Event::Return);
-    CHECK(app.copied == server.Code());
+    CHECK(app.copied.starts_with("mandua://"));
+  }
+  SECTION("removing one is asked first") {
+    app.Type("d");
+    CHECK(app.Says("Remove My phone?"));
+    CHECK(app.Says("screen lock"));
+    app.Press(Event::Escape);
+    CHECK(app.Says("Up to date"));
+    app.Type("d");
+    app.Type("y");
+    REQUIRE(app.Shows("Up to date"));
+    CHECK_FALSE(app.Says("My phone"));
+    // This one is not removed from here.
+    app.Type("d");
+    CHECK_FALSE(app.Says("Remove"));
   }
   SECTION("with the mouse") {
     app.Click("laptop");
@@ -390,6 +404,21 @@ TEST_CASE("terminal devices: they are listed, named and added") {
     app.Press(Event::Escape);
     CHECK_FALSE(app.Says("These devices share"));
   }
+}
+
+TEST_CASE("terminal setup: a removed device is led to connecting again") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  const auto remote = mandua::sync::Connect(server.Access());
+  const auto key =
+      mandua::sync::CreateVault(*remote, kPassphrase, {1, 8U << 10U}).key;
+  mandua::sync::SaveConfig(folder.Path(), {server.Access(), key});
+  App app(folder.Path());
+  app.status = {AutoState::kFailed, "This device was removed", {}};
+  app.status.refused = true;
+  app.Type("s");
+  CHECK(app.Says("Connect your always-on device"));
+  CHECK(app.requests == 0);
 }
 
 TEST_CASE("terminal devices: without a server it offers to connect") {

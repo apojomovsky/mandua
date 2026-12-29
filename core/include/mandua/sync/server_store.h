@@ -26,8 +26,50 @@ class ServerStore : public Remote {
    */
   [[nodiscard]] Identity GetIdentity();
 
+  /** @brief Who presents a secret. */
+  enum class Guest {
+    /** @brief Nobody known. */
+    kNobody,
+    /** @brief Somebody who may join, and see the locked vault. */
+    kInvited,
+    /** @brief A device. */
+    kDevice,
+    /** @brief A device that was removed. */
+    kRemoved,
+  };
+
+  /** @brief Who presents a secret, and why it is refused if so. */
+  struct Known {
+    /** @brief Who. */
+    Guest guest = Guest::kNobody;
+    /** @brief Change of key that removed it, for kRemoved. */
+    std::string change = {};
+  };
+
+  /** @brief Finds out who presents a secret.
+   * @param secret Credential or invitation.
+   * @return Who it is.
+   */
+  [[nodiscard]] Known Recognize(std::string_view secret);
+
+  /** @brief Lets a device in with an invitation, which then is used up. The
+   * same device may repeat it, as it may have missed the answer.
+   * @param invitation Invitation.
+   * @param id Identifier of the device.
+   * @param credential Secret that it will present.
+   * @return Nothing if the invitation is of no use; false if that device was
+   * removed.
+   */
+  std::optional<bool> Redeem(std::string_view invitation, std::string_view id,
+                             std::string_view credential);
+
   std::optional<VaultRecord> Vault() override;
   bool CreateVault(const VaultRecord& vault) override;
+  bool RenewVault(const VaultRecord& vault) override;
+  std::vector<std::string> Changes() override;
+  bool PutChange(std::string_view change) override;
+  bool Join(std::string_view id, std::string_view credential) override;
+  void Invite(std::string_view invitation) override;
   std::vector<RemoteObject> List() override;
   std::optional<Blob> Get(std::string_view id) override;
   std::optional<std::int64_t> Put(std::string_view id, std::int64_t base,

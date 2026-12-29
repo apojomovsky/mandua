@@ -9,13 +9,14 @@
 
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
+#include "desktop/question.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
 namespace mandua::gui {
 namespace {
 
-constexpr int kWidth = 480;
+constexpr int kWidth = 560;
 // How much of the screen it may take before the list scrolls.
 constexpr double kTallest = 0.85;
 
@@ -34,9 +35,14 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   SetFont(UiFont(10));
   auto* help = new wxStaticText(this, wxID_ANY, Tr(sync::kDevicesHelp));
   help->Wrap(Px(this, kWidth));
-  rows_ = new DeviceRows(this, [this](const sync::Device& device) {
-    Rename(device);
-  });
+  rows_ = new DeviceRows(
+      this,
+      [this](const sync::Device& device) {
+        Rename(device);
+      },
+      [this](const sync::Device& device) {
+        Remove(device);
+      });
   dot_ = new wxStaticText(this, wxID_ANY, wxString(wxUniChar(0x25CF)));
   status_ = new wxStaticText(this, wxID_ANY, "");
   add_ = new wxButton(this, wxID_ANY, Tr("Add Another Device..."));
@@ -113,6 +119,17 @@ void DevicesDialog::Rename(const sync::Device& device) {
   const auto name = MainFrame::AskName(this, device.name);
   if (!name) return;
   list_.Rename(device.id, *name);
+  Follow();
+}
+
+void DevicesDialog::Remove(const sync::Device& device) {
+  if (!Question(this, Tr("Remove"),
+                {Utf(sync::RemovalQuestion(device)), Tr(sync::kRemovalHelp),
+                 Tr("&Remove"), Tr("&Cancel")})
+           .Ask()) {
+    return;
+  }
+  list_.Remove(device.id);
   Follow();
 }
 

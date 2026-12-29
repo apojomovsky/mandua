@@ -2269,7 +2269,9 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void SyncNow() {
-    if (!Connected() && !sync::DeviceJob(workspace_.Root()).ready()) {
+    const bool refused = host_.sync && host_.sync().refused;
+    if (refused ||
+        (!Connected() && !sync::DeviceJob(workspace_.Root()).ready())) {
       return SetUpSync();
     }
     if (host_.request) host_.request();

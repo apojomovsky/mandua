@@ -398,7 +398,7 @@ TEST_CASE("notebook: commands are those of a phone") {
 }
 
 TEST_CASE("notebook: two phones share notes through a server") {
-  const TestServer server;
+  TestServer server;
   Phone first;
   Phone second;
   const auto step = [](const char* wanted) {
@@ -426,7 +426,12 @@ TEST_CASE("notebook: two phones share notes through a server") {
   });
 
   second("beginSetup");
-  second("join", {{"code", first("deviceCode")}});
+  first("beginInvitation");
+  const auto invited = first.Until("invitation", [](const Json& state) {
+    return state["busy"] == false;
+  });
+  CHECK(invited["error"] == "");
+  second("join", {{"code", invited["code"]}});
   second.Until("setupState", step("unlock"));
   second("unlock", {{"secret", "wrong"}});
   const auto refused = second.Until("setupState", step("unlock"));
@@ -464,8 +469,18 @@ TEST_CASE("notebook: two phones share notes through a server") {
          {{"id", listed["devices"][1]["id"]}, {"name", "Tablet"}});
   listed = second.Until("devices", quiet);
   CHECK(listed["devices"][1]["name"] == "Tablet");
+  second("removeDevice", {{"id", listed["devices"][1]["id"]}});
+  listed = second.Until("devices", quiet);
+  CHECK(listed["devices"].size() == 1);
   second("endDevices");
   CHECK(second("devices")["devices"].empty());
+  // The other learns it, and has to be connected again.
+  Write(first, "plan", "too late");
+  first.Until("syncState", [](const Json& state) {
+    return state["state"] == "failed";
+  });
+  CHECK(first("requestSync") == false);
+  CHECK(Disk(second, "plan.md") == "changed");
 }
 
 TEST_CASE("notebook: a folder without a server has nothing to synchronize") {

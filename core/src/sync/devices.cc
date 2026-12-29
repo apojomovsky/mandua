@@ -16,9 +16,11 @@
 #include "mandua/dates.h"
 #include "mandua/places.h"
 
+#include "sync/changes.h"
 #include "sync/crypto.h"
 #include "sync/kept_devices.h"
 #include "sync/secret_files.h"
+#include "sync/self.h"
 #include "sync/state.h"
 
 namespace mandua::sync {
@@ -27,10 +29,7 @@ namespace {
 using Clock = std::chrono::system_clock;
 using Json = nlohmann::json;
 
-// Folder of the private keys, among the secrets of the user.
-constexpr const char* kKeys = "devices";
 // Settings of the folder.
-constexpr const char* kDevice = "device";
 constexpr const char* kCheckedIn = "checked_in";
 constexpr const char* kKept = "devices";
 // Kinds of statements: a device about itself, and any about the name of one.
@@ -39,19 +38,14 @@ constexpr const char* kName = "name";
 // How each form is written, in the order of DeviceForm.
 constexpr const char* kForms[] = {"computer", "phone", "tablet"};
 constexpr std::int64_t kBetweenCheckIns = 3600;
-constexpr std::size_t kIdBytes = 16;
 constexpr std::size_t kLongestName = 60;
 constexpr int kAttempts = 5;
-
-struct Self {
-  std::string id;
-  std::string public_key;
-  std::string secret_key;
-};
 
 struct Statement {
   std::string record;
   std::int64_t revision = 0;
+  // Number of the key that it is sealed with.
+  std::uint32_t number = 1;
   Json body;
 };
 
@@ -68,44 +62,6 @@ Clock::time_point Time(std::int64_t seconds) {
   constexpr std::int64_t last = 4102444800;
   return Clock::time_point(
       std::chrono::seconds(std::clamp<std::int64_t>(seconds, 0, last)));
-}
-
-std::string IdOf(std::string_view public_key) {
-  return Hex(Hash(public_key, {}).substr(0, kIdBytes));
-}
-
-Self FromSeed(const std::string& seed) {
-  Initialize();
-  if (seed.size() != crypto_sign_SEEDBYTES) {
-    throw std::runtime_error(Tr("The key of this device is damaged"));
-  }
-  Self self;
-  self.public_key.resize(crypto_sign_PUBLICKEYBYTES);
-  self.secret_key.resize(crypto_sign_SECRETKEYBYTES);
-  crypto_sign_seed_keypair(Bytes(self.public_key), Bytes(self.secret_key),
-                           Bytes(seed));
-  self.id = IdOf(self.public_key);
-  return self;
-}
-
-// Nothing if this folder has no identity in this vault, as when it was copied
-// from another computer.
-std::optional<Self> FindSelf(const State& state, const VaultKey& key) {
-  const auto name = state.Setting(kDevice);
-  const auto json = name ? ReadSecret(kKeys, *name) : std::nullopt;
-  if (!json || json->value("vault_id", "") != key.vault_id) return std::nullopt;
-  return FromSeed(Unhex(json->value("seed", "")));
-}
-
-Self MakeSelf(State& state, const VaultKey& key) {
-  const auto before = state.Setting(kDevice);
-  const auto name = NewSecretName();
-  const auto seed = RandomBytes(crypto_sign_SEEDBYTES);
-  WriteSecret(kKeys, name, {{"vault_id", key.vault_id}, {"seed", Hex(seed)}});
-  state.Set(kDevice, name);
-  state.Drop(kCheckedIn);
-  if (before) RemoveSecret(kKeys, *before);
-  return FromSeed(seed);
 }
 
 // A path cannot have these bytes, so no file has the identifier of a record.
@@ -126,19 +82,13 @@ std::string Signed(const VaultKey& key, std::string_view body) {
 std::string Write(const Self& self, const VaultKey& key, Json body) {
   body["by"] = self.id;
   const auto text = body.dump(-1, ' ', false, Json::error_handler_t::replace);
-  const auto message = Signed(key, text);
-  std::string signature(crypto_sign_BYTES, '\0');
-  crypto_sign_detached(Bytes(signature), nullptr, Bytes(message),
-                       message.size(), Bytes(self.secret_key));
-  return signature + text;
+  return Sign(self, Signed(key, text)) + text;
 }
 
 bool IsSignedBy(const std::string& public_key, const VaultKey& key,
                 std::string_view statement) {
-  if (public_key.size() != crypto_sign_PUBLICKEYBYTES) return false;
-  const auto message = Signed(key, statement.substr(crypto_sign_BYTES));
-  return crypto_sign_verify_detached(Bytes(statement), Bytes(message),
-                                     message.size(), Bytes(public_key)) == 0;
+  return IsSigned(public_key, Signed(key, statement.substr(crypto_sign_BYTES)),
+                  statement.substr(0, crypto_sign_BYTES));
 }
 
 // Names come from other devices, and go to a terminal among other places.
@@ -213,7 +163,8 @@ std::optional<Statements> Read(Remote& remote, const VaultKey& key) {
     } catch (const std::exception&) {
       continue;
     }
-    found.emplace_back(Statement{record.id, blob->revision, std::move(body)},
+    found.emplace_back(Statement{record.id, blob->revision,
+                                 KeyNumberOf(blob->data), std::move(body)},
                        std::move(text));
   }
   Statements valid;
@@ -232,6 +183,31 @@ const Statement* Find(const Statements& statements, const std::string& record) {
                                  return statement.record == record;
                                });
   return at == statements.end() ? nullptr : &*at;
+}
+
+// The devices that were not removed: those that the last change says that stay,
+// and those that connected after it, as only they can seal with its key.
+std::map<std::string, std::string> Ours(const VaultKey& key,
+                                        const Statements& statements) {
+  std::map<std::string, std::string> ours;
+  for (const auto& member : Members(key)) {
+    ours.emplace(member.id, member.public_key);
+  }
+  for (const auto& [record, revision, number, body] : statements) {
+    if (body["kind"] == kCard && number == KeyNumber(key)) {
+      ours.emplace(body["about"].get<std::string>(),
+                   Unhex(body["key"].get<std::string>()));
+    }
+  }
+  return ours;
+}
+
+// Keeps the vault where the folder has it, if it is connected.
+void Remember(const std::filesystem::path& root, const VaultKey& key) {
+  auto config = LoadConfig(root);
+  if (!config || config->key.vault_id != key.vault_id) return;
+  config->key = key;
+  SaveConfig(root, *config);
 }
 
 // The revision of a record, whatever is in it.
@@ -286,20 +262,82 @@ void CheckIn(const std::filesystem::path& root, Remote& remote,
              const VaultKey& key) {
   if (!KeepsSecrets()) return;
   State state(root);
-  auto self = FindSelf(state, key);
-  if (!self) self = MakeSelf(state, key);
+  auto self = FindSelf(state, key.vault_id);
+  if (!self) self = MakeSelf(state, key.vault_id);
   const auto now = Seconds(Clock::now());
   if (const auto before = state.Setting(kCheckedIn)) {
     const auto passed = now - std::strtoll(before->c_str(), nullptr, 10);
     if (passed >= 0 && passed < kBetweenCheckIns) return;
   }
+  // The credential goes with the identity that the others see, also if a
+  // folder lost the one it had.
+  static_cast<void>(remote.Join(self->id, {}));
   if (remote.ListRecords()) Announce(remote, key, *self);
   state.Set(kCheckedIn, std::to_string(now));
 }
 
+bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
+  const auto changes = remote.Changes();
+  const auto shared = std::min(changes.size(), key.changes.size());
+  if (!std::equal(changes.begin(),
+                  changes.begin() + static_cast<std::ptrdiff_t>(shared),
+                  key.changes.begin())) {
+    throw std::runtime_error(
+        Tr("Your always-on device returned a key that none of your devices "
+           "made"));
+  }
+  // It was restored from a backup, and forgot who was removed.
+  for (auto i = shared; i < key.changes.size(); ++i) {
+    static_cast<void>(remote.PutChange(key.changes[i]));
+  }
+  if (changes.size() <= key.changes.size()) return false;
+  const auto self = FindSelf(State(root), key.vault_id);
+  if (!self) {
+    throw std::runtime_error(
+        Tr("This device has no key for what is new. Connect it again"));
+  }
+  auto next = key;
+  for (auto i = shared; i < changes.size(); ++i) {
+    next = TakeChange(next, changes[i], *self);
+  }
+  Remember(root, next);
+  key = std::move(next);
+  return true;
+}
+
+VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
+                      VaultKey key, std::string_view id) {
+  const auto self = FindSelf(State(root), key.vault_id);
+  if (!self) {
+    throw std::runtime_error(
+        Tr("Synchronize once first, so that the others know this device"));
+  }
+  if (self->id == id) {
+    throw std::invalid_argument(Tr("Remove this device from another one"));
+  }
+  for (int attempt = 0; attempt < kAttempts; ++attempt) {
+    CatchUp(root, remote, key);
+    auto ours = Ours(key, Read(remote, key).value());
+    // Another device removed it already.
+    if (ours.erase(std::string(id)) == 0) return key;
+    ours.emplace(self->id, self->public_key);
+    std::vector<Member> staying;
+    for (const auto& [each, public_key] : ours) {
+      staying.push_back({each, public_key});
+    }
+    const auto change = MakeChange(key, *self, staying, id);
+    auto next = TakeChange(key, change, *self);
+    if (!remote.PutChange(change)) continue;
+    // If it is not kept, the next contact brings it again.
+    Remember(root, next);
+    return next;
+  }
+  throw std::runtime_error(Tr("The server is busy; try again"));
+}
+
 std::optional<std::vector<Device>> ListDevices(
     const std::filesystem::path& root, Remote& remote, const VaultKey& key) {
-  const auto self = FindSelf(State(root), key);
+  const auto self = FindSelf(State(root), key.vault_id);
   auto statements = Read(remote, key);
   if (!statements) return std::nullopt;
   if (self && Find(*statements, RecordId(key, kCard, self->id)) == nullptr) {
@@ -309,8 +347,12 @@ std::optional<std::vector<Device>> ListDevices(
     if (!statements) return std::nullopt;
   }
   std::vector<Device> devices;
-  for (const auto& [record, revision, body] : *statements) {
-    if (body["kind"] != kCard) continue;
+  const auto ours = Ours(key, *statements);
+  for (const auto& [record, revision, number, body] : *statements) {
+    if (body["kind"] != kCard ||
+        !ours.contains(body["about"].get<std::string>())) {
+      continue;
+    }
     Device device;
     device.id = body["about"].get<std::string>();
     device.joined = Time(body["joined"].get<std::int64_t>());
@@ -340,7 +382,7 @@ void RenameDevice(const std::filesystem::path& root, Remote& remote,
                   std::string_view name) {
   const auto clean = Clean(name);
   if (clean.empty()) throw std::invalid_argument(Tr("Give it a name"));
-  const auto self = FindSelf(State(root), key);
+  const auto self = FindSelf(State(root), key.vault_id);
   if (!self) {
     throw std::runtime_error(
         Tr("Synchronize once first, so that the others know this device"));
@@ -459,6 +501,10 @@ DeviceListState KeptDevices(const std::filesystem::path& root,
     state.known.reset();
   }
   return state;
+}
+
+std::string RemovalQuestion(const Device& device) {
+  return Tr("Remove {0}?", device.name);
 }
 
 }  // namespace mandua::sync

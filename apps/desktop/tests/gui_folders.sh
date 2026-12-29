@@ -181,7 +181,7 @@ quit
 export MANDUA_TOKEN=folders-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"
 serve() {
-  "$server" "$work/server" --port 18790 --http >"$work/server.log" 2>&1 &
+  "$server" "$work/${1:-server}" --port 18790 --http >"$work/server.log" 2>&1 &
   served=$!
   eventually curl -s -o /dev/null http://127.0.0.1:18790
 }
@@ -195,14 +195,20 @@ wait "$served" || true
 command "Sync Now"
 sleep 1
 shot offline
-MANDUA_TOKEN=some-other-token-0123456789 serve
+# One that does not know this device.
+serve other-server
 command "Sync Now"
 sleep 1
 shot error
+# Synchronizing leads to connecting again once it was refused.
+command "Sync Now"
+eventually xdotool search --onlyvisible --name "Connect an Always-On Device"
+key Escape
+quit
 kill "$served"
 wait "$served" || true
 serve
-command "Sync Now"
+start
 sleep 1
 shot connected-again
 for other in offline error; do

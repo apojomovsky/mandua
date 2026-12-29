@@ -65,31 +65,6 @@ struct Vault {
   mandua::sync::VaultKey key;
 };
 
-// A server as it was before records.
-class Older : public mandua::sync::Remote {
- public:
-  explicit Older(mandua::sync::Remote& real) : real_(real) {}
-  std::optional<mandua::sync::VaultRecord> Vault() override {
-    return real_.Vault();
-  }
-  bool CreateVault(const mandua::sync::VaultRecord& vault) override {
-    return real_.CreateVault(vault);
-  }
-  std::vector<mandua::sync::RemoteObject> List() override {
-    return real_.List();
-  }
-  std::optional<mandua::sync::Blob> Get(std::string_view id) override {
-    return real_.Get(id);
-  }
-  std::optional<std::int64_t> Put(std::string_view id, std::int64_t base,
-                                  std::string_view data) override {
-    return real_.Put(id, base, data);
-  }
-
- private:
-  mandua::sync::Remote& real_;
-};
-
 std::vector<std::string> Names(const std::vector<Device>& devices) {
   std::vector<std::string> names;
   for (const auto& device : devices) names.push_back(device.name);
@@ -285,20 +260,6 @@ TEST_CASE("without a place for secrets a folder synchronizes unlisted") {
   vault.Sync(folder, "container");
   CHECK(vault.remote->List().size() == 1);
   CHECK(vault.List(folder).empty());
-}
-
-TEST_CASE("a server of an earlier version works, and joins in when updated") {
-  Vault vault;
-  Older older(*vault.remote);
-  const TemporaryDirectory folder;
-  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
-  CallThisComputer("laptop");
-  const auto report =
-      mandua::sync::Synchronize(folder.Path(), older, vault.key);
-  CHECK(report.uploaded == std::vector<std::string>{"a.md"});
-  CHECK_FALSE(ListDevices(folder.Path(), older, vault.key));
-  // Without waiting for the hour.
-  CHECK(Names(vault.List(folder)) == std::vector<std::string>{"laptop"});
 }
 
 TEST_CASE("a server refuses a record that is too large") {
