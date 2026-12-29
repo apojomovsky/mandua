@@ -46,9 +46,7 @@ mkdir -p "$shots" "$notes/.mandua"
 printf '# Title\n\nSee [[Other]]\n' >"$notes/Note.md"
 echo "Other" >"$notes/Other.md"
 printf 'Note\nNote\n' >"$notes/.mandua/session"
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 # It starts at the notes, and not at the home.
 grep -qs start_home "$notes/.mandua/settings" || {
   mkdir -p "$notes/.mandua"

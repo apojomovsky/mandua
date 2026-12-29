@@ -103,8 +103,8 @@ absent() {
 mkdir -p "$shots" "$notes/work" "$notes/.mandua"
 printf 'plan\n' >"$notes/work/The plan.md"
 printf 'work/The plan\nwork/The plan\n' >"$notes/.mandua/session"
-openbox >/dev/null 2>&1 &
-pids=$!
+. "$(dirname "$0")/window_manager.sh"
+pids=$wm
 
 files() {
 
