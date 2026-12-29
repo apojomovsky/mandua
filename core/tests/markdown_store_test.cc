@@ -24,7 +24,10 @@ TEST_CASE("a stamp has the time and the size of its file") {
   CHECK(stamps[1].id == "b/\u00e1");
   for (const auto& stamp : stamps) {
     const auto file = temporary.Path() / mandua::PathFromUtf8(stamp.id + ".md");
-    CHECK(stamp.modified == std::filesystem::last_write_time(file));
+    // Times of Android cannot be written in a message, so only the answer is.
+    const bool same_time =
+        stamp.modified == std::filesystem::last_write_time(file);
+    CHECK(same_time);
     CHECK(stamp.size == std::filesystem::file_size(file));
   }
 }
