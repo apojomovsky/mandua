@@ -1,0 +1,20 @@
+name: android
+description: Gets ready to build the Android app, with what takes long to compile from another time.
+runs:
+  using: composite
+  steps:
+    # The Android image takes more than what is free.
+    - shell: bash
+      run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+    - uses: ./.github/actions/dev-image
+    # The image itself is too big to keep, and quick to build with the engine from here.
+    - uses: actions/cache@v6.1.0
+      with:
+        path: |
+          .cache/engines
+          .cache/vcpkg
+        key: android-${{ hashFiles('vcpkg.json', 'docker/dev.Dockerfile', 'docker/android.Dockerfile', 'engine/*') }}
+        restore-keys: android-
+    - uses: ./.github/actions/compiled
+      with:
+        for: phone

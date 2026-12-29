@@ -2,7 +2,10 @@
 # the core has the same libraries, plus the Android tools. ENGINE is the stage of
 # dev.Dockerfile that has the patched source of the diagram engine. Built by
 # `make android-image`, which means accepting the licences of the Android SDK.
-ARG BASE ENGINE
+#
+# ENGINES names where the engine for phones comes from: the stage that compiles it, which
+# takes long, or an image with what that stage left another time. ENGINE is then not used.
+ARG BASE ENGINE ENGINES=diagrams
 FROM ${BASE} AS tools
 # What the emulator and its window need, and Java.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -54,6 +57,8 @@ RUN for abi in aarch64 x86_64; do \
       cp target/$abi-linux-android/release/libmerman_ffi.so /opt/android-merman/$abi/lib/ || exit 1; \
     done
 
+FROM ${ENGINES} AS engines
+
 FROM tools
 # Formats Kotlin: java -jar /opt/ktfmt.jar --kotlinlang-style <files>
 ADD --chmod=644 --checksum=sha256:5b3d5286fd2defcc7dc8e28c21ddf156cc6b2d8682bdcd929ce4333e7a6201f2 \
@@ -81,8 +86,8 @@ COPY <<'END' /opt/android/platforms/android-37.1/package.xml
   </localPackage>
 </common:repository>
 END
-COPY --from=diagrams /opt/android-merman/aarch64 /opt/merman-arm64-v8a
-COPY --from=diagrams /opt/android-merman/x86_64 /opt/merman-x86_64
+COPY --from=engines /opt/android-merman/aarch64 /opt/merman-arm64-v8a
+COPY --from=engines /opt/android-merman/x86_64 /opt/merman-x86_64
 # The triplets of vcpkg, made smaller as in dev.Dockerfile.
 RUN for name in arm64 x64; do \
       sed "s#triplets/x64-linux#triplets/$name-android#" /opt/overlay/triplets/x64-linux.cmake \

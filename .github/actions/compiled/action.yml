@@ -1,5 +1,9 @@
 name: compiled
 description: Gets what the last run of master compiled, so that only what changed is compiled again.
+inputs:
+  for:
+    description: What it was compiled for, "computer" or "phone".
+    required: true
 runs:
   using: composite
   steps:
@@ -7,5 +11,5 @@ runs:
       with:
         path: .cache/ccache
         # There is none with this name: it takes the last one that begins alike.
-        key: compiled-${{ github.sha }}
-        restore-keys: compiled-
+        key: compiled-${{ inputs.for }}-${{ github.sha }}
+        restore-keys: compiled-${{ inputs.for }}-

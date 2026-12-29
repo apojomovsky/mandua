@@ -8,7 +8,7 @@ configure() {
   folder=$1
   shift
   [ -f "$folder/build.ninja" ] || cmake -S . -B "$folder" -G Ninja \
-    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
     -DCMAKE_TOOLCHAIN_FILE=/opt/vcpkg/scripts/buildsystems/vcpkg.cmake "$@"
 }
 copy() {
