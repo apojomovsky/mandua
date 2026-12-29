@@ -55,9 +55,7 @@ differ() {
 mkdir -p "$shots" "$notes/.mandua"
 mkdir -p "$notes/assets"
 convert -size 300x120 gradient:'#4a90ff'-'#a066ff' "$notes/assets/banner.png"
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 printf 'Note\nNote\n' >"$notes/.mandua/session"
 paragraph() {
   printf 'Paragraph %d is long enough to be wrapped, as it goes on and on ' "$1"

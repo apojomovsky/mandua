@@ -85,9 +85,7 @@ run() {
 }
 
 mkdir -p "$shots"
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 # The tests of the rest run with the title bar of the desktop.
 unset GTK_CSD
 

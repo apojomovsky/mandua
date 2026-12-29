@@ -58,9 +58,7 @@ echo "Another one" >"$notes/Other.md"
 mkfifo "$work/touch"
 "$build/mandua-stand-in" <>"$work/touch" >"$said" &
 desktop=$!
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 # It starts at the notes, and not at the home.
 grep -qs start_home "$notes/.mandua/settings" || {
   mkdir -p "$notes/.mandua"

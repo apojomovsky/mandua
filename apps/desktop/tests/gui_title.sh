@@ -44,9 +44,7 @@ shot() {
 
 mkdir -p "$shots" "$notes/.mandua"
 echo "A note" >"$notes/Note.md"
-openbox >/dev/null 2>&1 &
-wm=$!
-sleep 0.5
+. "$(dirname "$0")/window_manager.sh"
 start() {
   # It starts at the notes, and not at the home.
   grep -qs start_home "$notes/.mandua/settings" || {
