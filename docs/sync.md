@@ -27,10 +27,12 @@ it can fetch or overwrite the encrypted data, though not read your notes.
 
 ## 2. Connect each device
 
-Open an app and paste the code:
-
 The apps call the server your **always-on device**, which is all that it is: one that never
 sleeps, keeps an encrypted copy that it cannot read, and passes changes between the others.
+They reach it through your home network. From anywhere else they need a VPN, such as WireGuard or
+Tailscale, on both sides; without it they catch up when you are back.
+
+Open an app and paste the code:
 
 - On the home of a new, empty folder, choose *I already use Mandu'a somewhere else*.
 - Otherwise choose *Connect an Always-On Device*, which is in the settings of every app, among the

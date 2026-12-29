@@ -5,181 +5,207 @@
   </picture>
 </p>
 
-# Mandu'a
+<h1 align="center">Mandu'a</h1>
 
-Your notes as plain Markdown files, in a desktop app, a terminal app and on Android, kept in
-step through an encrypted server that you run yourself.
+<p align="center"><b>Your second brain, in files that stay yours.</b></p>
+
+Mandu'a is a free, open source app for your notes and tasks, on Linux, Android and, as a preview,
+Windows. It works without internet and without an account. Every note is an ordinary text file in
+a folder of yours, and your devices can share them, encrypted, through a computer that you own.
+
+**[Install](#install)** · [What you can do](#what-you-can-do) · [First steps](#first-steps) ·
+[Good to know](#good-to-know) · [Guides](#guides)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/desktop-dark.png">
-  <img src="docs/pictures/desktop-light.png" alt="The desktop app: folders on the left, and a note with a checklist and a diagram">
+  <img src="docs/pictures/desktop-light.png" alt="The desktop app: folders of notes on the left, and an open note with a checklist and a diagram">
 </picture>
 
-Point it at a folder of Markdown files you already have, or start with an empty one. There is
-no account and nothing to import. The server is optional: without one, your notes stay on your
-computer.
+## What you can do
 
-It is for people who like their notes in ordinary files, and who are happy to run a small
-server at home. It is young software, so read [Before you rely on it](#before-you-rely-on-it).
+### Write, and find it again
 
-[Install](#install) · [Try it on your notes](#try-it-on-notes-you-already-have) ·
-[Synchronize](#synchronize-your-devices) · [Documentation](#documentation)
+Titles, checklists, tables, pictures and diagrams take shape as you type. Link one note to
+another by writing `[[` and choosing its name, and see which notes lead to the one you are
+reading. `Ctrl+P` finds any note by its name or by what it says.
 
-## Why you might like it
+When somebody else needs a note, [export it to PDF](docs/writing.md#exporting-to-pdf), with its
+diagrams, for paper or for the screen of a phone.
 
-- **The files stay yours.** A note is a `.md` file in a folder. Edit it with any other
-  program, and Mandu'a picks up the change.
-- **The terminal app is a full app.** It has tabs, split panes, formatting while you type and
-  mouse support, and shares its commands with the desktop app. Both have an optional Vim mode.
-- **A server without the homework.** One command installs it on a computer you reach through
-  SSH, and each device joins by pasting one code. Notes and attachments are encrypted before
-  they leave the device.
-- **It avoids losing edits.** Changes to different lines of a note are merged. If two devices
-  change the same lines, both versions are kept. Deleted notes go to a trash folder.
-- **Diagrams are drawn where you write them.** Mermaid blocks become pictures, or lines and
-  text in the terminal, without a browser.
-- **A note becomes a good-looking PDF** with one command, diagrams included, to send to
-  somebody who has none of this.
-- **Tasks are not an afterthought.** They have a place and lists of their own, with dates, repeats
-  and reminders, and a line of a note can be a task too. All of it stays in Markdown files.
-- **AI agents can use your notes, if you want.** They connect through MCP. An agent cannot
-  overwrite a change it has not seen, and you can make it read-only.
+### Plan your day
 
-You also get `[[links]]` between notes with backlinks, full-text search, pictures and other
-attachments, and light and dark themes.
+Type "Pay rent friday 9pm" and it becomes a task with a date. Tasks can repeat and be sorted into
+lists, and those with an hour remind you, on the phone and on Linux. *Home* shows what is due
+beside the notes you used last. A line in a note can be a task too: give it a date.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/tasks-dark.png">
+  <img src="docs/pictures/tasks-light.png" alt="The tasks for today in the desktop app: one overdue, some for today, and lists on the left">
+</picture>
+
+### Have it on your phone
+
+The Android app has the same notes, tasks and search. Write on the bus without a connection, and
+your devices catch up when you are back home, through [a computer of yours that stays
+on](#first-steps). To do it while you are away, today you need a VPN, such as WireGuard or
+Tailscale. If two devices changed the same lines, [both versions are
+kept](docs/sync.md#when-two-devices-change-the-same-note).
 
 <p align="center">
-  <img src="docs/pictures/terminal.png" alt="The same note in the terminal app, with its diagram drawn in lines and text" width="68%">
-  <img src="docs/pictures/android.png" alt="The same note in the Android app" width="24%">
+  <img src="docs/pictures/android-home.png" alt="Home in the Android app: what is due today and the latest notes" width="30%">
+  &nbsp;&nbsp;
+  <img src="docs/pictures/android.png" alt="A note with a checklist and a diagram in the Android app" width="30%">
+</p>
+
+### Keep it private, and keep it
+
+Your notes stay on your device until you choose to connect others. They are then encrypted before
+they leave it, and the computer that passes them on cannot read them.
+
+What you delete waits in the trash, and one command
+[saves a copy of everything](docs/sync.md#a-copy-in-one-file) in a `.zip` file. If you ever stop
+using Mandu'a, your notes are still Markdown files that other programs can open.
+
+### Let an AI assistant help, if you want
+
+Ask your assistant to find a note, sum up a project or add a task. It is off until you set it up,
+and you can let it read without changing anything. It works with Claude Code and other programs
+that speak MCP. What an assistant reads may go to the company behind it: see
+[AI agents](docs/agents.md).
+
+### Stay in the terminal, if you live there
+
+The terminal app is a full one, with tabs, split panes, the mouse, and even diagrams. It shares its
+shortcuts with the desktop app, and both have an optional Vim mode.
+
+<p align="center">
+  <img src="docs/pictures/terminal.png" alt="The same note in the terminal app, with its diagram drawn in lines and text" width="75%">
 </p>
 
 ## Install
 
-| For | Download |
+| Your device | Download |
 | --- | --- |
 | Ubuntu 24.04, Debian 13, or newer | [mandua-linux-amd64.deb](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-amd64.deb) |
-| Any other Linux, one file and nothing to install | [mandua-linux-x86_64.AppImage](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-x86_64.AppImage) |
-| Any other Linux, into your home directory | [mandua-linux-x86_64.tar.gz](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-x86_64.tar.gz) |
-| Windows 10 or newer, as a preview | [mandua-windows-x86_64.exe](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-windows-x86_64.exe) |
+| Another recent Linux | [mandua-linux-x86_64.AppImage](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-x86_64.AppImage), a single file that needs no installing |
 | Android 11 or newer | [mandua-android-arm64.apk](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-android-arm64.apk) |
+| Windows 10 or newer (preview) | [mandua-windows-x86_64.exe](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-windows-x86_64.exe) |
+
+Computers need a 64-bit Intel or AMD processor. There is no version for macOS or iOS.
+
+**Ubuntu and Debian.** In the folder of the download:
 
 ```sh
-# Debian and Ubuntu
 sudo apt install ./mandua-linux-amd64.deb
+```
 
-# AppImage: the desktop app, or any command below in place of `mandua`
+Then open Mandu'a from the applications menu.
+
+**Another Linux.** Allow the file to run, and open it:
+
+```sh
 chmod +x mandua-linux-x86_64.AppImage
 ./mandua-linux-x86_64.AppImage
-
-# tar.gz: into ~/.local, without sudo
-tar xf mandua-linux-x86_64.tar.gz
-mandua/install.sh
 ```
 
-On Linux it needs an x86_64 processor and glibc 2.38 or newer, and the desktop app needs
-GTK 3, which most desktops have.
+**Android.** Open the file on the phone, and allow the installation when Android asks.
 
-**On Android,** open the APK on the phone and allow the installation when asked. It has been
-tried on very few real phones so far, so reports are welcome.
+**Windows.** The installer is not signed yet, so Windows warns that it does not know who made it.
+Choose *More info* and then *Run anyway*. It does not need an administrator.
 
-**On Windows,** the file is not signed yet, so Windows says that it does not know who made it:
-choose *More info* and *Run anyway*. It installs only for you, without an administrator.
+<details>
+<summary>Other ways, requirements and checking a download</summary>
 
-[SHA256SUMS](https://github.com/apojomovsky/mandua/releases/latest/download/SHA256SUMS) checks
-the downloads. To build it yourself, see [Development](docs/development.md).
+- To install into your home directory without `sudo`, take
+  [mandua-linux-x86_64.tar.gz](https://github.com/apojomovsky/mandua/releases/latest/download/mandua-linux-x86_64.tar.gz):
 
-## Try it on notes you already have
+  ```sh
+  tar xf mandua-linux-x86_64.tar.gz
+  mandua/install.sh
+  ```
+
+- Linux needs glibc 2.38 or newer, and GTK 3 for the desktop app. Most desktops have GTK 3.
+- With the AppImage, put its name where these pages say `mandua`:
+  `./mandua-linux-x86_64.AppImage status`.
+- [SHA256SUMS](https://github.com/apojomovsky/mandua/releases/latest/download/SHA256SUMS) has the
+  sums of all the files.
+- To build it yourself, see [Development](docs/development.md).
+
+</details>
+
+Mandu'a does not update by itself. Install a newer version over the old one, and your notes stay.
+
+## First steps
+
+**Start with nothing.** Open Mandu'a and write a note or a task. On Linux they are kept in
+`~/mandua-notes`.
+
+**Or bring the notes you have.** While Mandu'a is empty, *Home* in the desktop app offers *I already
+have a folder of notes...*. On Linux you can also run:
 
 ```sh
-mandua gui ~/my-notes    # Desktop app
-mandua ~/my-notes        # Terminal app
-mandua folder ~/my-notes # Make it your main folder, for every app and command
+mandua folder ~/my-notes
 ```
 
-Every `.md` file in the folder and its subfolders is a note. Mandu'a keeps its settings and
-search index in a hidden `.mandua` folder there, and changes a note only when you or an agent
-do. Renaming a note also updates the `[[links]]` to it in other notes.
-
-If you come from Obsidian, `[[links]]` and `[[links|with a label]]` work. Front matter,
+Every `.md` file in it is a note, and nothing is converted or moved. Mandu'a keeps its
+settings, search and trash in hidden folders there. From Obsidian, `[[links]]` work; front matter,
 `![[embeds]]` and plugins have no special support.
 
-Without a folder, `mandua` and `mandua gui` use `~/mandua-notes`. While it is empty, the home of
-both apps also lets you choose another.
-
-## Synchronize your devices
-
-You need an x86_64 Linux computer to be the server, and Docker both there and on the computer
-where you run this:
+**Then connect your devices.** This is optional, and the part that asks most of you. You need a
+Linux computer that stays on, such as an old PC at home. Mandu'a calls it your *always-on device*.
+You set it up from another Linux computer that reaches it through SSH, with
+[Docker](https://docs.docker.com/engine/install) on both:
 
 ```sh
-mandua server install you@host
+mandua server install ana@192.0.2.5
 ```
 
-1. It prints a **connection code**. The apps call the server your
-   *always-on device*. On each device, choose *Connect an Always-On Device* and paste it.
-2. On the first device, choose a passphrase and save the **recovery key**, which is shown once.
-   The other devices ask for either one.
+Put your own user and address there. It prints a code: paste it in the app, under *Connect an
+Always-On Device*. Each device needs a code of its own, and *Add Another Device* makes the next
+one. [Synchronization](docs/sync.md) goes through it step by step.
 
-While the apps are open, changes arrive about a second after they are made. You can always
-work offline.
+## Good to know
 
-- **If you lose both the passphrase and the recovery key, nobody can read the copy on the
-  server, including you.**
-- **Do not expose the server to the internet.** Use it on your home network, or through a VPN
-  when you are away.
-- **The server is not a backup.** It keeps only the latest version of each note.
+Mandu'a is young: it was started in December 2026. **Keep a copy of your notes somewhere else**, as
+with any new program that can change them.
 
-[Synchronization](docs/sync.md) has the options, and what happens with conflicts.
+- **Nobody independent has reviewed its encryption.** Keep your always-on device on your home
+  network or behind a VPN, and never open to the internet. It cannot read your notes, but it does
+  learn how many files there are, their sizes and when they change.
+- **Keep the passphrase and the recovery key.** If you lose both, nobody can read the encrypted
+  copy, including you.
+- **On your own devices, notes are not encrypted**, so that other programs can open them. Use the
+  disk encryption of your system if you need it.
+- **On Android, removing the app deletes the notes that were not synchronized.** It has been tried
+  on very few real phones.
+- **Windows is a preview**, with only the desktop app, and no reminders yet.
 
-## Let AI agents use your notes
+## Guides
 
-```sh
-mandua agent install --read-only # Leave the option out to let agents change notes
-```
-
-This offers to add Mandu'a to Claude Code, and prints the configuration for other MCP clients.
-An agent can send what it reads to its model provider, so connect only the ones you trust with
-your notes. See [AI agents](docs/agents.md).
-
-## Before you rely on it
-
-Mandu'a was started in December 2026 and is in early development. Keep a backup of your notes,
-as with any new program that can edit them.
-
-- **The encryption design has had no security audit.** It uses libsodium, a maintained library,
-  but nobody independent has reviewed how it is used.
-- **The server cannot read your notes, but it does learn** how many files there are, their
-  sizes and when they change.
-- **Notes are not encrypted on your own devices.** Use disk encryption if you need that.
-- **The version for Windows is a preview**, with only the desktop app: no reminders, no icon beside
-  the clock, no terminal app. There is none for macOS, iOS or Linux on ARM.
-- **On Android, notes live inside the app.** Removing it deletes any that were not
-  synchronized.
-
-## Documentation
-
-| Page | What is in it |
+| Guide | What is in it |
 | --- | --- |
-| [Writing](docs/writing.md) | Formatting, links, diagrams, attachments, Vim mode |
-| [Desktop app](docs/desktop.md) | Tabs, panes, settings and shortcuts |
+| [Writing](docs/writing.md) | Formatting, tasks, reminders, links, diagrams, PDF |
+| [Desktop app](docs/desktop.md) | Finding your way, settings and shortcuts |
 | [Terminal app](docs/terminal.md) | Keys and mouse |
-| [Android app](docs/android.md) | Using it, and trying it in an emulator |
-| [Synchronization](docs/sync.md) | Server, devices, conflicts and limits |
-| [AI agents](docs/agents.md) | What they can do, read-only access, agents on another computer |
-| [Files and backups](docs/files.md) | What is kept where, and how to restore it |
-| [Development](docs/development.md) | Building, testing and the layout of the code |
+| [Android app](docs/android.md) | Installing and using it |
+| [Synchronization](docs/sync.md) | Connecting devices, and what to do if you lose one |
+| [AI agents](docs/agents.md) | What they can do, and how to limit them |
+| [Files and backups](docs/files.md) | Where everything is, the trash, and how to restore |
 
-`mandua status` checks your setup and gives the command that fixes each problem.
+Something is not right? On Linux, `mandua status` checks your setup and says how to fix what it
+finds.
 
-## Contributing
+## Taking part
 
-Bug reports are the most useful help now, above all from other Android phones and from other
-Linux distributions. Please [open an issue](https://github.com/apojomovsky/mandua/issues) with
-the output of `mandua version`. To change the code, start with
-[Development](docs/development.md); the reasons behind each part are in [specs/](specs/).
+The most useful help now is telling how it goes, above all on Android phones and on different
+kinds of Linux. [Open an issue](https://github.com/apojomovsky/mandua/issues) and say which version
+you have: it is in *About Mandu'a*, in the Help menu or the settings of the phone.
 
-## Licence
+To change the code, start with [Development](docs/development.md). The reasons behind each part are
+in [specs/](specs/).
 
-[MIT](LICENSE), by Alexis Pojomovsky. *Mandu'a* is Guaraní for memory, or to remember.
+## The name
 
-Made with ♥ in Paraguay.
+*Mandu'a* is Guaraní for memory, or to remember.
+
+By Alexis Pojomovsky, under the [MIT licence](LICENSE). Made with ♥ in Paraguay.
