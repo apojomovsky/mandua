@@ -1,7 +1,7 @@
 #!/bin/sh
 # Compiles the desktop app for Windows, inside the image of docker/windows.Dockerfile, and
-# leaves it in .build/windows-trial, as a folder and as a zip file. With "tests", it leaves
-# the tests of the core in .build/windows-tests/run instead, with what they need.
+# leaves it in .build/windows-trial, as an installer, a folder and a zip file. With "tests", it
+# leaves the tests of the core in .build/windows-tests/run instead, with what they need.
 set -eu
 
 build=.build/windows
@@ -31,5 +31,14 @@ mkdir -p "$trial/Mandua/fonts"
 x86_64-w64-mingw32-strip -o "$trial/Mandua/mandua-gui.exe" "$build/mandua-gui.exe"
 cp /opt/windows-merman/lib/merman_ffi.dll "$trial/Mandua/"
 cp /opt/fonts/* "$trial/Mandua/fonts/"
+sh scripts/windows_licences.sh "$build" "$trial/Mandua/licences"
+# What the installer has at its left, twice as big for dense screens.
+rsvg-convert -w 200 -h 200 assets/icon.svg -o "$build/side.png"
+convert -size 328x628 xc:'#f3efe9' "$build/side.png" -gravity center -geometry +0-60 -composite \
+  -type truecolor "BMP3:$build/side.bmp"
+version=$(awk '/^project/ { print $3 }' CMakeLists.txt)
+makensis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DPROGRAM=$PWD/$trial/Mandua" \
+  "-DICON=$PWD/$build/apps/desktop/generated/mandua.ico" "-DSIDE=$PWD/$build/side.bmp" \
+  "-DOUTPUT=$PWD/$trial/mandua-windows-x86_64.exe" apps/desktop/installer.nsi
 (cd "$trial" && zip -qr mandua-windows-trial.zip Mandua)
 ls -l "$trial" "$trial/Mandua"

@@ -3,4 +3,31 @@
 #include <windows.h>
 #define wxUSE_NO_MANIFEST 1
 #include "wx/msw/wx.rc"
+#include "windows_version.h"
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "windows.manifest"
+
+// The first one is that of the program.
+1 ICON "mandua.ico"
+
+1 VERSIONINFO
+FILEVERSION MANDUA_VERSION_NUMBERS
+PRODUCTVERSION MANDUA_VERSION_NUMBERS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "Mandu'a"
+      VALUE "ProductName", "Mandu'a"
+      VALUE "FileVersion", MANDUA_VERSION
+      VALUE "ProductVersion", MANDUA_VERSION
+      VALUE "OriginalFilename", "mandua-gui.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
