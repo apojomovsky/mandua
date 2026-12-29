@@ -110,8 +110,10 @@ chmod +x mandua-linux-x86_64.AppImage
 
 **Android.** Open the file on the phone, and allow the installation when Android asks.
 
-**Windows.** The installer is not signed yet, so Windows warns that it does not know who made it.
-Choose *More info* and then *Run anyway*. It does not need an administrator.
+**Windows.** Open the file and choose *Install*, then open Mandu'a from the Start menu. It
+installs for your user only, so it does not need an administrator, and if Mandu'a is already open
+it asks you to close it first. The installer is not signed yet, so Windows warns that it does not
+know who made it: choose *More info* and then *Run anyway*.
 
 <details>
 <summary>Other ways, requirements and checking a download</summary>
@@ -134,6 +136,22 @@ Choose *More info* and then *Run anyway*. It does not need an administrator.
 </details>
 
 Mandu'a does not update by itself. Install a newer version over the old one, and your notes stay.
+
+## Removing Mandu'a
+
+- **Ubuntu and Debian:** `sudo apt remove mandua`. With the AppImage, delete its file. With the
+  `.tar.gz`, run `mandua/install.sh uninstall` in the folder where you unpacked it.
+- **Windows:** *Settings*, *Apps*, *Installed apps*, Mandu'a, *Uninstall*.
+- **Android:** remove the app as any other.
+
+On a computer, removing the program leaves your notes, your settings and your connection where
+they are, so that installing it again finds everything as it was. The notes are in
+`~/mandua-notes` (on Windows, `mandua-notes` in your user folder); what each place holds is in
+[Files and backups](docs/files.md#the-folder-of-notes). Deleting that folder deletes the notes.
+
+On Android it is the other way round: **removing the app deletes the notes that were not
+synchronized**, as they are kept in the private folder of the app. Synchronize first; what was
+synchronized stays on your other devices.
 
 ## First steps
 
