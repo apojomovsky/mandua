@@ -80,7 +80,7 @@ jobs:
       - if: github.event_name == 'workflow_dispatch'
         run: |
           ./installer/windows_pictures.ps1 app pictures/100
-          ./installer/windows_pictures.ps1 app pictures/150 2
+          ./installer/windows_pictures.ps1 app pictures/150 2 dark
         shell: pwsh
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7.0.2

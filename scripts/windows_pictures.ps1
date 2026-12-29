@@ -1,7 +1,7 @@
 # Opens the app on Windows and takes pictures of it, to see how it really looks there.
 # Usage: windows_pictures.ps1 <folder of the app> <folder for the pictures> [steps of scale]
 # With 2 steps the screen goes from 100% to 150%, as if somebody changed it in the settings.
-param([string]$App, [string]$Out, [int]$Steps = 0)
+param([string]$App, [string]$Out, [int]$Steps = 0, [string]$Theme = "system")
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
@@ -60,6 +60,8 @@ $notes = Join-Path $env:TEMP "mandua-pictures"
 New-Item -ItemType Directory -Force "$notes\projects" | Out-Null
 Set-Content -Encoding utf8 "$notes\projects\Road map.md" "# Road map`n`nSome *text* with a [[Other]] link.`n`n- [ ] Pay rent`n- [x] Done`n"
 Set-Content -Encoding utf8 "$notes\Other.md" "# Other`n"
+New-Item -ItemType Directory -Force "$notes\.mandua" | Out-Null
+[IO.File]::WriteAllText("$notes\.mandua\settings", "theme=$Theme`n")
 # As the files of Windows show it.
 [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path (Join-Path $App "mandua-gui.exe"))).ToBitmap().Save((Join-Path $Out "0-icon.png"))
 $program = Start-Process -PassThru (Join-Path $App "mandua-gui.exe") "`"$notes`""
@@ -74,10 +76,24 @@ $area = New-Object Native+Rect
 [Native]::GetWindowRect($program.MainWindowHandle, [ref]$area) | Out-Null
 "screen $([Native]::GetSystemMetrics(0))x$([Native]::GetSystemMetrics(1)), window $($area.Left),$($area.Top) to $($area.Right),$($area.Bottom)"
 Shot "1-home"
+# The mouse goes over the field of Home, whose edge has to stay as it was.
+$across = [Native]::GetSystemMetrics(0) / 3
+$down = $area.Top + ($area.Bottom - $area.Top) * 0.19
+for ($i = 0; $i -lt 12; $i++) {
+  [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point ([int]($across + 9 * $i)), ([int]$down)
+  Start-Sleep -Milliseconds 40
+}
+Shot "1-home-pointed"
 Press "{F10}"; Press "{DOWN}"; Shot "2-menu"
 Press "{RIGHT}"; Press "{RIGHT}"; Press "{RIGHT}"; Shot "3-menu-view"
 Press "{ESC}"; Press "{ESC}"
 Press "^," 2000; Shot "4-settings"
 Press "{ESC}"
 Press "^f"; Press "^e" 1500; Shot "5-note"
+Press "{ESC}"
+foreach ($name in "Add Another Device", "Connect an Always", "About Mandu") {
+  Press "^+p"; Press $name; Press "{ENTER}" 2500
+  Shot "6-$($name.Split(' ')[0].ToLower())"
+  Press "{ESC}"
+}
 Stop-Process $program

@@ -245,8 +245,10 @@ void ApplyTheme(const Settings& settings) {
 void Dress(wxWindow* window) {
   // Those given here before, which are not the choice of a window.
   static std::vector<wxColour> given;
-  const auto free = [](bool chosen, const wxColour& colour) {
-    return !chosen ||
+  // What wxWidgets gives to fields of several lines that only show, on Windows.
+  const wxColour usual = wxTextCtrl::GetClassDefaultAttributes().colBg;
+  const auto free = [&usual](bool chosen, const wxColour& colour) {
+    return !chosen || colour == usual ||
            std::find(given.begin(), given.end(), colour) != given.end();
   };
   const auto dress = [&free](const auto& self, wxWindow* each) -> void {
@@ -280,6 +282,9 @@ void Dress(wxWindow* window) {
     for (auto* child : each->GetChildren()) self(self, child);
     each->Refresh();
   };
+#ifdef __WXMSW__
+  SizeControls(window);
+#endif
   dress(dress, window);
   given = {theme.text, theme.surface, theme.raised, theme.popup};
 }

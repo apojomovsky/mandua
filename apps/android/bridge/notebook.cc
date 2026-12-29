@@ -1209,9 +1209,13 @@ class Notebook::Impl {
     for (const auto& library : BundledLibraries()) {
       libraries.push_back(library.name + " " + library.version);
     }
-    return {{"version", build.version}, {"commit", build.commit},
-            {"author", kAuthor},        {"made", MadeInParaguay()},
-            {"heart", kHeart},          {"heartColour", kHeartColour},
+    return {{"version", build.version},
+            {"commit", build.commit},
+            {"author", kAuthor},
+            {"made", MadeInParaguay()},
+            {"heart", kHeart},
+            {"heartColour", kHeartColour},
+            {"address", kProjectAddress},
             {"libraries", libraries}};
   }
 

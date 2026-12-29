@@ -2907,7 +2907,8 @@ class Tui : public ftxui::ComponentBase {
                text(kHeart) | color(ftxui::Color::RGB(kHeartColour >> 16,
                                                       kHeartColour >> 8 & 0xFF,
                                                       kHeartColour & 0xFF)),
-               text(made.substr(after))}),
+               text(made.substr(after))}) |
+             ftxui::hyperlink(kProjectAddress),
          text(""), fact(Tr("Author"), kAuthor),
          fact(Tr("Commit"), build.commit), fact(Tr("Build"), build.type),
          fact(Tr("Compiler"), build.compiler), text(""),

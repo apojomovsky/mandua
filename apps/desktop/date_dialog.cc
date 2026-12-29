@@ -15,6 +15,9 @@
 #include "desktop/icons.h"
 #include "desktop/language.h"
 #include "desktop/theme.h"
+#ifdef __WXMSW__
+#include "desktop/controls_windows.h"
+#endif
 
 namespace mandua::gui {
 namespace {
@@ -448,6 +451,9 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   auto* outer = new wxBoxSizer(wxVERTICAL);
   outer->Add(panel, 1, wxEXPAND | wxALL, 1);
   SetSizer(outer);
+#ifdef __WXMSW__
+  SizeControls(this);
+#endif
   const wxRect frame = parent->GetScreenRect();
   const wxSize size(Px(this, kWidth), GetBestSize().y);
   SetSize(wxRect(

@@ -13,4 +13,10 @@ inline constexpr const char* kMainButton = "main";
  */
 void DressControl(wxWindow* window);
 
+/** @brief Makes buttons, lists and fields as high as those of the app for
+ * Linux, which has to come before the window is laid out.
+ * @param window Window with them.
+ */
+void SizeControls(wxWindow* window);
+
 }  // namespace mandua::gui

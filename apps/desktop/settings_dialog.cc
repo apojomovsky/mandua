@@ -22,6 +22,9 @@
 #include "mandua/pdf.h"
 #include "mandua/trash_period.h"
 
+#ifdef __WXMSW__
+#include "desktop/controls_windows.h"
+#endif
 #include "desktop/language.h"
 #include "desktop/system_look.h"
 #include "desktop/theme.h"
@@ -409,6 +412,9 @@ void SettingsDialog::Rescale() {
       child->InvalidateBestSize();
     }
   }
+#ifdef __WXMSW__
+  SizeControls(this);
+#endif
   // Rows that do not fit on the screen are reached by scrolling.
   const int limit = wxDisplay(this).GetClientArea().height - Px(this, 130);
   const wxSize content = body_->GetSizer()->CalcMin();

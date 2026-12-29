@@ -2,12 +2,15 @@
 
 #include <wx/button.h>
 #include <wx/clipbrd.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcclient.h>
 #include <wx/sizer.h>
 #include <wx/statbmp.h>
 #include <wx/stattext.h>
 #include <wx/utils.h>
 #include <wx/version.h>
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -59,6 +62,80 @@ Rows Libraries() {
   return rows;
 }
 
+// Where it is made, which opens the page of the project.
+class MadeWithLove : public wxControl {
+ public:
+  explicit MadeWithLove(wxWindow* parent)
+      : wxControl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                  wxBORDER_NONE | wxWANTS_CHARS) {
+    const auto made = MadeInParaguay();
+    const auto at = made.find(kHeart);
+    const auto after = at + std::string_view(kHeart).size();
+    parts_ = {wxString::FromUTF8(made.substr(0, at)),
+              wxString::FromUTF8(kHeart),
+              wxString::FromUTF8(made.substr(after))};
+    SetName(wxString::FromUTF8(made));
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    SetCursor(wxCursor(wxCURSOR_HAND));
+    SetToolTip(kProjectAddress);
+    wxClientDC dc(this);
+    UseScaleOf(dc, this);
+    dc.SetFont(UiFont(10));
+    const wxSize size = dc.GetTextExtent(parts_[0] + parts_[1] + parts_[2]);
+    SetMinSize(size + wxSize(Px(this, 12), Px(this, 8)));
+    Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+      Paint();
+    });
+    Bind(wxEVT_LEFT_UP, [](wxMouseEvent&) {
+      wxLaunchDefaultBrowser(kProjectAddress);
+    });
+    Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent& event) {
+      const int key = event.GetKeyCode();
+      if (key == WXK_RETURN || key == WXK_NUMPAD_ENTER || key == WXK_SPACE) {
+        wxLaunchDefaultBrowser(kProjectAddress);
+      } else if (key == WXK_TAB) {
+        Navigate(event.ShiftDown() ? wxNavigationKeyEvent::IsBackward
+                                   : wxNavigationKeyEvent::IsForward);
+      } else if (key == WXK_ESCAPE) {
+        wxStaticCast(wxGetTopLevelParent(this), wxDialog)
+            ->EndModal(wxID_CANCEL);
+      } else {
+        event.Skip();
+      }
+    });
+    for (const auto& kind : {wxEVT_SET_FOCUS, wxEVT_KILL_FOCUS}) {
+      Bind(kind, [this](wxFocusEvent& event) {
+        Refresh();
+        event.Skip();
+      });
+    }
+  }
+
+ private:
+  void Paint() {
+    wxAutoBufferedPaintDC dc(this);
+    UseScaleOf(dc, this);
+    dc.SetBackground(wxBrush(Colours().popup));
+    dc.Clear();
+    if (HasFocus()) {
+      dc.SetPen(wxPen(Colours().accent));
+      dc.SetBrush(*wxTRANSPARENT_BRUSH);
+      dc.DrawRoundedRectangle(wxPoint(0, 0), GetClientSize(), Px(this, 6));
+    }
+    dc.SetFont(UiFont(10));
+    const wxColour heart(kHeartColour >> 16, kHeartColour >> 8 & 0xFF,
+                         kHeartColour & 0xFF);
+    int x = Px(this, 6);
+    for (const auto& part : parts_) {
+      dc.SetTextForeground(&part == &parts_[1] ? heart : Colours().link);
+      dc.DrawText(part, x, Px(this, 4));
+      x += dc.GetTextExtent(part).x;
+    }
+  }
+
+  std::array<wxString, 3> parts_;
+};
+
 }  // namespace
 
 AboutDialog::AboutDialog(wxWindow* parent)
@@ -102,22 +179,8 @@ AboutDialog::AboutDialog(wxWindow* parent)
        8);
   table(libraries);
 
-  // The heart is a text of its own, as it has another colour.
-  const auto made = MadeInParaguay();
-  const auto at = made.find(kHeart);
-  const auto after = at + std::string_view(kHeart).size();
-  auto* love = new wxBoxSizer(wxHORIZONTAL);
-  for (const auto& [text, colour] :
-       {std::pair(made.substr(0, at), Colours().muted),
-        std::pair(std::string(kHeart),
-                  wxColour(kHeartColour >> 16, kHeartColour >> 8 & 0xFF,
-                           kHeartColour & 0xFF)),
-        std::pair(made.substr(after), Colours().muted)}) {
-    auto* label = new wxStaticText(this, wxID_ANY, wxString::FromUTF8(text));
-    label->SetForegroundColour(colour);
-    love->Add(label);
-  }
-  column->Add(love, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, Px(this, 20));
+  column->Add(new MadeWithLove(this), 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM,
+              Px(this, 20));
 
   auto* copy = new wxButton(this, wxID_ANY, Tr("Copy"));
   copy->Bind(wxEVT_BUTTON, [copy, build, libraries](wxCommandEvent&) {
@@ -143,7 +206,8 @@ AboutDialog::AboutDialog(wxWindow* parent)
 
   auto* margin = new wxBoxSizer(wxVERTICAL);
   margin->Add(column, 1, wxEXPAND | wxALL, Px(this, 24));
-  SetSizerAndFit(margin);
+  SetSizer(margin);
+  FitDialog(this);
   CentreOnParent();
   close->SetFocus();
 }

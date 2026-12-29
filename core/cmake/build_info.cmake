@@ -4,7 +4,10 @@
 #        -DLIBRARIES=name=version,... -P build_info.cmake
 set(COMMIT "unknown")
 find_program(GIT git)
-if(GIT)
+if(NOT "$ENV{MANDUA_COMMIT}" STREQUAL "")
+  # From outside of a container, which may not see the history.
+  set(COMMIT "$ENV{MANDUA_COMMIT}")
+elseif(GIT)
   execute_process(
     COMMAND ${GIT} -C ${SOURCE} show -s --format=%h%x20%cs
     OUTPUT_VARIABLE shown RESULT_VARIABLE failed ERROR_QUIET

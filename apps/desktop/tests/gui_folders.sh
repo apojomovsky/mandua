@@ -22,6 +22,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# What the app opens in a browser.
+mkdir -p "$work/bin"
+printf '#!/bin/sh\necho "$1" >>"%s"\n' "$work/browsed" >"$work/bin/xdg-open"
+chmod +x "$work/bin/xdg-open"
+export PATH="$work/bin:$PATH"
+
 fail() {
   echo "gui folders test: $1" >&2
   import -window root "$shots/failure-$part.png" || true
@@ -164,6 +170,9 @@ xclip -selection clipboard -o >"$work/about"
 for name in Version Commit Compiler wxWidgets GTK sqlite3 libsodium md4c; do
   grep -Eq "^$name: .+" "$work/about" || fail "About does not tell $name"
 done
+# The line with the heart opens the page of the project, also with the keyboard.
+key shift+Tab Return
+eventually grep -qx https://github.com/apojomovsky/mandua "$work/browsed"
 key Escape
 quit
 

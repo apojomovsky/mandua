@@ -52,7 +52,7 @@ EXCUSED = [
     # What the message bus of a Linux desktop calls things, and one of its files.
     r"^(Reminders|App|Open|Notify|GetCapabilities|RequestName|ActionInvoked|ActivationToken)$",
     r"^(Close)?Notification(Closed)?$|^\n(Exec|Icon)=",
-    r"^(Clang |Inter, Roboto, sans-serif|Cache-Control|ShowFolders|ShowItems)$",
+    r"^(Clang \{\}\.\{\}\.\{\}|Inter, Roboto, sans-serif|Cache-Control|ShowFolders|ShowItems)$",
     # A function and a look of Windows.
     r"^(RtlGetVersion|(DarkMode_)?Explorer)$",
     # The folder of documents where none is configured, and part of the name of a font.

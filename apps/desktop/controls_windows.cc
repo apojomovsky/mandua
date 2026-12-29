@@ -192,15 +192,64 @@ void PaintEdge(HWND window) {
   ReleaseDC(window, screen);
 }
 
+// Its text is in the middle, as the field is higher than it.
+void CentreText(HWND window, RECT& inside) {
+  auto* screen = GetDC(window);
+  auto* before = SelectObject(screen, reinterpret_cast<HGDIOBJ>(SendMessageW(
+                                          window, WM_GETFONT, 0, 0)));
+  TEXTMETRICW text{};
+  GetTextMetricsW(screen, &text);
+  SelectObject(screen, before);
+  ReleaseDC(window, screen);
+  const LONG spare = inside.bottom - inside.top - text.tmHeight;
+  if (spare <= 0) return;
+  inside.top += spare / 2;
+  inside.bottom -= spare - spare / 2;
+}
+
 LRESULT CALLBACK PaintField(HWND window, UINT message, WPARAM first,
                             LPARAM second, UINT_PTR /*id*/,
                             DWORD_PTR /*data*/) {
+  // Windows would draw its own edge first.
+  if (message == WM_NCPAINT) {
+    PaintEdge(window);
+    return 0;
+  }
   const LRESULT result = DefSubclassProc(window, message, first, second);
-  if (message == WM_NCPAINT || message == WM_SETFOCUS ||
-      message == WM_KILLFOCUS) {
+  const bool one_line =
+      (GetWindowLongPtrW(window, GWL_STYLE) & ES_MULTILINE) == 0;
+  if (message == WM_NCCALCSIZE && one_line) {
+    // Both kinds of this message begin with the area.
+    CentreText(window, *reinterpret_cast<RECT*>(second));
+  }
+  // What is over and under the text is also the field.
+  if (message == WM_NCHITTEST && one_line && result != HTNOWHERE) {
+    return HTCLIENT;
+  }
+  if (message == WM_SETFOCUS || message == WM_KILLFOCUS) {
     PaintEdge(window);
   }
   return result;
+}
+
+// Lists and buttons are as high as those of the app for Linux.
+int ControlHeight(const wxWindow* window) {
+  return Px(window, 34);
+}
+
+// Windows gives a list its own height again each time that it is resized.
+void KeepHeight(HWND window, const wxWindow* list) {
+  // What is around the text, whatever the scale.
+  constexpr int kEdges = 6;
+  const LRESULT wanted = ControlHeight(list) - kEdges;
+  static bool busy = false;
+  if (busy || SendMessageW(window, CB_GETITEMHEIGHT, WPARAM(-1), 0) == wanted) {
+    return;
+  }
+  // Doing it resizes the list.
+  busy = true;
+  SendMessageW(window, CB_SETITEMHEIGHT, WPARAM(-1), wanted);
+  busy = false;
 }
 
 LRESULT CALLBACK PaintControl(HWND window, UINT message, WPARAM first,
@@ -239,10 +288,27 @@ LRESULT CALLBACK PaintControl(HWND window, UINT message, WPARAM first,
     case WM_MOUSELEAVE:
       InvalidateRect(window, nullptr, FALSE);
       break;
+    case WM_WINDOWPOSCHANGED:
+    case WM_SETFONT: {
+      const LRESULT result = DefSubclassProc(window, message, first, second);
+      const auto* list =
+          wxDynamicCast(reinterpret_cast<wxWindow*>(data), wxChoice);
+      if (list != nullptr) KeepHeight(window, list);
+      return result;
+    }
     default:
       break;
   }
   return DefSubclassProc(window, message, first, second);
+}
+
+void PaintAsField(HWND window) {
+  // With a theme, Windows draws the edge again whenever the mouse goes over it.
+  SetWindowTheme(window, L"", L"");
+  SetWindowSubclass(window, PaintField, kPainter, 0);
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                   SWP_FRAMECHANGED);
 }
 
 // Only those of Windows itself have a dark kind.
@@ -252,6 +318,23 @@ void DressBars(HWND window) {
 }
 
 }  // namespace
+
+void SizeControls(wxWindow* window) {
+  // Those of Windows are lower than those of the app for Linux.
+  int height = 0;
+  if (wxDynamicCast(window, wxButton) != nullptr ||
+      wxDynamicCast(window, wxChoice) != nullptr) {
+    height = ControlHeight(window);
+  } else if (wxDynamicCast(window, wxSpinCtrl) != nullptr ||
+             (wxDynamicCast(window, wxTextCtrl) != nullptr &&
+              !window->HasFlag(wxTE_MULTILINE | wxBORDER_NONE))) {
+    height = Px(window, 32);
+  }
+  if (height > 0) window->SetMinSize(wxSize(window->GetMinWidth(), height));
+  for (auto* child : window->GetChildren()) {
+    if (!child->IsTopLevel()) SizeControls(child);
+  }
+}
 
 void DressControl(wxWindow* window) {
   auto* handle = window->GetHWND();
@@ -266,13 +349,13 @@ void DressControl(wxWindow* window) {
       auto* field =
           reinterpret_cast<HWND>(SendMessageW(handle, UDM_GETBUDDY, 0, 0));
       if (field != nullptr) {
-        SetWindowSubclass(field, PaintField, kPainter, 0);
+        PaintAsField(field);
         RedrawWindow(field, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
       }
     }
   } else if (wxDynamicCast(window, wxTextCtrl) != nullptr) {
     if (!window->HasFlag(wxBORDER_NONE)) {
-      SetWindowSubclass(handle, PaintField, kPainter, 0);
+      PaintAsField(handle);
     }
   } else {
     DressBars(handle);

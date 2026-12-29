@@ -139,7 +139,7 @@ A stand-in for the portal checks it on Linux, unit tests on the phone, and pictu
 the version, commit, build type, compiler and system, and the version of every library
 in the desktop app. *Copy* puts the same text on the clipboard, for bug reports. A
 commit marked as modified was built with changes that are not in it; outside a Git
-checkout it is unknown.
+checkout it is unknown. The line with the heart opens the page of the project, in every app.
 
 ## Logo
 
