@@ -2,6 +2,7 @@
 
 #include <ftxui/screen/color.hpp>
 
+#include "mandua/code.h"
 #include "mandua/settings.h"
 
 namespace mandua {
@@ -36,6 +37,18 @@ struct TerminalColours {
   ftxui::Color warning;
   /** @brief Code. */
   ftxui::Color code;
+  /** @brief Words of a language, in code. */
+  ftxui::Color code_keyword;
+  /** @brief Strings, in code. */
+  ftxui::Color code_string;
+  /** @brief Numbers and constants, in code. */
+  ftxui::Color code_number;
+
+  /** @brief Gets the colour of a piece of a program.
+   * @param ink What the piece is.
+   * @return Its colour.
+   */
+  [[nodiscard]] ftxui::Color Of(markdown::Ink ink) const;
 };
 
 /** @brief Gets the current colours.

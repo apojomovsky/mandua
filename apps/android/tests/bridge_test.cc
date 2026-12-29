@@ -112,6 +112,15 @@ TEST_CASE("look: places are units") {
   CHECK((look.runs[5] & 16) != 0);
 }
 
+TEST_CASE("look: the pieces of a program") {
+  const auto look = LookOf("```py\nif 1:\n```\n");
+  std::vector<int> inks;
+  for (std::size_t i = 2; i < look.runs.size(); i += 3) {
+    if ((look.runs[i] & 15) == 6) inks.push_back(look.runs[i] >> 8);
+  }
+  CHECK(inks == std::vector<int>{0, 1, 0, 3, 0});
+}
+
 TEST_CASE("look: tasks, pictures and their sources") {
   const auto look =
       LookOf("- [x] done\n\n```mermaid\npie\n```\n\n![](a.png)\n");

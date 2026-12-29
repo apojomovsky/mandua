@@ -42,6 +42,10 @@ constexpr int kTickStyle = kCodeStyle + 6;
 constexpr int kDateStyle = kCodeStyle + 7;
 // Never used, so that it differs from every wanted style.
 constexpr char kNoStyle = 31;
+// Those from 32 to 39 belong to the control. One for each ink that is not
+// plain, in a code block.
+constexpr int kInkStyle = 40;
+constexpr int kInks = 4;
 
 int StyleOf(const markdown::ByteStyle& byte, bool reveal) {
   using markdown::Look;
@@ -49,7 +53,9 @@ int StyleOf(const markdown::ByteStyle& byte, bool reveal) {
     case Look::kCode:
       return kCodeStyle;
     case Look::kCodeBlock:
-      return kBlockStyle;
+      return byte.ink == markdown::Ink::kPlain
+                 ? kBlockStyle
+                 : kInkStyle + static_cast<int>(byte.ink) - 1;
     case Look::kTable:
       return kTableStyle;
     case Look::kSyntax:
@@ -60,6 +66,11 @@ int StyleOf(const markdown::ByteStyle& byte, bool reveal) {
       return 4 * static_cast<int>(byte.look) + (byte.bold ? 1 : 0) +
              (byte.italic ? 2 : 0);
   }
+}
+
+bool IsBlockStyle(int style) {
+  return style == kBlockStyle ||
+         (style >= kInkStyle && style < kInkStyle + kInks);
 }
 
 std::string ReadClipboard() {
@@ -734,7 +745,7 @@ void Editor::DrawCode(wxGraphicsContext& gc) {
   const auto is_code = [this](int line) {
     if (line < 0 || line >= GetLineCount()) return false;
     const auto at = static_cast<std::size_t>(PositionFromLine(line));
-    return at < styles_.size() && styles_[at] == kBlockStyle;
+    return at < styles_.size() && IsBlockStyle(styles_[at]);
   };
   gc.SetPen(*wxTRANSPARENT_PEN);
   const int last = DocLineFromVisible(GetFirstVisibleLine() + LinesOnScreen());
@@ -1257,6 +1268,16 @@ void Editor::ApplyStyles(const Settings& settings) {
     if (style != kTableStyle) StyleSetBackground(style, colours.raised);
   }
   StyleSetEOLFilled(kBlockStyle, true);
+  // In the order of `markdown::Ink`.
+  int ink = kInkStyle;
+  for (const wxColour& colour : {colours.code_keyword, colours.code_string,
+                                 colours.code_number, colours.muted}) {
+    StyleSetFont(ink, code);
+    StyleSetForeground(ink, colour);
+    StyleSetBackground(ink, colours.raised);
+    StyleSetEOLFilled(ink, true);
+    ++ink;
+  }
   StyleSetForeground(kSyntaxStyle, colours.muted);
   StyleSetVisible(kHiddenStyle, false);
   StyleSetForeground(kRoomStyle, colours.surface);

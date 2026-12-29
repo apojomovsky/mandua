@@ -172,6 +172,29 @@ std::optional<Kind> KindOf(MD_BLOCKTYPE type) {
   }
 }
 
+// Splits the text of a code block where its ink changes.
+void ColourSpans(Block& block) {
+  const std::string code = CodeOf(block);
+  const auto runs = ColourCode(block.language, code);
+  if (runs.empty()) return;
+  block.spans.clear();
+  std::size_t at = 0;
+  const auto add = [&](std::size_t end, Ink ink) {
+    if (end > at) {
+      Span span;
+      span.text = code.substr(at, end - at);
+      span.ink = ink;
+      block.spans.push_back(std::move(span));
+    }
+    at = end;
+  };
+  for (const auto& run : runs) {
+    add(run.begin, Ink::kPlain);
+    add(run.end, run.ink);
+  }
+  add(code.size(), Ink::kPlain);
+}
+
 int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
   auto& builder = *static_cast<Builder*>(data);
   if (type == MD_BLOCK_TH) builder.open.back()->header = true;
@@ -220,6 +243,7 @@ int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
       block.spans.back().text.ends_with('\n')) {
     block.spans.back().text.pop_back();
   }
+  if (block.kind == Kind::kCode) ColourSpans(block);
   if (block.task) NameDate(block);
   builder.open.pop_back();
   return 0;
@@ -386,6 +410,22 @@ class Html {
   }
 
   // Unlike `<pre>`, this leaves no empty line above the code.
+  [[nodiscard]] const std::string* InkOf(Ink ink) const {
+    switch (ink) {
+      case Ink::kKeyword:
+        return &style_.code_keyword;
+      case Ink::kString:
+        return &style_.code_string;
+      case Ink::kNumber:
+        return &style_.code_number;
+      case Ink::kComment:
+        return &style_.muted;
+      case Ink::kPlain:
+        break;
+    }
+    return nullptr;
+  }
+
   void Code(const Block& block) {
     Figure figure;
     if (style_.diagram && IsDiagram(block)) {
@@ -407,6 +447,8 @@ class Html {
       empty = true;
     };
     for (const Span& span : block.spans) {
+      const std::string* colour = InkOf(span.ink);
+      if (colour != nullptr) out_ += "<font color=\"" + *colour + "\">";
       for (const char c : span.text) {
         if (c == '\n') {
           fill();
@@ -422,6 +464,7 @@ class Html {
           out_ += Escape({&c, 1});
         }
       }
+      if (colour != nullptr) out_ += "</font>";
     }
     fill();
     out_ += "</tt></font>";

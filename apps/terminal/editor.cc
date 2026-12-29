@@ -251,7 +251,7 @@ Editor::Paint Editor::PaintOf(std::size_t position, bool revealed) const {
       break;
     case Look::kCode:
     case Look::kCodeBlock:
-      paint.colour = Colours().code;
+      paint.colour = Colours().Of(style.ink);
       break;
     case Look::kMuted:
     case Look::kSyntax:

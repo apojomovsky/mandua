@@ -226,9 +226,13 @@ private fun CodeBox(block: Block) {
             .padding(12.dp)
     ) {
         Text(
-            block.spans
-                .joinToString("") { if (it.lineBreak) it.text + "\n" else it.text }
-                .trimEnd('\n'),
+            buildAnnotatedString {
+                for (span in block.spans) {
+                    withStyle(SpanStyle(colours.of(span.ink).shown)) {
+                        append(if (span.lineBreak) span.text + "\n" else span.text)
+                    }
+                }
+            },
             style =
                 TextStyle(
                     colours.code.shown,

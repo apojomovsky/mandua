@@ -1,5 +1,8 @@
 package app.mandua.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /** What some text of a note being edited is; in the order of `markdown::Look`. */
 enum class What {
     Text,
@@ -14,6 +17,16 @@ enum class What {
     Hidden,
 }
 
+/** What a piece of a program is; in the order of `markdown::Ink`. */
+@Serializable
+enum class Ink {
+    @SerialName("plain") Plain,
+    @SerialName("keyword") Keyword,
+    @SerialName("string") Text,
+    @SerialName("number") Number,
+    @SerialName("comment") Comment,
+}
+
 data class Run(
     val begin: Int,
     val end: Int,
@@ -22,6 +35,7 @@ data class Run(
     val italic: Boolean,
     val strike: Boolean,
     val link: Boolean,
+    val ink: Ink = Ink.Plain,
 )
 
 /** A symbol to draw in place of some text; kinds in the order of the core. */
@@ -87,6 +101,7 @@ class Look(
                         italic = style and 32 != 0,
                         strike = style and 64 != 0,
                         link = style and 128 != 0,
+                        ink = Ink.entries[style shr 8],
                     )
                 },
                 List(glyphs.size / 5) {

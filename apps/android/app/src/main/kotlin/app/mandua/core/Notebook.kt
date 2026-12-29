@@ -237,6 +237,7 @@ data class Span(
     val strike: Boolean = false,
     val done: Boolean = false,
     val code: Boolean = false,
+    val ink: Ink = Ink.Plain,
     val link: String? = null,
     val wiki: Boolean = false,
     val image: String? = null,
@@ -336,7 +337,20 @@ data class Colours(
     val warning: Int,
     val good: Int,
     val code: Int,
-)
+    val codeKeyword: Int,
+    val codeString: Int,
+    val codeNumber: Int,
+) {
+    /** The colour of a piece of a program. */
+    fun of(ink: Ink) =
+        when (ink) {
+            Ink.Plain -> code
+            Ink.Keyword -> codeKeyword
+            Ink.Text -> codeString
+            Ink.Number -> codeNumber
+            Ink.Comment -> muted
+        }
+}
 
 @Serializable data class About(val version: String, val commit: String, val libraries: List<String>)
 

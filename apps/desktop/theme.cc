@@ -219,13 +219,14 @@ const Theme& Colours() {
 void ApplyTheme(const Settings& settings) {
   const bool light = settings.light_theme;
   const auto from = ColoursOf(settings);
-  theme = {Rgb(from.sidebar), Rgb(from.surface),   Rgb(from.raised),
-           Rgb(from.row),     Rgb(from.popup),     Rgb(from.border),
-           Rgb(from.outline), Rgb(from.thumb),     Rgb(from.text),
-           Rgb(from.bright),  Rgb(from.muted),     Rgb(from.accent),
-           Rgb(from.link),    Rgb(from.selection), Rgb(from.date),
-           Rgb(from.overdue), Rgb(from.warning),   Rgb(from.good),
-           Rgb(from.code)};
+  theme = {Rgb(from.sidebar),    Rgb(from.surface),      Rgb(from.raised),
+           Rgb(from.row),        Rgb(from.popup),        Rgb(from.border),
+           Rgb(from.outline),    Rgb(from.thumb),        Rgb(from.text),
+           Rgb(from.bright),     Rgb(from.muted),        Rgb(from.accent),
+           Rgb(from.link),       Rgb(from.selection),    Rgb(from.date),
+           Rgb(from.overdue),    Rgb(from.warning),      Rgb(from.good),
+           Rgb(from.code),       Rgb(from.code_keyword), Rgb(from.code_string),
+           Rgb(from.code_number)};
   scale = ZoomPercent(settings.zoom) / 100.0;
 #ifdef __WXGTK__
   ApplyGtkStyle(light);

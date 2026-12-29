@@ -53,6 +53,7 @@ import app.mandua.Command
 import app.mandua.R
 import app.mandua.core.Due
 import app.mandua.core.Exported
+import app.mandua.core.Ink
 import app.mandua.core.Inset
 import app.mandua.core.Link
 import app.mandua.core.PdfProfile
@@ -372,6 +373,7 @@ private fun Editor(actions: Actions, editing: Editing) {
                 colours.date.solid(),
                 colours.overdue.solid(),
                 colours.code.solid(),
+                Ink.entries.associateWith { colours.of(it).solid() },
                 colours.raised.solid(),
                 colours.surface.solid(),
                 colours.selection.solid(),

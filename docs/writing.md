@@ -125,6 +125,18 @@ link to a note that does not exist creates it. Renaming a note updates the links
 backlinks show which lines point at the note you are reading. See the [wiki links
 specification](../specs/0014-wiki-links.md).
 
+## Code
+
+Say the language of a code block after its first marks, and its parts get colours, in every app
+and in PDF files:
+
+    ```python
+    print("Hello")  # to everybody
+    ```
+
+It knows `bash`, `c`, `cpp`, `python`, `javascript`, `typescript`, `json`, `yaml`, `html`, `css`,
+`sql` and `rust`, and their short names, such as `py` or `js`.
+
 ## Diagrams
 
 A code block marked `mermaid` is shown as a diagram, as on GitHub:

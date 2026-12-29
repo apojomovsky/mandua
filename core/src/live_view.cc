@@ -43,6 +43,15 @@ struct Styler {
   // Whether it is a diagram, and its text.
   bool diagram = false;
   std::string block;
+  std::string language;
+  // Where the text of the block is in the source: its place in `block`, the one
+  // in the source and its size. Indentation and line ends are not in both.
+  struct Part {
+    std::size_t at;
+    std::size_t begin;
+    std::size_t size;
+  };
+  std::vector<Part> parts;
   // Lines of the current table before its first text, and its rows so far.
   std::size_t table_begin = std::string_view::npos;
   std::size_t row = 0;
@@ -82,6 +91,7 @@ struct Styler {
     }
     if (table > 0 && table_begin == std::string_view::npos) FindTable(begin);
     if (style.look == Look::kCodeBlock) {
+      parts.push_back({block.size() - size, begin, size});
       block_begin = std::min(block_begin, begin);
       block_end = std::max(block_end, begin + size);
     }
@@ -109,6 +119,22 @@ struct Styler {
     const auto end = stop == std::string_view::npos ? source.size() : stop + 1;
     for (std::size_t i = block_begin; i < end; ++i) {
       if (!text[i]) view.bytes[i].look = Look::kCodeBlock;
+    }
+  }
+
+  // Tells the pieces of a program apart.
+  void ColourBlock() {
+    auto part = parts.begin();
+    for (const auto& run : ColourCode(language, block)) {
+      while (part != parts.end() && part->at + part->size <= run.begin) ++part;
+      for (auto each = part; each != parts.end() && each->at < run.end;
+           ++each) {
+        const auto from = std::max(run.begin, each->at) - each->at;
+        const auto to = std::min(run.end - each->at, each->size);
+        for (auto i = from; i < to; ++i) {
+          view.bytes[each->begin + i].ink = run.ink;
+        }
+      }
     }
   }
 
@@ -145,9 +171,12 @@ int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
     styler.block_end = 0;
     const auto& language = static_cast<MD_BLOCK_CODE_DETAIL*>(detail)->lang;
     styler.block.clear();
-    styler.diagram =
-        styler.quote == 0 && language.text != nullptr &&
-        FoldCase(std::string_view(language.text, language.size)) == "mermaid";
+    styler.parts.clear();
+    styler.language =
+        language.text == nullptr
+            ? std::string()
+            : FoldCase(std::string_view(language.text, language.size));
+    styler.diagram = styler.quote == 0 && styler.language == "mermaid";
   }
   return 0;
 }
@@ -163,6 +192,7 @@ int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
   if (type == MD_BLOCK_LI) styler.done.pop_back();
   if (type == MD_BLOCK_CODE) {
     styler.FillBlock();
+    styler.ColourBlock();
     if (styler.diagram) styler.AddDiagram();
     styler.style.look = Look::kText;
   }

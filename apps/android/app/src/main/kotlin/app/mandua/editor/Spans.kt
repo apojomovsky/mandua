@@ -14,6 +14,7 @@ import android.text.style.ReplacementSpan
 import android.text.style.UpdateLayout
 import app.mandua.core.DateWords
 import app.mandua.core.Glyph
+import app.mandua.core.Ink
 import app.mandua.core.What
 
 /** Height of lines beside that of their text. Pictures take only their own. */
@@ -29,6 +30,7 @@ data class Style(
     val date: Int,
     val overdue: Int,
     val code: Int,
+    val inks: Map<Ink, Int>,
     val raised: Int,
     val surface: Int,
     val selection: Int,
@@ -51,6 +53,7 @@ internal data class TextLook(
     val italic: Boolean,
     val strike: Boolean,
     val link: Boolean,
+    val ink: Ink,
 ) : MetricAffectingSpan(), Decoration {
     private val typeface: Typeface = run {
         val family =
@@ -80,7 +83,8 @@ internal data class TextLook(
             when {
                 link -> style.link
                 what in What.Heading1..What.Heading3 || bold -> style.bright
-                what == What.Code || what == What.CodeBlock -> style.code
+                what == What.CodeBlock -> style.inks[ink] ?: style.code
+                what == What.Code -> style.code
                 what == What.Text || what == What.Table -> style.text
                 else -> style.muted
             }
