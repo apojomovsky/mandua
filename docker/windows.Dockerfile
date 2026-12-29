@@ -28,7 +28,47 @@ RUN PATH=/opt/mingw/bin:$PATH \
 FROM tools AS widgets
 ADD --checksum=sha256:c74784904109d7229e6894c85cfa068f1106a4a07c144afd78af41f373ee0fe6 \
     https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.8/wxWidgets-3.2.8.tar.bz2 /wx.tar.bz2
-RUN mkdir -p /wx/build && tar xf /wx.tar.bz2 -C /wx --strip-components=1 && cd /wx/build \
+# Of several files of a font, GDI+ uses only the first and imitates its bold and its italic. So
+# each has its own collection here, and the end of its name says what it is.
+COPY <<'END' /styles.py
+path = "/wx/src/msw/graphics.cpp"
+text = open(path).read()
+
+def replace(old, new):
+    global text
+    assert text.count(old) == 1, old
+    text = text.replace(old, new)
+
+replace("Gdiplus::FontFamily* gs_pFontFamily = NULL;\n", """Gdiplus::FontFamily* gs_pFontFamily = NULL;
+int gs_privateFontCount = 0;
+""")
+start = text.index("        const int count = gs_privateFonts->GetFamilyCount();")
+end = text.index("            wchar_t familyName[LF_FACESIZE];")
+text = text[:start] + """        const wxString kind = style & FontStyleBold
+            ? (style & FontStyleItalic ? "-BoldItalic" : "-Bold")
+            : (style & FontStyleItalic ? "-Italic" : "-Regular");
+        for ( int j = 0 ; j < gs_privateFontCount; j++ )
+        {
+            if ( !wxGetPrivateFontFileNames()[j].BeforeLast('.').EndsWith(kind) )
+                continue;
+""" + text[end:]
+replace("gs_privateFonts = new Gdiplus::PrivateFontCollection();",
+        "gs_privateFonts = new Gdiplus::PrivateFontCollection[n];\n"
+        "            gs_pFontFamily = new Gdiplus::FontFamily[n];\n"
+        "            gs_privateFontCount = n;")
+replace("                gs_privateFonts->AddFontFile(fname.wc_str());",
+        "                int found = 0;\n"
+        "                gs_privateFonts[i].AddFontFile(fname.wc_str());\n"
+        "                gs_privateFonts[i].GetFamilies(1, &gs_pFontFamily[i], &found);")
+replace("""            }
+
+            gs_pFontFamily = new Gdiplus::FontFamily[n];
+""", "            }\n")
+replace("            delete gs_privateFonts;", "            delete[] gs_privateFonts;")
+open(path, "w").write(text)
+END
+RUN mkdir -p /wx/build && tar xf /wx.tar.bz2 -C /wx --strip-components=1 && python3 /styles.py \
+    && cd /wx/build \
     && export PATH=/opt/mingw/bin:$PATH && unset CC CXX LDFLAGS \
     && ../configure --prefix=/opt/windows-wx --host=x86_64-w64-mingw32 --build=x86_64-linux-gnu \
        --with-msw --disable-shared --disable-debug_flag \
@@ -67,43 +107,6 @@ END
 ENV PATH=/opt/mingw/bin:$PATH
 ENV CC= CXX= LDFLAGS=
 # The installer, and pictures for the icon.
-RUN apt-get update && apt-get install -y --no-install-recommends nsis librsvg2-bin fonttools \
+RUN apt-get update && apt-get install -y --no-install-recommends nsis librsvg2-bin \
     && rm -rf /var/lib/apt/lists/*
-# GDI+, which draws a part of the texts, does not know the curves of OpenType fonts.
-COPY <<'END' /opt/truetype.py
-import pathlib, sys
-from fontTools.pens.cu2quPen import Cu2QuPen
-from fontTools.pens.ttGlyphPen import TTGlyphPen
-from fontTools.ttLib import TTFont, newTable
-
-for path in pathlib.Path(sys.argv[1]).glob("*.otf"):
-    font = TTFont(path)
-    order, glyphs, drawn = font.getGlyphOrder(), font.getGlyphSet(), {}
-    for name in order:
-        pen = TTGlyphPen(None)
-        glyphs[name].draw(Cu2QuPen(pen, 1.0, reverse_direction=True))
-        drawn[name] = pen.glyph()
-    font["loca"] = newTable("loca")
-    font["glyf"] = glyf = newTable("glyf")
-    glyf.glyphOrder, glyf.glyphs = order, drawn
-    for name in order:
-        drawn[name].recalcBounds(glyf)
-        font["hmtx"][name] = (font["hmtx"][name][0], getattr(drawn[name], "xMin", 0))
-    maxp = font["maxp"]
-    maxp.tableVersion = 0x00010000
-    for name in ("maxTwilightPoints", "maxStorage", "maxFunctionDefs", "maxInstructionDefs",
-                 "maxStackElements", "maxSizeOfInstructions", "maxComponentElements"):
-        setattr(maxp, name, 0)
-    maxp.maxZones = 1
-    # Smooth at every size, as it has no instructions for small ones.
-    font["gasp"] = gasp = newTable("gasp")
-    gasp.version, gasp.gaspRange = 1, {0xFFFF: 0x000F}
-    del font["CFF "]
-    if "VORG" in font:
-        del font["VORG"]
-    font.sfntVersion = "\0\1\0\0"
-    font.save(path.with_suffix(".ttf"))
-    path.unlink()
-END
-RUN python3 /opt/truetype.py /opt/fonts
 RUN chmod -R a+rX /opt/mingw /opt/windows-merman /opt/windows-wx /opt/overlay

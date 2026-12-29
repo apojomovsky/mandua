@@ -60,6 +60,8 @@ $notes = Join-Path $env:TEMP "mandua-pictures"
 New-Item -ItemType Directory -Force "$notes\projects" | Out-Null
 Set-Content -Encoding utf8 "$notes\projects\Road map.md" "# Road map`n`nSome *text* with a [[Other]] link.`n`n- [ ] Pay rent`n- [x] Done`n"
 Set-Content -Encoding utf8 "$notes\Other.md" "# Other`n"
+# As the files of Windows show it.
+[System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path (Join-Path $App "mandua-gui.exe"))).ToBitmap().Save((Join-Path $Out "0-icon.png"))
 $program = Start-Process -PassThru (Join-Path $App "mandua-gui.exe") "`"$notes`""
 for ($i = 0; $i -lt 60 -and $program.MainWindowHandle -eq 0; $i++) {
   Start-Sleep -Milliseconds 500
