@@ -296,8 +296,11 @@ docs: image
 	@mkdir -p .build/docs
 	$(DOCKER_RUN) doxygen Doxyfile
 
-tidy: build
-	$(DOCKER_RUN) sh -c 'run-clang-tidy -p .build -quiet "/workspace/$(or $(FILES),(core|apps)/)"'
+# FILES counts only if somebody gives it: what it has by itself is for the desktop app.
+tidy: TIDY_FILES = $(if $(filter file,$(origin FILES)),,$(FILES))
+# Of what the build makes it only reads one header.
+tidy: configure
+	$(DOCKER_RUN) sh -c 'cmake --build .build --target mandua_build_info && run-clang-tidy -p .build -quiet "/workspace/$(or $(TIDY_FILES),(core|apps)/)"'
 
 # Each part has its own container and display, so they run side by side.
 gui-test: build

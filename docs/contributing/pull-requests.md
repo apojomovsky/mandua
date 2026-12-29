@@ -13,6 +13,9 @@ Read this before opening one, or when its checks fail.
   you could not check. For anything visible, say where to look.
 - The checks run what the change can affect (`scripts/ci_jobs.py`). When one fails, find out why:
   running it again until it passes hides a bug.
+- The analysis reads the sources that changed and those that include a header that did
+  (`scripts/tidy_files.py`), or everything if how they are compiled changed. After a merge it
+  always reads everything.
 - End with `Closes #2` if it finishes a ticket, on a line of its own.
 - Write the description to a file, and pass it with `--body-file`: a `\n` inside quotes stays as it
   is.

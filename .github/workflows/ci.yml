@@ -30,6 +30,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: python3 tests/ci_jobs.py
+      - run: python3 tests/tidy_files.py
       - id: jobs
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -111,8 +112,16 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/dev-image
-      - run: make tidy
+      # After a merge, everything. In a pull request, what it can affect.
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files=$([ -z "$BASE" ] || python3 scripts/tidy_files.py "$BASE")
+          echo "Files: ${files:-all}"
+          make tidy FILES="$files"
 
   android:
     needs: [plan, prepare]
