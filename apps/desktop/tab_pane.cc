@@ -191,6 +191,8 @@ void TabPane::ShowActive() {
 void TabPane::PlaceButtons(wxAuiTabCtrl& tabs) {
   tabs.Unbind(wxEVT_MOTION, &TabPane::HandleMotion, this);
   tabs.Bind(wxEVT_MOTION, &TabPane::HandleMotion, this);
+  tabs.Unbind(wxEVT_LEFT_DOWN, &TabPane::HandlePress, this);
+  tabs.Bind(wxEVT_LEFT_DOWN, &TabPane::HandlePress, this);
   const bool room = GetClientSize().GetWidth() >= Px(this, 360);
   const wxString state = room ? "buttons" : "tabs";
   if (tabs.GetName() == state) return;
@@ -221,6 +223,19 @@ void TabPane::HandleMotion(wxMouseEvent& event) {
   tabs->CallAfter([tabs, hint] {
     if (tabs->GetToolTipText() != hint) tabs->SetToolTip(hint);
   });
+}
+
+// The notebook ignores a press on a button that nothing moved over before,
+// which is what a finger does, or a pointer that lands on it from another
+// window.
+void TabPane::HandlePress(wxMouseEvent& event) {
+  event.Skip();
+  auto* tabs = Tabs();
+  if (tabs == nullptr) return;
+  wxMouseEvent arrival(wxEVT_MOTION);
+  arrival.SetPosition(event.GetPosition());
+  arrival.SetEventObject(tabs);
+  tabs->ProcessWindowEvent(arrival);
 }
 
 void TabPane::HandleWheel(wxMouseEvent& event) {

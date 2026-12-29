@@ -95,6 +95,7 @@ class TabPane : public wxAuiNotebook {
   wxAuiTabCtrl* Tabs() const;
   void PlaceButtons(wxAuiTabCtrl& tabs);
   void HandleMotion(wxMouseEvent& event);
+  void HandlePress(wxMouseEvent& event);
   void HandleWheel(wxMouseEvent& event);
   void HandleCaptureLost(wxMouseCaptureLostEvent& event);
 
