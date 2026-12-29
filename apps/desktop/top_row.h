@@ -14,9 +14,10 @@ namespace mandua::gui {
 /** @brief The row over everything: the logo, the menus, the places of the app
  * and a few buttons.
  *
- * It takes the menu bar of the window in, which otherwise works as ever. Only
- * GTK can do that; elsewhere the menu bar stays as it is, the places are in a
- * row of their own below it, and what the buttons do is in the menus.
+ * It takes the menu bar of the window in, which otherwise works as ever. On
+ * Windows that is only so when it is the title bar; otherwise the menu bar
+ * stays as it is, with the places below it, and what the buttons do is in the
+ * menus.
  */
 class TopRow {
  public:

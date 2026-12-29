@@ -1,9 +1,12 @@
 name: windows
 
-# The tests of the core on a real Windows. They are compiled on Linux, like the app for it.
+# The app for Windows, to try it, and the tests of the core on a real Windows. Both are compiled
+# on Linux.
 on:
   pull_request:
     paths:
+      - "apps/desktop/**"
+      - "assets/**"
       - "core/**"
       - "tests/**"
       - "engine/**"
@@ -37,6 +40,12 @@ jobs:
           name: windows-tests
           path: .build/windows-tests/run
           retention-days: 3
+      - run: make windows-trial
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mandua-windows-trial
+          path: .build/windows-trial/Mandua
+          retention-days: 14
 
   test:
     needs: build

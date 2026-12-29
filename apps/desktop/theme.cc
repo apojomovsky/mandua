@@ -1,5 +1,9 @@
 #include "desktop/theme.h"
 
+#ifdef __WXMSW__
+#include "desktop/menus.h"
+#endif
+
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/choice.h>
@@ -230,6 +234,8 @@ void ApplyTheme(const Settings& settings) {
   scale = ZoomPercent(settings.zoom) / 100.0;
 #ifdef __WXGTK__
   ApplyGtkStyle(light);
+#elif defined(__WXMSW__)
+  DarkenSystem(!light);
 #endif
 }
 

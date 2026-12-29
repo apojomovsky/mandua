@@ -187,6 +187,12 @@ class Application : public wxApp {
     if (event.GetEventType() == wxEVT_INIT_DIALOG) {
       mandua::gui::Dress(static_cast<wxWindow*>(event.GetEventObject()));
     }
+#ifdef __WXMSW__
+    if (event.GetEventType() == wxEVT_MENU_OPEN) {
+      const auto* menu = static_cast<wxMenuEvent&>(event).GetMenu();
+      if (menu != nullptr) mandua::gui::DressMenu(menu);
+    }
+#endif
     return Event_Skip;
   }
 #endif
