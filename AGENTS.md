@@ -14,8 +14,10 @@ this file: edit only `AGENTS.md`.
    [0001](specs/0001-product.md) for what the product is, [0027](specs/0027-layout.md) for where
    code goes, and [0018](specs/0018-commands.md) for how the apps stay alike.
 2. Read [docs/development.md](docs/development.md) and run `make help`.
-3. Make a worktree of your own (below) and run `make bootstrap` there. Never work in the main
-   checkout, nor in a worktree that you did not make: another agent may be using it.
+3. Choose a ticket and [claim it](docs/contributing/tickets.md#working-on-one), so that nobody else
+   works on the same. Make a worktree of your own (below) and run `make bootstrap` there. Never
+   work in the main checkout, nor in a worktree that you did not make: another agent may be using
+   it.
 4. Run `make build`. The first one takes long; `.cache` makes the next ones quick.
 
 ## Read when you need it
@@ -24,7 +26,7 @@ this file: edit only `AGENTS.md`.
 | --- | --- |
 | Writing C++, Kotlin or a text that people see | [Code and texts](docs/contributing/code.md) |
 | Writing a test, or if one fails for no clear reason | [Tests](docs/contributing/testing.md) |
-| Opening, labelling or closing an issue | [Tickets](docs/contributing/tickets.md) |
+| Opening, claiming, linking or closing an issue | [Tickets](docs/contributing/tickets.md) |
 | Opening a pull request, or if its checks fail | [Pull requests](docs/contributing/pull-requests.md) |
 
 What only some changes need goes in those files, not here.
@@ -82,7 +84,8 @@ git worktree add .worktrees/short-name -b feat/short-name origin/master
   trailer, whatever your tool does by default. A hook refuses them.
 - **`master` changes only by pull request**, one for each piece of work.
 - **Never push, merge, publish, tag or change anything else on GitHub without a yes from the
-  maintainer for that very thing.** An earlier yes was for something else.
+  maintainer for that very thing.** An earlier yes was for something else. Tickets are the exception:
+  filing, claiming and commenting on them is free.
 - Never skip hooks with `--no-verify`, and never weaken them, a test or a limit so that they pass.
   Limits of size may grow with a feature, after comparing what grew, and saying so.
 - Do not use a bare `git stash`: the stash is shared by all worktrees.

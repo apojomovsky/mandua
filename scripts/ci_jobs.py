@@ -24,6 +24,9 @@ RULES = (
     ("tests/format.sh", ()),
     ("scripts/privacy.sh", ()),
     ("scripts/format.sh", ()),
+    # The job "plan", which always runs, tries this one.
+    ("tests/ticket.sh", ()),
+    ("scripts/ticket.sh", ()),
     ("apps/android/bridge/*", ("analysis", "android")),
     ("apps/android/*", ("android",)),
     ("docker/android.Dockerfile", ("android",)),
