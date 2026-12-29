@@ -131,6 +131,9 @@ TEST_CASE("remind: the hour is that of where the device is") {
 }
 
 TEST_CASE("remind: around a change of the clocks") {
+#ifdef _WIN32
+  SKIP("Windows changes the clocks as its settings say, and not a test");
+#endif
   // New York: 14 March 2027 has no 02:30, and lasts 23 hours. Windows only
   // knows the rules of the United States.
   const Zone zone("EST5EDT,M3.2.0,M11.1.0");
