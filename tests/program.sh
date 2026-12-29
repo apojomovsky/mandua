@@ -282,8 +282,16 @@ until [ -S "/tmp/.X11-unix/X${display#:}" ]; do
 done
 DISPLAY=$display "$prefix/lib/mandua/mandua-gui" >"$work/log" 2>&1 &
 app=$!
-sleep 4
-kill -0 "$app" 2>/dev/null || fail "the desktop app does not run"
+# Closing it before it has started would only end it.
+tries=200
+until PATH=$real_path docker exec -e DISPLAY="$display" "$screen" \
+  xdotool search --onlyvisible --class mandua-gui >/dev/null 2>&1; do
+  kill -0 "$app" 2>/dev/null || fail "the desktop app does not run"
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || fail "the desktop app shows no window"
+  sleep 0.1
+done
+sleep 2
 PATH=$real_path docker exec "$screen" import -display "$display" -window root /shots/desktop.png ||
   fail "no picture"
 kill "$app"

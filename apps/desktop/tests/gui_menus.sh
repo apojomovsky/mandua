@@ -65,43 +65,50 @@ menu() {
   done | sort -u
 }
 
+is_open() {
+  [ -n "$(menu)" ]
+}
+
+is_closed() {
+  [ -z "$(menu)" ]
+}
+
 # Opens the menu at a place and closes it, and tells the size that it had.
 size_at() {
   xdotool mousemove "$1" 38 click 1
+  eventually is_open
   sleep 0.3
   [ -z "${2:-}" ] || import -window root "$shots/$2.png"
   menu
   xdotool key Escape Escape
-  sleep 0.2
+  eventually is_closed
 }
 
 # Each click opens it or closes it, however fast they come.
 xdotool mousemove 67 38
-for step in 1 2 3; do
+for _ in 1 2 3; do
   xdotool click 1
-  sleep 0.15
-  [ -n "$(menu)" ] || fail "click $step did not open the menu"
+  eventually is_open
   xdotool click 1
-  sleep 0.15
-  [ -z "$(menu)" ] || fail "click $step did not close the menu"
+  eventually is_closed
 done
 xdotool click 1
-sleep 0.15
+eventually is_open
 # Pointing at another one changes to it, and a click there closes that one.
 file=$(menu)
 xdotool mousemove 208 38
-sleep 0.3
-view=$(menu)
-[ -n "$view" ] && [ "$view" != "$file" ] || fail "the menu did not change"
+is_another() {
+  view=$(menu)
+  [ -n "$view" ] && [ "$view" != "$file" ]
+}
+eventually is_another
 xdotool click 1
-sleep 0.15
-[ -z "$(menu)" ] || fail "the second menu did not close"
+eventually is_closed
 
 # Going to another window closes it, also where the desktop itself has the keys
 # for that, as then no key comes here.
 xdotool mousemove 208 38 click 1
-sleep 0.3
-[ -n "$(menu)" ] || fail "the menu did not open"
+eventually is_open
 import -window root "$shots/view.png"
 xmessage -name other "Another window" &
 other=$!
