@@ -13,12 +13,12 @@ mandua server install you@host
 ```
 
 It needs Docker on both computers, usable without `sudo`, and an x86_64 processor on the
-server. The server makes its own certificate and secret, so there is no domain, proxy or
+server. The server makes its own certificate, so there is no domain, proxy or
 certificate authority to set up. At the end it prints the **connection code** and offers to
 connect the notes of this computer.
 
-Treat the code like a password: whoever has it can fetch or overwrite the encrypted data,
-though not read your notes.
+A code connects **one device** and lasts a day. Until then treat it like a password: whoever uses
+it can fetch or overwrite the encrypted data, though not read your notes.
 
 > By default the port is open on every network of that computer, and Docker bypasses
 > firewalls such as `ufw`. Use `--listen <address>` to accept connections on one address
@@ -37,12 +37,22 @@ sleeps, keeps an encrypted copy that it cannot read, and passes changes between 
   commands of the desktop and terminal apps, and in the Devices menu of both.
 - Without opening an app: `mandua connect`.
 
-*Add Another Device* shows the code again on any device that has it, and so does
-`mandua server code you@host`.
+Each device needs a code of its own. *Add Another Device* makes one on any device that is
+connected, and so does `mandua server code you@host`.
 
 *Devices...*, among the commands and in the settings of the phone, lists every device that shares
-the notes, with when it was last seen. There you can give each a name that you recognize. A
-server installed before this has to be updated for it, with the command that installed it.
+the notes, with when it was last seen. There you can give each a name that you recognize.
+
+### If you lose a device
+
+Open *Devices...* on another one and choose *Remove...* beside it.
+
+- It stops synchronizing, and your notes get a new key that it does not have: it cannot read
+  what you write from then on, not even with a copy of the server's data.
+- **The notes that were already on it stay there.** Whoever gets past its screen lock can read
+  them. The phone asks for its own screen lock before it removes another device.
+- Nothing changes on your other devices, and the passphrase and the recovery key are the same.
+- If it comes back, connect it with a new code. What was written on it meanwhile is combined.
 
 ## 3. Keep the passphrase and the recovery key
 
@@ -82,10 +92,10 @@ files over 32 MiB.
 
 | Command | Action |
 | --- | --- |
-| `mandua server install` | Install, or update keeping the data and the code |
-| `mandua server code` | Print the code again, for another device |
+| `mandua server install` | Install, or update keeping the data |
+| `mandua server code` | Make a code, for one more device |
 | `mandua server backup` | Bring a copy of the data to this computer; `--file` names it |
-| `mandua server restore --file <copy>` | Go back to such a copy; what it replaces is kept |
+| `mandua server restore --file <copy>` | Go back to such a copy; what it replaces is kept. Devices added after the copy have to be connected again |
 | `mandua server uninstall` | Remove the server, but not its data |
 
 All take `you@host`. When installing:
@@ -97,15 +107,17 @@ All take `you@host`. When installing:
 | `--port` | Another port than 8787 |
 | `--listen` | The only address of that computer to accept connections on |
 
-If the server moves to another address, connect again with its new code: nothing is sent
-twice. Backups are explained in [Files and backups](files.md).
+If the server moves to another address, connect each device again with a new code: nothing is
+sent twice. Backups are explained in [Files and backups](files.md).
 
 ## Behind a proxy of your own
 
 Start from [docker/compose.yaml](../docker/compose.yaml) and `make server-image`, from the
 [source](development.md). On each device, *Advanced* takes the address and token instead of a
 code, or use `mandua <folder> sync setup https://notes.example.org`, with `--allow-http` to
-accept plain HTTP inside a VPN. `MANDUA_CODE`, `MANDUA_TOKEN` and `MANDUA_PASSPHRASE` replace
+accept plain HTTP inside a VPN. That token lets any device join, as long as it also has the
+passphrase, so after removing a lost device start the server with another one: those that are
+connected do not need it again. `MANDUA_CODE`, `MANDUA_TOKEN` and `MANDUA_PASSPHRASE` replace
 the prompts when set.
 
 ## Limits

@@ -183,7 +183,8 @@ TEST_CASE("devices converge through their automatic sync") {
   TemporaryDirectory second;
   const std::string token = "a-token-long-enough";
   mandua::sync::ServerStore store{storage.Path() / "server.sqlite"};
-  mandua::sync::HttpServer http{store, token};
+  store.Join("a-device", token);
+  mandua::sync::HttpServer http{store, "for-whoever-joins"};
   const int port = http.Bind("127.0.0.1", 0);
   std::thread server([&] {
     http.Serve();

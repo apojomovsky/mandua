@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "mandua/language.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/sync.h"
 
 namespace mandua::sync {
@@ -22,7 +23,8 @@ enum class SetupStep {
   kUnlock,
   /** @brief A passphrase for a server that has no vault. */
   kCreate,
-  /** @brief A confirmation that the recovery key was saved. */
+  /** @brief A confirmation that the recovery key was saved; also after
+   * unlocking a vault of the earlier form, which gets a new one. */
   kRecovery,
   /** @brief Nothing; the folder can be synchronized. */
   kDone,
@@ -63,8 +65,9 @@ struct StepText {
 /** @brief What to do with the code of DeviceCode(); translated by Tr(). */
 inline constexpr const char* kDeviceHelp = Mark(
     "On the other device, open Connect an Always-On Device and paste this "
-    "code, then enter your passphrase. Treat it like a password: send it only "
-    "through something you trust.");
+    "code, then enter your passphrase. The code connects one device and lasts "
+    "a "
+    "day. Treat it like a password: send it only through something you trust.");
 
 /** @brief Takes a folder through being connected to a server.
  *
@@ -117,30 +120,62 @@ class Setup {
   void ConfirmSaved();
 
  private:
-  void Start(ServerAccess server);
+  void Start(const ServerAccess& server);
   void Run(std::function<void(SetupState&)> work, bool may_leave = true);
   void Fail(std::string reason);
-  void Save(const VaultKey& key);
+  void Keep(SetupState& next, std::string recovery);
   bool At(SetupStep step) const;
 
   const std::filesystem::path root_;
   const std::function<void()> changed_;
   const KdfCost cost_;
   // These two belong to the worker while busy.
-  DeviceConfig config_;
-  std::unique_ptr<Remote> remote_;
+  std::unique_ptr<Joiner> joiner_;
   mutable std::mutex mutex_;
   SetupState state_;
   std::thread worker_;
 };
 
-/** @brief Gets the code that connects another device to the same server.
- * @param root Notes directory.
- * @return Code, as secret as a password.
- * @throws std::runtime_error if the folder is not set up, or was set up
- * without a code; the message says what to do.
+/** @brief Where making a code for another device is. */
+struct InvitationState {
+  /** @brief Whether the server is being asked. */
+  bool busy = true;
+  /** @brief The code; empty until there is one. */
+  std::string code;
+  /** @brief Why there is none, for the user; may be empty. */
+  std::string error;
+};
+
+/** @brief Makes a code for another device, for an interface that must not wait.
+ *
+ * The server is contacted on another thread.
  */
-[[nodiscard]] std::string DeviceCode(const std::filesystem::path& root);
+class Invitation {
+ public:
+  /** @brief Asks for a code.
+   * @param root Notes directory.
+   * @param changed Told, on another thread, that there is an answer; may be
+   * empty.
+   */
+  explicit Invitation(std::filesystem::path root,
+                      std::function<void()> changed = {});
+
+  /** @brief Waits for what is running. */
+  ~Invitation();
+
+  Invitation(const Invitation&) = delete;
+  Invitation& operator=(const Invitation&) = delete;
+
+  /** @brief Gets where it is.
+   * @return Copy of the state.
+   */
+  [[nodiscard]] InvitationState State() const;
+
+ private:
+  mutable std::mutex mutex_;
+  InvitationState state_;
+  std::thread worker_;
+};
 
 /** @brief Tells whether to offer connecting a folder just opened.
  * @param root Notes directory.

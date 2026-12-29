@@ -14,6 +14,7 @@
 
 #include "mandua/language.h"
 #include "mandua/sync/http.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/sync.h"
 #include "mandua/text.h"
 
@@ -77,16 +78,26 @@ bool Interactive() {
 #endif
 }
 
-sync::VaultKey Unlock(sync::Remote& remote,
-                      const std::optional<sync::DeviceConfig>& before) {
-  if (const auto vault = remote.Vault()) {
+void ShowRecovery(const std::string& key) {
+  std::cout << Tr("Recovery key, shown only now. Keep it somewhere safe:")
+            << "\n  " << key << std::endl;
+  if (Interactive()) {
+    std::cerr << Tr("Press Enter once you have saved it.") << ' ';
+    std::string line;
+    std::getline(std::cin, line);
+  }
+}
+
+// Returns a recovery key to show, if there is a new one.
+std::string Join(sync::Joiner& joiner) {
+  if (joiner.HasVault()) {
     // Only the address or the code changed.
-    if (before && before->key.vault_id == vault->id) return before->key;
+    if (joiner.Enter()) return {};
     for (int left = Interactive() ? 2 : 0;; --left) {
       const auto secret =
           Secret("MANDUA_PASSPHRASE", Tr("Passphrase or recovery key"));
       try {
-        return sync::UnlockVault(remote, secret);
+        return joiner.Unlock(secret);
       } catch (const sync::Unreachable&) {
         throw;
       } catch (const std::exception& error) {
@@ -104,15 +115,7 @@ sync::VaultKey Unlock(sync::Remote& remote,
       Secret(nullptr, Tr("Passphrase again")) != passphrase) {
     throw std::runtime_error(Tr("The passphrases differ"));
   }
-  const auto created = sync::CreateVault(remote, passphrase);
-  std::cout << Tr("Recovery key, shown only now. Keep it somewhere safe:")
-            << "\n  " << created.recovery_key << std::endl;
-  if (Interactive()) {
-    std::cerr << Tr("Press Enter once you have saved it.") << ' ';
-    std::string line;
-    std::getline(std::cin, line);
-  }
-  return created.key;
+  return joiner.Create(passphrase);
 }
 
 void Print(const std::string& what, const std::vector<std::string>& paths) {
@@ -141,19 +144,22 @@ int SyncCommand(const std::filesystem::path& root,
   std::unique_ptr<sync::Remote> remote;
   std::optional<sync::DeviceConfig> config;
   if (setup) {
-    const auto before = sync::LoadConfig(root);
-    config.emplace();
+    sync::ServerAccess server;
     if (arguments.size() == 1) {
-      config->server = sync::ParseConnectionCode(
+      server = sync::ParseConnectionCode(
           Secret("MANDUA_CODE", Tr("Connection code")));
     } else {
-      config->server = {arguments[1],
-                        Secret("MANDUA_TOKEN", Tr("Server token")),
-                        arguments.size() == 3};
+      server = {arguments[1], Secret("MANDUA_TOKEN", Tr("Server token")),
+                arguments.size() == 3};
     }
+    sync::Joiner joiner(root, server);
+    const auto recovery = Join(joiner);
+    // Shown first, as nothing else can recover it.
+    if (!recovery.empty()) ShowRecovery(recovery);
+    joiner.Save();
+    config = sync::LoadConfig(root);
+    if (!config) throw std::runtime_error(Tr("Synchronization is not set up"));
     remote = sync::Connect(config->server);
-    config->key = Unlock(*remote, before);
-    sync::SaveConfig(root, *config);
   } else {
     config = sync::LoadConfig(root);
     if (!config) {

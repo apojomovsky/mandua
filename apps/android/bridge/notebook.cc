@@ -433,10 +433,12 @@ class Notebook::Impl {
         {"startSync", &Impl::StartSync},
         {"requestSync", &Impl::RequestSync},
         {"syncState", &Impl::SyncState},
-        {"deviceCode", &Impl::DeviceCode},
+        {"beginInvitation", &Impl::BeginInvitation},
+        {"invitation", &Impl::Invitation},
         {"beginDevices", &Impl::BeginDevices},
         {"devices", &Impl::Devices},
         {"renameDevice", &Impl::RenameDevice},
+        {"removeDevice", &Impl::RemoveDevice},
         {"endDevices", &Impl::EndDevices},
         {"startFresh", &Impl::StartFresh},
         {"beginSetup", &Impl::BeginSetup},
@@ -1194,6 +1196,7 @@ class Notebook::Impl {
     if (!sync_ || !sync::DeviceJob(root_).ready()) return false;
     {
       const std::lock_guard lock(status_mutex_);
+      if (status_.refused) return false;
       news_.Ask();
     }
     sync_->Request();
@@ -1241,7 +1244,20 @@ class Notebook::Impl {
     return state;
   }
 
-  Json DeviceCode(const Json& /*input*/) { return sync::DeviceCode(root_); }
+  Json BeginInvitation(const Json& input) {
+    // Waits for the one before, which has answered.
+    invitation_.reset();
+    invitation_ = std::make_unique<sync::Invitation>(root_, [this] {
+      listener_("invitation");
+    });
+    return Invitation(input);
+  }
+
+  Json Invitation(const Json& /*input*/) {
+    const auto state =
+        invitation_ ? invitation_->State() : sync::InvitationState();
+    return {{"busy", state.busy}, {"code", state.code}, {"error", state.error}};
+  }
 
   Json BeginDevices(const Json& input) {
     devices_ = std::make_unique<sync::DeviceList>(root_, [this] {
@@ -1271,6 +1287,8 @@ class Notebook::Impl {
                          {"name", device.name},
                          {"details", sync::DeviceLabel(device, now)},
                          {"form", FormName(device.form)},
+                         {"removal", sync::RemovalQuestion(device) + "\n\n" +
+                                         Tr(sync::kRemovalHelp)},
                          {"ours", device.ours}});
     }
     return {{"busy", state.busy},
@@ -1282,6 +1300,11 @@ class Notebook::Impl {
 
   Json RenameDevice(const Json& input) {
     if (devices_) devices_->Rename(Text(input, "id"), Text(input, "name"));
+    return Devices(input);
+  }
+
+  Json RemoveDevice(const Json& input) {
+    if (devices_) devices_->Remove(Text(input, "id"));
     return Devices(input);
   }
 
@@ -1385,6 +1408,7 @@ class Notebook::Impl {
   bool changed_ = false;
   std::unique_ptr<sync::AutoSync> sync_;
   std::unique_ptr<sync::DeviceList> devices_;
+  std::unique_ptr<sync::Invitation> invitation_;
   std::unique_ptr<sync::Setup> setup_;
 };
 

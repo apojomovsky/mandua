@@ -17,7 +17,7 @@ same ones as `mandua server ...`, see [spec 0024](0024-installed-program.md).
 - A device joins by pasting one code, in any app.
 - The server's data is in a directory the user chose, can see and can back up.
 
-Not included: finding servers on the network, QR codes, revoking a single device,
+Not included: finding servers on the network, QR codes, removing a single device, which came with [0040](0040-device-keys.md),
 disconnecting a folder, changing a passphrase, servers that are not x86_64 or
 have no Docker, rootless Docker.
 
@@ -53,31 +53,32 @@ have no Docker, rootless Docker.
   a server uses the directory. New revisions start far above the old ones, so a
   device never mistakes one for a version it already has.
 - `make server-restore FILE=... [HOST=...]` stops the server, does that and starts it
-  again. Connection codes keep working.
-- The copy has the server's token and certificate key: whoever holds it could pose
+  again. Devices that were connected then keep working.
+- The copy has the server's certificate key: whoever holds it could pose
   as the server, but not read the notes.
 
 ## Identity and connection code
 
-On its first start the server creates a random 128-bit token and a certificate,
-and keeps both. It then serves only HTTPS (TLS 1.3).
+On its first start the server creates a certificate, and keeps it. It then serves only HTTPS
+(TLS 1.3). Each code connects one device and lasts a day ([0040](0040-device-keys.md)).
 
-    mandua://192.0.2.50:8787/#<64 characters>
+    mandua://192.0.2.50:8787/#<86 characters>
 
-- The 64 characters are the SHA-256 of the certificate's public key and the token.
+- The 86 characters are the SHA-256 of the certificate's public key, the invitation, and 16 bytes of
+  the hash of the last change of key, which are zeros in a code of the server.
 - The app accepts exactly that key, whatever the name or date in the certificate,
-  and checks it before sending the token. Another server at that address is
+  and checks it before sending the invitation. Another server at that address is
   refused with an explanation, never with an option to continue.
 - A code that is cut short or altered in form is refused before any contact.
 - The code gives access to the encrypted data: it can be used to download, replace
   or fill the server, not to read notes. It is treated like a password: hidden on
   screen until asked for, and not written to logs by the server.
-- `mandua-server <directory> code --address <host[:port]>` prints it.
+- `mandua-server <directory> code --address <host[:port]>` prints a new one.
 - If the server's address changes, pasting the code with the new address into *Connect to
   Server* is enough; nothing is uploaded again.
 
 Advanced: with `--http` the server speaks plain HTTP, for use behind a proxy, and
-takes its token from `MANDUA_TOKEN`; such a server has no code. The address,
+takes a token from `MANDUA_TOKEN`, with which devices join; such a server has no code. The address,
 token and *Allow unencrypted HTTP* fields stay available under *Advanced*. Devices
 already set up keep working against a server started with `--http`.
 
@@ -98,9 +99,9 @@ to `mandua-server` in the home directory.
    reached. If step 3 fails, it says so and names the likely causes, a firewall
    or an address other devices cannot reach.
 
-- Running it again updates the server and keeps the directory and code. If the new
+- Running it again updates the server and keeps the directory. If the new
   version does not start, the previous one is put back.
-- `make server-code` prints the code again; `make server-uninstall` removes the
+- `make server-code` prints a new code; `make server-uninstall` removes the
   container and image and prints where the data remains. Both take `HOST`.
 - An installed server remembers its directory, address and port, so updating needs
   none of them. Installing over it with another `DIR` is refused, as the data
@@ -127,7 +128,7 @@ with keyboard and mouse.
 4. **First synchronization.** Shows how many files are done, then the result. It
    can be left running in the background.
 
-*Add Another Device* shows this folder's code, hidden until asked, with a *Copy*
+*Add Another Device* makes a code, hidden until asked, with a *Copy*
 button and what to do with it. It is available once a folder is set up with a code.
 
 Secrets are hidden while typed. The apps keep responding while the server is
@@ -136,7 +137,7 @@ Neither app can be left, by its own commands, before the recovery key is confirm
 as saved. A failure keeps what was typed.
 
 Errors say what happened and what to try. At least these are told apart: no answer,
-a different server at that address, a refused token, a wrong passphrase.
+a different server at that address, a refused device, a wrong passphrase.
 
 ### First launch
 
@@ -156,10 +157,10 @@ fresh is remembered. Writing a note is always possible meanwhile.
 
 ## Acceptance criteria
 
-- Tests against the real server: a code joins two devices; a server with another
-  certificate never receives the token; cut and malformed codes are refused.
+- Tests against the real server: a code joins one device; a server with another
+  certificate never receives the invitation; cut and malformed codes are refused.
 - A backup taken during writes opens, passes SQLite's integrity check and, once
-  restored, lets devices synchronize with their old code.
+  restored, lets the devices of then synchronize.
 - The server refuses a Docker volume and an unmounted `/data`, and accepts a
   directory.
 - Installing, updating, restoring and uninstalling are run against a throwaway

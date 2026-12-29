@@ -100,7 +100,7 @@ EOF
   if [ "$state" != ready ] || [ -n "${SETUP:-}" ]; then
     there mkdir -p "$notes" "$secrets" </dev/null
     echo "The notes go in $notes there, which joins your server now."
-    echo "The code is the one of your server, which $(target= suggest server code) shows"
+    echo "The code is a new one of your server, which $(target= suggest server code) makes"
     echo "(add the name of the computer it is on), or Add Another Device in the app."
     [ "$state" != files ] || echo "That folder has files already: they will be \
 combined with the notes of the server. Nothing is deleted."

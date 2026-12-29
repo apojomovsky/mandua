@@ -86,6 +86,30 @@ class SyncTest : Phone() {
         press("Back")
     }
 
+    /** The phone makes a code, and another device leaves with a question. */
+    @Test
+    fun b_removesADevice() {
+        press("Settings")
+        see(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.hasObject(By.text("Devices")))
+        tap("Devices")
+        see(By.text("Linux · In use lately"))
+        tap("Add Another Device")
+        see(By.res("code"), 20)
+        picture("device_code")
+        press("Back")
+        // Nothing can be changed until the list is there.
+        see(By.text("Up to date"))
+        tap("Remove...")
+        see(By.textContains("It stops receiving your notes"))
+        picture("device_remove")
+        tap("Cancel")
+        tap("Remove...")
+        tap("Remove")
+        gone(By.text("Linux · In use lately"))
+        press("Back")
+        press("Back")
+    }
+
     /** The server is not there, and Android ends the app before it is again. */
     @Test
     fun c_leavesWithoutNetwork() {

@@ -71,6 +71,7 @@ std::string Describe(const AutoStatus& status) {
     return Trn(files, "{0} file", "{0} files");
   };
   const Report& report = status.report;
+  if (status.refused) return status.error;
   if (status.state == AutoState::kFailed) {
     return Tr("Sync failed: {0}. It will be tried again.", status.error);
   }
@@ -324,7 +325,8 @@ void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
     status = {AutoState::kFailed,
               error.what(),
               {},
-              dynamic_cast<const Unreachable*>(&error) != nullptr};
+              dynamic_cast<const Unreachable*>(&error) != nullptr,
+              dynamic_cast<const Refused*>(&error) != nullptr};
   }
   status.unsent = failure != nullptr && sending;
   status.finished = true;

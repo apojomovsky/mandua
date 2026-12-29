@@ -71,9 +71,9 @@ DATA="$data" PORT=$port server install >"$work/log" || {
 }
 grep -q "This computer reaches it" "$work/log" || fail "not reached"
 [ "$(stat -c %a "$data")" = 700 ] || fail "others can look into the directory"
-MANDUA_CODE=$(server code)
+MANDUA_CODE=$(grep -o 'mandua://[^ ]*' "$work/log") || fail "printed no code"
 export MANDUA_CODE
-grep -qF "$MANDUA_CODE" "$work/log" || fail "printed another code"
+[ "$(server code)" != "$MANDUA_CODE" ] || fail "gave the same code twice"
 if docker container inspect "$SERVER_NAME" | grep -qF "${MANDUA_CODE#*#}"; then
   fail "Docker knows the code"
 fi
@@ -88,14 +88,13 @@ fi
 echo "# Two" >"$work/a/note.md"
 device "$work/a" sync >/dev/null || fail "did not synchronize"
 
-# Updating keeps the choices, the data and the code.
+# Updating keeps the choices, the data and the devices.
 first=$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")
 server install >"$work/log" || fail "could not update"
 grep -q "nothing to do" "$work/log" || fail "did not say that nothing is needed"
-if grep -qF "$MANDUA_CODE" "$work/log"; then fail "showed the code for nothing"; fi
+if grep -q "mandua://" "$work/log"; then fail "showed the code for nothing"; fi
 [ "$first" != "$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")" ] ||
   fail "did not update"
-[ "$(server code)" = "$MANDUA_CODE" ] || fail "updating changed the code"
 device "$work/a" sync >/dev/null || fail "did not synchronize once updated"
 if DATA="$work/elsewhere" server install 2>/dev/null; then
   fail "left the data behind"
@@ -112,7 +111,7 @@ device "$work/a" sync >/dev/null || fail "a failed update stopped the server"
 # So does one that was interrupted.
 docker stop "$SERVER_NAME" >/dev/null
 docker rename "$SERVER_NAME" "$SERVER_NAME-before"
-[ "$(server code)" = "$MANDUA_CODE" ] || fail "did not recover"
+server code >/dev/null || fail "did not recover"
 sleep 1
 
 echo "not a backup" >"$work/junk"
@@ -121,8 +120,11 @@ sleep 1
 device "$work/a" sync >/dev/null || fail "a refused restore stopped the server"
 FILE="$work/copy.sqlite" server restore >/dev/null || fail "could not restore"
 sleep 1
-device "$work/b" sync setup >/dev/null 2>&1 || fail "the code changed"
+if device "$work/b" sync setup >/dev/null 2>&1; then fail "a code served twice"; fi
+MANDUA_CODE=$(server code)
+device "$work/b" sync setup >/dev/null 2>&1 || fail "a new code did not serve"
 [ "$(cat "$work/b/note.md")" = "# One" ] || fail "did not go back"
+device "$work/a" sync >/dev/null || fail "forgot a device of the copy"
 
 server uninstall >/dev/null || fail "could not uninstall"
 
@@ -138,7 +140,7 @@ offer n || fail "could not install a second one"
 [ ! -e "$work/c/code" ] || fail "connected the notes after a no"
 server uninstall >/dev/null
 offer y || fail "could not install a second one"
-[ "$(cat "$work/c/code")" = "$(server code)" ] || fail "did not connect the notes"
+grep -q "^mandua://" "$work/c/code" || fail "did not connect the notes"
 server uninstall >/dev/null
 if docker container inspect "$SERVER_NAME" >/dev/null 2>&1; then fail "still there"; fi
 [ -f "$data/server.sqlite" ] || fail "uninstalling removed the data"

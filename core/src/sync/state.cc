@@ -35,13 +35,18 @@ sql::Database OpenPrivately(const fs::path& root) {
 }
 
 void WriteSecrets(const std::string& name, const DeviceConfig& config) {
+  std::vector<std::string> later;
+  for (const auto& key : config.key.later) later.push_back(Hex(key));
   WriteSecret(kConnections, name,
               {{"url", config.server.url},
                {"token", config.server.token},
                {"allow_http", config.server.allow_http},
                {"fingerprint", Hex(config.server.fingerprint)},
                {"vault_id", Hex(config.key.vault_id)},
-               {"key", Hex(config.key.key)}});
+               {"key", Hex(config.key.key)},
+               {"lock", Hex(config.key.lock)},
+               {"later", later},
+               {"changes", config.key.changes}});
 }
 
 std::optional<DeviceConfig> ReadSecrets(const std::string& name) {
@@ -51,11 +56,16 @@ std::optional<DeviceConfig> ReadSecrets(const std::string& name) {
     return Unhex(json->at(field).get<std::string>());
   };
   try {
+    std::vector<std::string> later;
+    for (const auto& key : json->value("later", std::vector<std::string>())) {
+      later.push_back(Unhex(key));
+    }
     return DeviceConfig{
         {json->at("url").get<std::string>(),
          json->at("token").get<std::string>(),
          json->at("allow_http").get<bool>(), bytes("fingerprint")},
-        {bytes("vault_id"), bytes("key")}};
+        {bytes("vault_id"), bytes("key"), Unhex(json->value("lock", "")),
+         std::move(later), json->value("changes", std::vector<std::string>())}};
   } catch (const std::exception&) {
     return std::nullopt;
   }

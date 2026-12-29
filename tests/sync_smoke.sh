@@ -29,8 +29,11 @@ until curl -sk -o /dev/null "$url"; do
   [ "$tries" -gt 0 ] || fail "the server did not start"
   sleep 0.1
 done
-MANDUA_CODE=$("$server" "$work/server" code --address 127.0.0.1:18787)
-export MANDUA_CODE
+new_code() {
+  MANDUA_CODE=$("$server" "$work/server" code --address 127.0.0.1:18787)
+  export MANDUA_CODE
+}
+new_code
 [ "$(curl -sk -o /dev/null -w '%{http_code}' "$url/v1/objects")" = 401 ] ||
   fail "served without a token"
 if curl -s -o /dev/null http://127.0.0.1:18787; then fail "speaks HTTP"; fi
@@ -39,6 +42,10 @@ mkdir "$work/a" "$work/b"
 printf '# Hello from A\n' | "$cli" "$work/a" put hello
 "$cli" "$work/a" sync setup >"$work/setup.log"
 grep -q "Recovery key" "$work/setup.log" || fail "no recovery key shown"
+if "$cli" "$work/b" sync setup >/dev/null 2>&1; then
+  fail "a code connected two devices"
+fi
+new_code
 "$cli" "$work/b" sync setup >/dev/null
 [ "$("$cli" "$work/b" show hello)" = "# Hello from A" ] || fail "no download"
 
@@ -47,6 +54,7 @@ printf '# Changed on B\n' | "$cli" "$work/b" put hello
 "$cli" "$work/a" sync >/dev/null
 [ "$("$cli" "$work/a" show hello)" = "# Changed on B" ] || fail "no update"
 # Setting up again for the same vault asks for no passphrase.
+new_code
 MANDUA_PASSPHRASE=wrong "$cli" "$work/a" sync setup >"$work/again.log"
 grep -q "Sent 0, received 0" "$work/again.log" || fail "sent everything again"
 if MANDUA_CODE="${MANDUA_CODE%?}" "$cli" "$work/c" sync setup 2>/dev/null; then

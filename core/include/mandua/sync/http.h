@@ -6,25 +6,26 @@
 #include "mandua/sync/connection.h"
 #include "mandua/sync/identity.h"
 #include "mandua/sync/remote.h"
+#include "mandua/sync/server_store.h"
 
 namespace mandua::sync {
 
-/** @brief Serves a Remote over HTTP to holders of a token. */
+/** @brief Serves a storage over HTTP to the devices that joined it. */
 class HttpServer {
  public:
   /** @brief Prepares a server that only speaks HTTPS, with its own certificate.
    * @param storage Storage to expose; must outlive the server.
-   * @param identity Certificate, and the token clients must present.
+   * @param identity Its certificate.
    * @throws std::runtime_error if the certificate cannot be used.
    */
-  HttpServer(Remote& storage, const Identity& identity);
+  HttpServer(ServerStore& storage, const Identity& identity);
 
   /** @brief Prepares a server without encryption, for use behind a proxy.
    * @param storage Storage to expose; must outlive the server.
-   * @param token Secret clients must present, at least 16 bytes.
+   * @param token Secret with which any device may join, at least 16 bytes.
    * @throws std::invalid_argument if the token is too short.
    */
-  HttpServer(Remote& storage, const std::string& token);
+  HttpServer(ServerStore& storage, const std::string& token);
 
   /** @brief Stops the server. */
   ~HttpServer();
@@ -47,7 +48,7 @@ class HttpServer {
   void WaitUntilReady();
 
  private:
-  void Prepare(Remote& storage, const std::string& token);
+  void Prepare(ServerStore& storage, const std::string& token);
 
   /** @brief HTTP library state. */
   struct Impl;
