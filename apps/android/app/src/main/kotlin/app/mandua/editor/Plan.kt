@@ -132,6 +132,8 @@ internal class Plan(
         }
         symbols.sortBy { it.first }
         if (typed != null) placed += Placed(DateToBe(style), typed.first, typed.last + 1)
+        var code = -1
+        var codeEnd = -1
         for (run in look.runs) {
             if (covered(run.begin, run.end)) continue
             if (run.what == What.Hidden && hides(run.begin, run.end)) {
@@ -147,14 +149,21 @@ internal class Plan(
             for (part in outside(run.begin until run.end, symbols)) {
                 placed +=
                     Placed(
-                        TextLook(style, what, run.bold, run.italic, run.strike, run.link),
+                        TextLook(style, what, run.bold, run.italic, run.strike, run.link, run.ink),
                         part.first,
                         part.last + 1,
                     )
             }
             if (run.what == What.CodeBlock) {
                 val end = if (text[run.end - 1] == '\n') run.end - 1 else run.end
-                placed += Placed(CodeLines(style), lineStart(run.begin), end, lines = true)
+                // One background for all of a block, whatever the colours in it.
+                if (code >= 0 && codeEnd == run.begin) {
+                    placed[code] = placed[code].copy(end = maxOf(end, placed[code].begin))
+                } else {
+                    code = placed.size
+                    placed += Placed(CodeLines(style), lineStart(run.begin), end, lines = true)
+                }
+                codeEnd = run.end
             }
         }
         return placed

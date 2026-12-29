@@ -47,6 +47,12 @@ struct ThemeColours {
   std::uint32_t good;
   /** @brief Code text. */
   std::uint32_t code;
+  /** @brief Words of a language, in code. */
+  std::uint32_t code_keyword;
+  /** @brief Strings, in code. */
+  std::uint32_t code_string;
+  /** @brief Numbers and constants, in code. */
+  std::uint32_t code_number;
 };
 
 /** @brief Accent colours to choose from, the default first. */

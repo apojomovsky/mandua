@@ -15,11 +15,12 @@ ftxui::Color Rgb(std::uint32_t value) {
 
 TerminalColours Convert(const Settings& settings) {
   const auto from = ColoursOf(settings);
-  return {Rgb(from.sidebar), Rgb(from.surface), Rgb(from.raised),
-          Rgb(from.border),  Rgb(from.text),    Rgb(from.bright),
-          Rgb(from.muted),   Rgb(from.accent),  Rgb(from.link),
-          Rgb(from.date),    Rgb(from.overdue), Rgb(from.selection),
-          Rgb(from.warning), Rgb(from.code)};
+  return {Rgb(from.sidebar),     Rgb(from.surface),    Rgb(from.raised),
+          Rgb(from.border),      Rgb(from.text),       Rgb(from.bright),
+          Rgb(from.muted),       Rgb(from.accent),     Rgb(from.link),
+          Rgb(from.date),        Rgb(from.overdue),    Rgb(from.selection),
+          Rgb(from.warning),     Rgb(from.code),       Rgb(from.code_keyword),
+          Rgb(from.code_string), Rgb(from.code_number)};
 }
 
 TerminalColours& Current() {
@@ -28,6 +29,22 @@ TerminalColours& Current() {
 }
 
 }  // namespace
+
+ftxui::Color TerminalColours::Of(markdown::Ink ink) const {
+  switch (ink) {
+    case markdown::Ink::kKeyword:
+      return code_keyword;
+    case markdown::Ink::kString:
+      return code_string;
+    case markdown::Ink::kNumber:
+      return code_number;
+    case markdown::Ink::kComment:
+      return muted;
+    case markdown::Ink::kPlain:
+      break;
+  }
+  return code;
+}
 
 const TerminalColours& Colours() {
   return Current();

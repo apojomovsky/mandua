@@ -153,6 +153,9 @@ void MarkdownView::Refill(int above) {
   style.raised = Hex(colours.raised);
   style.border = Hex(colours.border);
   style.code = Hex(colours.code);
+  style.code_keyword = Hex(colours.code_keyword);
+  style.code_string = Hex(colours.code_string);
+  style.code_number = Hex(colours.code_number);
   style.width = column_;
   style.above = above_;
   style.below = below_ = 2 * row.Height();

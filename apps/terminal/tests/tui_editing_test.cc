@@ -264,6 +264,21 @@ TEST_CASE("terminal: long notes scroll with the cursor and beside the list") {
   CHECK(bench.Screen()[0] == "l1");
 }
 
+TEST_CASE("terminal: a program has colours while editing and when read") {
+  Bench bench("```py\nif a:\n  x = 'b' # c\n```\n");
+  const auto colour = [&](const std::string& word) {
+    const auto at = Where(bench, word);
+    return bench.Frame().PixelAt(at.x, at.y).foreground_color;
+  };
+  for (int round = 0; round < 2; ++round) {
+    CHECK(colour("if a") == Colours().code_keyword);
+    CHECK(colour("a:") == Colours().code);
+    CHECK(colour("'b'") == Colours().code_string);
+    CHECK(colour("# c") == Colours().muted);
+    bench.Press(Event::Special("\x1bp"));
+  }
+}
+
 TEST_CASE("terminal: any keys keep the note whole, and all of it undoes") {
   const Event keys[] = {Event::ArrowUp,
                         Event::ArrowDown,

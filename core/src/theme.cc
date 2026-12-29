@@ -51,7 +51,10 @@ ThemeColours ColoursOf(const Settings& settings) {
             .overdue = 0xa83720,
             .warning = 0x7d4a0d,
             .good = 0x1f673f,
-            .code = 0x2f2a28};
+            .code = 0x2f2a28,
+            .code_keyword = 0x2d5fae,
+            .code_string = 0x1f673f,
+            .code_number = 0x7d4a0d};
   }
   return {.sidebar = 0x171516,
           .surface = 0x1f1c1d,
@@ -71,7 +74,10 @@ ThemeColours ColoursOf(const Settings& settings) {
           .overdue = 0xfb7a5e,
           .warning = 0xe8bd76,
           .good = 0x8fce9b,
-          .code = 0xcdc7c4};
+          .code = 0xcdc7c4,
+          .code_keyword = 0xa3c0f2,
+          .code_string = 0x8fce9b,
+          .code_number = 0xdeb47f};
 }
 
 }  // namespace mandua

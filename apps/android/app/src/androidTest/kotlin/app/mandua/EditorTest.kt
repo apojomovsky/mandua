@@ -10,13 +10,16 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.mandua.core.Block
+import app.mandua.core.Ink
 import app.mandua.core.Inset
 import app.mandua.core.TextEdit
+import app.mandua.editor.CodeLines
 import app.mandua.editor.EditorHost
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.Picture
 import app.mandua.editor.Style
 import app.mandua.editor.TableDrawing
+import app.mandua.editor.TextLook
 import app.mandua.ui.FontFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -100,6 +103,7 @@ class EditorTest : EditorHost {
                     -1,
                     -1,
                     -1,
+                    emptyMap(),
                     black,
                     black,
                     0x55555555,
@@ -165,6 +169,21 @@ class EditorTest : EditorHost {
         assertTrue(x(6) - x(0) < editor.textSize * 1.5)
         assertTrue(x(10) - x(8) < editor.textSize)
         assertTrue(x(14) - x(12) < editor.textSize)
+    }
+
+    @Test
+    fun aProgramHasOneBackgroundAndManyColours() {
+        val text = "a\n\n```py\nif 1:\n  'b'\n```\nc"
+        load(text)
+        val shown = editor.text!!
+        val block = shown.getSpans(0, shown.length, CodeLines::class.java).single()
+        assertEquals(text.indexOf("```py"), shown.getSpanStart(block))
+        assertEquals(text.indexOf("'b'") + 3, shown.getSpanEnd(block))
+        val ink = { at: Int -> shown.getSpans(at, at + 1, TextLook::class.java).single().ink }
+        assertEquals(Ink.Keyword, ink(text.indexOf("if")))
+        assertEquals(Ink.Number, ink(text.indexOf("1")))
+        assertEquals(Ink.Text, ink(text.indexOf("'b'")))
+        assertEquals(Ink.Plain, ink(text.indexOf(":")))
     }
 
     @Test

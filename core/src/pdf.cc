@@ -16,6 +16,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mandua/code.h"
 #include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
@@ -49,6 +50,8 @@ constexpr const char* kMuted = "#62626e";
 constexpr const char* kRaised = "#f3f3f6";
 constexpr const char* kBorder = "#d3d3db";
 constexpr const char* kCode = "#1d5c40";
+constexpr const char* kKeyword = "#2d5fae";
+constexpr const char* kNumber = "#7d4a0d";
 
 ManduaPdfSlice Slice(std::string_view bytes) {
   return {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()};
@@ -404,7 +407,8 @@ class Layout {
       case Kind::kCode:
         return markdown::IsDiagram(block)
                    ? LayDiagram(block, place, rows, structure)
-                   : LayCode(markdown::CodeOf(block), place, rows, structure);
+                   : LayCode(block.language, markdown::CodeOf(block), place,
+                             rows, structure);
       case Kind::kQuote:
         return LayQuote(block, place, rows, structure);
       case Kind::kList:
@@ -761,7 +765,7 @@ class Layout {
       problem = Tr("This diagram cannot be drawn");
     }
     problems_.push_back(problem);
-    LayCode(source, place, rows, structure);
+    LayCode(block.language, source, place, rows, structure);
     Place below = place;
     below.style.colour = kMuted;
     below.style.size *= 0.9;
@@ -838,8 +842,8 @@ class Layout {
     structure.push_back(std::move(node));
   }
 
-  void LayCode(const std::string& code, const Place& place, Rows& rows,
-               Json& structure) {
+  void LayCode(std::string_view language, const std::string& code,
+               const Place& place, Rows& rows, Json& structure) {
     const double padding = format_.text_size * 0.9;
     Style style = usual_;
     style.face = MANDUA_PDF_CODE;
@@ -858,21 +862,43 @@ class Layout {
         {++backdrops_, place.x, place.width, kRaised, format_.text_size / 3});
     const std::size_t from = rows.size();
     const double baseline = leading / 2 + style.size * 0.35;
-    const auto add = [&](std::string text, bool continued) {
+    // The rest of a line that wraps begins again as what it was.
+    const std::string plain = Plain(code);
+    const auto runs = markdown::ColourCode(language, plain);
+    std::size_t next = 0;
+    const auto add = [&](std::size_t begin, std::size_t end, bool ends,
+                         bool continued) {
+      std::vector<Piece> pieces;
+      while (begin < end) {
+        while (next < runs.size() && runs[next].end <= begin) ++next;
+        const bool inside = next < runs.size() && runs[next].begin <= begin;
+        const auto stop = std::min(end, next == runs.size() ? end
+                                        : inside            ? runs[next].end
+                                                            : runs[next].begin);
+        pieces.push_back(
+            {plain.substr(begin, stop - begin),
+             InkOn(style, inside ? runs[next].ink : markdown::Ink::kPlain)});
+        begin = stop;
+      }
+      // The space tells its last word from the first one of the next line.
+      if (ends) pieces.push_back({" ", style});
       Row row;
       row.height = leading;
       row.backdrops = backdrops;
-      row.draw = [=, x = place.x + padding, line = std::move(text)](
+      row.draw = [=, this, x = place.x + padding, pieces = std::move(pieces)](
                      Page& page, double top, bool /*again*/) {
-        Json item = {{"kind", "text"},
-                     {"text", line},
-                     {"x", x},
-                     {"y", top + baseline},
-                     {"style", style.face},
-                     {"size", style.size},
-                     {"colour", style.colour},
-                     {"part", part}};
-        page.items.push_back(std::move(item));
+        double at = x;
+        for (const Piece& piece : pieces) {
+          page.items.push_back({{"kind", "text"},
+                                {"text", piece.text},
+                                {"x", at},
+                                {"y", top + baseline},
+                                {"style", piece.style.face},
+                                {"size", piece.style.size},
+                                {"colour", piece.style.colour},
+                                {"part", part}});
+          at += engine_.Width(piece.text, piece.style);
+        }
         if (!continued) return;
         // An arrow that turns, where the rest of a line goes on.
         const double size = style.size;
@@ -892,9 +918,9 @@ class Layout {
       };
       rows.push_back(std::move(row));
     };
-    for (std::size_t start = 0; start <= code.size();) {
-      const auto end = std::min(code.find('\n', start), code.size());
-      AddCodeLine(Plain(code.substr(start, end - start)), style, width, add);
+    for (std::size_t start = 0; start <= plain.size();) {
+      const auto end = std::min(plain.find('\n', start), plain.size());
+      AddCodeLine(plain, start, end, style, width, add);
       start = end + 1;
     }
     Row& first = rows[from];
@@ -908,27 +934,48 @@ class Layout {
     KeepPairs(rows, from);
   }
 
+  // How a piece of a program looks, also without colours.
+  static Style InkOn(Style style, markdown::Ink ink) {
+    switch (ink) {
+      case markdown::Ink::kKeyword:
+        style.face |= MANDUA_PDF_BOLD;
+        style.colour = kKeyword;
+        break;
+      case markdown::Ink::kString:
+        style.colour = kCode;
+        break;
+      case markdown::Ink::kNumber:
+        style.colour = kNumber;
+        break;
+      case markdown::Ink::kComment:
+        style.face |= MANDUA_PDF_ITALIC;
+        style.colour = kMuted;
+        break;
+      case markdown::Ink::kPlain:
+        break;
+    }
+    return style;
+  }
+
   // Splits a line of code, after a space if there is one near the end.
   template <typename Add>
-  void AddCodeLine(const std::string& line, const Style& style, double width,
-                   const Add& add) {
-    std::size_t start = 0;
+  void AddCodeLine(const std::string& code, std::size_t start, std::size_t end,
+                   const Style& style, double width, const Add& add) {
     bool continued = false;
     while (true) {
       double used = 0;
       std::size_t at = start;
       std::size_t space = start;
-      while (at < line.size()) {
-        const std::size_t size = LetterSize(line, at);
-        used += engine_.Width(line.substr(at, size), style);
+      while (at < end) {
+        const std::size_t size = LetterSize(code, at);
+        used += engine_.Width(code.substr(at, size), style);
         if (used > width && at > start) break;
         at += size;
-        if (line[at - 1] == ' ') space = at;
+        if (code[at - 1] == ' ') space = at;
       }
-      if (at < line.size() && space > start + (at - start) * 2 / 3) at = space;
-      // The space tells its last word from the first one of the next line.
-      const bool ends = at >= line.size();
-      add(line.substr(start, at - start) + (ends ? " " : ""), continued);
+      if (at < end && space > start + (at - start) * 2 / 3) at = space;
+      const bool ends = at >= end;
+      add(start, at, ends, continued);
       if (ends) return;
       start = at;
       continued = true;
@@ -936,11 +983,14 @@ class Layout {
   }
 
   // With spaces instead of tabs, and nothing that cannot be seen.
-  static std::string Plain(const std::string& line) {
+  static std::string Plain(const std::string& code) {
     std::string out;
     std::size_t column = 0;
-    for (const char c : line) {
-      if (c == '\t') {
+    for (const char c : code) {
+      if (c == '\n') {
+        out += c;
+        column = 0;
+      } else if (c == '\t') {
         const std::size_t size = 4 - column % 4;
         out.append(size, ' ');
         column += size;

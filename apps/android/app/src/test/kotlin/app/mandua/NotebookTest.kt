@@ -3,6 +3,7 @@ package app.mandua
 import app.mandua.core.CoreException
 import app.mandua.core.Due
 import app.mandua.core.Glyph
+import app.mandua.core.Ink
 import app.mandua.core.Look
 import app.mandua.core.Notebook
 import app.mandua.core.PdfProfile
@@ -239,6 +240,19 @@ class NotebookTest : RealCore() {
             assertNull(it.reminded(sow))
             it.changeSettings(it.settings().copy(reminders = false))
             assertEquals(0L, it.remind().next)
+        }
+    }
+
+    @Test
+    fun `the pieces of a program are told apart`() {
+        notebook().use {
+            val code = it.parse("```py\nif 1: # c\n```\n").single()
+            assertEquals(
+                listOf(Ink.Keyword, Ink.Plain, Ink.Number, Ink.Plain, Ink.Comment),
+                code.spans.map { span -> span.ink },
+            )
+            val colours = it.colours()
+            assertEquals(5, Ink.entries.map(colours::of).toSet().size)
         }
     }
 

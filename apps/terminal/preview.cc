@@ -175,15 +175,23 @@ Element List(const Block& list, Page& page) {
 }
 
 Element Code(const Block& block) {
-  const std::string source = CodeOf(block);
   Elements lines;
-  for (std::size_t start = 0; start <= source.size();) {
-    const auto end = std::min(source.find('\n', start), source.size());
-    lines.push_back(
-        ftxui::text("  " + PrintableLine(source.substr(start, end - start))) |
-        ftxui::color(Colours().code));
-    start = end + 1;
+  Elements line = {ftxui::text("  ")};
+  for (const Span& span : block.spans) {
+    const std::string_view text = span.text;
+    for (std::size_t start = 0; start <= text.size();) {
+      const auto end = std::min(text.find('\n', start), text.size());
+      line.push_back(ftxui::text(PrintableLine(
+                         std::string(text.substr(start, end - start)))) |
+                     ftxui::color(Colours().Of(span.ink)));
+      if (end < text.size()) {
+        lines.push_back(ftxui::hbox(std::move(line)));
+        line = {ftxui::text("  ")};
+      }
+      start = end + 1;
+    }
   }
+  lines.push_back(ftxui::hbox(std::move(line)));
   return ftxui::vbox(std::move(lines));
 }
 

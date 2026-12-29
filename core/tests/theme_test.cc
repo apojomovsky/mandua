@@ -37,7 +37,8 @@ TEST_CASE("text is readable on everything behind it") {
       const auto theme = mandua::ColoursOf(settings);
       for (const auto text :
            {theme.text, theme.bright, theme.muted, theme.accent, theme.link,
-            theme.date, theme.overdue, theme.warning, theme.good, theme.code}) {
+            theme.date, theme.overdue, theme.warning, theme.good, theme.code,
+            theme.code_keyword, theme.code_string, theme.code_number}) {
         for (const auto behind : {theme.sidebar, theme.surface, theme.raised,
                                   theme.row, theme.popup}) {
           INFO(accent << (light ? " light " : " dark ") << std::hex << text

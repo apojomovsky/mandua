@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/code.h"
+
 namespace mandua::markdown {
 
 /** @brief A run of text with one formatting. */
@@ -24,6 +26,8 @@ struct Span {
   bool done = false;
   /** @brief Inline code. */
   bool code = false;
+  /** @brief What it is of a program, in a code block that says its language. */
+  Ink ink = Ink::kPlain;
   /** @brief Link target, when part of a link. */
   std::string link;
   /** @brief Whether `link` is the target of a `[[wiki link]]`. */
@@ -40,7 +44,7 @@ enum class Kind {
   kParagraph,
   /** @brief Heading of `level` 1 to 6. */
   kHeading,
-  /** @brief Code block, verbatim in its only span. */
+  /** @brief Code block, verbatim. Its spans only differ in their ink. */
   kCode,
   /** @brief Block quote. */
   kQuote,
@@ -165,6 +169,12 @@ struct HtmlStyle {
   std::string border = "#cccccc";
   /** @brief Inline code colour. */
   std::string code = "#8a3ffc";
+  /** @brief Words of a language, in code blocks. */
+  std::string code_keyword = "#2d5fae";
+  /** @brief Strings, in code blocks. */
+  std::string code_string = "#1f673f";
+  /** @brief Numbers and constants, in code blocks. */
+  std::string code_number = "#7d4a0d";
   /** @brief Column width in pixels. */
   int width = 800;
   /** @brief Room above the note in pixels. */

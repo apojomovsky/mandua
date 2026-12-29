@@ -17,6 +17,8 @@ KOTLIN = "apps/android/app/src/main"
 # Programs and those who fix them read what these say, not the users of the apps.
 NOT_SHOWN = [
     "core/src/spanish.h",
+    # Words of programming languages.
+    "core/src/code.cc",
     "core/src/sqlite.h",
     "core/src/search_index.cc",
     "core/src/sync/server_store.cc",

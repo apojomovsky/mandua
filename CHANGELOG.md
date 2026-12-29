@@ -5,6 +5,7 @@
 The first release.
 
 - Desktop app for Linux: tabs, split panes, formatting while you type, diagrams, backlinks.
+- Code blocks with colours for a dozen languages, in every app and in PDF files.
 - Terminal app with the same features, for keyboard and mouse.
 - Tasks in lists of their own or in notes, with dates, repeated tasks, and reminders on the phone
   and on Linux.

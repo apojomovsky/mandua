@@ -124,6 +124,22 @@ const char* NameOf(markdown::Kind kind) {
   return "paragraph";
 }
 
+const char* NameOf(markdown::Ink ink) {
+  switch (ink) {
+    case markdown::Ink::kKeyword:
+      return "keyword";
+    case markdown::Ink::kString:
+      return "string";
+    case markdown::Ink::kNumber:
+      return "number";
+    case markdown::Ink::kComment:
+      return "comment";
+    case markdown::Ink::kPlain:
+      break;
+  }
+  return "plain";
+}
+
 // Leaves out what has its usual value, as most does.
 Json Told(const markdown::Span& span) {
   Json told = {{"text", span.text}};
@@ -132,6 +148,7 @@ Json Told(const markdown::Span& span) {
   if (span.strike) told["strike"] = true;
   if (span.done) told["done"] = true;
   if (span.code) told["code"] = true;
+  if (span.ink != markdown::Ink::kPlain) told["ink"] = NameOf(span.ink);
   if (!span.link.empty()) told["link"] = span.link;
   if (span.wiki) told["wiki"] = true;
   if (!span.image.empty()) told["image"] = span.image;
@@ -275,7 +292,7 @@ Appearance LookOf(std::string_view text) {
   const auto code = [](const markdown::ByteStyle& style) {
     return static_cast<std::int32_t>(style.look) | (style.bold ? 16 : 0) |
            (style.italic ? 32 : 0) | (style.strike ? 64 : 0) |
-           (style.link ? 128 : 0);
+           (style.link ? 128 : 0) | (static_cast<std::int32_t>(style.ink) << 8);
   };
   Appearance look;
   for (std::size_t begin = 0; begin < view.bytes.size();) {
@@ -1157,14 +1174,24 @@ class Notebook::Impl {
 
   Json ReadColours(const Json& /*input*/) {
     const auto colours = ColoursOf(settings_);
-    return {{"sidebar", colours.sidebar}, {"surface", colours.surface},
-            {"raised", colours.raised},   {"border", colours.border},
-            {"text", colours.text},       {"bright", colours.bright},
-            {"muted", colours.muted},     {"accent", colours.accent},
-            {"link", colours.link},       {"date", colours.date},
-            {"overdue", colours.overdue}, {"selection", colours.selection},
-            {"warning", colours.warning}, {"good", colours.good},
-            {"code", colours.code}};
+    return {{"sidebar", colours.sidebar},
+            {"surface", colours.surface},
+            {"raised", colours.raised},
+            {"border", colours.border},
+            {"text", colours.text},
+            {"bright", colours.bright},
+            {"muted", colours.muted},
+            {"accent", colours.accent},
+            {"link", colours.link},
+            {"date", colours.date},
+            {"overdue", colours.overdue},
+            {"selection", colours.selection},
+            {"warning", colours.warning},
+            {"good", colours.good},
+            {"code", colours.code},
+            {"codeKeyword", colours.code_keyword},
+            {"codeString", colours.code_string},
+            {"codeNumber", colours.code_number}};
   }
 
   Json About(const Json& /*input*/) {

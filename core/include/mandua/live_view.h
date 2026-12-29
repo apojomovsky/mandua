@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/code.h"
 #include "mandua/dates.h"
 #include "mandua/markdown.h"
 #include "mandua/repeat.h"
@@ -49,6 +50,8 @@ struct ByteStyle {
   bool strike = false;
   /** @brief Part of a link. */
   bool link = false;
+  /** @brief What it is of a program, in a code block that says its language. */
+  Ink ink = Ink::kPlain;
 };
 
 /** @brief A symbol to draw in place of some source. */

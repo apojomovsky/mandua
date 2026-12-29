@@ -49,6 +49,12 @@ struct Theme {
   wxColour good;
   /** @brief Code text. */
   wxColour code;
+  /** @brief Words of a language, in code. */
+  wxColour code_keyword;
+  /** @brief Strings, in code. */
+  wxColour code_string;
+  /** @brief Numbers and constants, in code. */
+  wxColour code_number;
 };
 
 /** @brief Gets the current colours.
