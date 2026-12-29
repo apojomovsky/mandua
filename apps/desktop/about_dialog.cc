@@ -197,7 +197,6 @@ AboutDialog::AboutDialog(wxWindow* parent)
     }
   });
   auto* close = new wxButton(this, wxID_CANCEL, Tr("Close"));
-  close->SetDefault();
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
   buttons->AddStretchSpacer(1);
   buttons->Add(copy, 0, wxRIGHT, Px(this, 8));

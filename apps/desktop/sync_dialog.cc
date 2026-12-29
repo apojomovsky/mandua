@@ -85,6 +85,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   recovery_ =
       new wxTextCtrl(recovery_page_, wxID_ANY, "", wxDefaultPosition,
                      wxSize(-1, Px(this, 60)), wxTE_READONLY | wxTE_MULTILINE);
+  recovery_->SetMargins(wxPoint(Px(this, 10), Px(this, 6)));
   // It may be copied by hand, and there each letter is unlike any digit.
   wxFont plain = UiFont(11);
   plain.SetFaceName("JetBrains Mono");
@@ -144,7 +145,9 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   buttons->Add(next_);
   const int side = wxLEFT | wxRIGHT;
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->Add(title_, 0, side | wxTOP, Px(this, 24));
+  // Apart, as the title is not on every page.
+  sizer->AddSpacer(Px(this, 24));
+  sizer->Add(title_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 10));
   sizer->Add(explanation_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 16));
@@ -184,6 +187,8 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   const bool done = step_ == SetupStep::kDone;
   const auto told = sync::TextOf(state);
   title_->SetLabel(Utf(told.title));
+  // The first page is called as the window, which says it already.
+  title_->Show(step_ != SetupStep::kServer);
   explanation_->SetLabel(Utf(told.explanation));
   explanation_->Wrap(Px(this, kWidth));
   code_page_->Show(server && !advanced_);
