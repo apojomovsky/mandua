@@ -35,15 +35,33 @@ jobs:
             for ($x = 0; $x -lt 400; $x++) { for ($y = 0; $y -lt 100; $y++) { $ink += 255 - $picture.GetPixel($x, $y).G } }
             "$([int]($ink / 255)) w$([int]$g.MeasureString('Hamburg', $font).Width)"
           }
-          foreach ($kind in "otf", "ttf") {
-            $files = Get-ChildItem -Recurse $kind -Include "Inter-*.otf", "Inter-*.ttf" | Sort-Object Name
-            $first = @($files | Where-Object Name -like "Inter-Regular*") + @($files | Where-Object Name -notlike "Inter-Regular*")
-            foreach ($order in @{n="alphabetical"; f=$files}, @{n="regular first"; f=$first}) {
+          pip install -q fonttools
+          @"
+          import glob, os, sys
+          from fontTools.ttLib import TTFont
+          os.makedirs("mac", exist_ok=True)
+          for p in glob.glob(sys.argv[1] + "/**/*.otf", recursive=True) + glob.glob(sys.argv[1] + "/**/*.ttf", recursive=True):
+              f = TTFont(p)
+              for n in list(f["name"].names):
+                  if n.platformID == 3: f["name"].setName(str(n), n.nameID, 1, 0, 0)
+              f.save("mac/" + os.path.basename(p))
+          "@ | Out-File names.py
+          python names.py otf
+          $folder = (Get-ChildItem -Recurse otf -Include "Inter-Regular.otf").DirectoryName
+          foreach ($set in @{n="as they are"; d=$folder}, @{n="with names for Mac"; d="mac"}) {
+            foreach ($name in "Inter", "JetBrainsMono") {
               $c = New-Object System.Drawing.Text.PrivateFontCollection
-              foreach ($f in $order.f) { try { $c.AddFontFile($f.FullName) } catch { "RES refused $($f.Name)" } }
-              foreach ($family in $c.Families) {
-                "RES $kind, $($order.n), $($family.Name): regular $(Ink $family 0), bold $(Ink $family 1), italic $(Ink $family 2)"
-              }
-              if ($c.Families.Count -eq 0) { "RES $kind, $($order.n): no families" }
+              foreach ($style in "Regular", "Italic", "Bold", "BoldItalic") { $c.AddFontFile((Get-Item "$($set.d)/$name-$style.*").FullName) }
+              $f = $c.Families[0]
+              "RES together, $($set.n), ${name}: regular $(Ink $f 0), bold $(Ink $f 1), italic $(Ink $f 2), both $(Ink $f 3)"
             }
+          }
+          foreach ($name in "Inter", "JetBrainsMono") {
+            $n = 0; $all = @()
+            foreach ($style in "Regular", "Bold", "Italic", "BoldItalic") {
+              $c = New-Object System.Drawing.Text.PrivateFontCollection
+              $c.AddFontFile((Get-Item "$folder/$name-$style.*").FullName)
+              $all += "$style $(Ink $c.Families[0] $n)"; $n++
+            }
+            "RES a collection for each file, ${name}: $($all -join ', ')"
           }
