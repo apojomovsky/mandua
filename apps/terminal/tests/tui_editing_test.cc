@@ -34,6 +34,21 @@ TEST_CASE("terminal: long lines wrap between words and under their list item") {
   CHECK(wide.Screen()[0].ends_with("six seven"));
 }
 
+TEST_CASE(
+    "terminal: wrapped tasks and numbered items continue under their text") {
+  Bench bench(
+      "\n- [ ] one two three four five six\n"
+      "1. one two three four five six\n"
+      "10. one two three four five six\n");
+  auto rows = bench.Screen();
+  CHECK(rows[1] == "☐ one two three four five");
+  CHECK(rows[2] == "  six");
+  CHECK(rows[3] == "1. one two three four five");
+  CHECK(rows[4] == "   six");
+  CHECK(rows[5] == "10. one two three four");
+  CHECK(rows[6] == "    five six");
+}
+
 TEST_CASE("terminal: symbols show only on the line being edited") {
   Bench bench(
       "\n# Big\nsome **bold** and [text](http://x.y)\n- [x] done\n- [ ] open\n"
