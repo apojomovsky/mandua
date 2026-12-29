@@ -8,6 +8,8 @@
 #include <wx/utils.h>
 #include <wx/version.h>
 
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -29,7 +31,8 @@ using Rows = std::vector<std::pair<wxString, wxString>>;
 
 Rows Build() {
   const BuildInfo build = AboutBuild();
-  return {{Tr("Version"), wxString::FromUTF8(build.version)},
+  return {{Tr("Author"), kAuthor},
+          {Tr("Version"), wxString::FromUTF8(build.version)},
           {Tr("Commit"), wxString::FromUTF8(build.commit)},
           {Tr("Build"), wxString::FromUTF8(build.type)},
           {Tr("Compiler"), wxString::FromUTF8(build.compiler)},
@@ -98,6 +101,23 @@ AboutDialog::AboutDialog(wxWindow* parent)
   line(column, Tr("Libraries"), UiFont(10, wxFONTWEIGHT_BOLD), Colours().bright,
        8);
   table(libraries);
+
+  // The heart is a text of its own, as it has another colour.
+  const auto made = MadeInParaguay();
+  const auto at = made.find(kHeart);
+  const auto after = at + std::string_view(kHeart).size();
+  auto* love = new wxBoxSizer(wxHORIZONTAL);
+  for (const auto& [text, colour] :
+       {std::pair(made.substr(0, at), Colours().muted),
+        std::pair(std::string(kHeart),
+                  wxColour(kHeartColour >> 16, kHeartColour >> 8 & 0xFF,
+                           kHeartColour & 0xFF)),
+        std::pair(made.substr(after), Colours().muted)}) {
+    auto* label = new wxStaticText(this, wxID_ANY, wxString::FromUTF8(text));
+    label->SetForegroundColour(colour);
+    love->Add(label);
+  }
+  column->Add(love, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, Px(this, 20));
 
   auto* copy = new wxButton(this, wxID_ANY, Tr("Copy"));
   copy->Bind(wxEVT_BUTTON, [copy, build, libraries](wxCommandEvent&) {

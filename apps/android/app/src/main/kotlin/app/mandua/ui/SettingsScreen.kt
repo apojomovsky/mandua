@@ -31,11 +31,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
 import app.mandua.LanguageSettings
@@ -384,6 +388,19 @@ fun AboutScreen(actions: Actions) {
             Text(
                 tr("Your notes, on your devices, encrypted end to end.") +
                     "\nCommit ${told.commit}",
+                Modifier.padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(tr("Author") + ": " + told.author, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                buildAnnotatedString {
+                    append(told.made.substringBefore(told.heart))
+                    withStyle(SpanStyle(color = Color(0xFF000000 or told.heartColour.toLong()))) {
+                        // The second one keeps Android from drawing a picture instead.
+                        append(told.heart + "\uFE0E")
+                    }
+                    append(told.made.substringAfter(told.heart))
+                },
                 Modifier.padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )

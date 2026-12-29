@@ -112,7 +112,7 @@ entry:focus, spinbutton:focus-within { border-color: @accent@; }
 menubar, menu { color: @text@; font-family: Inter; font-size: @10pt@; }
 menubar {
   background-color: @sidebar@; border: none; box-shadow: none;
-  min-height: @38px@;
+  min-height: @42px@;
 }
 menubar > menuitem { padding: 0 8px; margin: 5px 0; border-radius: 6px; }
 headerbar {
@@ -184,7 +184,7 @@ void ApplyGtkStyle(bool light) {
     }
   };
   put("10pt", points + "pt");
-  for (const int length : {4, 14, 28, 30, 38, 24}) {
+  for (const int length : {4, 14, 28, 30, 42, 24}) {
     put(std::to_string(length) + "px", pixels(length));
   }
   put("sidebar", css(theme.sidebar));

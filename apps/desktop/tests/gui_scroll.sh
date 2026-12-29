@@ -77,7 +77,7 @@ shot 3-back
 moved "editor, back" 1-start 3-back 500 400 340 200
 
 # A click finds the text where it shows, between lines too.
-xdotool mousemove 700 400 click 1
+xdotool mousemove 700 404 click 1
 sleep 0.3
 xdotool key End
 xdotool type --delay 30 "!"

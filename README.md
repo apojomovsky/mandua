@@ -180,4 +180,6 @@ the output of `mandua version`. To change the code, start with
 
 ## Licence
 
-[MIT](LICENSE). *Mandu'a* is Guaraní for memory, or to remember.
+[MIT](LICENSE), by Alexis Pojomovsky. *Mandu'a* is Guaraní for memory, or to remember.
+
+Made with ♥ in Paraguay.

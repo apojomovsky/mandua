@@ -36,6 +36,7 @@ PROTOCOLS = {"apps/desktop/tray.cc"}
 # Words that no language changes, code of others, and mistakes of our own.
 EXCUSED = [
     r"^ ?Mandu'a",
+    r"^Alexis Pojomovsky$",
     r"^(Inter|JetBrains Mono|JetBrainsMono|Regular|Italic|Bold|BoldItalic|GTK|wxWidgets)-?$",
     r"^(English|Español|Success|GET|PUT|Bearer |Authorization|Content-Type|Retry-After)$",
     r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Tab$|PgUp|PgDn)",

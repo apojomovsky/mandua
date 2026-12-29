@@ -2886,11 +2886,20 @@ class Tui : public ftxui::ComponentBase {
       const auto used = std::min<std::size_t>(CountCharacters(name), 11);
       return text(name + std::string(12 - used, ' ') + value);
     };
+    const auto made = MadeInParaguay();
+    const auto at = made.find(kHeart);
+    const auto after = at + std::string_view(kHeart).size();
     return vbox(
         {text("Mandu'a " + build.version) | bold | color(Colours().accent),
-         text(""), fact(Tr("Commit"), build.commit),
-         fact(Tr("Build"), build.type), fact(Tr("Compiler"), build.compiler),
-         text(""), text(Tr("Libraries")) | bold, paragraph(libraries)});
+         hbox({text(made.substr(0, at)),
+               text(kHeart) | color(ftxui::Color::RGB(kHeartColour >> 16,
+                                                      kHeartColour >> 8 & 0xFF,
+                                                      kHeartColour & 0xFF)),
+               text(made.substr(after))}),
+         text(""), fact(Tr("Author"), kAuthor),
+         fact(Tr("Commit"), build.commit), fact(Tr("Build"), build.type),
+         fact(Tr("Compiler"), build.compiler), text(""),
+         text(Tr("Libraries")) | bold, paragraph(libraries)});
   }
 
   // A command of this app, with the key that runs it from the list.

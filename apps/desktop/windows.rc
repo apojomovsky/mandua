@@ -19,7 +19,9 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
+      VALUE "CompanyName", "Alexis Pojomovsky"
       VALUE "FileDescription", "Mandu'a"
+      VALUE "LegalCopyright", "Copyright (c) 2026 Alexis Pojomovsky. MIT licence."
       VALUE "ProductName", "Mandu'a"
       VALUE "FileVersion", MANDUA_VERSION
       VALUE "ProductVersion", MANDUA_VERSION

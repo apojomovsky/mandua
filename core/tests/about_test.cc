@@ -5,12 +5,22 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/language.h"
+
 TEST_CASE("the build describes itself") {
   const auto build = mandua::AboutBuild();
   REQUIRE_FALSE(build.version.empty());
   REQUIRE_FALSE(build.commit.empty());
   REQUIRE_FALSE(build.type.empty());
   REQUIRE_FALSE(build.compiler.empty());
+}
+
+TEST_CASE("it is made with a heart, in both languages") {
+  CHECK(mandua::MadeInParaguay() == "Made with \u2665 in Paraguay");
+  mandua::Speak("es");
+  const auto spanish = mandua::MadeInParaguay();
+  mandua::Speak("en");
+  CHECK(spanish == "Hecho con \u2665 en Paraguay");
 }
 
 TEST_CASE("every bundled library has a version") {

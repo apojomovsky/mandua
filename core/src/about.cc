@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <string_view>
 
+#include "mandua/language.h"
+
 #include "mandua_build_info.h"
 
 namespace mandua {
@@ -19,6 +21,10 @@ BuildInfo AboutBuild() {
 #endif
   return {MANDUA_VERSION, MANDUA_COMMIT, MANDUA_BUILD_TYPE,
           compiler.substr(0, compiler.find_last_not_of(' ') + 1)};
+}
+
+std::string MadeInParaguay() {
+  return Tr("Made with {0} in Paraguay", kHeart);
 }
 
 std::vector<Library> BundledLibraries() {

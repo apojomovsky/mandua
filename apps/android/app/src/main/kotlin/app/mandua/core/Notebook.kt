@@ -352,7 +352,17 @@ data class Colours(
         }
 }
 
-@Serializable data class About(val version: String, val commit: String, val libraries: List<String>)
+/** @property made where, with a [heart] in it that is drawn in [heartColour]. */
+@Serializable
+data class About(
+    val version: String,
+    val commit: String,
+    val author: String,
+    val made: String,
+    val heart: String,
+    val heartColour: Int,
+    val libraries: List<String>,
+)
 
 @Serializable
 data class SyncState(
