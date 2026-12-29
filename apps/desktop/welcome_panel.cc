@@ -9,6 +9,9 @@
 #ifdef __WXGTK__
 #include <gtk/gtk.h>
 #endif
+#ifdef __WXMSW__
+#include "desktop/controls_windows.h"
+#endif
 
 #include <algorithm>
 #include <utility>
@@ -79,6 +82,8 @@ WelcomePanel::WelcomePanel(wxWindow* parent, Handlers handlers)
 #ifdef __WXGTK__
   gtk_style_context_add_class(gtk_widget_get_style_context(start_->GetHandle()),
                               "suggested-action");
+#elif defined(__WXMSW__)
+  start_->SetName(kMainButton);
 #endif
   const auto link = [&](const wxString& text, std::function<void()> action) {
     auto* button = new wxButton(this, wxID_ANY, text);
