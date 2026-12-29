@@ -21,9 +21,9 @@ class SpanishTest : Phone() {
         // Nobody chose anything.
         text("Inicio")
         text("Notas")
-        text("Tus notas y tareas viven contigo")
+        text("Tus notas y tareas se quedan contigo")
         picture("spanish-start")
-        tap("Ya uso Mandu'a en otro lugar...")
+        tap("Ya uso Mandu'a en otro dispositivo...")
         text("Conecta tu dispositivo siempre encendido")
         text("Código de conexión")
         picture("spanish-setup")
