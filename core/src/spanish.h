@@ -130,6 +130,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"At {0}", "A las {0}"},
     {"Attachments are limited to 32 MiB",
      "Los adjuntos pueden tener hasta 32 MiB"},
+    {"Author", "Autor"},
     {"Auto sync off", "Sincronización automática desactivada"},
     {"Automatic", "Automática"},
     {"Automatic sync", "Sincronización automática"},
@@ -459,6 +460,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Ln {0}, Col {1}", "Lín {0}, Col {1}"},
     {"Looking for changes…", "Buscando cambios…"},
     {"Made with", "Hecho con"},
+    {"Made with {0} in Paraguay", "Hecho con {0} en Paraguay"},
     {"Making a code…", "Creando un código…"},
     {"Mandu'a keeps your notes as Markdown files, on your computers only.\n\n  "
      "mandua [folder]               Open the terminal app; also mandua tui\n  "

@@ -606,7 +606,7 @@ void TopRow::SetOn(std::size_t index, bool on) {
 
 void TopRow::Restyle() {
   ColourFrame(parts_->Frame());
-  parts_->row->SetMinSize(wxSize(-1, Px(parts_->row, 39)));
+  parts_->row->SetMinSize(wxSize(-1, Px(parts_->row, 43)));
   parts_->Lay();
   parts_->row->Refresh();
 }

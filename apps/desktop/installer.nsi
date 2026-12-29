@@ -19,7 +19,8 @@ VIAddVersionKey ProductName "Mandu'a"
 VIAddVersionKey FileDescription "Mandu'a"
 VIAddVersionKey FileVersion "${VERSION}"
 VIAddVersionKey ProductVersion "${VERSION}"
-VIAddVersionKey LegalCopyright "MIT"
+VIAddVersionKey CompanyName "Alexis Pojomovsky"
+VIAddVersionKey LegalCopyright "Copyright (c) 2026 Alexis Pojomovsky. MIT licence."
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
@@ -88,7 +89,7 @@ Section
   WriteRegStr HKCU "${KEY}" DisplayName "Mandu'a"
   WriteRegStr HKCU "${KEY}" DisplayVersion "${VERSION}"
   WriteRegStr HKCU "${KEY}" DisplayIcon "$INSTDIR\mandua-gui.exe"
-  WriteRegStr HKCU "${KEY}" Publisher "Mandu'a"
+  WriteRegStr HKCU "${KEY}" Publisher "Alexis Pojomovsky"
   WriteRegStr HKCU "${KEY}" URLInfoAbout "https://github.com/apojomovsky/mandua"
   WriteRegStr HKCU "${KEY}" InstallLocation "$INSTDIR"
   WriteRegStr HKCU "${KEY}" UninstallString '"$INSTDIR\uninstall.exe"'

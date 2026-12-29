@@ -17,6 +17,21 @@ struct BuildInfo {
   std::string compiler;
 };
 
+/** @brief Who makes Mandu'a. */
+inline constexpr const char* kAuthor = "Alexis Pojomovsky";
+
+/** @brief The heart of MadeInParaguay(), which the apps draw in kHeartColour.
+ */
+inline constexpr const char* kHeart = "\u2665";
+
+/** @brief Red of the heart, as `0xRRGGBB`: it is seen on light and on dark. */
+inline constexpr int kHeartColour = 0xE5484D;
+
+/** @brief Says where it is made, and how.
+ * @return One line with a kHeart in it, in the language of the app.
+ */
+[[nodiscard]] std::string MadeInParaguay();
+
 /** @brief A third-party library. */
 struct Library {
   /** @brief Name of the package. */

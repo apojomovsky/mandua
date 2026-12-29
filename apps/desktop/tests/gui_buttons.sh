@@ -109,26 +109,26 @@ setting backlinks=off || fail "the backlinks are not hidden"
 
 # The end of the tabs: the formatted text, alone or beside the note. They leave
 # the keyboard in the note.
-click 1219 81
+click 1219 85
 shot reading
-is 24x3+1207+68 "$raised" "the button of the formatted text"
-click 1219 81
+is 24x3+1207+72 "$raised" "the button of the formatted text"
+click 1219 85
 key ctrl+End
 xdotool type --delay 30 "typed"
 key ctrl+s
 grep -q '^typed' "$notes/Note.md" || fail "the keyboard is not in the note"
-click 1251 81
+click 1251 85
 shot beside
-is 24x3+1239+68 "$raised" "the button of the view beside"
-click 1251 81
-is 24x3+1239+68 "$sheet" "the view beside stays"
+is 24x3+1239+72 "$raised" "the button of the view beside"
+click 1251 85
+is 24x3+1239+72 "$sheet" "the view beside stays"
 
 # The sidebar: a new folder, a new note, and the settings at its foot.
-click 219 74
+click 219 78
 xdotool type --delay 30 "work"
 key Return
 eventually test -d "$notes/work"
-click 249 74
+click 249 78
 xdotool type --delay 30 "Third"
 key Return
 eventually test -f "$notes/Third.md"

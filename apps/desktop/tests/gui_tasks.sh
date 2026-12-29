@@ -222,7 +222,7 @@ key Up End Return
 text "Rent due:$today every:day"
 key Down
 shot repeats
-click 361 311
+click 357 329
 shot repeated
 key ctrl+s
 has Plan "- [ ] Rent due:$(day 1) every:day"
