@@ -877,6 +877,9 @@ void MainFrame::ShowCurrent() {
       message_ = Tr("Read-only: this file is not UTF-8 text");
       warning_ = true;
     }
+  } else {
+    // With no note open, none is marked as open.
+    tree_->Deselect();
   }
   Recount();
   Report(message_, warning_ && !message_.empty());
