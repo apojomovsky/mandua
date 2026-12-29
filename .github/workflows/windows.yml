@@ -1,0 +1,51 @@
+name: windows
+
+# The tests of the core on a real Windows. They are compiled on Linux, like the app for it.
+on:
+  pull_request:
+    paths:
+      - "core/**"
+      - "tests/**"
+      - "engine/**"
+      - "vcpkg.json"
+      - "CMakeLists.txt"
+      - "docker/dev.Dockerfile"
+      - "docker/windows.Dockerfile"
+      - "scripts/windows.sh"
+      - ".github/workflows/windows.yml"
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/dev-image
+      - run: make windows-tests
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-tests
+          path: .build/windows-tests/run
+          retention-days: 3
+
+  test:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-tests
+      # What the others measure depends on the machine.
+      - run: ./mandua_core_tests.exe "~[time]" --durations yes
+        shell: bash

@@ -27,7 +27,10 @@ RULES = (
     ("apps/android/bridge/*", ("analysis", "android")),
     ("apps/android/*", ("android",)),
     ("docker/android.Dockerfile", ("android",)),
+    # These have a workflow of their own.
     ("docker/windows.Dockerfile", ()),
+    ("scripts/windows.sh", ()),
+    (".github/workflows/windows.yml", ()),
     ("docker/release.Dockerfile", ()),
     ("apps/desktop/tests/*", ("desktop",)),
     ("apps/desktop/*", ("core", "desktop", "analysis")),

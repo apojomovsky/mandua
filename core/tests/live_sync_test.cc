@@ -194,6 +194,22 @@ TEST_CASE("live: a change reaches the other device without polling") {
   CHECK(receiving.Finished() == 3);
 }
 
+TEST_CASE("live: closing does not wait for the answer of the server") {
+  const Devices devices;
+  Heard heard;
+  const auto took = [&] {
+    const AutoSync one(mandua::sync::DeviceJob(devices.first.Path()),
+                       heard.Listen(), true, kPatient);
+    REQUIRE(Eventually([&] {
+      return heard.Finished() == 1;
+    }));
+    // It is asking for news by now, which the server answers much later.
+    Settle();
+    return steady_clock::now();
+  }();
+  CHECK(steady_clock::now() - took < seconds(3));
+}
+
 TEST_CASE("live: a server that goes away and comes back is noticed") {
   std::atomic<bool> up{true};
   std::atomic<bool> stop{false};

@@ -43,7 +43,7 @@ void Write(const mandua::Workspace& notes, const std::string& id,
            const std::string& text) {
   const auto path = notes.Root() / (id + ".md");
   std::filesystem::create_directories(path.parent_path());
-  std::ofstream(path) << text;
+  std::ofstream(path, std::ios::binary) << text;
 }
 
 Names Ids(const std::vector<mandua::FoundNote>& found) {
@@ -96,6 +96,16 @@ TEST_CASE("fuzzy: starts of words and slips match, scattered letters do not") {
   CHECK(FuzzyFilter({"broad", "Abroad road", "Road", "Road trip"}, "road") ==
         Names{"Road", "Road trip", "Abroad road", "broad"});
   CHECK(FuzzyFilter({"road/x", "x/road"}, "road") == Names{"x/road", "road/x"});
+}
+
+TEST_CASE("finder: the line found has no line end of Windows") {
+  TemporaryDirectory temporary;
+  mandua::Workspace notes(temporary.Path());
+  Write(notes, "Trip", "# Trip\r\n\r\nThe long road\r\nhome\r\n");
+  Finder finder(notes, "");
+  const auto found = finder.Find("long road");
+  REQUIRE(found.size() == 1);
+  CHECK(found[0].line.text == "The long road");
 }
 
 TEST_CASE("finder: names come first, then text with the line found") {

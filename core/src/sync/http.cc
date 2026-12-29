@@ -18,8 +18,38 @@
 #ifdef _WIN32
 // Its way to look up names with a time limit confuses two kinds of addresses.
 #undef CPPHTTPLIB_USE_NON_BLOCKING_GETADDRINFO
+
+#include <winsock2.h>
+
+#include <algorithm>
+#include <atomic>
+
+// Whether the request of this thread was cancelled, while there is one.
+thread_local const std::atomic<bool>* request_cancelled = nullptr;
+
+// Waits like WSAPoll, but not for a request that was cancelled: on Windows,
+// closing the connection from another thread does not end the wait, and the app
+// could not close.
+inline int PollUntilCancelled(WSAPOLLFD* sockets, ULONG count, int timeout) {
+  constexpr int kSlice = 50;
+  if (request_cancelled == nullptr) return WSAPoll(sockets, count, timeout);
+  // A negative limit is none.
+  for (int left = timeout; !*request_cancelled;) {
+    const int slice = left < 0 ? kSlice : std::min(left, kSlice);
+    const int ready = WSAPoll(sockets, count, slice);
+    if (ready != 0) return ready;
+    if (left >= 0 && (left -= slice) == 0) return 0;
+  }
+  WSASetLastError(WSAECONNABORTED);
+  return SOCKET_ERROR;
+}
+// The library, which is only included here, waits with this.
+#define WSAPoll PollUntilCancelled
 #endif
 #include <httplib.h>
+#ifdef _WIN32
+#undef WSAPoll
+#endif
 #include <sodium.h>
 
 #include <algorithm>
@@ -259,6 +289,9 @@ class HttpRemote : public Remote {
   httplib::Client& Ready() {
     if (cancelled_)
       throw std::runtime_error(Tr("Synchronization was cancelled"));
+#ifdef _WIN32
+    request_cancelled = &cancelled_;
+#endif
     return client_;
   }
 
@@ -283,6 +316,9 @@ class HttpRemote : public Remote {
 
   httplib::Response Check(const httplib::Result& result,
                           std::initializer_list<int> expected) const {
+#ifdef _WIN32
+    request_cancelled = nullptr;
+#endif
     if (!result && stranger_) {
       throw std::runtime_error(
           Tr("Another device answers at this address. If yours was installed "

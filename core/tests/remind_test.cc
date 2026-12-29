@@ -131,12 +131,16 @@ TEST_CASE("remind: the hour is that of where the device is") {
 }
 
 TEST_CASE("remind: around a change of the clocks") {
-  // Central Europe: 28 March 2027 has no 02:30, and lasts 23 hours.
-  const Zone zone("CET-1CEST,M3.5.0,M10.5.0/3");
-  const Due morning{*ReadDay("2027-03-28"), DayTime(9 * 60)};
-  CHECK(When(morning, "remind:1d") == "2027-03-27 09:00");
-  CHECK(When(morning, "remind:8h") == "2027-03-28 00:00");
-  const Due skipped{*ReadDay("2027-03-28"), DayTime(2 * 60 + 30)};
+#ifdef _WIN32
+  SKIP("Windows changes the clocks as its settings say, and not a test");
+#endif
+  // New York: 14 March 2027 has no 02:30, and lasts 23 hours. Windows only
+  // knows the rules of the United States.
+  const Zone zone("EST5EDT,M3.2.0,M11.1.0");
+  const Due morning{*ReadDay("2027-03-14"), DayTime(9 * 60)};
+  CHECK(When(morning, "remind:1d") == "2027-03-13 09:00");
+  CHECK(When(morning, "remind:8h") == "2027-03-14 00:00");
+  const Due skipped{*ReadDay("2027-03-14"), DayTime(2 * 60 + 30)};
   const auto at = RemindsAt(skipped);
   REQUIRE(at.size() == 1);
   CHECK(MomentOf(at[0]).day == skipped.day);

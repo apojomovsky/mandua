@@ -155,7 +155,8 @@ TEST_CASE("Settings ignore lines they do not understand") {
   TemporaryDirectory directory;
   const auto root = directory.Path();
   std::filesystem::create_directories(root / ".mandua");
-  std::ofstream(root / ".mandua/settings") << "theme=x\nvim=on\r\n\n";
+  std::ofstream(root / ".mandua/settings", std::ios::binary)
+      << "theme=x\nvim=on\r\n\n";
   CHECK(mandua::LoadSettings(root).vim_mode);
 }
 
