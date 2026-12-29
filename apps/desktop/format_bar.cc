@@ -9,6 +9,7 @@
 
 #include "desktop/icons.h"
 #include "desktop/language.h"
+#include "desktop/popup.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -184,6 +185,7 @@ void FormatBar::ChooseStyle() {
         },
         item->GetId());
   }
+  const MenuOpen open;
   PopupMenu(&menu, wxPoint(Area(0).x, Area(0).GetBottom()));
 }
 

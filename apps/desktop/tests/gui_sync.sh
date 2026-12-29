@@ -122,6 +122,27 @@ received "and back"
 received "from elsewhere"
 [ ! -e "$notes/shared-conflict.md" ] || fail "reload caused a conflict"
 
+# A note erased elsewhere while a date is chosen for it: its tab goes after that.
+printf -- '- [ ] Rent\n' | "$cli" "$other" put gone
+"$cli" "$other" sync >/dev/null
+start
+eventually test -f "$notes/gone.md"
+key ctrl+p
+text "gone"
+key Return
+key ctrl+e
+"$cli" "$other" delete gone >/dev/null
+"$cli" "$other" sync >/dev/null
+eventually test ! -e "$notes/gone.md"
+sleep 1
+shot 22-gone
+key Escape
+sleep 1
+kill -0 "$pid" || fail "it closed when the note was erased elsewhere"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
 # Setup in the app: join the vault above, after a wrong passphrase.
 connect() {
   key Tab space

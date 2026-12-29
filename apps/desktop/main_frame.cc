@@ -35,6 +35,7 @@
 #include "desktop/language.h"
 #include "desktop/logo.h"
 #include "desktop/palette.h"
+#include "desktop/popup.h"
 #include "desktop/question.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/theme.h"
@@ -211,6 +212,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
         passing_.clear();
         ShowConnection();
         trash_check_.Tick();
+        if (reload_later_) ReloadExternalChanges();
         if (Now().day != day_) RefreshBoard();
       },
       clock_.GetId());
@@ -1305,7 +1307,10 @@ void MainFrame::Popup(const std::vector<Choice>& choices) {
       menu.Append(id, label);
     }
   }
-  const int chosen = GetPopupMenuSelectionFromUser(menu);
+  const int chosen = [&] {
+    const MenuOpen open;
+    return GetPopupMenuSelectionFromUser(menu);
+  }();
   if (chosen > 0 && chosen <= id) {
     Guard(choices[static_cast<std::size_t>(chosen - 1)].second);
   }
@@ -1551,6 +1556,9 @@ void MainFrame::Find(bool forward) {
 }
 
 void MainFrame::ReloadExternalChanges() {
+  // A note that is gone closes, and the answer may be for it.
+  reload_later_ = MenuOpen::Answering();
+  if (reload_later_) return;
   Guard([this] {
     workspace_.InvalidateIndex();
     documents_->Reload();

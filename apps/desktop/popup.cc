@@ -1,5 +1,10 @@
 #include "desktop/popup.h"
 
+#include <wx/dialog.h>
+#include <wx/toplevel.h>
+
+#include <algorithm>
+
 #ifdef __WXMSW__
 #include <windows.h>
 // After the one that it needs.
@@ -104,5 +109,28 @@ Popup::Popup(wxWindow* parent, const wxString& title)
 Popup::~Popup() = default;
 
 #endif
+
+namespace {
+
+int open_menus = 0;
+
+}  // namespace
+
+MenuOpen::MenuOpen() {
+  ++open_menus;
+}
+
+MenuOpen::~MenuOpen() {
+  --open_menus;
+}
+
+bool MenuOpen::Answering() {
+  if (open_menus > 0) return true;
+  return std::any_of(wxTopLevelWindows.begin(), wxTopLevelWindows.end(),
+                     [](wxWindow* window) {
+                       const auto* dialog = dynamic_cast<wxDialog*>(window);
+                       return dialog != nullptr && dialog->IsModal();
+                     });
+}
 
 }  // namespace mandua::gui

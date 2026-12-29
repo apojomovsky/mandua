@@ -408,6 +408,8 @@ class MainFrame : public wxFrame {
   wxTimer recount_;
   wxTimer clock_;
   DailyTrashCheck trash_check_;
+  // Notes changed on disk while a dialog or a menu was open.
+  bool reload_later_ = false;
   std::size_t words_ = 0;
   wxString message_;
   bool warning_ = false;
