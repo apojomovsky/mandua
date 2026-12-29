@@ -6,24 +6,44 @@ permissions:
   actions: read
   contents: read
 jobs:
-  after:
+  fonts:
     runs-on: windows-2025
     timeout-minutes: 10
-    strategy:
-      matrix:
-        steps: [0, 2]
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: mandua-windows-trial
+          path: otf
+          run-id: 52489606424
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v8.0.2
         with:
           name: trial
-          path: trial
+          path: ttf
           run-id: 52524610145
           github-token: ${{ github.token }}
-      - run: ./scripts/windows_pictures.ps1 trial/Mandua pictures ${{ matrix.steps }}
-        shell: pwsh
-      - if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: after-${{ matrix.steps }}
-          path: pictures
+      - shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $picture = New-Object System.Drawing.Bitmap 400, 100
+          $g = [System.Drawing.Graphics]::FromImage($picture)
+          function Ink($family, $style) {
+            $g.Clear([System.Drawing.Color]::White)
+            $font = New-Object System.Drawing.Font $family, 40, $style, ([System.Drawing.GraphicsUnit]::Pixel)
+            $g.DrawString("Hamburg", $font, [System.Drawing.Brushes]::Black, 0, 0)
+            $ink = 0
+            for ($x = 0; $x -lt 400; $x++) { for ($y = 0; $y -lt 100; $y++) { $ink += 255 - $picture.GetPixel($x, $y).G } }
+            "$([int]($ink / 255)) w$([int]$g.MeasureString('Hamburg', $font).Width)"
+          }
+          foreach ($kind in "otf", "ttf") {
+            $files = Get-ChildItem -Recurse $kind -Include "Inter-*.otf", "Inter-*.ttf" | Sort-Object Name
+            $first = @($files | Where-Object Name -like "Inter-Regular*") + @($files | Where-Object Name -notlike "Inter-Regular*")
+            foreach ($order in @{n="alphabetical"; f=$files}, @{n="regular first"; f=$first}) {
+              $c = New-Object System.Drawing.Text.PrivateFontCollection
+              foreach ($f in $order.f) { try { $c.AddFontFile($f.FullName) } catch { "RES refused $($f.Name)" } }
+              foreach ($family in $c.Families) {
+                "RES $kind, $($order.n), $($family.Name): regular $(Ink $family 0), bold $(Ink $family 1), italic $(Ink $family 2)"
+              }
+              if ($c.Families.Count -eq 0) { "RES $kind, $($order.n): no families" }
+            }
+          }
