@@ -39,14 +39,14 @@ VIAddVersionKey LegalCopyright "MIT"
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SpanishInternational"
 
-LangString WELCOME ${LANG_ENGLISH} "Your notes and tasks, in ordinary files on this computer.$\r$\n$\r$\nMandu'a is installed only for you, and needs no administrator."
-LangString WELCOME ${LANG_SPANISHINTERNATIONAL} "Tus notas y tareas, en archivos comunes de esta computadora.$\r$\n$\r$\nMandu'a se instala solo para ti y no necesita un administrador."
-LangString REMOVING ${LANG_ENGLISH} "Mandu'a will be removed from this computer. Your notes and settings stay where they are."
-LangString REMOVING ${LANG_SPANISHINTERNATIONAL} "Mandu'a se quitará de esta computadora. Tus notas y tu configuración se quedan donde están."
-LangString OPEN ${LANG_ENGLISH} "Mandu'a is open. Close it to go on."
-LangString OPEN ${LANG_SPANISHINTERNATIONAL} "Mandu'a está abierto. Ciérralo para continuar."
-LangString TOO_OLD ${LANG_ENGLISH} "Mandu'a needs Windows 10 or later."
-LangString TOO_OLD ${LANG_SPANISHINTERNATIONAL} "Mandu'a necesita Windows 10 o posterior."
+LangString WELCOME ${LANG_ENGLISH} "This wizard will install Mandu'a, an app for your notes and tasks.$\r$\n$\r$\nIt will be installed for your user account only, so administrator rights are not needed.$\r$\n$\r$\nClick Install to begin."
+LangString WELCOME ${LANG_SPANISHINTERNATIONAL} "Este asistente instalará Mandu'a, una aplicación para tomar notas y organizar tus tareas.$\r$\n$\r$\nSe instalará solo para tu usuario, por lo que no se necesitan permisos de administrador.$\r$\n$\r$\nHaz clic en Instalar para comenzar."
+LangString REMOVING ${LANG_ENGLISH} "Mandu'a will be uninstalled from this computer. Your notes and settings will be kept."
+LangString REMOVING ${LANG_SPANISHINTERNATIONAL} "Se desinstalará Mandu'a de esta computadora. Tus notas y tu configuración se conservarán."
+LangString OPEN ${LANG_ENGLISH} "Mandu'a is running. Close it and click Retry to continue."
+LangString OPEN ${LANG_SPANISHINTERNATIONAL} "Mandu'a está en ejecución. Cierra la aplicación y haz clic en Reintentar para continuar."
+LangString TOO_OLD ${LANG_ENGLISH} "Mandu'a requires Windows 10 or later."
+LangString TOO_OLD ${LANG_SPANISHINTERNATIONAL} "Mandu'a requiere Windows 10 o una versión posterior."
 
 ; Windows does not let anybody write to a program that is running.
 !macro WAIT_UNTIL_CLOSED PREFIX

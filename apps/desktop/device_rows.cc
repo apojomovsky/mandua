@@ -226,6 +226,7 @@ void DeviceRows::HandleKey(wxKeyEvent& event) {
 
 void DeviceRows::Paint() {
   wxAutoBufferedPaintDC buffer(this);
+  UseScaleOf(buffer, this);
   buffer.SetBackground(wxBrush(Colours().popup));
   buffer.Clear();
   wxGCDC dc(buffer);

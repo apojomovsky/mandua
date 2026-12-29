@@ -28,7 +28,47 @@ RUN PATH=/opt/mingw/bin:$PATH \
 FROM tools AS widgets
 ADD --checksum=sha256:c74784904109d7229e6894c85cfa068f1106a4a07c144afd78af41f373ee0fe6 \
     https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.8/wxWidgets-3.2.8.tar.bz2 /wx.tar.bz2
-RUN mkdir -p /wx/build && tar xf /wx.tar.bz2 -C /wx --strip-components=1 && cd /wx/build \
+# Of several files of a font, GDI+ uses only the first and imitates its bold and its italic. So
+# each has its own collection here, and the end of its name says what it is.
+COPY <<'END' /styles.py
+path = "/wx/src/msw/graphics.cpp"
+text = open(path).read()
+
+def replace(old, new):
+    global text
+    assert text.count(old) == 1, old
+    text = text.replace(old, new)
+
+replace("Gdiplus::FontFamily* gs_pFontFamily = NULL;\n", """Gdiplus::FontFamily* gs_pFontFamily = NULL;
+int gs_privateFontCount = 0;
+""")
+start = text.index("        const int count = gs_privateFonts->GetFamilyCount();")
+end = text.index("            wchar_t familyName[LF_FACESIZE];")
+text = text[:start] + """        const wxString kind = style & FontStyleBold
+            ? (style & FontStyleItalic ? "-BoldItalic" : "-Bold")
+            : (style & FontStyleItalic ? "-Italic" : "-Regular");
+        for ( int j = 0 ; j < gs_privateFontCount; j++ )
+        {
+            if ( !wxGetPrivateFontFileNames()[j].BeforeLast('.').EndsWith(kind) )
+                continue;
+""" + text[end:]
+replace("gs_privateFonts = new Gdiplus::PrivateFontCollection();",
+        "gs_privateFonts = new Gdiplus::PrivateFontCollection[n];\n"
+        "            gs_pFontFamily = new Gdiplus::FontFamily[n];\n"
+        "            gs_privateFontCount = n;")
+replace("                gs_privateFonts->AddFontFile(fname.wc_str());",
+        "                int found = 0;\n"
+        "                gs_privateFonts[i].AddFontFile(fname.wc_str());\n"
+        "                gs_privateFonts[i].GetFamilies(1, &gs_pFontFamily[i], &found);")
+replace("""            }
+
+            gs_pFontFamily = new Gdiplus::FontFamily[n];
+""", "            }\n")
+replace("            delete gs_privateFonts;", "            delete[] gs_privateFonts;")
+open(path, "w").write(text)
+END
+RUN mkdir -p /wx/build && tar xf /wx.tar.bz2 -C /wx --strip-components=1 && python3 /styles.py \
+    && cd /wx/build \
     && export PATH=/opt/mingw/bin:$PATH && unset CC CXX LDFLAGS \
     && ../configure --prefix=/opt/windows-wx --host=x86_64-w64-mingw32 --build=x86_64-linux-gnu \
        --with-msw --disable-shared --disable-debug_flag \

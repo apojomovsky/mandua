@@ -40,6 +40,7 @@ void Sheet::Restyle() {
 
 void Sheet::Paint() {
   wxAutoBufferedPaintDC buffer(this);
+  UseScaleOf(buffer, this);
   const Theme& colours = Colours();
   buffer.SetBackground(wxBrush(colours.sidebar));
   buffer.Clear();

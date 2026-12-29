@@ -22,6 +22,9 @@ uses Windows finds that its windows still behave as all the others there.
   the first.
 - **Fields, buttons, ticks and the scroll bars of notes** are drawn as on Linux. The scroll bars
   of dialogs are the dark or light ones of Windows.
+- **The first window fits the screen.** Where the usual size does not, it opens filling it.
+- **Texts have the size of the screen that they are on**, also after its scale is changed, and are
+  in our font with its own bold and italic. GDI+ imitates them, so wxWidgets is corrected for that.
 - **Dialogs** have the title bar of Windows in the colours of the theme, where Windows allows it.
 
 ## Installing
@@ -48,5 +51,6 @@ It is made with NSIS (zlib licence). An `.msi` mostly helps companies that manag
   the app there to be tried.
 - The installer is tried on Windows by GitHub, with `tests/windows_installer.sh`: it installs, installs over
   itself, does not touch an open app, and removes the program but not the notes.
-- The app is opened with Wine to look at pictures of it: it says how it is drawn, but not how Windows
-  itself treats the window, which has to be tried on a real one.
+- For a change of how it looks, `windows.yml` started by hand opens the app on that same Windows, at
+  100% and at 150%, and leaves pictures to look at in `windows-pictures`.
+- How Windows treats the window when it is moved and arranged has to be tried by hand.

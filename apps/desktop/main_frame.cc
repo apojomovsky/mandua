@@ -3,6 +3,7 @@
 #include <wx/datetime.h>
 #include <wx/dcbuffer.h>
 #include <wx/dirdlg.h>
+#include <wx/display.h>
 #include <wx/eventfilter.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
@@ -132,7 +133,11 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
       visits_(root) {
   ApplyTheme(settings_);
   SetMinSize(FromDIP(wxSize(640, 400)));
-  SetSize(FromDIP(wxSize(1200, 780)));
+  const wxSize usual = FromDIP(wxSize(1200, 780));
+  const wxSize screen = wxDisplay(this).GetClientArea().GetSize();
+  fits_ = usual.x <= screen.x && usual.y <= screen.y;
+  // What it goes back to from the whole screen has to fit, too.
+  SetSize(fits_ ? usual : wxSize(screen.x * 9 / 10, screen.y * 9 / 10));
   SetIcons(LogoIcons());
   BuildMenus();
   std::vector<TopRow::Button> buttons;
@@ -309,7 +314,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
   ShowCurrent();
   if (settings_.start_home) HomeCommand();
   Centre();
-  if (settings_.maximized) Maximize();
+  if (settings_.maximized || !fits_) Maximize();
   // The session may end without closing the window.
   Bind(wxEVT_MAXIMIZE, [this](wxMaximizeEvent& event) {
     event.Skip();
@@ -714,6 +719,7 @@ wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
   panel->SetBackgroundStyle(wxBG_STYLE_PAINT);
   panel->Bind(wxEVT_PAINT, [this, panel](wxPaintEvent&) {
     wxAutoBufferedPaintDC dc(panel);
+    UseScaleOf(dc, panel);
     const Theme& colours = Colours();
     dc.SetBackground(wxBrush(colours.surface));
     dc.Clear();

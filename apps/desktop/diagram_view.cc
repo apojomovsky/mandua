@@ -233,6 +233,7 @@ class DiagramCanvas final : public wxWindow {
 
   void Paint() {
     wxAutoBufferedPaintDC dc(this);
+    UseScaleOf(dc, this);
     const Theme& colours = Colours();
     dc.SetBackground(colours.surface);
     dc.Clear();

@@ -238,6 +238,7 @@ Documents::Documents(wxWindow* parent, Workspace& workspace,
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
     // Only the dividers are visible between the panes.
     wxAutoBufferedPaintDC dc(this);
+    UseScaleOf(dc, this);
     dc.SetBackground(wxBrush(Colours().surface));
     dc.Clear();
     dc.SetPen(*wxTRANSPARENT_PEN);

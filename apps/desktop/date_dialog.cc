@@ -107,6 +107,7 @@ class DateDialog::Calendar : public wxWindow {
 
   void Paint() {
     wxAutoBufferedPaintDC buffer(this);
+    UseScaleOf(buffer, this);
     const Theme& colours = Colours();
     buffer.SetBackground(wxBrush(colours.popup));
     buffer.Clear();
@@ -265,6 +266,7 @@ class DateDialog::Chips : public wxWindow {
 
   void Paint() {
     wxAutoBufferedPaintDC buffer(this);
+    UseScaleOf(buffer, this);
     const Theme& colours = Colours();
     buffer.SetBackground(wxBrush(colours.popup));
     buffer.Clear();

@@ -10,6 +10,8 @@
 #include <tuple>
 #include <utility>
 
+#include "desktop/theme.h"
+
 namespace mandua::gui {
 namespace {
 
@@ -253,6 +255,7 @@ void IconButton::SetOn(bool on) {
 
 void IconButton::Paint() {
   wxAutoBufferedPaintDC buffer(this);
+  UseScaleOf(buffer, this);
   const Theme& colours = Colours();
   buffer.SetBackground(wxBrush(colours.sidebar));
   buffer.Clear();

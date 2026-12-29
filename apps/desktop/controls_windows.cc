@@ -145,6 +145,7 @@ void Paint(wxWindow& control) {
     // Whole and at once, so that it does not flicker.
     wxBitmap picture(size);
     wxMemoryDC dc(picture);
+    UseScaleOf(dc, &control);
     const auto* spin = wxDynamicCast(&control, wxSpinCtrl);
     dc.SetBackground(wxBrush(spin != nullptr
                                  ? Colours().surface
