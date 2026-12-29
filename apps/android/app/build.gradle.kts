@@ -15,6 +15,16 @@ val numbers =
         .drop(1)
         .map(String::toInt)
 
+// Android itself, for the tests of screens on a computer. The version is the one that
+// Robolectric asks for.
+val androidJar = configurations.create("androidJar") { isTransitive = false }
+val androidJars = layout.buildDirectory.dir("android-jar")
+val androidOnComputer =
+    tasks.register<Sync>("androidOnComputer") {
+        from(androidJar)
+        into(androidJars)
+    }
+
 android {
     namespace = "app.mandua"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
@@ -62,10 +72,17 @@ android {
         // New versions of libraries are taken on purpose, not when they come out.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
+    testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
         val computer = rootProject.file(providers.gradleProperty("mandua.computer").get())
         it.systemProperty("mandua.library", computer.resolve("libmandua_android.so").path)
         it.systemProperty("mandua.fonts", native.resolve("assets/fonts").path)
+        it.dependsOn(androidOnComputer)
+        it.systemProperty("mandua.pictures", native.resolve("../screenshots/screens").path)
+        // Draws as a phone does, to take pictures.
+        it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        it.systemProperty("robolectric.offline", "true")
+        it.systemProperty("robolectric.dependency.dir", androidJars.get().asFile.path)
         // As on a phone, for the names of files.
         it.environment("LC_ALL", "C.UTF-8")
         it.testLogging {
@@ -87,6 +104,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    androidJar("org.robolectric:android-all-instrumented:17-robolectric-16653203-i7")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test:core:1.7.0")
