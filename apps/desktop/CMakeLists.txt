@@ -37,6 +37,18 @@ if(WIN32)
   target_sources(mandua-gui PRIVATE windows.rc controls_windows.cc menus_windows.cc top_row_windows.cc)
   target_link_libraries(mandua-gui PRIVATE dwmapi comctl32 uxtheme)
   set_target_properties(mandua-gui PROPERTIES WIN32_EXECUTABLE ON)
+  # With the icon, which is made from the same drawing as the others.
+  set(icon ${CMAKE_CURRENT_BINARY_DIR}/generated/mandua.ico)
+  add_custom_command(OUTPUT ${icon} DEPENDS ${CMAKE_SOURCE_DIR}/assets/icon.svg
+                     COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/windows_icon.sh
+                             ${CMAKE_SOURCE_DIR}/assets/icon.svg ${icon} VERBATIM)
+  set_source_files_properties(windows.rc PROPERTIES OBJECT_DEPENDS ${icon}
+    INCLUDE_DIRECTORIES ${CMAKE_CURRENT_BINARY_DIR}/generated)
+  string(REPLACE "." "," numbers "${PROJECT_VERSION}")
+  file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/windows_version.h CONTENT
+"#define MANDUA_VERSION_NUMBERS ${numbers},0
+#define MANDUA_VERSION \"${PROJECT_VERSION}\"
+")
 endif()
 if(UNIX AND NOT APPLE)
   # The old kind of path also serves the libraries that our libraries need.

@@ -24,6 +24,18 @@ uses Windows finds that its windows still behave as all the others there.
   of dialogs are the dark or light ones of Windows.
 - **Dialogs** have the title bar of Windows in the colours of the theme, where Windows allows it.
 
+## Installing
+
+- **One file, `mandua-windows-x86_64.exe`**, for whoever is using the computer: it goes in their own
+  folder of programs, so that it needs no administrator. In English or Spanish, as Windows is.
+- **It adds** Mandu'a to the start menu and to the list of installed apps, from where it can be
+  removed. Installing a newer one over it replaces the program and nothing else.
+- **If Mandu'a is open** it asks to close it first, as its notes may be being saved.
+- **Removing it leaves the notes and the settings**, and says so.
+- **It is not signed yet**, so Windows says that it does not know who made it.
+
+It is made with NSIS (zlib licence). An `.msi` mostly helps companies that manage many computers.
+
 ## Left out for now
 
 - The choice of places that Windows 11 offers over the button that fills the screen.
@@ -34,5 +46,7 @@ uses Windows finds that its windows still behave as all the others there.
 
 - The tests of the core run on a real Windows for each change, in `windows.yml`, which also leaves
   the app there to be tried.
+- The installer is tried on Windows by GitHub, with `tests/windows_installer.sh`: it installs, installs over
+  itself, does not touch an open app, and removes the program but not the notes.
 - The app is opened with Wine to look at pictures of it: it says how it is drawn, but not how Windows
   itself treats the window, which has to be tried on a real one.

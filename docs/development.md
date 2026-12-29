@@ -114,8 +114,7 @@ The version is the one in `CMakeLists.txt`, and its notes are in
 
 ## Trial for Windows
 
-`make windows-trial` compiles the desktop app for Windows, on Linux, and leaves it in
-`.build/windows-trial`, also as a zip file. It runs on Windows 10 or later and in Wine, with
-`wine mandua-gui.exe`. It is only a trial: nothing else builds or tests it, the other programs
-are missing, and menus, scroll bars and dialogs do not have our colours yet. Do not use it with
-notes that you care about.
+`make windows-trial` compiles the desktop app for Windows, on Linux, and leaves in
+`.build/windows-trial` an installer, a folder and a zip file. It runs on Windows 10 or later and in
+Wine. The other programs are missing. GitHub runs the tests of the core and of the installer on
+Windows, but not those of the windows of the app. See the [specification](../specs/0042-windows.md).

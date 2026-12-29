@@ -14,7 +14,7 @@ on:
       - "CMakeLists.txt"
       - "docker/dev.Dockerfile"
       - "docker/windows.Dockerfile"
-      - "scripts/windows.sh"
+      - "scripts/windows*.sh"
       - ".github/workflows/windows.yml"
   push:
     branches: [master]
@@ -46,6 +46,12 @@ jobs:
           name: mandua-windows-trial
           path: .build/windows-trial/Mandua
           retention-days: 14
+      - run: mkdir installer && cp .build/windows-trial/*.exe tests/windows_installer.sh installer/
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mandua-windows-installer
+          path: installer
+          retention-days: 14
 
   test:
     needs: build
@@ -57,4 +63,10 @@ jobs:
           name: windows-tests
       # What the others measure depends on the machine.
       - run: ./mandua_core_tests.exe "~[time]" --durations yes
+        shell: bash
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: mandua-windows-installer
+          path: installer
+      - run: sh installer/windows_installer.sh installer/mandua-windows-x86_64.exe
         shell: bash

@@ -66,4 +66,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
 END
 ENV PATH=/opt/mingw/bin:$PATH
 ENV CC= CXX= LDFLAGS=
+# The installer, and pictures for the icon.
+RUN apt-get update && apt-get install -y --no-install-recommends nsis librsvg2-bin \
+    && rm -rf /var/lib/apt/lists/*
 RUN chmod -R a+rX /opt/mingw /opt/windows-merman /opt/windows-wx /opt/overlay
