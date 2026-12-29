@@ -205,12 +205,11 @@ void MainFrame::RefreshBoard() {
 void MainFrame::FillBoard(bool stay) {
   top_->SetCount(kTasksPlace, board_.Count());
   if (!board_open_) return;
-  const wxString day = Utf(LongDay(day_));
   BoardPanel::Content content;
   content.home = HomeOpen();
   content.welcome = content.home && sync::OffersSetup(root_);
-  content.title = content.home ? day : Utf(board_.Title());
-  if (board_.Scope().kind == Scope::kToday) content.more = day;
+  content.title = Utf(board_.Title());
+  if (board_.Scope().kind == Scope::kToday) content.more = Utf(LongDay(day_));
   content.rows = board_.Rows();
   board_panel_->Show(std::move(content), stay);
 

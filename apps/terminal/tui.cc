@@ -3770,8 +3770,6 @@ class Tui : public ftxui::ComponentBase {
     board_box_ = box;
     const auto& rows = board_.Rows();
     const int columns = box.x_max - box.x_min + 1;
-    // The home begins with the day.
-    if (HomeShown()) ++board_box_.y_min;
     const auto height = static_cast<std::size_t>(
         std::max(board_box_.y_max - board_box_.y_min + 1, 1));
     // The first task brings its heading along.
@@ -3790,7 +3788,6 @@ class Tui : public ftxui::ComponentBase {
     when_column_ = columns - note_width - 2;
     const int title_width = when_column_ - when_width - 5;
     Elements shown;
-    if (HomeShown()) shown.push_back(text(" " + LongDay(day_)) | bold);
     if (Welcomes()) {
       shown.push_back(WelcomeView());
       return vbox(std::move(shown));
@@ -3799,7 +3796,8 @@ class Tui : public ftxui::ComponentBase {
     for (std::size_t i = board_top_; i < last; ++i) {
       const TaskRow& row = rows[i];
       if (row.kind == Kind::kHeading) {
-        shown.push_back(text(" " + row.title) | bold);
+        shown.push_back(hbox({text(" " + row.title) | bold,
+                              text("  " + row.when) | color(Colours().muted)}));
         continue;
       }
       if (row.kind == Kind::kRemark) {

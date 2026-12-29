@@ -98,6 +98,10 @@ class TasksTest : Screen() {
         press("Back")
         // Going on with it is one touch.
         see(tagged("continue") and hasAnyDescendant(hasText("Trip")) or hasText("Trip"))
+        // The day is told once, beside the tasks for it.
+        text("Today")
+        see(hasText(today.dayOfMonth.toString(), substring = true))
+        picture("home")
         place("TaskLists")
         tap("Inbox")
         menuOf("Fix the shelf", "Move Task to List...")

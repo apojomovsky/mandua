@@ -15,6 +15,7 @@
 #include "mandua/settings.h"
 #include "mandua/tasks_view.h"
 
+#include "desktop/masthead.h"
 #include "desktop/scroll.h"
 #include "desktop/welcome_panel.h"
 
@@ -53,11 +54,12 @@ class BoardPanel : public wxPanel {
 
   /** @brief What it shows. */
   struct Content {
-    /** @brief Its name, over everything. */
+    /** @brief Its name, over everything but the home. */
     wxString title;
     /** @brief More about it, after the name; may be empty. */
     wxString more;
-    /** @brief Whether it is the home, which has two columns if they fit. */
+    /** @brief Whether it is the home, which has the logo over it, and two
+     * columns if they fit. */
     bool home = false;
     /** @brief Whether it welcomes to a new folder, instead of the rows. */
     bool welcome = false;
@@ -98,9 +100,11 @@ class BoardPanel : public wxPanel {
   /** @brief Parts of a row that do something. */
   enum class Spot { kNone, kTick, kDate, kRow };
 
-  void Arrange();
+  // Whether the logo is large is chosen only when nobody is doing anything.
+  void Arrange(bool choose);
   void ShowInWelcome(const wxWindow* button);
-  void Measure();
+  // Places the rows, and tells how high they are.
+  int Measure();
   // Where everything begins and how wide it is.
   [[nodiscard]] wxRect Column() const;
   [[nodiscard]] int WhenRight(const wxRect& row) const;
@@ -112,7 +116,7 @@ class BoardPanel : public wxPanel {
   void Across(int side);
   void HandleKey(wxKeyEvent& event);
   void Click(const wxMouseEvent& event);
-  void PaintTitle();
+  void PaintTop();
   void Paint();
   void DrawRow(wxDC& dc, wxGraphicsContext& gc, int row, const wxRect& area);
   void DrawTaskRow(wxDC& dc, wxGraphicsContext& gc, int row,
@@ -127,6 +131,7 @@ class BoardPanel : public wxPanel {
   wxScrolledWindow* welcome_room_;
   WelcomePanel* welcome_;
   Content content_;
+  Masthead masthead_;
   // Where each row is, before scrolling.
   std::vector<wxRect> places_;
   bool columns_ = false;

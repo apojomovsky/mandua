@@ -35,7 +35,7 @@ Not included: synchronizing over the internet, a phone with a phone, a tutorial,
 
 ## First run
 
-A card in *Home*, not a wizard. Notes and tasks can be written without choosing, and the card goes
+A card in *Home*, under the logo, not a wizard. Notes and tasks can be written without choosing, and the card goes
 away with the first one.
 
 - **Use it on this computer**: no account, nothing is sent to anybody, notes are files in a folder.

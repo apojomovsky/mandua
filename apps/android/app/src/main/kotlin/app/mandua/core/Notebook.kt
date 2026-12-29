@@ -151,7 +151,6 @@ data class Board(
     /** How many there are for today. */
     val count: Int = 0,
     val day: String = "",
-    val dayName: String = "",
     /** Whether there is nothing yet, and what to do is shown instead of the rows. */
     val welcome: Boolean = false,
     val found: Boolean = true,

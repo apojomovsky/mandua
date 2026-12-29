@@ -927,7 +927,6 @@ class Notebook::Impl {
             {"title", board_.Title()},
             {"count", board_.Count()},
             {"day", WriteDay(today)},
-            {"dayName", LongDay(today)},
             {"welcome", board_.Scope().kind == TaskScope::Kind::kHome &&
                             sync::OffersSetup(root_)},
             {"found", done}};

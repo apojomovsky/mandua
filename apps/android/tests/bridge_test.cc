@@ -604,7 +604,7 @@ TEST_CASE("bridge: the home, and lists of tasks") {
   CHECK(told["scope"]["kind"] == "home");
   CHECK(told["rows"][0]["kind"] == "continue");
   CHECK(told["rows"][0]["id"] == "n");
-  CHECK(told["dayName"] == mandua::LongDay(mandua::Now().day));
+  CHECK(told["rows"][1]["when"] == mandua::LongDay(mandua::Now().day));
   // From there it goes to the Inbox, and needs no date.
   told = phone("addTask", {{"text", "Shelf"}});
   CHECK(told["added"] == "Inbox");

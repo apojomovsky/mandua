@@ -132,7 +132,7 @@ fun HomeScreen(actions: Actions) {
     if (!shown) return
     Box(Modifier.fillMaxSize()) {
         Column {
-            Bar(board.dayName, onBack = null) {
+            Bar("Mandu'a", onBack = null) {
                 SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
                 SignButton(R.drawable.icon_settings, Command.Settings.title) {
                     actions.run(Command.Settings)
@@ -360,12 +360,25 @@ private fun BoardRow(actions: Actions, at: Int, row: DueRow, ask: (Wanted) -> Un
                 color = colours.link.shown,
             )
         "heading" ->
-            Text(
-                row.title,
-                Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleSmall,
-                color = if (row.overdue) colours.overdue.shown else colours.bright.shown,
-            )
+            Row(
+                Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 4.dp),
+                Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    row.title,
+                    Modifier.alignByBaseline().semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (row.overdue) colours.overdue.shown else colours.bright.shown,
+                )
+                if (row.`when`.isNotEmpty()) {
+                    Text(
+                        row.`when`,
+                        Modifier.alignByBaseline(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colours.muted.shown,
+                    )
+                }
+            }
         else ->
             Text(
                 row.title,
