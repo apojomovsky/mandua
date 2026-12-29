@@ -200,7 +200,10 @@ TEST_CASE("without a code, only certificates the system trusts are accepted") {
   const Server server(storage, identity);
   auto access = Access(identity, server.port);
   access.fingerprint.clear();
-  CHECK_THROWS(mandua::sync::Connect(access)->Vault());
+  // It is not told as a device that is off.
+  CHECK_THROWS_MATCHES(mandua::sync::Connect(access)->Vault(),
+                       std::runtime_error,
+                       MessageMatches(ContainsSubstring("is not trusted")));
 
   access = Access(identity, server.port);
   access.token = std::string(32, 'x');

@@ -314,6 +314,13 @@ class HttpRemote : public Remote {
           Tr("Another device answers at this address. If yours was installed "
              "anew, connect it again with its new code"));
     }
+    // It did answer: whoever is there may not be who it should.
+    if (result.error() == httplib::Error::SSLServerVerification ||
+        result.error() == httplib::Error::SSLServerHostnameVerification) {
+      throw std::runtime_error(
+          Tr("The certificate of your always-on device is not trusted, so "
+             "nothing was sent. Connect with a code from it instead"));
+    }
     if (!result) {
       // The words of the library go apart, for whoever looks for them.
       throw Unreachable(Tr("Cannot reach your always-on device"),

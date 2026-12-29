@@ -883,6 +883,10 @@ inline constexpr Translation kSpanishTexts[] = {
     {"The PDF could not be made: {0}", "No se pudo crear el PDF: {0}"},
     {"The assets folder holds the attachments",
      "La carpeta assets contiene los adjuntos"},
+    {"The certificate of your always-on device is not trusted, so nothing was "
+     "sent. Connect with a code from it instead",
+     "El certificado de tu dispositivo siempre encendido no es de confianza, "
+     "así que no se envió nada. Conéctate con un código de ese dispositivo"},
     {"The connection code is not complete; copy all of it",
      "El código de conexión está incompleto; cópialo entero"},
     {"The copy is damaged, so nothing was brought back",
