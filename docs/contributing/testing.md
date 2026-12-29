@@ -27,5 +27,8 @@ The commands are in [AGENTS.md](../../AGENTS.md#commands).
   script needs its target in the `Makefile`, also in the list of `gui-test`.
 - Most of them have the title bar of the system. For the size or the title of a window, test with
   ours too, as `gui_title.sh` and `gui_dialogs.sh` do: things have been cut off only there.
-- The phone has unit tests with the real core, and journeys in `apps/android/journeys`.
+- The phone has unit tests with the real core. Those of its screens, in
+  `apps/android/app/src/test/kotlin/app/mandua/screens`, use the whole app without a phone, and
+  leave pictures in `.build/screenshots/screens`. Only what needs Android itself, such as its
+  keyboard, notifications or dialogs for files, is a journey in `apps/android/journeys`.
 - Test what goes wrong as well: a full disk, a damaged file, a wrong clock, no network.
