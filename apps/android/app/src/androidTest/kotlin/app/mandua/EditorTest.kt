@@ -178,7 +178,8 @@ class EditorTest : EditorHost {
         val shown = editor.text!!
         val block = shown.getSpans(0, shown.length, CodeLines::class.java).single()
         assertEquals(text.indexOf("```py"), shown.getSpanStart(block))
-        assertEquals(text.indexOf("'b'") + 3, shown.getSpanEnd(block))
+        // With the marks of both ends.
+        assertEquals(text.lastIndexOf("```") + 3, shown.getSpanEnd(block))
         val ink = { at: Int -> shown.getSpans(at, at + 1, TextLook::class.java).single().ink }
         assertEquals(Ink.Keyword, ink(text.indexOf("if")))
         assertEquals(Ink.Number, ink(text.indexOf("1")))
