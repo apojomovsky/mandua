@@ -18,6 +18,7 @@
 
 #include "desktop/language.h"
 #include "desktop/theme.h"
+#include "desktop/top_row.h"
 
 namespace mandua::gui {
 namespace {
@@ -325,6 +326,7 @@ void ShowDiagrams(wxWindow* parent, std::vector<std::string> sources,
   wxDialog dialog(window, wxID_ANY, Tr("Diagram"), wxDefaultPosition,
                   wxDefaultSize,
                   wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX);
+  MatchTitleBar(&dialog);
   const wxRect screen =
       wxDisplay(std::max(0, wxDisplay::GetFromWindow(window))).GetClientArea();
   dialog.SetSize(screen.GetWidth() * 4 / 5, screen.GetHeight() * 4 / 5);
