@@ -191,10 +191,33 @@ TEST_CASE("side preview: it follows typing and can be clicked") {
   Command(bench, "Toggle Sidebar");
   auto wide = bench.Frame();
   CHECK(wide.PixelAt(29, 8).character == "│");
-  Click(bench, Pointer{32, 7});
+  Click(bench, Pointer{30, 7});
   CHECK(Disk(bench) == "new **b**\n\n- [x] t\n");
   bench.Press(kSidePreview);
   CHECK(bench.Frame().PixelAt(29, 8).character != "│");
+}
+
+TEST_CASE("side preview: a list starts at the edge, under its text") {
+  Bench bench("- one two three four five six seven eight\n");
+  bench.Press(kSidePreview);
+  // In the preview below, the bullet is at its left edge (column 32 of the
+  // bench), and the word that wrapped begins under the text of the item,
+  // two columns after the bullet.
+  const auto screen = bench.Frame();
+  int bullet = -1;
+  int word = -1;
+  for (int y = 9; y < screen.dimy(); ++y) {
+    for (int x = 0; x + 2 < screen.dimx(); ++x) {
+      const auto& glyph = screen.PixelAt(x, y).character;
+      if (glyph == "•") bullet = x;
+      if (glyph == "s" && screen.PixelAt(x + 1, y).character == "i" &&
+          screen.PixelAt(x + 2, y).character == "x") {
+        word = x;
+      }
+    }
+  }
+  CHECK(bullet == 32);
+  CHECK(word == bullet + 2);
 }
 
 TEST_CASE("side preview: it shows the part being worked on") {
