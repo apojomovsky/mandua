@@ -120,6 +120,7 @@ class ScrollBar : public wxWindow {
   [[nodiscard]] int GetRange() const { return range_; }
 
  protected:
+  /** @return How wide it is; its length is up to who places it. */
   wxSize DoGetBestClientSize() const override;
 
  private:
