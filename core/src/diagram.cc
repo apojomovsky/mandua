@@ -32,8 +32,10 @@ constexpr std::size_t kLongestSource = 50000;
 constexpr std::uint64_t kMostMilliseconds = 1500;
 // Android has Roboto, and no font that is the usual one without a name.
 constexpr const char* kFontFamily = "Inter, Roboto, sans-serif";
-// The first picture also reads the fonts, which may take long on a busy disk.
-constexpr std::uint64_t kMostMillisecondsToLoad = 20000;
+// The first picture also reads the fonts, which has taken 26 seconds on a slow
+// disk. Giving up saves nothing: the next diagrams would have to read them, and
+// would run out of their own time.
+constexpr std::uint64_t kMostMillisecondsToLoad = 120000;
 // Tells drawings for paper from pictures, which have a scale.
 constexpr double kForPaper = -1;
 constexpr std::size_t kRemembered = 64;
