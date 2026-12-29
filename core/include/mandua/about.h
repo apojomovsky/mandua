@@ -20,6 +20,10 @@ struct BuildInfo {
 /** @brief Who makes Mandu'a. */
 inline constexpr const char* kAuthor = "Alexis Pojomovsky";
 
+/** @brief Where the project is, which MadeInParaguay() links to. */
+inline constexpr const char* kProjectAddress =
+    "https://github.com/apojomovsky/mandua";
+
 /** @brief The heart of MadeInParaguay(), which the apps draw in kHeartColour.
  */
 inline constexpr const char* kHeart = "\u2665";

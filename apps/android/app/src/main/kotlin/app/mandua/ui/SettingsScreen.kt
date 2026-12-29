@@ -422,7 +422,8 @@ fun AboutScreen(actions: Actions) {
                     }
                     append(told.made.substringAfter(told.heart))
                 },
-                Modifier.padding(vertical = 8.dp),
+                Modifier.clickable { actions.openAddress(told.address) }.padding(vertical = 8.dp),
+                color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton({ actions.places.go(Place.Licences) }) { Text(tr("Licences")) }

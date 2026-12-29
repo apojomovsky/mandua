@@ -1,5 +1,8 @@
 #include "desktop/top_row.h"
 
+#ifdef __WXMSW__
+#include "desktop/controls_windows.h"
+#endif
 #include <wx/dcbuffer.h>
 #include <wx/dcclient.h>
 #include <wx/image.h>
@@ -28,6 +31,9 @@ void FitDialog(wxDialog* dialog) {
   // Those that it had for other contents would stay.
   dialog->SetMinSize(wxDefaultSize);
   dialog->SetMaxSize(wxDefaultSize);
+#ifdef __WXMSW__
+  SizeControls(dialog);
+#endif
   dialog->Layout();
   dialog->GetSizer()->SetSizeHints(dialog);
   // Only when it is on the screen is it known what the title bar takes.

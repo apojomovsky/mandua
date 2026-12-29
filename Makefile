@@ -3,10 +3,12 @@ IMAGE := mandua-dev:$(shell cat docker/dev.Dockerfile engine/* | sha256sum | cut
 BUILD_FILES := core/CMakeLists.txt $(wildcard apps/*/CMakeLists.txt)
 UID_VALUE := $(shell id -u)
 GID_VALUE := $(shell id -g)
+# Containers do not see the history of a worktree.
+COMMIT = $(shell git show -s --format='%h (%cs)' 2>/dev/null)$(shell git diff --quiet HEAD 2>/dev/null || echo ', modified')
 DOCKER_OPTIONS = --user $(UID_VALUE):$(GID_VALUE) \
 	-e HOME=/tmp -e VCPKG_DOWNLOADS=/workspace/.cache/downloads \
 	-e VCPKG_DEFAULT_BINARY_CACHE=/workspace/.cache/vcpkg \
-	-e CCACHE_DIR=/workspace/.cache/ccache -e CCACHE_MAXSIZE=1G -e CCACHE_COMPILERCHECK=content \
+	-e MANDUA_COMMIT="$(COMMIT)" -e CCACHE_DIR=/workspace/.cache/ccache -e CCACHE_MAXSIZE=1G -e CCACHE_COMPILERCHECK=content \
 	-v "$(CURDIR):/workspace" -w /workspace
 DOCKER_RUN = docker run --rm $(DOCKER_OPTIONS) $(IMAGE)
 

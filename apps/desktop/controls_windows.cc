@@ -192,12 +192,41 @@ void PaintEdge(HWND window) {
   ReleaseDC(window, screen);
 }
 
+// Its text is in the middle, as the field is higher than it.
+void CentreText(HWND window, RECT& inside) {
+  auto* screen = GetDC(window);
+  auto* before = SelectObject(screen, reinterpret_cast<HGDIOBJ>(SendMessageW(
+                                          window, WM_GETFONT, 0, 0)));
+  TEXTMETRICW text{};
+  GetTextMetricsW(screen, &text);
+  SelectObject(screen, before);
+  ReleaseDC(window, screen);
+  const LONG spare = inside.bottom - inside.top - text.tmHeight;
+  if (spare <= 0) return;
+  inside.top += spare / 2;
+  inside.bottom -= spare - spare / 2;
+}
+
 LRESULT CALLBACK PaintField(HWND window, UINT message, WPARAM first,
                             LPARAM second, UINT_PTR /*id*/,
                             DWORD_PTR /*data*/) {
+  // Windows would draw its own edge first.
+  if (message == WM_NCPAINT) {
+    PaintEdge(window);
+    return 0;
+  }
   const LRESULT result = DefSubclassProc(window, message, first, second);
-  if (message == WM_NCPAINT || message == WM_SETFOCUS ||
-      message == WM_KILLFOCUS) {
+  const bool one_line =
+      (GetWindowLongPtrW(window, GWL_STYLE) & ES_MULTILINE) == 0;
+  if (message == WM_NCCALCSIZE && one_line) {
+    // Both kinds of this message begin with the area.
+    CentreText(window, *reinterpret_cast<RECT*>(second));
+  }
+  // What is over and under the text is also the field.
+  if (message == WM_NCHITTEST && one_line && result != HTNOWHERE) {
+    return HTCLIENT;
+  }
+  if (message == WM_SETFOCUS || message == WM_KILLFOCUS) {
     PaintEdge(window);
   }
   return result;
@@ -245,6 +274,15 @@ LRESULT CALLBACK PaintControl(HWND window, UINT message, WPARAM first,
   return DefSubclassProc(window, message, first, second);
 }
 
+void PaintAsField(HWND window) {
+  // With a theme, Windows draws the edge again whenever the mouse goes over it.
+  SetWindowTheme(window, L"", L"");
+  SetWindowSubclass(window, PaintField, kPainter, 0);
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                   SWP_FRAMECHANGED);
+}
+
 // Only those of Windows itself have a dark kind.
 void DressBars(HWND window) {
   const bool dark = Colours().surface.GetLuminance() < 0.5;
@@ -252,6 +290,32 @@ void DressBars(HWND window) {
 }
 
 }  // namespace
+
+void SizeControls(wxWindow* window) {
+  // Those of Windows are lower than those of the app for Linux.
+  int height = 0;
+  if (wxDynamicCast(window, wxButton) != nullptr ||
+      wxDynamicCast(window, wxChoice) != nullptr) {
+    height = Px(window, 34);
+  } else if (wxDynamicCast(window, wxSpinCtrl) != nullptr ||
+             (wxDynamicCast(window, wxTextCtrl) != nullptr &&
+              !window->HasFlag(wxTE_MULTILINE | wxBORDER_NONE))) {
+    height = Px(window, 32);
+  }
+  if (height > 0) window->SetMinSize(wxSize(window->GetMinWidth(), height));
+  if (wxDynamicCast(window, wxChoice) != nullptr) {
+    // Its height is that of its text, plus an edge.
+    auto* handle = window->GetHWND();
+    RECT area;
+    GetWindowRect(handle, &area);
+    const auto text = SendMessageW(handle, CB_GETITEMHEIGHT, WPARAM(-1), 0);
+    SendMessageW(handle, CB_SETITEMHEIGHT, WPARAM(-1),
+                 text + height - (area.bottom - area.top));
+  }
+  for (auto* child : window->GetChildren()) {
+    if (!child->IsTopLevel()) SizeControls(child);
+  }
+}
 
 void DressControl(wxWindow* window) {
   auto* handle = window->GetHWND();
@@ -266,13 +330,13 @@ void DressControl(wxWindow* window) {
       auto* field =
           reinterpret_cast<HWND>(SendMessageW(handle, UDM_GETBUDDY, 0, 0));
       if (field != nullptr) {
-        SetWindowSubclass(field, PaintField, kPainter, 0);
+        PaintAsField(field);
         RedrawWindow(field, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
       }
     }
   } else if (wxDynamicCast(window, wxTextCtrl) != nullptr) {
     if (!window->HasFlag(wxBORDER_NONE)) {
-      SetWindowSubclass(handle, PaintField, kPainter, 0);
+      PaintAsField(handle);
     }
   } else {
     DressBars(handle);
