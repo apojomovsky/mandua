@@ -192,7 +192,7 @@ void TasksView::ListHome(const Agenda& agenda, const Moment& now) {
     break;
   }
 
-  rows_.push_back({Kind::kHeading, Tr("Today")});
+  rows_.push_back({Kind::kHeading, Tr("Today"), LongDay(now.day)});
   const auto overdue = First(agenda.overdue, kHomeOverdue);
   const auto today = First(agenda.today, kHomeTasks - overdue.size());
   AddTasks(overdue, When::kDay, now);

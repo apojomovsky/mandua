@@ -49,7 +49,7 @@ struct Fixture {
     for (const auto& row : view.Rows()) {
       switch (row.kind) {
         case TaskRow::Kind::kHeading:
-          text += "# " + row.title;
+          text += "# " + row.title + (row.when.empty() ? "" : ", " + row.when);
           break;
         case TaskRow::Kind::kFold:
           text += (row.open ? "v " : "> ") + row.title + " " + row.when;
@@ -363,7 +363,8 @@ TEST_CASE("home: a glimpse of the tasks and the notes") {
   Fixture f("");
   f.view.Show({TaskScope::Kind::kHome}, kNow);
   CHECK(f.Shown() ==
-        "# Today\n(Nothing is due today)\n# Recent notes\n* Home|Now|house\n");
+        "# Today, Tuesday 29 December\n(Nothing is due today)\n"
+        "# Recent notes\n* Home|Now|house\n");
   std::string many;
   for (int i = 0; i < 5; ++i)
     many += "- [ ] Old due:2026-12-0" + std::to_string(i + 1) + "\n";
@@ -378,7 +379,8 @@ TEST_CASE("home: a glimpse of the tasks and the notes") {
   mandua::RememberNote(f.directory.Path(), "gone");
   f.view.Refresh(kNow);
   const auto shown = f.Shown();
-  CHECK(shown.starts_with("= Home||house\n# Today\n- Old|1 Dec|Home!\n"));
+  CHECK(shown.starts_with(
+      "= Home||house\n# Today, Tuesday 29 December\n- Old|1 Dec|Home!\n"));
   const auto count = [&](const std::string& part) {
     std::size_t found = 0;
     for (auto at = shown.find(part); at != std::string::npos;

@@ -79,7 +79,7 @@ start
 shot first
 button=$(python3 "$(dirname "$0")/find_colour.py" "$shots/first.png" "$accent") ||
   fail "no button to start"
-click 400 155
+click 400 325
 text "Buy bread"
 key Return
 eventually grep -q "Buy bread" "$usual/Tasks.md"

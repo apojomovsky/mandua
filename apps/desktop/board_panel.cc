@@ -38,6 +38,7 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
                                  wxDefaultSize, wxBORDER_NONE | wxWANTS_CHARS)),
       welcome_room_(new wxScrolledWindow(this, wxID_ANY)),
       welcome_(new WelcomePanel(welcome_room_, handlers_.welcome)),
+      masthead_(this),
       glide_(std::make_unique<Glide>(list_, ScrolledTarget(list_, [this] {
                                        list_->Refresh();
                                      }))) {
@@ -71,11 +72,11 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
     handlers_.leave();
   });
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
-    PaintTitle();
+    PaintTop();
   });
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     event.Skip();
-    Arrange();
+    Arrange(/*choose=*/true);
   });
   list_->Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
     Paint();
@@ -139,15 +140,23 @@ void BoardPanel::Restyle() {
   add_->SetFont(UiFont(11));
   note_->SetFont(UiFont(10.5));
   list_->SetFont(UiFont(11));
-  Arrange();
+  masthead_.Restyle();
+  Arrange(/*choose=*/true);
   Refresh();
 }
 
-void BoardPanel::Arrange() {
+void BoardPanel::Arrange(bool choose) {
   const wxRect column = Column();
   const int gap = Px(this, 12);
-  const int top = Px(this, 78);
   const int height = add_->GetBestSize().GetHeight();
+  const int rows = Measure();
+  const int needed = content_.welcome ? welcome_->Fit(column.width) : 0;
+  if (choose) {
+    masthead_.Choose(
+        GetClientSize().GetHeight(),
+        height + gap + (content_.welcome ? needed + 2 * gap : rows));
+  }
+  const int top = content_.home ? masthead_.Height() : Px(this, 78);
   int width = column.width;
   note_->Show(content_.home);
   if (content_.home) {
@@ -166,12 +175,10 @@ void BoardPanel::Arrange() {
     welcome_room_->SetSize(
         0, below + gap, GetClientSize().GetWidth(),
         std::max(0, GetClientSize().GetHeight() - below - gap));
-    const int needed = welcome_->Fit(column.width);
     welcome_room_->SetVirtualSize(1, needed + gap);
     const auto at = welcome_room_->CalcScrolledPosition({column.x, 0});
     welcome_->SetSize(wxRect(at, wxSize(column.width, needed)));
   }
-  Measure();
   Refresh();
 }
 
@@ -197,7 +204,7 @@ wxRect BoardPanel::Column() const {
   return {left, 0, std::max(0, width - 2 * left), 0};
 }
 
-void BoardPanel::Measure() {
+int BoardPanel::Measure() {
   const wxRect column = Column();
   const int height = Px(this, 34);
   columns_ = content_.home && column.width >= Px(this, kTwoColumns);
@@ -234,8 +241,10 @@ void BoardPanel::Measure() {
     side.y = row.kind == Kind::kContinue ? top : place.GetBottom() + 1;
     bottom = std::max(bottom, side.y);
   }
-  list_->SetVirtualSize(1, bottom + Px(this, 20));
+  bottom += Px(this, 20);
+  list_->SetVirtualSize(1, bottom);
   list_->Refresh();
+  return bottom;
 }
 
 void BoardPanel::Show(Content content, bool stay) {
@@ -253,13 +262,13 @@ void BoardPanel::Show(Content content, bool stay) {
       }
     }
   }
-  const bool other =
-      content.home != content_.home || content.welcome != content_.welcome;
+  const bool opens = !stay || content.home != content_.home;
+  const bool other = opens || content.welcome != content_.welcome;
   content_ = std::move(content);
   const int before = std::exchange(selected_, now);
   hover_ = -1;
   if (other) {
-    Arrange();
+    Arrange(/*choose=*/opens);
   } else {
     Measure();
   }
@@ -427,13 +436,14 @@ BoardPanel::Spot BoardPanel::SpotAt(const wxPoint& point) const {
   return Spot::kRow;
 }
 
-void BoardPanel::PaintTitle() {
+void BoardPanel::PaintTop() {
   wxAutoBufferedPaintDC dc(this);
   UseScaleOf(dc, this);
   const Theme& colours = Colours();
   dc.SetBackground(wxBrush(colours.surface));
   dc.Clear();
   const wxRect column = Column();
+  if (content_.home) return masthead_.Draw(dc, column);
   dc.SetFont(UiFont(20, wxFONTWEIGHT_BOLD));
   dc.SetTextForeground(colours.bright);
   const int top = Px(this, 26);
@@ -490,9 +500,11 @@ void BoardPanel::DrawRow(wxDC& dc, wxGraphicsContext& gc, int index,
   const int right = area.GetRight();
   if (row.kind == Kind::kHeading) {
     dc.SetFont(UiFont(11, wxFONTWEIGHT_BOLD));
-    Write(dc, Utf(row.title), area.x, right, area,
-          row.overdue ? colours.overdue : colours.bright);
+    const int width = Write(dc, Utf(row.title), area.x, right, area,
+                            row.overdue ? colours.overdue : colours.bright);
     dc.SetFont(list_->GetFont());
+    Write(dc, Utf(row.when), area.x + width + Px(this, 12), right, area,
+          colours.muted);
     return;
   }
   const int left = area.x + Px(this, kTickWidth);
