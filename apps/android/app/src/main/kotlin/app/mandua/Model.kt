@@ -106,6 +106,11 @@ class Model(
     private var trashQuery = ""
     private var trashChecked: LocalDate? = null
     private val _message = MutableStateFlow<Message?>(null)
+    // The warning last told, so that the same failure is not told twice.
+    private var warned: String? = null
+    // Whether the save that keeps failing has told it already; its words
+    // change with each try, as they bring the name of a temporary file.
+    private var saveTold = false
     private val _reminds = MutableStateFlow(false)
 
     /** Folders and notes. */
@@ -168,6 +173,14 @@ class Model(
     }
 
     fun say(text: String, warning: Boolean = false, lasting: Boolean = false) {
+        if (warning) {
+            // The same failure again is not news; it is news again once it
+            // has gone well, or once something else has been told.
+            if (text == warned) return
+            warned = text
+        } else {
+            warned = null
+        }
         _message.value = Message(text, warning, lasting)
     }
 
@@ -542,7 +555,10 @@ class Model(
             try {
                 core { save(open.id, open.base, typed) }
             } catch (error: CoreException) {
-                say(tr("Save failed: {0}", error.message), warning = true)
+                if (!saveTold) {
+                    say(tr("Save failed: {0}", error.message), warning = true)
+                    saveTold = true
+                }
                 return false
             }
         _note.value = open.copy(id = saved.id, base = typed)
@@ -552,6 +568,8 @@ class Model(
         } else {
             edit(text)
         }
+        warned = null
+        saveTold = false
         if (saved.conflict) {
             core { show(saved.id) }
             loadTree(saved.id)
@@ -712,6 +730,9 @@ class Model(
             say(now.notice, now.warning, lasting = true)
         } else if (now.message.isNotEmpty()) {
             say(now.message, now.warning)
+        } else {
+            // Nothing to tell: what failed before has gone well.
+            warned = null
         }
         if (now.changedFiles) {
             change {

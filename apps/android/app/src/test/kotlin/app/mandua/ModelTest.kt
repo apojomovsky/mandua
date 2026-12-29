@@ -235,6 +235,39 @@ class ModelTest : RealCore() {
     }
 
     @Test
+    fun `a failure is told once, until it goes well`() = withModel { model ->
+        model.create("a").join()
+        root.setWritable(false, false)
+        try {
+            model.edit("typed")
+            model.save().join()
+            val first = model.message.value!!
+            assertTrue(first.warning)
+            assertTrue(first.text.startsWith("Save failed"))
+            model.told(first)
+            assertNull(model.message.value)
+            // Leaving tries to save again, and fails the same way.
+            model.leave().join()
+            assertNull(model.message.value)
+            assertEquals("a", model.id)
+        } finally {
+            root.setWritable(true, false)
+        }
+        model.leave().join()
+        assertNull(model.id)
+        // And a failure after that is told again.
+        root.setWritable(false, false)
+        try {
+            model.open("a").join()
+            model.edit("more")
+            model.save().join()
+            assertTrue(model.message.value!!.text.startsWith("Save failed"))
+        } finally {
+            root.setWritable(true, false)
+        }
+    }
+
+    @Test
     fun `folders fold and are revealed`() = withModel { model ->
         write("x/y/a", "")
         model.start().join()
