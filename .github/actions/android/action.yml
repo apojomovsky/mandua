@@ -1,5 +1,12 @@
 name: android
 description: Gets ready to build the Android app, with what takes long to compile from another time.
+outputs:
+  libraries:
+    description: Whether it got all the libraries of the app, "true" if so.
+    value: ${{ steps.libraries.outputs.cache-hit }}
+  libraries-key:
+    description: The name to keep them with.
+    value: ${{ steps.libraries.outputs.cache-primary-key }}
 runs:
   using: composite
   steps:
@@ -18,3 +25,10 @@ runs:
     - uses: ./.github/actions/compiled
       with:
         for: phone
+    # Their site refuses to give them after too many requests.
+    - id: libraries
+      uses: actions/cache/restore@v6.1.0
+      with:
+        path: .cache/gradle/caches/modules-2
+        key: libraries-${{ hashFiles('apps/android/**/*.gradle.kts', 'apps/android/**/*.toml', 'apps/android/**/gradle-wrapper.properties') }}
+        restore-keys: libraries-
