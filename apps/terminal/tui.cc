@@ -2070,7 +2070,10 @@ class Tui : public ftxui::ComponentBase {
     if (BoardShown()) {
       const auto& id = board_.Scope().id;
       target_ = {id, false};
-      return id != kInbox && IsTaskList(id);
+      if (id != kInbox && IsTaskList(id)) return true;
+      // Never the one of the list of notes, which is not in sight.
+      status_ = Tr("Choose a note first");
+      return false;
     }
     target_ = Editing() ? Item{tab_->session.Id(), false} : chosen_;
     if (Editing() || !rows_.empty()) return true;
@@ -3027,9 +3030,11 @@ class Tui : public ftxui::ComponentBase {
   // Runs a command chosen by name. Most are about notes, not what is due.
   void RunAction(const Action& action) {
     constexpr CommandId here[] = {
-        CommandId::kUndo,    CommandId::kSetDate,   CommandId::kFileTask,
-        CommandId::kHome,    CommandId::kTaskLists, CommandId::kNewTask,
-        CommandId::kNewList, CommandId::kSettings,  CommandId::kNotes};
+        CommandId::kUndo,     CommandId::kSetDate,   CommandId::kFileTask,
+        CommandId::kHome,     CommandId::kTaskLists, CommandId::kNewTask,
+        CommandId::kNewList,  CommandId::kSettings,  CommandId::kNotes,
+        CommandId::kRename,   CommandId::kDuplicate, CommandId::kTrash,
+        CommandId::kExportPdf};
     if (mode_ == Mode::kBoard && std::find(std::begin(here), std::end(here),
                                            action.id) == std::end(here)) {
       mode_ = Mode::kList;
