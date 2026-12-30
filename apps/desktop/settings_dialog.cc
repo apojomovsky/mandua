@@ -204,7 +204,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                [this, set_up_sync = std::move(set_up_sync)](wxCommandEvent&) {
                  set_up_sync(this);
                });
-  row(Tr("Sync server"), server);
+  row(Tr("Always-on device"), server);
   heading(Tr("Trash"));
   AddTrash(grid, workspace);
 #ifdef __WXGTK__

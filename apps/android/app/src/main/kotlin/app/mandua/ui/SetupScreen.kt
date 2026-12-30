@@ -131,8 +131,8 @@ fun SetupScreen(actions: Actions) {
             when (state.step) {
                 "server" ->
                     if (advanced) {
-                        Field(tr("Server address"), url, !state.busy, secret = false)
-                        Field(tr("Server token"), token, !state.busy, onDone = ::next)
+                        Field(tr("Address"), url, !state.busy, secret = false)
+                        Field(tr("Access token"), token, !state.busy, onDone = ::next)
                         Check(tr("Allow unencrypted HTTP (trusted networks only)"), allowHttp) {
                             allowHttp = it
                         }

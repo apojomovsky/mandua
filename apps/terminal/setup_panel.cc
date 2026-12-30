@@ -171,8 +171,8 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
   switch (state.step) {
     case SetupStep::kServer:
       if (advanced_) {
-        return {field(Tr("Server address"), url_input_, &url_),
-                field(Tr("Server token"), token_input_, &token_),
+        return {field(Tr("Address"), url_input_, &url_),
+                field(Tr("Access token"), token_input_, &token_),
                 toggle(Tr("Allow unencrypted HTTP (trusted networks only)"),
                        &allow_http_),
                 button(Tr("Continue"), submit),
