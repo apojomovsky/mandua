@@ -16,6 +16,7 @@
   duplicating or renaming.
 - On the phone, touching a finished link offers to open it, and completing one no longer breaks it.
 - On the phone, the keyboard goes away on leaving a note.
+- What you write without a pause is saved every few seconds, and not only when you stop.
 - *Devices* lists every device that has access, also one that says nothing about itself.
 - **To update:** synchronize every device, update the always-on device and then the others, and
   enter your passphrase once on each. A device that you update only after removing another one asks

@@ -280,6 +280,15 @@ expect "commands are in the palette" "# Trip" "- [ ] pack" \
 command "Toggle Light Theme"
 shot light
 
+# Without a pause, for longer than the five seconds that saving can wait.
+command "Toggle Vim Mode"
+xdotool type --delay 100 -- "$(printf 'never stopping %.0s' 1 2 3 4 5 6 7 8 9 10)" &
+typing=$!
+sleep 6.5
+grep -q "never" "$notes"/*.md || fail "nothing is saved while typing goes on"
+kill -0 "$typing" 2>/dev/null || fail "the typing ended too soon to tell"
+wait "$typing"
+
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
