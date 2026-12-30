@@ -99,7 +99,7 @@ git worktree add .worktrees/short-name -b feat/short-name origin/master
   and a message bus of their own.
 - **Leak anything.** Everybody can read this repository. No names, addresses, hosts, tokens or
   connection codes, not even in tests or messages: use `example.org`, `/home/ana` and `192.0.2.5`.
-- **Delete `.cache/android/key.p12`.** It signs the Android app. Without it phones cannot update,
+- **Delete `.cache/android/key*`.** They sign the Android app. Without them phones cannot update,
   and removing the app deletes notes that were not synchronized.
 - **Prune Docker** or remove volumes, images or files that you did not make.
 - **Add a dependency** without asking. Only permissive licences, except wxWidgets. Size matters: a

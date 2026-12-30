@@ -68,6 +68,19 @@ class ScreensTest {
     }
 
     @Test
+    fun `a finished link is not being typed`() {
+        // The cursor at its beginning, in the middle, and before the brackets.
+        assertEquals(-1, linkBeingTyped("[[Seeds]]", 2))
+        assertEquals(-1, linkBeingTyped("[[Seeds]]", 4))
+        assertEquals(2, linkBeingTyped("[[Seeds]]", 7))
+        assertEquals(-1, linkBeingTyped("[[Seeds#Red|mine]]", 4))
+        assertEquals(2, linkBeingTyped("[[]]", 2))
+        // Another link further on closes only itself.
+        assertEquals(2, linkBeingTyped("[[Se and [[House]]", 4))
+        assertEquals(2, linkBeingTyped("[[Se\nds]]", 4))
+    }
+
+    @Test
     fun `matches are found whatever the case`() {
         assertEquals(listOf(0, 3), matches("Ab ab", "aB"))
         assertEquals(listOf(0, 2), matches("aaaa", "aa"))
