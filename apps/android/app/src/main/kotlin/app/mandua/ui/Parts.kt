@@ -1,5 +1,6 @@
 package app.mandua.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -38,14 +41,26 @@ import androidx.compose.ui.unit.dp
 import app.mandua.R
 import app.mandua.core.tr
 
-/** What goes at the top of a screen. */
+/** What goes at the top of a screen; the home shows the logo before its name. */
 @Composable
-fun Bar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
+fun Bar(
+    title: String,
+    onBack: (() -> Unit)?,
+    logo: Boolean = false,
+    light: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) SignButton(R.drawable.icon_back, tr("Back"), onClick = onBack)
+        else if (logo)
+            Image(
+                painterResource(if (light) R.drawable.logo_light else R.drawable.logo_dark),
+                null,
+                Modifier.padding(start = 8.dp).size(width = 38.dp, height = 28.dp),
+            )
         else Spacer(Modifier.width(12.dp))
         Text(
             title,

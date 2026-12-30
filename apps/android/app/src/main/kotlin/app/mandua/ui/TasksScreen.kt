@@ -132,7 +132,8 @@ fun HomeScreen(actions: Actions) {
     if (!shown) return
     Box(Modifier.fillMaxSize()) {
         Column {
-            Bar("Mandu'a", onBack = null) {
+            val light = model.settings.collectAsState().value.light
+            Bar("Mandu'a", onBack = null, logo = true, light = light) {
                 SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
                 SignButton(R.drawable.icon_settings, Command.Settings.title) {
                     actions.run(Command.Settings)

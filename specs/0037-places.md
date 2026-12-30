@@ -66,6 +66,14 @@ From top to bottom, on the desktop in two columns:
    more there are. Then the next three, however far.
 5. *Recent notes*: the last eight that changed, here or on another device, with their folder.
 
+- Without recent notes the home is one column over the whole width; two columns need
+  notes to fill the second.
+- At the foot of the home on the desktop are three shortcuts that can be clicked:
+  *Open a Note*, *Commands* and *Settings*.
+- The phone has the logo in the bar of the home, and its large form in the greeting of
+  the first day. The terminal greets on the first day with the name and *your second
+  brain*.
+
 - On the desktop the logo is large and in the middle if everything on the page then fits without
   scrolling, with some of the height left over above it. If not, it is one line. This is decided
   when *Home* opens, and when the window or the zoom changes: ticking or adding a task moves

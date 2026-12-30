@@ -217,6 +217,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Column width", "Ancho de columna"},
     {"Coming up", "Próximas"},
     {"Command Palette", "Paleta de comandos"},
+    {"Commands", "Comandos"},
     {"Commit", "Commit"},
     {"Compiler", "Compilador"},
     {"Connect", "Conectar"},

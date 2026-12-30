@@ -2374,6 +2374,9 @@ class Tui : public ftxui::ComponentBase {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Elements rows{
         text(""),
+        hbox({text("Mandu'a") | bold | color(Colours().accent),
+              text("  " + Tr("your second brain")) | color(Colours().muted)}),
+        text(""),
         text(Tr("Your notes and tasks live with you")) | bold |
             color(Colours().accent),
         text(""),

@@ -1,5 +1,6 @@
 package app.mandua.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -7,16 +8,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -36,6 +40,12 @@ fun Welcome(actions: Actions) {
             .padding(20.dp)
             .testTag("welcome")
     ) {
+        val light = actions.model.settings.collectAsState().value.light
+        Image(
+            painterResource(if (light) R.drawable.logo_light else R.drawable.logo_dark),
+            null,
+            Modifier.width(120.dp).padding(bottom = 12.dp).testTag("welcomeLogo"),
+        )
         Text(
             tr("Your notes and tasks live with you"),
             Modifier.semantics { heading() },
