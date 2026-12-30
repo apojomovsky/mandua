@@ -3,6 +3,13 @@
 # are hardly compressed, as they stay in memory: that took most of the time. Without
 # the parts whose licence is not permissive (layout-elk).
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS diagrams
+# Packages come from one fixed day of the archive, so that building months
+# later gives the same ones. Moving the day changes every package at once.
+RUN sed -i \
+    -e 's#http://deb.debian.org/debian-security#http://snapshot.debian.org/archive/debian-security/20261229T000000Z#' \
+    -e 's#http://deb.debian.org/debian#http://snapshot.debian.org/archive/debian/20261229T000000Z#' \
+    /etc/apt/sources.list.d/debian.sources \
+    && printf 'Acquire::Check-Valid-Until "false";\n' >/etc/apt/apt.conf.d/99-snapshot
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates gcc libc6-dev lld xz-utils && rm -rf /var/lib/apt/lists/*
 ADD --checksum=sha256:98ee6bec240e1cfe944f17e7092412dc5ef6e008484bb668c6936d35a7d15acd \
@@ -50,6 +57,12 @@ RUN cargo rustc -p merman-ffi --lib --crate-type cdylib --release --locked --no-
 # The fonts of an installed app: every character, without the other shapes that some
 # have and nothing asks for.
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS fonts
+# Packages of a fixed day, as above.
+RUN sed -i \
+    -e 's#http://deb.debian.org/debian-security#http://snapshot.debian.org/archive/debian-security/20261229T000000Z#' \
+    -e 's#http://deb.debian.org/debian#http://snapshot.debian.org/archive/debian/20261229T000000Z#' \
+    /etc/apt/sources.list.d/debian.sources \
+    && printf 'Acquire::Check-Valid-Until "false";\n' >/etc/apt/apt.conf.d/99-snapshot
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     fonts-inter fonts-jetbrains-mono fonttools && rm -rf /var/lib/apt/lists/*
 RUN mkdir /opt/fonts && for style in Regular Italic Bold BoldItalic; do \
@@ -61,6 +74,14 @@ RUN mkdir /opt/fonts && for style in Regular Italic Bold BoldItalic; do \
     done
 
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+
+# Packages of a fixed day, as above. This stage is the image that the
+# Android and Windows images are made from, so they inherit the day.
+RUN sed -i \
+    -e 's#http://deb.debian.org/debian-security#http://snapshot.debian.org/archive/debian-security/20261229T000000Z#' \
+    -e 's#http://deb.debian.org/debian#http://snapshot.debian.org/archive/debian/20261229T000000Z#' \
+    /etc/apt/sources.list.d/debian.sources \
+    && printf 'Acquire::Check-Valid-Until "false";\n' >/etc/apt/apt.conf.d/99-snapshot
 
 # Everything, dependencies included, is compiled with Clang and linked with lld.
 # g++ stays for libstdc++.
