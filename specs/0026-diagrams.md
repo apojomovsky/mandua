@@ -36,7 +36,8 @@ formulas, PDF and JPEG.
 - What cannot be drawn is shown as the code it is, with one line saying why.
 - A note is not trusted. Drawing reads no files and uses no network, links in diagrams do
   nothing, and size and time are limited, as Mermaid does with 50,000 characters. Reading
-  the fonts, before the first one, does not count as time of the diagram.
+  the fonts, before the first one, does not count as time of the diagram, and does not
+  stop the app: on the desktop it is read on another thread from the start.
 - Text has the font of the app. A diagram with letters that it lacks, such as Japanese, uses
   the fonts of the system.
 - A drawing is kept until the note, the theme or the width changes, so typing beside a

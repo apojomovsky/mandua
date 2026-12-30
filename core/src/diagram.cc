@@ -388,6 +388,20 @@ Diagrams::Diagrams(std::vector<std::filesystem::path> fonts)
 
 Diagrams::~Diagrams() = default;
 
+void Diagrams::Prepare() {
+  const std::lock_guard guard(mutex_);
+  try {
+    if (!engine_) engine_ = std::make_unique<Engine>(fonts_);
+    engine_->Load();
+    if (!fonts_.empty() && !system_) {
+      system_ = std::make_unique<Engine>(std::vector<std::filesystem::path>());
+      system_->Load();
+    }
+  } catch (const std::runtime_error&) {
+    // Drawing will say so, as it does without preparing.
+  }
+}
+
 std::shared_ptr<const Drawing> Diagrams::Picture(const std::string& source,
                                                  const PictureLook& look) {
   return Remember(
@@ -412,6 +426,7 @@ std::shared_ptr<const Drawing> Diagrams::Text(const std::string& source,
 
 template <typename Draw>
 std::shared_ptr<const Drawing> Diagrams::Remember(const Key& key, Draw draw) {
+  const std::lock_guard guard(mutex_);
   if (auto known = memory_->Find(key)) return known;
   if (std::get<0>(key).size() > kLongestSource) {
     return memory_->Keep(key, {{}, 0, Tr("This diagram is too large to draw")});
