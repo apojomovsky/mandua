@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,12 +71,28 @@ namespace mandua {
 [[nodiscard]] std::vector<std::string> ReadLines(
     const std::filesystem::path& path);
 
+/** @brief Tells when the contents of a file last changed.
+ * @param file File.
+ * @return Milliseconds since 1970, or empty if that cannot be known.
+ */
+[[nodiscard]] std::optional<std::int64_t> ChangedAt(
+    const std::filesystem::path& file);
+
+/** @brief Gives a file the date on which it was changed elsewhere. One that
+ * cannot be, as in the future, is ignored, and so is a file that does not let.
+ * @param file File.
+ * @param changed Milliseconds since 1970.
+ */
+void SetChangedAt(const std::filesystem::path& file, std::int64_t changed);
+
 /** @brief Replaces a file so readers see the old or new bytes, never a mix.
  * @param destination File to write; missing folders are created.
  * @param bytes Exact contents.
+ * @param changed When they were last changed, for SetChangedAt(); now if empty.
  * @throws std::runtime_error if the file cannot be written.
  */
 void WriteFileAtomically(const std::filesystem::path& destination,
-                         std::string_view bytes);
+                         std::string_view bytes,
+                         std::optional<std::int64_t> changed = std::nullopt);
 
 }  // namespace mandua

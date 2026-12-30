@@ -8,6 +8,7 @@
 #endif
 
 #include <algorithm>
+#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -40,6 +41,10 @@ using Content = std::optional<std::string>;
 // What decides which objects a device leaves out, besides the keys that it has.
 // It changes when a later version of this program can have more of them.
 constexpr const char* kLeavesOut = "1";
+// The setting that says that every note was looked at for its date.
+constexpr const char* kDated = "dated";
+// Some file systems keep only every second one.
+constexpr std::int64_t kSameDate = 2000;
 // What a file system allows for a name, in bytes, is 255 almost everywhere.
 constexpr std::size_t kLongestName = 240;
 
@@ -210,13 +215,17 @@ std::string_view TakePart(std::string_view& payload) {
   return part;
 }
 
+// When a file was last changed, in milliseconds; empty if nobody knows.
+using Date = std::optional<std::int64_t>;
+
 // A version of a file as it travels: format, deletion flag, path, changes that
-// it includes, and bytes.
+// it includes, date, and bytes.
 std::string Pack(std::string_view path, const Content& content,
-                 const Versions& versions) {
-  std::string payload{'\2', content ? '\0' : '\1'};
+                 const Versions& versions, const Date& date) {
+  std::string payload{'\3', content ? '\0' : '\1'};
   AddPart(payload, path);
   AddPart(payload, versions.Text());
+  AddPart(payload, date ? std::to_string(*date) : std::string());
   if (content) payload += *content;
   return payload;
 }
@@ -225,19 +234,32 @@ struct Version {
   std::string path;
   Content content;
   Versions versions;
+  Date date;
 };
 
+// A date that makes no sense is no reason to go without the file.
+Date ReadDate(std::string_view text) {
+  std::int64_t date = 0;
+  const auto* end = text.data() + text.size();
+  const auto read = std::from_chars(text.data(), end, date);
+  if (read.ec != std::errc() || read.ptr != end || date <= 0) return {};
+  return date;
+}
+
 Version Unpack(std::string_view payload) {
-  // The first format did not say which changes a version includes.
-  if (payload.size() < 2 || (payload[0] != '\1' && payload[0] != '\2')) {
+  // The first format did not say which changes a version includes, and the
+  // second one had no date.
+  if (payload.size() < 2 || payload[0] < '\1' || payload[0] > '\3') {
     throw LeftAlone(Tr("Content needs a newer version of Mandu'a"));
   }
-  const bool counted = payload[0] == '\2';
+  const bool counted = payload[0] != '\1';
+  const bool dated = payload[0] == '\3';
   const bool deleted = payload[1] != '\0';
   payload.remove_prefix(2);
   Version version;
   version.path = TakePart(payload);
   if (counted) version.versions = Versions::Read(TakePart(payload));
+  if (dated) version.date = ReadDate(TakePart(payload));
   if (!deleted) version.content = std::string(payload);
   if (!counted) {
     version.versions = Versions::Uncounted(
@@ -287,6 +309,7 @@ class Run {
     }
     ReceiveChanges();
     SendChanges();
+    state_.Set(kDated, "1");
     for (auto* paths :
          {&report_.uploaded, &report_.downloaded, &report_.trashed,
           &report_.merged, &report_.conflicts, &report_.pending}) {
@@ -319,11 +342,16 @@ class Run {
     for (const auto& path : state_.Paths()) {
       known.emplace(ObjectId(key_, path), path);
     }
+    // Versions sent before they had a date get it once.
+    const bool dated = state_.Setting(kDated).has_value();
     std::vector<std::string> changed;
     for (const auto& [id, revision] : listed_) {
       if (const auto at = known.find(id); at != known.end()) {
         const auto entry = state_.Find(at->second);
-        if (revision == entry->revision) continue;
+        if (revision == entry->revision &&
+            (dated || entry->deleted || !at->second.ends_with(".md"))) {
+          continue;
+        }
       }
       if (const auto left = left_out_.find(id);
           left != left_out_.end() && left->second.revision == revision &&
@@ -539,7 +567,8 @@ class Run {
     if (local == remote.content) {
       const auto versions =
           changed && both == mine ? both.Changed(writer_) : both;
-      if (versions == remote.versions) {
+      const bool dated = !local || KeepEarliest(path, *local, remote.date);
+      if (versions == remote.versions && dated) {
         state_.Record(path, revision, local, versions);
       } else {
         Upload(path, local, revision, versions);
@@ -552,7 +581,7 @@ class Run {
     } else if (!remote.content) {
       Upload(path, local, revision, both.Changed(writer_));
     } else if (!local) {
-      if (!Replace(path, local, remote.content)) return;
+      if (!Replace(path, local, remote.content, remote.date)) return;
       report_.downloaded.push_back(path);
       Upload(path, remote.content, revision, both.Changed(writer_));
     } else {
@@ -561,13 +590,29 @@ class Run {
     }
   }
 
+  // The same content was written on the first of two dates; on the other one
+  // it only arrived. Returns whether the server has the right one, or it is not
+  // worth sending the file again.
+  bool KeepEarliest(const std::string& path, const std::string& content,
+                    const Date& theirs) const {
+    const auto file = root_ / PathFromUtf8(path);
+    const auto ours = ChangedAt(file);
+    if (!ours) return true;
+    if (!theirs || *ours < *theirs - kSameDate) return !path.ends_with(".md");
+    if (*ours > *theirs + kSameDate) {
+      const std::lock_guard lock(FilesMutex());
+      if (ReadFile(root_, path) == content) SetChangedAt(file, *theirs);
+    }
+    return true;
+  }
+
   // Takes a version that was made from the last one that this device had.
   void Advance(const std::string& path, std::int64_t revision,
                const Content& local, const Version& remote,
                const std::optional<Entry>& base) {
     if (!Changed(local, base) || !local) {
       // Either only the server changed, or a change beats our deletion.
-      if (!Replace(path, local, remote.content)) return;
+      if (!Replace(path, local, remote.content, remote.date)) return;
       state_.Record(path, revision, remote.content, remote.versions);
       (remote.content ? report_.downloaded : report_.trashed).push_back(path);
     } else if (!remote.content) {
@@ -599,8 +644,9 @@ class Run {
                const Version& remote, const Versions& versions) {
     const auto& path = remote.path;
     const std::string copy = FreeName(path);
-    if (!Replace(copy, std::nullopt, local) ||
-        !Replace(path, local, remote.content)) {
+    if (!Replace(copy, std::nullopt, local,
+                 ChangedAt(root_ / PathFromUtf8(path))) ||
+        !Replace(path, local, remote.content, remote.date)) {
       return;
     }
     const bool sent = versions == remote.versions;
@@ -636,7 +682,7 @@ class Run {
 
   // Writes or trashes a file, unless it changed since it was read.
   bool Replace(const std::string& path, const Content& expected,
-               const Content& content) {
+               const Content& content, const Date& date = std::nullopt) {
     try {
       const std::lock_guard lock(FilesMutex());
       if (ReadFile(root_, path) != expected) {
@@ -645,7 +691,7 @@ class Run {
       }
       const auto file = root_ / PathFromUtf8(path);
       if (content) {
-        WriteFileAtomically(file, *content);
+        WriteFileAtomically(file, *content, date);
       } else if (expected) {
         MoveToTrash(root_, path, true);
       }
@@ -659,8 +705,10 @@ class Run {
   void Upload(const std::string& path, const Content& content,
               std::int64_t base, const Versions& versions) {
     const std::string id = ObjectId(key_, path);
-    const auto revision =
-        remote_.Put(id, base, Seal(key_, id, Pack(path, content, versions)));
+    const auto date =
+        content ? ChangedAt(root_ / PathFromUtf8(path)) : std::nullopt;
+    const auto revision = remote_.Put(
+        id, base, Seal(key_, id, Pack(path, content, versions, date)));
     if (!revision) {
       report_.pending.push_back(
           Tr("{0}: changed on the server meanwhile", path));

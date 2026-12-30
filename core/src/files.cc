@@ -1,6 +1,7 @@
 #include "mandua/files.h"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <random>
 #include <stdexcept>
@@ -174,8 +175,35 @@ std::vector<std::string> ReadLines(const std::filesystem::path& path) {
   return lines;
 }
 
+std::optional<std::int64_t> ChangedAt(const std::filesystem::path& file) {
+  std::error_code error;
+  const auto written = std::filesystem::last_write_time(file, error);
+  if (error) return std::nullopt;
+  return std::chrono::floor<std::chrono::milliseconds>(
+             std::chrono::file_clock::to_sys(written))
+      .time_since_epoch()
+      .count();
+}
+
+void SetChangedAt(const std::filesystem::path& file, std::int64_t changed) {
+  using std::chrono::milliseconds;
+  const auto now =
+      std::chrono::floor<milliseconds>(std::chrono::system_clock::now())
+          .time_since_epoch()
+          .count();
+  if (changed <= 0 || changed > now) return;
+  std::error_code ignored;
+  std::filesystem::last_write_time(
+      file,
+      std::chrono::time_point_cast<std::filesystem::file_time_type::duration>(
+          std::chrono::file_clock::from_sys(
+              std::chrono::sys_time<milliseconds>(milliseconds(changed)))),
+      ignored);
+}
+
 void WriteFileAtomically(const std::filesystem::path& destination,
-                         std::string_view bytes) {
+                         std::string_view bytes,
+                         std::optional<std::int64_t> changed) {
   std::filesystem::create_directories(destination.parent_path());
   const TemporaryDirectory temporary(destination.parent_path());
   const auto source = temporary.Path() / "note";
@@ -184,6 +212,7 @@ void WriteFileAtomically(const std::filesystem::path& destination,
   output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
   output.close();
   if (!output) throw std::runtime_error(Tr("Cannot write temporary note"));
+  if (changed) SetChangedAt(source, *changed);
   ReplaceFile(source, destination);
 }
 

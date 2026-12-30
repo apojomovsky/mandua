@@ -126,6 +126,8 @@ app.
   a different one is put beside it as `Name copy`. Doing it twice adds nothing.
 - The file is checked before anything is written. One that is damaged, was made by another program
   with compression, or names a place outside the folder is refused, and changes nothing.
+- What is brought back has the date of its last change, to within two seconds, which is what the
+  format keeps. That is the hour on the clock, so in another time zone it differs by some hours.
 - On the computer it is also `mandua copy [file]` and `mandua bring-back <file>`.
 - Agents get neither: they can read every note already, and writing files anywhere would be a new
   power.
