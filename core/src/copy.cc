@@ -118,6 +118,22 @@ std::uint32_t Changed(const fs::path& file) {
          (of(local.tm_min) << 5U) | (of(local.tm_sec) / 2);
 }
 
+// The same the other way round, in milliseconds. It is ignored if it is wrong.
+std::int64_t DateOf(std::uint32_t changed) {
+  const auto part = [changed](unsigned from, unsigned bits) {
+    return static_cast<int>((changed >> from) & ((1U << bits) - 1U));
+  };
+  std::tm local{};
+  local.tm_year = part(25, 7) + 80;
+  local.tm_mon = part(21, 4) - 1;
+  local.tm_mday = part(16, 5);
+  local.tm_hour = part(11, 5);
+  local.tm_min = part(5, 6);
+  local.tm_sec = part(0, 5) * 2;
+  local.tm_isdst = -1;
+  return static_cast<std::int64_t>(std::mktime(&local)) * 1000;
+}
+
 // What both heads of a file have in common.
 void PutFacts(std::string& to, const Entry& entry) {
   Put(to, kUtf8);
@@ -365,6 +381,7 @@ class Reader {
     if (next > list.size()) Damaged();
     Entry entry;
     entry.path = list.substr(at + kEntryHead, name);
+    entry.changed = Get<std::uint32_t>(list, at + 12);
     entry.check = Get<std::uint32_t>(list, at + 16);
     entry.size = Get<std::uint32_t>(list, at + 24);
     entry.place = Get<std::uint32_t>(list, at + 42);
@@ -445,6 +462,7 @@ void Extract(Reader& reader, const Entry& entry, const fs::path& to) {
     Append(out, block);
   });
   out.close();
+  SetChangedAt(part, DateOf(entry.changed));
   std::error_code error;
   if (out) fs::rename(part, to, error);
   if (!out || error) {

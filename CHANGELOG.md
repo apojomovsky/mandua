@@ -14,6 +14,8 @@
 - Many connections, also of a stolen device, no longer keep your devices from the always-on device.
 - In the terminal, the menus no longer rename, copy or delete a note that is not in sight while
   *Home* or *Tasks* is shown.
+- Notes have the date of their last change on every device, and also when they come back from a copy.
+  Before, it was the day on which they arrived.
 - What you write without a pause is saved every few seconds, and not only when you stop.
 - *Devices* lists every device that has access, also one that says nothing about itself.
 - **To update:** synchronize every device, update the always-on device and then the others, and
