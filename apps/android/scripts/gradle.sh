@@ -20,6 +20,14 @@ take() {
 
 take_app() {
   take app/outputs/apk/release/app-arm64-v8a-release.apk mandua.apk
+  # With the key of the releases, it updates the app of a release.
+  if [ -f .cache/android/key-rsa.p12 ]; then
+    "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner" sign \
+      --ks .cache/android/key-rsa.p12 --ks-pass pass:mandua --ks-key-alias mandua \
+      --lineage apps/android/key.lineage --rotation-min-sdk-version 28 \
+      --v1-signing-enabled false --v2-signing-enabled false "$build/apk/mandua.apk"
+    rm -f "$build/apk/mandua.apk.idsig"
+  fi
   take app/outputs/apk/release/app-x86_64-release.apk mandua-emulator.apk
 }
 
