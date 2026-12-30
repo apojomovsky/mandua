@@ -1,9 +1,9 @@
 #pragma once
 
+#include <wx/window.h>
+
 #include <filesystem>
 #include <optional>
-
-class wxWindow;
 
 namespace mandua::gui {
 
