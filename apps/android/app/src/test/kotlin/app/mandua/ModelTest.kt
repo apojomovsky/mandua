@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -235,7 +236,7 @@ class ModelTest : RealCore() {
     }
 
     @Test
-    fun `a failure is told once, until it goes well`() = withModel { model ->
+    fun `a failure is told once, and again to whoever asks`() = withModel { model ->
         model.create("a").join()
         root.setWritable(false, false)
         try {
@@ -244,11 +245,15 @@ class ModelTest : RealCore() {
             val first = model.message.value!!
             assertTrue(first.warning)
             assertTrue(first.text.startsWith("Save failed"))
+            // It is on the screen, so leaving does not tell it again.
+            model.leave().join()
+            assertSame(first, model.message.value)
+            assertEquals("a", model.id)
+            // Once it is gone, leaving says why the note stays open.
             model.told(first)
             assertNull(model.message.value)
-            // Leaving tries to save again, and fails the same way.
             model.leave().join()
-            assertNull(model.message.value)
+            assertTrue(model.message.value!!.text.startsWith("Save failed"))
             assertEquals("a", model.id)
         } finally {
             root.setWritable(true, false)

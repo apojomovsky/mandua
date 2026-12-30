@@ -106,11 +106,10 @@ class Model(
     private var trashQuery = ""
     private var trashChecked: LocalDate? = null
     private val _message = MutableStateFlow<Message?>(null)
-    // The warning last told, so that the same failure is not told twice.
-    private var warned: String? = null
-    // Whether the save that keeps failing has told it already; its words
+    // Whether the failing save was told, so that its retries are quiet. Its words
     // change with each try, as they bring the name of a temporary file.
     private var saveTold = false
+    private var saveFailure: Message? = null
     private val _reminds = MutableStateFlow(false)
 
     /** Folders and notes. */
@@ -173,14 +172,8 @@ class Model(
     }
 
     fun say(text: String, warning: Boolean = false, lasting: Boolean = false) {
-        if (warning) {
-            // The same failure again is not news; it is news again once it
-            // has gone well, or once something else has been told.
-            if (text == warned) return
-            warned = text
-        } else {
-            warned = null
-        }
+        // It is still on the screen.
+        if (_message.value?.text == text) return
         _message.value = Message(text, warning, lasting)
     }
 
@@ -537,7 +530,7 @@ class Model(
         if (edited == null) return
         autosave = scope.launch {
             delay(_settings.value.autosaveMs)
-            save()
+            change { saveNow(retry = true) }
         }
     }
 
@@ -547,7 +540,7 @@ class Model(
     private suspend fun saveNowInOrder() = order.withLock { saveNow() }
 
     // Tells whether nothing that was typed is left. What is typed meanwhile is.
-    private suspend fun saveNow(): Boolean {
+    private suspend fun saveNow(retry: Boolean = false): Boolean {
         val open = _note.value ?: return true
         val typed = edited ?: return true
         autosave?.cancel()
@@ -555,8 +548,12 @@ class Model(
             try {
                 core { save(open.id, open.base, typed) }
             } catch (error: CoreException) {
-                if (!saveTold) {
+                // Whoever asks for something that needs it saved is always told why it
+                // does not happen, unless it is on the screen.
+                val shown = _message.value
+                if (if (retry) !saveTold else shown == null || shown != saveFailure) {
                     say(tr("Save failed: {0}", error.message), warning = true)
+                    saveFailure = _message.value
                     saveTold = true
                 }
                 return false
@@ -568,7 +565,6 @@ class Model(
         } else {
             edit(text)
         }
-        warned = null
         saveTold = false
         if (saved.conflict) {
             core { show(saved.id) }
@@ -730,9 +726,6 @@ class Model(
             say(now.notice, now.warning, lasting = true)
         } else if (now.message.isNotEmpty()) {
             say(now.message, now.warning)
-        } else {
-            // Nothing to tell: what failed before has gone well.
-            warned = null
         }
         if (now.changedFiles) {
             change {
