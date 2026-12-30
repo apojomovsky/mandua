@@ -81,7 +81,8 @@ belong to the terminal, and are left out.
 
 ## Saving
 
-A note is saved after the pause set for the desktop, besides when leaving it.
+A note is saved after the pause set for the desktop, besides when leaving it. In every app,
+writing without a pause puts that off for 5 seconds at most, or the pause if it is longer.
 Notes that are not text open read-only, as on the desktop.
 
 ## Acceptance criteria

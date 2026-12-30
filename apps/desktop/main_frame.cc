@@ -196,6 +196,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
   Bind(
       wxEVT_TIMER,
       [this](wxTimerEvent&) {
+        saving_pause_.Passed();
         documents_->SaveAll();
         Guard([this] {
           RefreshBacklinks();
@@ -252,7 +253,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          UpdateState();
        },
        [this] {
-         autosave_.StartOnce(settings_.autosave_ms);
+         autosave_.StartOnce(saving_pause_.Typed(settings_.autosave_ms));
          // Counting words reads the whole note, so it waits for a pause.
          recount_.StartOnce(150);
          message_.clear();

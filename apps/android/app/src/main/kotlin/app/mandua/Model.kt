@@ -78,6 +78,9 @@ data class Message(
     val undo: String = "",
 )
 
+// Milliseconds that typing without a pause puts off saving, at most.
+private const val LONGEST_WITHOUT_SAVING = 5000L
+
 /**
  * What the app shows and does, without screens. Everything but [io] happens on the thread of
  * [scope], and what changes notes happens in the order it was asked for.
@@ -146,6 +149,7 @@ class Model(
     // What was typed and is not on disk yet.
     private var edited: String? = null
     private var autosave: Job? = null
+    private var typing: Job? = null
     private var loads = 0
     private var query = ""
 
@@ -530,6 +534,12 @@ class Model(
         if (edited == null) return
         autosave = scope.launch {
             delay(_settings.value.autosaveMs)
+            change { saveNow(retry = true) }
+        }
+        // Whoever writes without a pause does not lose it all if the phone stops.
+        if (typing?.isActive == true) return
+        typing = scope.launch {
+            delay(maxOf(_settings.value.autosaveMs, LONGEST_WITHOUT_SAVING))
             change { saveNow(retry = true) }
         }
     }
