@@ -53,10 +53,16 @@ void RequireMount(const std::filesystem::path& directory) {
 
 int Restore(const std::filesystem::path& directory,
             const std::filesystem::path& file) {
-  const auto replaced = mandua::sync::Restore(directory, file);
+  bool forgets = false;
+  const auto replaced = mandua::sync::Restore(directory, file, &forgets);
   std::cout << "Restored " << file.string() << '\n';
   if (!replaced.empty()) {
     std::cout << "The previous data is in " << replaced.string() << '\n';
+  }
+  if (forgets) {
+    std::cout << "The previous data could not be read. If you removed a device "
+                 "after this backup, see that it is not in Devices, and remove "
+                 "it again if it is.\n";
   }
   return 0;
 }

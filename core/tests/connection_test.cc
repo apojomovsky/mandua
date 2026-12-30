@@ -17,6 +17,7 @@
 #include "mandua/sync/sync.h"
 #include "mandua/sync/vault.h"
 
+#include "known_server.h"
 #include "test_directory.h"
 
 namespace {
@@ -40,7 +41,8 @@ struct Server {
         thread([this] {
           http.Serve();
         }) {
-    store.Join("a-device", "0123456789abcdef0123456789abcdef");
+    LetIn(directory.Path() / "server.sqlite",
+          "0123456789abcdef0123456789abcdef");
     http.WaitUntilReady();
   }
   ~Server() {

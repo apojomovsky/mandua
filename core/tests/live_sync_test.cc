@@ -18,8 +18,8 @@
 #include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
 
+#include "known_server.h"
 #include "test_directory.h"
-#include "test_server.h"
 
 namespace {
 
@@ -64,7 +64,16 @@ struct Devices {
     return mandua::sync::Synchronize(device.Path(), *remote, key);
   }
 
-  TestServer server;
+  // The first revision after a server starts is far from the one before.
+  // Returns the one that both know then, from which they go one by one.
+  std::int64_t Start() const {
+    mandua::WriteFileAtomically(first.Path() / "start.md", "start");
+    Sync(first);
+    Sync(second);
+    return Sync(first).cursor;
+  }
+
+  KnownServer server;
   TemporaryDirectory first;
   TemporaryDirectory second;
   mandua::sync::VaultKey key;
@@ -99,11 +108,12 @@ class Heard {
 
 TEST_CASE("live: the server answers as soon as something changes") {
   const Devices devices;
+  const auto known = devices.Start();
   mandua::WriteFileAtomically(devices.first.Path() / "a.md", "a");
   const auto cursor = devices.Sync(devices.first).cursor;
-  CHECK(cursor == 1);
+  CHECK(cursor == known + 1);
   const auto remote = mandua::sync::Connect(devices.server.Access());
-  CHECK(remote->WaitForChange(0) == 1);
+  CHECK(remote->WaitForChange(0) == cursor);
 
   std::atomic<bool> answered{false};
   std::optional<std::int64_t> latest;
@@ -119,7 +129,7 @@ TEST_CASE("live: the server answers as soon as something changes") {
     return answered.load();
   }));
   waiting.join();
-  CHECK(latest == 2);
+  CHECK(latest == cursor + 1);
 
   auto wrong = devices.server.Access();
   wrong.token = std::string(wrong.token.size(), 'x');
@@ -145,6 +155,7 @@ TEST_CASE("live: a server with devices waiting stops at once") {
 
 TEST_CASE("live: what somebody sent in between is not taken for known") {
   const Devices devices;
+  const auto known = devices.Start();
   mandua::WriteFileAtomically(devices.first.Path() / "a.md", "a");
   mandua::WriteFileAtomically(devices.first.Path() / "b.md", "b");
   mandua::WriteFileAtomically(devices.second.Path() / "c.md", "c");
@@ -160,12 +171,13 @@ TEST_CASE("live: what somebody sent in between is not taken for known") {
       });
   CHECK(report.uploaded.size() == 2);
   // The other device sent three: "a" came to it, "c" was sent by it.
-  CHECK(report.cursor == 1);
-  CHECK(devices.Sync(devices.first).cursor == 3);
+  CHECK(report.cursor == known + 1);
+  CHECK(devices.Sync(devices.first).cursor == known + 3);
 }
 
 TEST_CASE("live: a change reaches the other device without polling") {
   const Devices devices;
+  devices.Start();
   Heard sending;
   Heard receiving;
   AutoSync first(mandua::sync::DeviceJob(devices.first.Path()),

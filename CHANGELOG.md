@@ -1,5 +1,22 @@
 # Changes
 
+## 0.1.1
+
+- An older version of a note that comes back, as after restoring the always-on device, no longer
+  replaces what was written since. Edits made apart are kept in two files.
+- Only somebody who knows your passphrase can add a device. A stolen device or a connection code is
+  not enough.
+- A device that was removed stays out, also after restoring the always-on device from a backup.
+- A damaged file on the always-on device no longer stops the rest. It is told, and a device that has
+  the file sends it again.
+- On Windows, a note whose name Windows does not allow is left out, and the app says which one.
+- A name that is too long for a device, or any other trouble with one file, no longer stops the rest.
+- Many connections, also of a stolen device, no longer keep your devices from the always-on device.
+- *Devices* lists every device that has access, also one that says nothing about itself.
+- **To update:** synchronize every device, update the always-on device and then the others, and
+  enter your passphrase once on each. A device that you update only after removing another one asks
+  for a new connection code. Versions 0.1.0 and 0.1.1 do not synchronize with each other.
+
 ## 0.1.0
 
 The first release.

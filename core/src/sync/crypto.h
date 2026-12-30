@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -23,20 +24,28 @@ void Initialize();
 std::string RandomBytes(std::size_t size);
 /** @brief Encodes @p bytes in lowercase hexadecimal. */
 std::string Hex(std::string_view bytes);
-/** @brief Decodes hexadecimal; throws if it is anything else. */
+/** @brief Decodes what Hex() gives; throws if it is anything else. */
 std::string Unhex(const std::string& hex);
 /** @brief Returns the BLAKE2b hash of @p data, keyed when @p key is given. */
 std::string Hash(std::string_view data, std::string_view key);
-/** @brief Returns the key that proves a change of @p key, which only devices
- * know. */
+/** @brief Returns the key that proved a change of @p key in version 0.1.0. */
 std::string ProofKey(const VaultKey& key);
-/** @brief Returns the key that proves that who changes @p key was not removed
- * before, as it comes from the last key of the contents. */
+/** @brief Returns the other one, which came from the last key of the contents.
+ */
 std::string CurrentProofKey(const VaultKey& key);
 
-/** @brief Wraps a key as the vaults of the earlier form did; for tests. */
-std::string LegacyWrap(const VaultKey& key, std::string_view passphrase,
-                       std::string_view salt, KdfCost cost);
+/** @brief Encrypts @p secret for the owner of @p public_key. */
+std::string SealTo(std::string_view public_key, const std::string& secret);
+/** @brief Reverses SealTo; empty if it is not a key for that owner. */
+std::optional<std::string> OpenWith(std::string_view secret_key,
+                                    std::string_view sealed);
+/** @brief Encrypts @p plaintext with @p key, bound to @p associated. */
+std::string Enclose(std::string_view key, std::string_view associated,
+                    std::string_view plaintext);
+/** @brief Reverses Enclose; empty if anything is another. */
+std::optional<std::string> Disclose(std::string_view key,
+                                    std::string_view associated,
+                                    std::string_view sealed);
 /** @brief Seals as earlier versions did, without a number; for tests. */
 std::string LegacySeal(const VaultKey& key, std::string_view object_id,
                        std::string_view plaintext);

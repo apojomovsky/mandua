@@ -335,15 +335,13 @@ TEST_CASE("terminal devices: they are listed, named and added") {
   TestServer server;
   const TemporaryDirectory here;
   const TemporaryDirectory there;
-  const auto remote = mandua::sync::Connect(server.Access());
-  const auto key =
-      mandua::sync::CreateVault(*remote, kPassphrase, {1, 8U << 10U}).key;
   auto places = mandua::CurrentPlaces();
   for (const auto* folder : {&there, &here}) {
-    mandua::sync::SaveConfig(folder->Path(), {server.Access(), key});
     places.device_name = folder == &here ? "laptop" : "SM-G991B";
     mandua::SetPlaces(places);
-    mandua::sync::Synchronize(folder->Path(), *remote, key);
+    const auto config = server.Connect(folder->Path(), kPassphrase);
+    mandua::sync::Synchronize(
+        folder->Path(), *mandua::sync::Connect(config.server), config.key);
   }
   const App app(here.Path());
   app.Command("Devices");
@@ -420,10 +418,7 @@ TEST_CASE("terminal devices: they are listed, named and added") {
 TEST_CASE("terminal setup: a removed device is led to connecting again") {
   TestServer server;
   const TemporaryDirectory folder;
-  const auto remote = mandua::sync::Connect(server.Access());
-  const auto key =
-      mandua::sync::CreateVault(*remote, kPassphrase, {1, 8U << 10U}).key;
-  mandua::sync::SaveConfig(folder.Path(), {server.Access(), key});
+  server.Connect(folder.Path(), kPassphrase);
   App app(folder.Path());
   app.status = {AutoState::kFailed, "This device was removed", {}};
   app.status.refused = true;

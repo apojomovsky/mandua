@@ -1,12 +1,15 @@
-// A change of the key of the contents, as four lines: two proofs and a
-// signature in hexadecimal, and what it says in JSON. The server reads the last
-// one, and cannot make the proofs. The second one needs the key before, which a
-// removed device does not have, so nobody has to know who signs.
+// A change of the key of the contents, as two lines: a signature in
+// hexadecimal, and what it says in JSON. Whoever signs shows the membership
+// that the passphrase gave it, so the server can check it too.
+//
+// Version 0.1.0 wrote four lines: two proofs, a signature and JSON. Those are
+// taken only when the passphrase is given.
 #include "sync/changes.h"
 
 #include <sodium.h>
 
 #include <algorithm>
+#include <set>
 #include <stdexcept>
 
 #include <nlohmann/json.hpp>
@@ -22,6 +25,7 @@ using Json = nlohmann::json;
 
 constexpr std::size_t kKeyBytes = crypto_aead_xchacha20poly1305_ietf_KEYBYTES;
 
+// Of the earlier form.
 struct Parts {
   std::string proof;
   std::string current;
@@ -51,8 +55,8 @@ std::optional<Parts> Split(std::string_view change) {
 }
 
 // What is signed, so that a signature is of no use elsewhere.
-std::string Signed(const std::string& body) {
-  return "mandua change 1\n" + body;
+std::string Signed(std::string_view body, int form) {
+  return "mandua change " + std::to_string(form) + "\n" + std::string(body);
 }
 
 bool IsProved(const std::string& proof, const Parts& parts,
@@ -62,15 +66,102 @@ bool IsProved(const std::string& proof, const Parts& parts,
          sodium_memcmp(proof.data(), expected.data(), expected.size()) == 0;
 }
 
-std::string SealTo(std::string_view public_key, const std::string& secret) {
-  std::string sealed(secret.size() + crypto_box_SEALBYTES, '\0');
-  if (public_key.size() != crypto_box_PUBLICKEYBYTES ||
-      crypto_box_seal(Bytes(sealed), Bytes(secret), secret.size(),
-                      Bytes(public_key)) != 0) {
+// The half of a device that receives, made from the one that signs.
+std::string ReceivingKey(const std::string& public_key) {
+  std::string receiving(crypto_box_PUBLICKEYBYTES, '\0');
+  if (public_key.size() != crypto_sign_PUBLICKEYBYTES ||
+      crypto_sign_ed25519_pk_to_curve25519(Bytes(receiving),
+                                           Bytes(public_key)) != 0) {
     throw std::runtime_error(Tr("Invalid key"));
   }
-  return sealed;
+  return receiving;
 }
+
+// The key that a change of the earlier form seals to the lock; empty if any of
+// it is wrong.
+std::string OpenEarlier(const VaultKey& key, const Parts& parts,
+                        std::string_view lock_secret) {
+  if (!IsProved(parts.proof, parts, ProofKey(key)) ||
+      !IsProved(parts.current, parts, CurrentProofKey(key))) {
+    return {};
+  }
+  try {
+    const auto body = Json::parse(parts.body);
+    const auto by = body.at("by").get<std::string>();
+    const auto signer = Unhex(body.at("stay").at(by).get<std::string>());
+    if (body.at("vault").get<std::string>() != key.vault_id ||
+        body.at("number").get<std::uint32_t>() != KeyNumber(key) + 1 ||
+        body.at("before").get<std::string>() !=
+            Hex(ChangeHash(LastChange(key))) ||
+        by != IdOf(signer) ||
+        !IsSigned(signer, Signed(parts.body, 1), parts.signature)) {
+      return {};
+    }
+    return OpenWith(lock_secret,
+                    Unhex(body.at("keys").at("lock").get<std::string>()))
+        .value_or("");
+  } catch (const std::exception&) {
+    return {};
+  }
+}
+
+std::string_view BodyOf(std::string_view change) {
+  return change.substr(change.find('\n') + 1);
+}
+
+std::string Commitment(std::string_view content) {
+  return Hash("mandua commitment", content);
+}
+
+std::string PastOf(std::uint32_t number) {
+  return "mandua past " + std::to_string(number);
+}
+
+// Fills the keys that could not be opened when they came.
+void Recall(VaultKey& key, std::string_view past) {
+  const auto known = Disclose(key.later.back(), PastOf(KeyNumber(key)), past);
+  if (!known || known->size() != (key.later.size() - 1) * kKeyBytes) return;
+  for (std::size_t i = 0; i + 1 < key.later.size(); ++i) {
+    const auto content = known->substr(i * kKeyBytes, kKeyBytes);
+    if (key.later[i].empty() && content != std::string(kKeyBytes, '\0')) {
+      key.later[i] = content;
+    }
+  }
+}
+
+VaultKey Take(const VaultKey& key, std::string_view change,
+              std::string_view secret, const std::string& whom) {
+  const auto facts = ReadChange(key.vault_id, key.joining, change);
+  if (!facts || facts->number != KeyNumber(key) + 1 ||
+      facts->before != ChangeHash(LastChange(key))) {
+    Refuse();
+  }
+  for (const auto& id : RemovedFrom(key)) {
+    if (facts->stay.contains(id)) Refuse();
+  }
+  auto next = key;
+  next.changes.emplace_back(change);
+  next.later.emplace_back();
+  // Whoever made it may have sealed something else.
+  const auto body = Json::parse(BodyOf(change));
+  try {
+    const auto& sealed = body.at("keys");
+    if (!sealed.contains(whom)) return next;
+    const auto content =
+        OpenWith(secret, Unhex(sealed.at(whom).get<std::string>()));
+    if (!content ||
+        Hex(Commitment(*content)) != body.at("commitment").get<std::string>()) {
+      return next;
+    }
+    next.later.back() = *content;
+    Recall(next, Unhex(body.at("past").get<std::string>()));
+  } catch (const std::exception&) {
+    // What is damaged stays empty.
+  }
+  return next;
+}
+
+}  // namespace
 
 std::optional<std::string> OpenWith(std::string_view secret_key,
                                     std::string_view sealed) {
@@ -86,150 +177,143 @@ std::optional<std::string> OpenWith(std::string_view secret_key,
   return secret;
 }
 
-// The half of a device that receives, made from the one that signs.
-std::string ReceivingKey(const std::string& public_key) {
-  std::string receiving(crypto_box_PUBLICKEYBYTES, '\0');
-  if (public_key.size() != crypto_sign_PUBLICKEYBYTES ||
-      crypto_sign_ed25519_pk_to_curve25519(Bytes(receiving),
-                                           Bytes(public_key)) != 0) {
+std::string SealTo(std::string_view public_key, const std::string& secret) {
+  std::string sealed(secret.size() + crypto_box_SEALBYTES, '\0');
+  if (public_key.size() != crypto_box_PUBLICKEYBYTES ||
+      crypto_box_seal(Bytes(sealed), Bytes(secret), secret.size(),
+                      Bytes(public_key)) != 0) {
     throw std::runtime_error(Tr("Invalid key"));
   }
-  return receiving;
+  return sealed;
 }
 
-struct Checked {
-  Parts parts;
-  Json body;
-};
-
-Checked Check(const VaultKey& key, std::string_view change) {
-  auto parts = Split(change);
-  if (!parts || !IsProved(parts->proof, *parts, ProofKey(key)) ||
-      !IsProved(parts->current, *parts, CurrentProofKey(key))) {
-    Refuse();
-  }
-  auto body = Json::parse(parts->body, nullptr, false);
+std::optional<ChangeFacts> ReadChange(std::string_view vault_id,
+                                      std::string_view joining,
+                                      std::string_view change) {
+  const auto end = change.find('\n');
+  if (end == std::string_view::npos || joining.empty()) return std::nullopt;
   try {
-    if (body.at("vault").get<std::string>() != key.vault_id ||
-        body.at("number").get<std::uint32_t>() != KeyNumber(key) + 1 ||
-        body.at("before").get<std::string>() !=
-            Hex(ChangeHash(LastChange(key)))) {
-      Refuse();
+    const auto signature = Unhex(std::string(change.substr(0, end)));
+    const auto text = BodyOf(change);
+    const auto body = Json::parse(text);
+    if (body.at("vault").get<std::string>() != vault_id) return std::nullopt;
+    ChangeFacts facts;
+    facts.number = body.at("number").get<std::uint32_t>();
+    facts.before = Unhex(body.at("before").get<std::string>());
+    facts.removed = body.at("removed").get<std::string>();
+    facts.by = body.at("by").get<std::string>();
+    for (const auto& each : body.at("stay")) {
+      const auto membership = each.get<std::string>();
+      const auto member = ReadMembership(joining, vault_id, membership);
+      if (!member) return std::nullopt;
+      facts.stay.emplace(member->id, membership);
     }
-    // Whoever removes stays, and its identifier comes from its public key.
-    const auto by = body.at("by").get<std::string>();
-    const auto signer = Unhex(body.at("stay").at(by).get<std::string>());
-    if (by != IdOf(signer) ||
-        !IsSigned(signer, Signed(parts->body), parts->signature)) {
-      Refuse();
+    std::string signer(joining);
+    if (!facts.by.empty()) {
+      const auto at = facts.stay.find(facts.by);
+      if (at == facts.stay.end()) return std::nullopt;
+      signer = ReadMembership(joining, vault_id, at->second)->public_key;
     }
-  } catch (const Json::exception&) {
-    Refuse();
-  }
-  return {*std::move(parts), std::move(body)};
-}
-
-VaultKey With(const VaultKey& key, std::string_view change,
-              std::string content) {
-  auto next = key;
-  next.later.push_back(std::move(content));
-  next.changes.emplace_back(change);
-  return next;
-}
-
-std::string SealedFor(const Json& body, const std::string& whom) {
-  const auto& sealed = body.at("keys");
-  return sealed.contains(whom) ? Unhex(sealed.at(whom).get<std::string>())
-                               : std::string();
-}
-
-}  // namespace
-
-std::optional<ChangeFacts> ReadChange(std::string_view change) {
-  const auto parts = Split(change);
-  if (!parts) return std::nullopt;
-  const auto body = Json::parse(parts->body, nullptr, false);
-  try {
-    return ChangeFacts{body.at("number").get<std::uint32_t>(),
-                       body.at("removed").get<std::string>(),
-                       body.at("by").get<std::string>()};
-  } catch (const Json::exception&) {
+    if (facts.stay.contains(facts.removed) ||
+        !IsSigned(signer, Signed(text, 2), signature)) {
+      return std::nullopt;
+    }
+    return facts;
+  } catch (const std::exception&) {
     return std::nullopt;
   }
 }
 
-std::vector<Member> Members(const VaultKey& key) {
-  std::vector<Member> members;
-  const auto parts = Split(LastChange(key));
-  if (!parts) return members;
-  // It was checked when it was taken.
-  const auto body = Json::parse(parts->body);
-  for (const auto& [id, public_key] : body.at("stay").items()) {
-    members.push_back({id, Unhex(public_key.get<std::string>())});
+std::optional<ChangeFacts> EarlierFacts(std::string_view change) {
+  const auto parts = Split(change);
+  if (!parts) return std::nullopt;
+  try {
+    const auto body = Json::parse(parts->body);
+    ChangeFacts facts;
+    facts.number = body.at("number").get<std::uint32_t>();
+    facts.before = Unhex(body.at("before").get<std::string>());
+    facts.removed = body.at("removed").get<std::string>();
+    facts.by = body.at("by").get<std::string>();
+    for (const auto& [id, public_key] : body.at("stay").items()) {
+      facts.stay.emplace(id, "");
+    }
+    return facts;
+  } catch (const std::exception&) {
+    return std::nullopt;
   }
-  return members;
 }
 
-std::string MakeChange(const VaultKey& key, const Self& self,
-                       const std::vector<Member>& staying,
+std::set<std::string> RemovedFrom(const VaultKey& key) {
+  std::set<std::string> removed;
+  for (const auto& change : key.changes) {
+    const auto parts = Split(change);
+    const auto body = Json::parse(
+        parts ? std::string_view(parts->body) : BodyOf(change), nullptr, false);
+    if (body.is_object()) removed.insert(body.value("removed", ""));
+  }
+  removed.erase("");
+  return removed;
+}
+
+std::string MakeChange(const VaultKey& key, const Self& signer,
+                       const std::vector<std::string>& staying,
                        std::string_view removed) {
   const auto content = RandomBytes(kKeyBytes);
+  const auto number = KeyNumber(key) + 1;
   Json keys = {{"lock", Hex(SealTo(key.lock, content))}};
-  Json stay = Json::object();
-  for (const auto& member : staying) {
-    stay[member.id] = Hex(member.public_key);
-    keys[member.id] = Hex(SealTo(ReceivingKey(member.public_key), content));
+  for (const auto& membership : staying) {
+    const auto member = ReadMembership(key.joining, key.vault_id, membership);
+    if (!member) Refuse();
+    keys[member->id] = Hex(SealTo(ReceivingKey(member->public_key), content));
+  }
+  std::string past;
+  for (const auto& each : key.later) {
+    past += each.empty() ? std::string(kKeyBytes, '\0') : each;
   }
   const auto body = Json{
       {"vault", key.vault_id},
-      {"number", KeyNumber(key) + 1},
+      {"number", number},
       {"before", Hex(ChangeHash(LastChange(key)))},
       {"removed", removed},
-      {"by", self.id},
-      {"stay", stay},
+      {"by", signer.public_key == key.joining ? "" : signer.id},
+      {"stay", staying},
+      {"commitment", Hex(Commitment(content))},
+      {"past", Hex(Enclose(content, PastOf(number), past))},
       {"keys", keys}}.dump();
-  const auto signature = Sign(self, Signed(body));
-  return Hex(Hash(signature + body, ProofKey(key))) + '\n' +
-         Hex(Hash(signature + body, CurrentProofKey(key))) + '\n' +
-         Hex(signature) + '\n' + body;
+  return Hex(Sign(signer, Signed(body, 2))) + '\n' + body;
 }
 
 VaultKey TakeChange(const VaultKey& key, std::string_view change,
                     const Self& self) {
-  const auto [parts, body] = Check(key, change);
-  try {
-    std::string receiving(crypto_box_SECRETKEYBYTES, '\0');
-    crypto_sign_ed25519_sk_to_curve25519(Bytes(receiving),
-                                         Bytes(self.secret_key));
-    auto content = OpenWith(receiving, SealedFor(body, self.id));
-    if (!content) {
-      throw std::runtime_error(
-          Tr("This device has no key for what is new. Connect it again"));
-    }
-    return With(key, change, *std::move(content));
-  } catch (const Json::exception&) {
-    Refuse();
-  }
+  std::string receiving(crypto_box_SECRETKEYBYTES, '\0');
+  crypto_sign_ed25519_sk_to_curve25519(Bytes(receiving),
+                                       Bytes(self.secret_key));
+  return Take(key, change, receiving, self.id);
 }
 
 VaultKey TakeChange(const VaultKey& key, std::string_view change,
                     std::string_view lock_secret) {
-  const auto [parts, body] = Check(key, change);
-  try {
-    auto content = OpenWith(lock_secret, SealedFor(body, "lock"));
-    if (!content) Refuse();
-    return With(key, change, *std::move(content));
-  } catch (const Json::exception&) {
-    Refuse();
-  }
+  const auto earlier = Split(change);
+  if (!earlier) return Take(key, change, lock_secret, "lock");
+  // No device makes them any more.
+  if (!key.changes.empty() && !Split(LastChange(key))) Refuse();
+  auto next = key;
+  next.later.push_back(OpenEarlier(key, *earlier, lock_secret));
+  next.changes.emplace_back(change);
+  return next;
 }
 
 bool TellsRemoval(const VaultKey& key, std::string_view change,
                   std::string_view id) {
-  const auto parts = Split(change);
-  const auto facts = ReadChange(change);
-  return parts && facts && facts->removed == id &&
-         IsProved(parts->proof, *parts, ProofKey(key));
+  if (const auto parts = Split(change)) {
+    const auto body = Json::parse(parts->body, nullptr, false);
+    return body.is_object() && body.value("removed", "") == id &&
+           IsProved(parts->proof, *parts, ProofKey(key));
+  }
+  const auto facts = ReadChange(key.vault_id, key.joining, change);
+  // One from before this device connected does not name it either.
+  return facts && facts->number > KeyNumber(key) &&
+         !facts->stay.contains(std::string(id));
 }
 
 }  // namespace mandua::sync

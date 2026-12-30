@@ -37,15 +37,13 @@ and erasing anything from afar.
 
 - Each device makes a random token of 256 bits, and the server keeps only its hash, with the
   identifier of the device. Requests carry that token.
-- A code carries an *invitation* of 128 bits in place of the token of the server. The server
-  changes it once for the credential of a device, and then forgets it. It allows nothing else
-  but asking for the vault, which the passphrase opens.
+- A code carries an *invitation* of 128 bits in place of the token of the server. It allows asking
+  for the vault, which the passphrase opens, and joining with a *membership*, which uses it up.
 - Any device can ask for an invitation, and for the removal of another. The server keeps the
   identifier of the removed one and the notice for it, and answers 403 with that notice.
 - Removing also cancels all invitations that were not used, as the lost device may have made some.
 - With `--http`, `MANDUA_TOKEN` is an invitation that is never used up, since whoever starts the
-  server that way has no other. Its removed devices could join again if they know it: the guide
-  says to change it.
+  server that way has no other. It lets nobody in without the passphrase.
 
 ## Keys
 
@@ -56,25 +54,40 @@ and erasing anything from afar.
 - The vault has a key pair, the *lock* (X25519). The passphrase and the recovery key each wrap its
   secret half, with the key of the names. A new content key is sealed to its public half, so that
   a device can change it without asking for the passphrase, which keeps opening the vault.
-- Each device has such a pair too, made from the one it signs with, whose public half is in its
-  card.
+- Each device has such a pair too, made from the one it signs with.
+
+### Who is in
+
+- The *joining key* is a pair (Ed25519) that comes from the secret half of the lock, so only
+  whoever gives the passphrase or the recovery key has it, and no device keeps it. Each keeps its
+  public half, which it finds by itself on opening the vault: never as the server tells it.
+- Connecting signs a *membership* with it: the vault, the public key of the device and the hash of
+  its credential. The server lets nobody in without one, and lists them. A device believes only
+  what the members say about themselves, and shows all of them, also one that says nothing.
+- So a thief with an unlocked device, or with a code, cannot add another one.
 
 ### Removing
 
 1. The device that removes makes a new content key, and seals it to the lock and to each device that
    stays.
-2. It signs a *change*: the number of the key, who was removed, who stays, the hash of the change
-   before, and the sealed keys. Two proofs go with it. One is made with the key of the names: the
-   server knows the public halves, and could otherwise seal a key of its own to them. The other is
-   made with the last content key, which no removed device has: so a device that was away takes the
-   change also from one that it never met.
-3. The server stores the change and drops the credential, both or neither. If another change came
-   first, it answers so, and the device starts again from that one.
-4. The others learn it with their next request: writing with an old number is refused until they
-   take the change. They check that a device that was not removed made it.
+2. It signs a *change*: the number of the key, who was removed, the memberships of who stays, the
+   hash of the change before, a commitment to the key, the sealed keys, and the earlier keys
+   encrypted with the new one. No device or server takes one that a member did not sign, that is out
+   of order, or that keeps somebody who was removed before.
+3. The server stores the change and refuses everybody whom it does not keep, both or neither. If
+   another change came first, or somebody connected meanwhile whom it forgets, it answers so, and
+   the device starts again from there.
+4. Who asks is looked at again once a request was read, and nothing is done meanwhile for others. So
+   what a device began to ask before it was removed is not done after. Its connections are closed.
+5. The server takes no change that is larger than its list of devices needs, nor one of a device that
+   removes nobody, nor more than 32 that remove somebody it never knew, as after restoring a backup:
+   every device keeps all changes for ever.
+6. The others learn it with their next request: writing with an old number is refused until they
+   take the change.
 
-After a change, a device counts as one of ours if the change says that it stays, or if its card is
-encrypted with the new key, which only those who connected later can do.
+A change whose sealed key is not the one it commits to leaves the others without a key. Connecting
+again with the passphrase then makes another change, signed with the joining key, which removes
+whoever made the bad one.
 
 What was there is not encrypted again: the removed device had it already.
 
@@ -85,7 +98,8 @@ device also has the hash of the last change, so that the server cannot hide a re
 connects. What it had not
 sent is kept apart from what is new by the rules for changes in two places, and both are kept.
 
-Every device keeps all the changes. If the always-on device goes back to a copy from before a
+Every device keeps all the changes. Restoring a backup keeps those of the data that it replaces, and
+who was in. If the always-on device goes back to a copy from before a
 removal, the first device that synchronizes gives it the changes that it lacks, so whoever was
 removed stays out.
 
@@ -94,19 +108,28 @@ removed stays out.
 - Reading the notes that were on the lost device.
 - A lost device, taken unlocked, that removes others before it is removed. It can be undone by
   connecting them again, and nothing is erased. In the phone the screen lock is in the way.
-- An always-on device that was broken into *and* works together with a removed one: it could offer
-  old content as if it were current. It still could not read anything new, unless a device is then
-  connected with a code of `mandua server code`, which has no hash of the last change.
+- An always-on device that was broken into *and* works together with a removed one. It can hide the
+  removal from another device, which goes on writing with the key that the removed one has, and so
+  what that one writes can be read. It ends when that device learns of the removal in another way,
+  as by connecting with a code made by a device. Devices that talk to each other will tell it.
+- An always-on device that was broken into and does not say that a device is in. Whoever removes
+  another one then leaves that one out too, and it has to be connected again.
+- Somebody who knows the passphrase and has a code or a device. They can add others, which are all
+  in *Devices*.
 
 ## Changing to this
 
-All devices and the always-on device are updated together. The server keeps its notes. The first
-device that connects again gives the passphrase, not the recovery key, and changes the vault to the
-new form. It shows a new recovery key, as the one before opens only what removed devices know too.
-The old form is kept beside it. If the network fails just then, the device looks at whether it was
-done, so that the new recovery key is shown; if it fails for longer, only the passphrase opens the
-vault. What was encrypted before is read as it is. Every device connects once with a new code.
-Nothing on any device is erased, and until then they say that they have to be connected again.
+Version 0.1.1 does not synchronize with 0.1.0. The always-on device is updated first and then the
+others, and each asks for the passphrase once, with no new code: its credential of before allows
+only that. The recovery key is the same. Whoever first gives the passphrase tells the server the
+public half of the joining key, and proves that it can open the lock by answering what the server
+sealed to it. Removals of 0.1.0 that the server has are taken only then, and only before any of the new form. It
+stores no more of them, as anybody could make one. Nothing on any device is erased.
+
+A device that was not updated is in no list, so the first removal of the new form takes it out. It
+connects again with a code.
+
+A vault of before 0.1.0, without a lock, is refused: removed devices can open it.
 
 ## Approaches considered
 
@@ -127,4 +150,9 @@ Nothing on any device is erased, and until then they say that they have to be co
 - The passphrase and the recovery key open the vault after several removals.
 - A used, old or cancelled invitation connects nobody. Two devices with the same code: one does.
 - End to end with three devices: remove, write on all of them, authorize again; no note is lost.
-- A vault of the version before is changed with all its notes, also if stopped in between.
+- Nobody gets in with a stolen device, a code, the membership of another or one that it signed.
+- A stolen device that holds many slow requests can be removed, and none of them is done after.
+- A damaged record or a bad key does not keep a device from being removed.
+- A folder of 0.1.0 goes on with its passphrase, also after a removal of then.
+- A model of the protocol in ProVerif, where the attacker has a removed device, a code and the
+  network: it does not learn what is written after, nor gets anybody in.

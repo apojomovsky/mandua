@@ -13,8 +13,8 @@
 #include "mandua/files.h"
 #include "mandua/settings.h"
 
+#include "known_server.h"
 #include "test_directory.h"
-#include "test_server.h"
 
 namespace {
 
@@ -177,6 +177,28 @@ TEST_CASE("setup: what goes wrong with the server is told apart") {
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
 }
 
+TEST_CASE("setup: after version 0.1.0 only the passphrase is asked for") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  Found(server, folder.Path());
+  auto config = mandua::sync::LoadConfig(folder.Path()).value();
+  config.key.joining.clear();
+  config.key.membership.clear();
+  mandua::sync::SaveConfig(folder.Path(), config);
+  CHECK_THROWS_AS(Synchronize(folder.Path()), mandua::sync::Outdated);
+
+  Setup setup(folder.Path());
+  REQUIRE(setup.State().step == SetupStep::kUnlock);
+  CHECK(mandua::sync::TextOf(setup.State()).title ==
+        "Enter your passphrase once");
+  setup.Unlock("wrong horse");
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("Wrong passphrase"));
+  setup.Unlock(kPassphrase);
+  CHECK(Wait(setup).step == SetupStep::kDone);
+  Synchronize(folder.Path());
+  CHECK(Setup(folder.Path()).State().step == SetupStep::kServer);
+}
+
 TEST_CASE("setup: the recovery key survives a folder that cannot be written") {
   TestServer server;
   const TemporaryDirectory folder;
@@ -234,7 +256,7 @@ TEST_CASE("setup: it is offered to new folders only") {
 }
 
 TEST_CASE("synchronizing tells how many files are done") {
-  TestServer server;
+  KnownServer server;
   const TemporaryDirectory first;
   const TemporaryDirectory second;
   Found(server, first.Path());
@@ -255,4 +277,30 @@ TEST_CASE("synchronizing tells how many files are done") {
   mandua::sync::Synchronize(second.Path(), *remote, key, listen);
   CHECK(told ==
         std::vector<std::string>{"receive 0/3", "receive 1/3", "receive 2/3"});
+}
+
+TEST_CASE("setup: whoever was taken out before updating can give a code") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  Found(server, folder.Path());
+  // As version 0.1.0 left it, which the server forgot since.
+  auto config = mandua::sync::LoadConfig(folder.Path()).value();
+  config.key.joining.clear();
+  config.key.membership.clear();
+  mandua::sync::SaveConfig(folder.Path(), config);
+  mandua::sql::Execute(
+      OpenBeside(server.directory.Path() / "server.sqlite").get(),
+      "DELETE FROM devices");
+
+  Setup setup(folder.Path(), {}, kCheap);
+  REQUIRE(setup.State().step == SetupStep::kUnlock);
+  setup.Unlock(kPassphrase);
+  const auto refused = Wait(setup);
+  CHECK(refused.step == SetupStep::kServer);
+  CHECK_FALSE(refused.error.empty());
+  setup.Join(server.Code());
+  REQUIRE(Wait(setup).step == SetupStep::kUnlock);
+  setup.Unlock(kPassphrase);
+  CHECK(Wait(setup).step == SetupStep::kDone);
+  Synchronize(folder.Path());
 }

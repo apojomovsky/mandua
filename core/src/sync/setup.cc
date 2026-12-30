@@ -11,7 +11,18 @@ namespace mandua::sync {
 
 Setup::Setup(std::filesystem::path root, std::function<void()> changed,
              KdfCost cost)
-    : root_(std::move(root)), changed_(std::move(changed)), cost_(cost) {}
+    : root_(std::move(root)), changed_(std::move(changed)), cost_(cost) {
+  try {
+    if (const auto access = NeedsPassphrase(root_)) {
+      joiner_ = std::make_unique<Joiner>(root_, *access);
+      state_.step = SetupStep::kUnlock;
+      state_.again = true;
+    }
+  } catch (const std::exception&) {
+    // Whoever shows it reads the same, and tells it.
+    state_ = {};
+  }
+}
 
 Setup::~Setup() {
   // Creating a vault goes on, as the server may already have it.
@@ -93,8 +104,8 @@ void Setup::Unlock(std::string secret) {
   if (!At(SetupStep::kUnlock)) return;
   Run(
       [this, secret = std::move(secret)](SetupState& next) {
-        Keep(next, joiner_->Unlock(secret, cost_));
-        next.may_leave = next.step == SetupStep::kDone;
+        joiner_->Unlock(secret);
+        Keep(next, {});
       },
       /*may_leave=*/false);
 }
@@ -144,6 +155,14 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
       next = before;
       next.error = Tr("{0}. Is it running, and is this device on its network?",
                       error.what());
+    } catch (const Refused& error) {
+      next = before;
+      next.error = error.what();
+      // It was removed, or forgotten, before the update: that takes a code.
+      if (next.again) {
+        next.step = SetupStep::kServer;
+        next.again = false;
+      }
     } catch (const std::exception& error) {
       next = before;
       next.error = error.what();
@@ -166,6 +185,12 @@ StepText TextOf(const SetupState& state) {
              "your devices. Paste the connection code that installing it "
              "printed, or that another device shows in Add Another Device.")};
     case SetupStep::kUnlock:
+      if (state.again) {
+        return {Tr("Enter your passphrase once"),
+                Tr("This version makes sure that only somebody who knows your "
+                   "passphrase can add a device. Enter it here to go on "
+                   "synchronizing. Your notes stay as they are.")};
+      }
       return {
           Tr("Unlock your notes"),
           Tr("Your always-on device already holds notes. Enter their "

@@ -13,6 +13,7 @@
 #endif
 
 #include "mandua/files.h"
+#include "mandua/sync/server_store.h"
 
 #include "sqlite.h"
 
@@ -82,8 +83,14 @@ std::int64_t Number(sqlite3* database, const char* query) {
 
 // Highest revision a device may have seen from a database.
 std::int64_t LastRevision(sqlite3* database) {
-  return std::max(Number(database, "SELECT MAX(revision) FROM objects"),
-                  Number(database, "PRAGMA user_version"));
+  auto last = std::max(Number(database, "SELECT MAX(revision) FROM objects"),
+                       Number(database, "PRAGMA user_version"));
+  if (Number(database,
+             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND "
+             "name = 'restored'") != 0) {
+    last = std::max(last, Number(database, "SELECT revision FROM restored"));
+  }
+  return last;
 }
 
 void RequireSound(sqlite3* database) {
@@ -97,6 +104,38 @@ void RequireSound(sqlite3* database) {
              "name IN ('vault', 'objects')") != 2) {
     throw std::runtime_error("it holds no server data");
   }
+}
+
+// Takes who may enter from the database that is replaced, as a backup does not
+// know who was removed later. Does nothing if it is of other notes, or if the
+// backup knows more.
+void KeepWhoIsIn(const fs::path& restored, const fs::path& before) {
+  // So that both have the same columns.
+  static_cast<void>(ServerStore(restored));
+  static_cast<void>(ServerStore(before));
+  const auto database = sql::Open(restored);
+  const auto attach = sql::Prepare(database.get(), "ATTACH ? AS before");
+  const auto name = before.u8string();
+  sql::Bind(database.get(), attach.get(), 1,
+            std::string(name.begin(), name.end()));
+  sql::Run(database.get(), attach.get());
+  if (Number(database.get(),
+             "SELECT EXISTS(SELECT 1 FROM main.vault m JOIN before.vault b "
+             "ON m.id = b.id AND m.lock = b.lock) AND NOT EXISTS("
+             "SELECT 1 FROM main.changes m LEFT JOIN before.changes b "
+             "USING(number) WHERE b.change IS NOT m.change)") == 0) {
+    return;
+  }
+  sql::Execute(database.get(),
+               "BEGIN;"
+               "INSERT OR REPLACE INTO main.changes "
+               "SELECT * FROM before.changes;"
+               "DELETE FROM main.devices;"
+               "INSERT INTO main.devices SELECT * FROM before.devices;"
+               "DELETE FROM main.invitations;"
+               "UPDATE main.vault SET joining = "
+               "(SELECT joining FROM before.vault);"
+               "COMMIT");
 }
 
 // A name nothing uses yet, telling when the database was replaced.
@@ -198,7 +237,9 @@ fs::path BackUp(const fs::path& directory) {
   return destination;
 }
 
-fs::path Restore(const fs::path& directory, const fs::path& backup) {
+fs::path Restore(const fs::path& directory, const fs::path& backup,
+                 bool* forgets) {
+  if (forgets != nullptr) *forgets = false;
   if (!fs::is_regular_file(backup)) {
     throw std::runtime_error("There is no file " + backup.string());
   }
@@ -208,22 +249,33 @@ fs::path Restore(const fs::path& directory, const fs::path& backup) {
   fs::copy_file(backup, draft.Path());
   fs::permissions(draft.Path(), kPrivate);
   std::int64_t last = 0;
+  try {
+    RequireSound(sql::Open(draft.Path()).get());
+  } catch (const std::exception& error) {
+    throw std::runtime_error("Cannot restore " + backup.string() + ": " +
+                             error.what());
+  }
   if (fs::exists(database)) {
     try {
       last = LastRevision(sql::Open(database).get());
+      KeepWhoIsIn(draft.Path(), database);
     } catch (const std::exception&) {
       // A damaged database is a good reason to restore.
+      if (forgets != nullptr) *forgets = true;
     }
   }
   try {
     const auto copy = sql::Open(draft.Path());
     sql::Execute(copy.get(), "PRAGMA journal_mode=DELETE");
-    RequireSound(copy.get());
     // Far from any revision given since the backup, which a device would
     // otherwise take for the one it knows.
     last = std::max(last, LastRevision(copy.get())) + 1000000;
-    sql::Execute(copy.get(),
-                 ("PRAGMA user_version=" + std::to_string(last)).c_str());
+    sql::Execute(copy.get(), ("CREATE TABLE IF NOT EXISTS restored("
+                              "one INTEGER PRIMARY KEY CHECK (one = 1), "
+                              "revision INTEGER NOT NULL);"
+                              "INSERT OR REPLACE INTO restored VALUES(1, " +
+                              std::to_string(last) + ")")
+                                 .c_str());
   } catch (const std::exception& error) {
     throw std::runtime_error("Cannot restore " + backup.string() + ": " +
                              error.what());

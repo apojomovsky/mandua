@@ -53,16 +53,14 @@ class Joiner {
    */
   [[nodiscard]] bool Combines();
 
-  /** @brief Unlocks the vault and joins.
+  /** @brief Unlocks the vault and joins. The invitation is used up only if the
+   * secret is right.
    * @param secret Passphrase or recovery key.
-   * @param cost Cost of a new derivation, for a vault of the earlier form.
-   * @return A new recovery key to show once, if the vault was of the earlier
-   * form; empty otherwise.
    * @throws std::runtime_error if the secret is wrong or the server fails.
    */
-  std::string Unlock(std::string_view secret, KdfCost cost = {});
+  void Unlock(std::string_view secret);
 
-  /** @brief Joins and creates the vault.
+  /** @brief Creates the vault and joins.
    * @param passphrase At least 8 bytes.
    * @param cost Cost of its derivation.
    * @return Recovery key to show once.
@@ -80,7 +78,9 @@ class Joiner {
   void Cancel();
 
  private:
-  void Join(std::string_view vault_id);
+  bool Present(const std::string& membership, const std::string& credential);
+  void LetIn();
+  void Repair();
 
   struct Impl;
   std::unique_ptr<Impl> impl_;
@@ -94,5 +94,13 @@ class Joiner {
  * a code, or the server fails; the message says what to do.
  */
 [[nodiscard]] std::string InviteDevice(const std::filesystem::path& root);
+
+/** @brief Finds out if a folder was connected with a version before 0.1.1, and
+ * needs its passphrase once to go on.
+ * @param root Notes directory.
+ * @return Access for a Joiner, with no new code; empty if it is not so.
+ * @throws std::runtime_error if what the folder keeps cannot be read.
+ */
+std::optional<ServerAccess> NeedsPassphrase(const std::filesystem::path& root);
 
 }  // namespace mandua::sync

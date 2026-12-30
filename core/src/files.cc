@@ -1,5 +1,6 @@
 #include "mandua/files.h"
 
+#include <algorithm>
 #include <fstream>
 #include <random>
 #include <stdexcept>
@@ -63,9 +64,55 @@ void ReplaceFile(const std::filesystem::path& source,
 #endif
 }
 
+// Whether it looks like the second name, such as MANDUA~1, that Windows gives
+// to files, which would lead to another one.
+bool IsShortName(std::string_view part) {
+  constexpr std::size_t longest = 8;
+  const auto name = part.substr(0, part.find('.'));
+  const auto mark = name.rfind('~');
+  return name.size() <= longest && mark != std::string_view::npos &&
+         mark + 1 < name.size() &&
+         name.find_first_not_of("0123456789", mark + 1) ==
+             std::string_view::npos;
+}
+
 }  // namespace
 
+bool AllowedOnWindows(std::string_view path) {
+  while (true) {
+    const auto end = path.find('/');
+    const auto part = path.substr(0, end);
+    if (part.find_first_of("<>:\"|?*") != std::string_view::npos ||
+        part.ends_with('.') || part.ends_with(' ')) {
+      return false;
+    }
+    // Also with an extension, and with spaces before it.
+    std::string name(part.substr(0, part.find('.')));
+    name.resize(name.find_last_not_of(' ') + 1);
+    std::transform(name.begin(), name.end(), name.begin(), [](char c) {
+      return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+    });
+    for (const auto* device :
+         {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}) {
+      if (name == device) return false;
+    }
+    if (name.starts_with("COM") || name.starts_with("LPT")) {
+      const auto number = std::string_view(name).substr(3);
+      if ((number.size() == 1 && number[0] >= '0' && number[0] <= '9') ||
+          number == "\u00b9" || number == "\u00b2" || number == "\u00b3") {
+        return false;
+      }
+    }
+    if (IsShortName(part)) return false;
+    if (end == std::string_view::npos) return true;
+    path.remove_prefix(end + 1);
+  }
+}
+
 bool IsSafeRelativePath(std::string_view path) {
+#ifdef _WIN32
+  if (!AllowedOnWindows(path)) return false;
+#endif
   if (!IsValidUtf8(path) || HasControl(path) ||
       path.find('\\') != std::string_view::npos)
     return false;

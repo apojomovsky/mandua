@@ -10,6 +10,7 @@
 #include "mandua/sync/sync.h"
 
 #include "sqlite.h"
+#include "sync/versions.h"
 
 namespace mandua::sync {
 
@@ -23,6 +24,8 @@ struct Entry {
   std::string hash;
   /** @brief Its content, kept for Markdown only, as the base of a merge. */
   std::string content;
+  /** @brief Changes that it includes. */
+  Versions versions;
 };
 
 /** @brief What tells that a file needs no work, without reading it. */
@@ -31,6 +34,19 @@ struct Mark {
   std::int64_t revision = 0;
   /** @brief Its size and times when it was that version; may be empty. */
   std::string stamp;
+};
+
+/** @brief An object that this device cannot have, so as not to bring it in each
+ * run. */
+struct LeftOut {
+  /** @brief Its revision; another one is looked at. */
+  std::int64_t revision = 0;
+  /** @brief What decided; with another, it is looked at again. */
+  std::string with;
+  /** @brief Hash of its bytes, if they were damaged. */
+  std::string damaged;
+  /** @brief Why, for people. */
+  std::string reason;
 };
 
 /** @brief The record of a folder, `.mandua/sync.sqlite`. */
@@ -52,9 +68,18 @@ class State {
    * @param path Relative file name.
    * @param revision Server revision.
    * @param content File content, or empty for a deletion.
+   * @param versions Changes that it includes.
    */
   void Record(std::string_view path, std::int64_t revision,
-              const std::optional<std::string>& content);
+              const std::optional<std::string>& content,
+              const Versions& versions);
+
+  /** @brief Returns the objects of the server that were left out. */
+  std::map<std::string, LeftOut> AllLeftOut() const;
+  /** @brief Remembers that the object @p id was left out. */
+  void LeaveOut(std::string_view id, const LeftOut& left);
+  /** @brief Forgets that the object @p id was left out, if it was. */
+  void TakeIn(std::string_view id);
 
   /** @brief Returns the stored setting @p name, if any. */
   std::optional<std::string> Setting(std::string_view name) const;

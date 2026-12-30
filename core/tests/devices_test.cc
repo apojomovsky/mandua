@@ -14,12 +14,13 @@
 #include "mandua/files.h"
 #include "mandua/places.h"
 #include "mandua/sync/http.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/sync.h"
 
+#include "known_server.h"
 #include "sync/kept_devices.h"
 #include "sync/state.h"
 #include "test_directory.h"
-#include "test_server.h"
 
 namespace {
 
@@ -53,6 +54,12 @@ struct Vault {
   // Synchronizes a folder of a computer.
   void Sync(const TemporaryDirectory& folder, const std::string& computer) {
     CallThisComputer(computer);
+    if (!mandua::sync::LoadConfig(folder.Path())) {
+      mandua::sync::Joiner joiner(
+          folder.Path(), mandua::sync::ParseConnectionCode(server.Code()));
+      joiner.Unlock("correct horse");
+      joiner.Save();
+    }
     mandua::sync::Synchronize(folder.Path(), *remote, key);
   }
 
@@ -60,7 +67,7 @@ struct Vault {
     return ListDevices(folder.Path(), *remote, key).value();
   }
 
-  TestServer server;
+  KnownServer server;
   std::unique_ptr<mandua::sync::Remote> remote;
   mandua::sync::VaultKey key;
 };
@@ -190,12 +197,20 @@ TEST_CASE("a server cannot make up, change or swap devices") {
     auto data = second.data;
     data.back() = static_cast<char>(data.back() ^ 1);
     REQUIRE(vault.remote->PutRecord(records[1].id, second.revision, data));
-    CHECK_THROWS(vault.List(laptop));
+    const auto seen = vault.List(laptop);
+    REQUIRE(seen.size() == 2);
+    // Which of both it was depends on their identifiers.
+    CHECK(seen[0].name == "laptop");
+    CHECK((seen[1].name == "phone" || seen[1].name == "Unnamed device"));
   }
   SECTION("swapped") {
     REQUIRE(
         vault.remote->PutRecord(records[1].id, second.revision, first.data));
-    CHECK_THROWS(vault.List(laptop));
+    const auto seen = vault.List(laptop);
+    REQUIRE(seen.size() == 2);
+    // Which of both it was depends on their identifiers.
+    CHECK(seen[0].name == "laptop");
+    CHECK((seen[1].name == "phone" || seen[1].name == "Unnamed device"));
   }
 }
 
@@ -217,21 +232,24 @@ TEST_CASE("what is not signed by its device is not believed") {
         record.id, blob.revision,
         mandua::sync::Seal(vault.key, record.id, text)));
   }
-  CHECK(Names(vault.List(laptop)) == std::vector<std::string>{"laptop"});
+  CHECK(Names(vault.List(laptop)) ==
+        std::vector<std::string>{"laptop", "Unnamed device"});
 }
 
-TEST_CASE("a folder copied from another computer becomes another device") {
+TEST_CASE("a device that lost its key goes on until another is removed") {
   Vault vault;
   const TemporaryDirectory folder;
-  vault.Sync(folder, "old");
-  const auto before = vault.List(folder);
-  fs::remove_all(mandua::CurrentPlaces().state / "devices");
-  vault.Sync(folder, "new");
+  const TemporaryDirectory other;
+  vault.Sync(folder, "laptop");
+  vault.Sync(other, "phone");
+  // Its state is not of this computer any more.
+  mandua::sync::State(folder.Path()).Drop("device");
+  mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
+  vault.Sync(folder, "laptop");
   const auto now = vault.List(folder);
   REQUIRE(now.size() == 2);
-  CHECK(now[0].name == "new");
-  CHECK(now[0].id != before[0].id);
-  CHECK(now[1].id == before[0].id);
+  CHECK_THROWS(mandua::sync::RemoveDevice(folder.Path(), *vault.remote,
+                                          vault.key, now[1].id));
 }
 
 TEST_CASE("the key of a device is only for its user, and outside the folder") {
@@ -254,7 +272,8 @@ TEST_CASE("without a place for secrets a folder synchronizes unlisted") {
   auto places = mandua::CurrentPlaces();
   places.keeps_state = false;
   mandua::SetPlaces(places);
-  vault.Sync(folder, "container");
+  // By variables, as in a container.
+  mandua::sync::Synchronize(folder.Path(), *vault.remote, vault.key);
   CHECK(vault.remote->List().size() == 1);
   CHECK(vault.List(folder).empty());
 }
@@ -367,7 +386,6 @@ TEST_CASE("a list of devices says how it is") {
 TEST_CASE("an interface gets the devices without waiting") {
   Vault vault;
   const TemporaryDirectory folder;
-  mandua::sync::SaveConfig(folder.Path(), {vault.server.Access(), vault.key});
   vault.Sync(folder, "laptop");
   std::mutex mutex;
   std::condition_variable told;

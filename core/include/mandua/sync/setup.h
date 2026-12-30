@@ -23,8 +23,7 @@ enum class SetupStep {
   kUnlock,
   /** @brief A passphrase for a server that has no vault. */
   kCreate,
-  /** @brief A confirmation that the recovery key was saved; also after
-   * unlocking a vault of the earlier form, which gets a new one. */
+  /** @brief A confirmation that the recovery key was saved. */
   kRecovery,
   /** @brief Nothing; the folder can be synchronized. */
   kDone,
@@ -42,6 +41,9 @@ struct SetupState {
   std::string error;
   /** @brief Whether files of this folder and of the server will be combined. */
   bool combines = false;
+  /** @brief Whether the folder was connected already, with a version that did
+   * not keep all that this one needs. */
+  bool again = false;
   /** @brief Recovery key to show; only in kRecovery. */
   std::string recovery_key;
   /** @brief Whether the folder was configured. */
@@ -76,7 +78,8 @@ inline constexpr const char* kDeviceHelp = Mark(
  */
 class Setup {
  public:
-  /** @brief Starts at the first step.
+  /** @brief Starts at the first step, or at the passphrase if that is all that
+   * is missing.
    * @param root Notes directory.
    * @param changed Told, on another thread, that work finished; may be empty.
    * @param cost Cost of deriving a key from a new passphrase.

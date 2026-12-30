@@ -46,7 +46,9 @@ void WriteSecrets(const std::string& name, const DeviceConfig& config) {
                {"key", Hex(config.key.key)},
                {"lock", Hex(config.key.lock)},
                {"later", later},
-               {"changes", config.key.changes}});
+               {"changes", config.key.changes},
+               {"joining", Hex(config.key.joining)},
+               {"membership", config.key.membership}});
 }
 
 std::optional<DeviceConfig> ReadSecrets(const std::string& name) {
@@ -65,7 +67,8 @@ std::optional<DeviceConfig> ReadSecrets(const std::string& name) {
          json->at("token").get<std::string>(),
          json->at("allow_http").get<bool>(), bytes("fingerprint")},
         {bytes("vault_id"), bytes("key"), Unhex(json->value("lock", "")),
-         std::move(later), json->value("changes", std::vector<std::string>())}};
+         std::move(later), json->value("changes", std::vector<std::string>()),
+         Unhex(json->value("joining", "")), json->value("membership", "")}};
   } catch (const std::exception&) {
     return std::nullopt;
   }
@@ -86,13 +89,21 @@ State::State(const fs::path& root) : database_(OpenPrivately(root)) {
                "CREATE TABLE IF NOT EXISTS files("
                "path TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
                "deleted INTEGER NOT NULL, hash BLOB NOT NULL, "
-               "content BLOB NOT NULL)");
-  const auto column = sql::Prepare(
-      database_.get(),
-      "SELECT 1 FROM pragma_table_info('files') WHERE name = 'stamp'");
-  if (!sql::Step(database_.get(), column.get())) {
-    sql::Execute(database_.get(),
-                 "ALTER TABLE files ADD COLUMN stamp TEXT NOT NULL DEFAULT ''");
+               "content BLOB NOT NULL);"
+               "CREATE TABLE IF NOT EXISTS left_out("
+               "id TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
+               "decided TEXT NOT NULL, damaged BLOB NOT NULL, "
+               "reason TEXT NOT NULL)");
+  for (const std::string added : {"stamp", "versions"}) {
+    const auto column =
+        sql::Prepare(database_.get(),
+                     "SELECT 1 FROM pragma_table_info('files') WHERE name = ?");
+    sql::Bind(database_.get(), column.get(), 1, added);
+    if (!sql::Step(database_.get(), column.get())) {
+      sql::Execute(database_.get(), ("ALTER TABLE files ADD COLUMN " + added +
+                                     " TEXT NOT NULL DEFAULT ''")
+                                        .c_str());
+    }
   }
 }
 
@@ -130,23 +141,29 @@ void State::SetStamp(std::string_view path, std::string_view stamp) {
 
 std::optional<Entry> State::Find(std::string_view path) const {
   auto* database = database_.get();
-  const auto query = sql::Prepare(database,
-                                  "SELECT revision, deleted, hash, content "
-                                  "FROM files WHERE path = ?");
+  const auto query =
+      sql::Prepare(database,
+                   "SELECT revision, deleted, hash, content, versions "
+                   "FROM files WHERE path = ?");
   sql::Bind(database, query.get(), 1, path);
   if (!sql::Step(database, query.get())) return std::nullopt;
-  return Entry{sqlite3_column_int64(query.get(), 0),
-               sqlite3_column_int(query.get(), 1) != 0,
-               sql::Column(query.get(), 2), sql::Column(query.get(), 3)};
+  const auto hash = sql::Column(query.get(), 2);
+  const auto versions = sql::Column(query.get(), 4);
+  return Entry{
+      sqlite3_column_int64(query.get(), 0),
+      sqlite3_column_int(query.get(), 1) != 0, hash,
+      sql::Column(query.get(), 3),
+      versions.empty() ? Versions::Uncounted(hash) : Versions::Read(versions)};
 }
 
 void State::Record(std::string_view path, std::int64_t revision,
-                   const std::optional<std::string>& content) {
+                   const std::optional<std::string>& content,
+                   const Versions& versions) {
   auto* database = database_.get();
   const auto write = sql::Prepare(
       database,
-      "INSERT OR REPLACE INTO files(path, revision, deleted, hash, content) "
-      "VALUES(?, ?, ?, ?, ?)");
+      "INSERT OR REPLACE INTO files(path, revision, deleted, hash, content, "
+      "versions) VALUES(?, ?, ?, ?, ?, ?)");
   sql::Bind(database, write.get(), 1, path);
   sql::Bind(database, write.get(), 2, static_cast<sqlite3_int64>(revision));
   sql::Bind(database, write.get(), 3,
@@ -156,7 +173,40 @@ void State::Record(std::string_view path, std::int64_t revision,
   sql::BindBlob(database, write.get(), 5,
                 content && IsMarkdown(path) ? std::string_view(*content)
                                             : std::string_view());
+  sql::Bind(database, write.get(), 6, versions.Text());
   sql::Run(database, write.get());
+}
+
+std::map<std::string, LeftOut> State::AllLeftOut() const {
+  const auto query = sql::Prepare(
+      database_.get(),
+      "SELECT id, revision, decided, damaged, reason FROM left_out");
+  std::map<std::string, LeftOut> all;
+  while (sql::Step(database_.get(), query.get())) {
+    all[sql::Column(query.get(), 0)] = {
+        sqlite3_column_int64(query.get(), 1), sql::Column(query.get(), 2),
+        sql::Column(query.get(), 3), sql::Column(query.get(), 4)};
+  }
+  return all;
+}
+
+void State::LeaveOut(std::string_view id, const LeftOut& left) {
+  const auto write = sql::Prepare(
+      database_.get(), "INSERT OR REPLACE INTO left_out VALUES(?, ?, ?, ?, ?)");
+  sql::Bind(database_.get(), write.get(), 1, id);
+  sql::Bind(database_.get(), write.get(), 2,
+            static_cast<sqlite3_int64>(left.revision));
+  sql::Bind(database_.get(), write.get(), 3, left.with);
+  sql::BindBlob(database_.get(), write.get(), 4, left.damaged);
+  sql::Bind(database_.get(), write.get(), 5, left.reason);
+  sql::Run(database_.get(), write.get());
+}
+
+void State::TakeIn(std::string_view id) {
+  const auto write =
+      sql::Prepare(database_.get(), "DELETE FROM left_out WHERE id = ?");
+  sql::Bind(database_.get(), write.get(), 1, id);
+  sql::Run(database_.get(), write.get());
 }
 
 std::optional<std::string> State::Setting(std::string_view name) const {

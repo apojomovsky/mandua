@@ -17,8 +17,8 @@ server. The server makes its own certificate, so there is no domain, proxy or
 certificate authority to set up. At the end it prints the **connection code** and offers to
 connect the notes of this computer.
 
-A code connects **one device** and lasts a day. Until then treat it like a password: whoever uses
-it can fetch or overwrite the encrypted data, though not read your notes.
+A code connects **one device** and lasts a day. It gives no access without your passphrase, but do not
+share it: whoever has it can try to guess the passphrase.
 
 > By default the port is open on every network of that computer, and Docker bypasses
 > firewalls such as `ufw`. Use `--listen <address>` to accept connections on one address
@@ -54,7 +54,8 @@ Open *Devices...* on another one and choose *Remove...* beside it.
 - **The notes that were already on it stay there.** Whoever gets past its screen lock can read
   them. The phone asks for its own screen lock before it removes another device.
 - Nothing changes on your other devices, and the passphrase and the recovery key are the same.
-- If it comes back, connect it with a new code. What was written on it meanwhile is combined.
+- It stays out, even if you go back to a backup of the server. To let it in again, connect it with a
+  new code and your passphrase. What was written on it meanwhile is combined.
 
 ## 3. Keep the passphrase and the recovery key
 
@@ -97,7 +98,7 @@ files over 32 MiB.
 | `mandua server install` | Install, or update keeping the data |
 | `mandua server code` | Make a code, for one more device |
 | `mandua server backup` | Bring a copy of the data to this computer; `--file` names it |
-| `mandua server restore --file <copy>` | Go back to such a copy; what it replaces is kept. Devices added after the copy have to be connected again |
+| `mandua server restore --file <copy>` | Go back to such a copy; what it replaces is kept. Your devices stay connected, and removed ones stay out. If the data that it replaces was lost, devices added after the copy have to be connected again, and those removed after it have to be removed again |
 | `mandua server uninstall` | Remove the server, but not its data |
 
 All take `you@host`. When installing:
@@ -121,6 +122,8 @@ accept plain HTTP inside a VPN. That token lets any device join, as long as it a
 passphrase, so after removing a lost device start the server with another one: those that are
 connected do not need it again. `MANDUA_CODE`, `MANDUA_TOKEN` and `MANDUA_PASSPHRASE` replace
 the prompts when set.
+
+Behind a proxy, Mandu'a cannot limit how many connections each device opens, so let the proxy do it.
 
 ## Limits
 

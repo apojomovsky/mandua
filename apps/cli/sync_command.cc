@@ -97,7 +97,8 @@ std::string Join(sync::Joiner& joiner) {
       const auto secret =
           Secret("MANDUA_PASSPHRASE", Tr("Passphrase or recovery key"));
       try {
-        return joiner.Unlock(secret);
+        joiner.Unlock(secret);
+        return {};
       } catch (const sync::Unreachable&) {
         throw;
       } catch (const std::exception& error) {
@@ -145,18 +146,34 @@ int SyncCommand(const std::filesystem::path& root,
   std::optional<sync::DeviceConfig> config;
   if (setup) {
     sync::ServerAccess server;
-    if (arguments.size() == 1) {
+    const auto known = std::getenv("MANDUA_CODE") == nullptr
+                           ? sync::NeedsPassphrase(root)
+                           : std::nullopt;
+    if (arguments.size() == 1 && known) {
+      server = *known;
+    } else if (arguments.size() == 1) {
       server = sync::ParseConnectionCode(
           Secret("MANDUA_CODE", Tr("Connection code")));
     } else {
       server = {arguments[1], Secret("MANDUA_TOKEN", Tr("Server token")),
                 arguments.size() == 3};
     }
-    sync::Joiner joiner(root, server);
-    const auto recovery = Join(joiner);
+    std::string recovery;
+    auto joiner = std::make_unique<sync::Joiner>(root, server);
+    try {
+      recovery = Join(*joiner);
+    } catch (const sync::Refused& error) {
+      if (arguments.size() != 1 || !known || !Interactive()) throw;
+      // It was removed, or forgotten, before the update: that takes a code.
+      std::cerr << error.what() << '\n';
+      joiner = std::make_unique<sync::Joiner>(
+          root, sync::ParseConnectionCode(
+                    Secret("MANDUA_CODE", Tr("Connection code"))));
+      recovery = Join(*joiner);
+    }
     // Shown first, as nothing else can recover it.
     if (!recovery.empty()) ShowRecovery(recovery);
-    joiner.Save();
+    joiner->Save();
     config = sync::LoadConfig(root);
     if (!config) throw std::runtime_error(Tr("Synchronization is not set up"));
     remote = sync::Connect(config->server);
@@ -170,7 +187,13 @@ int SyncCommand(const std::filesystem::path& root,
     }
     remote = sync::Connect(config->server);
   }
-  const auto report = sync::Synchronize(root, *remote, config->key);
+  sync::Report report;
+  try {
+    report = sync::Synchronize(root, *remote, config->key);
+  } catch (const sync::Outdated& error) {
+    std::cerr << error.what() << ". " << Tr("To do it: mandua connect") << '\n';
+    return 1;
+  }
   Print(Tr("sent"), report.uploaded);
   Print(Tr("received"), report.downloaded);
   Print(Tr("merged"), report.merged);

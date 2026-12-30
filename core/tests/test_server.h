@@ -1,25 +1,29 @@
 #pragma once
 
+#include <sodium.h>
+#include <sqlite3.h>
+
+#include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <thread>
 
 #include "mandua/sync/connection.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/identity.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/server_store.h"
+#include "mandua/sync/sync.h"
 
 #include "test_directory.h"
 
 /** @brief A server with its own certificate, on a loopback port. */
 struct TestServer {
-  /** @brief Credential of a device that is in already. */
+  /** @brief Credential that no device has, unless a test lets it in. */
   static constexpr const char* kCredential =
       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-  TestServer() {
-    store.Join("a-device", kCredential);
-    http.WaitUntilReady();
-  }
+  TestServer() { http.WaitUntilReady(); }
   ~TestServer() { Stop(); }
   TestServer(TestServer&) = delete;
   TestServer& operator=(TestServer&) = delete;
@@ -31,8 +35,8 @@ struct TestServer {
     thread.join();
   }
 
-  /** @brief Gets the access of a device that is in already.
-   * @return Access with its credential and the right fingerprint.
+  /** @brief Gets how to reach it.
+   * @return Access with kCredential and the right fingerprint.
    */
   [[nodiscard]] mandua::sync::ServerAccess Access() const {
     return {"https://127.0.0.1:" + std::to_string(port), kCredential, false,
@@ -47,6 +51,24 @@ struct TestServer {
     access.token = mandua::sync::NewInvitation();
     store.Invite(access.token);
     return mandua::sync::ConnectionCode(access);
+  }
+
+  /** @brief Connects a folder as people do, creating the vault if it is new.
+   * @param root Folder.
+   * @param passphrase Passphrase of the vault.
+   * @return What the folder keeps.
+   */
+  mandua::sync::DeviceConfig Connect(const std::filesystem::path& root,
+                                     const std::string& passphrase) {
+    mandua::sync::Joiner joiner(root,
+                                mandua::sync::ParseConnectionCode(Code()));
+    if (joiner.HasVault()) {
+      joiner.Unlock(passphrase);
+    } else {
+      joiner.Create(passphrase, {1, 8U << 10U});
+    }
+    joiner.Save();
+    return mandua::sync::LoadConfig(root).value();
   }
 
   TemporaryDirectory directory;

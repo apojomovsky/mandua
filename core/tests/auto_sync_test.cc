@@ -15,6 +15,7 @@
 #include "mandua/sync/server_store.h"
 #include "mandua/workspace.h"
 
+#include "known_server.h"
 #include "test_directory.h"
 
 namespace {
@@ -183,7 +184,7 @@ TEST_CASE("devices converge through their automatic sync") {
   TemporaryDirectory second;
   const std::string token = "a-token-long-enough";
   mandua::sync::ServerStore store{storage.Path() / "server.sqlite"};
-  store.Join("a-device", token);
+  LetIn(storage.Path() / "server.sqlite", token);
   mandua::sync::HttpServer http{store, "for-whoever-joins"};
   const int port = http.Bind("127.0.0.1", 0);
   std::thread server([&] {

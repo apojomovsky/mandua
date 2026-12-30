@@ -120,3 +120,36 @@ TEST_CASE("filesystem errors are surfaced") {
   REQUIRE_THROWS(store.Save("directory", "must not overwrite a directory"));
   REQUIRE(fs::is_directory(temporary.Path() / "directory.md"));
 }
+
+TEST_CASE("names that Windows takes for something else are known") {
+  for (const char* name : {"Meeting: Monday.md",
+                           "C:/x.md",
+                           "C:x",
+                           "note.md:stream",
+                           "CON",
+                           "con.md",
+                           "a/NUL .txt",
+                           "COM1",
+                           "lpt9.md",
+                           "COM\u00b2",
+                           "a./b",
+                           "end ",
+                           "end.",
+                           "what?.md",
+                           "a|b",
+                           "\"a\"",
+                           "<a>",
+                           "a*",
+                           "CONOUT$",
+                           "MANDUA~1/x.md",
+                           "NOTES~12.md"}) {
+    INFO(name);
+    CHECK_FALSE(mandua::AllowedOnWindows(name));
+  }
+  for (const char* name :
+       {"note.md", "a b/c.d.md", "CONSOLE.md", "COM.md", "COM10.md",
+        "ma\u00f1ana.md", "icon", "~", "a~b.md", "version~1 final.md"}) {
+    INFO(name);
+    CHECK(mandua::AllowedOnWindows(name));
+  }
+}

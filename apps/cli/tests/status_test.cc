@@ -103,12 +103,10 @@ TEST_CASE("status tells how the folder and the server are") {
   CHECK(About(all, "Server").fix == "mandua connect");
 
   TestServer server;
-  const auto remote = mandua::sync::Connect(server.Access());
-  const auto key =
-      mandua::sync::CreateVault(*remote, "correct horse", {1, 8192}).key;
-  mandua::sync::SaveConfig(notes, {server.Access(), key});
+  const auto config = server.Connect(notes, "correct horse");
   CHECK(About(mandua::LookAtEverything(notes), "Server").fix == "mandua sync");
-  mandua::sync::Synchronize(notes, *remote, key);
+  mandua::sync::Synchronize(notes, *mandua::sync::Connect(config.server),
+                            config.key);
   all = mandua::LookAtEverything(notes);
   CHECK(About(all, "Server").text.find("answers. Up to date") !=
         std::string::npos);

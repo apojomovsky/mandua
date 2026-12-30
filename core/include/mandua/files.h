@@ -11,11 +11,19 @@ namespace mandua {
 /** @brief Tells whether a path may name a file inside the notes directory.
  *
  * Such a path is UTF-8, relative, separated by `/`, and has no hidden or empty
- * part, backslash or control character.
+ * part, backslash or control character. On Windows, it is also one that
+ * AllowedOnWindows() accepts.
  * @param path Path to check.
  * @return True if the path is safe to use below the notes directory.
  */
 [[nodiscard]] bool IsSafeRelativePath(std::string_view path);
+
+/** @brief Tells whether Windows can have a file with this name. It takes some
+ * for other things: `a:b` is a part of the file `a`, and `CON` is a device.
+ * @param path Path separated by `/`.
+ * @return False if any part of it is not allowed.
+ */
+[[nodiscard]] bool AllowedOnWindows(std::string_view path);
 
 /** @brief Converts UTF-8 text to a filesystem path.
  * @param text UTF-8 path.
