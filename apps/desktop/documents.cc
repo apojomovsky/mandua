@@ -10,6 +10,8 @@
 #include <map>
 #include <utility>
 
+#include "mandua/files.h"
+
 #include "desktop/language.h"
 #include "desktop/tab_pane.h"
 #include "desktop/theme.h"
@@ -508,12 +510,22 @@ bool Documents::Save(Document& document) {
       Retitle(document);
       if (handlers_.conflict) handlers_.conflict(result->id);
     }
+    const bool mended = !std::exchange(document.trouble, {}).empty();
     if (handlers_.changed) handlers_.changed();
+    if (mended && handlers_.trouble) handlers_.trouble();
     return true;
   } catch (const std::exception& error) {
-    if (handlers_.failed) handlers_.failed(error.what());
+    document.trouble = NotSaved(document.Id(), error.what());
+    if (handlers_.trouble) handlers_.trouble();
     return false;
   }
+}
+
+std::string Documents::Trouble() const {
+  for (const auto* document : All()) {
+    if (!document->trouble.empty()) return document->trouble;
+  }
+  return {};
 }
 
 bool Documents::SaveAll() {

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.2.0
+
+- When a note cannot be saved, the apps say which one and why, as in "the disk is full", for as long
+  as it is so. They try again every few seconds, without having to type.
+
 ## 0.1.1
 
 - An older version of a note that comes back, as after restoring the always-on device, no longer

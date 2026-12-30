@@ -255,7 +255,7 @@ class ModelTest : RealCore() {
             model.save().join()
             val first = model.message.value!!
             assertTrue(first.warning)
-            assertTrue(first.text.startsWith("Save failed"))
+            assertTrue(first.text.startsWith("a is not saved: its folder"))
             // It is on the screen, so leaving does not tell it again.
             model.leave().join()
             assertSame(first, model.message.value)
@@ -264,7 +264,7 @@ class ModelTest : RealCore() {
             model.told(first)
             assertNull(model.message.value)
             model.leave().join()
-            assertTrue(model.message.value!!.text.startsWith("Save failed"))
+            assertTrue(model.message.value!!.text.startsWith("a is not saved: its folder"))
             assertEquals("a", model.id)
         } finally {
             root.setWritable(true, false)
@@ -277,7 +277,7 @@ class ModelTest : RealCore() {
             model.open("a").join()
             model.edit("more")
             model.save().join()
-            assertTrue(model.message.value!!.text.startsWith("Save failed"))
+            assertTrue(model.message.value!!.text.startsWith("a is not saved: its folder"))
         } finally {
             root.setWritable(true, false)
         }

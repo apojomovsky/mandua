@@ -250,9 +250,41 @@ TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   std::filesystem::create_directory(temporary.Path() / "a.md");
   tui->OnEvent(Event::CtrlQ);
   REQUIRE(quits == 0);
-  REQUIRE(Draw(tui).find("Save failed") != std::string::npos);
+  REQUIRE(Draw(tui).find("Not saved. Ctrl+Q again discards your edits") !=
+          std::string::npos);
   tui->OnEvent(Event::CtrlQ);
   REQUIRE(quits == 1);
+}
+
+TEST_CASE("what cannot be saved stays, is told, and is tried again") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  workspace.Create("b");
+  int pause = 0;
+  mandua::TuiHost host;
+  host.schedule = [&](int milliseconds) {
+    pause = milliseconds;
+  };
+  auto tui = mandua::MakeTui(workspace, [] {}, host);
+  tui->OnEvent(Event::Return);
+  Type(tui, "x");
+  using std::filesystem::perms;
+  std::filesystem::permissions(temporary.Path(),
+                               perms::owner_read | perms::owner_exec);
+  tui->OnEvent(mandua::AutosaveEvent());
+  CHECK(pause > 0);
+  CHECK(pause <= 5000);
+  const std::string told = "a is not saved: its folder cannot be written to";
+  CHECK(Draw(tui).find(told) != std::string::npos);
+  // Neither moving nor leaving hides it.
+  tui->OnEvent(Event::ArrowRight);
+  tui->OnEvent(Event::Escape);
+  CHECK(Draw(tui).find(told) != std::string::npos);
+  std::filesystem::permissions(temporary.Path(), perms::owner_all);
+  tui->OnEvent(mandua::AutosaveEvent());
+  CHECK(Draw(tui).find("is not saved") == std::string::npos);
+  CHECK(Bytes(temporary.Path() / "a.md").find('x') != std::string::npos);
 }
 
 TEST_CASE("F12 follows a link, as on the desktop") {

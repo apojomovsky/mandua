@@ -171,6 +171,20 @@ eventually sh -c "[ ! -e '$notes/.mandua/trash' ]"
 key Escape
 trashed Stays.md >/dev/null || fail "the period erased something at once"
 
+# What cannot be saved is, once it can, without typing.
+printf '# Later\n' >"$notes/Later.md"
+sleep 1
+open_note Later
+key ctrl+End
+chmod 500 "$notes"
+text "typed"
+sleep 1
+grep -q typed "$notes/Later.md" && fail "a folder that cannot be written to was"
+shot not-saved
+chmod 700 "$notes"
+sleep 1
+eventually grep -q typed "$notes/Later.md"
+
 key ctrl+q
 eventually sh -c "! kill -0 $pid"
 pid=

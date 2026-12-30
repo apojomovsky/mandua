@@ -1,6 +1,7 @@
 #include "mandua/files.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <fstream>
 #include <random>
@@ -77,7 +78,56 @@ bool IsShortName(std::string_view part) {
              std::string_view::npos;
 }
 
+std::string WhyNotWritten(const std::error_code& code) {
+  if (code == std::errc::no_space_on_device) return Tr("the disk is full");
+#ifndef _WIN32
+  if (code == std::error_code(EDQUOT, std::generic_category())) {
+    return Tr("the disk is full");
+  }
+#endif
+  if (code == std::errc::permission_denied ||
+      code == std::errc::operation_not_permitted ||
+      code == std::errc::read_only_file_system) {
+    return Tr("its folder cannot be written to");
+  }
+  if (code == std::errc::no_such_file_or_directory) {
+    return Tr("its folder is not there");
+  }
+  if (code == std::errc::is_a_directory) {
+    return Tr("a folder has its name");
+  }
+  return code.message();
+}
+
+// What a stream says of its last failure.
+std::error_code LastError() {
+  return {errno != 0 ? errno : EIO, std::generic_category()};
+}
+
+void Write(const std::filesystem::path& destination, std::string_view bytes,
+           std::optional<std::int64_t> changed) {
+  std::filesystem::create_directories(destination.parent_path());
+  const TemporaryDirectory temporary(destination.parent_path());
+  const auto source = temporary.Path() / "note";
+  errno = 0;
+  std::ofstream output(source, std::ios::binary | std::ios::trunc);
+  if (!output) throw WriteError(destination, LastError());
+  output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+  output.close();
+  if (!output) throw WriteError(destination, LastError());
+  if (changed) SetChangedAt(source, *changed);
+  ReplaceFile(source, destination);
+}
+
 }  // namespace
+
+WriteError::WriteError(const std::filesystem::path& file, std::error_code code)
+    : filesystem_error("", file, code), why_(WhyNotWritten(code)) {}
+
+std::string NotSaved(std::string_view id, std::string_view why) {
+  return Tr("{0} is not saved: {1}. Trying again…",
+            id.substr(id.find_last_of('/') + 1), why);
+}
 
 bool AllowedOnWindows(std::string_view path) {
   while (true) {
@@ -204,16 +254,13 @@ void SetChangedAt(const std::filesystem::path& file, std::int64_t changed) {
 void WriteFileAtomically(const std::filesystem::path& destination,
                          std::string_view bytes,
                          std::optional<std::int64_t> changed) {
-  std::filesystem::create_directories(destination.parent_path());
-  const TemporaryDirectory temporary(destination.parent_path());
-  const auto source = temporary.Path() / "note";
-  std::ofstream output(source, std::ios::binary | std::ios::trunc);
-  if (!output) throw std::runtime_error(Tr("Cannot create temporary note"));
-  output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-  output.close();
-  if (!output) throw std::runtime_error(Tr("Cannot write temporary note"));
-  if (changed) SetChangedAt(source, *changed);
-  ReplaceFile(source, destination);
+  try {
+    Write(destination, bytes, changed);
+  } catch (const WriteError&) {
+    throw;
+  } catch (const std::filesystem::filesystem_error& error) {
+    throw WriteError(destination, error.code());
+  }
 }
 
 }  // namespace mandua

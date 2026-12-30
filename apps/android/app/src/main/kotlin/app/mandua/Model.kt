@@ -81,6 +81,9 @@ data class Message(
 // Milliseconds that typing without a pause puts off saving, at most.
 private const val LONGEST_WITHOUT_SAVING = 5000L
 
+// Pause before trying again to save what could not be saved.
+private const val SAVE_AGAIN = 4000L
+
 /**
  * What the app shows and does, without screens. Everything but [io] happens on the thread of
  * [scope], and what changes notes happens in the order it was asked for.
@@ -562,9 +565,17 @@ class Model(
                 // does not happen, unless it is on the screen.
                 val shown = _message.value
                 if (if (retry) !saveTold else shown == null || shown != saveFailure) {
-                    say(tr("Save failed: {0}", error.message), warning = true)
+                    say(
+                        tr("{0} is not saved: {1}. Trying again…", open.name, error.message),
+                        warning = true,
+                        lasting = true,
+                    )
                     saveFailure = _message.value
                     saveTold = true
+                }
+                autosave = scope.launch {
+                    delay(SAVE_AGAIN)
+                    change { saveNow(retry = true) }
                 }
                 return false
             }
@@ -576,6 +587,8 @@ class Model(
             edit(text)
         }
         saveTold = false
+        saveFailure?.let(::told)
+        saveFailure = null
         if (saved.conflict) {
             core { show(saved.id) }
             loadTree(saved.id)
