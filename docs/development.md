@@ -63,8 +63,10 @@ behaviour begins there.
 `make help` lists commands. Container image names are derived from the
 files in `docker/`; an existing matching image is reused. vcpkg's baseline and checkout
 are pinned to the same commit, locking dependency resolution. The Debian base
-image is pinned, but OS packages installed during image build are not yet
-locked to a snapshot. Image builds require network access. `make clean` removes
+image is pinned, and the packages installed while building come from one fixed
+day of the archive (`docker/dev.Dockerfile` says which), so that building
+months later gives the same ones. Moving that day is a change of its own.
+Image builds require network access. `make clean` removes
 only `.build`; `.cache` retains downloaded packages, vcpkg binary artifacts, what was
 compiled (`ccache`, 1 GB at most, so that the same is not compiled twice), the emulated
 phone and the key that signs the Android app, so do not delete all of it without a copy of
