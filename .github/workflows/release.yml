@@ -76,6 +76,10 @@ jobs:
           path: |
             .build/release/mandua-*
             .build/release/SHA256SUMS
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lineage
+          path: apps/android/key.lineage
       - if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -96,7 +100,9 @@ jobs:
     env:
       PUBLISH: ${{ github.ref_type == 'tag' }}
       # Of the certificate, which is public. Another key would leave phones without updates.
-      CERTIFICATE: ef18a0e69b27426a389b887beea624d0b15c7f3f492fbf094d19dc0adbcc23e0
+      CERTIFICATE: b443ac5c19f668d77eae95c0cbf77c89511e9a8b354b41c34b73a35e03d7a97a
+      # Of 0.1.0, which vouches for the other, so that phones that have it update too.
+      FIRST_CERTIFICATE: ef18a0e69b27426a389b887beea624d0b15c7f3f492fbf094d19dc0adbcc23e0
     steps:
       - uses: actions/download-artifact@v8.0.2
         with:
@@ -105,30 +111,45 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           name: notes
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: lineage
       - name: Sign the Android app
         env:
-          KEY: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEY || '' }}
+          KEY: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEY_RSA || '' }}
         run: |
           (cd files && sha256sum -c SHA256SUMS)
           key=$RUNNER_TEMP/key.p12
-          trap 'rm -f "$key"' EXIT
+          first=$RUNNER_TEMP/first.p12
+          trap 'rm -f "$key" "$first"' EXIT
           umask 077
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
           if [ "$PUBLISH" = true ]; then
-            [ -n "$KEY" ] || { echo "The secret ANDROID_KEY is missing"; exit 1; }
+            [ -n "$KEY" ] || { echo "The secret ANDROID_KEY_RSA is missing"; exit 1; }
             printf %s "$KEY" | base64 -d >"$key"
           else
-            keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass mandua \
-              -alias mandua -keyalg EC -groupname secp256r1 -dname "CN=Rehearsal"
+            for file in "$first" "$key"; do
+              keytool -genkeypair -keystore "$file" -storetype PKCS12 -storepass mandua \
+                -alias mandua -keyalg RSA -keysize 4096 -dname "CN=Rehearsal"
+            done
+            rm key.lineage
+            "$signer" rotate --out key.lineage \
+              --old-signer --ks "$first" --ks-pass pass:mandua --ks-key-alias mandua \
+              --new-signer --ks "$key" --ks-pass pass:mandua --ks-key-alias mandua
           fi
-          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
           app=files/mandua-android-arm64.apk
-          "$signer" sign --ks "$key" --ks-pass pass:mandua --ks-key-alias mandua "$app"
+          "$signer" sign --ks "$key" --ks-pass pass:mandua --ks-key-alias mandua \
+            --lineage key.lineage --rotation-min-sdk-version 28 \
+            --v1-signing-enabled false --v2-signing-enabled false "$app"
           chmod 644 "$app"
           rm -f "$app.idsig"
           "$signer" verify --print-certs "$app" | tee certificate
           if [ "$PUBLISH" = true ]; then
             grep -q "certificate SHA-256 digest: $CERTIFICATE\$" certificate ||
               { echo "It is not the key of the app"; exit 1; }
+            "$signer" lineage --in "$app" --print-certs |
+              grep -q "certificate SHA-256 digest: $FIRST_CERTIFICATE\$" ||
+              { echo "The first key does not vouch for it"; exit 1; }
           fi
           (cd files && sha256sum mandua-* >SHA256SUMS && cat SHA256SUMS)
       - name: Publish

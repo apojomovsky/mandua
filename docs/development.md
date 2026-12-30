@@ -16,6 +16,10 @@ that file**: Android only updates an app with one of the same key, and removing 
 deletes the notes that were not synchronized. For the same reason, an app that you build does
 not replace one from a release.
 
+Releases are signed since 0.1.1 with an RSA key, `.cache/android/key-rsa.p12`, as the Play Store
+takes no other kind. `apps/android/key.lineage` is the word of the first key for it, so phones with
+0.1.0 update too. It is public. Only the maintainer has the keys: **keep both**.
+
 ## Working on it
 
 ```sh
