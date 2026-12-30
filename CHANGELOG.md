@@ -12,6 +12,8 @@
 - On Windows, a note whose name Windows does not allow is left out, and the app says which one.
 - A name that is too long for a device, or any other trouble with one file, no longer stops the rest.
 - Many connections, also of a stolen device, no longer keep your devices from the always-on device.
+- In the terminal, the menus no longer rename, copy or delete a note that is not in sight while
+  *Home* or *Tasks* is shown.
 - What you write without a pause is saved every few seconds, and not only when you stop.
 - *Devices* lists every device that has access, also one that says nothing about itself.
 - **To update:** synchronize every device, update the always-on device and then the others, and
