@@ -12,6 +12,10 @@
 - On Windows, a note whose name Windows does not allow is left out, and the app says which one.
 - A name that is too long for a device, or any other trouble with one file, no longer stops the rest.
 - Many connections, also of a stolen device, no longer keep your devices from the always-on device.
+- On the phone, *Move to Trash* in a note takes the one on the screen, also after following a link,
+  duplicating or renaming.
+- On the phone, touching a finished link offers to open it, and completing one no longer breaks it.
+- On the phone, the keyboard goes away on leaving a note.
 - *Devices* lists every device that has access, also one that says nothing about itself.
 - **To update:** synchronize every device, update the always-on device and then the others, and
   enter your passphrase once on each. A device that you update only after removing another one asks

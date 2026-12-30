@@ -112,6 +112,9 @@ class Actions(
     /** Set with [editing]; ends what is being typed, before leaving the text. */
     var finish: (() -> Unit)? = null
 
+    /** Set with the window; the keyboard goes away, as nobody is writing any more. */
+    var rest: (() -> Unit)? = null
+
     /** Set with [editing]; puts text where the cursor is. */
     var insert: ((String) -> Unit)? = null
 
@@ -129,6 +132,7 @@ class Actions(
 
     fun follow(link: Link) {
         val from = model.note.value?.id ?: return
+        rest?.invoke()
         scope.launch {
             model.follow(link, ::goAway).join()
             if (model.note.value?.id != from) trail += from
@@ -231,6 +235,7 @@ class Actions(
     /** To where it was opened from. @param toList to the list of notes instead. */
     fun leaveNote(toList: Boolean = false) {
         finish?.invoke()
+        rest?.invoke()
         trail.clear()
         scope.launch {
             // What could not be saved stays on the screen.
@@ -286,6 +291,7 @@ class Actions(
             Command.BringBackCopy -> outside.chooseCopy()
             Command.Preview -> {
                 finish?.invoke()
+                rest?.invoke()
                 reading = !reading
             }
             // These need a dialog, which the list of notes and the note have.

@@ -1,14 +1,17 @@
 package app.mandua.screens
 
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import app.mandua.editor.NoteEditor
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
 
 class NotesTest : Screen() {
     @Test
@@ -69,6 +72,65 @@ class NotesTest : Screen() {
         type("[[compl")
         tap("Completed")
         says("[[Completed]]")
+    }
+
+    @Test
+    fun `a finished link is opened and not completed again`() {
+        newNote("Seeds")
+        press("Back")
+        newNote("Garden")
+        type("[[Seeds]] here")
+        touch("eds")
+        see(hasText("Open Seeds"))
+        assertFalse(there(hasText("Seeds")))
+        touch("]]")
+        see(hasText("Open Seeds"))
+        says("[[Seeds]] here")
+    }
+
+    @Test
+    fun `the note on the screen is the one that goes to the trash`() {
+        newNote("Seeds")
+        press("Back")
+        newNote("Garden")
+        type("[[Seeds]]")
+        tap("Open Seeds")
+        says("# Seeds")
+        press("More")
+        tap("Move to Trash")
+        text("Moved to the trash: Seeds")
+        gone(hasText("Seeds"))
+        text("Garden")
+    }
+
+    @Test
+    fun `a note that was renamed goes to the trash with its new name`() {
+        newNote("Ideas")
+        press("More")
+        tap("Rename Note")
+        write(field, "Plans")
+        tap("Rename")
+        text("Now it is Plans")
+        press("More")
+        tap("Move to Trash")
+        text("Moved to the trash: Plans")
+        gone(hasText("Plans"))
+    }
+
+    @Test
+    fun `leaving a note leaves its keyboard`() {
+        newNote("Quiet")
+        type("x")
+        press("Preview")
+        until("the text has not the focus") { rule.activity.currentFocus !is NoteEditor }
+        press("Edit")
+        touch("x")
+        until("the text has the focus") { editor.isFocused }
+        press("Back")
+        until("the keyboard was asked to go") {
+            !shadowOf(rule.activity.getSystemService(InputMethodManager::class.java))
+                .isSoftInputVisible
+        }
     }
 
     @Test
