@@ -20,6 +20,8 @@
   *Home* or *Tasks* is shown.
 - Notes have the date of their last change on every device, and also when they come back from a copy.
   Before, it was the day on which they arrived.
+- When only your passphrase is missing after an update, or a device was removed, the apps say so
+  instead of telling a failure. Touching it opens what is needed.
 - Asking a command for help, as in `mandua folder --help`, only shows it. Before, that made a folder
   with that name for your notes, saved a copy or added a task.
 - What you write without a pause is saved every few seconds, and not only when you stop.

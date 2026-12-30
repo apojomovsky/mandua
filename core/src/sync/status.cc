@@ -44,6 +44,9 @@ std::string StatusLabel(const AutoStatus& status, bool automatic,
     case AutoState::kSyncing:
       return Tr("Syncing…");
     case AutoState::kFailed:
+      // Trying again is of no use: somebody has to do something.
+      if (status.outdated) return Tr("Enter your passphrase");
+      if (status.refused) return Tr("Connect this device again");
       if (status.unsent) {
         return status.unreachable ? Tr("Not reachable now, changes to send")
                                   : Tr("Sync error, changes to send");
@@ -68,7 +71,10 @@ SyncMessage SyncNews::Read(const AutoStatus& status) {
   const Report& report = status.report;
   if (status.state == AutoState::kFailed) {
     // Retries stay quiet unless somebody is waiting for the answer.
-    if (!failed_ || asked_) message.text = Tr("Sync failed: {0}", status.error);
+    if (!failed_ || asked_) {
+      message.text =
+          status.refused ? status.error : Tr("Sync failed: {0}", status.error);
+    }
     message.warning = true;
     failed_ = true;
     asked_ = false;

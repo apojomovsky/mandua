@@ -397,6 +397,13 @@ TEST_CASE("status: a few words tell how the synchronization is") {
   status.unreachable = true;
   status.unsent = false;
   CHECK(StatusLabel(status, true, now) == "Not reachable now");
+  // Changes to send or not, somebody has to do something first.
+  status.unreachable = false;
+  status.refused = true;
+  status.unsent = true;
+  CHECK(StatusLabel(status, true, now) == "Connect this device again");
+  status.outdated = true;
+  CHECK(StatusLabel(status, true, now) == "Enter your passphrase");
   status.state = AutoState::kSyncing;
   CHECK(StatusLabel(status, true, now) == "Syncing…");
 }
@@ -427,6 +434,10 @@ TEST_CASE("status: what arrived is named, and failures are told once") {
   CHECK(news.Read(status).text.empty());
   status.state = AutoState::kFailed;
   status.error = "gone";
+  mandua::sync::SyncNews other;
+  status.refused = true;
+  CHECK(other.Read(status).text == "gone");
+  status.refused = false;
   CHECK(news.Read(status).text == "Sync failed: gone");
   CHECK(news.Read(status).text.empty());
   news.Ask();

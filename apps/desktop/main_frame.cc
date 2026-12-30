@@ -438,7 +438,8 @@ void MainFrame::ShowConnection() {
     item.hint += "\n" + Tr("Last synchronized at {0}", at.FormatISOTime());
   }
   if (connection_.state != sync::AutoState::kSyncing) {
-    item.hint += "\n" + Tr("Click to synchronize now");
+    item.hint += "\n" + (connection_.refused ? Tr("Click to go on")
+                                             : Tr("Click to synchronize now"));
   }
   item.hint += "\n" + Tr("Notes in {0}", path);
   item.more = folder;
