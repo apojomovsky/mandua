@@ -22,7 +22,8 @@ class NotesTest : Screen() {
         enter()
         enter()
         type("done")
-        says("- [ ] milk\ndone")
+        // A blank line is left, so "done" is not part of the list.
+        says("- [ ] milk\n\ndone")
         touch("bread", left = 20)
         says("- [x] bread\n- [ ] milk")
     }
