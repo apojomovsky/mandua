@@ -18,6 +18,8 @@
 - On the phone, the keyboard goes away on leaving a note.
 - In the terminal, the menus no longer rename, copy or delete a note that is not in sight while
   *Home* or *Tasks* is shown.
+- Asking a command for help, as in `mandua folder --help`, only shows it. Before, that made a folder
+  with that name for your notes, saved a copy or added a task.
 - What you write without a pause is saved every few seconds, and not only when you stop.
 - *Devices* lists every device that has access, also one that says nothing about itself.
 - **To update:** synchronize every device, update the always-on device and then the others, and

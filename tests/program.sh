@@ -154,6 +154,20 @@ says "The trash is empty" "did not empty the trash"
 # read does not change.
 if LC_ALL=es_PY.UTF-8 mandua status >"$work/log"; then fail "all fine without a server"; fi
 says "Solución: mandua connect$" "did not speak Spanish"
+# Asking for help, or a mistake, changes nothing.
+mkdir "$work/nothing"
+for name in folder copy bring-back add tasks trash today gui tui sync connect status remind pdf \
+  mcp agent server; do
+  (cd "$work/nothing" && mandua "$name" --help) >"$work/log" 2>&1 || fail "$name --help failed"
+  says "mandua add <task>" "$name --help says something else"
+done
+for name in folder copy tasks; do
+  ! (cd "$work/nothing" && mandua "$name" --hepl) >"$work/log" 2>&1 || fail "$name took --hepl"
+done
+for name in list restore; do
+  ! mandua "$work/nothing/wrong" "$name" >"$work/log" 2>&1 || fail "$name read a wrong folder"
+done
+[ -z "$(ls -A "$work/nothing")" ] || fail "asking for help left something"
 LC_ALL=es_PY.UTF-8 mandua help >"$work/log"
 says "Abrir la aplicación de escritorio" "the help is not in Spanish"
 if LC_ALL=es_PY.UTF-8 mandua "$HOME/my notes" show none 2>"$work/log"; then fail "no such note"; fi
