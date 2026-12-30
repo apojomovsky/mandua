@@ -15,6 +15,7 @@
 
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/notes_folder.h"
 
 namespace mandua {
 namespace {
@@ -71,7 +72,11 @@ StampOf(const std::filesystem::directory_entry& entry) {
 
 MarkdownStore::MarkdownStore(std::filesystem::path root)
     : root_(std::move(root)) {
-  std::filesystem::create_directories(root_);
+  if (IsMissing(root_)) {
+    throw std::runtime_error(Tr("Your notes folder is not here") + ". " +
+                             TellMissing(root_));
+  }
+  CreateFolders(root_);
   if (!std::filesystem::is_directory(root_)) {
     throw std::filesystem::filesystem_error(
         Tr("Note root is not a directory"), root_,
@@ -184,7 +189,7 @@ void MarkdownStore::CreateFolder(std::string_view path) const {
   if (std::filesystem::exists(folder)) {
     throw std::invalid_argument(Tr("A folder named {0} already exists", path));
   }
-  std::filesystem::create_directories(folder);
+  CreateFolders(folder);
 }
 
 void MarkdownStore::RemoveFolder(std::string_view path) const {
@@ -215,7 +220,7 @@ void MarkdownStore::Rename(std::string_view from, std::string_view to) const {
   if (std::filesystem::exists(std::filesystem::symlink_status(destination))) {
     throw std::invalid_argument(Tr("A note named {0} already exists", to));
   }
-  std::filesystem::create_directories(destination.parent_path());
+  CreateFolders(destination.parent_path());
   std::filesystem::rename(source, destination);
 }
 

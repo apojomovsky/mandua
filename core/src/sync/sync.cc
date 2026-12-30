@@ -302,6 +302,7 @@ class Run {
           Tr("The server holds another vault; run sync setup again"));
     }
     RefuseEmptied();
+    if (!IsGone(root_)) GuardFolder(root_);
     left_out_ = state_.AllLeftOut();
     for (const auto& object : remote_.List()) {
       listed_.emplace(object.id, object.revision);
@@ -323,6 +324,16 @@ class Run {
     if (progress_) progress_(progress);
   }
 
+  [[noreturn]] static void TellEmptied() {
+    throw std::runtime_error(
+        Tr("Every synchronized file is gone; is this the right directory?"));
+  }
+
+  // A disk that is not connected deleted nothing.
+  void RefuseGone() const {
+    if (IsGone(root_)) TellEmptied();
+  }
+
   void RefuseEmptied() const {
     int synchronized = 0;
     for (const auto& path : state_.Paths()) {
@@ -330,10 +341,8 @@ class Run {
       if (Inspect(root_, path) != Kind::kMissing) return;
       ++synchronized;
     }
-    if (synchronized > 1) {
-      throw std::runtime_error(
-          Tr("Every synchronized file is gone; is this the right directory?"));
-    }
+    if (synchronized > 1) TellEmptied();
+    if (synchronized > 0) RefuseGone();
   }
 
   // Handles the objects that moved on since the last run.
@@ -704,6 +713,8 @@ class Run {
 
   void Upload(const std::string& path, const Content& content,
               std::int64_t base, const Versions& versions) {
+    // It may have gone since the beginning.
+    if (!content) RefuseGone();
     const std::string id = ObjectId(key_, path);
     const auto date =
         content ? ChangedAt(root_ / PathFromUtf8(path)) : std::nullopt;

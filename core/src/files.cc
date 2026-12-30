@@ -104,9 +104,34 @@ std::error_code LastError() {
   return {errno != 0 ? errno : EIO, std::generic_category()};
 }
 
+// Those that GuardFolder() keeps.
+struct Guarded {
+  std::mutex mutex;
+  std::vector<std::filesystem::path> folders;
+};
+
+Guarded& GuardedFolders() {
+  static Guarded guarded;
+  return guarded;
+}
+
+std::filesystem::path Whole(const std::filesystem::path& path) {
+  auto whole = std::filesystem::absolute(path).lexically_normal();
+  // `notes/` would have an empty last part.
+  if (!whole.has_filename()) whole = whole.parent_path();
+  return whole;
+}
+
+bool IsWithin(const std::filesystem::path& path,
+              const std::filesystem::path& root) {
+  const auto [end, ignored] =
+      std::mismatch(root.begin(), root.end(), path.begin(), path.end());
+  return end == root.end();
+}
+
 void Write(const std::filesystem::path& destination, std::string_view bytes,
            std::optional<std::int64_t> changed) {
-  std::filesystem::create_directories(destination.parent_path());
+  CreateFolders(destination.parent_path());
   const TemporaryDirectory temporary(destination.parent_path());
   const auto source = temporary.Path() / "note";
   errno = 0;
@@ -123,6 +148,46 @@ void Write(const std::filesystem::path& destination, std::string_view bytes,
 
 WriteError::WriteError(const std::filesystem::path& file, std::error_code code)
     : filesystem_error("", file, code), why_(WhyNotWritten(code)) {}
+
+void GuardFolder(const std::filesystem::path& root) {
+  auto whole = Whole(root);
+  auto& guarded = GuardedFolders();
+  const std::lock_guard lock(guarded.mutex);
+  if (std::find(guarded.folders.begin(), guarded.folders.end(), whole) ==
+      guarded.folders.end()) {
+    guarded.folders.push_back(std::move(whole));
+  }
+}
+
+void ReleaseFolder(const std::filesystem::path& root) {
+  auto& guarded = GuardedFolders();
+  const std::lock_guard lock(guarded.mutex);
+  std::erase(guarded.folders, Whole(root));
+}
+
+bool IsGone(const std::filesystem::path& root) {
+  std::error_code error;
+  if (!std::filesystem::is_directory(root, error)) return true;
+  // One that cannot be read is there.
+  return std::filesystem::is_empty(root, error) && !error;
+}
+
+void CreateFolders(const std::filesystem::path& folder) {
+  const auto whole = Whole(folder);
+  {
+    auto& guarded = GuardedFolders();
+    const std::lock_guard lock(guarded.mutex);
+    for (const auto& root : guarded.folders) {
+      if (IsWithin(whole, root) && IsGone(root)) {
+        throw WriteError(
+            root, std::make_error_code(std::errc::no_such_file_or_directory));
+      }
+    }
+  }
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  if (error) throw WriteError(folder, error);
+}
 
 std::string NotSaved(std::string_view id, std::string_view why) {
   return Tr("{0} is not saved: {1}. Trying again…",
