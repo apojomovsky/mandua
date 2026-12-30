@@ -266,8 +266,14 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          Report("");
          RefreshSidebar();
        },
-       [this](const std::string& reason) {
-         Report(Tr("Save failed: {0}", Utf(reason)), /*warning=*/true);
+       [this] {
+         trouble_ = Utf(documents_->Trouble());
+         if (trouble_.empty()) {
+           // Whatever else failed meanwhile failed for the same.
+           return Report("");
+         }
+         autosave_.StartOnce(kSaveAgainMilliseconds);
+         Report(message_, warning_);
        },
        [this](const Due& next) {
          // Typing it cleared the last message.
@@ -950,8 +956,11 @@ void MainFrame::Report(const wxString& message, bool warning) {
       notice_.empty() && !message.empty() && message == offered_;
   if (!offers) offered_.clear();
   status_->SetLink(offers ? offer_word_ : wxString());
-  // A conflict notice stays until dismissed, whatever else happens.
-  if (!notice_.empty()) {
+  // What is not saved is told until it is. A conflict notice stays until
+  // dismissed, whatever else happens.
+  if (!trouble_.empty()) {
+    status_->SetLeft(trouble_, Colours().warning, /*whole=*/true);
+  } else if (!notice_.empty()) {
     status_->SetLeft(notice_, Colours().warning, /*whole=*/true);
   } else if (!message.empty()) {
     status_->SetLeft(message, warning ? Colours().warning : Colours().muted,

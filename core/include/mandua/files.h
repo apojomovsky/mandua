@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace mandua {
@@ -85,11 +86,41 @@ namespace mandua {
  */
 void SetChangedAt(const std::filesystem::path& file, std::int64_t changed);
 
+/** @brief Something could not be written, told in words for people. */
+class WriteError : public std::filesystem::filesystem_error {
+ public:
+  /** @brief Creates the error.
+   * @param file What was being written.
+   * @param code What the system says.
+   */
+  WriteError(const std::filesystem::path& file, std::error_code code);
+
+  /** @brief Tells why, to go on a sentence.
+   * @return Such as "the disk is full".
+   */
+  [[nodiscard]] const char* what() const noexcept override {
+    return why_.c_str();
+  }
+
+ private:
+  std::string why_;
+};
+
+/** @brief Tells that a note is not saved, and that it is tried again.
+ * @param id Note.
+ * @param why What went wrong, as WriteError says it.
+ * @return Sentence.
+ */
+[[nodiscard]] std::string NotSaved(std::string_view id, std::string_view why);
+
+/** @brief Pause before trying again to save what could not be saved. */
+inline constexpr int kSaveAgainMilliseconds = 4000;
+
 /** @brief Replaces a file so readers see the old or new bytes, never a mix.
  * @param destination File to write; missing folders are created.
  * @param bytes Exact contents.
  * @param changed When they were last changed, for SetChangedAt(); now if empty.
- * @throws std::runtime_error if the file cannot be written.
+ * @throws WriteError if the file cannot be written.
  */
 void WriteFileAtomically(const std::filesystem::path& destination,
                          std::string_view bytes,

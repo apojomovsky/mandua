@@ -780,6 +780,12 @@ class Tui : public ftxui::ComponentBase {
     if (ShowsNotice()) {
       prompt = text(" " + Printable(notice_)) | color(Colours().warning) | bold;
     }
+    if (!unsaved_.empty()) {
+      prompt = text(" " + (quit_armed_ ? Tr("Not saved. Ctrl+Q again discards "
+                                            "your edits")
+                                       : Printable(unsaved_))) |
+               color(Colours().warning) | bold;
+    }
     shorten();
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
     if (mode_ == Mode::kTrash) {
@@ -1821,7 +1827,8 @@ class Tui : public ftxui::ComponentBase {
   void Autosave() {
     if (Dirty()) Save();
     if (Now().day != day_) RefreshBoard();
-    WaitForMidnight();
+    // It would take the place of trying again.
+    if (unsaved_.empty()) WaitForMidnight();
   }
 
   // What is due changes then. Whatever is scheduled before it asks again.
@@ -4242,7 +4249,6 @@ class Tui : public ftxui::ComponentBase {
       return quit_();
     }
     quit_armed_ = true;
-    status_ += " - " + Tr("Ctrl+Q again discards your edits");
   }
 
   bool Dirty() const {
@@ -4254,6 +4260,7 @@ class Tui : public ftxui::ComponentBase {
     if (!Dirty()) return true;
     try {
       const auto result = tab_->session.Save(tab_->editor->Text());
+      unsaved_.clear();
       if (result && result->conflict) {
         if (!chosen_.folder) chosen_.path = result->id;
         Relist();
@@ -4263,7 +4270,8 @@ class Tui : public ftxui::ComponentBase {
       if (result) RefreshBoard();
       return true;
     } catch (const std::exception& error) {
-      status_ = failure_ = Tr("Save failed: {0}", error.what());
+      unsaved_ = NotSaved(tab_->session.Id(), error.what());
+      if (host_.schedule) host_.schedule(kSaveAgainMilliseconds);
       return false;
     }
   }
@@ -4868,6 +4876,8 @@ class Tui : public ftxui::ComponentBase {
   std::optional<TypedCommand> typed_;
   // What `status_` says when something went wrong.
   std::string failure_;
+  // That the note is not saved, until it is.
+  std::string unsaved_;
   bool quit_done_ = false;
   // Whether the selection moved by itself, away from the note shown.
   bool strayed_ = false;

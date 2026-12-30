@@ -81,6 +81,9 @@ class Document : public wxPanel {
   /** @brief Focuses the editor, or the formatted text when reading. */
   void Focus();
 
+  /** @brief Why it could not be saved the last time; empty if it could. */
+  std::string trouble;
+
   /** @brief Tells whether the keyboard is in this page.
    * @return True if the editor or formatted text has the focus.
    */
@@ -173,8 +176,8 @@ class Documents : public wxPanel {
     std::function<void()> edited;
     /** @brief Saving found changes made elsewhere and wrote a copy. */
     std::function<void(const std::string& copy)> conflict;
-    /** @brief A note could not be saved. */
-    std::function<void(const std::string& reason)> failed;
+    /** @brief A note could not be saved, or could at last; see Trouble(). */
+    std::function<void()> trouble;
     /** @brief A task that repeats was done, and comes again on that date. */
     std::function<void(const Due& next)> again;
     /** @brief The user asked to close a tab. */
@@ -255,6 +258,11 @@ class Documents : public wxPanel {
    * @return False if writing failed.
    */
   bool Save(Document& document);
+
+  /** @brief Tells which note could not be saved the last time, and why.
+   * @return Sentence, or nothing if all could.
+   */
+  [[nodiscard]] std::string Trouble() const;
 
   /** @brief Writes every unsaved note.
    * @return False if any write failed.

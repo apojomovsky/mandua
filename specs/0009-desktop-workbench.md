@@ -14,6 +14,8 @@ this one applies. Behaviour and shortcuts follow VS Code.
 - Tabs can be dragged to reorder, to another pane, or to a side of any pane to
   split it. See [Splitting with the mouse](#splitting-with-the-mouse).
 - Closing a tab saves it. A tab whose text cannot be saved stays open.
+- While a note cannot be saved, the foot of the window names it and says why in plain words, whatever
+  else happens, and it is tried again every few seconds. The terminal app and the phone do the same.
 - Open tabs and panes, with their sizes, are restored at the next start.
 
 ## Splitting with the mouse
