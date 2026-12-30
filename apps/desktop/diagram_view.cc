@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <mutex>
 #include <system_error>
+#include <thread>
 #include <utility>
 
 #include "desktop/language.h"
@@ -280,7 +282,9 @@ class DiagramCanvas final : public wxWindow {
 }  // namespace
 
 Diagrams& SharedDiagrams() {
-  static Diagrams diagrams([] {
+  // Never destroyed: the thread that reads the fonts may still hold it
+  // when the app is closing.
+  static Diagrams* shared = new Diagrams([] {
     std::vector<std::filesystem::path> fonts;
     const std::filesystem::path program(
         wxStandardPaths::Get().GetExecutablePath().utf8_string());
@@ -294,7 +298,16 @@ Diagrams& SharedDiagrams() {
     }
     return fonts;
   }());
-  return diagrams;
+  return *shared;
+}
+
+void WarmDiagrams() {
+  static std::once_flag warmed;
+  std::call_once(warmed, [] {
+    std::thread([] {
+      SharedDiagrams().Prepare();
+    }).detach();
+  });
 }
 
 wxBitmap DrawDiagram(const wxWindow* window, const std::string& source,

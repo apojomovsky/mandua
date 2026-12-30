@@ -6,6 +6,7 @@
 #include <fstream>
 #include <functional>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include <catch2/catch_test_macros.hpp>
@@ -237,6 +238,53 @@ TEST_CASE("Other alphabets are drawn with the fonts of the system") {
                   .Picture("flowchart LR\n  A[\xE6\x97\xA5\xE6\x9C\xAC] --> B",
                            {})
                   ->content));
+}
+
+TEST_CASE("Preparing reads the fonts of the system beforehand") {
+#if defined(__ANDROID__) || defined(_WIN32)
+  // Beside the tests; the others are those of the device.
+  const std::filesystem::path inter = "fonts/Inter-Regular.otf";
+#else
+  const std::filesystem::path inter =
+      "/usr/share/fonts/opentype/inter/Inter-Regular.otf";
+#endif
+  if (!std::filesystem::exists(inter)) SKIP("Inter is not installed here");
+  Diagrams diagrams({inter});
+  diagrams.Prepare();
+  diagrams.Prepare();
+  std::shared_ptr<const mandua::Drawing> japanese;
+  // The reading was paid in Prepare, so this is an ordinary drawing.
+  CHECK(Seconds([&] {
+          japanese = diagrams.Picture(
+              "flowchart LR\n  A[\xE6\x97\xA5\xE6\x9C\xAC] --> B", {});
+        }) < 6);
+  CHECK(japanese->problem.empty());
+}
+
+TEST_CASE("Diagrams are drawn while the fonts of the system are read") {
+#if defined(__ANDROID__) || defined(_WIN32)
+  const std::filesystem::path inter = "fonts/Inter-Regular.otf";
+#else
+  const std::filesystem::path inter =
+      "/usr/share/fonts/opentype/inter/Inter-Regular.otf";
+#endif
+  if (!std::filesystem::exists(inter)) SKIP("Inter is not installed here");
+  Diagrams diagrams({inter});
+  std::thread reader([&] {
+    diagrams.Prepare();
+  });
+  std::vector<std::string> problems;
+  for (int i = 0; i < 20; ++i) {
+    problems.push_back(
+        diagrams
+            .Picture("flowchart LR\n  A[" + std::to_string(i) + "] --> B", {})
+            ->problem);
+  }
+  problems.push_back(
+      diagrams.Picture("flowchart LR\n  A[\xE6\x97\xA5\xE6\x9C\xAC] --> B", {})
+          ->problem);
+  reader.join();
+  for (const auto& problem : problems) CHECK(problem.empty());
 }
 
 TEST_CASE("A diagram is drawn once") {

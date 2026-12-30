@@ -22,6 +22,7 @@
 #include "mandua/places.h"
 #include "mandua/settings.h"
 
+#include "desktop/diagram_view.h"
 #include "desktop/main_frame.h"
 #include "desktop/menus.h"
 #include "desktop/theme.h"
@@ -156,6 +157,8 @@ class Application : public wxApp {
       if (handed_over) return false;
 #endif
       auto* frame = Show(root);
+      // The fonts of the system are read apart, before a diagram needs them.
+      mandua::gui::WarmDiagrams();
       frame->CallAfter([frame, reminder, reminded] {
         // First, as it would not find what the other forgets.
         if (reminded) frame->OpenReminder(reminder.utf8_string());

@@ -17,6 +17,13 @@ namespace mandua::gui {
  */
 Diagrams& SharedDiagrams();
 
+/** @brief Starts reading the fonts of the system on another thread.
+ *
+ * The first diagram with letters that the fonts of the app lack would pay
+ * it on this thread; called once, when the app starts.
+ */
+void WarmDiagrams();
+
 /** @brief Draws a diagram in the current theme, sharp on this screen.
  * @param window Window it is for.
  * @param source Mermaid source.

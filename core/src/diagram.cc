@@ -388,6 +388,31 @@ Diagrams::Diagrams(std::vector<std::filesystem::path> fonts)
 
 Diagrams::~Diagrams() = default;
 
+void Diagrams::Prepare() {
+  try {
+    {
+      const std::lock_guard guard(mutex_);
+      if (!engine_) engine_ = std::make_unique<Engine>(fonts_);
+      engine_->Load();
+    }
+    // Apart, as it is slow and most diagrams do not need them.
+    if (!fonts_.empty()) SystemFonts();
+  } catch (const std::runtime_error&) {
+    // Drawing will say so, as it does without preparing.
+  }
+}
+
+const Diagrams::Engine& Diagrams::SystemFonts() {
+  const std::lock_guard guard(system_mutex_);
+  if (!system_) {
+    auto system =
+        std::make_unique<Engine>(std::vector<std::filesystem::path>());
+    system->Load();
+    system_ = std::move(system);
+  }
+  return *system_;
+}
+
 std::shared_ptr<const Drawing> Diagrams::Picture(const std::string& source,
                                                  const PictureLook& look) {
   return Remember(
@@ -412,6 +437,7 @@ std::shared_ptr<const Drawing> Diagrams::Text(const std::string& source,
 
 template <typename Draw>
 std::shared_ptr<const Drawing> Diagrams::Remember(const Key& key, Draw draw) {
+  const std::lock_guard guard(mutex_);
   if (auto known = memory_->Find(key)) return known;
   if (std::get<0>(key).size() > kLongestSource) {
     return memory_->Keep(key, {{}, 0, Tr("This diagram is too large to draw")});
@@ -435,11 +461,7 @@ Drawing Diagrams::WithFonts(Draw draw, const Status& status,
   auto drawing = draw(*engine);
   if (status == MERMAN_NATIVE_STATUS_RENDER_ERROR && !fonts_.empty()) {
     // Perhaps other letters, or emoji.
-    if (!system_) {
-      system_ = std::make_unique<Engine>(std::vector<std::filesystem::path>());
-      system_->Load();
-    }
-    engine = system_.get();
+    engine = &SystemFonts();
     drawing = draw(*engine);
   }
   return drawing;
