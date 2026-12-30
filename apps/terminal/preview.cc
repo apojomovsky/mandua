@@ -162,8 +162,7 @@ Element List(const Block& list, Page& page) {
   for (const Block& item : list.children) {
     std::string marker = list.ordered ? std::to_string(number++) + "." : "•";
     if (item.task) marker = *item.task ? "☑" : "☐";
-    auto mark =
-        ftxui::text(" " + marker + " ") | ftxui::color(Colours().accent);
+    auto mark = ftxui::text(marker + " ") | ftxui::color(Colours().accent);
     if (item.task) {
       page.targets.tasks.push_back({0, -1, 0, -1});
       mark = mark | ftxui::reflect(page.targets.tasks.back());
