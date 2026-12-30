@@ -68,7 +68,7 @@ class Diagrams {
    *
    * Drawing pays it the first time a diagram needs letters that the given
    * fonts lack; calling this from another thread at the start pays it there.
-   * Drawing while it runs waits for it, and is as safe as ever.
+   * Meanwhile, only a drawing that needs those of the system waits for them.
    */
   void Prepare();
   Diagrams(const Diagrams&) = delete;
@@ -109,6 +109,9 @@ class Diagrams {
   std::shared_ptr<const Drawing> Remember(const Key& key, Draw draw);
   template <typename Draw, typename Status>
   Drawing WithFonts(Draw draw, const Status& status, const Engine*& engine);
+
+  // Reads them if nobody did.
+  const Engine& SystemFonts();
   Drawing DrawVector(const std::string& source, const DiagramColours& colours);
   Drawing DrawPicture(const std::string& source, const PictureLook& look);
   Drawing DrawText(const std::string& source, int columns);
@@ -120,6 +123,8 @@ class Diagrams {
   std::unique_ptr<Memory> memory_;
   // One drawing at a time, so that preparing apart cannot meet one.
   std::mutex mutex_;
+  // Only for `system_`. Taken after the other one, or alone.
+  std::mutex system_mutex_;
 };
 
 }  // namespace mandua
