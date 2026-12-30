@@ -79,6 +79,15 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
   handlers.new_note = [this] {
     NewNote();
   };
+  handlers.open_note = [this] {
+    QuickOpenCommand();
+  };
+  handlers.commands = [this] {
+    OpenPalette(">");
+  };
+  handlers.settings = [this] {
+    SettingsCommand();
+  };
   handlers.undo = [this] {
     UndoTask();
   };
