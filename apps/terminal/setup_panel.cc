@@ -389,7 +389,9 @@ Element SetupPanel::Draw(int columns) {
       label = (*control.value ? "☑ " : "☐ ") + label;
     }
     auto row = hbox({text((here ? "› " : "  ") + label + " ")});
-    if (here) row = row | bold | bgcolor(Colours().raised);
+    if (here)
+      row = row | bold | bgcolor(Colours().raised) |
+            ftxui::focusCursorBlockBlinking;
     rows.push_back(hbox({row | reflect(boxes_[i]), filler()}));
   }
 

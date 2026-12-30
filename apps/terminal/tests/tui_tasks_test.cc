@@ -420,6 +420,20 @@ TEST_CASE("places: Home shows tasks and notes, and leads to them") {
   CHECK_FALSE(Says(bench, "Upcoming"));
 }
 
+TEST_CASE("places: the cursor is on the selected row of the board") {
+  Bench bench("- [ ] Rent " + DueIn(0) + "\n- [ ] Soap " + DueIn(1) + "\n");
+  bench.Press(Event::Escape, 2);
+  bench.Press(kHome);
+  const auto at = [&] {
+    return bench.Frame().cursor();
+  };
+  // The first row that can be chosen has it, and it follows the keys.
+  CHECK(at().shape == ftxui::Screen::Cursor::Shape::BlockBlinking);
+  CHECK(at().y == Where(bench, "☐ Rent").y);
+  bench.Press(Event::ArrowDown);
+  CHECK(at().y == Where(bench, "☐ Soap").y);
+}
+
 TEST_CASE("places: from Home and Tasks, no command takes a note out of sight") {
   for (const char* title :
        {"Move to Trash", "Rename", "Duplicate Note", "Export to PDF"}) {

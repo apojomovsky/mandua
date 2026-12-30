@@ -453,6 +453,36 @@ class Canvas : public ftxui::Node {
   ftxui::Box shade_;
 };
 
+// Puts the cursor on a row chosen while drawing, after everything is drawn.
+// What Placed builds never reaches the cursor FTXUI keeps in its
+// requirements, so the place is remembered in a box instead.
+class WithCursor : public ftxui::Node {
+ public:
+  WithCursor(Element child, const ftxui::Box* spot)
+      : Node({std::move(child)}), spot_(spot) {}
+
+  void ComputeRequirement() override {
+    Node::ComputeRequirement();
+    requirement_ = children_[0]->requirement();
+  }
+
+  void SetBox(ftxui::Box box) override {
+    Node::SetBox(box);
+    children_[0]->SetBox(box);
+  }
+
+  void Render(ftxui::Screen& screen) override {
+    Node::Render(screen);
+    if (spot_->y_min >= 0) {
+      screen.SetCursor({spot_->x_min, spot_->y_min,
+                        ftxui::Screen::Cursor::Shape::BlockBlinking});
+    }
+  }
+
+ private:
+  const ftxui::Box* spot_;
+};
+
 // Builds its contents only once it knows its place on the screen.
 class Placed : public ftxui::Node {
  public:
@@ -566,6 +596,7 @@ class Tui : public ftxui::ComponentBase {
 
   Element OnRender() override {
     tab_->editor->SetEditing(Editing());
+    cursor_box_ = {0, 0, -1, -1};
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     Element top = text(" " + Tr("Notes")) | bold;
     if (mode_ == Mode::kSearch || !query_.empty()) {
@@ -818,9 +849,10 @@ class Tui : public ftxui::ComponentBase {
                 devices_->Draw(screen_box_.x_max - screen_box_.x_min + 1,
                                screen_box_.y_max - screen_box_.y_min + 1)});
     }
-    return std::make_shared<Canvas>(
-        std::move(screen) | reflect(screen_box_),
-        landing_ ? landing_->box : Box{0, -1, 0, -1});
+    return std::make_shared<WithCursor>(
+        std::make_shared<Canvas>(std::move(screen) | reflect(screen_box_),
+                                 landing_ ? landing_->box : Box{0, -1, 0, -1}),
+        &cursor_box_);
   }
 
   bool OnEvent(Event event) override {
@@ -934,9 +966,13 @@ class Tui : public ftxui::ComponentBase {
       }
       auto row = text(Shorten(label + entry.name, box.x_max - box.x_min + 1));
       if (i == selected_ && !BoardShown()) {
-        // Quieter while the keys go to the note.
+        // Quieter while the keys go to the note. The cursor is only the
+        // list's own when the keys go to it, not beside the editor.
         row = Editing() ? row | bold | Picked()
                         : row | bold | color(Colours().accent) | inverted;
+        if (!Editing() && mode_ == Mode::kList) {
+          row = row | reflect(cursor_box_);
+        }
       } else if (!entry.folder && entry.path == tab_->session.Id()) {
         row = row | color(Colours().accent);
       }
@@ -1634,7 +1670,9 @@ class Tui : public ftxui::ComponentBase {
       for (std::size_t i = 0; i < links_.size(); ++i) {
         if (links_[i].backlink != backlinks) continue;
         auto row = text("   " + Printable(links_[i].label));
-        if (i == link_) row = row | color(Colours().accent) | inverted | focus;
+        if (i == link_)
+          row = row | color(Colours().accent) | inverted | focus |
+                reflect(cursor_box_);
         rows.push_back(row | reflect(link_boxes_[i]));
       }
       if (rows.size() == before) {
@@ -2398,7 +2436,7 @@ class Tui : public ftxui::ComponentBase {
       auto title = text(std::string(i == welcome_ ? " › " : "   ") +
                         Tr(kWelcome[i].title)) |
                    size(WIDTH, EQUAL, width + 5);
-      if (i == welcome_) title = title | bold | Picked();
+      if (i == welcome_) title = title | bold | Picked() | reflect(cursor_box_);
       rows.push_back(hbox({std::move(title), text("  "),
                            paragraph(Tr(kWelcome[i].about)) |
                                color(Colours().muted) | flex}) |
@@ -2580,7 +2618,8 @@ class Tui : public ftxui::ComponentBase {
       auto row = hbox({text(Pad(titles[i], titles_width + 2)),
                        text(Pad(ActionOf(rows[i]->id).keys, keys_width + 1)) |
                            color(Colours().muted)});
-      if (i == menu_row_) row = row | Picked() | bold;
+      if (i == menu_row_)
+        row = row | Picked() | bold | focusCursorBlockBlinking;
       shown.push_back(std::move(row));
     }
     auto box = vbox(std::move(shown)) | reflect(menu_rows_) | border |
@@ -3267,7 +3306,7 @@ class Tui : public ftxui::ComponentBase {
       auto row = hbox({text(" " + choices[i].label), filler(),
                        text(choices[i].detail + " ")});
       const bool on = i == picker_->Selected() && picker_->Listed();
-      row = on ? row | Picked() | bold : row;
+      row = on ? row | Picked() | bold | focusCursorBlockBlinking : row;
       list.push_back(row | reflect(choice_boxes_[i]));
     }
     if (list.empty()) {
@@ -3508,7 +3547,7 @@ class Tui : public ftxui::ComponentBase {
       auto row = hbox({text("  " + Shorten(Printable(name),
                                            columns - 4 - string_width(number))),
                        filler(), text(number + " ") | color(Colours().muted)});
-      if (i == chosen) row = row | bold | Picked();
+      if (i == chosen) row = row | bold | Picked() | reflect(cursor_box_);
       shown.push_back(std::move(row));
     }
     return vbox(std::move(shown));
@@ -3857,7 +3896,7 @@ class Tui : public ftxui::ComponentBase {
                       color(row.linked ? Colours().link : Colours().muted),
                   filler()});
       }
-      if (i == board_at_) line = line | bold | Picked();
+      if (i == board_at_) line = line | bold | Picked() | reflect(cursor_box_);
       shown.push_back(std::move(line));
     }
     return vbox(std::move(shown));
@@ -4208,7 +4247,8 @@ class Tui : public ftxui::ComponentBase {
           const auto last = std::min(offers.size(), offers_top_ + height);
           for (std::size_t i = offers_top_; i < last; ++i) {
             auto row = OfferRow(offers[i], box.x_max - box.x_min + 1);
-            if (i == selected) row = row | Picked() | bold;
+            if (i == selected)
+              row = row | Picked() | bold | reflect(cursor_box_);
             rows.push_back(std::move(row));
           }
           return vbox(std::move(rows));
@@ -4882,6 +4922,8 @@ class Tui : public ftxui::ComponentBase {
   int typed_days_ = 0;
   // The whole screen, when it was last drawn.
   ftxui::Box screen_box_{0, 79, 0, 23};
+  // Where the selected row of a list was drawn, for the cursor.
+  ftxui::Box cursor_box_{0, 0, -1, -1};
   // Whether a new folder may be connected, and which choice is selected.
   bool offers_setup_ = false;
   std::size_t welcome_ = 0;
