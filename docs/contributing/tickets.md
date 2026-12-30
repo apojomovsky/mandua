@@ -49,13 +49,37 @@ Look before writing: reproduce it, and find the cause if that is quick. Leave ou
 reasons it is `priority:normal`; what only looks a bit off is `priority:low`. The maintainer has
 the last word.
 
+## Milestones
+
+[Each release](https://github.com/apojomovsky/mandua/milestones) has a milestone, whose description
+says when it is done. That decides the release, not a date. A new ticket goes where the first of
+these that is true says:
+
+| If it | It goes in |
+| --- | --- |
+| puts notes at risk or opens a hole in the security | the next release, even one only for it |
+| breaks what worked in the last release | the next release |
+| has to be done for what the milestone promises to be true | that milestone |
+| blocks a ticket of a milestone | the same milestone |
+| is anything else | none, until the maintainer plans the next one |
+
+- Once work on a milestone began, only the first four add to it. Anything else takes the place of a
+  ticket of about the same size, which leaves.
+- What is not ready when the rest is moves to the next one, unless the first two rules put it there.
+- A ticket with `needs-decision` can be in a milestone, but nobody begins it without the answer.
+- Which ones a milestone has, beyond the first four rules, is for the maintainer to say.
+
+[The board](https://github.com/users/apojomovsky/projects/9) shows all of them. Do not move anything
+in it by hand: `python3 scripts/board.py` does it, from labels, claims, milestones and pull requests.
+Claiming and releasing run it. It needs `gh auth refresh -h github.com -s project`.
+
 ## Working on one
 
 Several people and agents work at the same time, often with the same account of GitHub, so being
 assigned says nothing. **Claim a ticket before changing any file for it:**
 
 ```sh
-sh scripts/ticket.sh next           # those that can be taken, the most urgent first
+sh scripts/ticket.sh next           # those that can be taken: the next release first
 git switch -c feat/57-tables        # in a worktree of yours; the branch has the number
 sh scripts/ticket.sh claim 57       # only one can have it
 ```
