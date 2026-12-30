@@ -64,6 +64,12 @@ class Removed : public Refused {
   std::string change_;
 };
 
+/** @brief The passphrase has to be given once, as after version 0.1.0. */
+class Outdated : public Refused {
+ public:
+  using Refused::Refused;
+};
+
 /** @brief The vault key as the server keeps it: wrapped, never usable. */
 struct VaultRecord {
   /** @brief Random identifier of the vault. */
@@ -78,9 +84,11 @@ struct VaultRecord {
   std::string passphrase_wrap;
   /** @brief Vault key sealed under the recovery key. */
   std::string recovery_wrap;
-  /** @brief Public half of the lock; empty in the earlier form, in which the
-   * wraps hold no secret half. */
+  /** @brief Public half of the lock; empty before version 0.1.0. */
   std::string lock = {};
+  /** @brief Public half of the key that lets devices in; empty until the first
+   * device connects after version 0.1.0. */
+  std::string joining = {};
 };
 
 /** @brief An object the server holds. */
@@ -121,12 +129,19 @@ class Remote {
    */
   virtual bool CreateVault(const VaultRecord& vault) = 0;
 
-  /** @brief Stores the vault in place of one of the earlier form, once.
-   * @param vault The same vault, with a lock.
-   * @return False if the one there has a lock already, or is another.
+  /** @brief Asks for what proves who can open the lock, for SetJoining.
+   * @return A random value, sealed to the lock.
    * @throws std::runtime_error if the server cannot be used.
    */
-  virtual bool RenewVault(const VaultRecord& vault) = 0;
+  virtual std::string Challenge() = 0;
+
+  /** @brief Tells the server which key lets devices in, once.
+   * @param joining Public half.
+   * @param proof Its hash, keyed with what Challenge gave.
+   * @return False if it has another, or the proof is wrong.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual bool SetJoining(std::string_view joining, std::string_view proof) = 0;
 
   /** @brief Gets the changes of key.
    * @return All of them, from the one that brought the second key on.
@@ -134,22 +149,32 @@ class Remote {
    */
   virtual std::vector<std::string> Changes() = 0;
 
-  /** @brief Stores the next change of key, and refuses from then on the device
-   * that it removes. Invitations that were not used stop working.
+  /** @brief Stores the next change of key, and refuses from then on every
+   * device that it does not keep. Invitations that were not used stop working.
    * @param change Change.
-   * @return False if it is not the next one, as when another came first.
+   * @param all Whether to refuse it if it forgets a device that is in, as one
+   * that connected just before.
+   * @return False if it is not the next one, as when another came first, if it
+   * keeps a device that was removed, or if it forgets one.
    * @throws std::runtime_error if the server cannot be used.
    */
-  virtual bool PutChange(std::string_view change) = 0;
+  virtual bool PutChange(std::string_view change, bool all) = 0;
+
+  /** @brief Gets the devices that are in.
+   * @return Their memberships, not checked.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual std::vector<std::string> Members() = 0;
 
   /** @brief Lets a device in, using up the invitation this was asked with.
-   * @param id Identifier of the device.
-   * @param credential Secret that it will present; only its hash is kept. Empty
-   * for a device that is in already, which goes on with the one it has.
+   * @param membership What somebody with the passphrase signed for it.
+   * @param credential Secret that it will present; only its hash is kept.
    * @return False if that device was removed, and needs another identity.
+   * @throws std::invalid_argument if the membership is not good.
    * @throws std::runtime_error if the server cannot be used.
    */
-  virtual bool Join(std::string_view id, std::string_view credential) = 0;
+  virtual bool Join(std::string_view membership,
+                    std::string_view credential) = 0;
 
   /** @brief Lets one more device join, within a day.
    * @param invitation Secret that it will present; only its hash is kept.
@@ -180,6 +205,16 @@ class Remote {
   virtual std::optional<std::int64_t> Put(std::string_view id,
                                           std::int64_t base,
                                           std::string_view data) = 0;
+
+  /** @brief Gives an object a new revision, as it is, so that every device
+   * looks at it again. Whoever finds it damaged cannot tell which of the others
+   * has it.
+   * @param id Identifier of the object.
+   * @param base Revision that was found damaged.
+   * @return The new revision; empty if it has moved on.
+   */
+  virtual std::optional<std::int64_t> ShowAgain(std::string_view id,
+                                                std::int64_t base) = 0;
 
   /** @brief Lists the records: sealed objects apart from the files, which
    * earlier versions do not know.

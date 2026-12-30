@@ -38,7 +38,7 @@ EXCUSED = [
     r"^ ?Mandu'a",
     r"^Alexis Pojomovsky$",
     r"^(Inter|JetBrains Mono|JetBrainsMono|Regular|Italic|Bold|BoldItalic|GTK|wxWidgets)-?$",
-    r"^(English|Español|Success|GET|PUT|Bearer |Authorization|Content-Type|Retry-After)$",
+    r"^(English|Español|Success|GET|PUT|Bearer |Authorization|Content-Type|Connection|Retry-After)$",
     r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Tab$|PgUp|PgDn)",
     r"\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE|PRAGMA|ALTER|FROM|WHERE|VALUES)\b",
     r"^\nCommit \$",

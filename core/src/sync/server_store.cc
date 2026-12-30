@@ -1,5 +1,7 @@
 #include "mandua/sync/server_store.h"
 
+#include <sodium.h>
+
 #include <chrono>
 #include <mutex>
 #include <stdexcept>
@@ -10,6 +12,7 @@
 #include "sqlite.h"
 #include "sync/changes.h"
 #include "sync/crypto.h"
+#include "sync/membership.h"
 
 namespace mandua::sync {
 namespace {
@@ -29,28 +32,121 @@ std::uint32_t LatestKey(sqlite3* database) {
   return static_cast<std::uint32_t>(sqlite3_column_int64(query.get(), 0));
 }
 
-// False if it was removed. Inside a transaction.
-bool Admit(sqlite3* database, std::string_view id,
-           std::string_view credential) {
+std::optional<VaultRecord> ReadVault(sqlite3* database) {
+  const auto query =
+      sql::Prepare(database,
+                   "SELECT id, salt, operations, memory, passphrase, recovery, "
+                   "lock, joining FROM vault");
+  if (!sql::Step(database, query.get())) return std::nullopt;
+  return VaultRecord{
+      sql::Column(query.get(), 0),
+      sql::Column(query.get(), 1),
+      static_cast<std::uint64_t>(sqlite3_column_int64(query.get(), 2)),
+      static_cast<std::uint64_t>(sqlite3_column_int64(query.get(), 3)),
+      sql::Column(query.get(), 4),
+      sql::Column(query.get(), 5),
+      sql::Column(query.get(), 6),
+      sql::Column(query.get(), 7)};
+}
+
+// Why a device is out; empty if it is in, or not known.
+std::string RemovedBy(sqlite3* database, std::string_view id) {
   const auto query =
       sql::Prepare(database, "SELECT change FROM devices WHERE id = ?");
   sql::Bind(database, query.get(), 1, id);
-  if (sql::Step(database, query.get()) &&
-      !sql::Column(query.get(), 0).empty()) {
+  return sql::Step(database, query.get()) ? sql::Column(query.get(), 0) : "";
+}
+
+void Write(sqlite3* database, std::string_view id, std::string_view credential,
+           std::string_view change, std::string_view membership) {
+  // One that came before version 0.1.1 may present the same secret.
+  const auto before = sql::Prepare(
+      database, "DELETE FROM devices WHERE credential = ? AND membership = ''");
+  sql::BindBlob(database, before.get(), 1, credential);
+  sql::Run(database, before.get());
+  const auto write = sql::Prepare(
+      database,
+      "INSERT INTO devices(id, credential, change, membership) "
+      "VALUES(?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET credential = "
+      "excluded.credential, change = excluded.change, "
+      "membership = excluded.membership");
+  sql::Bind(database, write.get(), 1, id);
+  sql::BindBlob(database, write.get(), 2, credential);
+  sql::Bind(database, write.get(), 3, change);
+  sql::Bind(database, write.get(), 4, membership);
+  sql::Run(database, write.get());
+}
+
+// False if it was removed. Inside a transaction.
+bool Admit(sqlite3* database, std::string_view membership,
+           std::string_view credential) {
+  const auto vault = ReadVault(database);
+  const auto member =
+      vault ? ReadMembership(vault->joining, vault->id, membership)
+            : std::nullopt;
+  if (!member || member->credential != Hash(credential, {})) {
+    throw std::invalid_argument("not let in by somebody with the passphrase");
+  }
+  if (!RemovedBy(database, member->id).empty()) return false;
+  Write(database, member->id, member->credential, "", membership);
+  return true;
+}
+
+std::vector<std::string> ReadChanges(sqlite3* database) {
+  const auto query =
+      sql::Prepare(database, "SELECT change FROM changes ORDER BY number");
+  std::vector<std::string> changes;
+  while (sql::Step(database, query.get())) {
+    changes.push_back(sql::Column(query.get(), 0));
+  }
+  return changes;
+}
+
+std::vector<std::string> ReadMembers(sqlite3* database) {
+  const auto query = sql::Prepare(database,
+                                  "SELECT membership FROM devices WHERE "
+                                  "change = '' AND membership != ''");
+  std::vector<std::string> members;
+  while (sql::Step(database, query.get())) {
+    members.push_back(sql::Column(query.get(), 0));
+  }
+  return members;
+}
+
+// Whether a device in may have asked for it. Every device gets all changes and
+// keeps them for ever, so none is larger than it has to be, and there are no
+// more than devices to remove.
+bool IsReasonable(sqlite3* database, const ChangeFacts& facts,
+                  std::size_t size) {
+  constexpr std::size_t least = 4096;
+  constexpr std::size_t each = 1024;
+  constexpr std::size_t earlier = 128;
+  if (size > least + each * facts.stay.size() + earlier * facts.number) {
     return false;
   }
-  const auto write =
-      sql::Prepare(database, "INSERT OR REPLACE INTO devices VALUES(?, ?, '')");
-  sql::Bind(database, write.get(), 1, id);
-  sql::BindBlob(database, write.get(), 2, Hash(credential, {}));
-  sql::Run(database, write.get());
-  return true;
+  // Signed by who gave the passphrase, it may be only for a new key.
+  if (facts.removed.empty()) return facts.by.empty();
+  const auto known =
+      sql::Prepare(database, "SELECT 1 FROM devices WHERE id = ?");
+  sql::Bind(database, known.get(), 1, facts.removed);
+  if (sql::Step(database, known.get())) return true;
+  // A backup does not know those that came later.
+  constexpr int most = 32;
+  const auto unknown = sql::Prepare(
+      database, "SELECT COUNT(*) FROM devices WHERE membership = 'unknown'");
+  sql::Step(database, unknown.get());
+  return sqlite3_column_int(unknown.get(), 0) < most;
 }
 
 }  // namespace
 
 struct ServerStore::Impl {
   std::mutex mutex;
+  // Revisions given from now on are later than this one.
+  std::int64_t start = 0;
+  // Sealed to the lock for whoever has to prove that it can open it. It proves
+  // one key, so it can be the same for all.
+  const std::string challenge;
   sql::Database database;
 
   // Files and records are kept alike, each in a table.
@@ -61,7 +157,7 @@ struct ServerStore::Impl {
 };
 
 ServerStore::ServerStore(const std::filesystem::path& database)
-    : impl_(new Impl{{}, sql::Open(database)}) {
+    : impl_(new Impl{{}, 0, RandomBytes(32), sql::Open(database)}) {
   std::filesystem::permissions(
       database,
       std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
@@ -93,18 +189,41 @@ ServerStore::ServerStore(const std::filesystem::path& database)
                "used_by TEXT NOT NULL);"
                "CREATE TABLE IF NOT EXISTS changes("
                "number INTEGER PRIMARY KEY, change TEXT NOT NULL);"
-               // The vault as it was in the earlier form.
-               "CREATE TABLE IF NOT EXISTS vault_before("
-               "one INTEGER PRIMARY KEY CHECK (one = 1), id BLOB, salt BLOB, "
-               "operations INTEGER, memory INTEGER, passphrase BLOB, "
-               "recovery BLOB)");
-  const auto column = sql::Prepare(
+               // From before version 0.1.0: it opened with what removed devices
+               // know.
+               "DROP TABLE IF EXISTS vault_before;"
+               // The revision that a restored backup continues from.
+               "CREATE TABLE IF NOT EXISTS restored("
+               "one INTEGER PRIMARY KEY CHECK (one = 1), "
+               "revision INTEGER NOT NULL)");
+  // A database that was copied back by hand would give again the revisions
+  // that it gave since, to something else. The clock is past all of those.
+  const auto start = sql::Prepare(
       impl_->database.get(),
-      "SELECT 1 FROM pragma_table_info('vault') WHERE name = 'lock'");
-  if (!sql::Step(impl_->database.get(), column.get())) {
+      "SELECT MAX(?, COALESCE((SELECT revision FROM restored), 0), "
+      "(SELECT user_version FROM pragma_user_version))");
+  sql::Bind(impl_->database.get(), start.get(), 1,
+            static_cast<sqlite3_int64>(
+                std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::system_clock::now().time_since_epoch())
+                    .count()));
+  sql::Step(impl_->database.get(), start.get());
+  impl_->start = sqlite3_column_int64(start.get(), 0);
+  const auto add = [this](const std::string& table, const std::string& name) {
+    const auto column =
+        sql::Prepare(impl_->database.get(),
+                     "SELECT 1 FROM pragma_table_info(?) WHERE name = ?");
+    sql::Bind(impl_->database.get(), column.get(), 1, table);
+    sql::Bind(impl_->database.get(), column.get(), 2, name);
+    if (sql::Step(impl_->database.get(), column.get())) return;
     sql::Execute(impl_->database.get(),
-                 "ALTER TABLE vault ADD COLUMN lock BLOB NOT NULL DEFAULT ''");
-  }
+                 ("ALTER TABLE " + table + " ADD COLUMN " + name +
+                  " TEXT NOT NULL DEFAULT ''")
+                     .c_str());
+  };
+  add("vault", "lock");
+  add("vault", "joining");
+  add("devices", "membership");
 }
 
 ServerStore::~ServerStore() = default;
@@ -133,27 +252,16 @@ Identity ServerStore::GetIdentity() {
 
 std::optional<VaultRecord> ServerStore::Vault() {
   const std::lock_guard lock(impl_->mutex);
-  auto* database = impl_->database.get();
-  const auto query = sql::Prepare(database,
-                                  "SELECT id, salt, operations, memory, "
-                                  "passphrase, recovery, lock FROM vault");
-  if (!sql::Step(database, query.get())) return std::nullopt;
-  return VaultRecord{
-      sql::Column(query.get(), 0),
-      sql::Column(query.get(), 1),
-      static_cast<std::uint64_t>(sqlite3_column_int64(query.get(), 2)),
-      static_cast<std::uint64_t>(sqlite3_column_int64(query.get(), 3)),
-      sql::Column(query.get(), 4),
-      sql::Column(query.get(), 5),
-      sql::Column(query.get(), 6)};
+  return ReadVault(impl_->database.get());
 }
 
-namespace {
-
-// Whether there was none.
-bool Insert(sqlite3* database, const VaultRecord& vault) {
+bool ServerStore::CreateVault(const VaultRecord& vault) {
+  const std::lock_guard lock(impl_->mutex);
+  auto* database = impl_->database.get();
   const auto insert = sql::Prepare(
-      database, "INSERT OR IGNORE INTO vault VALUES(1, ?, ?, ?, ?, ?, ?, ?)");
+      database,
+      "INSERT OR IGNORE INTO vault(one, id, salt, operations, memory, "
+      "passphrase, recovery, lock, joining) VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?)");
   sql::BindBlob(database, insert.get(), 1, vault.id);
   sql::BindBlob(database, insert.get(), 2, vault.salt);
   sql::Bind(database, insert.get(), 3,
@@ -163,67 +271,95 @@ bool Insert(sqlite3* database, const VaultRecord& vault) {
   sql::BindBlob(database, insert.get(), 5, vault.passphrase_wrap);
   sql::BindBlob(database, insert.get(), 6, vault.recovery_wrap);
   sql::BindBlob(database, insert.get(), 7, vault.lock);
+  sql::BindBlob(database, insert.get(), 8, vault.joining);
   sql::Run(database, insert.get());
   return sqlite3_changes(database) == 1;
 }
 
-}  // namespace
-
-bool ServerStore::CreateVault(const VaultRecord& vault) {
-  const std::lock_guard lock(impl_->mutex);
-  return Insert(impl_->database.get(), vault);
+std::string ServerStore::Challenge() {
+  const auto vault = Vault();
+  return vault ? SealTo(vault->lock, impl_->challenge) : std::string();
 }
 
-bool ServerStore::RenewVault(const VaultRecord& vault) {
-  const auto before = Vault();
+bool ServerStore::SetJoining(std::string_view joining, std::string_view proof) {
+  const auto expected = Hash(joining, impl_->challenge);
+  if (proof.size() != expected.size() ||
+      sodium_memcmp(proof.data(), expected.data(), expected.size()) != 0) {
+    return false;
+  }
   const std::lock_guard lock(impl_->mutex);
   auto* database = impl_->database.get();
-  if (!before || before->id != vault.id || vault.lock.empty()) return false;
-  bool renewed = false;
-  sql::Transaction(database, [&] {
-    const auto old =
-        sql::Prepare(database, "SELECT 1 FROM vault WHERE length(lock) = 0");
-    if (!sql::Step(database, old.get())) return;
-    sql::Execute(database,
-                 "INSERT OR REPLACE INTO vault_before SELECT one, id, salt, "
-                 "operations, memory, passphrase, recovery FROM vault;"
-                 "DELETE FROM vault");
-    renewed = Insert(database, vault);
-  });
-  return renewed;
+  const auto write = sql::Prepare(
+      database, "UPDATE vault SET joining = ? WHERE length(joining) = 0");
+  sql::BindBlob(database, write.get(), 1, joining);
+  sql::Run(database, write.get());
+  const auto vault = ReadVault(database);
+  return vault && vault->joining == joining;
 }
 
 std::vector<std::string> ServerStore::Changes() {
   const std::lock_guard lock(impl_->mutex);
-  auto* database = impl_->database.get();
-  const auto query =
-      sql::Prepare(database, "SELECT change FROM changes ORDER BY number");
-  std::vector<std::string> changes;
-  while (sql::Step(database, query.get())) {
-    changes.push_back(sql::Column(query.get(), 0));
-  }
-  return changes;
+  return ReadChanges(impl_->database.get());
 }
 
-bool ServerStore::PutChange(std::string_view change) {
-  const auto facts = ReadChange(change);
-  if (!facts) return false;
+std::vector<std::string> ServerStore::Members() {
+  const std::lock_guard lock(impl_->mutex);
+  return ReadMembers(impl_->database.get());
+}
+
+bool ServerStore::PutChange(std::string_view change, bool all) {
   const std::lock_guard lock(impl_->mutex);
   auto* database = impl_->database.get();
   bool stored = false;
   sql::Transaction(database, [&] {
-    if (facts->number != LatestKey(database) + 1) return;
+    const auto vault = ReadVault(database);
+    if (!vault) return;
+    // One of the form of version 0.1.0 is refused, also if it comes back after
+    // restoring a backup: any device in could make one that nobody takes.
+    const auto facts = ReadChange(vault->id, vault->joining, change);
+    if (!facts) return;
+    const auto changes = ReadChanges(database);
+    if (facts->number != LatestKey(database) + 1 ||
+        changes.size() + 2 != facts->number ||
+        facts->before != ChangeHash(changes.empty() ? "" : changes.back()) ||
+        !IsReasonable(database, *facts, change.size())) {
+      return;
+    }
+    for (const auto& [id, membership] : facts->stay) {
+      if (!RemovedBy(database, id).empty()) return;
+    }
+    std::vector<Membership> forgotten;
+    for (const auto& text : ReadMembers(database)) {
+      const auto member = ReadMembership(vault->joining, vault->id, text);
+      if (!member || facts->stay.contains(member->id)) continue;
+      if (all && member->id != facts->removed) return;
+      forgotten.push_back(*member);
+    }
     const auto write =
         sql::Prepare(database, "INSERT INTO changes VALUES(?, ?)");
     sql::Bind(database, write.get(), 1,
               static_cast<sqlite3_int64>(facts->number));
     sql::Bind(database, write.get(), 2, change);
     sql::Run(database, write.get());
-    const auto remove = sql::Prepare(
-        database, "UPDATE devices SET change = ? WHERE id = ? AND change = ''");
-    sql::Bind(database, remove.get(), 1, change);
-    sql::Bind(database, remove.get(), 2, facts->removed);
-    sql::Run(database, remove.get());
+    for (const auto& member : forgotten) {
+      Write(database, member.id, member.credential, change, "removed");
+    }
+    // Also if it is not known here, so that it never comes back.
+    if (!facts->removed.empty() &&
+        RemovedBy(database, facts->removed).empty()) {
+      Write(database, facts->removed, RandomBytes(32), change, "unknown");
+    }
+    // A backup may not know those that came later.
+    for (const auto& [id, membership] : facts->stay) {
+      const auto member = ReadMembership(vault->joining, vault->id, membership);
+      if (member) Write(database, id, member->credential, "", membership);
+    }
+    // Whoever removes one does not see those that were not updated, so they
+    // have to come again. Repairing a key, which nobody asked for, spares them.
+    if (!facts->by.empty()) {
+      sql::Execute(database,
+                   "DELETE FROM devices WHERE change = '' AND membership = ''");
+    }
     // The one that was removed may have made some.
     sql::Execute(database, "DELETE FROM invitations");
     stored = true;
@@ -231,12 +367,13 @@ bool ServerStore::PutChange(std::string_view change) {
   return stored;
 }
 
-bool ServerStore::Join(std::string_view id, std::string_view credential) {
+bool ServerStore::Join(std::string_view membership,
+                       std::string_view credential) {
   const std::lock_guard lock(impl_->mutex);
   auto* database = impl_->database.get();
   bool joined = false;
   sql::Transaction(database, [&] {
-    joined = Admit(database, id, credential);
+    joined = Admit(database, membership, credential);
   });
   return joined;
 }
@@ -264,12 +401,15 @@ ServerStore::Known ServerStore::Recognize(std::string_view secret) {
   const std::lock_guard lock(impl_->mutex);
   auto* database = impl_->database.get();
   const auto hash = Hash(secret, {});
-  const auto device =
-      sql::Prepare(database, "SELECT change FROM devices WHERE credential = ?");
+  const auto device = sql::Prepare(
+      database, "SELECT change, membership FROM devices WHERE credential = ?");
   sql::BindBlob(database, device.get(), 1, hash);
   if (sql::Step(database, device.get())) {
     auto change = sql::Column(device.get(), 0);
-    if (change.empty()) return {Guest::kDevice};
+    if (change.empty()) {
+      return {sql::Column(device.get(), 1).empty() ? Guest::kOutdated
+                                                   : Guest::kDevice};
+    }
     return {Guest::kRemoved, std::move(change)};
   }
   const auto invited = sql::Prepare(
@@ -281,7 +421,7 @@ ServerStore::Known ServerStore::Recognize(std::string_view secret) {
 }
 
 std::optional<bool> ServerStore::Redeem(std::string_view invitation,
-                                        std::string_view id,
+                                        std::string_view membership,
                                         std::string_view credential) {
   const std::lock_guard lock(impl_->mutex);
   auto* database = impl_->database.get();
@@ -296,10 +436,10 @@ std::optional<bool> ServerStore::Redeem(std::string_view invitation,
     sql::Bind(database, query.get(), 2, Now());
     if (!sql::Step(database, query.get())) return;
     const auto user =
-        Hex(Hash(std::string(id) + ' ' + std::string(credential), {}));
+        Hex(Hash(std::string(membership) + ' ' + std::string(credential), {}));
     const auto used_by = sql::Column(query.get(), 0);
     if (!used_by.empty() && used_by != user) return;
-    joined = Admit(database, id, credential);
+    joined = Admit(database, membership, credential);
     if (!*joined) return;
     const auto use = sql::Prepare(
         database, "UPDATE invitations SET used_by = ? WHERE secret = ?");
@@ -351,16 +491,14 @@ std::optional<std::int64_t> ServerStore::Impl::Put(const std::string& table,
                                    ? sqlite3_column_int64(current.get(), 0)
                                    : 0;
     if (found != base) return;
-    if (KeyNumberOf(data) < LatestKey(open)) {
+    if (KeyNumberOf(data) != LatestKey(open)) {
       throw KeysChanged(Tr("A device was removed; synchronize again"));
     }
-    // Objects are never removed, so the highest revision only grows. The user
-    // version is the revision a restored backup continues from.
+    // Objects are never removed, so the highest revision only grows.
     const auto last = sql::Prepare(
-        open, ("SELECT MAX(COALESCE(MAX(revision), 0), "
-               "(SELECT user_version FROM pragma_user_version)) + 1 FROM " +
-               table)
+        open, ("SELECT MAX(COALESCE(MAX(revision), 0), ?) + 1 FROM " + table)
                   .c_str());
+    sql::Bind(open, last.get(), 1, static_cast<sqlite3_int64>(start));
     sql::Step(open, last.get());
     revision = sqlite3_column_int64(last.get(), 0);
     const auto write = sql::Prepare(
@@ -385,6 +523,30 @@ std::optional<std::int64_t> ServerStore::Put(std::string_view id,
                                              std::int64_t base,
                                              std::string_view data) {
   return impl_->Put("objects", id, base, data);
+}
+
+std::optional<std::int64_t> ServerStore::ShowAgain(std::string_view id,
+                                                   std::int64_t base) {
+  const std::lock_guard lock(impl_->mutex);
+  auto* database = impl_->database.get();
+  std::optional<std::int64_t> revision;
+  sql::Transaction(database, [&] {
+    const auto next = sql::Prepare(
+        database, "SELECT MAX(COALESCE(MAX(revision), 0), ?) + 1 FROM objects");
+    sql::Bind(database, next.get(), 1,
+              static_cast<sqlite3_int64>(impl_->start));
+    sql::Step(database, next.get());
+    const auto given = sqlite3_column_int64(next.get(), 0);
+    const auto write = sql::Prepare(
+        database,
+        "UPDATE objects SET revision = ? WHERE id = ? AND revision = ?");
+    sql::Bind(database, write.get(), 1, given);
+    sql::Bind(database, write.get(), 2, id);
+    sql::Bind(database, write.get(), 3, static_cast<sqlite3_int64>(base));
+    sql::Run(database, write.get());
+    if (sqlite3_changes(database) == 1) revision = given;
+  });
+  return revision;
 }
 
 std::optional<std::vector<RemoteObject>> ServerStore::ListRecords() {

@@ -373,6 +373,12 @@ class Reader {
     const bool plain = Get<std::uint16_t>(list, at + 10) == 0 &&
                        (Get<std::uint16_t>(list, at + 8) & 1U) == 0 &&
                        Get<std::uint32_t>(list, at + 20) == entry.size;
+#ifdef _WIN32
+    if (plain && !AllowedOnWindows(entry.path)) {
+      throw std::runtime_error(
+          Tr("{0}: Windows does not allow this name", entry.path));
+    }
+#endif
     if (!plain || entry.size == kMost32 || !IsSafeRelativePath(entry.path)) {
       NotACopy();
     }

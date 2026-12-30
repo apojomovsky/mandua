@@ -112,12 +112,13 @@ TEST_CASE("a backup needs a database") {
 TEST_CASE("restoring keeps the replaced database") {
   const TemporaryDirectory directory;
   const auto database = ServerDatabase(directory.Path());
+  std::int64_t old = 0;
   std::int64_t newest = 0;
   {
     ServerStore store(database);
-    store.Put("note", 0, "old");
+    old = *store.Put("note", 0, "old");
     BackUp(directory.Path());
-    newest = *store.Put("note", 1, "new");
+    newest = *store.Put("note", old, "new");
   }
   const auto replaced =
       Restore(directory.Path(), directory.Path() / "backup.sqlite");
@@ -127,10 +128,10 @@ TEST_CASE("restoring keeps the replaced database") {
   REQUIRE(fs::exists(directory.Path() / "backup.sqlite"));
 
   // A device that saw the replaced revisions must notice new ones, each time.
-  const auto first = *ServerStore(database).Put("note", 1, "third");
+  const auto first = *ServerStore(database).Put("note", old, "third");
   REQUIRE(first > newest);
   Restore(directory.Path(), directory.Path() / "backup.sqlite");
-  REQUIRE(*ServerStore(database).Put("note", 1, "fourth") > first);
+  REQUIRE(*ServerStore(database).Put("note", old, "fourth") > first);
 }
 
 TEST_CASE("changes not yet folded into the database survive being replaced") {
@@ -139,9 +140,9 @@ TEST_CASE("changes not yet folded into the database survive being replaced") {
   const TemporaryDirectory crashed;
   {
     ServerStore store(database);
-    store.Put("note", 0, "old");
+    const auto old = store.Put("note", 0, "old");
     BackUp(directory.Path());
-    store.Put("note", 1, "new");
+    store.Put("note", *old, "new");
     // As a power cut would leave them.
     fs::copy(directory.Path(), crashed.Path());
   }

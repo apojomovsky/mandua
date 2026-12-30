@@ -52,11 +52,14 @@ std::filesystem::path BackUp(const std::filesystem::path& directory);
 /** @brief Puts a backup in place of the database, which is kept aside.
  * @param directory Data directory, not in use by a server.
  * @param backup File made by BackUp.
+ * @param forgets Set to whether removals made after the backup may be
+ * forgotten, as the previous database could not be read; may be null.
  * @return Where the previous database is now; empty if there was none.
  * @throws std::runtime_error if the directory is in use or the file is not a
  * sound backup; nothing changes then.
  */
 std::filesystem::path Restore(const std::filesystem::path& directory,
-                              const std::filesystem::path& backup);
+                              const std::filesystem::path& backup,
+                              bool* forgets = nullptr);
 
 }  // namespace mandua::sync

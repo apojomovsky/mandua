@@ -1,6 +1,8 @@
 #include "mandua/sync/sync.h"
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/stat.h>
 #include <time.h>
 #endif
@@ -12,6 +14,7 @@
 #include <map>
 #include <set>
 #include <stdexcept>
+#include <utility>
 
 #include "mandua/files.h"
 #include "mandua/language.h"
@@ -24,6 +27,7 @@
 #include "sync/crypto.h"
 #include "sync/self.h"
 #include "sync/state.h"
+#include "sync/versions.h"
 
 namespace mandua::sync {
 namespace {
@@ -33,26 +37,99 @@ namespace fs = std::filesystem;
 // Empty means the file does not exist.
 using Content = std::optional<std::string>;
 
+// What decides which objects a device leaves out, besides the keys that it has.
+// It changes when a later version of this program can have more of them.
+constexpr const char* kLeavesOut = "1";
+// What a file system allows for a name, in bytes, is 255 almost everywhere.
+constexpr std::size_t kLongestName = 240;
+
+// Something on the server that has to stay as it is.
+class LeftAlone : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
+std::string TellDamaged() {
+  return Tr(
+      "A file on your always-on device is damaged. A device that has it will "
+      "send it again");
+}
+
+// Something on the server that nobody can read.
+class Damaged : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
+// A file of this folder that cannot be read or written now.
+class Unusable : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 enum class Kind { kMissing, kFile, kSkipped };
+
+#ifdef _WIN32
+// Whether a name is there written with the same capitals. Windows finds it also
+// with others, and would mix two notes that differ only in that.
+bool IsSpelled(const fs::path& at) {
+  WIN32_FIND_DATAW found;
+  const auto search = FindFirstFileW(at.c_str(), &found);
+  if (search == INVALID_HANDLE_VALUE) return true;
+  FindClose(search);
+  return at.filename() == found.cFileName;
+}
+
+// Whether Windows can have a file there. It says of a path that is too long
+// that nothing is there, which would be taken for a deletion.
+bool Fits(const fs::path& at) {
+  // Beside each file goes a directory with its draft, while it is written.
+  constexpr std::size_t draft = 48;
+  constexpr std::size_t longest_directory = 248;
+  return at.native().size() < MAX_PATH &&
+         at.parent_path().native().size() + draft < longest_directory;
+}
+#else
+bool IsSpelled(const fs::path& /*at*/) {
+  return true;
+}
+
+// Writing tells.
+bool Fits(const fs::path& /*at*/) {
+  return true;
+}
+#endif
 
 // Looks at a path without following links, so that something unusual is never
 // mistaken for a deletion or written through.
 Kind Inspect(const fs::path& root, std::string_view path) {
   const fs::path relative = PathFromUtf8(path);
   fs::path at = root;
+  if (!Fits(root / relative)) return Kind::kSkipped;
   for (const auto& part : relative.parent_path()) {
     at /= part;
     const auto status = fs::symlink_status(at);
     if (fs::is_symlink(status)) return Kind::kSkipped;
-    if (!fs::is_directory(status)) return Kind::kMissing;
+    if (!fs::is_directory(status) || !IsSpelled(at)) return Kind::kMissing;
   }
   const auto status = fs::symlink_status(root / relative);
-  if (!fs::exists(status)) return Kind::kMissing;
+  if (!fs::exists(status) || !IsSpelled(root / relative)) return Kind::kMissing;
   if (!fs::is_regular_file(status) ||
       fs::file_size(root / relative) > kMaxFileBytes) {
     return Kind::kSkipped;
   }
   return Kind::kFile;
+}
+
+// Whether another name that differs only in capitals is where a file would go.
+bool IsTaken(const fs::path& root, std::string_view path) {
+  auto at = root;
+  for (const auto& part : PathFromUtf8(path)) {
+    at /= part;
+    if (!fs::exists(fs::symlink_status(at))) return false;
+    if (!IsSpelled(at)) return true;
+  }
+  return false;
 }
 
 // Tells whether a file is the one seen before without reading it. Empty if it
@@ -85,7 +162,7 @@ Content ReadFile(const fs::path& root, std::string_view path) {
   std::string bytes((std::istreambuf_iterator<char>(input)),
                     std::istreambuf_iterator<char>());
   if (!input || input.bad()) {
-    throw std::runtime_error(Tr("Cannot read {0}", path));
+    throw Unusable(Tr("Cannot read {0}", path));
   }
   return bytes;
 }
@@ -112,14 +189,34 @@ std::vector<std::string> LocalFiles(
   return paths;
 }
 
-// A version of a file as it travels: format, deletion flag, path and bytes.
-std::string Pack(std::string_view path, const Content& content) {
-  std::string payload{'\1', content ? '\0' : '\1'};
-  const auto length = static_cast<std::uint32_t>(path.size());
+void AddPart(std::string& payload, std::string_view part) {
+  const auto length = static_cast<std::uint32_t>(part.size());
   for (int shift = 24; shift >= 0; shift -= 8) {
     payload += static_cast<char>((length >> shift) & 0xffU);
   }
-  payload += path;
+  payload += part;
+}
+
+std::string_view TakePart(std::string_view& payload) {
+  std::uint32_t length = 0;
+  for (std::size_t i = 0; i < 4 && i < payload.size(); ++i) {
+    length = (length << 8U) | static_cast<unsigned char>(payload[i]);
+  }
+  if (payload.size() < 4 || length > payload.size() - 4) {
+    throw std::runtime_error(Tr("The server returned malformed content"));
+  }
+  const auto part = payload.substr(4, length);
+  payload.remove_prefix(4 + part.size());
+  return part;
+}
+
+// A version of a file as it travels: format, deletion flag, path, changes that
+// it includes, and bytes.
+std::string Pack(std::string_view path, const Content& content,
+                 const Versions& versions) {
+  std::string payload{'\2', content ? '\0' : '\1'};
+  AddPart(payload, path);
+  AddPart(payload, versions.Text());
   if (content) payload += *content;
   return payload;
 }
@@ -127,21 +224,25 @@ std::string Pack(std::string_view path, const Content& content) {
 struct Version {
   std::string path;
   Content content;
+  Versions versions;
 };
 
 Version Unpack(std::string_view payload) {
-  if (payload.size() < 6 || payload[0] != '\1') {
-    throw std::runtime_error(Tr("Content needs a newer version of Mandu'a"));
+  // The first format did not say which changes a version includes.
+  if (payload.size() < 2 || (payload[0] != '\1' && payload[0] != '\2')) {
+    throw LeftAlone(Tr("Content needs a newer version of Mandu'a"));
   }
-  std::uint32_t length = 0;
-  for (std::size_t i = 2; i < 6; ++i) {
-    length = (length << 8U) | static_cast<unsigned char>(payload[i]);
+  const bool counted = payload[0] == '\2';
+  const bool deleted = payload[1] != '\0';
+  payload.remove_prefix(2);
+  Version version;
+  version.path = TakePart(payload);
+  if (counted) version.versions = Versions::Read(TakePart(payload));
+  if (!deleted) version.content = std::string(payload);
+  if (!counted) {
+    version.versions = Versions::Uncounted(
+        version.content ? Hash(*version.content, {}) : std::string());
   }
-  if (length > payload.size() - 6) {
-    throw std::runtime_error(Tr("The server returned malformed content"));
-  }
-  Version version{std::string(payload.substr(6, length)), std::nullopt};
-  if (payload[1] == '\0') version.content = payload.substr(6 + length);
   return version;
 }
 
@@ -157,13 +258,20 @@ sql::Database Lock(const fs::path& root) {
 
 class Run {
  public:
+  // The final one has nobody to try again after it.
   Run(const fs::path& root, Remote& remote, const VaultKey& key,
-      const ProgressListener& progress)
-      : root_(root),
+      const ProgressListener& progress, bool final)
+      : final_(final),
+        root_(root),
         remote_(remote),
         key_(key),
         progress_(progress),
-        state_(root) {}
+        state_(root) {
+    const auto self = FindSelf(state_, key.vault_id);
+    // Without an identity to keep, one for this time cannot be mistaken for
+    // that of another device.
+    writer_ = self ? self->id : Hex(RandomBytes(16));
+  }
 
   Report Execute() {
     const auto vault = remote_.Vault();
@@ -172,6 +280,7 @@ class Run {
           Tr("The server holds another vault; run sync setup again"));
     }
     RefuseEmptied();
+    left_out_ = state_.AllLeftOut();
     for (const auto& object : remote_.List()) {
       listed_.emplace(object.id, object.revision);
       report_.cursor = std::max(report_.cursor, object.revision);
@@ -214,24 +323,141 @@ class Run {
     for (const auto& [id, revision] : listed_) {
       if (const auto at = known.find(id); at != known.end()) {
         const auto entry = state_.Find(at->second);
-        // An older revision is a server restored from a backup: keep ours.
-        if (revision <= entry->revision) continue;
+        if (revision == entry->revision) continue;
+      }
+      if (const auto left = left_out_.find(id);
+          left != left_out_.end() && left->second.revision == revision &&
+          left->second.with == Decided()) {
+        report_.pending.push_back(left->second.reason);
+        continue;
       }
       changed.push_back(id);
     }
     std::size_t done = 0;
     for (const auto& id : changed) {
       Tell({false, done++, changed.size()});
-      const auto blob = remote_.Get(id);
-      if (!blob) continue;
-      const Version version = Unpack(Unseal(key_, id, blob->data));
-      if (!IsSafeRelativePath(version.path) ||
-          ObjectId(key_, version.path) != id) {
-        throw std::runtime_error(Tr("The server returned an unsafe file name"));
-      }
-      handled_.insert(version.path);
-      Reconcile(version.path, blob->revision, version.content);
+      const auto at = known.find(id);
+      Receive(id, at == known.end() ? std::string() : at->second);
     }
+  }
+
+  // Combines an object with what is here. One that is damaged or cannot be here
+  // is left out and told, so that it does not stop the others. The path is
+  // empty if this device has not seen it.
+  void Receive(const std::string& id, const std::string& path) {
+    const auto blob = remote_.Get(id);
+    if (!blob) return;
+    if (!path.empty()) handled_.insert(path);
+    std::string name = path;
+    try {
+      const auto version = Open(id, blob->data);
+      name = version.path;
+      handled_.insert(name);
+      Reconcile(blob->revision, version);
+      if (left_out_.contains(id)) state_.TakeIn(id);
+    } catch (const LeftAlone& error) {
+      LeaveOut(id, {blob->revision, {}, {}, error.what()});
+    } catch (const fs::filesystem_error& error) {
+      if (error.code() == std::errc::filename_too_long) {
+        LeaveOut(id, {blob->revision, {}, {}, TellLong(name)});
+      } else {
+        report_.pending.push_back(name + ": " + error.code().message());
+      }
+    } catch (const Unusable& error) {
+      report_.pending.emplace_back(error.what());
+    } catch (const Damaged& error) {
+      if (path.empty()) {
+        AskAgain(id, *blob, error.what());
+      } else {
+        // Whoever has a later version sees that this one is not, and sends it.
+        Resend(path, blob->revision);
+      }
+    }
+  }
+
+  // Those that have an object look at it only when its revision changes, so
+  // they do not see that it was damaged later. Each device asks once for the
+  // same bytes, as it may be that nobody has them.
+  void AskAgain(const std::string& id, const Blob& blob,
+                const std::string& reason) {
+    const auto damaged = Hash(blob.data, {});
+    const auto before = left_out_.find(id);
+    auto revision = blob.revision;
+    if (before == left_out_.end() || before->second.damaged != damaged) {
+      const auto shown = remote_.ShowAgain(id, revision);
+      if (!shown) {
+        report_.pending.push_back(reason);
+        return;
+      }
+      revision = *shown;
+      if (revision == report_.cursor + 1) report_.cursor = revision;
+    }
+    LeaveOut(id, {revision, {}, damaged, reason});
+  }
+
+  void LeaveOut(const std::string& id, LeftOut left) {
+    left.with = Decided();
+    report_.pending.push_back(left.reason);
+    state_.LeaveOut(id, left);
+  }
+
+  // With another key, an object may be readable.
+  std::string Decided() const {
+    const auto known = std::count_if(key_.later.begin(), key_.later.end(),
+                                     [](const auto& each) {
+                                       return !each.empty();
+                                     });
+    // Where the folder is decides which names are too long on Windows.
+    return std::string(kLeavesOut) + ' ' + std::to_string(known) + ' ' +
+           std::to_string(root_.native().size());
+  }
+
+  static std::string TellLong(const std::string& path) {
+    auto end = std::min<std::size_t>(path.size(), 40);
+    while (end < path.size() && end > 0 && IsInside(path[end])) --end;
+    return Tr("{0}: the name is too long for this device",
+              path.substr(0, end) + (end < path.size() ? "..." : ""));
+  }
+
+  // Whether a byte goes on with a character of UTF-8.
+  static bool IsInside(char byte) {
+    return (static_cast<unsigned char>(byte) & 0xc0U) == 0x80;
+  }
+
+  // Sends what is here in place of something that nobody can read.
+  void Resend(const std::string& path, std::int64_t revision) {
+    if (Inspect(root_, path) == Kind::kSkipped) return;
+    const Content local = ReadFile(root_, path);
+    const auto entry = state_.Find(path);
+    auto versions = entry ? entry->versions : Versions();
+    if (Changed(local, entry)) versions = versions.Changed(writer_);
+    Upload(path, local, revision, versions);
+  }
+
+  // The version in an object.
+  Version Open(const std::string& id, std::string_view data) const {
+    Version version;
+    try {
+      version = Unpack(Unseal(key_, id, data));
+    } catch (const KeysChanged&) {
+      // With all the changes, it says a number that no key has.
+      if (!final_) throw;
+      throw Damaged(TellDamaged());
+    } catch (const LeftAlone&) {
+      throw;
+    } catch (const std::exception&) {
+      throw Damaged(TellDamaged());
+    }
+    if (ObjectId(key_, version.path) != id) {
+      throw Damaged(Tr("The server returned an unsafe file name"));
+    }
+    if (!IsSafeRelativePath(version.path)) {
+      throw LeftAlone(
+          AllowedOnWindows(version.path)
+              ? Tr("The server returned an unsafe file name")
+              : Tr("{0}: Windows does not allow this name", version.path));
+    }
+    return version;
   }
 
   // Sends what changed here while the server's copy stayed put.
@@ -244,26 +470,44 @@ class Run {
     std::size_t done = 0;
     for (const auto& path : paths) {
       Tell({true, done++, paths.size()});
-      const Kind kind = Inspect(root_, path);
-      if (kind == Kind::kSkipped) continue;
-      const auto at = listed_.find(ObjectId(key_, path));
-      const std::int64_t revision = at == listed_.end() ? 0 : at->second;
-      // Taken before reading, so that a later change is never missed.
-      const std::string stamp = Stamp(root_ / PathFromUtf8(path));
-      const auto mark = marks.find(path);
-      if (mark != marks.end() && !stamp.empty() &&
-          mark->second.stamp == stamp && mark->second.revision == revision) {
-        continue;
+      try {
+        Send(path, marks);
+      } catch (const fs::filesystem_error& error) {
+        report_.pending.push_back(path + ": " + error.code().message());
+      } catch (const Unusable& error) {
+        report_.pending.emplace_back(error.what());
       }
-      const Content local = ReadFile(root_, path);
-      const auto entry = state_.Find(path);
-      if (entry && revision == entry->revision && !Changed(local, entry)) {
-        if (local && !stamp.empty()) state_.SetStamp(path, stamp);
-        continue;
-      }
-      if (!entry && !local) continue;
-      Upload(path, local, revision);
     }
+  }
+
+  void Send(const std::string& path, const std::map<std::string, Mark>& marks) {
+    const Kind kind = Inspect(root_, path);
+    if (kind == Kind::kSkipped) return;
+    const auto at = listed_.find(ObjectId(key_, path));
+    const std::int64_t revision = at == listed_.end() ? 0 : at->second;
+    // Taken before reading, so that a later change is never missed.
+    const std::string stamp = Stamp(root_ / PathFromUtf8(path));
+    const auto mark = marks.find(path);
+    if (mark != marks.end() && !stamp.empty() && mark->second.stamp == stamp &&
+        mark->second.revision == revision) {
+      return;
+    }
+    const Content local = ReadFile(root_, path);
+    const auto entry = state_.Find(path);
+    if (entry && revision == entry->revision && !Changed(local, entry)) {
+      if (local && !stamp.empty()) state_.SetStamp(path, stamp);
+      return;
+    }
+    if (!entry && !local) return;
+    if (revision != 0) {
+      // What it replaces is looked at first: a server that went back gives
+      // the same revisions again to something else.
+      Receive(ObjectId(key_, path), path);
+      return;
+    }
+    auto versions = entry ? entry->versions : Versions();
+    if (Changed(local, entry)) versions = versions.Changed(writer_);
+    Upload(path, local, 0, versions);
   }
 
   static bool Changed(const Content& local, const std::optional<Entry>& base) {
@@ -271,33 +515,74 @@ class Run {
     return !local || Hash(*local, {}) != base->hash;
   }
 
-  void Reconcile(const std::string& path, std::int64_t revision,
-                 const Content& remote) {
+  void Reconcile(std::int64_t revision, const Version& remote) {
+    const auto& path = remote.path;
+    if (!Fits(root_ / PathFromUtf8(path))) throw LeftAlone(TellLong(path));
     if (Inspect(root_, path) == Kind::kSkipped) {
       report_.pending.push_back(
           Tr("{0}: something else is in its place", path));
       return;
     }
+    if (remote.content && IsTaken(root_, path)) {
+      report_.pending.push_back(
+          Tr("{0}: another one here differs only in capitals", path));
+      return;
+    }
     const Content local = ReadFile(root_, path);
     const auto base = state_.Find(path);
-    if (local == remote) {
-      state_.Record(path, revision, remote);
-    } else if (!Changed(local, base) || !local) {
+    const auto mine = base ? base->versions : Versions();
+    const auto both = mine.With(remote.versions);
+    const bool changed = Changed(local, base);
+    // The same changes with another content: one of the two lost its count.
+    const bool twisted =
+        base && mine == remote.versions && Changed(remote.content, base);
+    if (local == remote.content) {
+      const auto versions =
+          changed && both == mine ? both.Changed(writer_) : both;
+      if (versions == remote.versions) {
+        state_.Record(path, revision, local, versions);
+      } else {
+        Upload(path, local, revision, versions);
+      }
+    } else if (mine.Include(remote.versions) && base && !twisted) {
+      // An old version came back, or only this device changed it.
+      Upload(path, local, revision, changed ? mine.Changed(writer_) : mine);
+    } else if (remote.versions.Include(mine) && !twisted) {
+      Advance(path, revision, local, remote, base);
+    } else if (!remote.content) {
+      Upload(path, local, revision, both.Changed(writer_));
+    } else if (!local) {
+      if (!Replace(path, local, remote.content)) return;
+      report_.downloaded.push_back(path);
+      Upload(path, remote.content, revision, both.Changed(writer_));
+    } else {
+      // Nobody has what both came from, so they cannot be merged.
+      Diverge(revision, *local, remote, both.Changed(writer_));
+    }
+  }
+
+  // Takes a version that was made from the last one that this device had.
+  void Advance(const std::string& path, std::int64_t revision,
+               const Content& local, const Version& remote,
+               const std::optional<Entry>& base) {
+    if (!Changed(local, base) || !local) {
       // Either only the server changed, or a change beats our deletion.
-      if (!Replace(path, local, remote)) return;
-      state_.Record(path, revision, remote);
-      (remote ? report_.downloaded : report_.trashed).push_back(path);
-    } else if (!remote) {
-      state_.Record(path, revision, remote);
-      Upload(path, local, revision);
-    } else if (const auto merged = Merge(path, base, *local, *remote)) {
+      if (!Replace(path, local, remote.content)) return;
+      state_.Record(path, revision, remote.content, remote.versions);
+      (remote.content ? report_.downloaded : report_.trashed).push_back(path);
+    } else if (!remote.content) {
+      state_.Record(path, revision, remote.content, remote.versions);
+      Upload(path, local, revision, remote.versions.Changed(writer_));
+    } else if (const auto merged = Merge(path, base, *local, *remote.content)) {
       if (!Replace(path, local, *merged)) return;
       // The server's version is now the base: an interrupted upload resumes.
-      state_.Record(path, revision, remote);
+      state_.Record(path, revision, remote.content, remote.versions);
       report_.merged.push_back(path);
-      if (*merged != *remote) Upload(path, *merged, revision);
+      if (*merged != *remote.content) {
+        Upload(path, *merged, revision, remote.versions.Changed(writer_));
+      }
     } else {
-      Diverge(path, revision, *local, *remote);
+      Diverge(revision, *local, remote, remote.versions);
     }
   }
 
@@ -308,17 +593,23 @@ class Run {
     return MergeLines(base->content, local, remote);
   }
 
-  // Keeps both versions: the server's under the name, ours beside it.
-  void Diverge(const std::string& path, std::int64_t revision,
-               const std::string& local, const std::string& remote) {
+  // Keeps both versions: the server's under the name, ours beside it. The
+  // given changes are those that the name includes from then on.
+  void Diverge(std::int64_t revision, const std::string& local,
+               const Version& remote, const Versions& versions) {
+    const auto& path = remote.path;
     const std::string copy = FreeName(path);
-    if (!Replace(copy, std::nullopt, local) || !Replace(path, local, remote)) {
+    if (!Replace(copy, std::nullopt, local) ||
+        !Replace(path, local, remote.content)) {
       return;
     }
-    state_.Record(path, revision, remote);
+    const bool sent = versions == remote.versions;
+    // Without a revision it is looked at again if sending is interrupted.
+    state_.Record(path, sent ? revision : 0, remote.content, versions);
     handled_.insert(copy);
     report_.conflicts.push_back(copy);
-    Upload(copy, local, 0);
+    Upload(copy, local, 0, Versions().Changed(writer_));
+    if (!sent) Upload(path, remote.content, revision, versions);
   }
 
   std::string FreeName(const std::string& path) const {
@@ -328,10 +619,14 @@ class Run {
         (slash != std::string::npos && dot < slash)) {
       dot = path.size();
     }
+    const auto start = slash == std::string::npos ? 0 : slash + 1;
     for (int number = 1;; ++number) {
-      const std::string name =
-          path.substr(0, dot) + "-conflict" +
-          (number == 1 ? "" : "-" + std::to_string(number)) + path.substr(dot);
+      const auto end =
+          "-conflict" + (number == 1 ? "" : "-" + std::to_string(number)) +
+          (path.size() - dot < kLongestName / 2 ? path.substr(dot) : "");
+      auto kept = std::min(dot, start + kLongestName - end.size());
+      while (kept > start && IsInside(path[kept])) --kept;
+      const auto name = path.substr(0, kept) + end;
       if (Inspect(root_, name) == Kind::kMissing && !state_.Find(name) &&
           !listed_.count(ObjectId(key_, name))) {
         return name;
@@ -362,10 +657,10 @@ class Run {
   }
 
   void Upload(const std::string& path, const Content& content,
-              std::int64_t base) {
+              std::int64_t base, const Versions& versions) {
     const std::string id = ObjectId(key_, path);
     const auto revision =
-        remote_.Put(id, base, Seal(key_, id, Pack(path, content)));
+        remote_.Put(id, base, Seal(key_, id, Pack(path, content, versions)));
     if (!revision) {
       report_.pending.push_back(
           Tr("{0}: changed on the server meanwhile", path));
@@ -373,17 +668,20 @@ class Run {
     }
     // Otherwise somebody else sent something in between.
     if (*revision == report_.cursor + 1) report_.cursor = *revision;
-    state_.Record(path, *revision, content);
+    state_.Record(path, *revision, content, versions);
     report_.uploaded.push_back(path);
   }
 
+  const bool final_;
   const fs::path root_;
   Remote& remote_;
   const VaultKey& key_;
   const ProgressListener& progress_;
   State state_;
+  std::string writer_;
   std::map<std::string, std::int64_t> listed_;
   std::set<std::string> handled_;
+  std::map<std::string, LeftOut> left_out_;
   Report report_;
 };
 
@@ -397,16 +695,16 @@ Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& given,
                    const ProgressListener& progress) {
   const auto lock = Lock(root);
   auto key = given;
-  const auto run = [&] {
+  const auto run = [&](bool final) {
     CatchUp(root, remote, key);
-    return Run(root, remote, key, progress).Execute();
+    return Run(root, remote, key, progress, final).Execute();
   };
   const auto again = [&] {
     try {
-      return run();
+      return run(false);
     } catch (const KeysChanged&) {
       // A device was removed in between. What was done until then stays done.
-      return run();
+      return run(true);
     }
   };
   Report report;

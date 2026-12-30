@@ -19,6 +19,7 @@
 #include "sync/changes.h"
 #include "sync/crypto.h"
 #include "sync/kept_devices.h"
+#include "sync/membership.h"
 #include "sync/secret_files.h"
 #include "sync/self.h"
 #include "sync/state.h"
@@ -44,8 +45,6 @@ constexpr int kAttempts = 5;
 struct Statement {
   std::string record;
   std::int64_t revision = 0;
-  // Number of the key that it is sealed with.
-  std::uint32_t number = 1;
   Json body;
 };
 
@@ -129,24 +128,39 @@ DeviceForm FormOf(const std::string& text) {
   return static_cast<DeviceForm>(at - std::begin(kForms));
 }
 
-// What the server has that is well signed. Kinds of later versions are left
-// out. Empty if it does not keep records.
-std::optional<Statements> Read(Remote& remote, const VaultKey& key) {
+// The devices that somebody with the passphrase let in, and were not removed.
+std::map<std::string, std::string> Ours(Remote& remote, const VaultKey& key) {
+  const auto removed = RemovedFrom(key);
+  std::map<std::string, std::string> ours;
+  for (const auto& text : remote.Members()) {
+    const auto member = ReadMembership(key.joining, key.vault_id, text);
+    if (member && !removed.contains(member->id)) ours.emplace(member->id, text);
+  }
+  return ours;
+}
+
+// What the devices say, if it is well signed by one of ours. What is damaged is
+// left out, and kinds of later versions too. Empty if the server does not keep
+// records.
+std::optional<Statements> Read(Remote& remote, const VaultKey& key,
+                               const std::map<std::string, std::string>& ours) {
   const auto records = remote.ListRecords();
   if (!records) return std::nullopt;
-  std::vector<std::pair<Statement, std::string>> found;
-  std::map<std::string, std::string> keys;
+  Statements valid;
   for (const auto& record : *records) {
     const auto blob = remote.GetRecord(record.id);
     if (!blob) continue;
-    auto text = Unseal(key, record.id, blob->data);
-    if (text.size() < crypto_sign_BYTES) continue;
-    auto body = Json::parse(text.substr(crypto_sign_BYTES), nullptr, false);
     try {
+      const auto text = Unseal(key, record.id, blob->data);
+      if (text.size() < crypto_sign_BYTES) continue;
+      auto body = Json::parse(text.substr(crypto_sign_BYTES));
       const auto kind = body.at("kind").get<std::string>();
       const auto about = body.at("about").get<std::string>();
       const auto by = body.at("by").get<std::string>();
-      static_cast<void>(body.at("count").get<std::int64_t>());
+      // Nobody gets there by counting, and one more has to fit.
+      constexpr std::int64_t most = std::int64_t{1} << 53;
+      const auto count = body.at("count").get<std::int64_t>();
+      if (count < 0 || count > most) continue;
       static_cast<void>(body.at("name").get<std::string>());
       if (RecordId(key, kind, about) != record.id) continue;
       if (kind == kCard) {
@@ -154,24 +168,21 @@ std::optional<Statements> Read(Remote& remote, const VaultKey& key) {
         static_cast<void>(body.at("seen").get<std::int64_t>());
         static_cast<void>(FormOf(body.at("form").get<std::string>()));
         if (Clean(body.at("system").get<std::string>()).empty()) continue;
-        const auto theirs = Unhex(body.at("key").get<std::string>());
-        if (by != about || IdOf(theirs) != about) continue;
-        keys.emplace(about, theirs);
+        if (by != about) continue;
       } else if (kind != kName) {
         continue;
       }
+      const auto signer = ours.find(by);
+      if (signer == ours.end() ||
+          !IsSignedBy(ReadMembership(key.joining, key.vault_id, signer->second)
+                          .value()
+                          .public_key,
+                      key, text)) {
+        continue;
+      }
+      valid.push_back({record.id, blob->revision, std::move(body)});
     } catch (const std::exception&) {
       continue;
-    }
-    found.emplace_back(Statement{record.id, blob->revision,
-                                 KeyNumberOf(blob->data), std::move(body)},
-                       std::move(text));
-  }
-  Statements valid;
-  for (auto& [statement, text] : found) {
-    const auto signer = keys.find(statement.body["by"].get<std::string>());
-    if (signer != keys.end() && IsSignedBy(signer->second, key, text)) {
-      valid.push_back(std::move(statement));
     }
   }
   return valid;
@@ -183,23 +194,6 @@ const Statement* Find(const Statements& statements, const std::string& record) {
                                  return statement.record == record;
                                });
   return at == statements.end() ? nullptr : &*at;
-}
-
-// The devices that were not removed: those that the last change says that stay,
-// and those that connected after it, as only they can seal with its key.
-std::map<std::string, std::string> Ours(const VaultKey& key,
-                                        const Statements& statements) {
-  std::map<std::string, std::string> ours;
-  for (const auto& member : Members(key)) {
-    ours.emplace(member.id, member.public_key);
-  }
-  for (const auto& [record, revision, number, body] : statements) {
-    if (body["kind"] == kCard && number == KeyNumber(key)) {
-      ours.emplace(body["about"].get<std::string>(),
-                   Unhex(body["key"].get<std::string>()));
-    }
-  }
-  return ours;
 }
 
 // Keeps the vault where the folder has it, if it is connected.
@@ -243,7 +237,6 @@ void Announce(Remote& remote, const VaultKey& key, const Self& self) {
     const Json card = {{"kind", kCard},
                        {"about", self.id},
                        {"count", count + 1},
-                       {"key", Hex(self.public_key)},
                        {"name", Clean(CurrentPlaces().device_name)},
                        {"system", CurrentPlaces().device_system},
                        {"form", Text(CurrentPlaces().device_form)},
@@ -262,22 +255,24 @@ void CheckIn(const std::filesystem::path& root, Remote& remote,
              const VaultKey& key) {
   if (!KeepsSecrets()) return;
   State state(root);
-  auto self = FindSelf(state, key.vault_id);
-  if (!self) self = MakeSelf(state, key.vault_id);
+  const auto self = FindSelf(state, key.vault_id);
+  if (!self) return;
   const auto now = Seconds(Clock::now());
   if (const auto before = state.Setting(kCheckedIn)) {
     const auto passed = now - std::strtoll(before->c_str(), nullptr, 10);
     if (passed >= 0 && passed < kBetweenCheckIns) return;
   }
-  // The credential goes with the identity that the others see, also if a
-  // folder lost the one it had.
-  static_cast<void>(remote.Join(self->id, {}));
   if (remote.ListRecords()) Announce(remote, key, *self);
   state.Set(kCheckedIn, std::to_string(now));
 }
 
 bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
   const auto changes = remote.Changes();
+  if (key.joining.empty()) {
+    throw Outdated(
+        Tr("After this update, your passphrase is needed once to go on "
+           "synchronizing"));
+  }
   const auto shared = std::min(changes.size(), key.changes.size());
   if (!std::equal(changes.begin(),
                   changes.begin() + static_cast<std::ptrdiff_t>(shared),
@@ -288,7 +283,7 @@ bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
   }
   // It was restored from a backup, and forgot who was removed.
   for (auto i = shared; i < key.changes.size(); ++i) {
-    static_cast<void>(remote.PutChange(key.changes[i]));
+    static_cast<void>(remote.PutChange(key.changes[i], false));
   }
   if (changes.size() <= key.changes.size()) return false;
   const auto self = FindSelf(State(root), key.vault_id);
@@ -299,6 +294,10 @@ bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
   auto next = key;
   for (auto i = shared; i < changes.size(); ++i) {
     next = TakeChange(next, changes[i], *self);
+  }
+  if (next.later.back().empty()) {
+    throw std::runtime_error(
+        Tr("This device has no key for what is new. Connect it again"));
   }
   Remember(root, next);
   key = std::move(next);
@@ -317,17 +316,15 @@ VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
   }
   for (int attempt = 0; attempt < kAttempts; ++attempt) {
     CatchUp(root, remote, key);
-    auto ours = Ours(key, Read(remote, key).value());
+    auto ours = Ours(remote, key);
     // Another device removed it already.
     if (ours.erase(std::string(id)) == 0) return key;
-    ours.emplace(self->id, self->public_key);
-    std::vector<Member> staying;
-    for (const auto& [each, public_key] : ours) {
-      staying.push_back({each, public_key});
-    }
+    ours[self->id] = key.membership;
+    std::vector<std::string> staying;
+    for (const auto& [each, membership] : ours) staying.push_back(membership);
     const auto change = MakeChange(key, *self, staying, id);
     auto next = TakeChange(key, change, *self);
-    if (!remote.PutChange(change)) continue;
+    if (!remote.PutChange(change, true)) continue;
     // If it is not kept, the next contact brings it again.
     Remember(root, next);
     return next;
@@ -338,36 +335,37 @@ VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
 std::optional<std::vector<Device>> ListDevices(
     const std::filesystem::path& root, Remote& remote, const VaultKey& key) {
   const auto self = FindSelf(State(root), key.vault_id);
-  auto statements = Read(remote, key);
+  if (remote.Changes().size() > key.changes.size()) {
+    throw KeysChanged(Tr("A device was removed; synchronize again"));
+  }
+  const auto ours = Ours(remote, key);
+  auto statements = Read(remote, key, ours);
   if (!statements) return std::nullopt;
   if (self && Find(*statements, RecordId(key, kCard, self->id)) == nullptr) {
     // The server was updated, or restored, since this device last told.
     Announce(remote, key, *self);
-    statements = Read(remote, key);
+    statements = Read(remote, key, ours);
     if (!statements) return std::nullopt;
   }
   std::vector<Device> devices;
-  const auto ours = Ours(key, *statements);
-  for (const auto& [record, revision, number, body] : *statements) {
-    if (body["kind"] != kCard ||
-        !ours.contains(body["about"].get<std::string>())) {
-      continue;
-    }
+  // Everybody who has access, also who does not say anything about itself.
+  for (const auto& [id, membership] : ours) {
     Device device;
-    device.id = body["about"].get<std::string>();
-    device.joined = Time(body["joined"].get<std::int64_t>());
-    device.seen = Time(body["seen"].get<std::int64_t>());
-    device.ours = self && self->id == device.id;
-    const auto* named = Find(*statements, RecordId(key, kName, device.id));
-    if (named != nullptr) {
-      device.name = Clean(named->body["name"].get<std::string>());
-    }
-    if (device.name.empty()) {
+    device.id = id;
+    device.ours = self && self->id == id;
+    if (const auto* card = Find(*statements, RecordId(key, kCard, id))) {
+      const auto& body = card->body;
+      device.joined = Time(body["joined"].get<std::int64_t>());
+      device.seen = Time(body["seen"].get<std::int64_t>());
       device.name = Clean(body["name"].get<std::string>());
+      device.system = Clean(body["system"].get<std::string>());
+      device.form = FormOf(body["form"].get<std::string>());
+    }
+    if (const auto* named = Find(*statements, RecordId(key, kName, id))) {
+      const auto name = Clean(named->body["name"].get<std::string>());
+      if (!name.empty()) device.name = name;
     }
     if (device.name.empty()) device.name = Tr("Unnamed device");
-    device.system = Clean(body["system"].get<std::string>());
-    device.form = FormOf(body["form"].get<std::string>());
     devices.push_back(std::move(device));
   }
   std::sort(devices.begin(), devices.end(), [](const auto& a, const auto& b) {
@@ -390,8 +388,9 @@ void RenameDevice(const std::filesystem::path& root, Remote& remote,
   const std::string about(id);
   const auto record = RecordId(key, kName, about);
   for (int attempt = 0; attempt < kAttempts; ++attempt) {
-    const auto statements = Read(remote, key);
-    if (!statements || !Find(*statements, RecordId(key, kCard, about))) {
+    const auto ours = Ours(remote, key);
+    const auto statements = Read(remote, key, ours);
+    if (!statements || !ours.contains(about)) {
       throw std::runtime_error(Tr("That device is not known any more"));
     }
     const auto* before = Find(*statements, record);
@@ -411,6 +410,7 @@ void RenameDevice(const std::filesystem::path& root, Remote& remote,
 
 std::string SeenLabel(const Device& device, Clock::time_point now) {
   if (device.ours) return Tr("This device");
+  if (device.seen == Clock::time_point()) return Tr("Not seen yet");
   const auto hours =
       std::chrono::duration_cast<std::chrono::hours>(now - device.seen).count();
   // It tells once an hour, so less than two is as good as now.
@@ -421,7 +421,8 @@ std::string SeenLabel(const Device& device, Clock::time_point now) {
 }
 
 std::string DeviceLabel(const Device& device, Clock::time_point now) {
-  return device.system + " · " + SeenLabel(device, now);
+  return (device.system.empty() ? "" : device.system + " · ") +
+         SeenLabel(device, now);
 }
 
 std::string DeviceListNote(const DeviceListState& state,

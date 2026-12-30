@@ -32,6 +32,8 @@ class ServerStore : public Remote {
     kNobody,
     /** @brief Somebody who may join, and see the locked vault. */
     kInvited,
+    /** @brief A device that came before version 0.1.1, and may only join. */
+    kOutdated,
     /** @brief A device. */
     kDevice,
     /** @brief A device that was removed. */
@@ -55,25 +57,32 @@ class ServerStore : public Remote {
   /** @brief Lets a device in with an invitation, which then is used up. The
    * same device may repeat it, as it may have missed the answer.
    * @param invitation Invitation.
-   * @param id Identifier of the device.
+   * @param membership What somebody with the passphrase signed for it.
    * @param credential Secret that it will present.
    * @return Nothing if the invitation is of no use; false if that device was
    * removed.
+   * @throws std::invalid_argument if the membership is not good; the invitation
+   * stays as it was.
    */
-  std::optional<bool> Redeem(std::string_view invitation, std::string_view id,
+  std::optional<bool> Redeem(std::string_view invitation,
+                             std::string_view membership,
                              std::string_view credential);
 
   std::optional<VaultRecord> Vault() override;
   bool CreateVault(const VaultRecord& vault) override;
-  bool RenewVault(const VaultRecord& vault) override;
+  std::string Challenge() override;
+  bool SetJoining(std::string_view joining, std::string_view proof) override;
   std::vector<std::string> Changes() override;
-  bool PutChange(std::string_view change) override;
-  bool Join(std::string_view id, std::string_view credential) override;
+  bool PutChange(std::string_view change, bool all) override;
+  std::vector<std::string> Members() override;
+  bool Join(std::string_view membership, std::string_view credential) override;
   void Invite(std::string_view invitation) override;
   std::vector<RemoteObject> List() override;
   std::optional<Blob> Get(std::string_view id) override;
   std::optional<std::int64_t> Put(std::string_view id, std::int64_t base,
                                   std::string_view data) override;
+  std::optional<std::int64_t> ShowAgain(std::string_view id,
+                                        std::int64_t base) override;
   std::optional<std::vector<RemoteObject>> ListRecords() override;
   std::optional<Blob> GetRecord(std::string_view id) override;
   std::optional<std::int64_t> PutRecord(std::string_view id, std::int64_t base,

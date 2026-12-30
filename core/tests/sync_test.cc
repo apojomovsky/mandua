@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
 
 #include "mandua/files.h"
 #include "mandua/notes_folder.h"
@@ -19,7 +20,9 @@
 #include "mandua/trash.h"
 #include "mandua/workspace.h"
 
+#include "known_server.h"
 #include "sync/crypto.h"
+#include "sync/membership.h"
 #include "sync/state.h"
 #include "test_directory.h"
 
@@ -49,7 +52,7 @@ struct Server {
   }};
 
   Server() {
-    store.Join("a-device", kToken);
+    LetIn(directory.Path() / "server.sqlite", kToken);
     http.WaitUntilReady();
   }
   ~Server() {
@@ -115,6 +118,20 @@ TEST_CASE("a vault opens with its passphrase or recovery key only") {
           pair.a.key.key);
   REQUIRE_THROWS(mandua::sync::UnlockVault(*remote, "wrong horse"));
   REQUIRE_THROWS(mandua::sync::CreateVault(*remote, "another one", kCheap));
+}
+
+TEST_CASE("a membership is written in one way only") {
+  const auto joining = mandua::sync::JoiningKey(std::string(32, 'l'));
+  const auto text = mandua::sync::MakeMembership(
+      joining, "vault", std::string(32, 'k'), std::string(32, 'c'));
+  REQUIRE(mandua::sync::ReadMembership(joining.public_key, "vault", text));
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    auto altered = text;
+    altered[i] = static_cast<char>(altered[i] ^ 0x20);
+    INFO(i);
+    REQUIRE_FALSE(
+        mandua::sync::ReadMembership(joining.public_key, "vault", altered));
+  }
 }
 
 TEST_CASE("sealed content cannot be altered or moved") {
@@ -308,9 +325,49 @@ TEST_CASE("another vault, altered content and unsafe paths are refused") {
   const auto id = mandua::sync::ObjectId(pair.a.key, "note.md");
   const auto current = pair.server.store.Get(id);
   REQUIRE(current);
-  pair.server.store.Put(id, current->revision, "garbage");
-  REQUIRE_THROWS(pair.b.Sync());
+  // Also one that says it is of a key that nobody has.
+  auto later = pair.a.key;
+  later.later.push_back(std::string(32, 'l'));
+  const auto garbage =
+      GENERATE_COPY(std::string("garbage"), mandua::sync::Seal(later, id, "x"));
+  const auto database =
+      OpenBeside(pair.server.directory.Path() / "server.sqlite");
+  const auto write = mandua::sql::Prepare(
+      database.get(),
+      "UPDATE objects SET data = ?, revision = revision + 1 WHERE id = ?");
+  mandua::sql::BindBlob(database.get(), write.get(), 1, garbage);
+  mandua::sql::Bind(database.get(), write.get(), 2, id);
+  mandua::sql::Run(database.get(), write.get());
+
+  // A device that never had it brings the others, and tells it.
+  pair.a.Write("other.md", "other");
+  const Device fresh{{}, pair.server, pair.a.key};
+  const auto report = fresh.Sync();
+  REQUIRE(report.pending.size() == 1);
+  CHECK(report.pending[0].find("damaged") != std::string::npos);
+
+  // One that has it sends it again, and then everybody has it.
+  pair.b.Sync();
   REQUIRE(pair.b.Read("note.md") == "text");
+  CHECK(fresh.Sync().pending.empty());
+  CHECK(fresh.Read("note.md") == "text");
+  pair.a.Sync();
+  CHECK(pair.a.Read("note.md") == "text");
+}
+
+TEST_CASE("a damaged version never brings an old one back") {
+  Pair pair;
+  pair.Share("note.md", "old\n");
+  pair.a.Write("note.md", "new\n");
+  pair.a.Sync();
+  const auto id = mandua::sync::ObjectId(pair.a.key, "note.md");
+  pair.server.store.Put(id, pair.server.store.Get(id)->revision, "garbage");
+  // Whoever has the old one comes first.
+  pair.b.Sync();
+  pair.a.Sync();
+  pair.b.Sync();
+  CHECK(pair.a.Read("note.md") == "new\n");
+  CHECK(pair.b.Read("note.md") == "new\n");
 }
 
 TEST_CASE("a path leaving the notes directory is never written") {
@@ -322,9 +379,40 @@ TEST_CASE("a path leaving the notes directory is never written") {
                       '\0', '\0', static_cast<char>(path.size())};
   payload += path + "x";
   pair.server.store.Put(id, 0, mandua::sync::Seal(pair.a.key, id, payload));
-  REQUIRE_THROWS(pair.b.Sync());
+  pair.a.Write("good.md", "good");
+  pair.a.Sync();
+  CHECK(pair.b.Sync().pending.size() == 1);
+  CHECK(pair.b.Read("good.md") == "good");
   REQUIRE_FALSE(
       fs::exists(pair.b.directory.Path().parent_path() / "escape.md"));
+}
+
+TEST_CASE(
+    "a name that Windows refuses is left out there, and stays elsewhere") {
+  Pair pair;
+  pair.Share("good.md", "good");
+  const std::string path = "Meeting: Monday.md";
+  const auto id = mandua::sync::ObjectId(pair.a.key, path);
+  std::string payload{'\1', '\0', '\0',
+                      '\0', '\0', static_cast<char>(path.size())};
+  payload += path + "x";
+  const auto sealed = mandua::sync::Seal(pair.a.key, id, payload);
+  pair.server.store.Put(id, 0, sealed);
+  pair.a.Write("good.md", "better");
+  pair.a.Sync();
+  for (int i = 0; i < 2; ++i) {
+    const auto report = pair.b.Sync();
+    CHECK(pair.b.Read("good.md") == "better");
+#ifdef _WIN32
+    REQUIRE(report.pending.size() == 1);
+    CHECK(report.pending[0].find(path) != std::string::npos);
+    CHECK_FALSE(pair.b.Has("Meeting"));
+#else
+    CHECK(report.pending.empty());
+    CHECK(pair.b.Read(path) == "x");
+#endif
+    CHECK(pair.server.store.Get(id)->data == sealed);
+  }
 }
 
 TEST_CASE("a server restored from backup does not revert newer files") {
@@ -384,7 +472,7 @@ void KeepAsBefore(const fs::path& root) {
   state.Set("fingerprint", kConnection.server.fingerprint);
   state.Set("vault_id", kConnection.key.vault_id);
   state.Set("key", kConnection.key.key);
-  state.Record("a.md", 7, "text");
+  state.Record("a.md", 7, "text", {});
 }
 
 }  // namespace

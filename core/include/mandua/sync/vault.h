@@ -25,15 +25,20 @@ struct VaultKey {
   /** @brief Secret bytes that never change: names of objects come from them,
    * and the first key of their contents. */
   std::string key;
-  /** @brief Public half of the lock, which the passphrase opens; empty in a
-   * vault of the earlier form. */
+  /** @brief Public half of the lock, which the passphrase opens. */
   std::string lock = {};
   /** @brief Keys of the contents from the second on, one for each device that
-   * was removed. */
+   * was removed. One is empty if what came was not a key. */
   std::vector<std::string> later = {};
   /** @brief The changes that brought them, in the same order. They are kept to
    * give them back to a server that was restored from a backup. */
   std::vector<std::string> changes = {};
+  /** @brief Public half of the key that lets devices in, which only the
+   * passphrase gives. Empty if this device has not been asked for it since
+   * version 0.1.0. */
+  std::string joining = {};
+  /** @brief What shows that this device was let in; empty as before. */
+  std::string membership = {};
 };
 
 /** @brief Gets the number of the key that encrypts what is new.
@@ -78,38 +83,29 @@ struct NewVault {
  * @param remote Server to use.
  * @param passphrase At least 8 bytes.
  * @param cost Cost of the passphrase derivation.
+ * @param lock_secret Gets the secret half of the lock, not to be kept; may be
+ * null.
  * @return The unlocked vault and its recovery key.
  * @throws std::invalid_argument if the passphrase is too short.
  * @throws std::runtime_error if the server already has a vault or fails.
  */
 [[nodiscard]] NewVault CreateVault(Remote& remote, std::string_view passphrase,
-                                   KdfCost cost = {});
+                                   KdfCost cost = {},
+                                   std::string* lock_secret = nullptr);
 
 /** @brief Unlocks the vault of a server.
  * @param remote Server to use.
  * @param secret Passphrase or recovery key.
  * @param last Hash of a change of key that must be among those of the server;
  * empty if none is known.
- * @return The unlocked vault with all its keys. Its lock is empty if it is of
- * the earlier form.
+ * @param lock_secret As in CreateVault.
+ * @return The unlocked vault with all its keys.
  * @throws std::runtime_error if there is no vault, the secret is wrong, the
  * server hides a change or it fails.
  */
 [[nodiscard]] VaultKey UnlockVault(Remote& remote, std::string_view secret,
-                                   std::string_view last = {});
-
-/** @brief Gives a vault of the earlier form a lock, keeping all it has.
- * @param remote Server to use.
- * @param key Vault without a lock.
- * @param passphrase Its passphrase.
- * @param cost Cost of the passphrase derivation.
- * @return The vault, and a new recovery key: the one before stops working.
- * @throws std::runtime_error if the passphrase is not the one that opens it,
- * another device did it meanwhile, or the server fails.
- */
-[[nodiscard]] NewVault RenewVault(Remote& remote, const VaultKey& key,
-                                  std::string_view passphrase,
-                                  KdfCost cost = {});
+                                   std::string_view last = {},
+                                   std::string* lock_secret = nullptr);
 
 /** @brief Gets the identifier under which a file is stored.
  * @param key Unlocked vault.

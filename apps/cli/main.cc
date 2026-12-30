@@ -26,6 +26,7 @@
 #include "mandua/places.h"
 #include "mandua/search_index.h"
 #include "mandua/settings.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/sync.h"
 #include "mandua/tasks.h"
 #include "mandua/workspace.h"
@@ -149,12 +150,19 @@ int OpenDesktop(const fs::path& folder) {
 
 int Connect(const fs::path& folder) {
   const auto shown = mandua::ShortPath(fs::absolute(folder));
-  std::cout << Tr("Connecting {0} to your server.", shown) << '\n'
-            << Tr("Each device needs a new connection code. To get one: mandua "
-                  "server code\nyou@host, or Add Another Device in an app that "
-                  "is connected.")
-            << '\n'
-            << std::flush;
+  std::cout << Tr("Connecting {0} to your server.", shown) << '\n';
+  if (mandua::sync::NeedsPassphrase(folder)) {
+    std::cout << Tr("It was connected with an earlier version: only your "
+                    "passphrase is needed.")
+              << '\n';
+  } else {
+    std::cout
+        << Tr("Each device needs a new connection code. To get one: mandua "
+              "server code\nyou@host, or Add Another Device in an app that "
+              "is connected.")
+        << '\n';
+  }
+  std::cout << std::flush;
   const int result = mandua::SyncCommand(folder, {"setup"});
   if (mandua::sync::LoadConfig(folder)) {
     std::cout

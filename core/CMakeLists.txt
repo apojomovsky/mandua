@@ -43,9 +43,9 @@ else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/changes.cc src/sync/connection.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/http.cc
-            src/sync/identity.cc src/sync/joiner.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
-            src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc)
+add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/changes.cc src/sync/connection.cc src/sync/connections.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/http.cc
+            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
+            src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc src/sync/versions.cc)
 target_include_directories(mandua_sync PRIVATE src)
 find_package(Threads REQUIRED)
 target_link_libraries(mandua_sync PUBLIC mandua_core Threads::Threads
@@ -107,7 +107,8 @@ if(BUILD_TESTING)
   add_executable(mandua_core_tests ${tests})
   target_include_directories(mandua_core_tests PRIVATE src)
   target_link_libraries(mandua_core_tests PRIVATE mandua_test_support mandua_diagram
-                        nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3)
+                        nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
+                        OpenSSL::SSL OpenSSL::Crypto)
   if(WIN32)
     # Says that paths and texts are UTF-8.
     enable_language(RC)
