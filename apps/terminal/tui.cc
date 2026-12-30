@@ -46,6 +46,7 @@
 #include "mandua/pane_layout.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
+#include "mandua/saving_pause.h"
 #include "mandua/settings.h"
 #include "mandua/sync/setup.h"
 #include "mandua/tasks_view.h"
@@ -1448,7 +1449,10 @@ class Tui : public ftxui::ComponentBase {
       }
       return Paste(*std::exchange(pasted_, std::nullopt));
     }
-    if (event == AutosaveEvent()) return Autosave();
+    if (event == AutosaveEvent()) {
+      saving_pause_.Passed();
+      return Autosave();
+    }
     if (event == Event::CtrlQ || (event == Event::CtrlC && !Editing())) {
       return Quit();
     }
@@ -4301,7 +4305,9 @@ class Tui : public ftxui::ComponentBase {
     };
     callbacks.changed = [this] {
       tab_->kept = true;
-      if (host_.schedule) host_.schedule(settings_.autosave_ms);
+      if (host_.schedule) {
+        host_.schedule(saving_pause_.Typed(settings_.autosave_ms));
+      }
     };
     callbacks.run = [this](const TypedCommand& command) {
       typed_ = command;
@@ -5003,6 +5009,7 @@ class Tui : public ftxui::ComponentBase {
   std::optional<std::string> pasted_;
   std::string counted_;
   std::size_t words_ = 0;
+  SavingPause saving_pause_;
   bool preview_ = false;
 };
 

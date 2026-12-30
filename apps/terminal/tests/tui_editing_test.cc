@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <chrono>
 #include <random>
 #include <string>
+#include <thread>
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>
@@ -245,6 +247,18 @@ TEST_CASE("terminal: notes save themselves after a pause") {
   Type(bench.tui, "c");
   bench.Press(Event::CtrlZ);
   CHECK(bench.Saved() == "a");
+}
+
+TEST_CASE("terminal: typing without a pause does not put off saving") {
+  Bench bench("a", "autosave_ms=4900\n");
+  Type(bench.tui, "b");
+  CHECK(bench.scheduled == 4900);
+  std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  Type(bench.tui, "c");
+  CHECK(bench.scheduled <= 4800);
+  bench.Press(mandua::AutosaveEvent());
+  Type(bench.tui, "d");
+  CHECK(bench.scheduled == 4900);
 }
 
 TEST_CASE("terminal: pasting is never taken for commands") {

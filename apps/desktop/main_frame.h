@@ -21,6 +21,7 @@
 #include "mandua/commands.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
+#include "mandua/saving_pause.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/status.h"
@@ -408,6 +409,7 @@ class MainFrame : public wxFrame {
   wxStaticText* found_ = nullptr;
   wxTextCtrl* find_ = nullptr;
   wxTimer autosave_;
+  SavingPause saving_pause_;
   wxTimer recount_;
   wxTimer clock_;
   DailyTrashCheck trash_check_;
