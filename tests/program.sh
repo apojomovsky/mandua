@@ -124,6 +124,11 @@ echo "- [ ] Paint the door" >"$HOME/my notes/Tasks/The house.md"
 if mandua tasks none >"$work/log" 2>&1; then fail "listed what is not there"; fi
 says "There is no list with that name" "did not say that there is no such list"
 if mandua status >"$work/log"; then fail "all fine without a server"; fi
+mv "$HOME/my notes" "$HOME/away"
+if mandua sync >"$work/missing" 2>&1; then fail "synchronized a folder that is missing"; fi
+grep -q "Your notes folder is not here" "$work/missing" || fail "a missing folder is not told"
+[ ! -e "$HOME/my notes" ] || fail "made an empty folder of notes"
+mv "$HOME/away" "$HOME/my notes"
 says "Fix: mandua connect$" "did not say how to connect"
 if mandua sttus >"$work/log" 2>&1; then fail "accepted a mistyped command"; fi
 says "neither a command nor a folder" "did not explain the mistake"

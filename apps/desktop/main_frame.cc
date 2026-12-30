@@ -35,6 +35,7 @@
 #include "desktop/empty_panel.h"
 #include "desktop/language.h"
 #include "desktop/logo.h"
+#include "desktop/notes_place.h"
 #include "desktop/palette.h"
 #include "desktop/popup.h"
 #include "desktop/question.h"
@@ -220,6 +221,8 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
         passing_.clear();
         ShowConnection();
         trash_check_.Tick();
+        // The first note may be from a moment ago.
+        KeepNotesFolder(root_);
         AskSystem();
         if (reload_later_) ReloadExternalChanges();
         if (Now().day != day_) RefreshBoard();
@@ -500,27 +503,10 @@ void MainFrame::StartHere() {
 }
 
 void MainFrame::ChooseFolder() {
-  wxDirDialog chooser(this, Tr("Choose the folder of your notes"),
-                      wxGetHomeDir(), wxDD_DIR_MUST_EXIST);
-  if (chooser.ShowModal() != wxID_OK) return;
-  Guard([&] {
-    const auto folder = PathFromUtf8(chooser.GetPath().utf8_string());
-    const auto notes = LookAtFolder(folder);
-    const Question::Words words{
-        Tr("Use {0}?", Utf(ShortPath(folder))),
-        Trn(notes,
-            "It has {0} note. Nothing is moved or converted. Mandu'a "
-            "keeps its settings there, in a hidden folder.",
-            "It has {0} notes. Nothing is moved or converted. Mandu'a keeps "
-            "its settings there, in a hidden folder."),
-        Tr("Use This Folder"), Tr("Cancel")};
-    if (!Question(this, Tr("Use this folder"), words, /*harmless=*/true)
-             .Ask()) {
-      return;
-    }
+  Guard([this] {
+    // Its notes would be left behind.
     if (!documents_->SaveAll()) return;
-    RememberNotesFolder(folder);
-    open_(folder);
+    if (const auto folder = AskForFolder(this)) open_(*folder);
   });
 }
 
@@ -1577,7 +1563,8 @@ void MainFrame::Find(bool forward) {
 void MainFrame::ReloadExternalChanges() {
   // A note that is gone closes, and the answer may be for it.
   reload_later_ = MenuOpen::Answering();
-  if (reload_later_) return;
+  // A disk that is not connected closes nothing.
+  if (reload_later_ || IsMissing(root_)) return;
   Guard([this] {
     workspace_.InvalidateIndex();
     documents_->Reload();
@@ -1747,6 +1734,7 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
     return;
   }
   SaveLayout();
+  KeepNotesFolder(root_);
   if (event.CanVeto() && Stays()) {
     event.Veto();
     return StayHidden();

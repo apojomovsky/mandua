@@ -21,7 +21,11 @@ std::filesystem::path File(const std::filesystem::path& root) {
 void Write(const std::filesystem::path& root,
            const std::vector<std::string>& ids) {
   std::error_code ignored;
-  std::filesystem::create_directories(root / ".mandua", ignored);
+  try {
+    CreateFolders(root / ".mandua");
+  } catch (const WriteError&) {
+    return;
+  }
   const auto draft = root / ".mandua/recent.new";
   {
     std::ofstream output(draft, std::ios::binary | std::ios::trunc);

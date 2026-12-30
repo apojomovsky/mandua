@@ -89,7 +89,7 @@ python3 "$(dirname "$0")/find_colour.py" "$shots/written.png" "$accent" >/dev/nu
 stop
 
 # It goes away when told to, and does not come back.
-rm -rf -- "${usual:?}"
+rm -rf -- "${usual:?}" "$HOME/.config/mandua"
 start
 # shellcheck disable=SC2086
 click $button
@@ -100,7 +100,7 @@ grep -q 'fresh=on' "$usual/.mandua/settings" || fail "it is not remembered"
 stop
 
 # A folder that has notes is used from then on, without moving anything.
-rm -rf -- "${usual:?}"
+rm -rf -- "${usual:?}" "$HOME/.config/mandua"
 mkdir -p "$notes"
 printf '# Balcony\n' >"$notes/Balcony.md"
 printf '# Boiler\n' >"$notes/Boiler.md"
@@ -142,5 +142,56 @@ key shift+Tab
 shot low
 python3 "$(dirname "$0")/find_colour.py" "$shots/low.png" A83720 >/dev/null ||
   fail "the button with the keyboard is out of sight"
+stop
+
+# A folder that had notes and is not there is told, and nothing is made.
+printf 'theme=dark\n' >"$usual/.mandua/settings"
+printf '# Kept\n' >"$usual/Kept.md"
+start
+stop
+mv "$usual" "$work/away"
+start
+shot missing
+[ ! -e "$usual" ] || fail "an empty folder took the place of the notes"
+key Return
+[ ! -e "$usual" ] || fail "looking again made a folder"
+xdotool search --onlyvisible --class mandua-gui >/dev/null || fail "looking again closed the app"
+mv "$work/away" "$usual"
+key Return
+sleep 1.5
+shot found
+# It goes while somebody writes, and comes back.
+key ctrl+p
+text Kept
+key Return
+key ctrl+End
+mv "$usual" "$work/away"
+text "typed"
+sleep 2
+shot unplugged
+[ ! -e "$usual" ] || fail "writing made an empty folder"
+mv "$work/away" "$usual"
+eventually grep -q typed "$usual/Kept.md"
+stop
+# Leaving is fine too, and so is another folder.
+mv "$usual" "$work/away"
+start
+key Escape
+wait "$pid" || fail "leaving is an error"
+start
+key Tab Return
+eventually xdotool search --onlyvisible --name '^Choose the folder of your notes$'
+sleep 0.5
+xdotool type --delay 20 "$notes"
+sleep 0.5
+key Return
+sleep 0.6
+shot other-folder
+eventually xdotool search --onlyvisible --name '^Use this folder$'
+key Return
+sleep 1.5
+shot other
+grep -q "^notes=$notes$" "$HOME/.config/mandua/config" ||
+  fail "the other folder is not remembered: $(cat "$HOME/.config/mandua/config")"
 stop
 echo "gui welcome test passed"

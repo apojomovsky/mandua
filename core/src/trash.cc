@@ -112,7 +112,7 @@ bool IsInside(const fs::path& base, const fs::path& relative) {
 // Makes the folder of a deletion, telling first what it will hold.
 std::string Begin(const fs::path& root, const std::string& time,
                   const Trashed& thing) {
-  fs::create_directories(root / kTrash);
+  CreateFolders(root / kTrash);
   std::string id = time + Ending();
   while (!fs::create_directory(root / kTrash / id)) id = time + Ending();
   std::string about = "path\t" + thing.path + '\n';
@@ -130,7 +130,7 @@ std::string Put(const fs::path& root, const fs::path& source,
   const auto entry = root / kTrash / id;
   try {
     const auto destination = entry / kFiles / PathFromUtf8(thing.path);
-    fs::create_directories(destination.parent_path());
+    CreateFolders(destination.parent_path());
     fs::rename(source, destination);
   } catch (...) {
     // It did not move, so there is nothing else in there.
@@ -359,7 +359,7 @@ std::optional<BackFromTrash> RestoreFromTrash(const fs::path& root,
     place = name + "-" + std::to_string(n) + end;
   }
   const auto destination = root / PathFromUtf8(place);
-  fs::create_directories(destination.parent_path());
+  CreateFolders(destination.parent_path());
   fs::rename(source, destination);
   // Only its record is left, unless somebody put something else there.
   std::error_code error;
