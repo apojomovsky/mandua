@@ -65,9 +65,9 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   code_->SetHint("mandua://...");
 
   address_page_ = Page(this);
-  url_ = Field(address_page_, Tr("Server address"));
+  url_ = Field(address_page_, Tr("Address"));
   url_->SetHint("https://notes.example.org");
-  token_ = Field(address_page_, Tr("Server token"), wxTE_PASSWORD);
+  token_ = Field(address_page_, Tr("Access token"), wxTE_PASSWORD);
   allow_http_ =
       new wxCheckBox(address_page_, wxID_ANY,
                      Tr("Allow unencrypted HTTP (trusted networks only)"));

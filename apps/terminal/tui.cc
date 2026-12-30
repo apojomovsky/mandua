@@ -2780,7 +2780,7 @@ class Tui : public ftxui::ComponentBase {
     rows.push_back({Offer::Kind::kCommand, "", Tr("Erase from the trash"),
                     "‹ " + TrashDaysName(workspace_.TrashDays()) + " ›"});
     rows.push_back(
-        {Offer::Kind::kCommand, "", Tr("Sync server"), Tr("set up…")});
+        {Offer::Kind::kCommand, "", Tr("Always-on device"), Tr("set up…")});
     return Overlay(ftxui::text(Tr("Settings")) | ftxui::bold, std::move(rows),
                    option_);
   }

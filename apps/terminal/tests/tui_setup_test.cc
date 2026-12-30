@@ -247,7 +247,9 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   CHECK(app.Shows("Cannot reach your always-on device"));
 
   app.Click("Advanced");
-  REQUIRE(app.Says("Server address"));
+  REQUIRE(app.Says("Address"));
+  CHECK(app.Says("Access token"));
+  CHECK_FALSE(app.Says("Server"));
   app.Type("http://192.0.2.1:9");
   app.Press(Event::Tab);
   app.Type("some-token-long-enough");

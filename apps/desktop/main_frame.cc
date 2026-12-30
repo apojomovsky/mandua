@@ -380,7 +380,7 @@ void MainFrame::ReadServer() {
     const auto config = sync::LoadConfig(root_);
     server_ = config ? Utf(config->server.url) : wxString();
   } catch (const std::exception&) {
-    server_ = Tr("the server");
+    server_ = Tr("the always-on device");
   }
 }
 
