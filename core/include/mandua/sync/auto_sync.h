@@ -62,6 +62,8 @@ struct AutoStatus {
   /** @brief Whether it failed because the server does not let this device in,
    * as when another one removed it: it has to be connected again. */
   bool refused = false;
+  /** @brief Whether the passphrase is all that is missing to be let in. */
+  bool outdated = false;
   /** @brief How far a run is, once it takes a while. */
   std::optional<Progress> progress = {};
   /** @brief Whether saved changes have not reached the server yet. */

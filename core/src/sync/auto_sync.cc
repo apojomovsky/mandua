@@ -326,7 +326,8 @@ void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
               error.what(),
               {},
               dynamic_cast<const Unreachable*>(&error) != nullptr,
-              dynamic_cast<const Refused*>(&error) != nullptr};
+              dynamic_cast<const Refused*>(&error) != nullptr,
+              dynamic_cast<const Outdated*>(&error) != nullptr};
   }
   status.unsent = failure != nullptr && sending;
   status.finished = true;
