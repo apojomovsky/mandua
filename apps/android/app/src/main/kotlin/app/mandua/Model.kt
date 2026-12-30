@@ -106,6 +106,10 @@ class Model(
     private var trashQuery = ""
     private var trashChecked: LocalDate? = null
     private val _message = MutableStateFlow<Message?>(null)
+    // Whether the failing save was told, so that its retries are quiet. Its words
+    // change with each try, as they bring the name of a temporary file.
+    private var saveTold = false
+    private var saveFailure: Message? = null
     private val _reminds = MutableStateFlow(false)
 
     /** Folders and notes. */
@@ -168,6 +172,8 @@ class Model(
     }
 
     fun say(text: String, warning: Boolean = false, lasting: Boolean = false) {
+        // It is still on the screen.
+        if (_message.value?.text == text) return
         _message.value = Message(text, warning, lasting)
     }
 
@@ -524,7 +530,7 @@ class Model(
         if (edited == null) return
         autosave = scope.launch {
             delay(_settings.value.autosaveMs)
-            save()
+            change { saveNow(retry = true) }
         }
     }
 
@@ -534,7 +540,7 @@ class Model(
     private suspend fun saveNowInOrder() = order.withLock { saveNow() }
 
     // Tells whether nothing that was typed is left. What is typed meanwhile is.
-    private suspend fun saveNow(): Boolean {
+    private suspend fun saveNow(retry: Boolean = false): Boolean {
         val open = _note.value ?: return true
         val typed = edited ?: return true
         autosave?.cancel()
@@ -542,7 +548,14 @@ class Model(
             try {
                 core { save(open.id, open.base, typed) }
             } catch (error: CoreException) {
-                say(tr("Save failed: {0}", error.message), warning = true)
+                // Whoever asks for something that needs it saved is always told why it
+                // does not happen, unless it is on the screen.
+                val shown = _message.value
+                if (if (retry) !saveTold else shown == null || shown != saveFailure) {
+                    say(tr("Save failed: {0}", error.message), warning = true)
+                    saveFailure = _message.value
+                    saveTold = true
+                }
                 return false
             }
         _note.value = open.copy(id = saved.id, base = typed)
@@ -552,6 +565,7 @@ class Model(
         } else {
             edit(text)
         }
+        saveTold = false
         if (saved.conflict) {
             core { show(saved.id) }
             loadTree(saved.id)
