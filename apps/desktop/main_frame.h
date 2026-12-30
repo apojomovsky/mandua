@@ -421,6 +421,8 @@ class MainFrame : public wxFrame {
   std::size_t words_ = 0;
   wxString message_;
   bool warning_ = false;
+  // What is not saved, and why.
+  wxString trouble_;
   wxString notice_;
   std::set<std::string> collapsed_;
   bool chord_ = false;
