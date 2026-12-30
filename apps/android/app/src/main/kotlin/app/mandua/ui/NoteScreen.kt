@@ -170,7 +170,8 @@ fun NoteScreen(actions: Actions) {
                     finding = true
                 }
                 Command.Rename -> asked = Asked.Rename
-                Command.Trash -> model.trash(note.id, folder = false)
+                // The one on the screen now: this lives on when another one is shown.
+                Command.Trash -> model.note.value?.let { model.trash(it.id, folder = false) }
                 Command.Duplicate ->
                     model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
                 Command.Diagrams -> {
@@ -463,9 +464,19 @@ private fun Helpers(actions: Actions, editing: Editing) {
         val task = actions.model.taskAt(text, at)
         undated = if (task == null || task.there) null else view.typed?.label.orEmpty()
         dated = task != null && task.there
-        val begin = linkBeingTyped(text, at)
+        var begin = linkBeingTyped(text, at)
+        var found = emptyList<String>()
+        if (begin >= 0) {
+            val name = text.substring(begin, at)
+            found = actions.model.linkNames(name)
+            // With the brackets after a name that exists, nothing is missing.
+            if (text.startsWith("]]", at) && name in found) {
+                begin = -1
+                found = emptyList()
+            }
+        }
         typed = begin
-        names = if (begin < 0) emptyList() else actions.model.linkNames(text.substring(begin, at))
+        names = found
         link = if (begin < 0) actions.model.linkAt(text, at) else null
     }
     val dates = undated.takeIf { names.isEmpty() }
@@ -517,8 +528,13 @@ private fun Helpers(actions: Actions, editing: Editing) {
     }
 }
 
-/** @return where the name begins in `[[na`, with the cursor at its end, or -1. */
+/**
+ * @return where the name begins in `[[na`, with the cursor at its end, or -1. Within a link that is
+ *   closed nothing is being typed, except right before its brackets.
+ */
 internal fun linkBeingTyped(text: String, cursor: Int): Int {
+    val next = text.indexOfAny(charArrayOf('[', ']', '\n'), cursor)
+    if (next > cursor && text.startsWith("]]", next)) return -1
     var at = cursor
     while (at > 0 && text[at - 1] !in "[]\n|#") --at
     val opened = at >= 2 && text[at - 1] == '[' && text[at - 2] == '['

@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -118,6 +120,14 @@ fun App(actions: Actions) {
             model.readSync()
             model.passTime()
         }
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
+    DisposableEffect(actions, focus, keyboard) {
+        actions.rest = {
+            focus.clearFocus()
+            keyboard?.hide()
+        }
+        onDispose { actions.rest = null }
     }
     BackHandler(places.canLeave) {
         focus.clearFocus()

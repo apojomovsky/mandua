@@ -520,7 +520,10 @@ class Notebook::Impl {
   }
 
   Json Trash(const Json& input) {
-    return workspace_.Trash(Text(input, "id")).value_or("");
+    const auto id = Text(input, "id");
+    const auto deletion = workspace_.Trash(id);
+    if (!deletion) throw std::runtime_error(Tr("{0} does not exist", id));
+    return *deletion;
   }
 
   Json TrashFolder(const Json& input) {
