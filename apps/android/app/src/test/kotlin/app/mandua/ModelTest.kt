@@ -91,6 +91,17 @@ class ModelTest : RealCore() {
     }
 
     @Test
+    fun `what is typed without a pause is saved too`() = withModel { model ->
+        model.create("a").join()
+        var typed = ""
+        until("some of it is saved while typing") {
+            typed += "x"
+            model.edit(typed)
+            read("a").startsWith("x")
+        }
+    }
+
+    @Test
     fun `typing back what was there leaves nothing to save`() = withModel { model ->
         model.create("a").join()
         val before = model.text
