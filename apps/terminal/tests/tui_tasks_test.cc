@@ -420,6 +420,20 @@ TEST_CASE("places: Home shows tasks and notes, and leads to them") {
   CHECK_FALSE(Says(bench, "Upcoming"));
 }
 
+TEST_CASE("places: from Home and Tasks, no command takes a note out of sight") {
+  for (const char* title :
+       {"Move to Trash", "Rename", "Duplicate Note", "Export to PDF"}) {
+    CAPTURE(title);
+    Bench bench("- [ ] Rent " + DueIn(0) + "\n");
+    bench.Press(kHome).Press(Event::CtrlP);
+    Type(bench.tui, std::string(">") + title);
+    bench.Press(Event::Return);
+    CHECK(Says(bench, "Choose a note first"));
+    CHECK(std::filesystem::exists(bench.temporary.Path() / "n.md"));
+    CHECK(bench.workspace->Notes().size() == 1);
+  }
+}
+
 TEST_CASE("places: it opens on Home if that is wanted, and not when empty") {
   const auto starts_home = [](const std::string& settings, bool note) {
     TemporaryDirectory temporary;
