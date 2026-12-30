@@ -14,6 +14,8 @@
 - Many connections, also of a stolen device, no longer keep your devices from the always-on device.
 - In the terminal, the menus no longer rename, copy or delete a note that is not in sight while
   *Home* or *Tasks* is shown.
+- When only your passphrase is missing after an update, or a device was removed, the apps say so
+  instead of telling a failure. Touching it opens what is needed.
 - What you write without a pause is saved every few seconds, and not only when you stop.
 - *Devices* lists every device that has access, also one that says nothing about itself.
 - **To update:** synchronize every device, update the always-on device and then the others, and
