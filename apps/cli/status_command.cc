@@ -85,9 +85,11 @@ Finding LookAtServer(const fs::path& notes) {
     if (!LoadSettings(notes).auto_sync) {
       found.text += ". " + Tr("Automatic sync is off");
     }
-  } catch (const sync::Unreachable&) {
+  } catch (const sync::Unreachable& error) {
     found.text =
         Tr("{0} does not answer. Changes wait here until it does", found.text);
+    // What the library said, for whoever has come here to look for it.
+    if (!error.Detail().empty()) found.text += " (" + error.Detail() + ")";
     found.fix =
         Tr("check that its computer is on and in reach. If it has a new "
            "address: mandua connect{0}",

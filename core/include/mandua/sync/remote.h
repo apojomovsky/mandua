@@ -22,7 +22,20 @@ inline constexpr std::size_t kMaxRecordBytes = 64U << 10U;
 /** @brief No answer came from the server, as opposed to a refusal. */
 class Unreachable : public std::runtime_error {
  public:
-  using std::runtime_error::runtime_error;
+  /** @brief Tells that no answer came.
+   * @param message Explanation for the user, in our words.
+   * @param detail What the library said, for whoever looks for it.
+   */
+  explicit Unreachable(const std::string& message, std::string detail = {})
+      : std::runtime_error(message), detail_(std::move(detail)) {}
+
+  /** @brief Gets what the library said.
+   * @return Its words, not translated; empty if there are none.
+   */
+  [[nodiscard]] const std::string& Detail() const { return detail_; }
+
+ private:
+  std::string detail_;
 };
 
 /** @brief The server does not let this device in, which has to be connected
