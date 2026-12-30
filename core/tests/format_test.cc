@@ -168,10 +168,16 @@ TEST_CASE("A new line renumbers the items below") {
 }
 
 TEST_CASE("A new line in an empty item ends the list") {
-  CHECK(Enter("- one\n- |") == "- one\n|");
-  CHECK(Enter("- [ ] |") == "|");
-  CHECK(Enter("> |") == "|");
-  CHECK(Enter("> - |") == "> |");
+  // A blank line is left, so what is written next is not part of it.
+  CHECK(Enter("- one\n- |") == "- one\n\n|");
+  CHECK(Enter("- [ ] |") == "\n|");
+  CHECK(Enter("> |") == "\n|");
+  CHECK(Enter("> one\n> |") == "> one\n\n|");
+  CHECK(Enter("> - |") == "> \n|");
+  CHECK(Enter("> - one\n> - |") == "> - one\n> \n|");
+  CHECK(Enter("- one\r\n- |") == "- one\r\n\r\n|");
+  CHECK(Enter("> one\r\n> |") == "> one\r\n\r\n|");
+  CHECK(Enter("> - one\r\n> - |") == "> - one\r\n> \r\n|");
 }
 
 TEST_CASE("Other new lines are ordinary") {

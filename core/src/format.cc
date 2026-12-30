@@ -526,8 +526,11 @@ std::optional<TextEdit> ContinueLine(std::string_view source,
   if (view.bytes[line.begin].look == Look::kCodeBlock) return std::nullopt;
 
   if (AllBlank(text.substr(marks.text))) {
+    // A blank line is left, so what follows is not part of it either.
     const auto keep = line.begin + (item ? marks.quote : 0);
-    return TextEdit{keep, line.end, "", keep, keep};
+    const std::string left(LineEnd(source));
+    const auto after = keep + left.size();
+    return TextEdit{keep, line.end, left, after, after};
   }
   const std::string line_end(LineEnd(source));
   std::string added = line_end + std::string(text.substr(0, marks.begin));
