@@ -47,6 +47,10 @@
 - *Sort Notes...* lists notes and folders by name or by last change, in both directions, on each
   device as you like. *Chapter 2* now comes before *Chapter 10*, and ñ after n.
 - Renaming a note no longer makes those that link to it look newly changed.
+- *Move to Folder...* moves a note to a folder that you find by some letters, or to a new one, and
+  *Undo* takes it back. On the desktop, `Ctrl` or `Shift` with a click chooses several notes to move or
+  delete together, dragging reaches folders out of sight, and `Delete` goes on to the next note.
+- *Reopen Closed Tab* is in the *Go* menu, with the other commands of tabs.
 
 ## 0.1.1
 

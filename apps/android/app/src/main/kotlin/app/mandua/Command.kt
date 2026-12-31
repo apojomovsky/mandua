@@ -12,6 +12,7 @@ enum class Command(val english: String) {
     NewTask("New Task..."),
     NewList("New List..."),
     Rename("Rename Note"),
+    MoveToFolder("Move to Folder..."),
     Duplicate("Duplicate Note"),
     OtherVersion("See the Other Version"),
     KeepVersion("Keep This Version..."),

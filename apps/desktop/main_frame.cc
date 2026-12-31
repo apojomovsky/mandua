@@ -657,11 +657,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                         Activate(item);
                       },
                       [this](const ListItem& item) {
-                        if (item.kind == ListItem::Kind::kNote) {
-                          TrashNote(item.key.utf8_string());
-                        } else {
-                          DeleteFolder(item.key.utf8_string());
-                        }
+                        RemoveRow(item);
                       },
                       [this](const ListItem* item) {
                         SidebarMenu(item);
@@ -683,7 +679,14 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                         }
                         Run(CommandOf(CommandId::kSortNotes));
                         return true;
+                      },
+                      [this](const ListItem& item) {
+                        Guard([&] {
+                          collapsed_.erase(item.key.utf8_string());
+                          RefreshSidebar();
+                        });
                       }});
+  tree_->AllowSeveral();
   // What waited not to move under the hand.
   const auto settle = [this](wxEvent& event) {
     event.Skip();
@@ -1239,6 +1242,17 @@ std::optional<std::string> MainFrame::DropFolder(const ListItem& item,
                                                  const wxPoint& point) const {
   const auto folder = tree_->FolderAt(point);
   if (!folder) return std::nullopt;
+  const auto chosen = tree_->Chosen();
+  if (item.kind == ListItem::Kind::kNote &&
+      std::find(chosen.begin(), chosen.end(), item.key) != chosen.end()) {
+    const bool changes =
+        std::any_of(chosen.begin(), chosen.end(), [&](const wxString& key) {
+          return *folder !=
+                 (key.Contains("/") ? key.BeforeLast('/') : wxString());
+        });
+    if (!changes) return std::nullopt;
+    return folder->utf8_string();
+  }
   const wxString parent =
       item.key.Contains("/") ? item.key.BeforeLast('/') : wxString();
   if (*folder == parent) return std::nullopt;
@@ -1273,7 +1287,10 @@ void MainFrame::DropRow(const ListItem& item, const wxPoint& point) {
     if (item.kind == ListItem::Kind::kFolder) {
       MoveFolder(key, name);
     } else {
-      MoveNote(key, name);
+      const auto chosen = ChosenNotes();
+      const bool together =
+          std::find(chosen.begin(), chosen.end(), key) != chosen.end();
+      MoveNotes(together ? chosen : std::vector{key}, *folder);
     }
     return;
   }
@@ -1378,9 +1395,116 @@ std::optional<std::string> MainFrame::AskName(wxWindow* parent,
       },
       Utf(current));
   palette.Shrink(1);
+  // Only the name: the folder is seldom what changes.
+  const wxString shown = Utf(current);
+  palette.SelectFrom(shown.Find('/', /*fromEnd=*/true) + 1);
   const auto choice = palette.Choose();
   if (!choice) return std::nullopt;
   return choice->key.utf8_string();
+}
+
+std::vector<std::string> MainFrame::ChosenNotes() const {
+  std::vector<std::string> ids;
+  if (!notes_side_->IsShownOnScreen()) return ids;
+  for (const auto& key : tree_->Chosen()) ids.push_back(key.utf8_string());
+  return ids;
+}
+
+void MainFrame::MoveToFolder(const std::vector<std::string>& ids) {
+  std::vector<std::string> tree;
+  Guard([&] {
+    tree = workspace_.Tree();
+  });
+  Palette palette(
+      this, Tr("Move to a folder, or name a new one"),
+      [&](const wxString& query) {
+        std::vector<ListItem> items;
+        for (const auto& choice : FoldersFor(tree, ids, query.utf8_string())) {
+          ListItem item;
+          // Nothing without a key can be chosen.
+          item.key = "/" + Utf(choice.path);
+          item.label = Utf(choice.label);
+          item.icon = Icon::kFolder;
+          if (choice.created) {
+            item.kind = ListItem::Kind::kCreate;
+            item.icon = Icon::kFolderPlus;
+          }
+          items.push_back(std::move(item));
+        }
+        return items;
+      });
+  const auto choice = palette.Choose();
+  if (choice) MoveNotes(ids, choice->key.Mid(1).utf8_string());
+}
+
+void MainFrame::MoveNotes(const std::vector<std::string>& ids,
+                          const std::string& folder) {
+  Guard([&] {
+    // Links are rewritten on disk, so every edit has to be there first.
+    if (!documents_->SaveAll()) return;
+    const FolderMove move = workspace_.MoveNotes(ids, folder);
+    if (move.notes.empty()) return;
+    ShowMove(move);
+    Offer(Utf(AboutMove(move.notes.size(), move.path)) +
+              Relinked(move.relinked.size()),
+          Tr("Undo"), [this, move] {
+            if (!documents_->SaveAll()) return;
+            const FolderMove back = workspace_.MoveBack(move);
+            ShowMove(back);
+            Report(Trn(back.notes.size(), "{0} note is back in its place",
+                       "{0} notes are back in their places"));
+          });
+  });
+}
+
+// The open notes and the list follow what moved.
+void MainFrame::ShowMove(const FolderMove& move) {
+  documents_->Follow(move);
+  documents_->Reload();
+  for (const auto& [from, to] : move.notes) RevealPath(collapsed_, to);
+  RefreshSidebar();
+  if (!move.notes.empty()) tree_->Select(Utf(move.notes.front().second));
+  UpdateState();
+}
+
+void MainFrame::TrashNotes(const std::vector<std::string>& ids) {
+  Guard([&] {
+    if (!documents_->SaveAll()) return;
+    std::vector<std::string> deletions;
+    for (const auto& id : ids) {
+      const auto deletion = workspace_.Trash(id);
+      if (!deletion) continue;
+      deletions.push_back(*deletion);
+      if (auto* document = documents_->FindNote(id)) {
+        documents_->Discard(*document);
+      }
+    }
+    RefreshSidebar();
+    Offer(Trn(deletions.size(), "{0} note moved to the trash",
+              "{0} notes moved to the trash"),
+          Tr("Undo"), [this, deletions] {
+            std::size_t back = 0;
+            for (const auto& deletion : deletions) {
+              if (workspace_.RestoreTrashed(deletion)) ++back;
+            }
+            RefreshSidebar();
+            Report(Trn(back, "{0} note is back", "{0} notes are back"));
+          });
+  });
+}
+
+// What Delete does in the list, which keeps the keyboard with the next row.
+void MainFrame::RemoveRow(const ListItem& item) {
+  const std::string key = item.key.utf8_string();
+  if (item.kind == ListItem::Kind::kFolder) return DeleteFolder(key);
+  auto ids = ChosenNotes();
+  if (ids.empty()) ids.push_back(key);
+  std::vector<wxString> gone;
+  for (const auto& id : ids) gone.push_back(Utf(id));
+  const auto next = tree_->Neighbour(gone);
+  ids.size() > 1 ? TrashNotes(ids) : TrashNote(key);
+  tree_->SetFocus();
+  if (next) tree_->Select(next->key, next->kind);
 }
 
 void MainFrame::RenameNote(const std::string& id) {
@@ -1587,6 +1711,18 @@ void MainFrame::SidebarMenu(const ListItem* item) {
           }}});
     return Popup(choices);
   }
+  if (const auto ids = ChosenNotes(); !ids.empty()) {
+    return Popup({{Title(CommandOf(CommandId::kMoveToFolder)),
+                   [this, ids] {
+                     CallAfter([this, ids] {
+                       MoveToFolder(ids);
+                     });
+                   }},
+                  {"", nullptr},
+                  {Tr("Move to Trash"), [this, ids] {
+                     TrashNotes(ids);
+                   }}});
+  }
   Popup({{Tr("Open"),
           [this, key] {
             OpenNote(key);
@@ -1599,6 +1735,12 @@ void MainFrame::SidebarMenu(const ListItem* item) {
          {Tr("Rename..."),
           [this, key] {
             RenameNote(key);
+          }},
+         {Title(CommandOf(CommandId::kMoveToFolder)),
+          [this, key] {
+            CallAfter([this, key] {
+              MoveToFolder({key});
+            });
           }},
          {Tr("Duplicate"),
           [this, key] {

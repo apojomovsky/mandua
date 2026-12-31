@@ -53,6 +53,33 @@ void RevealPath(std::set<std::string>& collapsed, std::string_view path);
 [[nodiscard]] std::set<std::string> AllFolders(
     const std::vector<std::string>& ids);
 
+/** @brief A folder where notes can go. */
+struct FolderChoice {
+  /** @brief Its path; empty for the top level. */
+  std::string path;
+  /** @brief What to show. */
+  std::string label;
+  /** @brief Whether it would be created. */
+  bool created = false;
+};
+
+/** @brief Offers the folders where some notes can go.
+ * @param ids Note identifiers, with empty folders, as for BuildTree.
+ * @param moving The notes. A folder that has them all is not offered.
+ * @param query Words to find, or the path of a new folder.
+ * @return The best first.
+ */
+[[nodiscard]] std::vector<FolderChoice> FoldersFor(
+    const std::vector<std::string>& ids, const std::vector<std::string>& moving,
+    std::string_view query);
+
+/** @brief Tells where notes went.
+ * @param count How many.
+ * @param folder Path of the folder; empty for the top level.
+ * @return Text to show.
+ */
+[[nodiscard]] std::string AboutMove(std::size_t count, std::string_view folder);
+
 /** @brief Gets the folders that were left folded on this device.
  * @param root Notes directory.
  * @return Folder paths; some may no longer exist.

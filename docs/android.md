@@ -23,8 +23,8 @@ notes. It does not update by itself.
   it to another list. The menu makes a new list, and renames one.
 - The button with an arrow and lines, above the list, sorts notes and folders by name or by last
   change.
-- Touch and hold a note or folder to rename it, move it by putting a `/` in its name, or put
-  it in the trash. *Undo* brings it back.
+- Touch and hold a note or folder to rename it or put it in the trash. *Move to Folder...*
+  moves a note; a `/` in the name of a folder moves the folder. *Undo* brings it back.
 - The trash can at the top has [what was deleted](files.md#the-trash), to read, restore or erase.
   Touch and hold to mark several.
 - The magnifying glass finds notes by name and text.

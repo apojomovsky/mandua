@@ -375,6 +375,21 @@ Json RenameNote(Workspace& workspace, const Json& arguments) {
   return result;
 }
 
+Json MoveNotes(Workspace& workspace, const Json& arguments) {
+  const auto ids = arguments.find("ids");
+  if (ids == arguments.end() || !ids->is_array() || ids->empty() ||
+      !std::all_of(ids->begin(), ids->end(), [](const Json& id) {
+        return id.is_string();
+      })) {
+    throw std::invalid_argument("`ids` has to be a list of notes");
+  }
+  const auto move = workspace.MoveNotes(ids->get<std::vector<std::string>>(),
+                                        Text(arguments, "folder"));
+  Json now = Json::array();
+  for (const auto& [before, after] : move.notes) now.push_back(after);
+  return {{"ids", now}, {"updated", move.relinked}};
+}
+
 Json SyncNow(const SyncNotes& sync) {
   const auto report = sync ? sync() : std::nullopt;
   if (!report) {
@@ -592,7 +607,8 @@ Json ExportPdf(const Options& options, const Json& arguments) {
 struct Tool {
   const char* name;
   const char* description;
-  /** @brief Space-separated argument names; a trailing `?` marks optional. */
+  /** @brief Space-separated argument names; a trailing `?` marks optional, and
+   * `[]` a list of texts. */
   const char* arguments;
   bool read_only;
   bool destructive;
@@ -600,7 +616,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 24> kTools = {{
+constexpr std::array<Tool, 25> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
@@ -675,6 +691,11 @@ constexpr std::array<Tool, 24> kTools = {{
      "Rename or move a note, rewriting [[wiki links]] to it. `name` may "
      "include folders, like `work/Plan`.",
      "id name", false, false, RenameNote},
+    {"move_notes",
+     "Move one or several notes to a folder, rewriting [[wiki links]] to them. "
+     "`folder` is created if there is none, and empty means no folder. If one "
+     "cannot be moved, none is.",
+     "ids[] folder", false, false, MoveNotes},
     {"trash_note", "Move a note to the recoverable trash.", "id", false, true,
      TrashNote},
     {"create_folder",
@@ -714,10 +735,16 @@ Json Describe(const Tool& tool) {
     const auto end = std::min(names.find(' '), names.size());
     std::string name(names.substr(0, end));
     names.remove_prefix(std::min(end + 1, names.size()));
+    const bool several = name.ends_with("[]");
+    if (several) name.resize(name.size() - 2);
     if (name.back() == '?') {
       name.pop_back();
     } else {
       required.push_back(name);
+    }
+    if (several) {
+      properties[name] = {{"type", "array"}, {"items", {{"type", "string"}}}};
+      continue;
     }
     properties[name] = {{"type", "string"}};
   }

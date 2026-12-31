@@ -59,6 +59,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kNewList, "", "", &MainFrame::NewListCommand},
       {CommandId::kSave, "Ctrl+S", "", &MainFrame::SaveCommand},
       {CommandId::kRename, "F2", "", &MainFrame::RenameCommand},
+      {CommandId::kMoveToFolder, "", "", &MainFrame::MoveToFolderCommand},
       {CommandId::kDuplicate, "", "", &MainFrame::DuplicateCommand},
       {CommandId::kOtherVersion, "", "", &MainFrame::OtherVersionCommand},
       {CommandId::kKeepVersion, "", "", &MainFrame::KeepVersionCommand},
@@ -336,6 +337,14 @@ void MainFrame::RenameCommand() {
   if (auto* document = Current()) RenameNote(document->Id());
 }
 
+void MainFrame::MoveToFolderCommand() {
+  auto ids = ChosenNotes();
+  if (auto* document = Current(); ids.empty() && document != nullptr) {
+    ids.push_back(document->Id());
+  }
+  if (!ids.empty()) MoveToFolder(ids);
+}
+
 void MainFrame::DuplicateCommand() {
   if (auto* document = Current()) DuplicateNote(document->Id());
 }
@@ -385,6 +394,8 @@ void MainFrame::KeepVersionCommand() {
 }
 
 void MainFrame::TrashCommand() {
+  const auto ids = ChosenNotes();
+  if (!ids.empty()) return TrashNotes(ids);
   if (auto* document = Current()) TrashNote(document->Id());
 }
 

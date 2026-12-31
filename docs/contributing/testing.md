@@ -11,6 +11,7 @@ The commands are in [AGENTS.md](../../AGENTS.md#commands).
 - GitHub tests the Android app without a phone; the emulated ones run there only at night. If you
   touch `apps/android` or what the core gives it, run the phone tests that your change can affect.
 - After merging changes to other files, compile and run the tests nearby. No need for all.
+- A test with a tight time limit has the label `[time]`, which runs it with no other beside it.
 - Tests with a time limit fail on a busy computer. Run them again alone before believing it, and
   never raise the limit to get a pass. Look at `docker ps` before starting something heavy.
 - If a build stops with an error, the tests that follow are running an old program.
