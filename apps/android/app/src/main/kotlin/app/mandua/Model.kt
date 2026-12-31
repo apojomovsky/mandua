@@ -845,8 +845,9 @@ class Model(
 
     // The app.
 
-    fun change(settings: Settings) = change {
-        val now = core { changeSettings(settings) }
+    /** Changes the settings as they are by then, as one before may not have been kept yet. */
+    fun set(what: Settings.() -> Settings) = change {
+        val now = core { changeSettings(_settings.value.what()) }
         _settings.value = now
         _colours.value = core { colours() }
         readLinks()
@@ -878,8 +879,8 @@ class Model(
     /** Fails with a [CoreException] if its file has something wrong. */
     suspend fun pdfFormat(): PdfFormat = core { pdfFormat() }
 
-    fun change(format: PdfFormat, done: (PdfFormat) -> Unit) = change {
-        done(core { changePdfFormat(format) })
+    fun setPdf(what: PdfFormat.() -> PdfFormat, done: (PdfFormat) -> Unit) = change {
+        done(core { changePdfFormat(pdfFormat().what()) })
     }
 
     /** Turns the open note, saved or not, into a file in an own [folder], emptied before. */
