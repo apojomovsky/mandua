@@ -263,9 +263,9 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
        },
        [this](const std::string& copy) {
          notice_ =
-             Tr("This note changed on disk. Your version is in \"{0}\" (Esc to "
-                "dismiss)",
-                Utf(copy));
+             Tr("{0}: changed on disk. Pick which one to keep. Nothing is kept "
+                "before that. Your version is in \"{1}\" (Esc to dismiss)",
+                Utf(Current() != nullptr ? Current()->Id() : copy), Utf(copy));
          Report("");
          RefreshSidebar();
        },

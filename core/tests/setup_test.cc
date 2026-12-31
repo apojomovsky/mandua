@@ -88,7 +88,7 @@ TEST_CASE("setup: a first device creates the vault and another joins it") {
   CHECK(Wait(setup).step == SetupStep::kUnlock);
   CHECK_FALSE(setup.State().combines);
   setup.Unlock("wrong horse");
-  CHECK_THAT(Wait(setup).error, ContainsSubstring("Wrong passphrase"));
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("not the passphrase"));
   CHECK(setup.State().step == SetupStep::kUnlock);
   CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
   setup.Unlock(kPassphrase);
@@ -192,7 +192,7 @@ TEST_CASE("setup: after version 0.1.0 only the passphrase is asked for") {
   CHECK(mandua::sync::TextOf(setup.State()).title ==
         "Enter your passphrase once");
   setup.Unlock("wrong horse");
-  CHECK_THAT(Wait(setup).error, ContainsSubstring("Wrong passphrase"));
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("not the passphrase"));
   setup.Unlock(kPassphrase);
   CHECK(Wait(setup).step == SetupStep::kDone);
   Synchronize(folder.Path());

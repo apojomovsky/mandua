@@ -107,7 +107,8 @@ void Joiner::LetIn() {
   // That one was removed.
   renew();
   if (!present()) {
-    throw std::runtime_error(Tr("The server is busy; try again"));
+    throw std::runtime_error(
+        Tr("Your always-on device is busy; try again in a while"));
   }
 }
 
@@ -141,7 +142,8 @@ void Joiner::Repair() {
                               impl_->lock_secret);
     }
   }
-  throw std::runtime_error(Tr("The server is busy; try again"));
+  throw std::runtime_error(
+      Tr("Your always-on device is busy; try again in a while"));
 }
 
 bool Joiner::Enter() {

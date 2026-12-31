@@ -208,7 +208,8 @@ std::string_view TakePart(std::string_view& payload) {
     length = (length << 8U) | static_cast<unsigned char>(payload[i]);
   }
   if (payload.size() < 4 || length > payload.size() - 4) {
-    throw std::runtime_error(Tr("The server returned malformed content"));
+    throw std::runtime_error(
+        Tr("Your always-on device sent something that cannot be read"));
   }
   const auto part = payload.substr(4, length);
   payload.remove_prefix(4 + part.size());
@@ -299,7 +300,8 @@ class Run {
     const auto vault = remote_.Vault();
     if (!vault || vault->id != key_.vault_id) {
       throw std::runtime_error(
-          Tr("The server holds another vault; run sync setup again"));
+          Tr("Your always-on device already holds the notes of another folder. "
+             "Use a device that holds none."));
     }
     RefuseEmptied();
     if (!IsGone(root_)) GuardFolder(root_);
@@ -326,7 +328,8 @@ class Run {
 
   [[noreturn]] static void TellEmptied() {
     throw std::runtime_error(
-        Tr("Every synchronized file is gone; is this the right directory?"));
+        Tr("Every note that was synchronized is gone; is this the right "
+           "folder?"));
   }
 
   // A disk that is not connected deleted nothing.
@@ -486,12 +489,12 @@ class Run {
       throw Damaged(TellDamaged());
     }
     if (ObjectId(key_, version.path) != id) {
-      throw Damaged(Tr("The server returned an unsafe file name"));
+      throw Damaged(Tr("Your always-on device sent an unsafe file name"));
     }
     if (!IsSafeRelativePath(version.path)) {
       throw LeftAlone(
           AllowedOnWindows(version.path)
-              ? Tr("The server returned an unsafe file name")
+              ? Tr("Your always-on device sent an unsafe file name")
               : Tr("{0}: Windows does not allow this name", version.path));
     }
     return version;
@@ -722,7 +725,7 @@ class Run {
         id, base, Seal(key_, id, Pack(path, content, versions, date)));
     if (!revision) {
       report_.pending.push_back(
-          Tr("{0}: changed on the server meanwhile", path));
+          Tr("{0}: changed on another device meanwhile", path));
       return;
     }
     // Otherwise somebody else sent something in between.

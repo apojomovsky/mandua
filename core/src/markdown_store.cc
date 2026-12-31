@@ -79,7 +79,7 @@ MarkdownStore::MarkdownStore(std::filesystem::path root)
   CreateFolders(root_);
   if (!std::filesystem::is_directory(root_)) {
     throw std::filesystem::filesystem_error(
-        Tr("Note root is not a directory"), root_,
+        Tr("The notes folder is not a folder"), root_,
         std::make_error_code(std::errc::not_a_directory));
   }
 }
@@ -94,8 +94,7 @@ std::filesystem::path MarkdownStore::NotePath(std::string_view id) const {
     const auto status = std::filesystem::symlink_status(parent);
     if (std::filesystem::exists(status) &&
         !std::filesystem::is_directory(status)) {
-      throw std::runtime_error(
-          Tr("Note folder is not a directory: {0}", parent.string()));
+      throw std::runtime_error(Tr("{0} is not a folder", parent.string()));
     }
   }
   return root_ / relative;

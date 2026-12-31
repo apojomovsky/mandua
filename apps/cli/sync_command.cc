@@ -180,7 +180,8 @@ int SyncCommand(const std::filesystem::path& root,
   } else {
     config = sync::LoadConfig(root);
     if (!config) {
-      std::cerr << Tr("These notes are not connected to a server yet. To do "
+      std::cerr << Tr("These notes are not connected to an always-on device "
+                      "yet. To do "
                       "it: mandua connect")
                 << '\n';
       return 1;

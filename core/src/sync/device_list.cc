@@ -87,7 +87,9 @@ void DeviceList::Run(std::function<void(Remote&, VaultKey&)> work) {
       if (devices) {
         KeepDevices(root_, config->key, *devices, now);
       } else {
-        error = Tr("The server needs an update to tell which devices use it");
+        error =
+            Tr("Your always-on device needs an update to tell which devices "
+               "use it");
       }
     } catch (const Unreachable&) {
       unreachable = true;

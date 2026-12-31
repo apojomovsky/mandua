@@ -593,7 +593,11 @@ class Model(
             core { show(saved.id) }
             loadTree(saved.id)
             say(
-                tr("{0} changed somewhere else. What you wrote is in {1}", open.name, saved.id),
+                tr(
+                    "{0}: changed on disk. Pick which one to keep. Nothing is kept before that. What you wrote is in {1}",
+                    open.name,
+                    saved.id,
+                ),
                 warning = true,
                 lasting = true,
             )

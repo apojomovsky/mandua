@@ -215,7 +215,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   REQUIRE(app.Shows("Unlock your notes"));
   app.Type("wrong horse");
   app.Press(Event::Return);
-  CHECK(app.Shows("Wrong passphrase"));
+  CHECK(app.Shows("That is not the passphrase of your notes"));
   CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
   app.Press(Event::Backspace, 11);
   app.Type(kPassphrase);

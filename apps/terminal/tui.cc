@@ -4266,8 +4266,11 @@ class Tui : public ftxui::ComponentBase {
       if (result && result->conflict) {
         if (!chosen_.folder) chosen_.path = result->id;
         Relist();
-        notice_ = Tr("Changed on disk! Your version is in {0} (Esc to dismiss)",
-                     result->id);
+        notice_ =
+            Tr("{0}: changed on disk. Pick which one to keep. Nothing "
+               "is kept before that. Your version is in {1} (Esc to "
+               "dismiss)",
+               tab_->session.Id(), result->id);
       }
       if (result) RefreshBoard();
       return true;

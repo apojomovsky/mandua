@@ -23,7 +23,8 @@ Versions Versions::Read(std::string_view text) {
         colon == std::string_view::npos ||
         std::from_chars(line.data() + colon + 1, end, count).ptr != end ||
         count <= 0) {
-      throw std::runtime_error(Tr("The server returned malformed content"));
+      throw std::runtime_error(
+          Tr("Your always-on device sent something that cannot be read"));
     }
     versions.last_[std::string(line.substr(0, colon))] = count;
     text.remove_prefix(line.size() + 1);
