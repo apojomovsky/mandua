@@ -62,6 +62,14 @@ Document::Document(wxWindow* parent, EditSession session,
       session_(std::move(session)),
       settings_(settings),
       root_(std::move(root)),
+      versions_(new VersionBar(
+          this,
+          [this] {
+            if (choose_) choose_(false);
+          },
+          [this] {
+            if (choose_) choose_(true);
+          })),
       formats_(new FormatBar(
           this,
           [this](markdown::Format format) {
@@ -76,6 +84,7 @@ Document::Document(wxWindow* parent, EditSession session,
   views_ = new wxBoxSizer(wxHORIZONTAL);
   views_->Add(editor_view_, 1, wxEXPAND);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
+  sizer->Add(versions_, 0, wxEXPAND);
   sizer->Add(formats_, 0, wxEXPAND | wxTOP, Px(this, 4));
   gap_ = sizer->AddSpacer(Px(this, 18));
   sizer->Add(views_, 1, wxEXPAND);
@@ -101,12 +110,17 @@ void Document::Restyle() {
   }
   editor_->ApplyAppearance(settings_);
   editor_->SetVim(settings_.vim_mode);
+  versions_->Restyle();
   formats_->Restyle();
   formats_->SetIndent(editor_->Indent());
   PlaceFormats();
   if (divider_ != nullptr) divider_->SetBackgroundColour(Colours().border);
   Render();
   Refresh();
+}
+
+void Document::SetVersions(std::size_t count) {
+  if (versions_->SetCount(count)) Layout();
 }
 
 void Document::PlaceFormats() {
@@ -449,6 +463,14 @@ void Documents::Watch(Document& document) {
   });
   editor.OnAgain([this](const Due& next) {
     if (handlers_.again) handlers_.again(next);
+  });
+  page->OnVersions([this, page](bool keep) {
+    // It may close the page, which has to be out of its button by then.
+    CallAfter([this, page, keep] {
+      if (!Contains(page) || !handlers_.version) return;
+      ShowTab(*page);
+      handlers_.version(*page, keep);
+    });
   });
   page->OnSetDate([this, page] {
     // Not while the click is being handled.

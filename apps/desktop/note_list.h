@@ -28,6 +28,8 @@ struct ListItem {
   wxString label;
   /** @brief Secondary text drawn on the right. */
   wxString detail;
+  /** @brief Whether that text is a warning. */
+  bool warns = false;
   /** @brief Indentation level. */
   int depth = 0;
   /** @brief For folders, whether the contents are shown. */

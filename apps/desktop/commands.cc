@@ -18,6 +18,7 @@
 #include "mandua/fuzzy.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/text.h"
 
 #include "desktop/about_dialog.h"
@@ -57,6 +58,8 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kSave, "Ctrl+S", "", &MainFrame::SaveCommand},
       {CommandId::kRename, "F2", "", &MainFrame::RenameCommand},
       {CommandId::kDuplicate, "", "", &MainFrame::DuplicateCommand},
+      {CommandId::kOtherVersion, "", "", &MainFrame::OtherVersionCommand},
+      {CommandId::kKeepVersion, "", "", &MainFrame::KeepVersionCommand},
       {CommandId::kContainingFolder, "Shift+Alt+R", "",
        &MainFrame::ContainingFolderCommand},
       {CommandId::kExportPdf, "", "", &MainFrame::ExportPdfCommand},
@@ -330,6 +333,50 @@ void MainFrame::RenameCommand() {
 
 void MainFrame::DuplicateCommand() {
   if (auto* document = Current()) DuplicateNote(document->Id());
+}
+
+void MainFrame::OtherVersionCommand() {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const auto others = workspace_.OtherVersions(document->Id());
+  if (others.empty()) return Report(Tr("This note has only one version"));
+  // With several, each time the next one.
+  const auto next =
+      std::upper_bound(others.begin(), others.end(), document->Id());
+  if (auto* other = OpenNote(next == others.end() ? others.front() : *next)) {
+    other->Focus();
+  }
+}
+
+void MainFrame::KeepVersionCommand() {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const std::string id = document->Id();
+  const auto others = workspace_.OtherVersions(id);
+  if (others.empty()) return Report(Tr("This note has only one version"));
+  if (!documents_->SaveAll()) return;
+  const auto [question, details] = AskToKeep(id, others);
+  if (!Question(this, Utf(question),
+                {Utf(question), Utf(details), '&' + Tr("Keep This Version"),
+                 Tr("Cancel")})
+           .Ask()) {
+    return;
+  }
+  // It may have changed while it was asked.
+  if (!documents_->SaveAll()) return;
+  const auto kept = workspace_.KeepVersion(id);
+  documents_->Reload();
+  if (kept != id) documents_->Open(kept, /*preview=*/false);
+  for (const auto& gone : others) {
+    auto* tab = documents_->FindNote(gone);
+    if (tab != nullptr && gone != kept) documents_->Discard(*tab);
+  }
+  if (auto* tab = documents_->FindNote(id); tab != nullptr && kept != id) {
+    documents_->Discard(*tab);
+  }
+  RefreshSidebar();
+  tree_->Select(Utf(kept));
+  Report(Tr("Only one version of {0} is left", Utf(kept)));
 }
 
 void MainFrame::TrashCommand() {

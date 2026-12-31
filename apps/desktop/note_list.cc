@@ -428,7 +428,9 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
     const wxString detail = wxControl::Ellipsize(
         item.detail, dc, wxELLIPSIZE_START, pill.width / 2);
     detail_width = dc.GetTextExtent(detail).GetWidth() + Px(this, 8);
-    dc.SetTextForeground(selected ? Colours().text : Colours().muted);
+    dc.SetTextForeground(item.warns ? Colours().warning
+                         : selected ? Colours().text
+                                    : Colours().muted);
     dc.DrawText(detail, right - detail_width + Px(this, 8), text_top);
   }
   const wxColour muted = selected ? Colours().text : Colours().muted;

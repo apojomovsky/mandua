@@ -21,6 +21,10 @@ enum class CommandId : std::uint8_t {
   kSave,
   kRename,
   kDuplicate,
+  /** @brief Shows the other version of a note that has two. */
+  kOtherVersion,
+  /** @brief Leaves the note with only the version that is open. */
+  kKeepVersion,
   kContainingFolder,
   kExportPdf,
   /** @brief Writes all notes to one file. */
@@ -186,6 +190,8 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kSave, "Save", {App::kPhone, "Notes are saved by themselves"}},
     {CommandId::kRename, "Rename Note"},
     {CommandId::kDuplicate, "Duplicate Note"},
+    {CommandId::kOtherVersion, "See the Other Version"},
+    {CommandId::kKeepVersion, "Keep This Version..."},
     {CommandId::kContainingFolder,
      "Open Containing Folder",
      {App::kTerminal | App::kPhone, "There may be no file manager to open"}},

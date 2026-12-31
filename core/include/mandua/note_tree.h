@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <set>
 #include <string>
 #include <string_view>
@@ -17,6 +18,9 @@ struct TreeRow {
   int depth;
   /** @brief True for folders. */
   bool folder;
+  /** @brief How many versions the note has, if it changed in several places at
+   * once; see CountVersions(). Otherwise 0. */
+  std::size_t versions = 0;
 };
 
 /** @brief Builds the visible rows of a folder tree.

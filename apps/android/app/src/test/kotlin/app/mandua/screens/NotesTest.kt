@@ -187,6 +187,33 @@ class NotesTest : Screen() {
     }
 
     @Test
+    fun `a note with two versions says so until one is kept`() {
+        newNote("Plan")
+        type("theirs")
+        press("Back")
+        newNote("Plan-conflict")
+        type("mine")
+        press("Back")
+        until("both are marked") {
+            rule.onAllNodes(hasText("2 versions")).fetchSemanticsNodes().size == 2
+        }
+        tap("Plan")
+        text("This note has two versions. It was changed in two places at once.")
+        says("theirs")
+        tap("See the Other One")
+        says("mine")
+        tap("Keep This One...")
+        text("Keep this version?")
+        tap("Keep This Version")
+        gone(startingWith("two versions"))
+        says("mine")
+        press("Back")
+        gone(hasText("Plan-conflict"))
+        gone(hasText("2 versions"))
+        text("Plan")
+    }
+
+    @Test
     fun `what was deleted is read and restored`() {
         for (name in listOf("Boiler", "Receipt")) {
             newNote(name)

@@ -94,13 +94,12 @@ SyncMessage SyncNews::Read(const AutoStatus& status) {
     if (message.text.empty() && back) message.text = Tr("Up to date again");
     asked_ = false;
     if (report.conflicts.size() == 1) {
-      message.notice =
-          Tr("Edited on two devices: your version is in {0} (Esc to dismiss)",
-             Name(report.conflicts[0]));
+      message.notice = Tr("Edited on two devices: your version is in {0}",
+                          Name(report.conflicts[0]));
     } else if (!report.conflicts.empty()) {
       message.notice =
           Tr("{0} files were edited on two devices: your versions end in "
-             "-conflict (Esc to dismiss)",
+             "-conflict",
              report.conflicts.size());
     }
   }

@@ -30,6 +30,7 @@ import app.mandua.core.TrashPeriod
 import app.mandua.core.TrashedRow
 import app.mandua.core.TrashedText
 import app.mandua.core.Tree
+import app.mandua.core.Versions
 import app.mandua.core.tr
 import app.mandua.core.trn
 import java.io.Closeable
@@ -101,6 +102,7 @@ class Model(
     private val _note = MutableStateFlow<OpenNote?>(null)
     private val _found = MutableStateFlow(Findings(emptyList(), exists = true))
     private val _backlinks = MutableStateFlow<List<Backlink>>(emptyList())
+    private val _versions = MutableStateFlow(Versions())
     private val _settings = MutableStateFlow(notebook.followSystem(systemLight))
     private val _colours = MutableStateFlow(notebook.colours())
     private val _sync = MutableStateFlow(SyncState())
@@ -123,6 +125,8 @@ class Model(
     val note: StateFlow<OpenNote?> = _note.asStateFlow()
     val found: StateFlow<Findings> = _found.asStateFlow()
     val backlinks: StateFlow<List<Backlink>> = _backlinks.asStateFlow()
+    /** The other versions of the open note. */
+    val versions: StateFlow<Versions> = _versions.asStateFlow()
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     val colours: StateFlow<Colours> = _colours.asStateFlow()
     val sync: StateFlow<SyncState> = _sync.asStateFlow()
@@ -210,6 +214,7 @@ class Model(
         val collapsed = _tree.value.collapsed
         _tree.value = core { tree(collapsed, reveal) }
         _tasks.value = core { tasks() }
+        readVersions()
         remindSoon()
     }
 
@@ -494,6 +499,30 @@ class Model(
         edited = null
         _note.value = OpenNote(read.id, read.text, read.readOnly, ++loads, at)
         readLinks()
+        readVersions()
+    }
+
+    private suspend fun readVersions() {
+        val id = _note.value?.id
+        _versions.value = if (id == null) Versions() else core { versions(id) }
+    }
+
+    /** Shows another version of the open note; with several, each time the next one. */
+    fun otherVersion() = change {
+        val id = _note.value?.id ?: return@change
+        val others = _versions.value.others
+        if (others.isEmpty()) return@change say(tr("This note has only one version"))
+        if (saveNow()) load(others.firstOrNull { it > id } ?: others.first())
+    }
+
+    /** Leaves only the version that is open; the others go to the trash. */
+    fun keepVersion() = change {
+        if (!saveNow()) return@change
+        val id = _note.value?.id ?: return@change
+        val kept = core { keepVersion(id) }
+        loadTree(kept)
+        load(kept, at = null)
+        say(tr("Only one version of {0} is left", kept))
     }
 
     private suspend fun readLinks() {
@@ -506,6 +535,7 @@ class Model(
         edited = null
         _note.value = null
         _backlinks.value = emptyList()
+        _versions.value = Versions()
         core { show("") }
     }
 
