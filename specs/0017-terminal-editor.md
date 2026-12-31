@@ -36,7 +36,7 @@ belong to the terminal, and are left out.
 | `Ctrl+A` | Select everything |
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
-| `Tab`, `Shift+Tab` | Indent, unindent |
+| `Tab`, `Shift+Tab` | Move an item of a list in or out; elsewhere, indent or unindent |
 | `Ctrl+F` | Find in the note; `Enter` and the arrows go on, `Esc` stops |
 | `Ctrl+T` | Format: one more key picks what to apply, or ticks a task |
 | `[[` | Offers note names |

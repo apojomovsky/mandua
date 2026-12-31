@@ -95,7 +95,9 @@ TEST_CASE("items: several move together") {
   CHECK(Out("- a\n|  - b\n  - c|\n  - d") == "- a\n|- b\n- c|\n  - d");
   // One below another chosen one moves only with it.
   CHECK(In("- a\n|- b\n  - c|") == "- a\n|  - b\n    - c|");
-  // Text between lists stays.
+  // Text after a list, or between two, stays.
+  CHECK(In("- a\n- b|\nend") == "- a\n  - b|\nend");
+  CHECK_FALSE(HasItems("- a\nend", 7, 7));
   CHECK(In("- a\n|- b\n\ntext\n\n- c\n- d|") ==
         "- a\n|  - b\n\ntext\n\n- c\n- d|");
 }
@@ -129,7 +131,8 @@ TEST_CASE("items: erasing where the text begins takes the mark away") {
   CHECK(erase("- a\n  - |b") == "- a\n  |b");
   CHECK(erase("> - |b") == "> |b");
   CHECK(erase("- b|") == "nothing");
-  CHECK(erase("|- b") == "nothing");
+  // Before it too, instead of joining it to the line above.
+  CHECK(erase("- a\n|- b") == "- a\n|b");
   CHECK(erase("- [ |] b") == "nothing");
   CHECK(erase("text|") == "nothing");
   CHECK(erase("```\n- |b\n```") == "nothing");

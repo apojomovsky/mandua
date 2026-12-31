@@ -51,6 +51,8 @@
   *Undo* takes it back. On the desktop, `Ctrl` or `Shift` with a click chooses several notes to move or
   delete together, dragging reaches folders out of sight, and `Delete` goes on to the next note.
 - *Reopen Closed Tab* is in the *Go* menu, with the other commands of tabs.
+- `Tab` and `Shift+Tab` move the items of a list in and out, with what is below them, and numbers count again.
+  The phone has two buttons for it. `Backspace` where an item begins takes its whole mark away.
 
 ## 0.1.1
 

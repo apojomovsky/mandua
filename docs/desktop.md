@@ -27,6 +27,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `F2` | Rename the note; `/` moves it to a folder |
 | `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
 | `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, ticking a task and more. The letters are shown below |
+| `Tab`, `Shift+Tab` | In a list, move an item in or out, with what is below it |
 | `Ctrl+E` | Set or remove the [date of a task](writing.md#tasks-with-a-date) |
 | `Alt+Home` | *Home* |
 | `Ctrl+G` | [*Tasks*](writing.md#tasks-and-lists); again, back to the notes |

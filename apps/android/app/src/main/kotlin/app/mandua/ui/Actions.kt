@@ -337,6 +337,8 @@ class Actions(
             Command.Bullets,
             Command.Numbers,
             Command.Tasks,
+            Command.Indent,
+            Command.Outdent,
             Command.SetDate,
             Command.Quote,
             Command.FollowLink -> editing?.invoke(command)

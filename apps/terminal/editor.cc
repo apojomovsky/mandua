@@ -1020,6 +1020,11 @@ void Editor::Insert(std::string_view text) {
 
 void Editor::Erase(bool forward) {
   if (Selected()) return Insert("");
+  if (const auto edit =
+          forward ? std::nullopt : markdown::EraseMark(text_, cursor_)) {
+    return Replace(edit->begin, edit->end, edit->text, edit->selection_end,
+                   Kind::kOther);
+  }
   const auto begin = forward ? cursor_ : Previous(cursor_);
   const auto end = forward ? Next(cursor_) : cursor_;
   // Text would join the first or last line of a drawing, unseen.
@@ -1070,6 +1075,14 @@ void Editor::Paste(std::string_view text) {
 
 void Editor::Indent(bool more) {
   Sync();
+  const auto from = Selected() ? select_begin_ : cursor_;
+  const auto to = Selected() ? select_end_ : cursor_;
+  if (markdown::HasItems(text_, from, to)) {
+    const auto format =
+        more ? markdown::Format::kIndent : markdown::Format::kOutdent;
+    if (markdown::ApplyFormat(format, text_, from, to)) Apply(format);
+    return;
+  }
   const auto unit = static_cast<std::size_t>(settings_.tab_width);
   const auto first = LineOf(Selected() ? select_begin_ : cursor_);
   // A selection ending where a line starts does not include that line.

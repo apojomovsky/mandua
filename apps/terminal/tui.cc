@@ -3419,6 +3419,8 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+T l", &Tui::Format<Format::kBullets>, CommandId::kBullets, 0},
         {"Ctrl+T n", &Tui::Format<Format::kNumbers>, CommandId::kNumbers, 0},
         {"Ctrl+T c", &Tui::Format<Format::kTasks>, CommandId::kTasks, 0},
+        {"Tab", &Tui::Format<Format::kIndent>, CommandId::kIndent, 0},
+        {"Shift+Tab", &Tui::Format<Format::kOutdent>, CommandId::kOutdent, 0},
         {"Ctrl+E", &Tui::SetDate, CommandId::kSetDate, 0},
         {"", &Tui::AskList, CommandId::kFileTask, 0},
         {"Del", &Tui::DeleteTask, CommandId::kDeleteTask, 0},

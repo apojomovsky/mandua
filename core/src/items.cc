@@ -107,7 +107,9 @@ class List {
       const bool selected =
           begin == end ? begin >= line.range.begin && begin <= line.range.end
                        : line.range.begin < end && line.range.end >= begin;
-      if (selected && !line.blank && !line.code) chosen.insert(line.owner);
+      if (selected && !line.blank && !line.code && !Loose(line)) {
+        chosen.insert(line.owner);
+      }
     }
     std::vector<std::size_t> top;
     for (const auto item : chosen) {
@@ -153,7 +155,8 @@ class List {
           return Lead(line).find('\t') != kNone;
         });
     for (const Line& line : lines_) {
-      if (line.blank) continue;
+      // Text at the edge looks apart from the list, and stays.
+      if (line.blank || Loose(line)) continue;
       const Item& item = items_[line.owner];
       const auto start = line.range.begin + line.marks.quote;
       if (line.item) {
@@ -383,7 +386,7 @@ std::optional<TextEdit> EraseMark(std::string_view source, std::size_t cursor) {
   const Marks marks =
       ReadMarks(source.substr(line.begin, line.end - line.begin));
   if ((marks.mark != Mark::kBullet && marks.mark != Mark::kNumber) ||
-      cursor != line.begin + marks.text) {
+      (cursor != line.begin + marks.text && cursor != line.begin)) {
     return std::nullopt;
   }
   const LiveView view = ViewLive(source);
@@ -393,7 +396,7 @@ std::optional<TextEdit> EraseMark(std::string_view source, std::size_t cursor) {
   // Below another item it is still text of that one.
   const bool nested = marks.begin >= marks.quote + 2;
   const auto from = line.begin + (nested ? marks.begin : marks.quote);
-  return TextEdit{from, cursor, "", from, from};
+  return TextEdit{from, line.begin + marks.text, "", from, from};
 }
 
 }  // namespace mandua::markdown

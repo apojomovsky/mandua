@@ -114,6 +114,9 @@ private class Editing(private val actions: Actions) : EditorHost {
 
     override fun newLine(text: String, cursor: Int): TextEdit? = actions.model.newLine(text, cursor)
 
+    override fun eraseMark(text: String, cursor: Int): TextEdit? =
+        actions.model.eraseMark(text, cursor)
+
     override fun typedDate(text: String, at: Int): TypedDate? = actions.model.typedDate(text, at)
 
     override fun tick(text: String, at: Int): TextEdit? = actions.model.tickAt(text, at)
@@ -637,6 +640,8 @@ private fun Formats(actions: Actions, editing: Editing) {
                 Command.Bullets to R.drawable.icon_bullets,
                 Command.Numbers to R.drawable.icon_numbers,
                 Command.Tasks to R.drawable.icon_tasks,
+                Command.Indent to R.drawable.icon_indent,
+                Command.Outdent to R.drawable.icon_outdent,
                 Command.SetDate to R.drawable.icon_calendar,
                 Command.Quote to R.drawable.icon_quote,
                 Command.InsertFile to R.drawable.icon_attach,

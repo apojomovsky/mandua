@@ -104,8 +104,8 @@ struct TextEdit {
 [[nodiscard]] bool HasItems(std::string_view source, std::size_t begin,
                             std::size_t end);
 
-/** @brief Works out what erasing backwards does where the text of an item
- * begins.
+/** @brief Works out what erasing backwards does where an item begins, before
+ * its mark or after it.
  * @param source Note contents.
  * @param cursor Where to erase.
  * @return Change that takes its whole mark away, or an empty optional anywhere

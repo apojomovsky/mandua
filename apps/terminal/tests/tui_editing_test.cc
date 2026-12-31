@@ -172,8 +172,15 @@ TEST_CASE("terminal: lists continue, and tab indents") {
   bench.Press(Event::Return).Press(Event::Return);
   CHECK(bench.Saved() == "- [x] one\n- [ ] two\n\n");
   bench.Press(kCtrlHome).Press(kShiftDown, 2).Press(Event::Tab);
-  CHECK(bench.Saved() == "    - [x] one\n    - [ ] two\n\n");
+  // The first one has nothing to go below.
+  CHECK(bench.Saved() == "- [x] one\n- [ ] two\n\n");
+  bench.Press(kCtrlHome).Press(Event::ArrowDown).Press(Event::Tab);
+  CHECK(bench.Saved() == "- [x] one\n  - [ ] two\n\n");
   bench.Press(Event::TabReverse);
+  CHECK(bench.Saved() == "- [x] one\n- [ ] two\n\n");
+  bench.Press(Event::Home).Press(Event::Backspace);
+  CHECK(bench.Saved() == "- [x] one\ntwo\n\n");
+  bench.Press(Event::CtrlZ);
   CHECK(bench.Saved() == "- [x] one\n- [ ] two\n\n");
   bench.Press(kCtrlEnd);
   Type(bench.tui, "a");
