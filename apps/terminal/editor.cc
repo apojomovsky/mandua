@@ -1526,6 +1526,8 @@ bool Editor::HandleKey(const Event& event) {
   }
   if (event == Event::CtrlC || event == Event::CtrlX) {
     Copy();
+    // A terminal may refuse the text, so having taken it is told.
+    if (event == Event::CtrlC && Selected()) message_ = Tr("Copied");
     if (event == Event::CtrlX && Selected() && !read_only_) {
       if (!Inserting()) vim_.Reset();
       Insert("");

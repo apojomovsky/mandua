@@ -288,6 +288,8 @@ std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
     mouse.Set(taken);
   };
   screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(), host));
+  // The cursor that the user had chosen, and not the usual one.
+  std::cout << "\x1b[0 q" << std::flush;
   workspace.OnChange({});
   mandua::KeepNotesFolder(root);
   return next;

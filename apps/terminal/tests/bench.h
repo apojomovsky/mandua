@@ -40,9 +40,10 @@ inline void Type(const ftxui::Component& tui, const std::string& text) {
   }
 }
 
-// Changes the first of the settings.
+// Changes the setting of Vim modes, the second of the settings.
 inline void ToggleVim(const ftxui::Component& tui) {
   Type(tui, ",");
+  tui->OnEvent(Event::ArrowDown);
   tui->OnEvent(Event::Return);
   tui->OnEvent(Event::Escape);
 }

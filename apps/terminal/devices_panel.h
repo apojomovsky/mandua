@@ -25,6 +25,11 @@ class DevicesPanel : public ftxui::ComponentBase {
    */
   DevicesPanel(const std::filesystem::path& root, std::function<void()> wake);
 
+  /** @brief Tells which keys do something now.
+   * @return One line.
+   */
+  [[nodiscard]] std::string Keys() const;
+
   /** @brief Tells whether the user is done with it.
    * @return True once it can be removed.
    */
