@@ -106,8 +106,7 @@ text "journal/Today"
 shot 02-new-note
 key Return
 text "Che ra'y, mandu'a: ñandutí"
-sleep 1.5
-grep -q "ñandutí" "$notes/journal/Today.md" || fail "autosave did not write"
+eventually grep -q "ñandutí" "$notes/journal/Today.md"
 grep -q "^# Today$" "$notes/journal/Today.md" || fail "heading missing"
 
 key ctrl+p

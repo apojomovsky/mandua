@@ -62,11 +62,13 @@ GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore many)
 GUI_SMOKE := $(addprefix gui-smoke-,notes vim workbench preview attachments links)
 GUI_FOLDERS := $(addprefix gui-folders-,files move group sort)
 # Their notes are in memory, so that a busy disk does not delay the tests.
+# The programs that the tests of the desktop open; memory-test has others.
+PROGRAMS := .build
 GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
-	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
+	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(CHECKING) $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage lint texts format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test lint texts format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -74,6 +76,7 @@ help:
 	  'tui        Open the terminal app (NOTES=dir)' \
 	  'android    Open the Android app in an emulated phone' \
 	  'android-apk      Build the Android app to install it on a phone' \
+	  'memory-test      Look for mistakes with memory in the unit tests and in some of the desktop' \
 	  'coverage   Measure how much of the core the unit tests run, into .build/site/coverage' \
 	  'windows-trial    Build a trial of the desktop app for Windows or Wine' \
 	  'android-reset    Forget the emulated phone with its notes' \
@@ -293,6 +296,33 @@ coverage: configure | .build/passwd
 	  ctest --test-dir .build/coverage --output-on-failure --no-tests=error -j8 -LE time -E 'is fast$$'
 	$(DOCKER_RUN) python3 scripts/coverage.py .build/coverage .build/site/coverage "$(COMMIT)"
 
+# The tests with programs that tell of any mistake with memory, even if nothing seems to fail. GCC
+# compiles them, as it brings what that needs. Without the test that limits the memory of the
+# program that reminds, and without looking for what is never freed, as GTK keeps a lot. Other
+# undefined behaviour is only printed, so a program stops there, for its test to fail. Not `vptr`:
+# wxDynamicCast converts a pointer before it asks what it is.
+MEMORY := .build/memory
+MEMORY_OPTIONS = -e ASAN_OPTIONS=detect_leaks=0:log_path=/workspace/$(MEMORY)/reports/memory \
+	  -e UBSAN_OPTIONS=print_stacktrace=1
+memory-test: configure | .build/passwd
+	@rm -rf $(MEMORY)/reports && mkdir -p $(MEMORY)/reports
+	$(DOCKER_RUN) cmake -S . -B $(MEMORY) -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+	  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+	  -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-sanitize=vptr -fno-sanitize-recover=undefined -fno-omit-frame-pointer -w' \
+	  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DVCPKG_MANIFEST_INSTALL=OFF \
+	  -DVCPKG_INSTALLED_DIR=/workspace/.build/vcpkg_installed \
+	  -DCMAKE_TOOLCHAIN_FILE=/opt/vcpkg/scripts/buildsystems/vcpkg.cmake
+	$(DOCKER_RUN) cmake --build $(MEMORY)
+	failed=; \
+	docker run --rm --init --tmpfs /tmp:exec,mode=1777 $(DOCKER_OPTIONS) $(MEMORY_OPTIONS) \
+	  -v "$(CURDIR)/.build/passwd:/etc/passwd:ro" $(IMAGE) \
+	  ctest --test-dir $(MEMORY) --output-on-failure --no-tests=error -j8 -LE time \
+	  -E 'is fast$$|reminders with no app open' || failed=1; \
+	$(MAKE) --no-print-directory -k -j4 PROGRAMS=$(MEMORY) CHECKING='$(MEMORY_OPTIONS)' \
+	  $(GUI_SMOKE) $(GUI_FOLDERS) $(GUI_PANES) gui-finder gui-sync gui-tables gui-tasks gui-trash || failed=1; \
+	for report in $(MEMORY)/reports/*; do [ ! -f "$$report" ] || { cat "$$report"; failed=1; }; done; \
+	[ -z "$$failed" ]
+
 lint: image
 	sh scripts/privacy.sh files
 	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format --dry-run --Werror {} +'
@@ -347,85 +377,85 @@ gui-smoke:
 	@$(MAKE) --no-print-directory -j6 $(GUI_SMOKE)
 
 $(GUI_SMOKE): gui-smoke-%:
-	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh .build/mandua-gui .build/screenshots $*
+	$(GUI_RUN) sh apps/desktop/tests/gui_smoke.sh $(PROGRAMS)/mandua-gui .build/screenshots $*
 
 gui-finder:
-	$(GUI_RUN) sh apps/desktop/tests/gui_finder.sh .build/mandua-gui .build/screenshots/finder
+	$(GUI_RUN) sh apps/desktop/tests/gui_finder.sh $(PROGRAMS)/mandua-gui .build/screenshots/finder
 
 gui-sync:
-	$(GUI_RUN) sh apps/desktop/tests/gui_sync.sh .build/mandua-gui .build/screenshots/sync \
-	  .build/mandua .build/mandua-server
+	$(GUI_RUN) sh apps/desktop/tests/gui_sync.sh $(PROGRAMS)/mandua-gui .build/screenshots/sync \
+	  $(PROGRAMS)/mandua $(PROGRAMS)/mandua-server
 
 gui-format:
-	$(GUI_RUN) sh apps/desktop/tests/gui_format.sh .build/mandua-gui .build/screenshots/format
+	$(GUI_RUN) sh apps/desktop/tests/gui_format.sh $(PROGRAMS)/mandua-gui .build/screenshots/format
 
 gui-code:
-	$(GUI_RUN) sh apps/desktop/tests/gui_code.sh .build/mandua-gui .build/screenshots/code
+	$(GUI_RUN) sh apps/desktop/tests/gui_code.sh $(PROGRAMS)/mandua-gui .build/screenshots/code
 
 gui-diagrams:
-	$(GUI_RUN) sh apps/desktop/tests/gui_diagrams.sh .build/mandua-gui .build/screenshots/diagrams
+	$(GUI_RUN) sh apps/desktop/tests/gui_diagrams.sh $(PROGRAMS)/mandua-gui .build/screenshots/diagrams
 
 gui-reading:
-	$(GUI_RUN) sh apps/desktop/tests/gui_reading.sh .build/mandua-gui .build/screenshots/reading
+	$(GUI_RUN) sh apps/desktop/tests/gui_reading.sh $(PROGRAMS)/mandua-gui .build/screenshots/reading
 
 gui-menus:
-	$(GUI_RUN) sh apps/desktop/tests/gui_menus.sh .build/mandua-gui .build/screenshots/menus
+	$(GUI_RUN) sh apps/desktop/tests/gui_menus.sh $(PROGRAMS)/mandua-gui .build/screenshots/menus
 
 gui-title:
-	$(GUI_RUN) sh apps/desktop/tests/gui_title.sh .build/mandua-gui .build/screenshots/title
+	$(GUI_RUN) sh apps/desktop/tests/gui_title.sh $(PROGRAMS)/mandua-gui .build/screenshots/title
 
 gui-names:
-	$(GUI_RUN) sh apps/desktop/tests/gui_names.sh .build/mandua-gui .build/screenshots/names
+	$(GUI_RUN) sh apps/desktop/tests/gui_names.sh $(PROGRAMS)/mandua-gui .build/screenshots/names
 
 gui-buttons:
-	$(GUI_RUN) sh apps/desktop/tests/gui_buttons.sh .build/mandua-gui .build/screenshots/buttons
+	$(GUI_RUN) sh apps/desktop/tests/gui_buttons.sh $(PROGRAMS)/mandua-gui .build/screenshots/buttons
 
 gui-pictures:
-	$(GUI_RUN) sh apps/desktop/tests/gui_pictures.sh .build/mandua-gui .build/screenshots/pictures
+	$(GUI_RUN) sh apps/desktop/tests/gui_pictures.sh $(PROGRAMS)/mandua-gui .build/screenshots/pictures
 
 gui-scroll:
-	$(GUI_RUN) sh apps/desktop/tests/gui_scroll.sh .build/mandua-gui .build/screenshots/scroll
+	$(GUI_RUN) sh apps/desktop/tests/gui_scroll.sh $(PROGRAMS)/mandua-gui .build/screenshots/scroll
 
 gui-export:
-	$(GUI_RUN) sh apps/desktop/tests/gui_export.sh .build/mandua-gui .build/screenshots/export
+	$(GUI_RUN) sh apps/desktop/tests/gui_export.sh $(PROGRAMS)/mandua-gui .build/screenshots/export
 
 gui-tables:
-	$(GUI_RUN) sh apps/desktop/tests/gui_tables.sh .build/mandua-gui .build/screenshots/tables
+	$(GUI_RUN) sh apps/desktop/tests/gui_tables.sh $(PROGRAMS)/mandua-gui .build/screenshots/tables
 
 gui-tasks:
-	$(GUI_RUN) sh apps/desktop/tests/gui_tasks.sh .build/mandua-gui .build/screenshots/tasks
+	$(GUI_RUN) sh apps/desktop/tests/gui_tasks.sh $(PROGRAMS)/mandua-gui .build/screenshots/tasks
 
 gui-places:
-	$(GUI_RUN) sh apps/desktop/tests/gui_places.sh .build/mandua-gui .build/screenshots/places
+	$(GUI_RUN) sh apps/desktop/tests/gui_places.sh $(PROGRAMS)/mandua-gui .build/screenshots/places
 
 gui-trash:
-	$(GUI_RUN) sh apps/desktop/tests/gui_trash.sh .build/mandua-gui .build/screenshots/trash
+	$(GUI_RUN) sh apps/desktop/tests/gui_trash.sh $(PROGRAMS)/mandua-gui .build/screenshots/trash
 
 gui-welcome:
-	$(GUI_RUN) sh apps/desktop/tests/gui_welcome.sh .build/mandua-gui .build/screenshots/welcome
+	$(GUI_RUN) sh apps/desktop/tests/gui_welcome.sh $(PROGRAMS)/mandua-gui .build/screenshots/welcome
 
 gui-spanish:
-	$(GUI_RUN) sh apps/desktop/tests/gui_spanish.sh .build/mandua-gui .build/screenshots/spanish
+	$(GUI_RUN) sh apps/desktop/tests/gui_spanish.sh $(PROGRAMS)/mandua-gui .build/screenshots/spanish
 
 # A message bus only starts for a user with a name.
 gui-tray gui-reminders $(GUI_FOLDERS): DOCKER_OPTIONS += -v "$(CURDIR)/.build/passwd:/etc/passwd:ro"
 gui-reminders: | .build/passwd
-	$(GUI_RUN) dbus-run-session -- sh apps/desktop/tests/gui_reminders.sh .build/mandua-gui .build/screenshots/reminders
+	$(GUI_RUN) dbus-run-session -- sh apps/desktop/tests/gui_reminders.sh $(PROGRAMS)/mandua-gui .build/screenshots/reminders
 
 gui-tray: | .build/passwd
-	$(GUI_RUN) dbus-run-session -- sh apps/desktop/tests/gui_tray.sh .build/mandua-gui .build/screenshots/tray \
-	  .build/mandua .build/mandua-server
+	$(GUI_RUN) dbus-run-session -- sh apps/desktop/tests/gui_tray.sh $(PROGRAMS)/mandua-gui .build/screenshots/tray \
+	  $(PROGRAMS)/mandua $(PROGRAMS)/mandua-server
 
 $(GUI_FOLDERS): gui-folders-%: | .build/passwd
-	$(GUI_RUN) sh apps/desktop/tests/gui_folders.sh .build/mandua-gui .build/screenshots/folders \
-	  .build/mandua .build/mandua-server $*
+	$(GUI_RUN) sh apps/desktop/tests/gui_folders.sh $(PROGRAMS)/mandua-gui .build/screenshots/folders \
+	  $(PROGRAMS)/mandua $(PROGRAMS)/mandua-server $*
 
 .build/passwd:
 	@mkdir -p .build
 	@echo "user:x:$(UID_VALUE):$(GID_VALUE)::/tmp:/bin/sh" >$@
 
 $(GUI_PANES): gui-panes-%:
-	$(GUI_RUN) sh apps/desktop/tests/gui_panes.sh .build/mandua-gui .build/screenshots/panes $*
+	$(GUI_RUN) sh apps/desktop/tests/gui_panes.sh $(PROGRAMS)/mandua-gui .build/screenshots/panes $*
 
 sync-test: build
 	$(DOCKER_RUN) sh tests/sync_smoke.sh .build/mandua .build/mandua-server

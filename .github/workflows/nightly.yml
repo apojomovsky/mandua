@@ -1,6 +1,7 @@
 name: nightly
 
-# What takes too long for each change: the app in emulated phones.
+# What takes too long for each change: the app in emulated phones, and looking for mistakes with
+# memory.
 on:
   schedule:
     - cron: "0 5 * * *"
@@ -28,8 +29,16 @@ jobs:
           path: .build/screenshots
           if-no-files-found: ignore
 
+  memory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/dev-image
+      - run: make memory-test
+
   report:
-    needs: phones
+    needs: [phones, memory]
     if: github.event_name == 'schedule' && failure()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -41,7 +50,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="The nightly tests in phones failed"
+          title="The nightly tests failed"
           open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "Again: $RUN"
