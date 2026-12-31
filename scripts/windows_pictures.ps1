@@ -64,7 +64,8 @@ New-Item -ItemType Directory -Force "$notes\.mandua" | Out-Null
 [IO.File]::WriteAllText("$notes\.mandua\settings", "theme=$Theme`n")
 # As the files of Windows show it.
 [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path (Join-Path $App "mandua-gui.exe"))).ToBitmap().Save((Join-Path $Out "0-icon.png"))
-$program = Start-Process -PassThru (Join-Path $App "mandua-gui.exe") "`"$notes`""
+$errors = Join-Path $Out "errors.txt"
+$program = Start-Process -PassThru -RedirectStandardError $errors (Join-Path $App "mandua-gui.exe") "`"$notes`""
 for ($i = 0; $i -lt 60 -and $program.MainWindowHandle -eq 0; $i++) {
   Start-Sleep -Milliseconds 500
   $program.Refresh()
@@ -111,7 +112,16 @@ for ($i = 0; $i -lt 130 -and $null -eq $button; $i++) {
   }
 }
 Shot "7-reminder"
-if ($null -eq $button) { throw "No notification came" }
+if ($null -eq $button) {
+  # Why, as nobody can look at that computer.
+  "The app said:"; Get-Content $errors
+  "Windows on the screen:"
+  [System.Windows.Automation.AutomationElement]::RootElement.FindAll("Children", [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "  $($_.Current.Name) [$($_.Current.ClassName)]" }
+  "What Windows noted about notifications:"
+  Get-WinEvent -LogName "Microsoft-Windows-PushNotification-Platform/Operational" -MaxEvents 30 -ErrorAction SilentlyContinue | ForEach-Object { "  $($_.Id) $($_.Message)" }
+  "Services:"; Get-Service "Wpn*" | ForEach-Object { "  $($_.Name) $($_.Status)" }
+  throw "No notification came"
+}
 $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 for ($i = 0; $i -lt 20 -and (Get-Content "$notes\Garden.md") -notmatch "\[x\]"; $i++) { Start-Sleep 1 }
 Shot "8-reminder-done"

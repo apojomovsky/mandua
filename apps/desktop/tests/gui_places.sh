@@ -174,10 +174,11 @@ key Up m
 shot stays
 has Garden/Balcony "- [ ] Fix the drip line due:$(day -2)"
 
-# The places and the lists take the mouse; an Enter in a list opens its note.
+# The places and the lists take the mouse; Ctrl+Enter opens the note of a task.
 click 520 38
 eventually shown Home
 click 130 470
+key ctrl+Return
 eventually shown Garden/Balcony
 click 600 38
 eventually shown Garden/Balcony

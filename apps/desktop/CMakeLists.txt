@@ -27,7 +27,7 @@ add_executable(mandua-gui about_dialog.cc attach.cc bar.cc commands.cc date_dial
                main_frame.cc markdown_view.cc marks.cc names.cc page.cc note_list.cc notes_place.cc popup.cc question.cc palette.cc
                scroll.cc settings_dialog.cc sheet.cc strike.cc device_dialog.cc device_rows.cc devices_dialog.cc diagram_view.cc sync_dialog.cc
                system_look.cc tab_art.cc tab_pane.cc table_view.cc theme.cc top_row.cc version_bar.cc
-               reminders.cc staying.cc board.cc board_panel.cc masthead.cc
+               reminders.cc staying.cc board.cc board_panel.cc task_card.cc masthead.cc
                empty_panel.cc welcome_panel.cc trash.cc trash_panel.cc)
 target_include_directories(mandua-gui PRIVATE .. "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(mandua-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})

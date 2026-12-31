@@ -103,6 +103,11 @@
   notes to move them or delete them together, with one *Undo*.
 - On the desktop, a screen reader says the rows of *Home*, *Tasks*, the notes and the other lists as
   one moves through them.
+- A task opens where it is, with a note and steps, on the desktop, in the terminal and on the phone:
+  before, `Enter` or a tap went to its note, which is now `Ctrl+Enter`, `o` or *Open Note*. A closed
+  one says how many steps are done. Agents can read and change them too.
+- On a tablet on its side, the list of notes stays beside the open one and the lists beside the
+  tasks, with *Home*, *Notes* and *Tasks* at the top.
 - On Windows, tasks remind with a notification while Mandu'a runs, also with its window closed.
 
 ## 0.1.1

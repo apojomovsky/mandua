@@ -259,6 +259,11 @@ msgstr "Agregar abajo"
 msgid "Add a reminder"
 msgstr "Agregar un recordatorio"
 
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
+msgid "Add a step..."
+msgstr "Agregar un paso..."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "Add a task"
 msgstr "Agregar una tarea"
@@ -727,10 +732,12 @@ msgstr "Reloj"
 #: apps/desktop/main_frame.cc
 #: apps/desktop/settings_dialog.cc
 #: apps/desktop/sync_dialog.cc
+#: apps/desktop/task_card.cc
 #: apps/desktop/top_row.cc
 #: apps/desktop/top_row_windows.cc
 #: apps/terminal/devices_panel.cc
 #: apps/terminal/setup_panel.cc
+#: apps/terminal/task_panel.cc
 msgid "Close"
 msgstr "Cerrar"
 
@@ -1682,6 +1689,11 @@ msgstr "Jetpack Compose, AndroidX y Kotlin"
 msgid "Keep Mandu'a running?"
 msgstr "¿Seguir en segundo plano?"
 
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
+msgid "Keep Mine"
+msgstr "Dejar lo mío"
+
 #: apps/desktop/staying.cc
 msgid "Keep Running"
 msgstr "Seguir en segundo plano"
@@ -2361,6 +2373,8 @@ msgstr "Aún no se ha visto"
 #: apps/android/app/src/main/kotlin/app/mandua/editor/NoteEditor.kt
 #: apps/desktop/documents.cc
 #: apps/desktop/markdown_view.cc
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
 msgid "Note"
 msgstr "Nota"
 
@@ -2549,6 +2563,7 @@ msgid "Only when I say so"
 msgstr "Solo manualmente"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Reader.kt
+#: apps/desktop/board.cc
 #: apps/desktop/export.cc
 #: apps/desktop/main_frame.cc
 #: apps/desktop/sync_dialog.cc
@@ -2572,6 +2587,11 @@ msgstr "Abrir carpeta"
 #: apps/desktop/tray_windows.cc
 msgid "Open Mandu'a"
 msgstr "Abrir Mandu'a"
+
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
+msgid "Open Note"
+msgstr "Abrir la nota"
 
 #: apps/desktop/main_frame.cc
 msgid "Open Notes Folder"
@@ -3210,6 +3230,8 @@ msgstr "Token del servidor"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/board.cc
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
 #: core/include/mandua/commands.h
 msgid "Set Date..."
 msgstr "Asignar fecha..."
@@ -3332,6 +3354,10 @@ msgstr "Empezar aquí"
 msgid "Start when I log in"
 msgstr "Abrir al iniciar sesión"
 
+#: apps/desktop/task_card.cc
+msgid "Step {0}"
+msgstr "Paso {0}"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/format_bar.cc
 #: core/include/mandua/commands.h
@@ -3403,9 +3429,29 @@ msgstr "Sistema"
 msgid "System title bar (after reopening)"
 msgstr "Barra de título del sistema (se aplica al reabrir)"
 
+#: apps/terminal/task_panel.cc
+msgid "Tab next  ⏎ accept  Ctrl+E date  Ctrl+Z undo  Esc close"
+msgstr "Tab siguiente  ⏎ aceptar  Ctrl+E fecha  Ctrl+Z deshacer  Esc cerrar"
+
 #: apps/terminal/table_panel.cc
 msgid "Tab next  ⏎ below  Alt+arrows move  Ctrl+T more  Ctrl+S save  Esc close"
 msgstr "Tab siguiente  ⏎ abajo  Alt+flechas mover  Ctrl+T más  Ctrl+S guardar  Esc cerrar"
+
+#: apps/terminal/task_panel.cc
+msgid "Tab next  ⏎ choose"
+msgstr "Tab siguiente  ⏎ elegir"
+
+#: apps/terminal/task_panel.cc
+msgid "Tab next  ⏎ choose  o open its note  Esc close"
+msgstr "Tab siguiente  ⏎ elegir  o abrir su nota  Esc cerrar"
+
+#: apps/terminal/task_panel.cc
+msgid "Tab next  ⏎ done  Ctrl+E date  Ctrl+Z undo  Esc close"
+msgstr "Tab siguiente  ⏎ listo  Ctrl+E fecha  Ctrl+Z deshacer  Esc cerrar"
+
+#: apps/terminal/task_panel.cc
+msgid "Tab next  ⏎ new line  Ctrl+E date  Ctrl+Z undo  Esc close"
+msgstr "Tab siguiente  ⏎ otra línea  Ctrl+E fecha  Ctrl+Z deshacer  Esc cerrar"
 
 #: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc
@@ -3476,6 +3522,10 @@ msgstr "Texto"
 msgid "Text in the Centre"
 msgstr "Texto al centro"
 
+#: apps/desktop/task_card.cc
+msgid "Text of the task"
+msgstr "Texto de la tarea"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/desktop/settings_dialog.cc
 msgid "Text size"
@@ -3528,6 +3578,11 @@ msgstr "Esa tarea cambió"
 #: apps/terminal/tui.cc
 msgid "That task is not there any more"
 msgstr "Esa tarea ya no está ahí"
+
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "That task is not there any more. What you wrote can be pasted"
+msgstr "Esa tarea ya no está. Lo que escribiste se puede pegar"
 
 #: core/src/pdf.cc
 msgid "The PDF could not be made: {0}"
@@ -3651,6 +3706,11 @@ msgstr "Esta nota no tiene diagramas"
 msgid "There are no notes yet."
 msgstr "Aún no hay notas."
 
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
+msgid "There is more below it. Open its note to see it."
+msgstr "Hay más debajo de ella. Abre su nota para verlo."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
 msgid "There is no account, and nothing is sent to us. If you lose this phone or remove the app, what is only here is lost."
 msgstr "No necesitas una cuenta y no se nos envía nada. Si pierdes este teléfono o desinstalas la aplicación, perderás lo que esté solo aquí."
@@ -3738,6 +3798,10 @@ msgstr "Lo que está en la papelera se borra después de un año, con una semana
 #: core/src/trash_period.cc
 msgid "Things in the trash are erased after {0} days, with a week's notice."
 msgstr "Lo que está en la papelera se borra después de {0} días, con una semana de aviso previo."
+
+#: core/src/task_form.cc
+msgid "This changed meanwhile, here or on another device. Now it says: {0}"
+msgstr "Esto cambió mientras tanto, aquí o en otro dispositivo. Ahora dice: {0}"
 
 #: core/src/sync/setup.cc
 msgid "This code was used already, or is more than a day old. Open Add Another Device on a device that is connected, to get a new one"
@@ -3849,6 +3913,10 @@ msgstr "Esta tarea solo se puede marcar en el editor"
 #: core/src/sync/setup.cc
 msgid "This version makes sure that only somebody who knows your passphrase can add a device. Enter it here to go on synchronizing. Your notes stay as they are."
 msgstr "Esta versión se asegura de que solo quien conoce tu frase de contraseña pueda agregar un dispositivo. Escríbela aquí para seguir sincronizando. Tus notas quedan como están."
+
+#: core/src/task_form.cc
+msgid "This was removed meanwhile, here or on another device."
+msgstr "Esto se quitó mientras tanto, aquí o en otro dispositivo."
 
 #: core/src/date_picker.cc
 msgid "This weekend"
@@ -4059,6 +4127,11 @@ msgstr "La frase de contraseña debe tener al menos 8 caracteres"
 msgid "Use it on this computer"
 msgstr "Usar en esta computadora"
 
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
+msgid "Use the Other"
+msgstr "Usar lo otro"
+
 #: apps/desktop/notes_place.cc
 msgid "Use this folder"
 msgstr "Usar esta carpeta"
@@ -4148,6 +4221,11 @@ msgstr "Windows no permite este nombre."
 #: apps/desktop/login_windows.cc
 msgid "Windows does not let Mandu'a change what starts with it"
 msgstr "Windows no permite que Mandu'a cambie lo que se abre al iniciar sesión"
+
+#: apps/desktop/task_card.cc
+#: apps/terminal/task_panel.cc
+msgid "Without text it is removed"
+msgstr "Sin texto se quita"
 
 #: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc

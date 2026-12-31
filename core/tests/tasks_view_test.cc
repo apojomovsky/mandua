@@ -396,6 +396,104 @@ TEST_CASE("tasks: what comes later is by day and then by month") {
   CHECK(f.Shown() == "(Nothing is due later)\n");
 }
 
+TEST_CASE("tasks: an open one is changed part by part, and undone") {
+  Fixture f;
+  const std::string list =
+      "- [ ] Paint due:2026-12-29\n  Blue\n  - [x] Buy\n  - [ ] Sand\n"
+      "- [ ] Rest\n";
+  f.workspace.Save("Tasks", "", list);
+  f.view.Show({TaskScope::Kind::kNote, "Tasks"}, kNow);
+  REQUIRE(f.view.Rows().size() == 2);
+  CHECK(f.view.Rows()[0].steps == "1/2");
+  CHECK(f.view.Rows()[1].steps.empty());
+  auto open = f.view.Open(0);
+  REQUIRE(open);
+  using Kind = mandua::DetailChange::Kind;
+  using Came = mandua::DetailOutcome::Kind;
+  {
+    auto came = f.view.Change("Tasks", *open, {Kind::kTick, "", 1}, kNow);
+    REQUIRE(came.kind == mandua::DetailOutcome::Kind::kWritten);
+    open = came.task;
+  }
+  CHECK(open->steps[1].done);
+  CHECK(f.view.Rows()[0].steps == "2/2");
+  // Lines before it do not matter.
+  f.workspace.Save("Tasks", f.workspace.Read("Tasks").value(),
+                   "New\n\n" + f.workspace.Read("Tasks").value());
+  {
+    auto came = f.view.Change("Tasks", *open, {Kind::kText, "Paint it"}, kNow);
+    REQUIRE(came.kind == mandua::DetailOutcome::Kind::kWritten);
+    open = came.task;
+  }
+  CHECK(open->line == 3);
+  CHECK(f.view.RowOf("Tasks", *open) == 0);
+  CHECK(f.view.Rows()[0].title == "Paint it");
+  REQUIRE(f.view.Undo(kNow));
+  CHECK(f.view.Rows()[0].title == "Paint");
+  // Another device wrote in another part, and both stay.
+  const auto write = [&](const std::string& from, const std::string& to) {
+    const auto before = f.workspace.Read("Tasks").value();
+    auto after = before;
+    after.replace(after.find(from), from.size(), to);
+    f.workspace.Save("Tasks", before, after);
+  };
+  open = f.view.Open(0);
+  REQUIRE(open);
+  write("[x] Sand", "[ ] Sand it");
+  auto came = f.view.Change("Tasks", *open, {Kind::kNote, "Red"}, kNow);
+  REQUIRE(came.kind == Came::kWritten);
+  CHECK(came.task.note == "Red");
+  CHECK(came.task.steps[1].text == "Sand it");
+  // In the same one, nothing is written until somebody chooses.
+  open = came.task;
+  write("Red", "Green");
+  const auto now = f.workspace.Read("Tasks").value();
+  came = f.view.Change("Tasks", *open, {Kind::kNote, "Blue"}, kNow);
+  CHECK(came.kind == Came::kConflict);
+  CHECK(came.other == "Green");
+  CHECK(f.workspace.Read("Tasks") == now);
+  came = f.view.Change("Tasks", came.task, came.change, kNow);
+  CHECK(came.kind == Came::kWritten);
+  CHECK(came.task.note == "Blue");
+  // A step that is gone would be written again.
+  open = came.task;
+  write("  - [x] Buy\n", "");
+  came = f.view.Change("Tasks", *open, {Kind::kStep, "Buy it", 0}, kNow);
+  CHECK(came.kind == Came::kConflict);
+  // Even with another date it is the same task.
+  write("due:2026-12-29", "due:2026-12-30");
+  REQUIRE(f.view.Again("Tasks", *open));
+  CHECK(f.view.Again("Tasks", *open)->steps.size() == 1);
+  f.workspace.Save("Tasks", f.workspace.Read("Tasks").value(), "- [ ] Rest\n");
+  CHECK_FALSE(f.view.Again("Tasks", *open));
+  came = f.view.Change("Tasks", *open, {Kind::kText, "Mine"}, kNow);
+  CHECK(came.kind == Came::kGone);
+  CHECK(f.workspace.Read("Tasks") == "- [ ] Rest\n");
+}
+
+TEST_CASE("tasks: one that was just ticked can be opened and changed") {
+  Fixture f;
+  f.workspace.Save("Tasks", "",
+                   "- [ ] Read\n  Slowly\n"
+                   "- [ ] Rest due:2026-12-29 every:day\n");
+  f.view.Show({TaskScope::Kind::kNote, "Tasks"}, kNow);
+  REQUIRE(f.view.Tick(0, kNow));
+  auto open = f.view.Open(0);
+  REQUIRE(open);
+  CHECK(open->note == "Slowly");
+  {
+    auto came = f.view.Change(
+        "Tasks", *open, {mandua::DetailChange::Kind::kText, "Read it"}, kNow);
+    REQUIRE(came.kind == mandua::DetailOutcome::Kind::kWritten);
+    open = came.task;
+  }
+  CHECK(f.Shown() == "x Read it||\n- Rest|Today|\n");
+  REQUIRE(f.view.Tick(1, kNow));
+  open = f.view.Open(1);
+  REQUIRE(open);
+  CHECK(open->text == "Rest");
+}
+
 TEST_CASE("home: a glimpse of the tasks and the notes") {
   Fixture f("");
   f.view.Show({TaskScope::Kind::kHome}, kNow);

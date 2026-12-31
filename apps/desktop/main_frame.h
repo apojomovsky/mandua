@@ -40,6 +40,7 @@
 #include "desktop/note_list.h"
 #include "desktop/question.h"
 #include "desktop/sheet.h"
+#include "desktop/task_card.h"
 #include "desktop/top_row.h"
 #include "desktop/tray.h"
 #include "remind/notifier.h"
@@ -193,6 +194,19 @@ class MainFrame : public wxFrame {
   void FileTaskCommand();
   void DeleteTaskCommand();
   void GoToTask(const DueTask& due);
+  // Opens a task under its row, or closes the one that is open.
+  void ToggleTask(std::size_t row);
+  // Writes what was typed in the open task, and closes it unless something is
+  // left to be chosen.
+  bool CloseTask();
+  std::optional<DetailOutcome> ChangeOpen(const TaskDetails& seen,
+                                          const DetailChange& change);
+  void LoseTask(const wxString& typed);
+  // Says that the task is gone, with what was typed in the clipboard.
+  void KeepTyped(const wxString& typed);
+  TaskCard::Handlers CardHandlers();
+  // Index of the row of the open task.
+  [[nodiscard]] std::optional<std::size_t> FindOpen();
   void CheckReminders();
   void SetDateCommand();
   void TableCommand();
@@ -415,6 +429,8 @@ class MainFrame : public wxFrame {
   BoardPanel* board_panel_ = nullptr;
   // Whether the home or the tasks are shown, and not the notes.
   bool board_open_ = false;
+  // The note of the task that is open in its place.
+  std::string open_in_;
   // The trash, which has a sidebar of its own too.
   bool trash_open_ = false;
   std::vector<TrashRow> trash_;

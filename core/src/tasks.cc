@@ -8,6 +8,8 @@
 #include "mandua/live_view.h"
 #include "mandua/markdown.h"
 
+#include "task_lines.h"
+
 namespace mandua {
 namespace {
 
@@ -19,35 +21,12 @@ using markdown::TextEdit;
 constexpr std::string_view kDue = "due:";
 constexpr std::string_view kAt = "at:";
 
-bool Blank(char c) {
-  return c == ' ' || c == '\t' || c == '\r';
-}
-
-struct Range {
-  std::size_t begin;
-  std::size_t end;
-};
-
-// The line around a position, without its line end.
-Range LineAt(std::string_view source, std::size_t position) {
-  const auto before =
-      position == 0 ? std::string_view::npos : source.rfind('\n', position - 1);
-  const auto begin = before == std::string_view::npos ? 0 : before + 1;
-  auto end = std::min(source.find('\n', position), source.size());
-  if (end > begin && source[end - 1] == '\r') --end;
-  return {begin, end};
-}
-
 // The next word from a place, empty at the end.
 Range WordFrom(std::string_view text, std::size_t at) {
   while (at < text.size() && Blank(text[at])) ++at;
   std::size_t end = at;
   while (end < text.size() && !Blank(text[end])) ++end;
   return {at, end};
-}
-
-std::string_view Part(std::string_view text, Range range) {
-  return text.substr(range.begin, range.end - range.begin);
 }
 
 std::string WordsFor(const Due& due,
@@ -194,25 +173,6 @@ std::string TitleOf(const std::string& text) {
   return title;
 }
 
-// How far a line is indented, in columns.
-std::size_t Indent(std::string_view line) {
-  std::size_t columns = 0;
-  for (const char c : line) {
-    if (c == '\t') {
-      columns += 4 - columns % 4;
-    } else if (c == ' ') {
-      ++columns;
-    } else {
-      break;
-    }
-  }
-  return columns;
-}
-
-bool IsBlank(std::string_view line) {
-  return std::all_of(line.begin(), line.end(), Blank);
-}
-
 // A task shown elsewhere: the nearest line like it, if there is any.
 std::optional<Task> FindTask(std::string_view source, std::size_t line,
                              std::string_view text) {
@@ -311,6 +271,9 @@ std::vector<Task> TasksIn(std::string_view source, bool dated) {
   std::size_t counted = 0;
   // Where the last task that is no step is, to know what is under it.
   std::optional<Range> parent;
+  // Its index, if it is wanted, and how far its steps are indented.
+  std::optional<std::size_t> owner;
+  std::size_t level = 0;
   const auto is_step = [&](Range whole) {
     if (!parent) return false;
     const auto indent = Indent(Part(source, *parent));
@@ -333,7 +296,21 @@ std::vector<Task> TasksIn(std::string_view source, bool dated) {
     counted = glyph.begin;
     const Range whole = LineAt(source, glyph.begin);
     const bool step = is_step(whole);
-    if (!step) parent = whole;
+    if (!step) {
+      parent = whole;
+      owner.reset();
+    } else if (owner) {
+      Task& task = tasks[*owner];
+      const auto indent = Indent(Part(source, whole));
+      if (task.steps == 0 || indent < level) {
+        level = indent;
+        task.steps = task.steps_done = 0;
+      }
+      if (indent == level) {
+        ++task.steps;
+        if (glyph.done) ++task.steps_done;
+      }
+    }
     const Range text{TextOf(glyph, whole), whole.end};
     Dated parts{std::string(Part(source, text)),
                 TaskText(source, view, text.begin, text.end)};
@@ -342,6 +319,7 @@ std::vector<Task> TasksIn(std::string_view source, bool dated) {
     parts.Date(std::nullopt);
     const auto repeat = words ? FindRepeat(parts.shown) : std::nullopt;
     if (repeat) parts.Remove(*repeat);
+    if (!step) owner = tasks.size();
     tasks.push_back({line, whole.begin, glyph.done,
                      words ? std::optional(words->due) : std::nullopt,
                      words ? words->repeat : std::nullopt,
