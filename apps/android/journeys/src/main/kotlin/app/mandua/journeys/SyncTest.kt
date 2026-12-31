@@ -5,6 +5,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -53,7 +54,7 @@ class SyncTest : Phone() {
     /** As after an update of a connected app, or when Android takes the permission back. */
     @Test
     fun isBlocked() {
-        see(By.textStartsWith("Not reachable now"), 60)
+        see(By.text(Pattern.compile("Not connected|Changes to send")), 60)
         picture("home_blocked")
         tap("Allow Access")
         tap(ALLOW)
@@ -116,7 +117,15 @@ class SyncTest : Phone() {
         newNote("Alone")
         type("Written alone")
         press("Back")
-        see(By.textStartsWith("Not reachable now"), 60)
+        // Once it failed, the state says what it means.
+        val safe = By.textContains("Your notes are safe on this device.")
+        until("it says what is wrong", 60) {
+            tap("Changes to send")
+            device.wait(Until.hasObject(safe), 2000)
+        }
+        picture("not_connected")
+        device.pressBack()
+        gone(safe)
         device.pressHome()
         Thread.sleep(1000)
         // Ends the process, but not what it left to do.

@@ -427,7 +427,13 @@ TEST_CASE("terminal setup: a removed device is led to connecting again") {
   App app(folder.Path());
   app.status = {AutoState::kFailed, "This device was removed", {}};
   app.status.refused = true;
+  // First what it means, and then the form.
   app.Type("s");
+  CHECK(app.Says("Your notes are safe on this device."));
+  app.Press(Event::Escape);
+  CHECK_FALSE(app.Says("Your notes are safe"));
+  app.Type("s");
+  app.Press(Event::Return);
   CHECK(app.Says("Connect your always-on device"));
   CHECK(app.requests == 0);
 }
@@ -446,6 +452,26 @@ TEST_CASE("terminal devices: the passphrase of an update comes first") {
     app.Command(command);
     CHECK(app.Says("Enter your passphrase once"));
   }
+}
+
+TEST_CASE("terminal setup: what was left out is listed, and tried again") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  server.Connect(folder.Path(), kPassphrase);
+  App app(folder.Path());
+  app.status.state = AutoState::kIdle;
+  app.Type("s");
+  // All is well, so it only synchronizes.
+  CHECK(app.requests == 1);
+  app.status.report.pending = {{"video.mp4", "It is too large."}};
+  app.Type("s");
+  CHECK(app.requests == 1);
+  CHECK(app.Says("1 file needs a look"));
+  CHECK(app.Says("video.mp4"));
+  CHECK(app.Says("It is too large."));
+  app.Press(Event::Return);
+  CHECK(app.requests == 2);
+  CHECK_FALSE(app.Says("video.mp4"));
 }
 
 TEST_CASE("terminal devices: without a server it offers to connect") {

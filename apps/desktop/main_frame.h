@@ -254,6 +254,8 @@ class MainFrame : public wxFrame {
   void ShowSync(const sync::AutoStatus& status);
   void ReadServer();
   void ShowConnection();
+  // Synchronizes, or tells what is wrong if something is.
+  void AskState();
   void SyncCommand();
   void SetUpSync(wxWindow* parent);
   void SetUpSyncCommand() { SetUpSync(this); }

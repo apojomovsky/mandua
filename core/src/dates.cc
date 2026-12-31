@@ -674,12 +674,15 @@ std::string WithTime(std::string text, const Due& due) {
 }  // namespace
 
 Moment Now() {
-  const std::time_t now = std::time(nullptr);
+  return MomentOf(std::time(nullptr));
+}
+
+Moment MomentOf(std::time_t at) {
   std::tm local{};
 #ifdef _WIN32
-  localtime_s(&local, &now);
+  localtime_s(&local, &at);
 #else
-  localtime_r(&now, &local);
+  localtime_r(&at, &local);
 #endif
   return {std::chrono::year(local.tm_year + 1900) / (local.tm_mon + 1) /
               local.tm_mday,

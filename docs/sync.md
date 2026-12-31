@@ -81,6 +81,9 @@ The apps show the state of synchronization, such as *Up to date*, *Changes to se
 *Only on this computer*, and name what arrives. Click or tap that to synchronize now, press
 `s` in the terminal app, or run `mandua sync`. On the desktop, point at it for details.
 
+If it turns amber, the same click says what is wrong, whether your notes are safe and what to do. Files
+that cannot be sent or received are listed there with the reason.
+
 ## When two devices change the same note
 
 - Changes to different lines of a Markdown note are merged.
@@ -90,7 +93,7 @@ The apps show the state of synchronization, such as *Up to date*, *Changes to se
 - A note deleted on another device goes to `.trash/`, unless it was changed here.
 
 All files are synchronized, attachments included, except hidden ones, symbolic links and
-files over 32 MiB.
+files over 32 MB, which the apps name.
 
 ## Looking after the server
 

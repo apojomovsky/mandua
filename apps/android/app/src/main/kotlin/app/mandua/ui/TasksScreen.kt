@@ -139,7 +139,7 @@ fun HomeScreen(actions: Actions) {
                     actions.run(Command.Settings)
                 }
             }
-            SyncRow(sync) { actions.run(Command.Sync) }
+            SyncPlace(actions, sync)
             if (sync.state == "failed" && !actions.reachesHome) {
                 HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
             }

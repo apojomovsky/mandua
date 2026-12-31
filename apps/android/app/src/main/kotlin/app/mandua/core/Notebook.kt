@@ -392,6 +392,8 @@ data class SyncState(
     val label: String = "",
     val progress: String = "",
     val error: String = "",
+    /** Whether [Notebook.syncTrouble] has something to tell. */
+    val trouble: Boolean = false,
     val good: Boolean = false,
     val message: String = "",
     val warning: Boolean = false,
@@ -399,6 +401,20 @@ data class SyncState(
     val changedFiles: Boolean = false,
     val told: String = "",
 )
+
+/** What is wrong with the synchronization, and what the [button] does about it. */
+@Serializable
+data class Trouble(
+    val title: String,
+    val text: List<String>,
+    val files: List<LeftFile>,
+    val last: String,
+    val button: String,
+    /** Whether it asks for what is missing to be let in, instead of trying again. */
+    val connect: Boolean,
+) {
+    @Serializable data class LeftFile(val name: String, val reason: String)
+}
 
 @Serializable
 data class SetupState(
@@ -835,6 +851,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     /** Messages in it are told once. */
     fun syncState(): SyncState = call("syncState")
+
+    /** Tells what is wrong, or nothing if all is well. */
+    fun syncTrouble(): Trouble? = callOrNull("syncTrouble")
 
     /** Asks the server for a code that connects another device. */
     fun beginInvitation(): Invitation = call("beginInvitation")
