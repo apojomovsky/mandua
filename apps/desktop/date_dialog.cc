@@ -2,7 +2,12 @@
 
 #include <wx/dcbuffer.h>
 #include <wx/dcgraph.h>
+#include <wx/display.h>
+#include <wx/settings.h>
 #include <wx/sizer.h>
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
 
 #include <algorithm>
 #include <functional>
@@ -308,13 +313,23 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   SetBackgroundColour(Colours().outline);
   auto* panel = new wxPanel(this);
   panel->SetBackgroundColour(Colours().popup);
-  query_ = new wxTextCtrl(panel, wxID_ANY, "");
+  body_ = new wxScrolledWindow(panel, wxID_ANY, wxDefaultPosition,
+                               wxDefaultSize, wxVSCROLL | wxBORDER_NONE);
+  body_->SetBackgroundColour(Colours().popup);
+  body_->SetScrollRate(0, 1);
+  glide_ = std::make_unique<Glide>(body_, ScrolledTarget(body_));
+#ifdef __WXGTK__
+  // One that hides would not tell that there is more.
+  gtk_scrolled_window_set_overlay_scrolling(
+      GTK_SCROLLED_WINDOW(body_->m_widget), FALSE);
+#endif
+  query_ = new wxTextCtrl(body_, wxID_ANY, "");
   query_->SetFont(UiFont(12));
   auto* hint = new wxStaticText(
-      panel, wxID_ANY, Tr("Type a date, such as fri 9pm, in 3 days or 14 jan"));
+      body_, wxID_ANY, Tr("Type a date, such as fri 9pm, in 3 days or 14 jan"));
   hint->SetFont(UiFont(9.5));
   hint->SetForegroundColour(Colours().muted);
-  list_ = new NoteList(panel, &Theme::popup);
+  list_ = new NoteList(body_, &Theme::popup);
   list_->SetHandlers({nullptr,
                       [this](const ListItem& item) {
                         picker_.Select(
@@ -323,21 +338,21 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
                       },
                       nullptr, nullptr});
   calendar_ = new Calendar(
-      panel, picker_,
+      body_, picker_,
       [this] {
         ShowPicked();
       },
       [this] {
         Accept();
       });
-  auto* label = new wxStaticText(panel, wxID_ANY, Tr("Time"));
+  auto* label = new wxStaticText(body_, wxID_ANY, Tr("Time"));
   label->SetFont(UiFont(10.5));
-  time_ = new wxTextCtrl(panel, wxID_ANY, Utf(picker_.Time()));
+  time_ = new wxTextCtrl(body_, wxID_ANY, Utf(picker_.Time()));
   time_->SetFont(UiFont(10.5));
   time_->SetHint(Tr("none"));
 
   hours_ = new Chips(
-      panel,
+      body_,
       [this] {
         std::vector<Chips::Chip> chips;
         for (const DayTime time : kUsualTimes) {
@@ -350,10 +365,10 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
         ShowTime();
       },
       /*keys=*/false);
-  remind_label_ = new wxStaticText(panel, wxID_ANY, Tr("Remind"));
+  remind_label_ = new wxStaticText(body_, wxID_ANY, Tr("Remind"));
   remind_label_->SetFont(UiFont(10.5));
   remind_ = new Chips(
-      panel,
+      body_,
       [this] {
         std::vector<Chips::Chip> chips;
         for (const auto& one : picker_.Reminders()) {
@@ -371,7 +386,7 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
         ShowAdding();
       },
       /*keys=*/true);
-  adding_ = new wxPanel(panel);
+  adding_ = new wxPanel(body_);
   adding_->SetBackgroundColour(Colours().popup);
   count_ = new wxTextCtrl(adding_, wxID_ANY, "", wxDefaultPosition,
                           wxSize(Px(this, 64), -1));
@@ -439,12 +454,15 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   auto* bottom = new wxBoxSizer(wxHORIZONTAL);
   bottom->Add(summary_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, Px(this, 12));
   bottom->Add(set_, 0, wxALIGN_CENTER_VERTICAL);
+  auto* rows = new wxBoxSizer(wxVERTICAL);
+  rows->Add(query_, 0, wxEXPAND | wxALL, Px(this, 10));
+  rows->Add(hint, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, Px(this, 12));
+  rows->Add(middle, 1, wxEXPAND);
+  rows->Add(remind, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, Px(this, 12));
+  rows->Add(adding_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, Px(this, 12));
+  body_->SetSizer(rows);
   auto* inner = new wxBoxSizer(wxVERTICAL);
-  inner->Add(query_, 0, wxEXPAND | wxALL, Px(this, 10));
-  inner->Add(hint, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, Px(this, 12));
-  inner->Add(middle, 1, wxEXPAND);
-  inner->Add(remind, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, Px(this, 12));
-  inner->Add(adding_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, Px(this, 12));
+  inner->Add(body_, 1, wxEXPAND);
   inner->Add(line, 0, wxEXPAND | wxTOP, Px(this, 12));
   inner->Add(bottom, 0, wxEXPAND | wxALL, Px(this, 12));
   panel->SetSizer(inner);
@@ -455,11 +473,10 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   SizeControls(this);
 #endif
   const wxRect frame = parent->GetScreenRect();
-  const wxSize size(Px(this, kWidth), GetBestSize().y);
-  SetSize(wxRect(
-      wxPoint(frame.x + (frame.width - size.x) / 2, frame.y + Px(this, 90)),
-      size));
-  Layout();
+  const int width = Px(this, kWidth);
+  SetSize(wxRect(frame.x + (frame.width - width) / 2, frame.y + Px(this, 90),
+                 width, GetSize().y));
+  FitScreen();
 
   query_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
     picker_.SetQuery(query_->GetValue().utf8_string());
@@ -490,6 +507,29 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   Bind(wxEVT_CHAR_HOOK, &DateDialog::HandleKey, this);
   ShowRows();
   query_->SetFocus();
+}
+
+void DateDialog::FitScreen() {
+  const int wanted = body_->GetSizer()->CalcMin().y;
+  body_->SetMinSize(wxSize(-1, wanted));
+  const wxRect screen = wxDisplay(GetParent()).GetClientArea();
+  const int least = Px(this, 8);
+  const int height = std::min(GetBestSize().y, screen.height - 2 * least);
+  const bool scrolls = height < GetBestSize().y;
+  body_->SetMinSize(wxSize(-1, 1));
+  const wxPoint place = GetPosition();
+  const int top = std::clamp(
+      place.y, screen.y + least,
+      std::max(screen.y + least, screen.GetBottom() + 1 - least - height));
+  const int bar =
+      scrolls ? wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, body_) : 0;
+  const int width = std::min(Px(this, kWidth) + bar, screen.width);
+  const int left = std::clamp(place.x, screen.x, screen.GetRight() + 1 - width);
+  const wxRect area(left, top, width, height);
+  if (area != GetRect()) SetSize(area);
+  Layout();
+  body_->SetVirtualSize(-1, wanted);
+  body_->Layout();
 }
 
 std::optional<DateAnswer> DateDialog::Ask() {
@@ -538,10 +578,7 @@ void DateDialog::ShowPicked() {
   remind_->Flow(Px(this, kWidth - 26) - remind_label_->GetBestSize().x -
                 Px(this, 12));
   adding_->Layout();
-  if (const int height = GetBestSize().y; height != GetSize().y) {
-    SetSize(GetSize().x, height);
-  }
-  Layout();
+  FitScreen();
   const bool valid = picker_.Answer().has_value();
   summary_->SetForegroundColour(valid ? Colours().bright : Colours().warning);
   summary_->SetLabelText(Utf(picker_.Summary()));

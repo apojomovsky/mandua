@@ -277,4 +277,28 @@ text " and bread"
 key ctrl+s
 has Tasks "- [ ] Buy milk due:$today and bread"
 kill -0 "$pid" 2>/dev/null || fail "the app ended"
+
+# With very large text, the button of the form is still on the screen.
+kill "$pid"
+wait "$pid" 2>/dev/null || true
+printf 'Plan\nPlan\n' >"$notes/.mandua/session"
+printf -- '- [ ] Large\n' >"$notes/Plan.md"
+echo 'zoom=220' >>"$notes/.mandua/settings"
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+sleep 1
+key ctrl+Home
+key ctrl+e
+shot large
+screen=$(xdotool getdisplaygeometry | cut -d" " -f2)
+eval "$(xdotool getactivewindow getwindowgeometry --shell)"
+bottom=$((Y + HEIGHT))
+[ "$X" -ge 0 ] && [ "$Y" -ge 0 ] && [ "$bottom" -le "$screen" ] || fail "the date form ends at $bottom"
+# What the keyboard goes to comes into view.
+key Tab Tab
+shot large-time
+click $((X + WIDTH - 60)) $((bottom - 50))
+key ctrl+s
+has Plan "- [ ] Large due:$(date +%F)"
 echo "gui tasks test passed"

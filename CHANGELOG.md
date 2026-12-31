@@ -69,6 +69,7 @@
   menu key open the menu of the selected note, folder or task.
 - Tables show what the note says: an empty cell written as `||` no longer moves the ones after it under
   another column, code shows `|` without its backslash, and `[[Ana\|she]]` leads to *Ana*.
+- On the desktop, the form of dates keeps its button on the screen with very large text, and the rest scrolls.
 
 ## 0.1.1
 
