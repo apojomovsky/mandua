@@ -102,6 +102,8 @@ const char* Shapes(Icon icon) {
       return R"(<line x1="19" x2="10" y1="4" y2="4"/>)"
              R"(<line x1="14" x2="5" y1="20" y2="20"/>)"
              R"(<line x1="15" x2="9" y1="4" y2="20"/>)";
+    case Icon::kUp:
+      return R"(<path d="m18 15-6-6-6 6"/>)";
     case Icon::kDown:
       return R"(<path d="m6 9 6 6 6-6"/>)";
     case Icon::kRight:
@@ -267,7 +269,7 @@ void IconButton::Paint() {
   wxAutoBufferedPaintDC buffer(this);
   UseScaleOf(buffer, this);
   const Theme& colours = Colours();
-  buffer.SetBackground(wxBrush(colours.sidebar));
+  buffer.SetBackground(wxBrush(colours.*ground_));
   buffer.Clear();
   wxGCDC dc(buffer);
   const wxRect area = GetClientRect();

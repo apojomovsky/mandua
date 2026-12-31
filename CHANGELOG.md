@@ -47,6 +47,8 @@
 - *Sort Notes...* lists notes and folders by name or by last change, in both directions, on each
   device as you like. *Chapter 2* now comes before *Chapter 10*, and ñ after n.
 - Renaming a note no longer makes those that link to it look newly changed.
+- On the desktop, *Replace in Note...* (`Ctrl+H`) replaces one match or all of them, and one `Ctrl+Z` undoes it.
+  Finding marks every match, has buttons, and goes back to reading if you were.
 
 ## 0.1.1
 

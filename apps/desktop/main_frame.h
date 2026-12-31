@@ -35,6 +35,7 @@
 #include "desktop/bar.h"
 #include "desktop/documents.h"
 #include "desktop/file_manager.h"
+#include "desktop/find_bar.h"
 #include "desktop/icons.h"
 #include "desktop/note_list.h"
 #include "desktop/question.h"
@@ -256,6 +257,10 @@ class MainFrame : public wxFrame {
   void FollowSystem();
   void AskSystem();
   void Find(bool forward);
+  void OpenFind(bool replacing);
+  void CloseFind();
+  void MarkFound();
+  void Replace(bool all);
   void ReloadExternalChanges();
   void StartSync();
   void ShowSync(const sync::AutoStatus& status);
@@ -322,6 +327,7 @@ class MainFrame : public wxFrame {
   void PasteCommand();
   void SelectAllCommand();
   void FindCommand();
+  void ReplaceCommand();
   void SearchCommand();
   void CopyPathCommand();
   void PaletteCommand();
@@ -424,9 +430,9 @@ class MainFrame : public wxFrame {
   wxWindow* backlinks_ = nullptr;
   Bar* backlinks_title_ = nullptr;
   NoteList* backlink_list_ = nullptr;
-  wxWindow* find_bar_ = nullptr;
-  wxStaticText* found_ = nullptr;
-  wxTextCtrl* find_ = nullptr;
+  FindBar* find_bar_ = nullptr;
+  // The note that was being read when finding began, to go back.
+  std::string read_;
   wxTimer autosave_;
   SavingPause saving_pause_;
   wxTimer recount_;

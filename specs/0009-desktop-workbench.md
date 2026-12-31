@@ -79,6 +79,7 @@ the editor, sidebar notes, folders, the empty sidebar and tabs.
 | `Ctrl+\` | Split right |
 | `F6` | Focus the next pane |
 | `Ctrl+F` | Find in note; `Enter`, `Shift+Enter`, `Esc` |
+| `Ctrl+H` | Replace in note; `Tab` changes field, `Enter` replaces one and `Ctrl+Enter` all |
 | `Ctrl+Shift+F` | Search all notes |
 | `Ctrl+Shift+E` | Focus the sidebar |
 | `Ctrl+B` | Show or hide the sidebar |
@@ -143,6 +144,17 @@ in the desktop app. *Copy* puts the same text on the clipboard, for bug reports.
 commit marked as modified was built with changes that are not in it; outside a Git
 checkout it is unknown. The line with the heart opens the page of the project, in every app.
 
+## Finding in a note
+
+- A row below the note takes the text, tells which match is selected and how many there are, and has
+  buttons for the previous one, the next one and closing. Every match is marked, also while the note
+  changes. Capital letters do not matter.
+- *Replace in Note...* adds a second row. *Replace* changes the selected match and goes to the next;
+  *Replace All* changes them all, and one `Ctrl+Z` brings every byte back. What is written goes in as
+  it is.
+- Finding from the formatted text shows the source, and closing goes back to it.
+- The terminal and the phone find, but do not replace yet, except in Vim mode.
+
 ## Logo
 
 The logo is the mark alone, without words or background. `assets/logo-light.svg` is for
@@ -153,7 +165,7 @@ any colour. The mark is a single stroke with rounded loops, not a traced picture
 
 ## Not included
 
-Replace, synced scrolling, the same note in two panes, custom key bindings and
+Synced scrolling, the same note in two panes, custom key bindings and
 custom themes.
 
 ## Where room is short
@@ -172,5 +184,6 @@ custom themes.
 ## Acceptance criteria
 
 - Core tests cover renaming, drop zones and the persistence of settings and panes.
+- A GUI test replaces one match and all of them, undoes each at once and compares the bytes.
 - The GUI test drives tabs, shortcuts, zoom, settings and renaming on real files,
   and splits panes by dragging tabs and notes with the mouse.
