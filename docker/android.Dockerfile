@@ -4,8 +4,8 @@
 # `make android-image`, which means accepting the licences of the Android SDK.
 #
 # ENGINES names where the engine for phones comes from: the stage that compiles it, which
-# takes long, or an image with what that stage left another time. ENGINE is then not used.
-ARG BASE ENGINE ENGINES=diagrams
+# takes long, or the image of scripts/engine_image.sh, which has it. ENGINE is then not used.
+ARG BASE ENGINE ENGINES=compiled
 FROM ${BASE} AS tools
 # What the emulator and its window need, and Java.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -56,6 +56,9 @@ RUN for abi in aarch64 x86_64; do \
       mkdir -p /opt/android-merman/$abi/lib; \
       cp target/$abi-linux-android/release/libmerman_ffi.so /opt/android-merman/$abi/lib/ || exit 1; \
     done
+
+FROM scratch AS compiled
+COPY --from=diagrams /opt/android-merman /opt/android-merman
 
 FROM ${ENGINES} AS engines
 
