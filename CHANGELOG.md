@@ -4,6 +4,8 @@
 
 - When a note cannot be saved, the apps say which one and why, as in "the disk is full", for as long
   as it is so. They try again every few seconds, without having to type.
+- A note that changed in two places at once says *2 versions* in the list, on all your devices, and
+  above its text, until you keep one. The other goes to the trash.
 
 ## 0.1.1
 

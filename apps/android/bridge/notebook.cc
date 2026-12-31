@@ -25,6 +25,7 @@
 #include "mandua/live_view.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
 #include "mandua/reminders.h"
@@ -400,6 +401,8 @@ class Notebook::Impl {
         {"create", &Impl::Create},
         {"createFolder", &Impl::CreateFolder},
         {"duplicate", &Impl::Duplicate},
+        {"versions", &Impl::Versions},
+        {"keepVersion", &Impl::KeepVersion},
         {"rename", &Impl::Rename},
         {"renameFolder", &Impl::RenameFolder},
         {"trash", &Impl::Trash},
@@ -483,10 +486,13 @@ class Notebook::Impl {
     }
     Json rows = Json::array();
     for (const auto& row : BuildTree(workspace_.Tree(), collapsed)) {
-      rows.push_back({{"path", row.path},
-                      {"name", row.name},
-                      {"depth", row.depth},
-                      {"folder", row.folder}});
+      rows.push_back(
+          {{"path", row.path},
+           {"name", row.name},
+           {"depth", row.depth},
+           {"folder", row.folder},
+           {"versions",
+            row.versions > 0 ? VersionsLabel(row.versions) : std::string()}});
     }
     return {{"rows", rows}, {"collapsed", collapsed}};
   }
@@ -501,6 +507,21 @@ class Notebook::Impl {
 
   Json Duplicate(const Json& input) {
     return workspace_.Duplicate(Text(input, "id"));
+  }
+
+  Json Versions(const Json& input) {
+    const auto id = Text(input, "id");
+    const auto others = workspace_.OtherVersions(id);
+    if (others.empty()) return Json::object();
+    const auto [question, details] = AskToKeep(id, others);
+    return {{"others", others},
+            {"about", TellVersions(others.size() + 1)},
+            {"question", question},
+            {"details", details}};
+  }
+
+  Json KeepVersion(const Json& input) {
+    return workspace_.KeepVersion(Text(input, "id"));
   }
 
   Json Rename(const Json& input) {

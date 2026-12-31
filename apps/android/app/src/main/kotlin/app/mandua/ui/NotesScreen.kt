@@ -248,12 +248,20 @@ private fun TreeRow(
             }
             Text(
                 row.name,
-                Modifier.padding(start = 10.dp),
+                Modifier.weight(1f).padding(start = 10.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colours.text.shown,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (row.versions.isNotEmpty()) {
+                Text(
+                    row.versions,
+                    Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colours.warning.shown,
+                )
+            }
         }
         DropdownMenu(menu, { menu = false }) {
             @Composable

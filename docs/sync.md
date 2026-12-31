@@ -85,7 +85,8 @@ The apps show the state of synchronization, such as *Up to date*, *Changes to se
 
 - Changes to different lines of a Markdown note are merged.
 - If they overlap, both versions are kept: the server's under the original name, yours as
-  `<name>-conflict`. The app tells you.
+  `<name>-conflict`. Both say *2 versions* in the list until you choose one with *Keep This One*.
+  The other goes to the trash.
 - A note deleted on another device goes to `.trash/`, unless it was changed here.
 
 All files are synchronized, attachments included, except hidden ones, symbolic links and

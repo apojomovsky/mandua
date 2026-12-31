@@ -8,6 +8,7 @@
 
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/note_versions.h"
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
 #include "mandua/text.h"
@@ -537,6 +538,32 @@ BroughtBack Workspace::BringBackCopy(const std::filesystem::path& file) {
   InvalidateIndex();
   if (brought.notes + brought.others > 0) Announce();
   return brought;
+}
+
+std::vector<std::string> Workspace::OtherVersions(std::string_view id) const {
+  return mandua::OtherVersions(store_.List(), id);
+}
+
+std::string Workspace::KeepVersion(std::string_view id) {
+  if (!store_.Read(id)) {
+    throw std::invalid_argument(Tr("Note not found: {0}", id));
+  }
+  auto name = SharedName(id);
+  {
+    const std::lock_guard lock(FilesMutex());
+    // First the others: if it stops halfway, no name was taken from any.
+    for (const auto& other : OtherVersions(id)) {
+      static_cast<void>(MoveToTrash(root_, other + ".md"));
+    }
+    if (name != id) {
+      store_.Rename(id, name);
+      RenameRecentNotes(root_, [&](const std::string& note) {
+        return note == id ? name : note;
+      });
+    }
+  }
+  Announce();
+  return name;
 }
 
 std::optional<std::string> Workspace::Trash(std::string_view id) {

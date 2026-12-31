@@ -302,7 +302,9 @@ class Actions(
             Command.FileTask,
             Command.Rename,
             Command.Trash,
-            Command.Duplicate -> editing?.invoke(command)
+            Command.Duplicate,
+            Command.OtherVersion,
+            Command.KeepVersion -> editing?.invoke(command)
             Command.Diagrams,
             Command.Undo,
             Command.Redo,

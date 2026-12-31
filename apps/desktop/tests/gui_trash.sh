@@ -185,6 +185,29 @@ chmod 700 "$notes"
 sleep 1
 eventually grep -q typed "$notes/Later.md"
 
+# Two versions of a note stay marked until one is kept.
+printf '# Trip\n\nBy bus.\n' >"$notes/Trip.md"
+printf '# Trip\n\nBy train.\n' >"$notes/Trip-conflict.md"
+sleep 1
+open_note Trip-conflict
+key Escape
+shot versions
+key ctrl+shift+p
+text "Keep This Version"
+key Return
+shot versions-asks
+key Escape
+[ -f "$notes/Trip-conflict.md" ] || fail "kept a version after Cancel"
+key ctrl+shift+p
+text "Keep This Version"
+key Return
+key alt+k
+eventually sh -c "[ ! -e '$notes/Trip-conflict.md' ]"
+eventually grep -q "By train" "$notes/Trip.md"
+grep -q "By bus" "$notes"/.trash/*/files/Trip.md ||
+  fail "the other version is not in the trash"
+shot versions-kept
+
 key ctrl+q
 eventually sh -c "! kill -0 $pid"
 pid=

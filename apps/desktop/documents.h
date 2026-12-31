@@ -22,6 +22,7 @@
 #include "desktop/format_bar.h"
 #include "desktop/frames.h"
 #include "desktop/markdown_view.h"
+#include "desktop/version_bar.h"
 
 namespace mandua::gui {
 
@@ -69,6 +70,19 @@ class Document : public wxPanel {
    * @param current Whether this is the note that commands act on.
    */
   void UpdateFormats(bool current);
+
+  /** @brief Tells how many versions the note has; see CountVersions().
+   * @param count How many, or 0.
+   */
+  void SetVersions(std::size_t count);
+
+  /** @brief Sets what the line about versions does.
+   * @param choose Called with whether to keep this one, instead of seeing
+   * another.
+   */
+  void OnVersions(std::function<void(bool keep)> choose) {
+    choose_ = std::move(choose);
+  }
 
   /** @brief Brings the formatted text up to date, if shown. */
   void Render();
@@ -144,6 +158,7 @@ class Document : public wxPanel {
   std::filesystem::path root_;
   wxSizer* views_ = nullptr;
   wxSizerItem* gap_ = nullptr;
+  VersionBar* versions_;
   FormatBar* formats_;
   SmoothView* editor_view_;
   Editor* editor_;
@@ -155,6 +170,7 @@ class Document : public wxPanel {
   std::function<void(const std::string&)> follow_;
   std::function<void()> menu_;
   std::function<void()> set_date_;
+  std::function<void(bool keep)> choose_;
   View view_ = View::kSource;
   bool preview_ = false;
   bool loading_ = false;
@@ -200,6 +216,8 @@ class Documents : public wxPanel {
     std::function<void()> drag_cancelled;
     /** @brief The current note was asked for formatted, or beside its text. */
     std::function<void(bool side)> preview;
+    /** @brief Another version of the note was asked for, or to keep it. */
+    std::function<void(Document&, bool keep)> version;
     /** @brief The date of a task of the current note was asked for. */
     std::function<void()> set_date;
   };

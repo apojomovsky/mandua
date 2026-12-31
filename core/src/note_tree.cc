@@ -2,10 +2,13 @@
 
 #include <utility>
 
+#include "mandua/note_versions.h"
+
 namespace mandua {
 std::vector<TreeRow> BuildTree(const std::vector<std::string>& ids,
                                const std::set<std::string>& collapsed) {
   std::vector<TreeRow> rows;
+  const auto versions = CountVersions(ids);
   std::vector<std::string> open;
   for (const auto& id : ids) {
     std::size_t start = 0;
@@ -27,6 +30,9 @@ std::vector<TreeRow> BuildTree(const std::vector<std::string>& ids,
     if (hidden || start == id.size()) continue;
     open.resize(static_cast<std::size_t>(depth));
     rows.push_back({id, id.substr(start), depth, /*folder=*/false});
+    if (const auto at = versions.find(id); at != versions.end()) {
+      rows.back().versions = at->second;
+    }
   }
   return rows;
 }
