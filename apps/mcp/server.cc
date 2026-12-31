@@ -94,28 +94,32 @@ std::string Contents(const Workspace& workspace, const std::string& id) {
   return std::move(*contents);
 }
 
-// The first line containing the query, ignoring ASCII case.
+// The first of the lines that have the most words of the query.
 std::string Excerpt(std::string_view contents, std::string_view query) {
-  const auto same = [](char left, char right) {
-    const auto lower = [](char c) {
-      return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
-    };
-    return lower(left) == lower(right);
-  };
-  const auto at = std::search(contents.begin(), contents.end(), query.begin(),
-                              query.end(), same);
-  if (at == contents.end()) return {};
-  const auto position = static_cast<std::size_t>(at - contents.begin());
-  const auto newline = contents.rfind('\n', position);
-  const auto start = newline == std::string_view::npos ? 0 : newline + 1;
-  auto end = std::min(contents.find('\n', position), contents.size());
-  end = std::min(end, start + 200);
+  const auto words = FoldWords(query);
+  std::string_view best;
+  std::ptrdiff_t most = 0;
+  for (std::size_t at = 0; at < contents.size();) {
+    const auto end = std::min(contents.find('\n', at), contents.size());
+    const auto line = contents.substr(at, end - at);
+    at = end + 1;
+    const auto letters = FoldLetters(line).letters;
+    const auto found =
+        std::count_if(words.begin(), words.end(), [&](const auto& word) {
+          return letters.find(word) != std::u32string::npos;
+        });
+    if (found > most) {
+      most = found;
+      best = line;
+    }
+  }
+  auto end = std::min(best.size(), std::size_t{200});
   // Do not cut a UTF-8 sequence in half.
-  while (end < contents.size() &&
-         (static_cast<unsigned char>(contents[end]) & 0xC0) == 0x80) {
+  while (end < best.size() &&
+         (static_cast<unsigned char>(best[end]) & 0xC0) == 0x80) {
     --end;
   }
-  return std::string(contents.substr(start, end - start));
+  return std::string(best.substr(0, end));
 }
 
 Json Listing(const std::vector<std::string>& ids) {
@@ -591,8 +595,10 @@ constexpr std::array<Tool, 23> kTools = {{
      "folder?", true, false, ListNotes},
     {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
      true, false, FindNotes},
-    {"search_notes", "Full-text search of note contents and ids.", "query",
-     true, false, SearchNotes},
+    {"search_notes",
+     "Finds the notes that have every word, in the text or the id, in any "
+     "order and whatever the accents.",
+     "query", true, false, SearchNotes},
     {"read_note", "Read a note and its current revision.", "id", true, false,
      ReadNote},
     {"create_note",
