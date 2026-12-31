@@ -16,6 +16,7 @@
 
 #include "desktop/diagram_view.h"
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/strike.h"
 #include "desktop/theme.h"
 
@@ -51,6 +52,7 @@ MarkdownView::MarkdownView(SmoothView* parent, fs::path root,
       scroller_(parent),
       root_(std::move(root)),
       settings_(settings) {
+  NameIt(this, Tr("Note"));
   delete m_Parser;
   m_Parser = page_ = new PageParser(this);
   m_Parser->SetFS(m_FS);

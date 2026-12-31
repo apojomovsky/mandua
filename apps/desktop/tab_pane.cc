@@ -8,6 +8,7 @@
 
 #include "desktop/documents.h"
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/tab_art.h"
 #include "desktop/theme.h"
 
@@ -197,6 +198,7 @@ void TabPane::PlaceButtons(wxAuiTabCtrl& tabs) {
   const wxString state = room ? "buttons" : "tabs";
   if (tabs.GetName() == state) return;
   tabs.SetName(state);
+  NameIt(&tabs, Tr("Tabs"));
   for (const int button : {TabArt::kPreview, TabArt::kSidePreview}) {
     if (room) {
       tabs.AddButton(button, wxRIGHT);

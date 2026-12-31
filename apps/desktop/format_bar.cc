@@ -82,6 +82,8 @@ FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply,
       apply_(std::move(apply)),
       set_date_(std::move(set_date)),
       table_(std::move(table)) {
+  // GTK would stop at it.
+  SetCanFocus(false);
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   Restyle();
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
