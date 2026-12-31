@@ -154,6 +154,7 @@ Json Told(const markdown::Span& span) {
   if (span.ink != markdown::Ink::kPlain) told["ink"] = NameOf(span.ink);
   if (!span.link.empty()) told["link"] = span.link;
   if (span.wiki) told["wiki"] = true;
+  if (span.missing) told["missing"] = true;
   if (!span.image.empty()) told["image"] = span.image;
   if (span.line_break) told["lineBreak"] = true;
   return told;
@@ -287,8 +288,9 @@ Json Told(const pdf::Format& format) {
 
 }  // namespace
 
-Appearance LookOf(std::string_view text) {
-  const auto view = markdown::ViewLive(text);
+Appearance LookOf(std::string_view text, const std::set<std::string>& missing) {
+  auto view = markdown::ViewLive(text);
+  if (!missing.empty()) markdown::MarkMissing(view, text, missing);
   const Units units(text);
   const auto at = [&units](std::size_t byte) {
     return static_cast<std::int32_t>(units.FromByte(byte));
@@ -296,7 +298,9 @@ Appearance LookOf(std::string_view text) {
   const auto code = [](const markdown::ByteStyle& style) {
     return static_cast<std::int32_t>(style.look) | (style.bold ? 16 : 0) |
            (style.italic ? 32 : 0) | (style.strike ? 64 : 0) |
-           (style.link ? 128 : 0) | (static_cast<std::int32_t>(style.ink) << 8);
+           (style.link ? 128 : 0) |
+           (static_cast<std::int32_t>(style.ink) << 8) |
+           (style.missing ? 1 << 16 : 0);
   };
   Appearance look;
   for (std::size_t begin = 0; begin < view.bytes.size();) {
@@ -427,6 +431,8 @@ class Notebook::Impl {
         {"backlinks", &Impl::Backlinks},
         {"openLink", &Impl::OpenLink},
         {"follow", &Impl::Follow},
+        {"missingLinks", &Impl::MissingLinks},
+        {"takeBackLinked", &Impl::TakeBackLinked},
         {"linkNames", &Impl::LinkNames},
         {"linkedFile", &Impl::FileOf},
         // Tasks, and the home.
@@ -765,7 +771,16 @@ class Notebook::Impl {
     if (to.at) {
       told["at"] = Units(workspace_.Read(to.id).value_or("")).FromByte(*to.at);
     }
+    if (to.created) told["created"] = true;
     return told;
+  }
+
+  Json MissingLinks(const Json& input) {
+    return workspace_.MissingLinks(Text(input, "from"), Text(input, "text"));
+  }
+
+  Json TakeBackLinked(const Json& input) {
+    return workspace_.TakeBackLinked(Text(input, "id"));
   }
 
   Json OpenLink(const Json& input) {
@@ -872,7 +887,12 @@ class Notebook::Impl {
 
   static Json Parse(const Json& input) {
     const auto text = Text(input, "text");
-    return Told(markdown::Parse(text), Units(text));
+    auto blocks = markdown::Parse(text);
+    if (input.contains("missing")) {
+      markdown::MarkMissing(blocks,
+                            input["missing"].get<std::set<std::string>>());
+    }
+    return Told(blocks, Units(text));
   }
 
   // The date of the task on a line, or null if it is not a task.

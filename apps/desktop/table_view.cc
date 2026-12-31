@@ -128,7 +128,8 @@ wxBitmap TableView::Draw(const markdown::Block& table, int width) const {
       wxFont font = FontOf(look, row.header);
       if (look.strike) font.MakeStrikethrough();
       dc.SetFont(font);
-      dc.SetTextForeground(!look.link.empty()        ? colours.link
+      dc.SetTextForeground(look.missing              ? colours.muted
+                           : !look.link.empty()      ? colours.link
                            : look.code               ? colours.code
                            : look.strike             ? colours.muted
                            : row.header || look.bold ? colours.bright

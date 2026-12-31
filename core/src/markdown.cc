@@ -583,6 +583,9 @@ class Html {
       if (!span.link.empty()) {
         const std::string scheme = span.wiki ? "wiki:" : "";
         wrap("<a href=\"" + scheme + Escape(span.link) + "\">", "</a>");
+        if (span.missing) {
+          wrap("<font color=\"" + style_.muted + "\"><u>", "</u></font>");
+        }
       }
       if (span.bold) wrap("<b>", "</b>");
       if (span.italic) wrap("<i>", "</i>");
@@ -653,6 +656,17 @@ std::vector<std::string> DiagramsIn(const std::vector<Block>& blocks) {
     }
   }
   return found;
+}
+
+void MarkMissing(std::vector<Block>& blocks,
+                 const std::set<std::string>& targets) {
+  // As deep as kMaxDepth.
+  for (auto& block : blocks) {  // NOLINT(misc-no-recursion)
+    for (auto& span : block.spans) {
+      span.missing = span.wiki && targets.contains(span.link);
+    }
+    MarkMissing(block.children, targets);
+  }
 }
 
 bool IsDiagram(const Block& block) {

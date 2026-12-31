@@ -306,7 +306,19 @@ TEST_CASE("notebook: links lead to notes, files and addresses") {
   CHECK(phone("linkAt", {{"text", "\xf0\x9f\x98\x80 [[b]]"}, {"at", 1}})
             .is_null());
   CHECK(phone("openLink", {{"from", "a"}, {"target", "new"}}) ==
-        Json{{"note", "new"}});
+        Json{{"note", "new"}, {"created", true}});
+  CHECK(phone("missingLinks", {{"from", "a"}, {"text", "[[b]] [[gone]]"}}) ==
+        Json{"gone"});
+  const auto parsed =
+      phone("parse", {{"text", "[[b]] [[gone]]"}, {"missing", Json{"gone"}}});
+  CHECK_FALSE(parsed[0]["spans"][0].contains("missing"));
+  CHECK(parsed[0]["spans"][2]["missing"] == true);
+  CHECK(phone("takeBackLinked", {{"id", "new"}}) == true);
+  CHECK(phone("takeBackLinked", {{"id", "none"}}) == false);
+  // The last one is the only one marked.
+  const auto look = LookOf("[[b]] [[gone]]", {"gone"});
+  CHECK(look.runs[2] >> 16 == 0);
+  CHECK(look.runs[look.runs.size() - 4] >> 16 == 1);
   CHECK(phone("follow", {{"from", "a"}, {"target", "b.md"}})["note"] == "b");
   CHECK(phone("follow",
               {{"from", "a"}, {"target", "https://x.org"}})["address"] ==

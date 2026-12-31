@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -224,9 +226,13 @@ JNIEXPORT jboolean JNICALL Java_app_mandua_core_Bridge_synchronizeOnce(
 // Runs, glyphs, insets with their sources, and dates with their labels; see
 // Appearance.
 JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_look(
-    JNIEnv* env, jobject /*self*/, jbyteArray text) {
+    JNIEnv* env, jobject /*self*/, jbyteArray text, jbyteArray missing) {
   return Guard(env, jobjectArray{nullptr}, [&] {
-    const auto look = mandua::android::LookOf(FromBytes(env, text));
+    // One target on each line.
+    std::set<std::string> targets;
+    std::istringstream lines(FromBytes(env, missing));
+    for (std::string line; std::getline(lines, line);) targets.insert(line);
+    const auto look = mandua::android::LookOf(FromBytes(env, text), targets);
     const auto texts = [env](const std::vector<std::string>& from) {
       jobjectArray to = env->NewObjectArray(static_cast<jsize>(from.size()),
                                             env->FindClass("[B"), nullptr);

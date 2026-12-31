@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -52,6 +53,13 @@ class MarkdownView : public wxHtmlWindow {
    */
   void Render(const std::string& id, const std::string& source, int above);
 
+  /** @brief Tells which wiki links lead to no note, for the next Render.
+   * @param targets Their targets, as Workspace::MissingLinks gives them.
+   */
+  void SetMissing(std::set<std::string> targets) {
+    missing_ = std::move(targets);
+  }
+
   /** @brief Gets where the blocks of the note are.
    * @return Bytes of the note and their pixels from its start, both rising,
    * with its start and end.
@@ -67,6 +75,7 @@ class MarkdownView : public wxHtmlWindow {
 
   /** @cond */
   void OnLinkClicked(const wxHtmlLinkInfo& link) override;
+  void OnCellMouseHover(wxHtmlCell* cell, wxCoord x, wxCoord y) override;
   /** @endcond */
 
  private:
@@ -77,6 +86,7 @@ class MarkdownView : public wxHtmlWindow {
   std::filesystem::path root_;
   const Settings& settings_;
   std::function<void(const std::string&)> follow_;
+  std::set<std::string> missing_;
   std::string id_;
   std::string source_;
   // In the order of the note, with invalid pictures for broken ones.

@@ -36,6 +36,8 @@ data class Run(
     val strike: Boolean,
     val link: Boolean,
     val ink: Ink = Ink.Plain,
+    /** Whether it is of a wiki link that leads to no note. */
+    val missing: Boolean = false,
 )
 
 /** A symbol to draw in place of some text; kinds in the order of the core. */
@@ -82,8 +84,13 @@ class Look(
     companion object {
         val Plain = Look(emptyList(), emptyList(), emptyList())
 
-        fun of(text: String): Look {
-            val told = Bridge.look(text.encodeToByteArray())
+        /** @param missing targets of its wiki links that lead to no note. */
+        fun of(text: String, missing: Set<String> = emptySet()): Look {
+            val told =
+                Bridge.look(
+                    text.encodeToByteArray(),
+                    missing.joinToString("\n").encodeToByteArray(),
+                )
             val runs = told[0] as IntArray
             val glyphs = told[1] as IntArray
             val insets = told[2] as IntArray
@@ -101,7 +108,8 @@ class Look(
                         italic = style and 32 != 0,
                         strike = style and 64 != 0,
                         link = style and 128 != 0,
-                        ink = Ink.entries[style shr 8],
+                        ink = Ink.entries[style shr 8 and 255],
+                        missing = style and (1 shl 16) != 0,
                     )
                 },
                 List(glyphs.size / 5) {

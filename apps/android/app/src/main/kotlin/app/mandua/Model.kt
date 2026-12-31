@@ -78,6 +78,8 @@ data class Message(
     val warning: Boolean = false,
     val lasting: Boolean = false,
     val undo: String = "",
+    /** A note that a link has just made, and where the link is, to take it back. */
+    val made: Pair<String, String>? = null,
 )
 
 // Milliseconds that typing without a pause puts off saving, at most.
@@ -529,8 +531,32 @@ class Model(
         say(tr("Only one version of {0} is left", kept))
     }
 
+    private val _missing = MutableStateFlow(emptySet<String>())
+
+    /** Targets of the wiki links of the open note that lead to no note. */
+    val missing = _missing.asStateFlow()
+
+    private suspend fun readMissing() {
+        val id = _note.value?.id ?: return
+        val text = text
+        _missing.value = core { missingLinks(id, text) }
+    }
+
+    /** Puts the note that a link has just made in the trash, and goes back to the link. */
+    fun unmake(id: String, from: String) = change {
+        if (!saveNow()) return@change
+        if (!core { takeBackLinked(id) }) {
+            return@change say(tr("{0} has changed since, and stays", id))
+        }
+        loadTree()
+        readTrash()
+        load(from, null)
+        say(tr("Moved to the trash: {0}", id))
+    }
+
     private suspend fun readLinks() {
         val id = _note.value?.id ?: return
+        readMissing()
         _backlinks.value = if (_settings.value.backlinks) core { backlinks(id) } else emptyList()
     }
 
@@ -621,6 +647,7 @@ class Model(
             edit(text)
         }
         saveTold = false
+        readMissing()
         saveFailure?.let(::told)
         saveFailure = null
         if (saved.conflict) {
@@ -669,7 +696,10 @@ class Model(
         if (link.wiki) {
             val to = core { openLink(from, link.target) }
             loadTree()
-            return@change load(to.note ?: return@change, to.at ?: 0)
+            load(to.note ?: return@change, to.at ?: 0)
+            if (to.created)
+                _message.value = Message(tr("Created {0}", to.note), made = to.note to from)
+            return@change
         }
         val destination = core { follow(from, link.target) }
         if (destination.note != null) load(destination.note, destination.at ?: 0)
@@ -687,7 +717,8 @@ class Model(
         return core { linkNames(from, query) }
     }
 
-    suspend fun blocks(text: String): List<Block> = withContext(io) { notebook.parse(text) }
+    suspend fun blocks(text: String, missing: Set<String> = emptySet()): List<Block> =
+        withContext(io) { notebook.parse(text, missing) }
 
     // Quick enough to wait for, as they answer to keys.
     fun format(command: Command, text: String, begin: Int, end: Int) =

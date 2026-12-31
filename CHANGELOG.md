@@ -37,6 +37,8 @@
 - On Windows, a note that stays out because of its name is told by that name.
 - *Save Recovery Sheet...*, where the recovery key is shown, makes a page to print, with the key and how
   to use it.
+- Links to notes that do not exist yet look dimmed, and following one says that it created the note and
+  offers *Undo*.
 
 ## 0.1.1
 

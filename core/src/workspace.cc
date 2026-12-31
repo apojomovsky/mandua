@@ -182,7 +182,30 @@ LinkedNote Workspace::OpenLink(std::string_view from, std::string_view target) {
     if (heading.empty()) return {*found, {}};
     return {*found, markdown::FindHeading(Read(*found).value_or(""), heading)};
   }
-  return {Create(NewLinkedNote(from, target)), {}};
+  return {Create(NewLinkedNote(from, target)), {}, /*created=*/true};
+}
+
+bool Workspace::TakeBackLinked(std::string_view id) {
+  {
+    const std::lock_guard lock(FilesMutex());
+    if (store_.Read(id) != Heading(id)) return false;
+    MoveToTrash(root_, std::string(id) + ".md");
+  }
+  Announce();
+  return true;
+}
+
+std::set<std::string> Workspace::MissingLinks(std::string_view from,
+                                              std::string_view source) const {
+  const auto links = FindWikiLinks(source);
+  // Most notes have none, and listing all of them takes a while.
+  if (links.empty()) return {};
+  const LinkResolver notes(store_.List());
+  std::set<std::string> missing;
+  for (const auto& link : links) {
+    if (!notes.Resolve(from, link.target)) missing.insert(link.target);
+  }
+  return missing;
 }
 
 std::optional<LinkedNote> Workspace::FollowLink(std::string_view from,

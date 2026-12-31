@@ -1,5 +1,6 @@
 package app.mandua.screens
 
+import android.text.style.CharacterStyle
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsOn
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import app.mandua.editor.NoteEditor
+import app.mandua.editor.TextLook
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -53,6 +55,12 @@ class NotesTest : Screen() {
         newNote("Origin")
         type("[[Destination]]")
         says("[[Destination]]")
+        until("the link is told apart") {
+            editor.text!!.getSpans(0, editor.length(), CharacterStyle::class.java).any {
+                it is TextLook && it.missing
+            }
+        }
+        picture("aLinkToNoNote")
         // It did not exist.
         tap("Open Destination")
         text("Destination")

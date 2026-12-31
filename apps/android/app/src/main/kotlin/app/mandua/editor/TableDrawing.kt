@@ -13,6 +13,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
+import android.text.style.UnderlineSpan
 import androidx.core.graphics.withTranslation
 import app.mandua.core.Block
 import app.mandua.core.Bridge
@@ -114,8 +115,10 @@ class TableDrawing(private val table: Block, private val style: Style, size: Flo
                 )
             }
             if (span.strike) look(StrikethroughSpan())
+            if (span.missing) look(UnderlineSpan())
             val colour =
                 when {
+                    span.missing -> style.muted
                     !span.link.isNullOrEmpty() -> style.link
                     span.code -> style.code
                     span.strike -> style.muted

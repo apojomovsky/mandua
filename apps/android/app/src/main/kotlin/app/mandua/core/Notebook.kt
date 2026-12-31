@@ -243,6 +243,8 @@ data class Destination(
     val at: Int? = null,
     val file: String? = null,
     val address: String? = null,
+    /** Whether the note was made just now. */
+    val created: Boolean = false,
 )
 
 /** A run of text of a formatted note. */
@@ -257,6 +259,8 @@ data class Span(
     val ink: Ink = Ink.Plain,
     val link: String? = null,
     val wiki: Boolean = false,
+    /** Whether that leads to no note. */
+    val missing: Boolean = false,
     val image: String? = null,
     val lineBreak: Boolean = false,
 )
@@ -639,6 +643,16 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun backlinks(id: String): List<Backlink> = call("backlinks") { put("id", id) }
 
+    /** @return targets of the wiki links of a note that lead to none. */
+    fun missingLinks(from: String, text: String): Set<String> =
+        call("missingLinks") {
+            put("from", from)
+            put("text", text)
+        }
+
+    /** Puts a note that [openLink] made in the trash. @return false if it was written in. */
+    fun takeBackLinked(id: String): Boolean = call("takeBackLinked") { put("id", id) }
+
     /** @return the note that a wiki link means, which may be new. */
     fun openLink(from: String, target: String): Destination =
         call("openLink") {
@@ -797,7 +811,12 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun turnMonth(months: Int): DateForm = call("dateForm") { put("months", months) }
 
-    fun parse(text: String): List<Block> = call("parse") { put("text", text) }
+    /** @param missing targets of its wiki links that lead to no note. */
+    fun parse(text: String, missing: Set<String> = emptySet()): List<Block> =
+        call("parse") {
+            put("text", text)
+            putJsonArray("missing") { missing.forEach { add(it) } }
+        }
 
     /** Titles of the commands that a phone has. */
     fun commands(): List<String> = call("commands")

@@ -314,6 +314,16 @@ class ModelTest : RealCore() {
         assertEquals("b", model.id)
         model.follow(Link("new one", wiki = true)) { error("It is a note") }.join()
         assertEquals("new one", model.id)
+        // It is taken back as long as nothing was written in it.
+        val made = model.message.value!!.made!!
+        assertEquals("new one" to "b", made)
+        model.unmake(made.first, made.second).join()
+        assertEquals("b", model.id)
+        assertFalse(File(root, "new one.md").exists())
+        model.open("a").join()
+        model.edit("[[b]] [[new one]]")
+        model.save().join()
+        until("the link is told apart") { model.missing.value == setOf("new one") }
         var address: String? = null
         model.follow(Link("https://example.org", wiki = false)) { address = it.address }.join()
         assertEquals("https://example.org", address)
