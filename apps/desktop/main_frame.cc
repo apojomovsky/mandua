@@ -281,10 +281,11 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          trouble_ = Utf(documents_->Trouble());
          if (trouble_.empty()) {
            // Whatever else failed meanwhile failed for the same.
-           return Report("");
+           message_.clear();
+           return UpdateState();
          }
          autosave_.StartOnce(kSaveAgainMilliseconds);
-         Report(message_, warning_);
+         UpdateState();
        },
        [this](const Due& next) {
          // Typing it cleared the last message.
@@ -1017,6 +1018,7 @@ void MainFrame::UpdateState() {
                                 : kTasksPlace);
   if (document == nullptr) {
     status_->SetRight("", Colours().muted);
+    status_->SetState("", Colours().muted, {});
     SetTitle(trash_open_
                  ? Tr("Trash") + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
              : board_open_ ? Utf(board_.Title()) +
@@ -1041,7 +1043,14 @@ void MainFrame::UpdateState() {
     mode.clear();
     place = Tr("Reading");
   }
-  // The dot of the tab tells whether it is saved.
+  const wxString states[] = {Tr("Saved"), Tr("Saving…"), Tr("Not saved")};
+  const bool failed = !document->trouble.empty();
+  status_->SetState(document->Session().ReadOnly() ? wxString()
+                    : failed                       ? states[2]
+                    : editor.GetModify()           ? states[1]
+                                                   : states[0],
+                    failed ? Colours().warning : Colours().muted,
+                    {std::begin(states), std::end(states)});
   if (document->Session().ReadOnly()) mode += Tr("Read-only") + gap;
   if (settings_.zoom != 0) mode += Percentage(settings_.zoom) + gap;
   status_->SetRight(mode + Trn(words_, "{0} word", "{0} words") + gap + place,

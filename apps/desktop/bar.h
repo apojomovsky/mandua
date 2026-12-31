@@ -4,6 +4,7 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 #include "desktop/theme.h"
 
@@ -70,6 +71,15 @@ class Bar : public wxPanel {
   void SetRight(const wxString& text, const wxColour& colour,
                 const wxString& shorter = "");
 
+  /** @brief Shows one of a few words before the right text, in the width of the
+   * longest one, so that changing it moves nothing.
+   * @param word The word; empty for none.
+   * @param colour Its colour.
+   * @param words All that it may be.
+   */
+  void SetState(const wxString& word, const wxColour& colour,
+                const std::vector<wxString>& words);
+
   /** @brief Replaces the item.
    * @param item New item, or an empty optional for none.
    */
@@ -89,10 +99,14 @@ class Bar : public wxPanel {
   struct Room {
     wxString item;
     wxString right;
+    // Whether the word of the state is there.
+    bool state = false;
     int left = 0;
   };
 
   Room Arrange() const;
+  int StateWidth() const;
+  int RightWidth(const Room& room) const;
   int ItemWidth(const wxString& text) const;
   int ItemLeft(const Room& room) const;
   bool OnItem(int x) const;
@@ -108,6 +122,9 @@ class Bar : public wxPanel {
   wxString shorter_;
   wxColour left_colour_;
   wxColour right_colour_;
+  wxString state_;
+  wxColour state_colour_;
+  std::vector<wxString> states_;
   std::optional<Item> item_;
   std::function<void()> item_action_;
   bool pointed_ = false;
