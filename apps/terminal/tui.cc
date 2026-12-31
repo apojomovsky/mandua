@@ -156,7 +156,8 @@ const Event kPasteEnd = Event::Special("\x1b[201~");
 struct LinkRow {
   std::string label;
   std::string target;
-  bool backlink = false;
+  // Line of the note that has the link, from 1, if it is to the open one.
+  std::size_t line = 0;
 };
 
 // A note or folder of the sidebar.
@@ -984,6 +985,7 @@ class Tui : public ftxui::ComponentBase {
 
   // Works out the rows, keeping the selection where it was if it still exists.
   void Arrange() {
+    KeepFoldedFolders(workspace_.Root(), collapsed_);
     rows_ = BuildTree(entries_,
                       query_.empty() ? collapsed_ : std::set<std::string>{});
     if (Editing()) chosen_ = {tab_->session.Id(), false};
@@ -1028,6 +1030,13 @@ class Tui : public ftxui::ComponentBase {
     return std::find_if(rows_.begin(), rows_.end(), [this](const auto& row) {
       return Chosen(row);
     });
+  }
+
+  void CollapseAll() {
+    query_.clear();
+    collapsed_ = AllFolders(entries_ = workspace_.Tree());
+    FocusList();
+    Arrange();
   }
 
   void Fold(const std::string& folder) {
@@ -1379,7 +1388,7 @@ class Tui : public ftxui::ComponentBase {
 
   void ClickLinks(int x, int y) {
     for (std::size_t i = 0; i < link_boxes_.size(); ++i) {
-      if (link_boxes_[i].Contain(x, y)) return Follow(links_[i].target);
+      if (link_boxes_[i].Contain(x, y)) return FollowRow(i);
     }
   }
 
@@ -1593,7 +1602,7 @@ class Tui : public ftxui::ComponentBase {
     links_.clear();
     link_ = 0;
     for (const auto& link : workspace_.Backlinks(tab_->session.Id())) {
-      links_.push_back({link.id + ": " + link.text, link.id, true});
+      links_.push_back({link.id + ": " + link.text, link.id, link.line});
     }
     for (const auto& link : workspace_.Links(tab_->session.Id())) {
       links_.push_back({link.target + (link.id ? "" : "  (new)"), link.target});
@@ -1610,7 +1619,16 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::ArrowDown || event == Event::Character('j')) {
       if (link_ + 1 < count) ++link_;
     } else if (event == Event::Return && link_ < count) {
-      Follow(links_[link_].target);
+      FollowRow(link_);
+    }
+  }
+
+  void FollowRow(std::size_t index) {
+    // By value, as opening the note changes them.
+    const LinkRow row = links_[index];
+    Follow(row.target);
+    if (row.line > 0) {
+      tab_->editor->SetCursor(StartOfLine(tab_->editor->Text(), row.line));
     }
   }
 
@@ -1619,12 +1637,19 @@ class Tui : public ftxui::ComponentBase {
   void Follow(const std::string& target) {
     if (!Save()) return;
     const bool edit = mode_ != Mode::kList;
-    const auto id = workspace_.OpenLink(tab_->session.Id(), target);
+    const auto [id, at] = workspace_.OpenLink(tab_->session.Id(), target);
     query_.clear();
+    const auto box = tab_->view_box;
     Show(id);
+    // Another tab has no size until it is drawn.
+    tab_->view_box = box;
     if (edit) {
       tab_->kept = true;
       Edit();
+    }
+    if (at) {
+      tab_->editor->SetCursor(*at);
+      ScrollPreview(*tab_, *at);
     }
     if (status_.empty()) status_ = Tr("Opened {0}", id);
   }
@@ -1675,7 +1700,7 @@ class Tui : public ftxui::ComponentBase {
           text(" " + (backlinks ? Tr("Linked from") : Tr("Links to"))) | bold);
       const auto before = rows.size();
       for (std::size_t i = 0; i < links_.size(); ++i) {
-        if (links_[i].backlink != backlinks) continue;
+        if ((links_[i].line > 0) != backlinks) continue;
         auto row = text("   " + Printable(links_[i].label));
         if (i == link_) row = row | color(Colours().accent) | inverted | focus;
         rows.push_back(row | reflect(link_boxes_[i]));
@@ -1923,6 +1948,24 @@ class Tui : public ftxui::ComponentBase {
       tab.blocks = markdown::Parse(tab.parsed);
     }
     return RenderMarkdown(tab.blocks, tab.targets, diagrams_, columns);
+  }
+
+  // Shows a place of the formatted note a few rows from the top.
+  void ScrollPreview(Tab& tab, std::size_t at) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const int columns = tab.view_box.x_max - tab.view_box.x_min + 1;
+    if (columns <= 0) return;
+    auto above = markdown::Parse(tab.editor->Text());
+    above.erase(std::find_if(above.begin(), above.end(),
+                             [&](const markdown::Block& block) {
+                               return block.begin && *block.begin >= at;
+                             }),
+                above.end());
+    PreviewTargets targets;
+    auto drawn = RenderMarkdown(above, targets, diagrams_, columns) |
+                 size(WIDTH, EQUAL, columns);
+    const int rows = Dimension::Fit(drawn, /*extend_beyond_screen=*/true).dimy;
+    tab.scroll = above.empty() ? 0 : std::max(rows - 2, 0);
   }
 
   Element PreviewView(Tab& tab, int columns) {
@@ -3173,6 +3216,7 @@ class Tui : public ftxui::ComponentBase {
         {"F1", &Tui::CommandPalette, CommandId::kPalette, '>'},
         {"Alt+P", &Tui::TogglePreview, CommandId::kPreview, 'p'},
         {"Esc", &Tui::FocusList, CommandId::kFocusSidebar, 0},
+        {"", &Tui::CollapseAll, CommandId::kCollapseAll, 0},
         {"l", &Tui::Links, CommandId::kBacklinks, 'l'},
         {"", &Tui::ToggleLive, CommandId::kLivePreview, 0},
         {"", &Tui::ToggleVim, CommandId::kVim, 0},
@@ -5163,7 +5207,7 @@ class Tui : public ftxui::ComponentBase {
   std::map<std::string, std::size_t> versions_;
   // Whether what is asked is about keeping a version, not the trash.
   bool keeping_ = false;
-  std::set<std::string> collapsed_;
+  std::set<std::string> collapsed_ = FoldedFolders(workspace_.Root());
   Item chosen_;
   // What is being renamed or trashed.
   Item target_;

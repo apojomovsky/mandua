@@ -124,6 +124,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::ToggleSidebarCommand},
       {CommandId::kFocusSidebar, "Ctrl+Shift+E", "",
        &MainFrame::FocusSidebarCommand},
+      {CommandId::kCollapseAll, "", "", &MainFrame::CollapseAllCommand},
       {CommandId::kBacklinks, "Ctrl+Shift+B", "",
        &MainFrame::ToggleBacklinksCommand},
       {CommandId::kSplitRight, "Ctrl+\\", "", &MainFrame::SplitRightCommand},
@@ -618,6 +619,13 @@ void MainFrame::FocusSidebarCommand() {
   (trash_open_ ? trash_list_ : board_open_ ? lists_ : tree_)->SetFocus();
 }
 
+void MainFrame::CollapseAllCommand() {
+  LeaveBoard();
+  search_->ChangeValue("");
+  collapsed_ = AllFolders(workspace_.Tree());
+  RefreshSidebar();
+}
+
 void MainFrame::SplitRightCommand() {
   documents_->SplitCurrent(DropZone::kRight);
 }
@@ -755,7 +763,7 @@ void MainFrame::OpenPalette(const wxString& initial) {
     CreateNote(choice->key.utf8_string());
   } else if (auto* document = OpenNote(choice->key.utf8_string());
              document != nullptr && choice->at) {
-    document->Text().Uncover(*choice->at);
+    document->GoTo(*choice->at);
   }
   // It was chosen, however soon it is left.
   if (!commands) visits_.Keep();

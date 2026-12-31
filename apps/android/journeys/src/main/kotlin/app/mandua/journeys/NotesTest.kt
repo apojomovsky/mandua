@@ -138,6 +138,21 @@ class NotesTest : Phone() {
         see(By.clazz("android.widget.ImageView").descStartsWith("A"))
     }
 
+    /** A link to a heading far below, in the source and in the formatted note. */
+    @Test
+    fun aLinkGoesToItsHeading() {
+        newNote("Long")
+        val lines = (1..60).joinToString("\n\n") { "Line $it" }
+        editor.text = "[go down](#the-place)\n\n$lines\n\n## The place\n\n$lines"
+        press("Preview")
+        see(By.text("Line 1"))
+        tap("go down")
+        see(By.text("The place"))
+        picture("link_to_heading")
+        press("Edit")
+        press("Back")
+    }
+
     @Test
     fun turningThePhoneKeepsWhatWasTyped() {
         newNote("Turning")

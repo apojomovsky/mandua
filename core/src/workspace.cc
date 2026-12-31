@@ -9,6 +9,7 @@
 
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/markdown.h"
 #include "mandua/note_versions.h"
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
@@ -174,12 +175,29 @@ void Workspace::RefreshIndex() {
   }
 }
 
-std::string Workspace::OpenLink(std::string_view from,
-                                std::string_view target) {
-  if (auto found = LinkResolver(store_.List()).Resolve(from, target)) {
-    return *found;
+LinkedNote Workspace::OpenLink(std::string_view from, std::string_view target) {
+  const LinkResolver notes(store_.List());
+  if (const auto found = notes.Resolve(from, target)) {
+    const auto heading = notes.Heading(from, target);
+    if (heading.empty()) return {*found, {}};
+    return {*found, markdown::FindHeading(Read(*found).value_or(""), heading)};
   }
-  return Create(NewLinkedNote(from, target));
+  return {Create(NewLinkedNote(from, target)), {}};
+}
+
+std::optional<LinkedNote> Workspace::FollowLink(std::string_view from,
+                                                std::string_view target) const {
+  std::string id(from);
+  if (!target.starts_with('#')) {
+    const auto path = markdown::LinkedPath(from, target);
+    if (!path) return std::nullopt;
+    id = *path;
+    if (id.ends_with(".md")) id.resize(id.size() - 3);
+  }
+  const auto contents = Read(id);
+  if (!contents) return std::nullopt;
+  return LinkedNote{
+      id, markdown::FindHeading(*contents, markdown::LinkedHeading(target))};
 }
 
 std::vector<Backlink> Workspace::Backlinks(std::string_view id) {

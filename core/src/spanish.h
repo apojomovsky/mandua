@@ -229,6 +229,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Closing the window", "Al cerrar la ventana"},
     {"Code", "Código"},
     {"Collapse", "Contraer"},
+    {"Collapse All Folders", "Contraer todas las carpetas"},
     {"Collapsed", "Contraída"},
     {"Column width", "Ancho de columna"},
     {"Coming up", "Próximas"},

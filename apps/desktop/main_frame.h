@@ -320,6 +320,7 @@ class MainFrame : public wxFrame {
   void PaletteCommand();
   void ToggleSidebarCommand();
   void FocusSidebarCommand();
+  void CollapseAllCommand();
   void SplitRightCommand();
   void SplitDownCommand();
   void NextPaneCommand();

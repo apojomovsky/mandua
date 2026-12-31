@@ -305,7 +305,8 @@ TEST_CASE("notebook: links lead to notes, files and addresses") {
   CHECK(phone("linkAt", {{"text", "x\n[t](b.md) y"}, {"at", 13}}).is_null());
   CHECK(phone("linkAt", {{"text", "\xf0\x9f\x98\x80 [[b]]"}, {"at", 1}})
             .is_null());
-  CHECK(phone("openLink", {{"from", "a"}, {"target", "new"}}) == "new");
+  CHECK(phone("openLink", {{"from", "a"}, {"target", "new"}}) ==
+        Json{{"note", "new"}});
   CHECK(phone("follow", {{"from", "a"}, {"target", "b.md"}})["note"] == "b");
   CHECK(phone("follow",
               {{"from", "a"}, {"target", "https://x.org"}})["address"] ==

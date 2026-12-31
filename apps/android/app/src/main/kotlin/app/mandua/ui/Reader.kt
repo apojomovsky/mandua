@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,9 +26,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,10 +76,29 @@ fun Reader(actions: Actions, place: Int, onLeave: (Int) -> Unit) {
     val blocks by
         produceState<List<Block>?>(null, note.id, note.base, note.loaded, Language.changes) {
             value = actions.model.blocks(actions.model.text)
+    val read by
+        produceState<Pair<Int, List<Block>>?>(null, note.id, note.base, note.loaded) {
+            value = note.loaded to actions.model.blocks(actions.model.text)
         }
-    val shown = blocks ?: return
-    val first = shown.indexOfLast { (it.start() ?: Int.MAX_VALUE) <= place }.coerceAtLeast(0)
-    val list = rememberLazyListState(first)
+    val (loaded, shown) = read ?: return
+    val list = rememberLazyListState(shown.at(place))
+    var last by remember { mutableIntStateOf(loaded) }
+    LaunchedEffect(loaded) {
+        // Another note, or another place of this one.
+        val to = note.at
+        if (loaded == last || loaded != note.loaded || to == null) return@LaunchedEffect
+        last = loaded
+        val index = shown.at(to)
+        list.scrollToItem(index)
+        // A list or a table is one item, however long.
+        val begin = shown.getOrNull(index)?.start() ?: return@LaunchedEffect
+        val end = shown.getOrNull(index + 1)?.start() ?: actions.model.text.length
+        val item = list.layoutInfo.visibleItemsInfo.find { it.index == index }
+        if (item == null || to <= begin || end <= begin) return@LaunchedEffect
+        val down = item.size.toLong() * (to - begin) / (end - begin)
+        val room = list.layoutInfo.viewportSize.height
+        if (down > room / 2) list.scrollBy(down - room / 3f)
+    }
     DisposableEffect(shown) {
         onDispose { onLeave(shown.getOrNull(list.firstVisibleItemIndex)?.start() ?: 0) }
     }
@@ -105,6 +129,12 @@ fun ReadOnly(actions: Actions, text: String, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The block that has a place of the note. */
+private fun List<Block>.at(place: Int): Int = indexOfLast {
+    (it.start() ?: Int.MAX_VALUE) <= place
+}
+    .coerceAtLeast(0)
 
 private fun Block.start(): Int? = begin ?: children.firstNotNullOfOrNull { it.start() }
 

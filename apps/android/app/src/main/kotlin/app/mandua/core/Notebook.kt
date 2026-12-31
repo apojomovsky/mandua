@@ -239,6 +239,8 @@ data class DateForm(
 @Serializable
 data class Destination(
     val note: String? = null,
+    /** Where the heading that the link names begins in the note. */
+    val at: Int? = null,
     val file: String? = null,
     val address: String? = null,
 )
@@ -537,10 +539,16 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
         return if (answer is JsonNull) null else json.decodeFromJsonElement<T>(answer)
     }
 
-    fun tree(collapsed: Set<String>, reveal: String = ""): Tree =
+    /** The folders stay as they were left, unless [collapsed] says otherwise. */
+    fun tree(
+        collapsed: Set<String>? = null,
+        reveal: String = "",
+        foldAll: Boolean = false,
+    ): Tree =
         call("tree") {
-            putJsonArray("collapsed") { collapsed.forEach { add(it) } }
+            if (collapsed != null) putJsonArray("collapsed") { collapsed.forEach { add(it) } }
             put("reveal", reveal)
+            put("foldAll", foldAll)
         }
 
     fun create(name: String): String = call("create") { put("name", name) }
@@ -630,7 +638,7 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun backlinks(id: String): List<Backlink> = call("backlinks") { put("id", id) }
 
     /** @return the note that a wiki link means, which may be new. */
-    fun openLink(from: String, target: String): String =
+    fun openLink(from: String, target: String): Destination =
         call("openLink") {
             put("from", from)
             put("target", target)

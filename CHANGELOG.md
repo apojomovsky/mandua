@@ -23,8 +23,13 @@
 - Searching the list finds notes whatever the accents and the order of the words, some of which may be in
   the name and others in the text.
 - Renaming a note also changes the title at its top, if that was its old name.
+- *Find in Note* on the desktop brings what it found into view.
+- Links to a heading, as `[[Note#Heading]]`, lead to it. Backlinks and what is found in the text open the
+  note at their line, in the formatted text too.
 - When another device deletes a note that is open, it says which device did, and that the note is in the
   trash, until it is dismissed. *Restore* brings it back on all devices.
+- Folders stay folded after creating a note and after starting again. *Collapse All Folders* folds them
+  all at once.
 - On the phone, changing the language changes every text at once. In Spanish, *Miércoles* and *Sábado*
   have their accents.
 
