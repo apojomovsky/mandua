@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/note_tree.h"
 #include "mandua/workspace.h"
 
 #include "test_directory.h"
@@ -66,4 +67,29 @@ TEST_CASE("notes that cannot all move stay where they were") {
   // Those that are there already do not count.
   CHECK(workspace.MoveNotes({"b/Two", "One"}, "b").notes.size() == 1);
   CHECK(workspace.Read("b/One") == "1");
+}
+
+TEST_CASE("the folders where notes can go are offered") {
+  const Ids tree = {"a/One", "a/b/Two", "empty/", "Three"};
+  const auto labels = [&](const Ids& moving, const char* query) {
+    Ids shown;
+    for (const auto& choice : mandua::FoldersFor(tree, moving, query)) {
+      shown.push_back(choice.label);
+    }
+    return shown;
+  };
+  CHECK(labels({"a/One"}, "") == Ids{"No folder", "a/b", "empty"});
+  CHECK(labels({"Three"}, "") == Ids{"a", "a/b", "empty"});
+  // Together they can go to where only some of them are.
+  CHECK(labels({"a/One", "Three"}, "") ==
+        Ids{"No folder", "a", "a/b", "empty"});
+  CHECK(labels({"Three"}, " new/ ") == Ids{"Create folder \"new\""});
+  CHECK(labels({"Three"}, "empty") == Ids{"empty"});
+  const auto created = mandua::FoldersFor(tree, {"Three"}, "new");
+  REQUIRE(created.size() == 1);
+  CHECK(created[0].created);
+  CHECK(created[0].path == "new");
+  CHECK(mandua::FoldersFor(tree, {"a/One"}, "No fol").front().path.empty());
+  CHECK(mandua::AboutMove(1, "a") == "1 note is in a now");
+  CHECK(mandua::AboutMove(3, "") == "3 notes are in no folder now");
 }

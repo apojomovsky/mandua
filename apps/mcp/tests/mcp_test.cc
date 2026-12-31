@@ -340,6 +340,16 @@ TEST_CASE("an agent can create, find, edit and trash notes") {
   REQUIRE_FALSE(workspace.Read("work/Plan"));
   Data(Call(server, "rename_note", {{"id", "Done"}, {"name", "work/Plan"}}));
 
+  const auto moved =
+      Data(Call(server, "move_notes",
+                {{"ids", json::array({"work/Plan"})}, {"folder", "far/away"}}));
+  REQUIRE(moved["ids"] == json::array({"far/away/Plan"}));
+  REQUIRE(Failed(
+      Call(server, "move_notes", {{"ids", "work/Plan"}, {"folder", "x"}})));
+  Data(Call(server, "move_notes",
+            {{"ids", json::array({"far/away/Plan"})}, {"folder", "work"}}));
+  REQUIRE(workspace.Read("work/Plan") == "lost");
+
   Data(Call(server, "trash_note", {{"id", "work/Plan"}}));
   REQUIRE(Failed(Call(server, "read_note", {{"id", "work/Plan"}})));
   workspace.Create("work/Plan");

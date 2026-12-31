@@ -112,7 +112,9 @@ enum class Mode {
   // Which list a task goes to.
   kLists,
   // In which order notes are.
-  kOrders
+  kOrders,
+  // Where a note goes.
+  kFolders
 };
 
 // What `Ctrl+T` offers, by the key that picks it.
@@ -576,7 +578,8 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kName) return name_text_.empty() ? empty_ : name_;
     if (mode_ == Mode::kFind) return needle_.empty() ? empty_ : find_;
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists || mode_ == Mode::kOrders) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders) {
       return wanted_.empty() ? empty_ : palette_;
     }
     if (mode_ == Mode::kSetup) return panel_;
@@ -715,6 +718,8 @@ class Tui : public ftxui::ComponentBase {
           Tr("type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kLists) {
       keys = Tr("type to find a list or name a new one  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kFolders) {
+      keys = Tr("type to find a folder or name a new one  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kOrders) {
       keys = Tr("↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kFiles) {
@@ -847,7 +852,7 @@ class Tui : public ftxui::ComponentBase {
               separator(), hbox({prompt | flex, StateView()}), hints}) |
         border;
     if (mode_ == Mode::kPalette || mode_ == Mode::kLists ||
-        mode_ == Mode::kOrders) {
+        mode_ == Mode::kOrders || mode_ == Mode::kFolders) {
       screen = dbox({std::move(screen), PaletteView()});
     } else if (mode_ == Mode::kSettings) {
       screen = dbox({std::move(screen), SettingsView()});
@@ -891,6 +896,7 @@ class Tui : public ftxui::ComponentBase {
     if (event != Event::CtrlZ && event != Event::Character('u') &&
         event != Event::Custom && event != AutosaveEvent()) {
       made_.clear();
+      last_move_.reset();
     }
     Guard([&] {
       Handle(std::move(event));
@@ -1158,7 +1164,8 @@ class Tui : public ftxui::ComponentBase {
   void HandleMouse(const ftxui::Mouse& mouse) {
     using ftxui::Mouse;
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists || mode_ == Mode::kOrders) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders) {
       return PointPalette(mouse);
     }
     if (mode_ == Mode::kSettings) return PointSettings(mouse);
@@ -1425,6 +1432,72 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // Renames or moves a note or folder, which stays selected.
+  // The open notes, and the closed ones, go by their new names.
+  void FollowMove(const FolderMove& move) {
+    for (const auto& [before, after] : move.notes) {
+      std::replace(closed_.begin(), closed_.end(), before, after);
+      if (auto* tab = TabOf(before)) {
+        if (tab->session.Follow(after)) LoadAgain(*tab);
+      }
+    }
+  }
+
+  void ShowMove(const FolderMove& move) {
+    FollowMove(move);
+    const std::string& now = move.notes.front().second;
+    RevealPath(collapsed_, now);
+    if (!Editing()) chosen_ = {now, false};
+    list_follow_ = true;
+    if (Editing()) {
+      if (tab_->session.Refresh()) LoadAgain(*tab_);
+      Relist();
+    } else {
+      Reload();
+    }
+    RefreshOthers();
+  }
+
+  // Asks which folder the note goes to.
+  void AskFolder() {
+    if (BoardShown() || !Target()) {
+      status_ = Tr("Choose a note first");
+      return;
+    }
+    if (target_.folder) {
+      status_ = Tr("Rename the folder to move it: / separates folders");
+      return;
+    }
+    if (!Save()) return;
+    back_ = Here();
+    mode_ = Mode::kFolders;
+    status_.clear();
+    wanted_.clear();
+    line_cursor_ = 0;
+    FillPalette();
+  }
+
+  void FillFolders() {
+    offers_.clear();
+    offered_ = 0;
+    for (auto& choice :
+         FoldersFor(workspace_.Tree(), {target_.path}, wanted_)) {
+      offers_.push_back({Offer::Kind::kList, std::move(choice.path),
+                         std::move(choice.label), ""});
+    }
+  }
+
+  void AcceptFolder(const std::string& folder) {
+    mode_ = back_;
+    if (!Save()) return;
+    const auto move = workspace_.MoveNotes({target_.path}, folder);
+    if (move.notes.empty()) return;
+    ShowMove(move);
+    last_move_ = move;
+    status_ = AboutMove(move.notes.size(), move.path) +
+              Relinked(move.relinked.size()) + "  " +
+              (Editing() ? Tr("Ctrl+Z undo") : Tr("u undo"));
+  }
+
   void Relocate(const Item& item, const std::string& name) {
     // Links are rewritten on disk, so every edit has to be there first.
     if (!Save()) return;
@@ -1435,12 +1508,7 @@ class Tui : public ftxui::ComponentBase {
       path = move.path;
       relinked = move.relinked.size();
       MoveCollapsed(collapsed_, item.path, path);
-      for (const auto& [before, after] : move.notes) {
-        std::replace(closed_.begin(), closed_.end(), before, after);
-        if (auto* tab = TabOf(before)) {
-          if (tab->session.Follow(after)) LoadAgain(*tab);
-        }
-      }
+      FollowMove(move);
     } else {
       std::vector<std::string> changed;
       if (auto* tab = TabOf(item.path)) {
@@ -1632,7 +1700,8 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kName) return HandleName(std::move(event));
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists || mode_ == Mode::kOrders) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders) {
       return HandlePalette(std::move(event));
     }
     if (mode_ == Mode::kSettings) return HandleSettings(event);
@@ -1753,8 +1822,14 @@ class Tui : public ftxui::ComponentBase {
     if (status_.empty()) status_ = Tr("Opened {0}", id);
   }
 
-  // Takes back the note that following a link has just made.
+  // Takes back the note that following a link has just made, or a move.
   bool Unmake() {
+    if (const auto moved = std::exchange(last_move_, std::nullopt)) {
+      if (!Save()) return true;
+      ShowMove(workspace_.MoveBack(*moved));
+      status_ = Tr("Moved to {0}", moved->notes.front().first);
+      return true;
+    }
     const std::string id = std::exchange(made_, {});
     if (id.empty() || tab_->session.Id() != id || Dirty()) return false;
     if (!workspace_.TakeBackLinked(id)) return false;
@@ -2017,6 +2092,7 @@ class Tui : public ftxui::ComponentBase {
                        : mode_ == Mode::kFiles   ? palette_
                        : mode_ == Mode::kLists   ? palette_
                        : mode_ == Mode::kOrders  ? palette_
+                       : mode_ == Mode::kFolders ? palette_
                                                  : nullptr;
     // In the list the text would be taken for commands.
     if (field == nullptr && mode_ != Mode::kDate) return;
@@ -2027,7 +2103,8 @@ class Tui : public ftxui::ComponentBase {
     field->OnEvent(Event::Character(std::move(text)));
     if (mode_ == Mode::kSearch) Reload();
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists || mode_ == Mode::kOrders)
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders)
       FillPalette();
   }
 
@@ -3289,6 +3366,7 @@ class Tui : public ftxui::ComponentBase {
         {"", &Tui::NewList, CommandId::kNewList, 0},
         {"Ctrl+S", &Tui::SaveNote, CommandId::kSave, 0},
         {"F2", &Tui::Rename, CommandId::kRename, 'r'},
+        {"M", &Tui::AskFolder, CommandId::kMoveToFolder, 'M'},
         {"c", &Tui::Duplicate, CommandId::kDuplicate, 'c'},
         {"x", &Tui::OtherVersion, CommandId::kOtherVersion, 'x'},
         {"X", &Tui::AskKeep, CommandId::kKeepVersion, 'X'},
@@ -4367,6 +4445,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kFiles) return FillFiles();
     if (mode_ == Mode::kLists) return FillLists();
     if (mode_ == Mode::kOrders) return FillOrders();
+    if (mode_ == Mode::kFolders) return FillFolders();
     offers_.clear();
     offered_ = 0;
     if (wanted_.starts_with('>')) {
@@ -4440,7 +4519,8 @@ class Tui : public ftxui::ComponentBase {
 
   void HandlePalette(Event event) {
     const bool to_commands = AsksForCommands(event);
-    if ((mode_ == Mode::kLists || mode_ == Mode::kOrders) &&
+    if ((mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+         mode_ == Mode::kFolders) &&
         (to_commands || event == Event::CtrlP)) {
       mode_ = back_;
     } else if (to_commands || event == Event::CtrlP) {
@@ -4490,6 +4570,7 @@ class Tui : public ftxui::ComponentBase {
     const Offer offer = offers_[index];
     if (mode_ == Mode::kFiles) return AcceptFile(offer);
     if (mode_ == Mode::kLists) return AcceptList(offer.key);
+    if (mode_ == Mode::kFolders) return AcceptFolder(offer.key);
     if (mode_ == Mode::kOrders) return SortBy(NoteOrderOf(offer.key));
     mode_ = back_;
     if (offer.kind == Offer::Kind::kCommand) {
@@ -4524,7 +4605,7 @@ class Tui : public ftxui::ComponentBase {
                            Field(palette_) | flex}),
                      offers_, offered_);
     }
-    if (mode_ == Mode::kLists) {
+    if (mode_ == Mode::kLists || mode_ == Mode::kFolders) {
       return Overlay(hbox({text(Tr("Move to:") + " ") | color(Colours().muted),
                            Field(palette_) | flex}),
                      offers_, offered_);
@@ -5337,6 +5418,8 @@ class Tui : public ftxui::ComponentBase {
   // The note that following a link has just made, and where the link is.
   std::string made_;
   std::string made_from_;
+  // What was just moved to a folder, to move it back.
+  std::optional<FolderMove> last_move_;
   // The days being typed in the settings.
   int typed_days_ = 0;
   // The whole screen, when it was last drawn.

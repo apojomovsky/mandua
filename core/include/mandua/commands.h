@@ -20,6 +20,8 @@ enum class CommandId : std::uint8_t {
   kNewList,
   kSave,
   kRename,
+  /** @brief Asks for the folder where one or several notes go. */
+  kMoveToFolder,
   kDuplicate,
   /** @brief Shows the other version of a note that has two. */
   kOtherVersion,
@@ -37,7 +39,6 @@ enum class CommandId : std::uint8_t {
   kCloseOthers,
   kCloseRight,
   kCloseAll,
-  kReopen,
   kQuit,
   kUndo,
   kRedo,
@@ -102,6 +103,7 @@ enum class CommandId : std::uint8_t {
   /** @brief Shows what was deleted. */
   kTrashView,
   kFollowLink,
+  kReopen,
   kNextTab,
   kPreviousTab,
   kMoveTabLeft,
@@ -195,6 +197,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kNewList, "New List..."},
     {CommandId::kSave, "Save", {App::kPhone, "Notes are saved by themselves"}},
     {CommandId::kRename, "Rename Note"},
+    {CommandId::kMoveToFolder, "Move to Folder..."},
     {CommandId::kDuplicate, "Duplicate Note"},
     {CommandId::kOtherVersion, "See the Other Version"},
     {CommandId::kKeepVersion, "Keep This Version..."},
@@ -212,7 +215,6 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kCloseOthers, "Close Other Tabs", kOneNote},
     {CommandId::kCloseRight, "Close Tabs to the Right", kOneNote},
     {CommandId::kCloseAll, "Close All Tabs", kOneNote},
-    {CommandId::kReopen, "Reopen Closed Tab", kOneNote},
     {CommandId::kQuit, "Quit", {App::kPhone, "The system closes apps"}},
     {CommandId::kUndo, "Undo"},
     {CommandId::kRedo, "Redo"},
@@ -290,6 +292,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kTaskLists, "Tasks"},
     {CommandId::kTrashView, "Trash"},
     {CommandId::kFollowLink, "Follow Link"},
+    {CommandId::kReopen, "Reopen Closed Tab", kOneNote},
     {CommandId::kNextTab, "Next Tab", kOneNote},
     {CommandId::kPreviousTab, "Previous Tab", kOneNote},
     {CommandId::kMoveTabLeft, "Move Tab Left", kOneNote},

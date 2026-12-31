@@ -232,6 +232,13 @@ class MainFrame : public wxFrame {
   void DeleteFolder(const std::string& path);
   void DuplicateNote(const std::string& id);
   void TrashNote(std::string id);
+  std::vector<std::string> ChosenNotes() const;
+  void MoveToFolder(const std::vector<std::string>& ids);
+  void MoveNotes(const std::vector<std::string>& ids,
+                 const std::string& folder);
+  void ShowMove(const FolderMove& move);
+  void TrashNotes(const std::vector<std::string>& ids);
+  void RemoveRow(const ListItem& item);
   void CopyPath(const std::string& id);
   void NewFolder(const std::string& folder = "");
   void RemoveFolder(const std::string& path);
@@ -306,6 +313,7 @@ class MainFrame : public wxFrame {
   void SaveCommand();
   void RenameCommand();
   void DuplicateCommand();
+  void MoveToFolderCommand();
   void OtherVersionCommand();
   void KeepVersionCommand();
   void TrashCommand();
