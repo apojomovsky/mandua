@@ -266,6 +266,30 @@ std::optional<std::pair<std::string, std::string>> Workspace::EditTask(
   return changed;
 }
 
+std::optional<std::pair<TaskDetails, Rewrite>> Workspace::ChangeDetails(
+    std::string_view id, const TaskDetails& seen, const DetailChange& change,
+    Day today) {
+  std::pair<TaskDetails, Rewrite> changed;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto contents = store_.Read(id);
+    if (!contents) return std::nullopt;
+    const auto found = mandua::ChangeDetails(*contents, seen, change, today);
+    if (!found) return std::nullopt;
+    const auto& edit = found->edit;
+    auto& [task, written] = changed;
+    written = {std::string(id), *contents, *contents};
+    written.after.replace(edit.begin, edit.end - edit.begin, edit.text);
+    auto now = FindDetails(written.after, found->task);
+    if (!now) return std::nullopt;
+    task = std::move(*now);
+    if (written.after == written.before) return changed;
+    store_.Save(id, written.after);
+  }
+  Announce();
+  return changed;
+}
+
 std::string Workspace::AddTask(std::string_view id, std::string_view text,
                                const Moment& now, bool dated) {
   const auto name = TrimParts(id);

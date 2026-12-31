@@ -396,6 +396,59 @@ TEST_CASE("tasks: what comes later is by day and then by month") {
   CHECK(f.Shown() == "(Nothing is due later)\n");
 }
 
+TEST_CASE("tasks: an open one is changed part by part, and undone") {
+  Fixture f;
+  const std::string list =
+      "- [ ] Paint due:2026-12-29\n  Blue\n  - [x] Buy\n  - [ ] Sand\n"
+      "- [ ] Rest\n";
+  f.workspace.Save("Tasks", "", list);
+  f.view.Show({TaskScope::Kind::kNote, "Tasks"}, kNow);
+  REQUIRE(f.view.Rows().size() == 2);
+  CHECK(f.view.Rows()[0].steps == "1/2");
+  CHECK(f.view.Rows()[1].steps.empty());
+  auto open = f.view.Open(0);
+  REQUIRE(open);
+  using Kind = mandua::DetailChange::Kind;
+  open = f.view.Change("Tasks", *open, {Kind::kTick, "", 1}, kNow);
+  REQUIRE(open);
+  CHECK(open->steps[1].done);
+  CHECK(f.view.Rows()[0].steps == "2/2");
+  // Lines before it do not matter.
+  f.workspace.Save("Tasks", f.workspace.Read("Tasks").value(),
+                   "New\n\n" + f.workspace.Read("Tasks").value());
+  open = f.view.Change("Tasks", *open, {Kind::kText, "Paint it"}, kNow);
+  REQUIRE(open);
+  CHECK(open->line == 3);
+  CHECK(f.view.RowOf("Tasks", *open) == 0);
+  CHECK(f.view.Rows()[0].title == "Paint it");
+  REQUIRE(f.view.Undo(kNow));
+  CHECK(f.view.Rows()[0].title == "Paint");
+  // Another device wrote in it.
+  const auto now = f.workspace.Read("Tasks").value();
+  CHECK_FALSE(f.view.Change("Tasks", *open, {Kind::kNote, "Red"}, kNow));
+  CHECK(f.workspace.Read("Tasks") == now);
+}
+
+TEST_CASE("tasks: one that was just ticked can be opened and changed") {
+  Fixture f;
+  f.workspace.Save("Tasks", "",
+                   "- [ ] Read\n  Slowly\n"
+                   "- [ ] Rest due:2026-12-29 every:day\n");
+  f.view.Show({TaskScope::Kind::kNote, "Tasks"}, kNow);
+  REQUIRE(f.view.Tick(0, kNow));
+  auto open = f.view.Open(0);
+  REQUIRE(open);
+  CHECK(open->note == "Slowly");
+  open = f.view.Change("Tasks", *open,
+                       {mandua::DetailChange::Kind::kText, "Read it"}, kNow);
+  REQUIRE(open);
+  CHECK(f.Shown() == "x Read it||\n- Rest|Today|\n");
+  REQUIRE(f.view.Tick(1, kNow));
+  open = f.view.Open(1);
+  REQUIRE(open);
+  CHECK(open->text == "Rest");
+}
+
 TEST_CASE("home: a glimpse of the tasks and the notes") {
   Fixture f("");
   f.view.Show({TaskScope::Kind::kHome}, kNow);

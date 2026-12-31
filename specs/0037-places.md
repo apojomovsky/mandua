@@ -105,8 +105,8 @@ The sidebar has:
 - **Adding** takes the list in sight. In *Today* it is due today unless it says otherwise. In
   *Home*, *Upcoming* and with `Alt+N` it goes to the Inbox, without a date unless it has one, and
   the app says where it went. In a note it is due today, as it would not be a task otherwise.
-- **`Space`** ticks, **`Ctrl+E`** changes the date, **`Enter`** opens the note, **`Ctrl+Z`** undoes,
-  as before. A list also shows tasks without a date, and taking the date of one away keeps it
+- **`Space`** ticks, **`Ctrl+E`** changes the date, **`Enter`** [opens the task](#a-task-open),
+  **`Ctrl+Z`** undoes. A list also shows tasks without a date, and taking the date of one away keeps it
   there.
 - **`M`** moves a task to another list, or a new one, with what is indented below it. It is
   written there before it is taken from here, so a failure may leave two but never none. One that
@@ -119,6 +119,30 @@ The sidebar has:
 - A list is made with *New List...*, renamed and moved to the trash like a note.
 - In the desktop too, single letters do what they do in the terminal.
 - Beside each task is its list in grey, or its note in the colour of links.
+
+## A task, open
+
+`Enter`, a click or a tap opens a task under its row, where the rest of the list stays in sight. On
+the phone it comes from below.
+
+| Part | In the file |
+| --- | --- |
+| Its text | The line of the task, without the words of its date |
+| Its date, how it repeats and its reminders | Those words. They open the form of dates |
+| Its note | What is indented below the task, before its first step |
+| Its steps, and *Add a step...* | The checkboxes indented below it |
+
+- `Tab` goes from one part to the next, `Esc` closes it, `Ctrl+Z` undoes, and `Ctrl+Enter` or `O`
+  opens its note, as *Open Note* does. The keys are the same on the desktop and in the terminal.
+- **It saves by itself**, on leaving a part. Each change writes only that part: every other byte of
+  the file stays, also what is below a step.
+- A step without text is removed, with what is below it. Undoing brings it back.
+- **What is not a note nor a step**, such as text after the steps or steps of a step, is not shown
+  here. The app says that there is more, and *Open Note* shows it.
+- **If the task changed meanwhile**, here or on another device, nothing is written over it: the app
+  says so, shows what it says now, and leaves what was being typed to be copied or written again.
+- A closed row says how many of its steps are done, such as `1/3`. Those of a step are not counted.
+- Left out: steps of a step, and dragging them.
 
 ## Commands and agents
 
@@ -144,5 +168,7 @@ The sidebar has:
   of the file where it goes, and can be undone. If either file changed since, nothing is written.
 - With 10,000 notes and 1,000 tasks in lists, *Home* and *Tasks* open in less than 100 ms once the
   notes are indexed, and the app starts as fast as before.
+- Changing any part of an open task leaves every other byte of its note as it was, with line ends
+  of either kind, tabs, and code that looks like a step.
 - `Enter` on the first screen goes to the last note, with the tabs as they were.
 - Every text is there in Spanish, and fits in 80 columns and in the bar of the phone.

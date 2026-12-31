@@ -130,6 +130,10 @@ void TasksView::AddTasks(const std::vector<DueTask>& tasks, When when,
     TaskRow row;
     row.title = one.task.title;
     row.linked = !IsTaskList(one.id);
+    if (one.task.steps > 0) {
+      row.steps = std::to_string(one.task.steps_done) + "/" +
+                  std::to_string(one.task.steps);
+    }
     if (scope_.kind != TaskScope::Kind::kNote) row.note = TaskListName(one.id);
     row.overdue = !one.task.done && due && due->day < now.day;
     if (due && when == When::kTime) {
@@ -310,8 +314,8 @@ bool TasksView::Tick(std::size_t row, const Moment& now) {
   if (row >= rows_.size()) return false;
   if (const auto* done = Repeated(rows_[row].task)) {
     // It comes back to the date it had.
-    const Change change = done->change;
-    std::erase_if(changes_, [&](const Change& one) {
+    const Written change = done->change;
+    std::erase_if(changes_, [&](const Written& one) {
       return one.id == change.id && one.line == change.line &&
              one.after == change.after;
     });
@@ -345,7 +349,7 @@ bool TasksView::File(std::size_t row, std::string_view list,
   auto moved =
       workspace_.MoveTask(task.id, task.task.line, task.task.source, list);
   if (moved) {
-    Change change;
+    Written change;
     change.moved = std::move(*moved);
     changes_.push_back(std::move(change));
     // Those below it have other numbers now.
@@ -368,7 +372,7 @@ bool TasksView::Delete(std::size_t row, const Moment& now) {
   if (const auto* done = Repeated(task)) source = done->change.after;
   auto deleted = workspace_.DeleteTask(task.id, task.task.line, source);
   if (deleted) {
-    Change change;
+    Written change;
     change.deleted = std::move(*deleted);
     changes_.push_back(std::move(change));
     // Those below it have other numbers now.
@@ -380,9 +384,66 @@ bool TasksView::Delete(std::size_t row, const Moment& now) {
   return deleted.has_value();
 }
 
+std::optional<TaskDetails> TasksView::Open(std::size_t row) const {
+  if (row >= rows_.size() || rows_[row].kind != TaskRow::Kind::kTask) {
+    return std::nullopt;
+  }
+  const DueTask& task = rows_[row].task;
+  const auto* done = Repeated(task);
+  const auto contents = workspace_.Read(task.id);
+  if (!contents) return std::nullopt;
+  return ReadDetails(*contents, task.task.line,
+                     done ? done->change.after : task.task.source);
+}
+
+std::optional<TaskDetails> TasksView::Change(const std::string& id,
+                                             const TaskDetails& seen,
+                                             const DetailChange& change,
+                                             const Moment& now) {
+  auto changed = workspace_.ChangeDetails(id, seen, change, now.day);
+  if (!changed) {
+    Refresh(now);
+    return std::nullopt;
+  }
+  auto& [task, rewrite] = *changed;
+  if (rewrite.before != rewrite.after) {
+    // One that was just ticked is still in sight, with its new text.
+    const auto first = [](std::string_view lines) {
+      const auto end = lines.substr(0, lines.find('\n'));
+      return end.ends_with('\r') ? end.substr(0, end.size() - 1) : end;
+    };
+    for (auto& one : ticked_) {
+      if (one.next || one.task.id != id ||
+          one.task.task.source != first(seen.source)) {
+        continue;
+      }
+      for (auto& now_is : TasksIn(rewrite.after)) {
+        if (now_is.line == task.line) one.task.task = std::move(now_is);
+      }
+    }
+    Written written;
+    written.moved.push_back(std::move(rewrite));
+    changes_.push_back(std::move(written));
+  }
+  Refresh(now);
+  return std::move(task);
+}
+
+std::optional<std::size_t> TasksView::RowOf(const std::string& id,
+                                            const TaskDetails& task) const {
+  for (std::size_t i = 0; i < rows_.size(); ++i) {
+    const auto& row = rows_[i];
+    if (row.kind == TaskRow::Kind::kTask && row.task.id == id &&
+        row.task.task.line == task.line) {
+      return i;
+    }
+  }
+  return std::nullopt;
+}
+
 std::string TasksView::Whereabouts(const Moment& now) const {
   if (changes_.empty() || changes_.back().id.empty()) return "";
-  const Change& last = changes_.back();
+  const Written& last = changes_.back();
   for (const auto& row : rows_) {
     if (row.kind == TaskRow::Kind::kTask && row.task.id == last.id &&
         row.task.task.source == last.after) {
@@ -425,7 +486,7 @@ std::string TasksView::AddTo(const std::string& id, std::string_view text,
 
 bool TasksView::Undo(const Moment& now) {
   if (changes_.empty()) return false;
-  const Change change = std::move(changes_.back());
+  const Written change = std::move(changes_.back());
   changes_.pop_back();
   const bool done = Revert(change);
   Refresh(now);
@@ -440,7 +501,7 @@ const TasksView::Ticked* TasksView::Repeated(const DueTask& task) const {
   return found == ticked_.end() ? nullptr : &*found;
 }
 
-bool TasksView::Revert(const Change& change) {
+bool TasksView::Revert(const Written& change) {
   if (!change.moved.empty()) return workspace_.TakeBack(change.moved);
   if (change.deleted) {
     workspace_.RestoreTask(*change.deleted);
