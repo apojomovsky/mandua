@@ -275,7 +275,9 @@ now_reminds() {
     sleep 0.1
   done
 }
+starting=$HOME/.config/autostart/mandua.desktop
 mandua remind on >"$work/log" || fail "no reminders"
+echo "Exec=\"$prefix/lib/mandua/mandua-gui\" \"--hidden\"" >"$starting"
 [ -f "$reminding" ] || fail "reminders do not start with the session"
 now_reminds 1 "the program that reminds does not run"
 install install "$stage" "$prefix" || fail "could not update"
@@ -283,6 +285,7 @@ install install "$stage" "$prefix" || fail "could not update"
 now_reminds 1 "the new program that reminds does not run"
 sh "$prefix/lib/mandua/install.sh" uninstall >"$work/log" 2>&1 || fail "could not remove itself"
 [ ! -e "$reminding" ] || fail "removing left the reminders behind"
+[ ! -e "$starting" ] || fail "removing left the app starting with the session"
 now_reminds 0 "removing left a program running"
 install install "$stage" "$prefix" || fail "could not install again"
 [ ! -e "$reminding" ] || fail "reminders came back by themselves"

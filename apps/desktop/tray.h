@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -69,6 +70,31 @@ class Listener {
   void* window_ = nullptr;
 };
 #endif
+
+/** @brief Keeps some notes for one app, until destroyed or the program ends. */
+class Claim {
+ public:
+  /** @brief Claims some notes.
+   * @param root Their folder.
+   * @return Nothing if another app has them.
+   */
+  [[nodiscard]] static std::unique_ptr<Claim> Take(
+      const std::filesystem::path& root);
+  ~Claim();
+  Claim(const Claim&) = delete;
+  Claim& operator=(const Claim&) = delete;
+
+ private:
+  explicit Claim(std::intptr_t held) : held_(held) {}
+
+  // What the system gives for it.
+  const std::intptr_t held_;
+};
+
+/** @brief Tells whether something shows the icon of the app.
+ * @return False on a desktop without a place for such icons.
+ */
+[[nodiscard]] bool ShowsTray();
 
 /** @brief Shows the window of the app if it is running already with some notes,
  * perhaps with its window closed.

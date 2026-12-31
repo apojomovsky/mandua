@@ -1,15 +1,24 @@
 #include "desktop/tray.h"
 
+#include <fcntl.h>
 #include <gio/gio.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <wx/app.h>
 #include <wx/image.h>
 
 #include <array>
+#include <cerrno>
+#include <functional>
+#include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 #include "mandua/language.h"
+#include "mandua/places.h"
 
 #include "desktop/logo.h"
 #include "remind/notifier.h"
@@ -329,6 +338,45 @@ Tray::~Tray() = default;
 
 void Tray::Tell(const std::string& state) {
   impl_->Tell(state);
+}
+
+std::unique_ptr<Claim> Claim::Take(const std::filesystem::path& root) {
+  std::error_code ignored;
+  const auto whole = std::filesystem::weakly_canonical(root, ignored).string();
+  const auto& folder = CurrentPlaces().state;
+  std::filesystem::create_directories(folder, ignored);
+  const auto file =
+      folder / ("open-" + std::to_string(std::hash<std::string>{}(whole)));
+  // Not for the programs that this one starts, which may outlive it.
+  const int held =
+      open(file.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, S_IRUSR | S_IWUSR);
+  if (held >= 0 && flock(held, LOCK_EX | LOCK_NB) != 0 &&
+      errno == EWOULDBLOCK) {
+    close(held);
+    return nullptr;
+  }
+  // Where nothing can be written, it is better to have two than none.
+  return std::unique_ptr<Claim>(new Claim(held));
+}
+
+Claim::~Claim() {
+  if (held_ >= 0) close(static_cast<int>(held_));
+}
+
+bool ShowsTray() {
+  GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+  if (bus == nullptr) return false;
+  GVariant* answer = g_dbus_connection_call_sync(
+      bus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+      "org.freedesktop.DBus", "NameHasOwner",
+      g_variant_new("(s)", "org.kde.StatusNotifierWatcher"),
+      G_VARIANT_TYPE("(b)"), G_DBUS_CALL_FLAGS_NONE, 500, nullptr, nullptr);
+  g_object_unref(bus);
+  if (answer == nullptr) return false;
+  gboolean there = FALSE;
+  g_variant_get(answer, "(b)", &there);
+  g_variant_unref(answer);
+  return there != FALSE;
 }
 
 bool ShowOpenApp(const std::filesystem::path& root, const std::string& tag) {

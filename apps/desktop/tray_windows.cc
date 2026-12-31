@@ -4,6 +4,7 @@
 #include <wx/menu.h>
 #include <wx/taskbar.h>
 
+#include <functional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -128,6 +129,28 @@ Listener::Listener(const std::filesystem::path& root, Open open)
 
 Listener::~Listener() {
   if (window_ != nullptr) DestroyWindow(static_cast<HWND>(window_));
+}
+
+std::unique_ptr<Claim> Claim::Take(const std::filesystem::path& root) {
+  // Names of these cannot have the bars of a path.
+  std::wstring name = NameOf(root);
+  CharLowerW(name.data());
+  name = L"Local\\mandua-" + std::to_wstring(std::hash<std::wstring>{}(name));
+  const HANDLE mutex = CreateMutexW(nullptr, FALSE, name.c_str());
+  if (mutex != nullptr && GetLastError() == ERROR_ALREADY_EXISTS) {
+    CloseHandle(mutex);
+    return nullptr;
+  }
+  return std::unique_ptr<Claim>(
+      new Claim(reinterpret_cast<std::intptr_t>(mutex)));
+}
+
+Claim::~Claim() {
+  if (held_ != 0) CloseHandle(reinterpret_cast<HANDLE>(held_));
+}
+
+bool ShowsTray() {
+  return true;
 }
 
 bool ShowOpenApp(const std::filesystem::path& root, const std::string& tag) {

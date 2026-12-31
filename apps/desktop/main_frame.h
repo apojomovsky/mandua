@@ -73,6 +73,9 @@ class MainFrame : public wxFrame {
   /** @brief Begins to tell when tasks are due. */
   void StartReminding();
 
+  /** @brief Leaves only the icon, without the window. */
+  void StayHidden();
+
   /** @brief Ends the app, also when closing its window would not. */
   void QuitCommand();
 
@@ -300,7 +303,6 @@ class MainFrame : public wxFrame {
   void HandleClose(wxCloseEvent& event);
   // Whether closing the window leaves the app running. The first time it asks.
   bool Stays();
-  void StayHidden();
   // How things are, in the icon that stands for the window.
   void TellTray();
   // Shows the window again; on Linux, `token` lets it come to the front, if

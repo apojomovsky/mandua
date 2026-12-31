@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include <cstdlib>
+#include <fstream>
 #include <stdexcept>
 #include <system_error>
 
@@ -19,9 +20,11 @@ namespace {
 
 namespace fs = std::filesystem;
 
-fs::path Entry() {
+constexpr std::string_view kRemind = "mandua-remind";
+
+fs::path Entry(std::string_view name) {
   return CurrentPlaces().config.parent_path() / "autostart" /
-         "mandua-remind.desktop";
+         (std::string(name) + ".desktop");
 }
 
 // As a word of a desktop entry, which has two kinds of escapes.
@@ -65,11 +68,7 @@ std::vector<std::string> DesktopCommand() {
 }
 
 std::vector<std::string> BackgroundCommand() {
-  // Its paths are not those of the computer.
-  if (!CurrentPlaces().shown_notes.empty() ||
-      !CurrentPlaces().shown_home.empty()) {
-    return {};
-  }
+  if (!CanStartWithSession()) return {};
   const auto image = Image();
   if (!image.empty()) return {image, "remind", "run"};
   std::error_code ignored;
@@ -78,9 +77,46 @@ std::vector<std::string> BackgroundCommand() {
   return {program.string(), "run"};
 }
 
+bool CanStartWithSession() {
+  return CurrentPlaces().shown_notes.empty() &&
+         CurrentPlaces().shown_home.empty();
+}
+
+bool StartsWithSession(std::string_view name) {
+  std::ifstream file(Entry(name));
+  if (!file) return false;
+  for (std::string line; std::getline(file, line);) {
+    // How desktops turn one off without removing it.
+    if (line == "Hidden=true" || line == "X-GNOME-Autostart-enabled=false") {
+      return false;
+    }
+  }
+  return true;
+}
+
+void StartWithSession(std::string_view name, const std::string& title,
+                      const std::vector<std::string>& command) {
+  std::string line;
+  for (const auto& word : command) {
+    line += (line.empty() ? "" : " ") + Quoted(word);
+  }
+  WriteFileAtomically(Entry(name),
+                      "[Desktop Entry]\nType=Application\nName=" + title +
+                          "\nExec=" + line +
+                          "\nIcon=mandua\nNoDisplay=true\nTerminal=false\n");
+}
+
+void DoNotStartWithSession(std::string_view name) {
+  std::error_code error;
+  fs::remove(Entry(name), error);
+  if (error) {
+    throw std::runtime_error(
+        Tr("Cannot remove {0}: {1}", Entry(name).string(), error.message()));
+  }
+}
+
 bool InBackground() {
-  std::error_code ignored;
-  return fs::exists(Entry(), ignored);
+  return StartsWithSession(kRemind);
 }
 
 void TurnOnBackground() {
@@ -89,14 +125,7 @@ void TurnOnBackground() {
     throw std::runtime_error(
         Tr("Reminders with Mandu'a closed need it to be installed"));
   }
-  std::string line;
-  for (const auto& word : command) {
-    line += (line.empty() ? "" : " ") + Quoted(word);
-  }
-  WriteFileAtomically(
-      Entry(),
-      "[Desktop Entry]\nType=Application\nName=" + Tr("Reminders of Mandu'a") +
-          "\nExec=" + line + "\nIcon=mandua\nNoDisplay=true\nTerminal=false\n");
+  StartWithSession(kRemind, Tr("Reminders of Mandu'a"), command);
   std::vector<char*> words;
   words.reserve(command.size() + 1);
   for (const auto& word : command) {
@@ -120,12 +149,7 @@ void TurnOnBackground() {
 
 void TurnOffBackground() {
   StopBackground(NotesFolder());
-  std::error_code error;
-  fs::remove(Entry(), error);
-  if (error) {
-    throw std::runtime_error(
-        Tr("Cannot remove {0}: {1}", Entry().string(), error.message()));
-  }
+  DoNotStartWithSession(kRemind);
 }
 
 }  // namespace mandua::remind

@@ -78,6 +78,9 @@ with an icon beside those of the system, or beside the clock of Windows. It asks
 window closed* in the settings changes it. `Ctrl+Q` ends it. A computer that sleeps does not
 synchronize.
 
+*Start when I log in*, in the settings, opens the app with your session, with only its icon and no
+window. Open Mandu'a as always, or click the icon, to see it: there is only ever one running.
+
 The apps show the state of synchronization, such as *Up to date*, *Changes to send* or
 *Only on this computer*, and name what arrives. Click or tap that to synchronize now, press
 `s` in the terminal app, or run `mandua sync`. On the desktop, point at it for details.

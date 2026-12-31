@@ -28,10 +28,12 @@
 #include "desktop/controls_windows.h"
 #endif
 #include "desktop/language.h"
+#include "desktop/login.h"
 #include "desktop/names.h"
 #include "desktop/system_look.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
+#include "desktop/tray.h"
 
 #ifdef __WXGTK__
 #include <gtk/gtk.h>
@@ -208,6 +210,13 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
     NameIt(control, name);
     grid->Add(control, 0, wxEXPAND);
   };
+  const auto note = [&](const wxString& text) {
+    auto* about = new wxStaticText(body_, wxID_ANY, text);
+    about->SetForegroundColour(Colours().muted);
+    about->Wrap(Px(this, 190));
+    grid->AddSpacer(0);
+    grid->Add(about);
+  };
   const auto toggle = [&](const wxString& label, bool Settings::* field) {
     auto* box = new wxCheckBox(body_, wxID_ANY, "");
     box->SetValue(settings.*field);
@@ -346,6 +355,24 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   section(Tr("Devices"));
   toggle(Tr("Automatic sync"), &Settings::auto_sync);
   toggle(Tr("Keep running with the window closed"), &Settings::stay_open);
+  auto* login = new wxCheckBox(body_, wxID_ANY, "");
+  login->SetValue(StartsAtLogin());
+  login->Enable(CanStartAtLogin());
+  login->Bind(wxEVT_CHECKBOX, [login](wxCommandEvent&) {
+    try {
+      StartAtLogin(login->GetValue());
+    } catch (const std::exception& error) {
+      login->SetValue(StartsAtLogin());
+      wxMessageBox(Utf(error.what()), "Mandu'a", wxOK | wxICON_WARNING);
+    }
+  });
+  row(Tr("Start when I log in"), login);
+  note(ShowsTray() ? Tr("It starts without a window, with its icon beside "
+                        "those of the system, and stays there when you close "
+                        "the window.")
+                   : Tr("It starts without a window. This desktop does not "
+                        "show icons of apps, so open Mandu'a as always to see "
+                        "it."));
   auto* server = new wxButton(body_, wxID_ANY, Tr("Set Up..."));
   server->Bind(wxEVT_BUTTON,
                [this, set_up_sync = std::move(set_up_sync)](wxCommandEvent&) {

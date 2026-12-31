@@ -111,4 +111,6 @@ Section un.
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Mandu'a.lnk"
   DeleteRegKey HKCU "${KEY}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Mandua"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Mandua"
 SectionEnd

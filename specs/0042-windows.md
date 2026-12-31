@@ -45,6 +45,8 @@ It is made with NSIS (zlib licence). An `.msi` mostly helps companies that manag
   time, and the setting is the same. A click on the icon shows the window, and its menu has the
   state and *Quit*.
 - **Starting it again** with the same notes shows the window that is there, closed or not.
+- **It can start with the session**, with only its icon, as
+  [0038](0038-onboarding.md#starting-with-the-session) says. The Task Manager can turn it off.
 - **It ends with the session**, as Windows would wait for it otherwise.
 
 ## Left out for now

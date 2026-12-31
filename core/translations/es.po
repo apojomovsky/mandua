@@ -1619,6 +1619,14 @@ msgstr "Ocupa más de {0} MB, así que queda solo en este dispositivo."
 msgid "It is no longer in the trash"
 msgstr "Ya no está en la papelera"
 
+#: apps/desktop/settings_dialog.cc
+msgid "It starts without a window, with its icon beside those of the system, and stays there when you close the window."
+msgstr "Se abre sin ventana, con su ícono junto a los del sistema, y sigue ahí cuando cierras la ventana."
+
+#: apps/desktop/settings_dialog.cc
+msgid "It starts without a window. This desktop does not show icons of apps, so open Mandu'a as always to see it."
+msgstr "Se abre sin ventana. Este escritorio no muestra íconos de aplicaciones, así que abre Mandu'a como siempre para verla."
+
 #: core/src/note_versions.cc
 msgid "It stays as {1}, on all your devices. The other one goes to the trash."
 msgstr "Queda como {1} en todos tus dispositivos. La otra va a la papelera."
@@ -1852,6 +1860,10 @@ msgstr "Hecho con {0} en Paraguay"
 #: apps/terminal/setup_panel.cc
 msgid "Making a code…"
 msgstr "Generando un código…"
+
+#: apps/desktop/main.cc
+msgid "Mandu'a is already open with these notes, but it does not answer. Wait a moment and try again."
+msgstr "Mandu'a ya está abierta con estas notas, pero no responde. Espera un momento e inténtalo de nuevo."
 
 #: apps/cli/main.cc
 msgid ""
@@ -3294,6 +3306,11 @@ msgstr "Dividir a la derecha"
 msgid "Start Here"
 msgstr "Empezar aquí"
 
+#: apps/desktop/settings_dialog.cc
+#: apps/desktop/staying.cc
+msgid "Start when I log in"
+msgstr "Abrir al iniciar sesión"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/format_bar.cc
 #: core/include/mandua/commands.h
@@ -4105,6 +4122,10 @@ msgstr "Se borrará el {0}"
 #: core/src/sync/sync.cc
 msgid "Windows does not allow this name."
 msgstr "Windows no permite este nombre."
+
+#: apps/desktop/login_windows.cc
+msgid "Windows does not let Mandu'a change what starts with it"
+msgstr "Windows no permite que Mandu'a cambie lo que se abre al iniciar sesión"
 
 #: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc

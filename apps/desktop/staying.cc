@@ -6,6 +6,7 @@
 #include "mandua/sync/status.h"
 
 #include "desktop/language.h"
+#include "desktop/login.h"
 #include "desktop/main_frame.h"
 #include "desktop/question.h"
 #include "desktop/tray.h"
@@ -23,19 +24,26 @@ void MainFrame::QuitCommand() {
 }
 
 bool MainFrame::Stays() {
-  if (quitting_ || server_.empty() || !settings_.stay_open) return false;
+  if (quitting_) return false;
+  // Whoever has it start with the session wants it there.
+  if (StartsAtLogin()) return true;
+  if (server_.empty() || !settings_.stay_open) return false;
   if (settings_.told_stays) return true;
-  const bool stays =
-      Question(
-          this, Tr("Closing the window"),
-          {Tr("Keep Mandu'a running?"),
-           Tr("Your other devices stay up to date with this computer while it "
-              "runs, also with its window closed. To see it again, use its "
-              "icon beside those of the system, or open it as always. You can "
-              "change this in the settings."),
-           Tr("Keep Running"), Tr("Quit")},
-          /*harmless=*/true)
-          .Ask();
+  Question::Words words{
+      Tr("Keep Mandu'a running?"),
+      Tr("Your other devices stay up to date with this computer while it "
+         "runs, also with its window closed. To see it again, use its "
+         "icon beside those of the system, or open it as always. You can "
+         "change this in the settings."),
+      Tr("Keep Running"), Tr("Quit")};
+  if (CanStartAtLogin()) words.also = Tr("Start when I log in");
+  Question question(this, Tr("Closing the window"), words, /*harmless=*/true);
+  const bool stays = question.Ask();
+  if (stays && question.Also()) {
+    Guard([] {
+      StartAtLogin(true);
+    });
+  }
   settings_.told_stays = true;
   settings_.stay_open = stays;
   SaveSettings(root_, settings_);

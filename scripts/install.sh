@@ -27,6 +27,7 @@ link=$prefix/bin/mandua
 entry=$prefix/share/applications/mandua.desktop
 icon=$prefix/share/icons/hicolor/scalable/apps/mandua.svg
 reminding=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/mandua-remind.desktop
+starting=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/mandua.desktop
 
 ours() {
   [ -L "$link" ] && [ "$(readlink "$link")" = "$program/mandua" ]
@@ -44,6 +45,7 @@ if [ "$action" = uninstall ]; then
   if grep -qsF "$program/" "$reminding"; then
     "$program/mandua-remind" off >/dev/null 2>&1 || rm -f -- "$reminding"
   fi
+  if grep -qsF "$program/" "$starting"; then rm -f -- "$starting"; fi
   rm -rf -- "$program"
   rm -f -- "$link" "$entry" "$icon"
   echo "Removed Mandu'a. Your notes, preferences and connection are still there."

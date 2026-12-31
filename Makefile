@@ -68,7 +68,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(CHECKING) $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test lint texts format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test lint texts format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -371,7 +371,7 @@ tidy: configure
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j16 $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j16 $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
 
 gui-smoke:
 	@$(MAKE) --no-print-directory -j6 $(GUI_SMOKE)
@@ -438,13 +438,16 @@ gui-spanish:
 	$(GUI_RUN) sh apps/desktop/tests/gui_spanish.sh $(PROGRAMS)/mandua-gui .build/screenshots/spanish
 
 # A message bus only starts for a user with a name.
-gui-tray gui-reminders $(GUI_FOLDERS): DOCKER_OPTIONS += -v "$(CURDIR)/.build/passwd:/etc/passwd:ro"
+gui-tray gui-login gui-reminders $(GUI_FOLDERS): DOCKER_OPTIONS += -v "$(CURDIR)/.build/passwd:/etc/passwd:ro"
 gui-reminders: | .build/passwd
 	$(GUI_RUN) dbus-run-session -- sh apps/desktop/tests/gui_reminders.sh $(PROGRAMS)/mandua-gui .build/screenshots/reminders
 
 gui-tray: | .build/passwd
 	$(GUI_RUN) dbus-run-session -- sh apps/desktop/tests/gui_tray.sh $(PROGRAMS)/mandua-gui .build/screenshots/tray \
 	  $(PROGRAMS)/mandua $(PROGRAMS)/mandua-server
+
+gui-login: | .build/passwd
+	$(GUI_RUN) dbus-run-session -- sh apps/desktop/tests/gui_login.sh $(PROGRAMS)/mandua-gui .build/screenshots/login
 
 $(GUI_FOLDERS): gui-folders-%: | .build/passwd
 	$(GUI_RUN) sh apps/desktop/tests/gui_folders.sh $(PROGRAMS)/mandua-gui .build/screenshots/folders \

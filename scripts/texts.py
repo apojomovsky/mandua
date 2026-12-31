@@ -56,6 +56,9 @@ EXCUSED = [
     r"^(Reminders|App|Open|Notify|GetCapabilities|RequestName|ActionInvoked|ActivationToken)$",
     r"^(Close)?Notification(Closed)?$|^\n(Exec|Icon)=",
     r"^(Clang \{\}\.\{\}\.\{\}|Inter, Roboto, sans-serif|Cache-Control|ShowFolders|ShowItems)$",
+    # How a Linux desktop turns off what starts with it, and what Windows calls ours.
+    r"^Hidden=true$",
+    r"^(Mandua|Local\\mandua-)$",
     # A function and a look of Windows.
     r"^(RtlGetVersion|(DarkMode_)?Explorer)$",
     # The folder of documents where none is configured, and part of the name of a font.
