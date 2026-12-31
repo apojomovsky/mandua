@@ -121,6 +121,8 @@ has Plan "- [ ] Someday due:$(day 8) at:08:00"
 # The hours are one click away. A click on a day chooses it, and the hour may
 # follow; the button, or a second click, sets both.
 key ctrl+e
+# A click before it is there would go to the note behind, and close it.
+eventually shown "Set date"
 xdotool mousemove 670 239 click 1
 sleep 0.5
 hours=460
@@ -130,9 +132,7 @@ shot hour
 xdotool mousemove 1 1
 key Return
 key ctrl+s
-sleep 0.3
-grep -q '^- \[ \] Someday due:.* at:21:00$' "$notes/Plan.md" ||
-  fail "no hour: $(cat "$notes/Plan.md")"
+eventually grep -q '^- \[ \] Someday due:.* at:21:00$' "$notes/Plan.md"
 key ctrl+z
 key ctrl+e
 key Tab Tab Down
