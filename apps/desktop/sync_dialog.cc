@@ -15,6 +15,7 @@
 
 #include "desktop/exporter.h"
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/question.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
@@ -44,6 +45,7 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
                         Px(page, 4));
   auto* field = new wxTextCtrl(page, wxID_ANY, "", wxDefaultPosition,
                                wxDefaultSize, style | wxTE_PROCESS_ENTER);
+  NameIt(field, label);
   field->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     Next();
   });

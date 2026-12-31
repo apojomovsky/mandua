@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/popup.h"
 #include "desktop/question.h"
 #include "desktop/theme.h"
@@ -313,6 +314,7 @@ void TableDialog::ShowTable(bool from_start) {
   field_->SetHint(spot.row == 0 ? Tr("Column {0}", spot.column + 1)
                                 : wxString());
   field_->SetName(Utf(form_.NameOf(spot)));
+  NameIt(field_, Utf(form_.NameOf(spot)));
   grid_->Arrange();
   grid_->Reveal();
   ShowSize();

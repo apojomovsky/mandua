@@ -19,6 +19,7 @@
 #include "desktop/date_dialog.h"
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
+#include "desktop/names.h"
 #include "desktop/palette.h"
 
 namespace mandua::gui {
@@ -117,6 +118,7 @@ wxWindow* MainFrame::BuildLists(wxWindow* parent) {
   lists_title_ =
       new Bar(lists_side_, {&Theme::sidebar, 10.5, wxFONTWEIGHT_BOLD, 30});
   lists_ = new NoteList(lists_side_, &Theme::sidebar);
+  NameIt(lists_, Tr("Lists"));
   const auto show = [this](const ListItem& item) {
     // By value, as the lines are about to be replaced.
     const wxString key = item.key;

@@ -14,6 +14,7 @@
 #include "mandua/note_names.h"
 
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/tab_pane.h"
 #include "desktop/theme.h"
 
@@ -87,6 +88,7 @@ Document::Document(wxWindow* parent, EditSession session,
           })),
       editor_view_(new SmoothView(this)),
       editor_(new Editor(editor_view_, settings)) {
+  NameIt(editor_, Tr("Note"));
   views_ = new wxBoxSizer(wxHORIZONTAL);
   views_->Add(editor_view_, 1, wxEXPAND);
   auto* sizer = new wxBoxSizer(wxVERTICAL);

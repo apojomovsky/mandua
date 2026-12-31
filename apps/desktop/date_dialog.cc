@@ -19,6 +19,7 @@
 
 #include "desktop/icons.h"
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/theme.h"
 #ifdef __WXMSW__
 #include "desktop/controls_windows.h"
@@ -188,6 +189,8 @@ class DateDialog::Chips : public wxWindow {
         chips_(std::move(chips)),
         keys_(keys) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
+    // GTK would stop at it.
+    SetCanFocus(keys);
     SetFont(UiFont(9.5));
     SetMinSize(wxSize(Px(this, 262), Px(this, 28)));
     SetCursor(wxCursor(wxCURSOR_HAND));
@@ -327,9 +330,11 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   query_->SetFont(UiFont(12));
   auto* hint = new wxStaticText(
       body_, wxID_ANY, Tr("Type a date, such as fri 9pm, in 3 days or 14 jan"));
+  NameIt(query_, hint);
   hint->SetFont(UiFont(9.5));
   hint->SetForegroundColour(Colours().muted);
   list_ = new NoteList(body_, &Theme::popup);
+  NameIt(list_, Tr("Results"));
   list_->SetHandlers({nullptr,
                       [this](const ListItem& item) {
                         picker_.Select(
@@ -349,7 +354,9 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   label->SetFont(UiFont(10.5));
   time_ = new wxTextCtrl(body_, wxID_ANY, Utf(picker_.Time()));
   time_->SetFont(UiFont(10.5));
+  NameIt(calendar_, Tr("Calendar"));
   time_->SetHint(Tr("none"));
+  NameIt(time_, label);
 
   hours_ = new Chips(
       body_,
@@ -386,10 +393,12 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
         ShowAdding();
       },
       /*keys=*/true);
+  NameIt(remind_, remind_label_);
   adding_ = new wxPanel(body_);
   adding_->SetBackgroundColour(Colours().popup);
   count_ = new wxTextCtrl(adding_, wxID_ANY, "", wxDefaultPosition,
                           wxSize(Px(this, 64), -1));
+  NameIt(count_, remind_label_->GetLabel());
   count_->SetFont(UiFont(10.5));
   count_->SetMaxLength(3);
   units_ = new Chips(
@@ -423,6 +432,7 @@ DateDialog::DateDialog(wxWindow* parent, const Moment& now,
   adding_->Hide();
   auto* line = new wxWindow(panel, wxID_ANY, wxDefaultPosition, wxSize(1, 1),
                             wxBORDER_NONE);
+  line->SetCanFocus(false);
   line->SetBackgroundColour(Colours().border);
   summary_ = new wxStaticText(panel, wxID_ANY, "", wxDefaultPosition,
                               wxDefaultSize, wxST_NO_AUTORESIZE);

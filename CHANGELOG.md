@@ -85,6 +85,8 @@
   titles of tasks.
 - On Windows, closing the window can leave the app beside the clock, up to date with the other devices, and
   starting it again shows the window that is open.
+- On the desktop, a screen reader says what each field, list, tab and setting is, and `Tab` no longer stops at
+  lines and buttons that do nothing with the keyboard.
 - On the phone, pulling a list down synchronizes.
 
 ## 0.1.1

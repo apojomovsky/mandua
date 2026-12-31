@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "desktop/names.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -119,6 +120,7 @@ int Bar::RightWidth(const Room& room) const {
 
 void Bar::SetItem(std::optional<Item> item) {
   item_ = std::move(item);
+  if (item_) NameIt(this, item_->text.empty() ? item_->hint : item_->text);
   // GTK moves the focus by itself, and has to be told.
   SetCanFocus(AcceptsFocusFromKeyboard());
   // The tooltip may be showing.

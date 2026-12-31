@@ -18,6 +18,7 @@
 #include "desktop/bar.h"
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
+#include "desktop/names.h"
 #include "desktop/question.h"
 #include "desktop/trash_panel.h"
 
@@ -72,6 +73,7 @@ wxWindow* MainFrame::BuildTrashSide(wxWindow* parent) {
   trash_search_ = new wxTextCtrl(trash_side_, wxID_ANY, "", wxDefaultPosition,
                                  wxDefaultSize, wxTE_PROCESS_ENTER);
   trash_search_->SetHint(Tr("Search the trash"));
+  NameIt(trash_search_, Tr("Search the trash"));
   trash_search_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
     trash_picked_.clear();
     FillTrash("");
@@ -87,6 +89,7 @@ wxWindow* MainFrame::BuildTrashSide(wxWindow* parent) {
     }
   });
   trash_list_ = new NoteList(trash_side_, &Theme::sidebar);
+  NameIt(trash_list_, Tr("Trash"));
   NoteList::Handlers handlers;
   handlers.select = [this](const ListItem&) {
     ShowTrashed();
