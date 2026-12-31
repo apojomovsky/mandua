@@ -744,7 +744,10 @@ class Model(
         if (setting != null && setting != now.language) {
             _settings.value = core { changeSettings(now.copy(language = setting)) }
         }
-        // It has texts of the core.
+        // These have texts of the core.
+        loadTree()
+        readTrash()
+        if (_devices.value != null) readDevices()
         readSync()
     }
 

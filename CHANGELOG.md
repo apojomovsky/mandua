@@ -30,6 +30,8 @@
   trash, until it is dismissed. *Restore* brings it back on all devices.
 - Folders stay folded after creating a note and after starting again. *Collapse All Folders* folds them
   all at once.
+- On the phone, changing the language changes every text at once. In Spanish, *Miércoles* and *Sábado*
+  have their accents.
 - *Sort Notes...* lists notes and folders by name or by last change, in both directions, on each
   device as you like. *Chapter 2* now comes before *Chapter 10*, and ñ after n.
 - Renaming a note no longer makes those that link to it look newly changed.
