@@ -35,6 +35,8 @@ RULES = (
     ("docker/windows.Dockerfile", ()),
     ("scripts/windows.sh", ()),
     (".github/workflows/windows.yml", ()),
+    (".github/workflows/coverage.yml", ()),
+    ("scripts/coverage.py", ()),
     ("docker/release.Dockerfile", ()),
     ("apps/desktop/tests/*", ("desktop",)),
     ("apps/desktop/*", ("core", "desktop", "analysis")),

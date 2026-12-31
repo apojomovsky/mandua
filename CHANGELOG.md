@@ -62,6 +62,7 @@
 - On the desktop, the settings are in sections, so that nothing is out of sight.
 - `Enter` in an empty item or quote leaves a blank line, so that what you write next is not part of it in
   other programs either.
+- On the phone, the text below a diagram is no longer drawn over its lines while you edit it.
 - The terminal app says that it copied, how many settings are below and in which mode you are while typing. The
   language is the first setting, and on quitting the cursor is yours again.
 
