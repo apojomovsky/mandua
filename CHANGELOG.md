@@ -67,6 +67,8 @@
   language is the first setting, and on quitting the cursor is yours again.
 - On the desktop, `Tab` stops only where something can be done, and shows where it is. `Shift+F10` and the
   menu key open the menu of the selected note, folder or task.
+- Tables show what the note says: an empty cell written as `||` no longer moves the ones after it under
+  another column, code shows `|` without its backslash, and `[[Ana\|she]]` leads to *Ana*.
 
 ## 0.1.1
 
