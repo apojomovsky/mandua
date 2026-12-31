@@ -233,6 +233,27 @@ class Workspace {
   std::string Rename(std::string_view id, std::string_view name,
                      std::vector<std::string>* relinked = nullptr);
 
+  /** @brief Moves notes to a folder, which is created if it is not there.
+   *
+   * Either all of them move or none does, and links are rewritten once.
+   * @param ids Existing notes.
+   * @param folder Its path; empty for the top level.
+   * @return The folder, where each note that was elsewhere went, and what
+   * changed. MoveBack undoes it.
+   * @throws std::invalid_argument if a note is missing, or the folder has or
+   * would get two with the same name.
+   */
+  FolderMove MoveNotes(const std::vector<std::string>& ids,
+                       std::string_view folder);
+
+  /** @brief Takes back what MoveNotes did.
+   * @param move What it returned.
+   * @return Where each note went, and what changed.
+   * @throws std::invalid_argument if a note is no longer there, or its old
+   * place was taken.
+   */
+  FolderMove MoveBack(const FolderMove& move);
+
   /** @brief Gives a folder a new name, possibly inside another folder.
    *
    * Everything in it moves along, and links are rewritten as by Rename.
@@ -482,6 +503,8 @@ class Workspace {
   }
 
  private:
+  using Moves = std::vector<std::pair<std::string, std::string>>;
+  std::vector<std::string> Relocate(const Moves& moves);
   void Announce();
   [[nodiscard]] std::filesystem::path MovableFolder(
       std::string_view path) const;
