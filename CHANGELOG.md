@@ -8,6 +8,7 @@
   look again or to choose another one. It used to begin with a new, empty one.
 - Synchronizing with a disk that is disconnected meanwhile never deletes notes from your other
   devices.
+- On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
 
 ## 0.1.1
 

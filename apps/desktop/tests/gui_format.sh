@@ -131,6 +131,22 @@ click $italic $row
 key ctrl+z ctrl+z ctrl+z
 expect "each action is one undo step" "a **words**"
 
+# However fast it was typed, a word goes at a time, and so does a line.
+clear
+text "one two"
+key Return
+text "three"
+key Return
+text "four five"
+key ctrl+z
+expect "undo takes away one word" "one two" "three" "four "
+key ctrl+z ctrl+z
+expect "undo takes away a new line" "one two" "three"
+key ctrl+z ctrl+z ctrl+z
+expect "undo goes on by words" "one "
+key ctrl+y ctrl+y
+expect "redo brings back the same steps" "one two" ""
+
 clear
 text "one"
 click $bullets $row
