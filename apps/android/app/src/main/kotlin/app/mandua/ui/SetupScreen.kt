@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -205,6 +206,16 @@ fun SetupScreen(actions: Actions) {
             if (state.step == "server") {
                 TextButton({ advanced = !advanced }, enabled = !state.busy) {
                     Text(if (advanced) tr("Use a Code") else tr("Advanced"))
+                }
+            } else if (state.mayReturn) {
+                TextButton(
+                    {
+                        secret.clearText()
+                        model.continueSetup { returnToCode() }
+                    },
+                    enabled = !state.busy,
+                ) {
+                    Text(tr("Back"))
                 }
             }
             Spacer(Modifier.weight(1f))

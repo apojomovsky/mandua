@@ -197,6 +197,10 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Changed on disk! Your version is in {0} (Esc to dismiss)",
      "¡Cambió en el disco! Tu versión está en {0} (Esc para cerrar)"},
     {"Changes to send", "Cambios por enviar"},
+    {"Check the capital letters. The recovery key that you saved works here "
+     "too",
+     "Revisa las mayúsculas. También puedes usar la clave de recuperación que "
+     "guardaste"},
     {"Checklist", "Lista de tareas"},
     {"Choose", "Elegir"},
     {"Choose Another Folder...", "Elegir otra carpeta..."},
@@ -1045,6 +1049,10 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Things in the trash are erased after {0} days, with a week's notice.",
      "Lo que está en la papelera se borra después de {0} días, con una semana "
      "de aviso previo."},
+    {"This code was used already, or is more than a day old. Open Add Another "
+     "Device on a device that is connected, to get a new one",
+     "Este código ya se usó o tiene más de un día. Abre Agregar otro "
+     "dispositivo en un dispositivo conectado para obtener uno nuevo"},
     {"This computer", "Esta computadora"},
     {"This device", "Este dispositivo"},
     {"This device and your others both have files: they will be combined, and "

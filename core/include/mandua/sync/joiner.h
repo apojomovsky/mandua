@@ -79,6 +79,7 @@ class Joiner {
 
  private:
   bool Present(const std::string& membership, const std::string& credential);
+  void KeepAccess();
   void LetIn();
   void Repair();
 
