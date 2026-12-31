@@ -345,6 +345,11 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          Guard([this] {
            SetDateCommand();
          });
+       },
+       [this](Document& document, std::size_t at) {
+         Guard([this, &document, at] {
+           EditTable(document, at);
+         });
        }});
 
   wheel_ = std::make_unique<ZoomWheel>(this, [this](int steps) {
@@ -1800,47 +1805,62 @@ void MainFrame::TabMenu(Document&) {
 
 void MainFrame::EditorMenu(Document& document) {
   documents_->ShowTab(document);
-  Popup({{Tr("Undo"),
-          [this] {
-            UndoCommand();
-          }},
-         {Tr("Redo"),
-          [this] {
-            RedoCommand();
-          }},
-         {"", nullptr},
-         {Tr("Cut"),
-          [this] {
-            CutCommand();
-          }},
-         {Tr("Copy"),
-          [this] {
-            CopyCommand();
-          }},
-         {Tr("Paste"),
-          [this] {
-            PasteCommand();
-          }},
-         {Tr("Insert File..."),
-          [this] {
-            InsertFileCommand();
-          }},
-         {Tr("Select All"),
-          [this] {
-            SelectAllCommand();
-          }},
-         {"", nullptr},
-         {Tr("Rename Note..."),
-          [this] {
-            RenameCommand();
-          }},
-         {Tr("Copy Note Path"),
-          [this] {
-            CopyPathCommand();
-          }},
-         {Tr("Open Containing Folder"), [this] {
-            ContainingFolderCommand();
-          }}});
+  // By the time that it is chosen the pointer is elsewhere.
+  const auto table = document.Text().TableUnder();
+  std::vector<std::pair<wxString, std::function<void()>>> items = {
+      {Tr("Undo"),
+       [this] {
+         UndoCommand();
+       }},
+      {Tr("Redo"),
+       [this] {
+         RedoCommand();
+       }},
+      {"", nullptr},
+      {Tr("Cut"),
+       [this] {
+         CutCommand();
+       }},
+      {Tr("Copy"),
+       [this] {
+         CopyCommand();
+       }},
+      {Tr("Paste"),
+       [this] {
+         PasteCommand();
+       }},
+      {Tr("Insert File..."),
+       [this] {
+         InsertFileCommand();
+       }},
+      {Tr("Select All"),
+       [this] {
+         SelectAllCommand();
+       }},
+      {"", nullptr},
+      {Tr("Rename Note..."),
+       [this] {
+         RenameCommand();
+       }},
+      {Tr("Copy Note Path"),
+       [this] {
+         CopyPathCommand();
+       }},
+      {Tr("Open Containing Folder"), [this] {
+         ContainingFolderCommand();
+       }}};
+  if (table) {
+    items.insert(items.begin(), {{Tr("Table..."),
+                                  [this, &document, at = *table] {
+                                    EditTable(document, at);
+                                  }},
+                                 {Tr("Edit Source"),
+                                  [&document, at = *table] {
+                                    document.Text().EnterTable(at);
+                                  }},
+                                 {"", nullptr}});
+  }
+  Popup(items);
 }
 
 void MainFrame::ReaderMenu(Document& document) {

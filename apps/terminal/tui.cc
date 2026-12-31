@@ -68,6 +68,7 @@
 #include "terminal/panes.h"
 #include "terminal/preview.h"
 #include "terminal/setup_panel.h"
+#include "terminal/table_panel.h"
 #include "terminal/trash_panel.h"
 
 namespace mandua {
@@ -107,6 +108,7 @@ enum class Mode {
   kFiles,
   kMenu,
   kDate,
+  kTable,
   // The home, or the tasks.
   kBoard,
   // Which list a task goes to.
@@ -615,6 +617,7 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kSetup) return panel_;
     if (mode_ == Mode::kDevices) return devices_;
+    if (mode_ == Mode::kTable) return table_;
     if (mode_ == Mode::kDate) {
       using Part = DatePicker::Part;
       if (picker_->Where() == Part::kList) {
@@ -742,6 +745,9 @@ class Tui : public ftxui::ComponentBase {
       rows[1].push_back(hbox({text(" x") | bold | color(Colours().accent),
                               text(" " + Tr("tick"))}) |
                         reflect(format_boxes_[std::size(kFormats)]));
+      rows[1].push_back(hbox({text(" t") | bold | color(Colours().accent),
+                              text(" " + Tr("table"))}) |
+                        reflect(format_boxes_[std::size(kFormats) + 1]));
       prompt = hbox(std::move(rows[0]));
       hints = hbox(std::move(rows[1]));
     } else if (mode_ == Mode::kLinks) {
@@ -789,6 +795,8 @@ class Tui : public ftxui::ComponentBase {
       keys = trash_->Keys();
     } else if (mode_ == Mode::kDevices) {
       keys = devices_->Keys();
+    } else if (mode_ == Mode::kTable) {
+      keys = table_->Keys();
     } else if (mode_ == Mode::kSetup) {
       keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kTrouble) {
@@ -904,6 +912,11 @@ class Tui : public ftxui::ComponentBase {
           dbox({std::move(screen),
                 devices_->Draw(screen_box_.x_max - screen_box_.x_min + 1,
                                screen_box_.y_max - screen_box_.y_min + 1)});
+    }
+    if (mode_ == Mode::kTable) {
+      screen = dbox({std::move(screen),
+                     table_->Draw(screen_box_.x_max - screen_box_.x_min + 1,
+                                  screen_box_.y_max - screen_box_.y_min + 1)});
     }
     auto canvas =
         std::make_shared<Canvas>(std::move(screen) | reflect(screen_box_),
@@ -1223,6 +1236,10 @@ class Tui : public ftxui::ComponentBase {
       devices_->Point(mouse);
       return CloseDevices();
     }
+    if (mode_ == Mode::kTable) {
+      table_->Point(mouse);
+      return CloseTable();
+    }
     if (mode_ == Mode::kBoard && entries_box_.Contain(mouse.x, mouse.y) &&
         (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown)) {
       return StepEntry(mouse.button == Mouse::WheelUp ? -1 : 1);
@@ -1241,9 +1258,13 @@ class Tui : public ftxui::ComponentBase {
                    mouse.button == Mouse::WheelDown ? kWheelRows : -kWheelRows);
     }
     if (mouse.motion == Mouse::Released) {
-      dragging_ = false;
       sizing_ = nullptr;
       tab_->editor->Release();
+      if (std::exchange(dragging_, false) && mode_ == Mode::kEditor) {
+        if (const auto cell = tab_->editor->ClickedCell()) {
+          return EditTable(*cell);
+        }
+      }
       return Drop();
     }
     if (mouse.button == Mouse::Middle && mouse.motion == Mouse::Pressed) {
@@ -1267,7 +1288,9 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kFormat) {
       for (std::size_t i = 0; i < std::size(format_boxes_); ++i) {
         if (format_boxes_[i].Contain(mouse.x, mouse.y)) {
-          return PickFormat(i < std::size(kFormats) ? kFormats[i].key : 'x');
+          return PickFormat(i < std::size(kFormats)    ? kFormats[i].key
+                            : i == std::size(kFormats) ? 'x'
+                                                       : 't');
         }
       }
     }
@@ -1768,6 +1791,10 @@ class Tui : public ftxui::ComponentBase {
       devices_->OnEvent(std::move(event));
       return CloseDevices();
     }
+    if (mode_ == Mode::kTable) {
+      table_->OnEvent(std::move(event));
+      return CloseTable();
+    }
     if (mode_ == Mode::kDate) return HandleDate(std::move(event));
     if (event == Event::F10 || event == kMenuKey) return OpenMenu();
     if (event == Event::CtrlE) return SetDate();
@@ -2100,6 +2127,7 @@ class Tui : public ftxui::ComponentBase {
   void PickFormat(char key) {
     mode_ = Mode::kEditor;
     if (key == 'x') return tab_->editor->ToggleTask();
+    if (key == 't') return Table();
     for (const auto& choice : kFormats) {
       if (key == choice.key) return tab_->editor->Apply(choice.format);
     }
@@ -2135,6 +2163,7 @@ class Tui : public ftxui::ComponentBase {
   void Paste(std::string text) {
     if (mode_ == Mode::kSetup) return panel_->Paste(std::move(text));
     if (mode_ == Mode::kDevices) return devices_->Paste(std::move(text));
+    if (mode_ == Mode::kTable) return table_->Paste(text);
     if (mode_ == Mode::kEditor) return tab_->editor->Paste(text);
     const auto field = mode_ == Mode::kSearch    ? search_
                        : mode_ == Mode::kName    ? name_
@@ -3479,6 +3508,7 @@ class Tui : public ftxui::ComponentBase {
         {"", &Tui::AskList, CommandId::kFileTask, 0},
         {"Del", &Tui::DeleteTask, CommandId::kDeleteTask, 0},
         {"Ctrl+T q", &Tui::Format<Format::kQuote>, CommandId::kQuote, 0},
+        {"Ctrl+T t", &Tui::Table, CommandId::kTable, 0},
         {"Ctrl+T x", &Tui::ToggleTask, CommandId::kToggleTask, 0},
         {"F1", &Tui::CommandPalette, CommandId::kPalette, '>'},
         {"Alt+P", &Tui::TogglePreview, CommandId::kPreview, 'p'},
@@ -3532,6 +3562,40 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // The date of a task --------------------------------------------------------
+
+  void Table() {
+    if (EditNote()) EditTable(tab_->editor->Cursor());
+  }
+
+  // Opens the form of the table there, or of a new one.
+  void EditTable(std::size_t at) {
+    if (tab_->session.ReadOnly()) return;
+    tab_->editor->FinishDate();
+    if (!Save()) return;
+    status_.clear();
+    table_ = std::make_shared<TablePanel>(
+        TableForm::Open(tab_->editor->Text(), at).value_or(TableForm()));
+    Add(table_);
+    mode_ = Mode::kTable;
+  }
+
+  // Once the user is done with it.
+  void CloseTable() {
+    if (!table_->Closed()) return;
+    const auto table = std::exchange(table_, nullptr);
+    table->Detach();
+    mode_ = Mode::kEditor;
+    if (!table->Saves()) return;
+    const auto saved =
+        table->Form().Save(tab_->editor->Text(), tab_->editor->Cursor());
+    if (!saved) return;
+    tab_->editor->ChangeTable(saved->edit);
+    if (saved->place == TableForm::Place::kBelow) {
+      status_ = Tr("The table changed meanwhile. Yours is below it");
+    } else if (saved->place == TableForm::Place::kAtEnd) {
+      status_ = Tr("The table is gone. Yours is at the end of the note");
+    }
+  }
 
   void SetDate() {
     std::optional<Due> before;
@@ -5485,6 +5549,7 @@ class Tui : public ftxui::ComponentBase {
   // Set while a server is being set up or shared.
   std::shared_ptr<SetupPanel> panel_;
   std::shared_ptr<DevicesPanel> devices_;
+  std::shared_ptr<TablePanel> table_;
   std::unique_ptr<TrashPanel> trash_;
   // The deletion that was just made, until another key is pressed.
   std::string gone_;
@@ -5617,7 +5682,7 @@ class Tui : public ftxui::ComponentBase {
   // Where things were last drawn, to tell what is clicked.
   ftxui::Box list_box_{0, -1, 0, -1};
   std::deque<ftxui::Box> link_boxes_;
-  ftxui::Box format_boxes_[std::size(kFormats) + 1];
+  ftxui::Box format_boxes_[std::size(kFormats) + 2];
   std::chrono::steady_clock::time_point clicked_;
   int clicked_x_ = 0;
   int clicked_y_ = 0;

@@ -479,6 +479,42 @@ void TableForm::SetSide(Side side) {
   now_.columns[now_.at.column].colon = false;
 }
 
+bool TableForm::Letter(char key) {
+  switch (key) {
+    case 'R':
+      AddRow();
+      return true;
+    case 'C':
+      AddColumn();
+      return true;
+    case 'D':
+      DeleteRow();
+      return true;
+    case 'X':
+      DeleteColumn();
+      return true;
+    case 'A': {
+      const Side side = SideOf(now_.at.column);
+      SetSide(side == Side::kLeft     ? Side::kCentre
+              : side == Side::kCentre ? Side::kRight
+                                      : Side::kLeft);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+std::vector<markdown::Span> TableForm::Looks(Spot spot) const {
+  const std::string cell = Escaped(Trimmed(Cell(spot)));
+  if (cell.empty()) return {};
+  // Alone it could be a title or a list.
+  const auto blocks = markdown::Parse("| " + cell + " |\n| --- |");
+  const auto tables = markdown::TablesIn(blocks);
+  if (tables.empty()) return {};
+  return tables[0]->children.at(0).children.at(0).spans;
+}
+
 bool TableForm::Undo() {
   if (undo_.empty()) return false;
   redo_.push_back(std::move(now_));
@@ -695,7 +731,13 @@ std::optional<TableForm::Saved> TableForm::Save(std::string_view source,
   }
   if (found != nullptr) {
     const Written table = Rewrite();
-    const std::size_t place = found->begin + table.at;
+    // Who was elsewhere stays there, and the table goes on being drawn.
+    std::size_t place = std::min(cursor, source.size());
+    if (place > found->end) {
+      place += table.text.size() - text_.size();
+    } else if (place >= found->begin) {
+      place = found->begin + table.at;
+    }
     saved.edit = {found->begin, found->end, table.text, place, place};
     return saved;
   }

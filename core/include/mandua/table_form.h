@@ -165,6 +165,19 @@ class TableForm {
    */
   void SetSide(markdown::Side side);
 
+  /** @brief Does what a letter after `Ctrl+T` asks for.
+   * @param key `R` or `C` to add a row or a column, `D` or `X` to delete them,
+   * and `A` for the next side.
+   * @return False for any other.
+   */
+  bool Letter(char key);
+
+  /** @brief Gets how a cell looks.
+   * @param spot Place in the grid.
+   * @return Its text, formatted.
+   */
+  [[nodiscard]] std::vector<markdown::Span> Looks(Spot spot) const;
+
   /** @brief Undoes the last change. @return False if there is none. */
   bool Undo();
 
@@ -178,7 +191,8 @@ class TableForm {
 
   /** @brief Writes the table in a note.
    * @param source What the note says now, which may have changed meanwhile.
-   * @param cursor Place in it that a new table goes below of.
+   * @param cursor Place of the cursor in it. A new table goes below, and it
+   * stays where it is if it was not in the table that changes.
    * @return The change to make; nothing if there is none.
    */
   [[nodiscard]] std::optional<Saved> Save(std::string_view source,

@@ -175,6 +175,12 @@ TEST_CASE("only the rows that changed are written again") {
   form = Open(kPlain, "2");
   form.SetSide(Side::kCentre);
   CHECK(Save(form, kPlain) == "|a|b|\n| --- | :-: |\n|1|2|\n| 3 |4\n");
+  // The cursor stays where it was, unless it was in the table.
+  const std::string around = "x\n\n" + kPlain + "\nabc";
+  form = Open(around, "2");
+  form.Write("22");
+  CHECK(SaveWithCursor(form, around, 1).starts_with("x^\n"));
+  CHECK(SaveWithCursor(form, around, around.size() - 1).ends_with("ab^c"));
   // Inside of a list, and with other line ends.
   const std::string item = "- | a | b |\r\n  |---|---|\r\n  | c | d |\r\n";
   form = Open(item, "d");
@@ -268,6 +274,29 @@ TEST_CASE("changes in the form are undone") {
   while (form.Undo()) {
   }
   CHECK_FALSE(form.Changed());
+}
+
+TEST_CASE("letters change the table, and cells have a look") {
+  TableForm form = Days();
+  CHECK(form.Letter('A'));
+  CHECK(form.SideOf(2) == Side::kLeft);
+  CHECK(form.Letter('R'));
+  CHECK(form.Rows() == 3);
+  CHECK(form.Letter('D'));
+  CHECK(form.Letter('C'));
+  CHECK(form.Columns() == 4);
+  CHECK(form.Letter('X'));
+  CHECK(form.Columns() == 3);
+  CHECK_FALSE(form.Letter('Q'));
+  form.GoTo({1, 0});
+  form.Write("# a **b** | `c|d`");
+  const auto looks = form.Looks({1, 0});
+  REQUIRE(looks.size() > 3);
+  CHECK(looks[0].text == "# a ");
+  CHECK(looks[1].bold);
+  std::string code;
+  for (const auto& look : looks) code += look.code ? look.text : "";
+  CHECK(code == "c|d");
 }
 
 TEST_CASE("a note that changed meanwhile keeps both tables") {

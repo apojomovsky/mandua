@@ -28,6 +28,8 @@ enum class Icon {
   kSettings,
   /** @brief A date. */
   kCalendar,
+  /** @brief Rows and columns. */
+  kTable,
   /** @brief What is due today. */
   kCalendarCheck,
   /** @brief A list. */

@@ -16,9 +16,10 @@ class FormatBar : public wxWindow {
    * @param parent Owning window.
    * @param apply Receives the chosen format.
    * @param set_date Asks for the date of a task.
+   * @param table Opens the form of a table.
    */
   FormatBar(wxWindow* parent, std::function<void(markdown::Format)> apply,
-            std::function<void()> set_date);
+            std::function<void()> set_date, std::function<void()> table);
 
   /** @brief Shows or hides the buttons, keeping the room they take.
    * @param active Whether the note is the focused one.
@@ -48,7 +49,8 @@ class FormatBar : public wxWindow {
   struct Button {
     markdown::Format format;
     const char* tip;
-    bool date = false;
+    // What it does instead of a format.
+    std::function<void()> FormatBar::* ask = nullptr;
   };
 
   static const std::vector<Button>& Buttons();
@@ -60,6 +62,7 @@ class FormatBar : public wxWindow {
 
   std::function<void(markdown::Format)> apply_;
   std::function<void()> set_date_;
+  std::function<void()> table_;
   bool active_ = true;
   markdown::Format style_ = markdown::Format::kText;
   int indent_ = 0;

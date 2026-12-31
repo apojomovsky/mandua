@@ -31,6 +31,7 @@
 #include "desktop/main_frame.h"
 #include "desktop/palette.h"
 #include "desktop/settings_dialog.h"
+#include "desktop/table_dialog.h"
 
 namespace mandua::gui {
 namespace {
@@ -124,6 +125,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kDeleteTask, "", "", &MainFrame::DeleteTaskCommand},
       {CommandId::kQuote, "", "Ctrl+T Q",
        &MainFrame::FormatCommand<markdown::Format::kQuote>},
+      {CommandId::kTable, "", "Ctrl+T T", &MainFrame::TableCommand},
       {CommandId::kToggleTask, "", "Ctrl+T X", &MainFrame::ToggleTaskCommand},
       {CommandId::kPalette, "Ctrl+Shift+P", "", &MainFrame::PaletteCommand},
       {CommandId::kPreview, "Alt+P", "", &MainFrame::PreviewCommand},
@@ -580,6 +582,34 @@ void MainFrame::SetDateCommand() {
   const auto answer = DateDialog(this, Now(), editor.DueHere()).Ask();
   if (answer) editor.SetDate(answer->due);
   document->Focus();
+}
+
+void MainFrame::TableCommand() {
+  auto* document = Editable();
+  if (document == nullptr) return;
+  EditTable(*document,
+            static_cast<std::size_t>(document->Text().GetCurrentPos()));
+}
+
+void MainFrame::EditTable(Document& document, std::size_t at) {
+  if (document.Session().ReadOnly()) return;
+  Editor& editor = document.Text();
+  editor.FinishDate();
+  // What was written until now does not depend on this.
+  documents_->SaveAll();
+  auto form = TableForm::Open(editor.Contents(), at).value_or(TableForm());
+  const bool save = TableDialog(this, form).Ask();
+  document.Focus();
+  if (!save) return;
+  const auto saved = form.Save(
+      editor.Contents(), static_cast<std::size_t>(editor.GetCurrentPos()));
+  if (!saved) return;
+  editor.ChangeTable(saved->edit);
+  if (saved->place == TableForm::Place::kBelow) {
+    Report(Tr("The table changed meanwhile. Yours is below it"));
+  } else if (saved->place == TableForm::Place::kAtEnd) {
+    Report(Tr("The table is gone. Yours is at the end of the note"));
+  }
 }
 
 void MainFrame::ToggleTaskCommand() {

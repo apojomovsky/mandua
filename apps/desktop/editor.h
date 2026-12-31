@@ -200,6 +200,33 @@ class Editor : public wxStyledTextCtrl {
    */
   void OnDate(std::function<void()> ask) { ask_date_ = std::move(ask); }
 
+  /** @brief Sets what a click on a cell of a table does.
+   * @param edit Receives the place of the cell in the note.
+   */
+  void OnTable(std::function<void(std::size_t)> edit) {
+    edit_table_ = std::move(edit);
+  }
+
+  /** @brief Goes to a cell of a drawn table, whose lines then show.
+   * @param at What TableUnder gave.
+   */
+  void EnterTable(std::size_t at);
+
+  /** @brief Finds the cell under the pointer.
+   * @return Its place in the note, if a table is drawn there.
+   */
+  [[nodiscard]] std::optional<std::size_t> TableUnder() const;
+
+  /** @brief Gets the text without copying it.
+   * @return Text until the next change.
+   */
+  [[nodiscard]] std::string_view Contents();
+
+  /** @brief Writes a table, as one step to undo.
+   * @param edit What TableForm says.
+   */
+  void ChangeTable(const markdown::TextEdit& edit);
+
   /** @brief Ticks the task on the line of the cursor, or unticks it.
    * @return False if there is none.
    */
@@ -271,7 +298,6 @@ class Editor : public wxStyledTextCtrl {
   void Change(const markdown::TextEdit& edit);
   // What is typed next is undone apart from what was typed before.
   void EndUndoStep();
-  [[nodiscard]] std::string_view Contents();
   void DrawGlyphs();
   void DrawCode(wxGraphicsContext& gc);
   void SpaceLines(const Settings& settings);
@@ -342,6 +368,7 @@ class Editor : public wxStyledTextCtrl {
   std::optional<TypedDue> pending_;
   bool undone_ = false;
   std::function<void()> ask_date_;
+  std::function<void(std::size_t)> edit_table_;
   std::function<void(const Due&)> again_;
   std::function<void(const TypedCommand&)> act_;
   bool restoring_ = false;

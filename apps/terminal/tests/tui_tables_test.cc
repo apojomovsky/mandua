@@ -42,24 +42,92 @@ TEST_CASE("tables: one stands for its lines until the cursor enters") {
 
 TEST_CASE("tables: what is typed changes the drawing at once") {
   Bench bench(kNote);
-  Click(bench, "Mon");
+  // Through the text, to the beginning of the row.
+  bench.Press(Event::ArrowDown, 4).Press(Event::ArrowRight, 2);
   Type(bench.tui, "Sun");
   CHECK(Says(bench, "│ SunMon │  120 │"));
   CHECK(bench.Saved().find("| SunMon | **120** |") != std::string::npos);
 }
 
-TEST_CASE("tables: a click goes to the text of its cell") {
+TEST_CASE("tables: a click on a cell opens the form there") {
   Bench bench(kNote);
-  // Marks go before the text.
   Click(bench, "120");
+  CHECK(Says(bench, "2 columns, 2 rows"));
+  // The current cell shows its marks, and the others do not.
+  CHECK(Says(bench, "**120**"));
   Type(bench.tui, "X");
-  CHECK(bench.Saved().find("| X**120** |") != std::string::npos);
-  bench.Press(Event::CtrlZ).Press(kCtrlEnd);
-  auto empty = Where(bench, "│ o ");
-  empty.x += 9;
-  Click(bench, empty);
-  Type(bench.tui, "7");
-  CHECK(bench.Saved().find("| [[o]] | 7|") != std::string::npos);
+  bench.Press(Event::ArrowDown);
+  Type(bench.tui, "7|8");
+  bench.Press(Event::CtrlS);
+  CHECK(Some(bench, 2, 1) == Rows{"┌─────┬──────┐"});
+  const std::string saved = bench.Saved();
+  CHECK(saved ==
+        "top\n\n| Day | Cost |\n| --- | ---: |\n| Mon | **120**X |\n"
+        "| [[o]] | 7\\|8 |\n\nend\n");
+  // Saving is one step.
+  bench.Press(Event::CtrlZ);
+  CHECK(bench.Saved() == kNote);
+}
+
+TEST_CASE("tables: the form is closed without losing what was written") {
+  Bench bench(kNote);
+  Click(bench, "Mon");
+  bench.Press(Event::Escape);
+  CHECK_FALSE(Says(bench, "2 columns"));
+  Click(bench, "Mon");
+  Type(bench.tui, "day");
+  bench.Press(Event::Escape);
+  CHECK(Says(bench, "Save the changes to the table?"));
+  bench.Press(Event::Escape);
+  CHECK(Says(bench, "Monday"));
+  bench.Press(Event::Escape);
+  Type(bench.tui, "d");
+  CHECK(bench.Saved() == kNote);
+  Click(bench, "Mon");
+  Type(bench.tui, "day");
+  bench.Press(Event::Escape).Press(Event::Return);
+  CHECK(bench.Saved().find("| Monday |") != std::string::npos);
+}
+
+TEST_CASE("tables: a new one is made with the keyboard") {
+  Bench bench("top\n\nend\n");
+  bench.Press(Event::CtrlT);
+  Type(bench.tui, "t");
+  CHECK(Says(bench, "3 columns, 1 row"));
+  CHECK(Says(bench, "Column 3"));
+  Type(bench.tui, "Day");
+  bench.Press(Event::Tab);
+  Type(bench.tui, "Cost");
+  bench.Press(Event::Tab).Press(Event::CtrlT);
+  Type(bench.tui, "x");
+  bench.Press(Event::CtrlT);
+  Type(bench.tui, "a");
+  bench.Press(Event::CtrlT);
+  Type(bench.tui, "a");
+  bench.Press(Event::Tab);
+  Type(bench.tui, "Mon");
+  bench.Press(Event::Tab);
+  bench.Paste("1\n2");
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "2 columns, 2 rows"));
+  // Nothing in the last row, so on to the button.
+  bench.Press(Event::Return, 2);
+  CHECK(bench.Saved() ==
+        "top\n\n| Day | Cost |\n| --- | ---: |\n| Mon |  1 2 |\n\nend\n");
+}
+
+TEST_CASE("tables: a wide form says what is out of sight") {
+  std::string row = "|";
+  for (int i = 0; i < 9; ++i) row += " name " + std::to_string(i) + " |";
+  Bench bench(row + "\n" + "|-|-|-|-|-|-|-|-|-|\n| x |\n\n");
+  bench.Press(Event::CtrlT);
+  Type(bench.tui, "t");
+  CHECK(Says(bench, "name 0"));
+  CHECK(Says(bench, "more →"));
+  bench.Press(kCtrlEnd);
+  CHECK(Says(bench, "name 8"));
+  CHECK_FALSE(Says(bench, "name 0"));
+  CHECK(Says(bench, "← "));
 }
 
 TEST_CASE("tables: a link in a cell is followed with Ctrl") {

@@ -195,6 +195,8 @@ class MainFrame : public wxFrame {
   void GoToTask(const DueTask& due);
   void CheckReminders();
   void SetDateCommand();
+  void TableCommand();
+  void EditTable(Document& document, std::size_t at);
   void ToggleTaskCommand();
   // The choice marked, counted from 0, is the present one.
   void Popup(const std::vector<Choice>& choices, int marked = -1);

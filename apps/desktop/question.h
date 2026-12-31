@@ -25,6 +25,8 @@ class Question : public Popup {
     wxString yes;
     /** @brief Name of the button that does not. */
     wxString no;
+    /** @brief Name of a button to leave everything as it is, if any. */
+    wxString back = {};
   };
 
   /** @brief Creates a question, not shown yet.
@@ -52,6 +54,7 @@ class Question : public Popup {
 
   wxButton* yes_;
   wxButton* no_;
+  wxButton* back_ = nullptr;
 };
 
 }  // namespace mandua::gui

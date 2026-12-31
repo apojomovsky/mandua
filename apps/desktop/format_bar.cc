@@ -64,21 +64,24 @@ const std::vector<FormatBar::Button>& FormatBar::Buttons() {
       {Format::kBullets, Mark("Bulleted list")},
       {Format::kNumbers, Mark("Numbered list")},
       {Format::kTasks, Mark("Checklist")},
-      {Format::kTasks, Mark("Set date"), /*date=*/true},
+      {Format::kTasks, Mark("Set date"), &FormatBar::set_date_},
       {Format::kText, nullptr},
       {Format::kQuote, Mark("Quote")},
       {Format::kCode, Mark("Code")},
       {Format::kLink, Mark("Link")},
+      {Format::kText, Mark("Table"), &FormatBar::table_},
   };
   return buttons;
 }
 
 FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply,
-                     std::function<void()> set_date)
+                     std::function<void()> set_date,
+                     std::function<void()> table)
     : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                wxBORDER_NONE),
       apply_(std::move(apply)),
-      set_date_(std::move(set_date)) {
+      set_date_(std::move(set_date)),
+      table_(std::move(table)) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   Restyle();
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
@@ -106,7 +109,7 @@ FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply,
       ChooseStyle();
     } else if (index > 0) {
       const auto& button = Buttons()[static_cast<std::size_t>(index)];
-      button.date ? set_date_() : apply_(button.format);
+      button.ask != nullptr ? (this->*button.ask)() : apply_(button.format);
     }
   });
 }
@@ -215,8 +218,10 @@ void FormatBar::Paint() {
     if (i > 0) {
       const Button& button = Buttons()[i];
       DrawIcon(smooth, this,
-               button.date ? Icon::kCalendar : IconOf(button.format), area,
-               colour);
+               button.ask == &FormatBar::set_date_ ? Icon::kCalendar
+               : button.ask != nullptr             ? Icon::kTable
+                                                   : IconOf(button.format),
+               area, colour);
       continue;
     }
     smooth.SetFont(GetFont());
