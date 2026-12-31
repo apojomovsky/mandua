@@ -1,5 +1,6 @@
 #include "desktop/tab_art.h"
 
+#include <wx/aui/auibook.h>
 #include <wx/aui/framemanager.h>
 #include <wx/control.h>
 #include <wx/dc.h>
@@ -63,8 +64,6 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
   wxRect tab = home;
   tab.x = place_(page.window, home.x);
   Fill(dc, tab, colours.surface);
-  // The buttons are drawn after the tabs.
-  if (page.active) view_ = state.view;
   if (page.active) {
     wxRect pill = tab;
     pill.Deflate(Px(window, 2), Px(window, 4));
@@ -131,7 +130,13 @@ void TabArt::DrawButton(wxDC& dc, wxWindow* window, const wxRect& area,
   const bool off = (state & wxAUI_BUTTON_STATE_DISABLED) != 0;
   const bool hovered =
       (state & (wxAUI_BUTTON_STATE_HOVER | wxAUI_BUTTON_STATE_PRESSED)) != 0;
-  const bool on = !arrow && button == view_;
+  // The buttons are drawn before the tabs, so what these say would be late.
+  const auto* tabs = dynamic_cast<const wxAuiTabCtrl*>(window);
+  const wxWindow* page =
+      tabs != nullptr ? tabs->GetWindowFromIdx(
+                            static_cast<std::size_t>(tabs->GetActivePage()))
+                      : nullptr;
+  const bool on = !arrow && page != nullptr && button == state_(page).view;
   if (on || (hovered && !arrow)) {
     dc.SetBrush(wxBrush(colours.raised));
     dc.DrawRoundedRectangle(wxRect(place).Deflate(Px(window, 2), Px(window, 4)),

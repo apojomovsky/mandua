@@ -62,7 +62,6 @@ class TabArt : public wxAuiGenericTabArt {
  private:
   State state_;
   Place place_;
-  int view_ = 0;
 };
 
 }  // namespace mandua::gui

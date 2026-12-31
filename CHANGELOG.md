@@ -89,6 +89,7 @@
   lines and buttons that do nothing with the keyboard.
 - On the phone, pulling a list down synchronizes.
 - On the phone, the gesture for going back shows where it leads.
+- On the desktop, the buttons for reading and for both views light up at once.
 
 ## 0.1.1
 

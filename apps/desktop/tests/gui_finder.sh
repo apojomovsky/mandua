@@ -224,6 +224,12 @@ shot 25-reading-again
 page() {
   convert "$shots/$1.png" -crop 640x600+280+105 +repage rgb:- | cksum
 }
+# The button of the view that is shown is lit at once.
+button() {
+  convert "$shots/$1.png" -crop 32x32+863+68 +repage rgb:- | cksum
+}
+[ "$(button 22-replaced)" != "$(button 23-reading)" ] || fail "the button of reading is not lit"
+[ "$(button 22-replaced)" = "$(button 24-from-reading)" ] || fail "the button of reading stays lit"
 [ "$(page 23-reading)" = "$(page 25-reading-again)" ] || fail "it did not go back to reading"
 [ "$(page 23-reading)" != "$(page 24-from-reading)" ] || fail "finding did not show the source"
 
