@@ -73,15 +73,17 @@ import app.mandua.core.tr
 @Composable
 fun Reader(actions: Actions, place: Int, onLeave: (Int) -> Unit) {
     val note = actions.model.note.collectAsState().value ?: return
+    val missing by actions.model.missing.collectAsState()
     val read by
         produceState<Pair<Int, List<Block>>?>(
             null,
             note.id,
             note.base,
             note.loaded,
+            missing,
             Language.changes,
         ) {
-            value = note.loaded to actions.model.blocks(actions.model.text)
+            value = note.loaded to actions.model.blocks(actions.model.text, missing)
         }
     val (loaded, shown) = read ?: return
     val list = rememberLazyListState(shown.at(place))
@@ -387,7 +389,16 @@ private fun formatted(spans: List<Span>, actions: Actions) = buildAnnotatedStrin
                 withLink(
                     LinkAnnotation.Clickable(
                         target,
-                        TextLinkStyles(SpanStyle(colours.link.shown)),
+                        TextLinkStyles(
+                            if (span.missing) {
+                                SpanStyle(
+                                    colours.muted.shown,
+                                    textDecoration = TextDecoration.Underline,
+                                )
+                            } else {
+                                SpanStyle(colours.link.shown)
+                            }
+                        ),
                     ) {
                         actions.follow(Link(target, span.wiki))
                     }

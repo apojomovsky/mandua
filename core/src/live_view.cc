@@ -15,6 +15,7 @@
 #include "mandua/table.h"
 #include "mandua/tasks.h"
 #include "mandua/text.h"
+#include "mandua/wiki_links.h"
 
 namespace mandua::markdown {
 namespace {
@@ -521,6 +522,25 @@ LiveView ViewLive(std::string_view source) {
               return a.begin < b.begin;
             });
   return std::move(styler.view);
+}
+
+void MarkMissing(LiveView& view, std::string_view source,
+                 const std::set<std::string>& targets) {
+  for (auto& byte : view.bytes) byte.missing = false;
+  for (auto& inset : view.insets) {
+    if (!inset.table) continue;
+    std::vector<Block> table = {*inset.table};
+    MarkMissing(table, targets);
+    inset.table = std::make_shared<const Block>(std::move(table.front()));
+  }
+  if (targets.empty()) return;
+  for (const auto& link : FindWikiLinks(source)) {
+    if (!targets.contains(link.target)) continue;
+    for (auto at = link.begin; at < std::min(link.end, view.bytes.size());
+         ++at) {
+      view.bytes[at].missing = view.bytes[at].link;
+    }
+  }
 }
 
 }  // namespace mandua::markdown

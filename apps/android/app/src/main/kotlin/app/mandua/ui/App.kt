@@ -101,14 +101,15 @@ fun App(actions: Actions) {
     LaunchedEffect(message) {
         val now = message ?: return@LaunchedEffect
         val long =
-            if (now.warning || now.undo.isNotEmpty() || now.task) SnackbarDuration.Long
+            if (now.warning || now.undo.isNotEmpty() || now.task || now.made != null)
+                SnackbarDuration.Long
             else SnackbarDuration.Short
         val answer =
             snackbar.showSnackbar(
                 now.text,
                 actionLabel =
                     when {
-                        now.task -> Command.Undo.title
+                        now.task || now.made != null -> Command.Undo.title
                         now.undo.isEmpty() -> null
                         now.lasting -> tr("Restore")
                         else -> Command.Undo.title
@@ -118,7 +119,8 @@ fun App(actions: Actions) {
             )
         model.told(now)
         if (answer == SnackbarResult.ActionPerformed) {
-            if (now.task) model.undoTask()
+            if (now.made != null) model.unmake(now.made.first, now.made.second)
+            else if (now.task) model.undoTask()
             else model.restore(listOf(now.undo)) { actions.revealed = it }
         }
     }
