@@ -1,11 +1,14 @@
 package app.mandua.screens
 
+import android.graphics.Insets
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.performScrollTo
 import app.mandua.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -19,6 +22,17 @@ import org.robolectric.annotation.Config
 
 class TasksTest : Screen() {
     private val today = LocalDate.now()
+
+    /** Opens or closes a keyboard of some height, as Android tells it. */
+    private fun keyboard(height: Int) = rule.runOnUiThread {
+        val pixels = (height * rule.activity.resources.displayMetrics.density).toInt()
+        val insets =
+            WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, pixels))
+                .setVisible(WindowInsets.Type.ime(), height > 0)
+                .build()
+        rule.activity.window.decorView.dispatchApplyWindowInsets(insets)
+    }
 
     private fun box(task: String) = isToggleable() and named(task)
 
@@ -194,7 +208,72 @@ class TasksTest : Screen() {
         see(tagged("home"))
     }
 
-    /** On any phone, whatever month it is, the form shows that it can remind. */
+    /** The days are seen whole, and that there is more below them. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
+    fun `a small phone shows the days`() {
+        newNote("Small")
+        press("Checklist")
+        type("Dig")
+        tap("Date...")
+        see(tagged("date"))
+        picture("smallDate")
+        for (day in 1L..28L) see(tagged(today.withDayOfMonth(day.toInt()).toString()))
+            .assertIsDisplayed()
+        text("Time").assertIsDisplayed()
+        see(tagged("set")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xxhdpi", fontScale = 2f)
+    fun `with large text the date is below its task`() {
+        newNote("Garden")
+        rule.runOnUiThread { editor.append("- [ ] Water the plants due:$today at:21:00") }
+        press("Back")
+        place("TaskLists")
+        text("Water the plants")
+        // Only the words, as what is touched to open it has the date inside.
+        val words = rule.onNode(hasText("Water the plants"), useUnmergedTree = true)
+        val title = words.fetchSemanticsNode().boundsInRoot
+        val date = see(named("21:00")).fetchSemanticsNode().boundsInRoot
+        picture("largeTasks")
+        assertTrue("$title $date", date.top >= title.bottom)
+    }
+
+    /** With the keyboard open there is still text to see. */
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land-xxhdpi")
+    fun `on its side a phone shows what is written`() {
+        newNote("Side")
+        type("one")
+        enter()
+        type("two")
+        keyboard(200)
+        gone(named("More"))
+        // Whatever moves has to stop first.
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            1,
+            java.util.concurrent.TimeUnit.SECONDS,
+        )
+        picture("onItsSide")
+        val lines =
+            rule.runOnUiThread<Int> {
+                val room = android.graphics.Rect()
+                editor.getLocalVisibleRect(room)
+                val layout = editor.layout
+                val top = editor.totalPaddingTop
+                (0 until layout.lineCount).count {
+                    top + layout.getLineTop(it) >= room.top &&
+                        top + layout.getLineBottom(it) <= room.bottom
+                }
+            }
+        assertTrue("$lines", lines >= 2)
+        keyboard(0)
+        see(named("More"))
+        says("two")
+    }
+
+    /** On any phone, whatever month it is, the form can remind. */
     @Test
     @Config(qualifiers = "w411dp-h640dp-xxhdpi")
     fun `a small phone shows the reminders`() {
@@ -203,7 +282,7 @@ class TasksTest : Screen() {
         type("Dig")
         tap("Date...")
         see(tagged("date"))
-        see(tagged("remind0")).assertIsDisplayed()
+        see(tagged("remind0")).performScrollTo().assertIsDisplayed()
         tap(tagged("otherTime"))
         tap(tagged("setTime"))
         see(tagged("remind0") and chosen)
