@@ -59,6 +59,7 @@
 - Errors speak of your notes and your always-on device, not of vaults, servers and directories. A note
   that another program changed is told in the same words in every app.
 - A PDF read aloud says which tasks are done, and which language it is in.
+- On the desktop, the settings are in sections, so that nothing is out of sight.
 - `Enter` in an empty item or quote leaves a blank line, so that what you write next is not part of it in
   other programs either.
 

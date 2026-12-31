@@ -3,6 +3,8 @@
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/choice.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcgraph.h>
 #include <wx/display.h>
 #include <wx/fontenum.h>
 #include <wx/msgdlg.h>
@@ -38,6 +40,151 @@
 
 namespace mandua::gui {
 
+// The names of the sections, one of which is chosen.
+class SectionList : public wxWindow {
+ public:
+  SectionList(wxWindow* parent, std::vector<wxString> names,
+              std::function<void(std::size_t)> choose)
+      : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                 wxWANTS_CHARS),
+        names_(std::move(names)),
+        choose_(std::move(choose)) {
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    Tell();
+    Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+      Paint();
+    });
+    Bind(wxEVT_KEY_DOWN, &SectionList::HandleKey, this);
+    const auto repaint = [this](wxFocusEvent& event) {
+      Refresh();
+      event.Skip();
+    };
+    Bind(wxEVT_SET_FOCUS, repaint);
+    Bind(wxEVT_KILL_FOCUS, repaint);
+    Bind(wxEVT_MOTION, [this](wxMouseEvent& event) {
+      Point(RowAt(event.GetY()));
+    });
+    Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) {
+      Point(-1);
+    });
+    Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& event) {
+      SetFocus();
+      if (const int row = RowAt(event.GetY()); row >= 0) Choose(row);
+    });
+  }
+
+  bool AcceptsFocus() const override { return true; }
+
+  // As wide as its names need, and as high as all of them.
+  void Measure() {
+    int widest = 0;
+    for (const auto& name : names_) {
+      widest = std::max(widest, GetTextExtent(name).GetWidth());
+    }
+    SetMinSize(wxSize(
+        std::max(widest + 2 * Px(this, kSide + kInside) + 1, Px(this, 150)),
+        RowArea(static_cast<int>(names_.size())).y + Px(this, kSide)));
+  }
+
+ private:
+  static constexpr int kRowHeight = 32;
+  // Around the rows, and from there to their text.
+  static constexpr int kSide = 8;
+  static constexpr int kInside = 12;
+
+  wxRect RowArea(int row) const {
+    const int side = Px(this, kSide);
+    const int height = Px(this, kRowHeight);
+    return {side, Px(this, 16) + row * height,
+            GetClientSize().GetWidth() - 2 * side - 1, height};
+  }
+
+  int RowAt(int y) const {
+    for (int row = 0; row < static_cast<int>(names_.size()); ++row) {
+      const auto area = RowArea(row);
+      if (y >= area.y && y < area.y + area.height) return row;
+    }
+    return -1;
+  }
+
+  void Point(int row) {
+    if (std::exchange(pointed_, row) != row) Refresh();
+  }
+
+  void Choose(int row) {
+    row = std::clamp(row, 0, static_cast<int>(names_.size()) - 1);
+    if (std::exchange(chosen_, row) == row) return;
+    Tell();
+    Refresh();
+    choose_(static_cast<std::size_t>(row));
+  }
+
+  // For who listens to the screen.
+  void Tell() {
+#ifdef __WXGTK__
+    atk_object_set_name(
+        gtk_widget_get_accessible(GetHandle()),
+        names_[static_cast<std::size_t>(chosen_)].utf8_str().data());
+#endif
+  }
+
+  void HandleKey(wxKeyEvent& event) {
+    if (event.HasAnyModifiers()) return event.Skip();
+    switch (event.GetKeyCode()) {
+      case WXK_UP:
+        return Choose(chosen_ - 1);
+      case WXK_DOWN:
+        return Choose(chosen_ + 1);
+      case WXK_HOME:
+        return Choose(0);
+      case WXK_END:
+        return Choose(static_cast<int>(names_.size()) - 1);
+      case WXK_TAB:
+        Navigate(event.ShiftDown() ? wxNavigationKeyEvent::IsBackward
+                                   : wxNavigationKeyEvent::IsForward);
+        return;
+      case WXK_RIGHT:
+      case WXK_RETURN:
+      case WXK_NUMPAD_ENTER:
+        Navigate();
+        return;
+      default:
+        event.Skip();
+    }
+  }
+
+  void Paint() {
+    wxAutoBufferedPaintDC buffer(this);
+    UseScaleOf(buffer, this);
+    buffer.SetBackground(wxBrush(Colours().sidebar));
+    buffer.Clear();
+    wxGCDC dc(buffer);
+    const auto size = GetClientSize();
+    dc.SetPen(wxPen(Colours().border));
+    dc.DrawLine(size.x - 1, 0, size.x - 1, size.y);
+    dc.SetFont(GetFont());
+    for (int row = 0; row < static_cast<int>(names_.size()); ++row) {
+      auto area = RowArea(row);
+      const bool chosen = row == chosen_;
+      if (chosen || row == pointed_) {
+        dc.SetBrush(wxBrush(chosen ? Colours().row : Colours().raised));
+        dc.SetPen(chosen && HasFocus() ? wxPen(Colours().accent)
+                                       : *wxTRANSPARENT_PEN);
+        dc.DrawRoundedRectangle(area, Px(this, 6));
+      }
+      dc.SetTextForeground(chosen ? Colours().bright : Colours().text);
+      area.x += Px(this, kInside);
+      dc.DrawLabel(names_[static_cast<std::size_t>(row)], area,
+                   wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL);
+    }
+  }
+
+  std::vector<wxString> names_;
+  std::function<void(std::size_t)> choose_;
+  int chosen_ = 0;
+  int pointed_ = -1;
+};
+
 SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                                const std::filesystem::path& notes,
                                Workspace& workspace,
@@ -53,8 +200,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   gtk_scrolled_window_set_overlay_scrolling(
       GTK_SCROLLED_WINDOW(body_->m_widget), FALSE);
 #endif
-  auto* grid = new wxFlexGridSizer(2, Px(this, 10), Px(this, 24));
-  grid->AddGrowableCol(1);
+  wxFlexGridSizer* grid = nullptr;
   const auto row = [&](const wxString& label, wxWindow* control) {
     grid->Add(new wxStaticText(body_, wxID_ANY, label), 0,
               wxALIGN_CENTER_VERTICAL);
@@ -103,23 +249,22 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
     return list;
   };
 
-  const auto heading = [&](const wxString& title) {
-    auto* text = new wxStaticText(body_, wxID_ANY, title);
-    text->SetForegroundColour(Colours().muted);
-    grid->Add(text, 0, grid->IsEmpty() ? 0 : wxTOP, Px(this, 10));
-    grid->AddSpacer(0);
+  const auto section = [&](const wxString& name) {
+    grid = new wxFlexGridSizer(2, Px(this, 10), Px(this, 24));
+    // What is chosen is in the same place in every section.
+    grid->AddGrowableCol(0);
+    sections_.push_back({name, grid, nullptr});
   };
 
-  heading(Tr("Appearance"));
-  auto* first =
-      choice(Tr("Theme"), names({Mark("System"), Mark("Light"), Mark("Dark")}),
-             settings.theme == "light"  ? Tr("Light")
-             : settings.theme == "dark" ? Tr("Dark")
-                                        : Tr("System"),
-             [&settings](int index, const wxString&) {
-               settings.theme = kThemeNames[index];
-               ResolveTheme(settings, SystemIsLight());
-             });
+  section(Tr("Appearance"));
+  choice(Tr("Theme"), names({Mark("System"), Mark("Light"), Mark("Dark")}),
+         settings.theme == "light"  ? Tr("Light")
+         : settings.theme == "dark" ? Tr("Dark")
+                                    : Tr("System"),
+         [&settings](int index, const wxString&) {
+           settings.theme = kThemeNames[index];
+           ResolveTheme(settings, SystemIsLight());
+         });
   const auto capital = [](const wxString& name) {
     return name.Left(1).Upper() + name.Mid(1);
   };
@@ -156,7 +301,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
            settings.language = kLanguages[index];
          });
   toggle(Tr("System title bar (after reopening)"), &Settings::system_title_bar);
-  heading(Tr("Editor"));
+  section(Tr("Editor"));
   const wxString font = wxString::FromUTF8(settings.editor_font.c_str());
   auto* fonts = choice(Tr("Editor font"), wxArrayString(1, &font), font,
                        [&settings](int, const wxString& value) {
@@ -192,9 +337,11 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
          });
   number(Tr("Autosave delay (ms)"), &Settings::autosave_ms, 200, 10000, 100);
   toggle(Tr("Vim mode"), &Settings::vim_mode);
-  heading(Tr("Notes"));
+  section(Tr("Notes"));
   toggle(Tr("Open on Home"), &Settings::start_home);
   toggle(Tr("Backlinks panel"), &Settings::backlinks);
+  AddTrash(sections_.back(), workspace);
+  section(Tr("Devices"));
   toggle(Tr("Automatic sync"), &Settings::auto_sync);
 #ifdef __WXGTK__
   toggle(Tr("Keep running with the window closed"), &Settings::stay_open);
@@ -205,10 +352,8 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  set_up_sync(this);
                });
   row(Tr("Always-on device"), server);
-  heading(Tr("Trash"));
-  AddTrash(grid, workspace);
 #ifdef __WXGTK__
-  heading(Tr("Reminders"));
+  section(Tr("Reminders"));
   toggle(Tr("Remind of tasks"), &Settings::reminders);
   auto* closed = new wxCheckBox(body_, wxID_ANY, "");
   closed->SetValue(remind::InBackground());
@@ -225,14 +370,28 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   });
   row(Tr("Also when Mandu'a is closed"), closed);
 #endif
-  heading(Tr("PDF files: custom format"));
-  AddPdf(grid, notes);
+  section("PDF");
+  AddPdf(sections_.back(), notes);
 
-  auto* margin = new wxBoxSizer(wxVERTICAL);
-  margin->Add(grid, 0, wxEXPAND | wxALL, Px(this, 24));
-  body_->SetSizer(margin);
+  auto* pages = new wxBoxSizer(wxVERTICAL);
+  std::vector<wxString> titles;
+  for (const auto& each : sections_) {
+    each.grid->AddSpacer(0);
+    each.grid->Add(Px(this, 190), 0);
+    pages->Add(each.grid, 0, wxEXPAND | wxALL, Px(this, 24));
+    titles.push_back(each.name);
+  }
+  body_->SetSizer(pages);
+  list_ = new SectionList(this, std::move(titles), [this](std::size_t which) {
+    ShowSection(which);
+  });
+  // The keyboard goes from the sections to what is in them.
+  list_->MoveBeforeInTabOrder(body_);
+  auto* columns = new wxBoxSizer(wxHORIZONTAL);
+  columns->Add(list_, 0, wxEXPAND);
+  columns->Add(body_, 1, wxEXPAND);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->Add(body_, 1, wxEXPAND);
+  sizer->Add(columns, 1, wxEXPAND);
   // Not a panel, which the keyboard would stop at.
   auto* line = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
   line->DisableFocusFromKeyboard();
@@ -245,10 +404,21 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   SetSizer(sizer);
   Rescale();
   CentreOnParent();
-  first->SetFocus();
+  list_->SetFocus();
 }
 
-void SettingsDialog::AddTrash(wxFlexGridSizer* grid, Workspace& workspace) {
+void SettingsDialog::ShowSection(std::size_t which) {
+  section_ = which;
+  for (std::size_t i = 0; i < sections_.size(); ++i) {
+    body_->GetSizer()->Show(sections_[i].grid, i == which, true);
+  }
+  if (const auto& shown = sections_[which].shown) shown();
+  body_->Scroll(0, 0);
+  body_->Layout();
+}
+
+void SettingsDialog::AddTrash(Section& section, Workspace& workspace) {
+  auto* grid = section.grid;
   const auto row = [&](const wxString& label, wxWindow* control) {
     auto* name = new wxStaticText(body_, wxID_ANY, label);
     grid->Add(name, 0, wxALIGN_CENTER_VERTICAL);
@@ -298,7 +468,7 @@ void SettingsDialog::AddTrash(wxFlexGridSizer* grid, Workspace& workspace) {
     }
     tell(problem);
     show_days();
-    Rescale();
+    Grow();
   };
   list->Bind(wxEVT_CHOICE, [usual, spin, keep](wxCommandEvent& event) {
     const auto index = static_cast<std::size_t>(event.GetSelection());
@@ -309,12 +479,21 @@ void SettingsDialog::AddTrash(wxFlexGridSizer* grid, Workspace& workspace) {
     keep(spin->GetValue());
   });
   tell("");
-  show_days();
+  section.shown = show_days;
 }
 
-void SettingsDialog::AddPdf(wxFlexGridSizer* grid,
+void SettingsDialog::AddPdf(Section& section,
                             const std::filesystem::path& notes) {
+  auto* grid = section.grid;
+  auto* about =
+      new wxStaticText(body_, wxID_ANY, Tr("PDF files: custom format"));
+  about->SetForegroundColour(Colours().muted);
+  grid->Add(about);
+  grid->AddSpacer(0);
   auto* problem = new wxStaticText(body_, wxID_ANY, "");
+  section.shown = [problem] {
+    problem->Show(!problem->GetLabel().empty());
+  };
   problem->SetForegroundColour(Colours().warning);
   const auto tell = [this, problem](const wxString& text) {
     problem->SetLabel(text);
@@ -339,7 +518,7 @@ void SettingsDialog::AddPdf(wxFlexGridSizer* grid,
     } catch (const std::exception& error) {
       tell(Utf(error.what()));
     }
-    Rescale();
+    Grow();
   };
   const auto row = [&](const wxString& label, wxWindow* control) {
     grid->Add(new wxStaticText(body_, wxID_ANY, label), 0,
@@ -415,15 +594,36 @@ void SettingsDialog::Rescale() {
 #ifdef __WXMSW__
   SizeControls(this);
 #endif
+  // The window stays as it is from a section to another.
+  const auto now = section_;
+  auto* focused = FindFocus();
+  wxSize content;
+  for (std::size_t i = 0; i < sections_.size(); ++i) {
+    ShowSection(i);
+    content.IncTo(body_->GetSizer()->CalcMin());
+  }
+  ShowSection(now);
+  // What is hidden loses it.
+  if (focused != nullptr) focused->SetFocus();
+  list_->Measure();
+  content_ = wxSize();
+  FitTo(content);
+}
+
+void SettingsDialog::Grow() {
+  FitTo(body_->GetSizer()->CalcMin());
+}
+
+void SettingsDialog::FitTo(const wxSize& content) {
+  content_.IncTo(content);
   // Rows that do not fit on the screen are reached by scrolling.
   const int limit = wxDisplay(this).GetClientArea().height - Px(this, 130);
-  const wxSize content = body_->GetSizer()->CalcMin();
-  const bool scrolls = content.y > limit;
+  const bool scrolls = content_.y > limit;
   body_->SetScrollRate(0, 1);
-  body_->SetVirtualSize(content);
+  body_->SetVirtualSize(content_);
   body_->SetMinSize(
-      wxSize(std::max(Px(this, 420), content.x) + (scrolls ? Px(this, 16) : 0),
-             std::min(content.y, limit)));
+      wxSize(std::max(Px(this, 420), content_.x) + (scrolls ? Px(this, 16) : 0),
+             std::min(content_.y, limit)));
   FitDialog(this);
 }
 

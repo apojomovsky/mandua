@@ -615,6 +615,9 @@ void Editor::Unprotect() {
 
 void Editor::ShowLive() {
   const auto length = static_cast<std::size_t>(GetTextLength());
+  // Painted in the middle of a change, which has not been told yet. It comes
+  // back here once it is.
+  if (styles_.size() != length) return;
   if (stale_) {
     live_ = markdown::ViewLive({GetCharacterPointer(), length});
     if (!missing_.empty()) {
