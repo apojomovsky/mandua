@@ -1216,6 +1216,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Wider than this window: z shows it whole",
      "Más ancho que esta ventana: z lo muestra entero"},
     {"Will be erased on {0}", "Se borrará el {0}"},
+    {"Windows does not allow this name.", "Windows no permite este nombre."},
     {"Word wrap", "Ajuste de línea"},
     {"Wrong passphrase or recovery key",
      "Frase de contraseña o clave de recuperación incorrecta"},
