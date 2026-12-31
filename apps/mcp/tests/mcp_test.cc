@@ -531,6 +531,43 @@ TEST_CASE("agents list, add, tick and move tasks") {
   CHECK(Failed(Call(server, "change_task", change)));
 }
 
+TEST_CASE("agents read and change the note and the steps of a task") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  mandua::mcp::Server server(workspace);
+  workspace.Create("Tasks/House");
+  workspace.Save("Tasks/House", *workspace.Read("Tasks/House"),
+                 "- [ ] Paint due:2027-01-08\n  Blue\n  - [x] Buy\n"
+                 "  - [ ] Sand\n- [ ] Rest\n");
+  const auto list =
+      Data(Call(server, "list_tasks", {{"list", "House"}})).dump();
+  CHECK(list.find(R"("note":"Blue")") != std::string::npos);
+  CHECK(list.find(R"({"done":true,"text":"Buy"})") != std::string::npos);
+  json change = {{"id", "Tasks/House"},
+                 {"line", 1},
+                 {"text", "- [ ] Paint due:2027-01-08"}};
+  const auto with = [&](json more) {
+    more.update(change);
+    return Call(server, "change_task", more);
+  };
+  Data(with({{"note", "Red\nor green"}}));
+  Data(with({{"step", 2}, {"done", true}}));
+  Data(with({{"step", 3}, {"step_text", "Dry"}}));
+  Data(with({{"step", 1}, {"step_text", ""}}));
+  const auto told = Data(with({{"title", "Paint it"}}));
+  CHECK(told.at("text") == "- [ ] Paint it due:2027-01-08");
+  CHECK(workspace.Read("Tasks/House") ==
+        "- [ ] Paint it due:2027-01-08\n  Red\n  or green\n"
+        "  - [x] Sand\n  - [ ] Dry\n- [ ] Rest\n");
+  // Its line is another one now.
+  CHECK(Failed(with({{"note", "x"}})));
+  change["text"] = told.at("text");
+  CHECK(Failed(with({{"step", 9}, {"step_text", "x"}})));
+  CHECK(Failed(with({{"step", 0}, {"step_text", "x"}})));
+  CHECK(Failed(with({{"step", 1}})));
+  CHECK(Failed(with({{"note", "x"}, {"done", true}})));
+}
+
 TEST_CASE("agents use the lists of tasks") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

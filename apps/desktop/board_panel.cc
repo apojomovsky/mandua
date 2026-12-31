@@ -47,6 +47,7 @@ wxString Spoken(const TaskRow& row) {
     }
   }
   add(when);
+  add(Utf(row.steps));
   add(Utf(row.note));
   return all;
 }
@@ -63,6 +64,7 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
       note_(new wxButton(this, wxID_ANY, Tr("New Note"))),
       list_(new wxScrolledCanvas(this, wxID_ANY, wxDefaultPosition,
                                  wxDefaultSize, wxBORDER_NONE | wxWANTS_CHARS)),
+      card_(new TaskCard(list_, handlers_.card)),
       welcome_room_(new wxScrolledWindow(this, wxID_ANY)),
       welcome_(new WelcomePanel(welcome_room_, handlers_.welcome)),
       masthead_(this),
@@ -115,7 +117,9 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
   });
   Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     event.Skip();
-    Arrange(/*choose=*/true);
+    // It comes with the same size too, when something in it changes.
+    const wxSize size = GetClientSize();
+    Arrange(/*choose=*/size != std::exchange(size_, size));
   });
   list_->Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
     Paint();
@@ -193,6 +197,7 @@ void BoardPanel::Restyle() {
   add_->SetFont(UiFont(11));
   note_->SetFont(UiFont(10.5));
   list_->SetFont(UiFont(11));
+  card_->Restyle();
   masthead_.Restyle();
   Arrange(/*choose=*/true);
   Refresh();
@@ -297,12 +302,38 @@ int BoardPanel::Measure() {
     }
     places_.push_back(place);
     side.y = row.kind == Kind::kContinue ? top : place.GetBottom() + 1;
+    if (content_.open == i) {
+      const int gap_below = Px(this, 8);
+      card_place_ = {place.x, side.y, place.width, card_->Fit(place.width)};
+      side.y += card_place_.height + gap_below;
+    }
     bottom = std::max(bottom, side.y);
   }
   bottom += Px(this, 20);
   list_->SetVirtualSize(1, bottom);
+  PlaceCard();
   list_->Refresh();
   return bottom;
+}
+
+void BoardPanel::PlaceCard() {
+  if (!content_.open) return;
+  const auto at = list_->CalcScrolledPosition(card_place_.GetPosition());
+  card_->SetSize(wxRect(at, card_place_.GetSize()));
+}
+
+void BoardPanel::ShowCard() {
+  if (!content_.open) return;
+  const int now = list_->GetViewStart().y;
+  const int room = list_->GetClientSize().GetHeight();
+  const wxRect& row = places_[*content_.open];
+  const int bottom = card_place_.GetBottom() + 1;
+  // All of it, or as much as fits below its row.
+  if (row.y < now || bottom - row.y > room) {
+    list_->Scroll(0, row.y);
+  } else if (bottom > now + room) {
+    list_->Scroll(0, bottom - room);
+  }
 }
 
 void BoardPanel::Show(Content content, bool stay) {
@@ -320,6 +351,8 @@ void BoardPanel::Show(Content content, bool stay) {
       }
     }
   }
+  if (content.open) now = static_cast<int>(*content.open);
+  const bool unfolds = content.open.has_value() && !content_.open;
   const bool opens = !stay || content.home != content_.home;
   const bool other = opens || content.welcome != content_.welcome;
   content_ = std::move(content);
@@ -340,6 +373,7 @@ void BoardPanel::Show(Content content, bool stay) {
     selected_ = stay ? std::clamp(before, 0, std::max(0, count - 1)) - 1 : -1;
     Step(1);
   }
+  if (unfolds) ShowCard();
   Refresh();
 }
 
@@ -412,6 +446,8 @@ void BoardPanel::Across(int side) {
 }
 
 void BoardPanel::HandleKey(wxKeyEvent& event) {
+  // Those that an open task has no use for come here too.
+  if (!list_->HasFocus()) return event.Skip();
   const auto current = Current();
   const int key = event.GetKeyCode();
   const auto open = [this] {
@@ -446,6 +482,10 @@ void BoardPanel::HandleKey(wxKeyEvent& event) {
       return current ? handlers_.tick(*current) : open();
     case WXK_RETURN:
     case WXK_NUMPAD_ENTER:
+      if (event.GetModifiers() == wxMOD_CONTROL && current) {
+        handlers_.letter('O');
+        return;
+      }
       return open();
     case WXK_DELETE:
       return handlers_.remove();
@@ -642,9 +682,16 @@ void BoardPanel::DrawTaskRow(wxDC& dc, wxGraphicsContext& gc, int index,
   DrawTask(gc, list_, {area.x, area.y, Px(this, 22), area.height}, done);
   const int when_right = WhenRight(area);
   const int gap = Px(this, 16);
-  const int width =
-      Write(dc, Utf(row.title), left, when_right - when_width_ - gap, area,
-            done ? muted : colours.text);
+  const wxString steps = Utf(row.steps);
+  const int steps_width =
+      steps.empty() ? 0 : dc.GetTextExtent(steps).x + Px(this, 10);
+  const int width = Write(dc, Utf(row.title), left,
+                          when_right - when_width_ - gap - steps_width, area,
+                          done ? muted : colours.text);
+  if (!steps.empty()) {
+    Write(dc, steps, left + width + Px(this, 10), when_right - when_width_,
+          area, muted);
+  }
   if (done) {
     dc.SetPen(wxPen(muted));
     const int middle = area.y + area.height / 2;

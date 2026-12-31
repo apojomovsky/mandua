@@ -427,6 +427,22 @@ Json Told(const DueTask& one) {
   return told;
 }
 
+// With its note and its steps, which are in the file and not in the index.
+Json TellWhole(const Workspace& workspace, const DueTask& one) {
+  Json told = Told(one);
+  const auto contents = workspace.Read(one.id);
+  if (!contents || !IsValidUtf8(*contents)) return told;
+  const auto task = ReadDetails(*contents, one.task.line, one.task.source);
+  if (!task) return told;
+  if (!task->note.empty()) told["note"] = task->note;
+  for (const auto& step : task->steps) {
+    Json part = {{"text", step.text}, {"done", step.done}};
+    if (step.due) part["due"] = WriteDay(step.due->day);
+    told["steps"].push_back(std::move(part));
+  }
+  return told;
+}
+
 // The note of a list, which is told by its name.
 std::string ListNote(const Json& arguments) {
   const auto name = Text(arguments, "list");
@@ -447,7 +463,8 @@ Json TasksOfList(Workspace& workspace, const std::string& id) {
   Json all = Json::array();
   std::size_t total = 0;
   for (const auto& one : workspace.Tasks()) {
-    if (one.id == id && ++total <= kLimit) all.push_back(Told(one));
+    if (one.id != id || ++total > kLimit) continue;
+    all.push_back(TellWhole(workspace, one));
   }
   return {{"today", WriteDay(Now().day)}, {"tasks", all}, {"total", total}};
 }
@@ -466,11 +483,10 @@ Json ListTasks(Workspace& workspace, const Json& arguments) {
   }
   const auto agenda = workspace.DueTasks(now.day, ahead);
   Json result = {{"today", WriteDay(now.day)}};
-  const auto list = [&result](const char* name,
-                              const std::vector<DueTask>& tasks) {
+  const auto list = [&](const char* name, const std::vector<DueTask>& tasks) {
     Json all = Json::array();
     for (std::size_t i = 0; i < std::min(tasks.size(), kLimit); ++i) {
-      all.push_back(Told(tasks[i]));
+      all.push_back(TellWhole(workspace, tasks[i]));
     }
     result[name] = all;
   };
@@ -498,12 +514,25 @@ Json AddTask(Workspace& workspace, const Json& arguments) {
   return {{"id", id}, {"text", workspace.AddTask(id, text, Now())}};
 }
 
-std::size_t LineOf(const Json& arguments) {
-  const auto found = arguments.find("line");
+std::size_t NumberOf(const Json& arguments, const char* name) {
+  const auto found = arguments.find(name);
   if (found == arguments.end()) return 1;
   if (found->is_number_unsigned()) return found->get<std::size_t>();
   return static_cast<std::size_t>(
-      std::strtoul(Argument(arguments, "line").c_str(), nullptr, 10));
+      std::strtoul(Argument(arguments, name).c_str(), nullptr, 10));
+}
+
+std::size_t LineOf(const Json& arguments) {
+  return NumberOf(arguments, "line");
+}
+
+std::optional<bool> DoneOf(const Json& arguments) {
+  const auto done = arguments.find("done");
+  if (done == arguments.end()) return std::nullopt;
+  if (*done != "true" && *done != "false" && !done->is_boolean()) {
+    throw std::invalid_argument("`done` has to be true or false");
+  }
+  return *done == "true" || *done == true;
 }
 
 [[noreturn]] void ThrowChanged() {
@@ -541,17 +570,70 @@ Json DeleteTask(Workspace& workspace, const Json& arguments) {
           {"revision", Revision(deleted->note.after)}};
 }
 
+// The parts of a task that people change in an open one.
+Json ChangePart(Workspace& workspace, const Json& arguments) {
+  using Kind = DetailChange::Kind;
+  const auto id = Argument(arguments, "id");
+  const bool step = arguments.contains("step");
+  const auto parts = static_cast<int>(arguments.contains("title")) +
+                     static_cast<int>(arguments.contains("note")) +
+                     static_cast<int>(step);
+  if (parts != 1 || arguments.contains("due") || arguments.contains("remind") ||
+      arguments.contains("list") || (!step && arguments.contains("done")) ||
+      (step && arguments.contains("done") == arguments.contains("step_text"))) {
+    throw std::invalid_argument(
+        "Change one thing at a time: `title`, `note`, or a `step` with "
+        "`step_text` or `done`");
+  }
+  const auto contents = workspace.Read(id);
+  const auto task = contents ? ReadDetails(*contents, LineOf(arguments),
+                                           Text(arguments, "text"))
+                             : std::nullopt;
+  if (!task) ThrowChanged();
+  DetailChange change;
+  if (step) {
+    const auto number = NumberOf(arguments, "step");
+    const auto last = task->steps.size();
+    if (number < 1 || number > last + 1) {
+      throw std::invalid_argument("`step` goes from 1 to one past the last");
+    }
+    change.step = number - 1;
+    if (const auto done = DoneOf(arguments)) {
+      if (number > last) throw std::invalid_argument("No such step");
+      change.kind = Kind::kTick;
+      if (task->steps[change.step].done == *done) {
+        return {{"id", id}, {"text", Text(arguments, "text")}};
+      }
+    } else {
+      change.kind = Kind::kStep;
+      change.text = Text(arguments, "step_text");
+    }
+  } else if (arguments.contains("title")) {
+    change = {Kind::kText, Text(arguments, "title")};
+  } else {
+    change = {Kind::kNote, Text(arguments, "note")};
+  }
+  const auto [came, written] =
+      workspace.ChangeDetails(id, *task, change, Now().day);
+  if (came.kind != DetailOutcome::Kind::kWritten) ThrowChanged();
+  const auto& source = came.task.source;
+  auto line = source.substr(0, source.find('\n'));
+  if (line.ends_with('\r')) line.pop_back();
+  return {{"id", id},
+          {"text", line},
+          {"line", came.task.line},
+          {"revision", Revision(written.after)}};
+}
+
 Json ChangeTask(Workspace& workspace, const Json& arguments) {
+  for (const char* part : {"title", "note", "step", "step_text"}) {
+    if (arguments.contains(part)) return ChangePart(workspace, arguments);
+  }
   if (arguments.contains("list")) return FileTask(workspace, arguments);
   const auto id = Argument(arguments, "id");
   const auto text = Text(arguments, "text");
   TaskChange change;
-  if (const auto done = arguments.find("done"); done != arguments.end()) {
-    if (*done != "true" && *done != "false" && !done->is_boolean()) {
-      throw std::invalid_argument("`done` has to be true or false");
-    }
-    change.done = *done == "true" || *done == true;
-  }
+  change.done = DoneOf(arguments);
   if (arguments.contains("due")) {
     const auto due = Text(arguments, "due");
     change.move = true;
@@ -651,7 +733,8 @@ constexpr std::array<Tool, 25> kTools = {{
      "time of a task, unless `remind` says otherwise; without a time, only if "
      "it is there. `lists` has the names of the user's lists of tasks, whose "
      "tasks need no date: with `list`, which is one of them, all of its tasks "
-     "are given instead.",
+     "are given instead. One may have a `note` and `steps`, which are "
+     "indented below it.",
      "until? list?", true, false, ListTasks},
     {"add_task",
      "Add a task to the Inbox, or to a `list`, which is made if there is none "
@@ -671,8 +754,14 @@ constexpr std::array<Tool, 25> kTools = {{
      "or `next friday`, or `none` to take it away. `remind` is `10m`, `1h`, "
      "`1d` or `2w` before its time, a time like `09:00`, several of them like "
      "`0m,1h,1d`, `no`, or `default` for the usual. `list`, without any of "
-     "those, moves a task of a list to another one, which is made if needed.",
-     "id line text done? due? remind? list?", false, true, ChangeTask},
+     "those, moves a task of a list to another one, which is made if needed. "
+     "What is written in it is changed one thing at a time: `title` is its "
+     "text without the date; `note` replaces its note, and an empty one takes "
+     "it away; `step` is the number of a step, from 1, with `done` or with "
+     "`step_text`, where an empty one removes it, and one past the last adds "
+     "it. `text` in the result is its new line.",
+     "id line text done? due? remind? list? title? note? step? step_text?",
+     false, true, ChangeTask},
     {"delete_task",
      "Delete a task, with what is indented below it. `id`, `line` and `text` "
      "are as list_tasks gives them. It does not go to the trash: `deleted` in "

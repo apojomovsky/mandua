@@ -17,6 +17,7 @@
 
 #include "desktop/masthead.h"
 #include "desktop/scroll.h"
+#include "desktop/task_card.h"
 #include "desktop/welcome_panel.h"
 
 class wxButton;  // NOLINT(readability-identifier-naming)
@@ -50,6 +51,8 @@ class BoardPanel : public wxPanel {
     std::function<void()> remove;
     /** @brief The user is done here. */
     std::function<void()> leave;
+    /** @brief What an open task does. */
+    TaskCard::Handlers card;
     /** @brief What the welcome of a new folder does. */
     WelcomePanel::Handlers welcome;
   };
@@ -67,6 +70,8 @@ class BoardPanel : public wxPanel {
     bool welcome = false;
     /** @brief The rows. */
     std::vector<TaskRow> rows;
+    /** @brief Index of the task that is open, if there is any. */
+    std::optional<std::size_t> open;
   };
 
   /** @brief Creates an empty view.
@@ -88,6 +93,9 @@ class BoardPanel : public wxPanel {
    * @return Index of its row, if there is one.
    */
   [[nodiscard]] std::optional<std::size_t> Current() const;
+
+  /** @brief Gets what shows the open task, under its row. */
+  [[nodiscard]] TaskCard& Card() { return *card_; }
 
   /** @brief Gives the keyboard to the rows. */
   void Focus();
@@ -120,6 +128,8 @@ class BoardPanel : public wxPanel {
   [[nodiscard]] bool Selectable(int row) const;
   void Select(int row);
   void Step(int delta);
+  void PlaceCard();
+  void ShowCard();
   void Across(int side);
   void HandleKey(wxKeyEvent& event);
   void Click(const wxMouseEvent& event);
@@ -134,6 +144,7 @@ class BoardPanel : public wxPanel {
   wxTextCtrl* add_;
   wxButton* note_;
   wxScrolledCanvas* list_;
+  TaskCard* card_;
   // Scrolls it in a window that is too low.
   wxScrolledWindow* welcome_room_;
   WelcomePanel* welcome_;
@@ -141,7 +152,10 @@ class BoardPanel : public wxPanel {
   Masthead masthead_;
   // Where each row is, before scrolling.
   std::vector<wxRect> places_;
+  // Where the open task is, before scrolling.
+  wxRect card_place_;
   bool columns_ = false;
+  wxSize size_;
   int selected_ = -1;
   wxPoint menu_place_ = wxDefaultPosition;
   int hover_ = -1;

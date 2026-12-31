@@ -38,7 +38,7 @@ std::string LiteralPhrase(std::string_view phrase) {
 }
 
 // Bump the version, and drop the old tables, when the layout changes.
-constexpr int kLayout = 8;
+constexpr int kLayout = 9;
 constexpr std::size_t kLineLimit = 200;
 
 // The line starting before `at`, without cutting a UTF-8 sequence in half.
@@ -78,7 +78,8 @@ void Migrate(sqlite3* database) {
           "DROP TABLE IF EXISTS tasks;"
           "CREATE TABLE tasks(row INTEGER NOT NULL, line INTEGER NOT NULL,"
           " day TEXT NOT NULL, time TEXT NOT NULL, source TEXT NOT NULL,"
-          " title TEXT NOT NULL, remind TEXT NOT NULL);"
+          " title TEXT NOT NULL, remind TEXT NOT NULL,"
+          " steps INTEGER NOT NULL, steps_done INTEGER NOT NULL);"
           "CREATE INDEX tasks_row ON tasks(row);"
           "CREATE INDEX tasks_day ON tasks(day);"
           "CREATE TABLE links(row INTEGER NOT NULL, target TEXT NOT NULL,"
@@ -88,8 +89,8 @@ void Migrate(sqlite3* database) {
           " modified INTEGER NOT NULL, size INTEGER NOT NULL);"
           "CREATE VIRTUAL TABLE bodies USING fts5("
           "id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2');"
-          "PRAGMA user_version = 8");
-  static_assert(kLayout == 8);
+          "PRAGMA user_version = 9");
+  static_assert(kLayout == 9);
 }
 
 std::unordered_map<std::string, Entry> Indexed(sqlite3* database) {
@@ -149,7 +150,8 @@ std::vector<NoteStamp> SearchIndex::Refresh(const MarkdownStore& store) {
     auto forget_tasks = Prepare(database, "DELETE FROM tasks WHERE row = ?");
     auto put_task = Prepare(database,
                             "INSERT INTO tasks(row, line, day, time, source, "
-                            "title, remind) VALUES(?, ?, ?, ?, ?, ?, ?)");
+                            "title, remind, steps, steps_done) "
+                            "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)");
     // A file written this recently may change again within its timestamp.
     const auto recent =
         std::filesystem::file_time_type::clock::now() - std::chrono::seconds(2);
@@ -211,6 +213,10 @@ std::vector<NoteStamp> SearchIndex::Refresh(const MarkdownStore& store) {
         Bind(database, put_task.get(), 7,
              due && !due->reminds.empty() ? WriteReminds(due->reminds)
                                           : std::string());
+        Bind(database, put_task.get(), 8,
+             static_cast<sqlite3_int64>(task.steps));
+        Bind(database, put_task.get(), 9,
+             static_cast<sqlite3_int64>(task.steps_done));
         Run(database, put_task.get());
       }
     }
@@ -301,7 +307,8 @@ std::vector<DueTask> SearchIndex::Tasks(std::optional<Day> last) const {
   sqlite3* database = impl_->database.get();
   auto query = Prepare(database,
                        "SELECT files.id, tasks.day, tasks.time, tasks.source, "
-                       "tasks.title, tasks.line, tasks.remind FROM tasks "
+                       "tasks.title, tasks.line, tasks.remind, tasks.steps, "
+                       "tasks.steps_done FROM tasks "
                        "JOIN files ON files.row = tasks.row "
                        "WHERE ?1 = '' OR (day <> '' AND day <= ?1)");
   Bind(database, query.get(), 1, last ? WriteDay(*last) : std::string());
@@ -318,6 +325,10 @@ std::vector<DueTask> SearchIndex::Tasks(std::optional<Day> last) const {
     one.task.title = sql::Column(query.get(), 4);
     one.task.line =
         static_cast<std::size_t>(sqlite3_column_int64(query.get(), 5));
+    one.task.steps =
+        static_cast<std::size_t>(sqlite3_column_int64(query.get(), 7));
+    one.task.steps_done =
+        static_cast<std::size_t>(sqlite3_column_int64(query.get(), 8));
     tasks.push_back(std::move(one));
   }
   return tasks;

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "mandua/dates.h"
+#include "mandua/task_details.h"
 #include "mandua/tasks.h"
 #include "mandua/workspace.h"
 
@@ -82,6 +83,9 @@ struct TaskRow {
   /** @brief Name of the list or the note of a task; empty if the view is of
    * it. Of a note, its folder. */
   std::string note = {};
+  /** @brief How many steps of a task are done, such as `1/3`; empty without
+   * any. */
+  std::string steps = {};
   /** @brief Whether a task is in an ordinary note, and not in a list. */
   bool linked = false;
   /** @brief Whether a task is late, or a heading is of those that are. */
@@ -202,6 +206,41 @@ class TasksView {
    */
   bool Delete(std::size_t row, const Moment& now);
 
+  /** @brief Reads a task with what is below it, to open it in its place.
+   * @param row Index of its row.
+   * @return Its parts, or an empty optional if its line is not there any more.
+   * @throws std::runtime_error if the note cannot be read.
+   */
+  [[nodiscard]] std::optional<TaskDetails> Open(std::size_t row) const;
+
+  /** @brief Changes one part of an open task.
+   * @param id Its note.
+   * @param seen The task as it was shown.
+   * @param change What to change.
+   * @param now The time of the device.
+   * @return What came of it.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  DetailOutcome Change(const std::string& id, const TaskDetails& seen,
+                       const DetailChange& change, const Moment& now);
+
+  /** @brief Reads an open task again.
+   * @param id Its note.
+   * @param seen The task as it was shown.
+   * @return The task as it is now, or an empty optional if it is gone.
+   * @throws std::runtime_error if the note cannot be read.
+   */
+  [[nodiscard]] std::optional<TaskDetails> Again(const std::string& id,
+                                                 const TaskDetails& seen) const;
+
+  /** @brief Finds the row of an open task.
+   * @param id Its note.
+   * @param task The task as it is now.
+   * @return Index of its row, if it is in sight.
+   */
+  [[nodiscard]] std::optional<std::size_t> RowOf(const std::string& id,
+                                                 const TaskDetails& task) const;
+
   /** @brief Tells where the task that was just added or moved is, if it is out
    * of sight.
    * @param now The time of the device.
@@ -240,7 +279,7 @@ class TasksView {
 
  private:
   // A line that was written.
-  struct Change {
+  struct Written {
     std::string id;
     std::size_t line = 0;
     // As it was; empty if it is new.
@@ -257,12 +296,12 @@ class TasksView {
     DueTask task;
     // When it comes again and what was written, if it repeats.
     std::optional<Due> next;
-    Change change;
+    Written change;
   };
 
   // The one that a row shows, if it was done here and repeats.
   const Ticked* Repeated(const DueTask& task) const;
-  bool Revert(const Change& change);
+  bool Revert(const Written& change);
   std::string AddTo(const std::string& id, std::string_view text,
                     const Moment& now, bool dated);
   bool Edit(std::size_t row, const TaskChange& change, const Moment& now);
@@ -281,7 +320,7 @@ class TasksView {
   // Those to do, and those just ticked.
   std::vector<DueTask> tasks_;
   std::vector<Ticked> ticked_;
-  std::vector<Change> changes_;
+  std::vector<Written> changes_;
   std::vector<TaskRow> rows_;
   std::vector<TaskEntry> entries_;
   std::size_t count_ = 0;

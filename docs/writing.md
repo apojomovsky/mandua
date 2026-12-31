@@ -57,6 +57,26 @@ written in the list that you see. It needs neither a note nor a date.
 - A line of a checklist in an ordinary note is a task once it has a date. It stays in its note,
   whose name is beside it. Without a date, it is only a line of that note.
 
+### A task, open
+
+`Enter`, a click or a tap on a task opens it where it is, with its text, a note, its steps and its
+date. `Tab` goes from one to the next and `Esc` closes it; on the phone, slide it down. There is
+nothing to save. A step without text is removed, and *Undo* takes back the last change.
+
+A closed task says how many steps are done, such as `1/3`. If something changed meanwhile, on
+another device or in the note, the app keeps both changes when it can, and asks you when not.
+
+In the file, the note and the steps are indented below the task:
+
+```markdown
+- [ ] Paint the door due:2027-01-08
+  Ask Ana for the colour.
+  - [x] Buy paint
+  - [ ] Sand it
+```
+
+### Where lists are
+
 Lists are files too: the Inbox is `Tasks.md`, and a list named *House* is `Tasks/House.md`. All
 their checkboxes are tasks. They are not in the tree of notes, but *Quick Open* and search find
 them.
