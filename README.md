@@ -206,8 +206,7 @@ with any new program that can change them.
   disk encryption of your system if you need it.
 - **On Android, removing the app deletes the notes that were not synchronized.** It has been tried
   on very few real phones.
-- **Windows is a preview**, with only the desktop app, and no reminders yet. Closing its window
-  closes the app: nothing stays beside the clock to keep it running.
+- **Windows is a preview**, with only the desktop app, and no reminders yet.
 
 ## Guides
 
