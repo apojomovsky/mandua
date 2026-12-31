@@ -115,19 +115,22 @@ image:
 	@docker image inspect $(IMAGE) >/dev/null 2>&1 || { docker build -t $(IMAGE) -f docker/dev.Dockerfile engine && \
 	  { sh scripts/old_images.sh mandua-dev | xargs -r docker rmi || true; }; }
 
-# Compiling the diagram engine for phones takes many minutes, so .cache keeps it.
+# Builds an image with the diagram engine that was compiled apart, as that takes many
+# minutes: $(call with_engine,android|windows,image,folder to keep the engine in).
+with_engine = engine=$$(sh scripts/engine_image.sh $1 $(IMAGE) $3) && \
+	  docker build -t $2 --build-arg BASE=$(IMAGE) --build-arg ENGINE=$(IMAGE) \
+	    --build-arg ENGINES="$$engine" - <docker/$1.Dockerfile
+
+# .cache keeps the engine for GitHub, which forgets its images.
 android-image: image
 	@$(HAS_ANDROID_IMAGE) || { \
-	  sh scripts/android_image.sh $(IMAGE) $(ANDROID_IMAGE) .cache/engines && \
+	  $(call with_engine,android,$(ANDROID_IMAGE),.cache/engines) && \
 	  { sh scripts/old_images.sh mandua-android | xargs -r docker rmi || true; }; }
 
 # Compiles for Windows. Its image is made from the development image.
 windows-image: image
 	@docker image inspect $(WINDOWS_IMAGE) >/dev/null 2>&1 || { \
-	  docker build --target diagrams -t mandua-engine:windows -f docker/dev.Dockerfile engine && \
-	  docker build -t $(WINDOWS_IMAGE) --build-arg BASE=$(IMAGE) \
-	    --build-arg ENGINE=mandua-engine:windows - <docker/windows.Dockerfile && \
-	  docker rmi mandua-engine:windows >/dev/null && \
+	  $(call with_engine,windows,$(WINDOWS_IMAGE)) && \
 	  { sh scripts/old_images.sh mandua-windows | xargs -r docker rmi || true; }; }
 
 # A trial of the desktop app for Windows, in .build/windows-trial.
