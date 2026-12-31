@@ -45,6 +45,23 @@ and undo are those of the system.
   synchronization; the connection; and *About*, with the licences of everything inside.
 - **Diagram**: one diagram, to zoom, with two fingers or with buttons, and move around.
 
+## On a wide screen
+
+From 840 dp, which Android calls expanded and is a tablet on its side, a large window or some open
+folding phones, it is arranged as on a computer:
+
+- **The places are at the top**, with *Find* and *Settings*, and not at the bottom. A note is in
+  *Notes*.
+- **The list of notes stays beside the open one**, which it marks. A button in the bar of the note
+  hides the list and brings it back.
+- **Tasks has its lists beside the tasks.**
+- The other screens, and the text of a note, are no wider than 800 dp, to be easy to read.
+- **What is for touch stays**: large places to touch, holding a row for its menu, gestures, the
+  formats above the keyboard and the sheets from below.
+- Turning the tablet or changing the window keeps the note, the cursor and what was typed.
+- Narrower, as a tablet upright, all is as on a phone.
+- Left out for now: tabs, notes side by side, and the keys of the desktop with a keyboard connected.
+
 ## Behaviour
 
 - Commands are those of `mandua/commands.h`. A test fails when one that a phone should

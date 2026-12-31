@@ -106,6 +106,8 @@
 - A task opens where it is, with a note and steps, on the desktop, in the terminal and on the phone:
   before, `Enter` or a tap went to its note, which is now `Ctrl+Enter`, `o` or *Open Note*. A closed
   one says how many steps are done. Agents can read and change them too.
+- On a tablet on its side, the list of notes stays beside the open one and the lists beside the
+  tasks, with *Home*, *Notes* and *Tasks* at the top.
 - On Windows, a link or a picture in a note can no longer lead to a file out of the notes.
 
 ## 0.1.1
