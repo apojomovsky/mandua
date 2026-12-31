@@ -114,6 +114,9 @@ class Actions(
 
     private var kept = -1 to 0
 
+    /** Whether the list of notes is in sight beside the open one. */
+    var besideList = false
+
     /** Set while the note is on the screen; takes the commands about its text. */
     var editing: ((Command) -> Unit)? = null
 
@@ -139,6 +142,13 @@ class Actions(
             if (model.note.value == null) return@launch
             if (instead) places.replace(Place.Note) else places.go(Place.Note)
         }
+    }
+
+    /** Shows a note of the list, which may be beside another one. */
+    fun openFromList(id: String) {
+        finish?.invoke()
+        trail.clear()
+        showNote(model.open(id))
     }
 
     fun follow(link: Link) {
@@ -313,7 +323,7 @@ class Actions(
                 val id = model.note.value?.id ?: return
                 revealed = id
                 model.reveal(id)
-                leaveNote(toList = true)
+                if (!besideList) leaveNote(toList = true)
             }
             Command.CollapseAll -> model.foldAll()
             Command.TrashView -> places.go(Place.Trash)

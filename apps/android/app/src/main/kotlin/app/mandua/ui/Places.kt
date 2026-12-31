@@ -51,6 +51,10 @@ class Places(saved: String? = null, private val first: Place = Place.Home) {
     val here
         get() = stack.last()
 
+    /** The one of [roots] that is marked in a wide window. A note is with the notes. */
+    val root
+        get() = if (here == Place.Note) Place.Notes else here
+
     val canLeave
         get() = stack.size > 1
 

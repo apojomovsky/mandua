@@ -74,9 +74,9 @@ private sealed interface Asking {
     data class Trash(val row: NoteRow) : Asking
 }
 
-/** The tree of notes. */
+/** The tree of notes. @param open the one that is shown beside it, if any. */
 @Composable
-fun NotesScreen(actions: Actions) {
+fun NotesScreen(actions: Actions, open: String? = null) {
     val model = actions.model
     val tree by model.tree.collectAsState()
     val sync by model.sync.collectAsState()
@@ -110,9 +110,11 @@ fun NotesScreen(actions: Actions) {
                 Bar(tr("{0} selected", chosen.size), { marked = emptyList() })
             } else
                 Bar(Command.Notes.title, onBack = null) {
-                    SignButton(R.drawable.icon_search, tr("Find")) {
-                        actions.run(Command.QuickOpen)
-                    }
+                    // Otherwise it is over all.
+                    if (!LocalWide.current)
+                        SignButton(R.drawable.icon_search, tr("Find")) {
+                            actions.run(Command.QuickOpen)
+                        }
                     SortButton(tree) { model.sort(it) }
                     SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
                         asking = Asking.NewFolder("")
@@ -120,9 +122,10 @@ fun NotesScreen(actions: Actions) {
                     SignButton(R.drawable.icon_trash, Command.TrashView.title) {
                         actions.run(Command.TrashView)
                     }
-                    SignButton(R.drawable.icon_settings, Command.Settings.title) {
-                        actions.run(Command.Settings)
-                    }
+                    if (!LocalWide.current)
+                        SignButton(R.drawable.icon_settings, Command.Settings.title) {
+                            actions.run(Command.Settings)
+                        }
                 }
             SyncPlace(actions, sync)
             if (sync.state == "failed" && !actions.reachesHome) {
@@ -148,7 +151,7 @@ fun NotesScreen(actions: Actions) {
                             row,
                             open = row.path !in tree.collapsed,
                             marked = row.path in chosen,
-                            revealed = row.path == revealed,
+                            revealed = row.path == revealed || !row.folder && row.path == open,
                             choosing = chosen.isNotEmpty(),
                             actions,
                             Modifier.animateItem(),
@@ -184,7 +187,6 @@ fun NotesScreen(actions: Actions) {
                 Text(Command.NewNote.title, Modifier.padding(start = 8.dp))
             }
     }
-    FolderDialog(model)
     when (val now = asking) {
         null -> Unit
         is Asking.NewNote ->
@@ -423,7 +425,7 @@ private fun TreeRow(
                     },
                 ) {
                     if (row.folder) model.fold(row.path)
-                    else if (choosing) onMark() else actions.showNote(model.open(row.path))
+                    else if (choosing) onMark() else actions.openFromList(row.path)
                 }
                 .heightIn(min = 48.dp)
                 .padding(start = (16 + 18 * row.depth).dp, end = 16.dp)

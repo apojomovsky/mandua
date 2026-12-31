@@ -30,6 +30,8 @@ notes. It does not update by itself.
   Touch and hold to mark several.
 - The magnifying glass finds notes by name and text.
 - The eye switches to the formatted note, and the menu beside it has the rest.
+- On a tablet on its side, the list of notes stays beside the open one, and the bar is at the top. The
+  button with two panels hides the list.
 - A tap on a diagram shows its source; one on the picture then opens it, to zoom and move
   around.
 - With the cursor on a task, *Today*, *Tomorrow* and *Date...* above the keyboard give it a
