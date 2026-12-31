@@ -1,5 +1,6 @@
 package app.mandua.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -27,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,6 +90,14 @@ fun NotesScreen(actions: Actions) {
         delay(1500)
         actions.revealed = null
     }
+    var marked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // Nothing is moved without being seen.
+    val chosen = tree.rows.filter { !it.folder && it.path in marked }.map { it.path }
+    LaunchedEffect(chosen) { marked = chosen }
+    fun mark(id: String) {
+        marked = if (id in chosen) chosen - id else chosen + id
+    }
+    BackHandler(chosen.isNotEmpty()) { marked = emptyList() }
     val sort = remember { mutableStateOf(tree.sort) }
     LaunchedEffect(tree.sort) {
         // Otherwise it would follow the note that was on top.
@@ -96,19 +106,24 @@ fun NotesScreen(actions: Actions) {
     }
     Box(Modifier.fillMaxSize().background(LocalColours.current.sidebar.shown)) {
         Column {
-            Bar(Command.Notes.title, onBack = null) {
-                SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
-                SortButton(tree) { model.sort(it) }
-                SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
-                    asking = Asking.NewFolder("")
+            if (chosen.isNotEmpty()) {
+                Bar(tr("{0} selected", chosen.size), { marked = emptyList() })
+            } else
+                Bar(Command.Notes.title, onBack = null) {
+                    SignButton(R.drawable.icon_search, tr("Find")) {
+                        actions.run(Command.QuickOpen)
+                    }
+                    SortButton(tree) { model.sort(it) }
+                    SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
+                        asking = Asking.NewFolder("")
+                    }
+                    SignButton(R.drawable.icon_trash, Command.TrashView.title) {
+                        actions.run(Command.TrashView)
+                    }
+                    SignButton(R.drawable.icon_settings, Command.Settings.title) {
+                        actions.run(Command.Settings)
+                    }
                 }
-                SignButton(R.drawable.icon_trash, Command.TrashView.title) {
-                    actions.run(Command.TrashView)
-                }
-                SignButton(R.drawable.icon_settings, Command.Settings.title) {
-                    actions.run(Command.Settings)
-                }
-            }
             SyncPlace(actions, sync)
             if (sync.state == "failed" && !actions.reachesHome) {
                 HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
@@ -132,25 +147,42 @@ fun NotesScreen(actions: Actions) {
                         TreeRow(
                             row,
                             open = row.path !in tree.collapsed,
-                            marked = row.path == revealed,
+                            marked = row.path in chosen,
+                            revealed = row.path == revealed,
+                            choosing = chosen.isNotEmpty(),
                             actions,
                             Modifier.animateItem(),
+                            { mark(row.path) },
                         ) {
                             asking = it
                         }
                     }
                 }
             }
+            if (chosen.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton({ model.trashNotes(chosen) }, Modifier.weight(1f)) {
+                        Text(Command.Trash.title, textAlign = TextAlign.Center)
+                    }
+                    Button({ model.askFolder(chosen) }, Modifier.weight(1f)) {
+                        Text(Command.MoveToFolder.title, textAlign = TextAlign.Center)
+                    }
+                }
+            }
         }
-        ExtendedFloatingActionButton(
-            { asking = Asking.NewNote("") },
-            Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ) {
-            Sign(R.drawable.icon_add)
-            Text(Command.NewNote.title, Modifier.padding(start = 8.dp))
-        }
+        if (chosen.isEmpty())
+            ExtendedFloatingActionButton(
+                { asking = Asking.NewNote("") },
+                Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Sign(R.drawable.icon_add)
+                Text(Command.NewNote.title, Modifier.padding(start = 8.dp))
+            }
     }
     FolderDialog(model)
     when (val now = asking) {
@@ -195,18 +227,18 @@ fun NotesScreen(actions: Actions) {
     }
 }
 
-/** Asks for the folder where a note goes, once [Model.askFolder] looked for them. */
+/** Asks for the folder where notes go, once [Model.askFolder] looked for them. */
 @Composable
 fun FolderDialog(model: Model) {
-    val (id, folders) = model.folders.collectAsState().value ?: return
-    var naming by rememberSaveable(id) { mutableStateOf(false) }
+    val (ids, folders) = model.folders.collectAsState().value ?: return
+    var naming by rememberSaveable(ids) { mutableStateOf(false) }
     if (naming) {
         return NameDialog(
             Command.NewFolder.title,
             tr("Move"),
             onDismiss = model::leaveFolders,
         ) {
-            model.moveNote(id, it)
+            model.moveNotes(ids, it)
         }
     }
     AlertDialog(
@@ -225,7 +257,7 @@ fun FolderDialog(model: Model) {
                         Modifier.fillMaxWidth()
                             .clickable {
                                 model.leaveFolders()
-                                model.moveNote(id, folder.path)
+                                model.moveNotes(ids, folder.path)
                             }
                             .padding(vertical = 14.dp),
                         style = MaterialTheme.typography.bodyLarge,
@@ -368,8 +400,11 @@ private fun TreeRow(
     row: NoteRow,
     open: Boolean,
     marked: Boolean,
+    revealed: Boolean,
+    choosing: Boolean,
     actions: Actions,
     modifier: Modifier,
+    onMark: () -> Unit,
     ask: (Asking) -> Unit,
 ) {
     val model = actions.model
@@ -378,16 +413,22 @@ private fun TreeRow(
     Box(modifier) {
         Row(
             Modifier.fillMaxWidth()
-                .background(if (marked) colours.selection.shown else colours.sidebar.shown)
+                .background(
+                    if (marked || revealed) colours.selection.shown else colours.sidebar.shown
+                )
                 .combinedClickable(
-                    onLongClickLabel = tr("More"),
-                    onLongClick = { menu = true },
+                    onLongClickLabel = if (choosing) tr("Select") else tr("More"),
+                    onLongClick = {
+                        if (!choosing) menu = true else if (!row.folder) onMark()
+                    },
                 ) {
-                    if (row.folder) model.fold(row.path) else actions.showNote(model.open(row.path))
+                    if (row.folder) model.fold(row.path)
+                    else if (choosing) onMark() else actions.showNote(model.open(row.path))
                 }
                 .heightIn(min = 48.dp)
                 .padding(start = (16 + 18 * row.depth).dp, end = 16.dp)
                 .semantics {
+                    if (choosing && !row.folder) selected = marked
                     if (row.folder) stateDescription = if (open) tr("Expanded") else tr("Collapsed")
                 },
             verticalAlignment = Alignment.CenterVertically,
@@ -399,7 +440,11 @@ private fun TreeRow(
                     colours.muted.shown,
                 )
             } else {
-                Sign(R.drawable.icon_note, Modifier.size(18.dp), colours.muted.shown)
+                Sign(
+                    if (marked) R.drawable.icon_check else R.drawable.icon_note,
+                    Modifier.size(18.dp),
+                    colours.muted.shown,
+                )
             }
             Text(
                 row.name,
@@ -441,8 +486,9 @@ private fun TreeRow(
                 item(tr("Rename Folder")) { ask(Asking.Rename(row)) }
                 item(Command.CollapseAll.title) { actions.run(Command.CollapseAll) }
             } else {
+                item(tr("Select"), onMark)
                 item(Command.Rename.title) { ask(Asking.Rename(row)) }
-                item(Command.MoveToFolder.title) { model.askFolder(row.path) }
+                item(Command.MoveToFolder.title) { model.askFolder(listOf(row.path)) }
                 item(Command.Duplicate.title) {
                     actions.showNote(model.duplicate(row.path))
                 }

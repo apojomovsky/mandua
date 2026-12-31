@@ -1489,11 +1489,8 @@ void MainFrame::ShowMove(const FolderMove& move) {
 void MainFrame::TrashNotes(const std::vector<std::string>& ids) {
   Guard([&] {
     if (!documents_->SaveAll()) return;
-    std::vector<std::string> deletions;
+    const auto deletions = workspace_.TrashNotes(ids);
     for (const auto& id : ids) {
-      const auto deletion = workspace_.Trash(id);
-      if (!deletion) continue;
-      deletions.push_back(*deletion);
       if (auto* document = documents_->FindNote(id)) {
         documents_->Discard(*document);
       }

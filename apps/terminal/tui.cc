@@ -721,6 +721,11 @@ class Tui : public ftxui::ComponentBase {
                                    "c copy  d trash  / search")) |
                color(Colours().muted);
     }
+    if (const auto marked = Marked().size();
+        mode_ == Mode::kList && marked > 0 && status_.empty()) {
+      prompt = text(" " + Tr("{0} selected", marked)) | bold;
+      keys = Tr("Space mark  M move to folder  d trash  Esc unmark");
+    }
     if (mode_ == Mode::kList && offers_setup_ && status_.empty()) {
       prompt =
           text(" " + Tr("Or just press n and write.")) | color(Colours().muted);
@@ -989,6 +994,7 @@ class Tui : public ftxui::ComponentBase {
         event != Event::Custom && event != AutosaveEvent()) {
       made_.clear();
       last_move_.reset();
+      last_gone_.clear();
     }
     Guard([&] {
       Handle(std::move(event));
@@ -1080,12 +1086,15 @@ class Tui : public ftxui::ComponentBase {
     const std::size_t last = std::min(rows_.size(), list_top_ + height);
     for (std::size_t i = list_top_; i < last; ++i) {
       const TreeRow& entry = rows_[i];
-      std::string label(static_cast<std::size_t>(1 + 2 * entry.depth), ' ');
+      // The first place is for the mark.
+      std::string label(
+          static_cast<std::size_t>((IsMarked(entry) ? 0 : 1) + 2 * entry.depth),
+          ' ');
       if (entry.folder) {
         const bool folded = query_.empty() && collapsed_.contains(entry.path);
         label += folded ? "▸ " : "▾ ";
       }
-      const int width = box.x_max - box.x_min + 1;
+      const int width = box.x_max - box.x_min + (IsMarked(entry) ? 0 : 1);
       std::string beside;
       if (entry.versions > 0) {
         beside = VersionsLabel(entry.versions) + ' ';
@@ -1107,6 +1116,9 @@ class Tui : public ftxui::ComponentBase {
             hbox({std::move(row), filler(),
                   text(beside) | color(entry.versions > 0 ? Colours().warning
                                                           : Colours().muted)});
+      }
+      if (IsMarked(entry)) {
+        row = hbox({text("✓") | color(Colours().accent), std::move(row)});
       }
       if (i == selected_ && !BoardShown()) {
         // Quieter while the keys go to the note. The cursor is only the
@@ -1139,6 +1151,12 @@ class Tui : public ftxui::ComponentBase {
     rows_ = BuildTree(entries_,
                       query_.empty() ? collapsed_ : std::set<std::string>{},
                       dates_);
+    // Nothing is moved without being seen.
+    std::erase_if(marked_, [this](const std::string& id) {
+      return std::none_of(rows_.begin(), rows_.end(), [&id](const auto& row) {
+        return !row.folder && row.path == id;
+      });
+    });
     if (Editing()) chosen_ = {tab_->session.Id(), false};
     auto found = Find();
     if (found == rows_.end() && query_.empty()) {
@@ -1175,6 +1193,30 @@ class Tui : public ftxui::ComponentBase {
       strayed_ = true;
     }
     selected_ = static_cast<std::size_t>(found - rows_.begin());
+  }
+
+  // What the keys of the list act on, in its order; none without marks.
+  std::vector<std::string> Marked() const {
+    std::vector<std::string> marked;
+    if (Editing() || BoardShown()) return marked;
+    for (const auto& row : rows_) {
+      if (IsMarked(row)) marked.push_back(row.path);
+    }
+    return marked;
+  }
+
+  bool IsMarked(const TreeRow& row) const {
+    return !row.folder && marked_.contains(row.path);
+  }
+
+  void MarkNote() {
+    if (rows_.empty()) return;
+    if (chosen_.folder) {
+      status_ = Tr("Only notes can be marked");
+      return;
+    }
+    if (marked_.erase(chosen_.path) == 0) marked_.insert(chosen_.path);
+    Move(1);
   }
 
   std::vector<TreeRow>::iterator Find() {
@@ -1569,11 +1611,13 @@ class Tui : public ftxui::ComponentBase {
       status_ = Tr("Choose a note first");
       return;
     }
-    if (target_.folder) {
+    moving_ = Marked();
+    if (moving_.empty() && target_.folder) {
       status_ = Tr("Rename the folder to move it: / separates folders");
       return;
     }
     if (!Save()) return;
+    if (moving_.empty()) moving_.push_back(target_.path);
     back_ = Here();
     mode_ = Mode::kFolders;
     status_.clear();
@@ -1585,8 +1629,7 @@ class Tui : public ftxui::ComponentBase {
   void FillFolders() {
     offers_.clear();
     offered_ = 0;
-    for (auto& choice :
-         FoldersFor(workspace_.Tree(), {target_.path}, wanted_)) {
+    for (auto& choice : FoldersFor(workspace_.Tree(), moving_, wanted_)) {
       offers_.push_back({Offer::Kind::kList, std::move(choice.path),
                          std::move(choice.label), ""});
     }
@@ -1595,7 +1638,8 @@ class Tui : public ftxui::ComponentBase {
   void AcceptFolder(const std::string& folder) {
     mode_ = back_;
     if (!Save()) return;
-    const auto move = workspace_.MoveNotes({target_.path}, folder);
+    const auto move = workspace_.MoveNotes(moving_, folder);
+    marked_.clear();
     if (move.notes.empty()) return;
     ShowMove(move);
     last_move_ = move;
@@ -1944,7 +1988,10 @@ class Tui : public ftxui::ComponentBase {
     if (const auto moved = std::exchange(last_move_, std::nullopt)) {
       if (!Save()) return true;
       ShowMove(workspace_.MoveBack(*moved));
-      status_ = Tr("Moved to {0}", moved->notes.front().first);
+      const auto count = moved->notes.size();
+      status_ = count == 1
+                    ? Tr("Moved to {0}", moved->notes.front().first)
+                    : Trn(count, "{0} note is back", "{0} notes are back");
       return true;
     }
     const std::string id = std::exchange(made_, {});
@@ -2050,6 +2097,10 @@ class Tui : public ftxui::ComponentBase {
       ScrollPreview(*tab_, -PageStep());
     } else if (event == Event::PageDown || event == Event::PageUp) {
       tab_->editor->Scroll(event == Event::PageDown ? 1 : -1);
+    } else if (event == Event::Character(' ')) {
+      MarkNote();
+    } else if (event == Event::Escape && !marked_.empty()) {
+      marked_.clear();
     } else if (event == Event::Escape && !query_.empty()) {
       query_.clear();
       Reload();
@@ -2599,6 +2650,9 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void AskTrash() {
+    if (const auto marked = Marked(); !marked.empty()) {
+      return TrashNotes(marked);
+    }
     if (!Target()) return;
     back_ = Here();
     if (target_.folder) {
@@ -2622,6 +2676,37 @@ class Tui : public ftxui::ComponentBase {
       return Trash();
     }
     mode_ = Mode::kDelete;
+  }
+
+  void TrashNotes(const std::vector<std::string>& ids) {
+    if (!Save()) return;
+    last_gone_ = workspace_.TrashNotes(ids);
+    marked_.clear();
+    for (const auto& id : ids) {
+      if (auto* tab = TabOf(id)) Drop(*tab);
+    }
+    Reload();
+    status_ = Trn(last_gone_.size(), "{0} note moved to the trash",
+                  "{0} notes moved to the trash") +
+              "  " + Tr("u undo");
+  }
+
+  // Brings back those that went together.
+  bool BringBack() {
+    if (last_gone_.empty()) return false;
+    std::size_t back = 0;
+    for (const auto& deletion : std::exchange(last_gone_, {})) {
+      const auto restored = workspace_.RestoreTrashed(deletion);
+      if (!restored) continue;
+      ++back;
+      RevealPath(collapsed_, restored->path);
+      chosen_ = {restored->path, false};
+    }
+    list_follow_ = true;
+    strayed_ = true;
+    Reload();
+    status_ = Trn(back, "{0} note is back", "{0} notes are back");
+    return true;
   }
 
   void Trash() {
@@ -2673,7 +2758,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void RestoreTrashed() {
-    if (!Save() || Unmake()) return;
+    if (!Save() || Unmake() || BringBack()) return;
     const bool edit = Editing();
     std::optional<Restored> restored;
     if (taken_.empty()) {
@@ -5631,6 +5716,12 @@ class Tui : public ftxui::ComponentBase {
   std::string made_from_;
   // What was just moved to a folder, to move it back.
   std::optional<FolderMove> last_move_;
+  // Notes that went to the trash together, for the next key.
+  std::vector<std::string> last_gone_;
+  // Those that several keys act on. All of them are in the list.
+  std::set<std::string> marked_;
+  // Those that wait for a folder.
+  std::vector<std::string> moving_;
   // The days being typed in the settings.
   int typed_days_ = 0;
   // The whole screen, when it was last drawn.

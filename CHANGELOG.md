@@ -99,6 +99,8 @@
   its icon and no window. Starting the app twice at once no longer opens it twice.
 - *Home* has no buttons at its foot: *Open another note...* follows the recent notes, also in the
   terminal app, and the settings are a gear beside the connection.
+- The terminal app, with `Space`, and the phone, with *Select* in the menu of a note, choose several
+  notes to move them or delete them together, with one *Undo*.
 
 ## 0.1.1
 

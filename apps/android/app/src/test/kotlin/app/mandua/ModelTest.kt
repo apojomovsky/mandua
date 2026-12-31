@@ -241,7 +241,7 @@ class ModelTest : RealCore() {
         model.trash("x", folder = true).join()
         assertNull(model.id)
         assertTrue(File(root, ".trash").walk().any { it.name.startsWith("a") })
-        val folder = model.message.value!!.undo
+        val folder = model.message.value!!.undo.single()
         model.beginTrash().join()
         val note = model.trash.value!!.last()
         assertEquals("b", note.title)

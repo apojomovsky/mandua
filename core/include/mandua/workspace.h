@@ -239,6 +239,13 @@ class Workspace {
    */
   std::optional<std::string> Trash(std::string_view id);
 
+  /** @brief Moves notes to the trash directory, either all of them or none.
+   * @param ids Note identifiers. Those that are absent are skipped.
+   * @return Identifiers of the deletions.
+   * @throws std::runtime_error if a note cannot be moved.
+   */
+  std::vector<std::string> TrashNotes(const std::vector<std::string>& ids);
+
   /** @brief Gives a note a new name, possibly in another folder.
    *
    * Wiki links are rewritten so that they keep meaning the same notes. A title

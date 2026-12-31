@@ -247,7 +247,7 @@ fun NoteScreen(actions: Actions) {
                 Command.Rename -> asked = Asked.Rename
                 // The one on the screen now: this lives on when another one is shown.
                 Command.Trash -> model.note.value?.let { model.trash(it.id, folder = false) }
-                Command.MoveToFolder -> model.note.value?.let { model.askFolder(it.id) }
+                Command.MoveToFolder -> model.note.value?.let { model.askFolder(listOf(it.id)) }
                 Command.Duplicate ->
                     model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
                 Command.OtherVersion -> model.otherVersion()
