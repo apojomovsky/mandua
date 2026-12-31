@@ -279,7 +279,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 24);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 25);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
