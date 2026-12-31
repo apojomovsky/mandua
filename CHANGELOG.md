@@ -72,6 +72,8 @@
 - On the desktop, the form of dates keeps its button on the screen with very large text, and the rest scrolls.
 - *Table...* creates a table in a grid, and a click or a tap on a cell of a table opens it there, to write in it
   and to add, move or delete rows and columns. The arrows still go into its Markdown.
+- A power cut while a note is saved leaves its old text or the new one, and never an empty note. Copies of your
+  notes wait for the disk too.
 
 ## 0.1.1
 

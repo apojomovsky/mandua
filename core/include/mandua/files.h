@@ -152,7 +152,17 @@ void ReleaseFolder(const std::filesystem::path& root);
  */
 void CreateFolders(const std::filesystem::path& folder);
 
-/** @brief Replaces a file so readers see the old or new bytes, never a mix.
+/** @brief Waits until what was written in a file is on the disk.
+ *
+ * Without this a power cut could leave an empty file with the name of a note.
+ * @param file File, not open for writing any more.
+ * @throws std::filesystem::filesystem_error if the disk fails. A disk that
+ * cannot tell is not an error.
+ */
+void FlushFile(const std::filesystem::path& file);
+
+/** @brief Replaces a file so readers see the old or new bytes, never a mix,
+ * also after a power cut.
  * @param destination File to write; missing folders are created.
  * @param bytes Exact contents.
  * @param changed When they were last changed, for SetChangedAt(); now if empty.
