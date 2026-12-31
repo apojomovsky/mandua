@@ -81,6 +81,8 @@
 - The terminal app is readable in terminals with 16 colours, and uses none when `NO_COLOR` is set.
 - The terminal app sends only what changes, which makes it quicker through a slow connection: about a hundred
   bytes for a letter in place of twenty thousand. `Ctrl+L` draws the screen again.
+- On small phones, on their side and with large text, one sees what one writes, the days to choose and the
+  titles of tasks.
 - On the desktop, a screen reader says what each field, list, tab and setting is, and `Tab` no longer stops at
   lines and buttons that do nothing with the keyboard.
 
