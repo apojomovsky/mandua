@@ -195,7 +195,9 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
         hbox({std::move(mark), text(device.name) | flex_shrink, filler(),
               text("  " + sync::DeviceLabel(device, now) + " ") |
                   color(Colours().muted)});
-    if (here) line = line | bold | bgcolor(Colours().raised) | focus;
+    if (here)
+      line = line | bold | bgcolor(Colours().raised) | focus |
+             ftxui::focusCursorBlockBlinking;
     lines.push_back(std::move(line) | reflect(boxes_[i]));
   }
   Elements all{text(Tr("Devices")) | bold | color(Colours().accent), text(""),
