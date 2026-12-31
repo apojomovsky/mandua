@@ -1469,11 +1469,13 @@ class Layout {
                          {"y", std::max(heading.top - 12, 0.0)}});
     }
     document.pages = static_cast<int>(pages_.size());
-    document.bytes = engine_.Write({{"title", title_},
-                                    {"pages", std::move(pages)},
-                                    {"outline", std::move(outline)},
-                                    {"structure", std::move(structure_)}},
-                                   files_);
+    document.bytes =
+        engine_.Write({{"title", title_},
+                       {"lang", Spoken() == Language::kSpanish ? "es" : "en"},
+                       {"pages", std::move(pages)},
+                       {"outline", std::move(outline)},
+                       {"structure", std::move(structure_)}},
+                      files_);
     if (const auto missing = engine_.Missing(); !missing.empty()) {
       problems_.push_back(Tr("No font has these letters: {0}", missing));
     }

@@ -176,6 +176,8 @@ def check(program, seed, folder):
     assert list(titles(outline["outlines"])) == writer.headings, "the outline is another"
     links = set(re.findall(r"https://\S+", run("pdfinfo", "-url", file)))
     assert links == set(writer.links), "the links are others"
+    whole = run("qpdf", "--json", file)
+    assert f'/Lang": "u:{spoken()}"' in whole, "the language is not in the file"
     # What is read aloud: each word once and in order, without the spaces, as lines can end
     # inside a word that is too long.
     # The names of headings are apart from their text.
@@ -184,6 +186,42 @@ def check(program, seed, folder):
     for wanted, told in itertools.zip_longest(writer.words, aloud):
         assert wanted == told, f"{told} is read aloud instead of {wanted}"
     return count
+
+
+def spoken() -> str:
+    """The language the program speaks here, as the file should say."""
+    locale = os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
+    return "es" if locale.split("_")[0].split(".")[0] == "es" else "en"
+
+
+def check_words(program) -> None:
+    """The done and to-do of a task are in the file, in its language."""
+    shape = {"paper": "a4", "landscape": False, "margin": 10,
+             "text_size": 12, "header": "", "footer": "", "contents": False}
+    cases = ((None, "en", "Done", "To do"),
+             ("es_ES.UTF-8", "es", "Completada", "Pendiente"))
+    for locale, lang, done, todo in cases:
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            (folder / "Note.md").write_text("- [ ] milk\n- [x] bread\n")
+            (folder / "shape.json").write_text(json.dumps(shape))
+            keep = {key: os.environ.get(key) for key in ("HOME", "LANG")}
+            os.environ["HOME"] = name
+            if locale:
+                os.environ["LANG"] = locale
+            try:
+                run(program, folder / "Note.md", folder / "Note.pdf",
+                    "--force", "--format", folder / "shape.json")
+            finally:
+                for key, value in keep.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+            whole = run("qpdf", "--json", folder / "Note.pdf")
+            assert f'/Lang": "u:{lang}"' in whole, "the language is not in the file"
+            assert f'ActualText": "u:{todo}"' in whole, "to-do is not in the file"
+            assert f'ActualText": "u:{done}"' in whole, "done is not in the file"
 
 
 def main():
@@ -204,6 +242,11 @@ def main():
             except AssertionError as error:
                 failures += 1
                 print(f"note {seed}: {error}")
+    try:
+        check_words(program)
+    except AssertionError as error:
+        failures += 1
+        print(f"words: {error}")
     print(f"{notes} notes, {pages} pages, {failures} wrong")
     return failures != 0
 

@@ -496,7 +496,8 @@ impl Page<'_, '_> {
 fn group(value: &Value) -> Result<TagGroup, Problem> {
     let name = text(value, "kind");
     let alt = Some(text(value, "alt").to_owned()).filter(|alt| !alt.is_empty());
-    let kind: TagKind = match name {
+    let label_alt = alt.clone();
+    let mut kind: TagKind = match name {
         "paragraph" => Tag::P.into(),
         "quote" => Tag::BlockQuote.into(),
         "code" => Tag::Code.into(),
@@ -519,6 +520,11 @@ fn group(value: &Value) -> Result<TagGroup, Problem> {
             Tag::Hn(level, alt).into()
         }
     };
+    // The label of an item says whether its task is done, for whoever
+    // reads the file aloud; what is drawn is only a box.
+    if name == "label" {
+        kind.as_any_mut().set_actual_text(label_alt);
+    }
     Ok(TagGroup::new(kind))
 }
 
@@ -614,7 +620,11 @@ fn write(pdf: &mut ManduaPdf, source: &[u8], files: &[&[u8]]) -> Result<Vec<u8>,
     }
     document.set_tag_tree(tree);
     document.set_outline(outline(list(&source, "outline"))?);
-    document.set_metadata(Metadata::new().title(text(&source, "title").to_owned()));
+    document.set_metadata(
+        Metadata::new()
+            .title(text(&source, "title").to_owned())
+            .language(text(&source, "lang").to_owned()),
+    );
     document.finish().map_err(|error| format!("{error:?}"))
 }
 
