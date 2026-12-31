@@ -157,6 +157,37 @@ struct Two {
   }
 };
 
+#ifndef _WIN32  // It does not let an open folder be moved.
+// The disk goes as soon as the server is asked for its files.
+class Unplugged : public PassingRemote {
+ public:
+  Unplugged(sync::Remote& remote, fs::path from, fs::path to)
+      : PassingRemote(remote), from_(std::move(from)), to_(std::move(to)) {}
+  std::vector<sync::RemoteObject> List() override {
+    fs::rename(from_, to_);
+    fs::create_directory(from_);
+    return PassingRemote::List();
+  }
+
+ private:
+  fs::path from_;
+  fs::path to_;
+};
+
+TEST_CASE("a disk that goes while synchronizing deletes nothing") {
+  Two two;
+  two.a.Write("a.md", "mine");
+  two.a.Sync(*two.shelf.store);
+  const auto notes = two.a.directory.Path();
+  const TemporaryDirectory away;
+  Unplugged unplugged(*two.shelf.store, notes, away.Path() / "disk");
+  CHECK_THROWS(two.a.Sync(unplugged));
+  CHECK(fs::is_empty(notes));
+  two.b.Sync(*two.shelf.store);
+  CHECK(two.b.Read("a.md") == "mine");
+}
+#endif
+
 }  // namespace
 
 TEST_CASE("an old version that comes back does not replace what is newer") {

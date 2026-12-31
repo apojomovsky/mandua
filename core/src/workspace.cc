@@ -437,7 +437,7 @@ FolderMove Workspace::RenameFolder(std::string_view path,
   {
     const std::lock_guard lock(FilesMutex());
     const auto before = store_.List();
-    std::filesystem::create_directories(destination.parent_path());
+    CreateFolders(destination.parent_path());
     std::filesystem::rename(source, destination);
     const auto renames = [&](const std::string& note) {
       return note.starts_with(inside)

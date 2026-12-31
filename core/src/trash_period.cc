@@ -86,7 +86,7 @@ void Write(const fs::path& root, const Period& period) {
   for (const auto& [id, day] : period.since) {
     text += "since\t" + id + '\t' + WriteDay(day) + '\n';
   }
-  fs::create_directories((root / kFile).parent_path());
+  CreateFolders((root / kFile).parent_path());
   WriteFileAtomically(root / kFile, text);
 }
 

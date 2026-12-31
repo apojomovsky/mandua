@@ -6,6 +6,10 @@
   as it is so. They try again every few seconds, without having to type.
 - A note that changed in two places at once says *2 versions* in the list, on all your devices, and
   above its text, until you keep one. The other goes to the trash.
+- If your notes folder is not there, as when its disk is not connected, Mandu'a says so and offers to
+  look again or to choose another one. It used to begin with a new, empty one.
+- Synchronizing with a disk that is disconnected meanwhile never deletes notes from your other
+  devices.
 
 ## 0.1.1
 

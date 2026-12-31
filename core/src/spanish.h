@@ -191,6 +191,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Changes to send", "Cambios por enviar"},
     {"Checklist", "Lista de tareas"},
     {"Choose", "Elegir"},
+    {"Choose Another Folder...", "Elegir otra carpeta..."},
     {"Choose Another Place...", "Elegir otra ubicación..."},
     {"Choose a note first", "Primero elige una nota"},
     {"Choose a passphrase", "Elige una frase de contraseña"},
@@ -486,6 +487,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Live Preview", "Vista previa en vivo"},
     {"Live preview", "Vista previa en vivo"},
     {"Ln {0}, Col {1}", "Lín {0}, Col {1}"},
+    {"Look Again", "Volver a buscar"},
     {"Looking for changes…", "Buscando cambios…"},
     {"Made with", "Hecho con"},
     {"Made with {0} in Paraguay", "Hecho con {0} en Paraguay"},
@@ -545,6 +547,10 @@ inline constexpr Translation kSpanishTexts[] = {
      "que inician los agentes\n  mandua version\n\nPara scripts:\n  mandua "
      "<carpeta> list|show|put|delete|restore|search [<nota o frase>]\n  mandua "
      "<carpeta> sync [setup [<url> [--allow-http]]]\n"},
+    {"Mandu'a looked in {0}. Nothing was deleted. The disk may not be "
+     "connected, or the folder may have been moved or renamed.",
+     "Mandu'a buscó en {0}. No se borró nada. Puede que el disco no esté "
+     "conectado, o que la carpeta se haya movido o tenga otro nombre."},
     {"Margin (mm)", "Margen (mm)"},
     {"Maximize", "Maximizar"},
     {"Merged {0}", "Combinado: {0}"},
@@ -738,6 +744,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "HTTP sin cifrar expondría el token; usa https:// o --allow-http"},
     {"Press Enter once you have saved it.",
      "Presiona Enter cuando la hayas guardado."},
+    {"Press Enter to look again, or type the path of another folder:",
+     "Pulsa Enter para volver a buscar, o escribe la ruta de otra carpeta:"},
     {"Press i to edit", "Presiona i para editar"},
     {"Press n to write your first note",
      "Presiona n para escribir tu primera nota"},
@@ -969,6 +977,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "No necesitas una cuenta y no se nos envía nada. Las notas son archivos "
      "comunes en una carpeta de esta computadora."},
     {"There is no folder {0}", "No existe la carpeta {0}"},
+    {"There is no folder {0}. Create it? [y/N]",
+     "No existe la carpeta {0}. ¿Crearla? [s/N]"},
     {"There is no lasting place here for the key to the notes. Start Mandu'a "
      "with its own commands",
      "Aquí no hay un lugar permanente para guardar la clave de las notas. "
@@ -1063,6 +1073,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Title", "Título"},
     {"To do", "Pendiente"},
     {"To do it: mandua connect", "Para hacerlo: mandua connect"},
+    {"To use another one: mandua folder <path>",
+     "Para usar otra: mandua folder <ruta>"},
     {"Today", "Hoy"},
     {"Toggle Backlinks", "Mostrar u ocultar enlaces entrantes"},
     {"Toggle Formatting Bar", "Mostrar u ocultar barra de formato"},
@@ -1196,6 +1208,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Your notes are being encrypted, one moment.",
      "Se están cifrando tus notas. Espera un momento."},
     {"Your notes are now those in {0}.", "Ahora tus notas son las de {0}."},
+    {"Your notes folder is not here", "Tu carpeta de notas no está aquí"},
     {"Your notes stay here and go nowhere else. You can connect another device "
      "any day.",
      "Tus notas se guardan aquí y en ningún otro lugar. Puedes conectar otro "

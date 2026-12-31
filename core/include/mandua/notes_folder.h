@@ -23,6 +23,26 @@ namespace mandua {
  */
 [[nodiscard]] bool IsNotesFolder(const std::filesystem::path& folder);
 
+/** @brief Remembers that a folder has notes, so that it is missed if it goes,
+ * and keeps it from being made again; see GuardFolder(). One that has nothing
+ * is not remembered. It never fails, as it only helps.
+ * @param folder Folder that is open.
+ */
+void KeepNotesFolder(const std::filesystem::path& folder);
+
+/** @brief Tells whether a folder that had notes is not there, as when its disk
+ * is not connected.
+ * @param folder Folder.
+ * @return False for one that was never open.
+ */
+[[nodiscard]] bool IsMissing(const std::filesystem::path& folder);
+
+/** @brief Tells that a folder is missing, for somebody who fears for notes.
+ * @param folder Folder.
+ * @return Sentences.
+ */
+[[nodiscard]] std::string TellMissing(const std::filesystem::path& folder);
+
 /** @brief Looks at a folder somebody wants for notes, without changing it.
  * @param folder Folder.
  * @return How many notes it has.

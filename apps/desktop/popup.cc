@@ -49,12 +49,14 @@ HWND Behind(const wxDialog* popup) {
 Popup::Popup(wxWindow* parent, const wxString& title)
     : wxDialog(parent, wxID_ANY, title, wxDefaultPosition, wxDefaultSize,
                wxBORDER_NONE) {
+  if (parent == nullptr) return;
   SetWindowSubclass(Behind(this), Watch, kWatcher,
                     reinterpret_cast<DWORD_PTR>(static_cast<wxDialog*>(this)));
 }
 
 Popup::~Popup() {
-  RemoveWindowSubclass(Behind(this), Watch, kWatcher);
+  if (GetParent() != nullptr)
+    RemoveWindowSubclass(Behind(this), Watch, kWatcher);
 }
 
 #elif defined(__WXGTK__)

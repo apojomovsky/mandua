@@ -45,6 +45,20 @@ away with the first one.
 - The phone also says that what is only there is lost with it.
 - The state, *Only on this computer*, is always in sight and leads to connecting.
 
+### A folder that is missing
+
+A disk may not be connected, or the folder may have been moved. That is not a first run:
+
+- Each folder that had something is remembered. If it is not there, or an empty one is in its place,
+  the apps say where they looked and that nothing was deleted, and offer to look again or to choose
+  another folder. None is created, and there is no button for it: another one can be made while
+  choosing. The command line only tells.
+- If it goes while the app is open, what is written stays on screen and is told as not saved, and is
+  saved when the folder is back. Nothing in the core makes it again.
+- Synchronizing stops, also halfway, rather than take the notes as deleted.
+- Choosing an empty folder on purpose is fine: then there is nothing to miss.
+- In the phone the notes are inside the app, so it does not apply.
+
 ## Connecting
 
 1. The computer shows a QR code, and the phone scans it inside the app. No link opens it.

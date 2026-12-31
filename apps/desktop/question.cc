@@ -39,7 +39,7 @@ Question::Question(wxWindow* parent, const wxString& title, const Words& words,
     column->Add(gap, 0, wxLEFT | wxRIGHT, Px(this, 20));
     gap->PrependSpacer(Px(this, 8));
   }
-  no_ = new wxButton(panel, wxID_CANCEL, words.no);
+  no_ = new wxButton(panel, wxID_NO, words.no);
   yes_ = new wxButton(panel, wxID_OK, words.yes);
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
   buttons->AddStretchSpacer();
@@ -61,11 +61,20 @@ Question::Question(wxWindow* parent, const wxString& title, const Words& words,
   SetSizerAndFit(outer);
   CentreOnParent();
   Bind(wxEVT_CHAR_HOOK, &Question::HandleKey, this);
+  no_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    EndModal(wxID_NO);
+  });
   (harmless ? yes_ : no_)->SetFocus();
 }
 
 bool Question::Ask() {
   return ShowModal() == wxID_OK;
+}
+
+std::optional<bool> Question::Choose() {
+  const int answer = ShowModal();
+  if (answer == wxID_CANCEL) return std::nullopt;
+  return answer == wxID_OK;
 }
 
 void Question::HandleKey(wxKeyEvent& event) {
@@ -74,7 +83,7 @@ void Question::HandleKey(wxKeyEvent& event) {
       return EndModal(wxID_CANCEL);
     case WXK_RETURN:
     case WXK_NUMPAD_ENTER:
-      return EndModal(yes_->HasFocus() ? wxID_OK : wxID_CANCEL);
+      return EndModal(yes_->HasFocus() ? wxID_OK : wxID_NO);
     case WXK_LEFT:
       return no_->SetFocus();
     case WXK_RIGHT:

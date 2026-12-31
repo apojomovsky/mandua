@@ -1731,6 +1731,8 @@ class Tui : public ftxui::ComponentBase {
 
   // Unsaved edits are left alone; saving them makes a conflict copy if needed.
   void ShowChanges() {
+    // A disk that is not connected closes nothing.
+    if (IsMissing(workspace_.Root())) return;
     workspace_.InvalidateIndex();
     if (Dirty()) return;
     RefreshOthers();
