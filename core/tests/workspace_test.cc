@@ -354,17 +354,12 @@ TEST_CASE("what was trashed comes back where it was, the latest first") {
 
 TEST_CASE("notes go to the trash together or not at all") {
   TemporaryDirectory temporary;
-  const auto& root = temporary.Path();
-  mandua::Workspace workspace(root);
-  for (const auto* name : {"a", "locked/b", "c"}) workspace.Create(name);
-  std::filesystem::permissions(
-      root / "locked",
-      std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
-  CHECK_THROWS(workspace.TrashNotes({"a", "locked/b", "c"}));
-  std::filesystem::permissions(root / "locked",
-                               std::filesystem::perms::owner_all);
+  mandua::Workspace workspace(temporary.Path());
+  for (const auto* name : {"a", "work/b", "c"}) workspace.Create(name);
+  // The last one is no note, which is known only on coming to it.
+  CHECK_THROWS(workspace.TrashNotes({"a", "work/b", "../c"}));
   CHECK(workspace.Notes().size() == 3);
-  const auto gone = workspace.TrashNotes({"a", "absent", "locked/b"});
+  const auto gone = workspace.TrashNotes({"a", "absent", "work/b"});
   CHECK(gone.size() == 2);
   CHECK(workspace.Notes() == std::vector<std::string>{"c"});
 }
