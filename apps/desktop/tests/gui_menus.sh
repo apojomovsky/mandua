@@ -99,4 +99,66 @@ xdotool type --delay 30 "Dragged"
 key Return
 eventually test -f "$notes/Dragged.md"
 
+# The menu of a row opens with the keyboard, below it.
+search() { xdotool mousemove 90 78 click 1; sleep 0.3; }
+search
+key Down
+key shift+F10
+eventually is_open
+shot row
+key Escape
+eventually is_closed
+key Menu
+eventually is_open
+# The fifth is to duplicate it.
+key Down Down Down Down Down Return
+copied() { [ "$(find "$notes" -name "*.md" | wc -l)" = 3 ]; }
+eventually copied
+
+# The same in the tasks.
+printf -- '- [ ] One\n- [ ] Two\n' >"$notes/Tasks.md"
+sleep 1
+key ctrl+g
+key Right Right
+sleep 0.5
+key End
+key shift+F10
+eventually is_open
+shot task
+key Escape
+eventually is_closed
+key Escape Escape
+
+# From the list, Tab goes to the connection, which answers, and to the text.
+search
+xdotool type --delay 30 "Note"
+key Down Return
+sleep 0.5
+search
+key Down Tab
+shot connection
+before=$(xdotool search --onlyvisible --class mandua-gui | wc -l)
+key Return
+more() { [ "$(xdotool search --onlyvisible --class mandua-gui | wc -l)" -gt "$before" ]; }
+eventually more
+shot answer
+key Escape
+sleep 0.5
+# The tabs, and then the text.
+key Tab Tab
+xdotool type --delay 30 "typed here"
+key ctrl+s
+written() { grep -rq "typed here" "$notes" --include="*.md"; }
+eventually written
+
+# In what finds notes there are only two stops: the words, and the rows.
+key ctrl+p
+sleep 0.5
+key Tab Tab
+xdotool type --delay 30 "Dragged"
+sleep 0.5
+shot find
+key Return
+eventually sh -c "xdotool getwindowname $window | grep -q Dragged"
+
 echo "gui menus test passed"

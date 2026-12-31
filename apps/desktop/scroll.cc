@@ -189,7 +189,7 @@ void ScrollBar::Tell(int position) {
 
 SmoothView::SmoothView(wxWindow* parent)
     : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-               wxBORDER_NONE),
+               wxBORDER_NONE | wxTAB_TRAVERSAL),
 #ifdef __WXGTK__
       bar_(new ScrollBar(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                          wxSB_VERTICAL)),
@@ -207,6 +207,22 @@ SmoothView::SmoothView(wxWindow* parent)
                       Place(position);
                     }}) {
   bar_->Hide();
+  Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent&) {
+    if (window_ != nullptr) window_->SetFocus();
+  });
+#ifdef __WXGTK__
+  // GTK moves the focus by itself, and would stop here besides in the window
+  // inside.
+  SetCanFocus(false);
+#else
+  // Tab in the window inside goes on from here, or it would come back to it.
+  Bind(wxEVT_NAVIGATION_KEY, [this](wxNavigationKeyEvent& event) {
+    // From the parent, which looks for where to go.
+    if (event.GetEventObject() == GetParent()) return event.Skip();
+    event.SetCurrentFocus(this);
+    if (!GetParent()->HandleWindowEvent(event)) event.Skip();
+  });
+#endif
   Bind(wxEVT_SIZE, [this](wxSizeEvent&) {
     Place(position_);
   });

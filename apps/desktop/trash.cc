@@ -100,6 +100,7 @@ wxWindow* MainFrame::BuildTrashSide(wxWindow* parent) {
   handlers.menu = [this](const ListItem* item) {
     ShowTrashed();
     if (item == nullptr) return;
+    menu_place_ = trash_list_->MenuPlace();
     Popup({{Tr("Restore"),
             [this] {
               RestoreFromTrash();

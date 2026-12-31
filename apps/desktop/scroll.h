@@ -171,6 +171,14 @@ class SmoothView : public wxWindow {
    */
   void Hold(wxWindow* window, Steps steps, int spare);
 
+  /** @brief Tells whether `Tab` stops here, for the window inside.
+   * @return What that window says.
+   */
+  [[nodiscard]] bool AcceptsFocusFromKeyboard() const override {
+    return wxWindow::AcceptsFocusFromKeyboard() && window_ != nullptr &&
+           window_->CanAcceptFocusFromKeyboard();
+  }
+
   /** @brief Gets the position.
    * @return Pixels above the visible part.
    */

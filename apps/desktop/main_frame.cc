@@ -659,6 +659,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                         RemoveRow(item);
                       },
                       [this](const ListItem* item) {
+                        menu_place_ = tree_->MenuPlace();
                         SidebarMenu(item);
                       },
                       [this](const ListItem& item, const wxPoint& point) {
@@ -1637,9 +1638,11 @@ void MainFrame::Popup(const std::vector<Choice>& choices, int marked) {
       if (id == marked + 1) menu.Check(id, true);
     }
   }
+  const wxPoint place = std::exchange(menu_place_, wxDefaultPosition);
   const int chosen = [&] {
     const MenuOpen open;
-    return GetPopupMenuSelectionFromUser(menu);
+    return GetPopupMenuSelectionFromUser(
+        menu, place == wxDefaultPosition ? place : ScreenToClient(place));
   }();
   if (chosen > 0 && chosen <= id) {
     Guard(choices[static_cast<std::size_t>(chosen - 1)].second);

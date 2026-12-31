@@ -62,6 +62,8 @@
 - On the desktop, the settings are in sections, so that nothing is out of sight.
 - `Enter` in an empty item or quote leaves a blank line, so that what you write next is not part of it in
   other programs either.
+- On the desktop, `Tab` stops only where something can be done, and shows where it is. `Shift+F10` and the
+  menu key open the menu of the selected note, folder or task.
 
 ## 0.1.1
 
