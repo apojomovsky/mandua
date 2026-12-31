@@ -118,7 +118,8 @@ TEST_CASE("correcting the links to a renamed note does not make a note new") {
   const TemporaryDirectory directory;
   Write(directory.Path() / "Plan.md", 5);
   Write(directory.Path() / "Other.md", 3);
-  std::ofstream(directory.Path() / "Linking.md") << "See [[Plan]].\n";
+  std::ofstream(directory.Path() / "Linking.md", std::ios::binary)
+      << "See [[Plan]].\n";
   std::filesystem::last_write_time(directory.Path() / "Linking.md", DaysAgo(9));
   mandua::Workspace workspace(directory.Path());
   // The index knows the note as it was.
