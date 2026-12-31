@@ -109,6 +109,8 @@ TEST_CASE("menus: the mouse opens them, chooses and closes") {
   auto line = Where(bench, "Show Diagrams");
   ++line.y;
   Click(bench, line);
+  // The last one, which this screen has no room for until it is reached.
+  bench.Press(Event::ArrowUp);
   Point(bench.tui, Where(bench, "Vim Mode"), Mouse::None, Mouse::Moved);
   bench.Press(Event::Return);
   Type(bench.tui, "x");

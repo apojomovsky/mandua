@@ -24,6 +24,7 @@
 
 #include "mandua/files.h"
 #include "mandua/markdown.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
@@ -276,6 +277,17 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          taken_.clear();
          Report("");
          RefreshSidebar();
+       },
+       [this](const std::string& id) {
+         // By date it goes to its place, once.
+         if (listed_.dated && listed_.saved != id) {
+           CallAfter([this, id] {
+             Guard([&] {
+               RefreshSidebar();
+             });
+             listed_.saved = id;
+           });
+         }
        },
        [this] {
          trouble_ = Utf(documents_->Trouble());
@@ -615,8 +627,11 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   search_->SetHint(Tr("Search notes"));
   search_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     Guard([this] {
-      const auto ids = workspace_.Notes(search_->GetValue().utf8_string());
-      if (!ids.empty()) OpenNote(ids.front());
+      // The one on top, by value as opening it lists them again.
+      if (!listed_.ids.empty() && !search_->IsEmpty()) {
+        const std::string first = listed_.ids.front();
+        OpenNote(first);
+      }
     });
   });
   search_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
@@ -660,7 +675,28 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                       [this] {
                         tree_->Mark(std::nullopt);
                         documents_->EndDrag();
+                      },
+                      nullptr,
+                      [this](const wxKeyEvent& event) {
+                        if (event.GetKeyCode() != 'O' || event.HasModifiers()) {
+                          return false;
+                        }
+                        Run(CommandOf(CommandId::kSortNotes));
+                        return true;
                       }});
+  // What waited not to move under the hand.
+  const auto settle = [this](wxEvent& event) {
+    event.Skip();
+    if (!listed_.waits) return;
+    CallAfter([this] {
+      if (!listed_.waits || HandInTree()) return;
+      Guard([this] {
+        RefreshSidebar();
+      });
+    });
+  };
+  tree_->Bind(wxEVT_LEAVE_WINDOW, settle);
+  tree_->Bind(wxEVT_KILL_FOCUS, settle);
 
   foot_ = new Bar(whole, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 36,
                           /*leading=*/true});
@@ -681,6 +717,8 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   const int gap = FromDIP(8);
   auto* first = new wxBoxSizer(wxHORIZONTAL);
   first->Add(search_, 1, wxRIGHT, FromDIP(4));
+  tool(panel, first, Icon::kSort, CommandId::kSortNotes);
+  sort_button_ = tools_.back();
   tool(panel, first, Icon::kFolderPlus, CommandId::kNewFolder);
   tool(panel, first, Icon::kFilePlus, CommandId::kNewNote);
   auto* last = new wxBoxSizer(wxHORIZONTAL);
@@ -925,13 +963,42 @@ void MainFrame::SetZoom(int zoom) {
   Report(Tr("Zoom {0}", Percentage(settings_.zoom)));
 }
 
+bool MainFrame::HandInTree() const {
+  return tree_->IsShownOnScreen() &&
+         (tree_->HasFocus() ||
+          tree_->GetScreenRect().Contains(wxGetMousePosition()));
+}
+
+ListedNotes MainFrame::ListNotes(const std::string& query) {
+  const auto& chosen = NoteOrderOf(settings_.sort);
+  auto now = workspace_.Listed(query, chosen.order);
+  const std::set<std::string> notes(now.ids.begin(), now.ids.end());
+  // Those by date change place by themselves. A click has to find the note that
+  // was there.
+  listed_.dated = !now.dates.empty();
+  listed_.saved.clear();
+  listed_.waits =
+      !now.dates.empty() && now.ids != listed_.ids && HandInTree() &&
+      notes == std::set<std::string>(listed_.ids.begin(), listed_.ids.end());
+  if (listed_.waits) {
+    now.ids = listed_.ids;
+  } else {
+    listed_.ids = now.ids;
+  }
+  return now;
+}
+
 void MainFrame::RefreshSidebar() {
   const auto query = search_->GetValue().utf8_string();
-  const auto ids = query.empty() ? workspace_.Tree() : workspace_.Notes(query);
+  const auto [ids, dates] = ListNotes(query);
+  sort_button_->SetHint(
+      Hint(CommandId::kSortNotes) + "\n" +
+      Tr("Sorted: {0}", Tr(NoteOrderOf(settings_.sort).title)));
+  const auto now = Now();
   KeepFoldedFolders(root_, collapsed_);
   // Search results are always shown, even inside collapsed folders.
-  const auto rows =
-      BuildTree(ids, query.empty() ? collapsed_ : std::set<std::string>{});
+  const auto rows = BuildTree(
+      ids, query.empty() ? collapsed_ : std::set<std::string>{}, dates);
   std::vector<ListItem> items;
   for (const auto& row : rows) {
     ListItem item;
@@ -944,14 +1011,17 @@ void MainFrame::RefreshSidebar() {
     if (row.versions > 0) {
       item.detail = Utf(VersionsLabel(row.versions));
       item.warns = true;
+    } else if (row.changed) {
+      item.detail = Utf(AgeLabel(*row.changed, now));
+      item.yields = true;
     }
     items.push_back(std::move(item));
   }
   versions_ = CountVersions(query.empty() ? ids : workspace_.Tree());
   ShowVersions();
   documents_->MarkMissing();
-  tree_->SetItems(std::move(items),
-                  Current() ? Utf(Current()->Id()) : wxString());
+  tree_->Replace(std::move(items),
+                 Current() ? Utf(Current()->Id()) : wxString());
   RefreshBacklinks();
   RefreshBoard();
 }
@@ -1436,7 +1506,7 @@ void MainFrame::Activate(const ListItem& item) {
   }
 }
 
-void MainFrame::Popup(const std::vector<Choice>& choices) {
+void MainFrame::Popup(const std::vector<Choice>& choices, int marked) {
   wxMenu menu;
   int id = 0;
   for (const auto& [label, action] : choices) {
@@ -1444,7 +1514,8 @@ void MainFrame::Popup(const std::vector<Choice>& choices) {
     if (label.empty()) {
       menu.AppendSeparator();
     } else {
-      menu.Append(id, label);
+      menu.Append(id, label, "", marked < 0 ? wxITEM_NORMAL : wxITEM_RADIO);
+      if (id == marked + 1) menu.Check(id, true);
     }
   }
   const int chosen = [&] {
@@ -1467,6 +1538,12 @@ void MainFrame::SidebarMenu(const ListItem* item) {
                      NewFolder();
                    }},
                   {"", nullptr},
+                  {Title(CommandOf(CommandId::kSortNotes)),
+                   [this] {
+                     CallAfter([this] {
+                       SortNotesCommand();
+                     });
+                   }},
                   {Tr("Open Notes Folder"), [this] {
                      Reveal("", gui::Reveal::kFolder);
                    }}});

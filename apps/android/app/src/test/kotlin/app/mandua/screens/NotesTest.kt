@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import app.mandua.editor.NoteEditor
@@ -71,6 +72,25 @@ class NotesTest : Screen() {
         press("Preview")
         tap("Destination")
         gone(hasText("Origin"))
+    }
+
+    @Test
+    fun `the list is put in another order`() {
+        newNote("Apple")
+        press("Back")
+        newNote("Banana")
+        press("Back")
+        fun top(name: String) =
+            rule.onAllNodes(hasText(name)).onFirst().fetchSemanticsNode().positionInRoot.y
+        until("they are listed") { there(hasText("Apple")) && there(hasText("Banana")) }
+        assertTrue(top("Apple") < top("Banana"))
+        press("Sort Notes")
+        until("the present one is marked") { there(hasText("Name, A to Z") and chosen) }
+        tap("Name, Z to A")
+        until("they are the other way") { top("Banana") < top("Apple") }
+        press("Sort Notes")
+        tap("Last changed, newest first")
+        text("Now")
     }
 
     @Test

@@ -2,10 +2,13 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "mandua/note_order.h"
 
 namespace mandua {
 
@@ -22,17 +25,20 @@ struct TreeRow {
   /** @brief How many versions the note has, if it changed in several places at
    * once; see CountVersions(). Otherwise 0. */
   std::size_t versions = 0;
+  /** @brief When it changed, a folder with its newest note, if it is known. */
+  std::optional<std::filesystem::file_time_type> changed = {};
 };
 
 /** @brief Builds the visible rows of a folder tree.
  * @param ids Note identifiers in tree order, as returned by Workspace::Notes,
  * or with empty folders, ending in `/`, as returned by Workspace::Tree.
  * @param collapsed Folder paths whose contents are hidden.
+ * @param dates Dates to give to the rows, as in ListedNotes; may be none.
  * @return Folder and note rows in display order.
  */
 [[nodiscard]] std::vector<TreeRow> BuildTree(
     const std::vector<std::string>& ids,
-    const std::set<std::string>& collapsed = {});
+    const std::set<std::string>& collapsed = {}, const NoteDates& dates = {});
 
 /** @brief Unfolds the folders around a note or folder.
  * @param collapsed Folder paths whose contents are hidden.

@@ -31,6 +31,8 @@ struct ListItem {
   wxString detail;
   /** @brief Whether that text is a warning. */
   bool warns = false;
+  /** @brief Whether the detail goes when the name has no room. */
+  bool yields = false;
   /** @brief Indentation level. */
   int depth = 0;
   /** @brief For folders, whether the contents are shown. */
@@ -94,6 +96,21 @@ class NoteList : public wxScrolledCanvas {
    * @param handlers New handlers.
    */
   void SetHandlers(Handlers handlers);
+
+  /** @brief Replaces the rows and stays where it was scrolled, unless another
+   * note is highlighted now.
+   * @param items New rows.
+   * @param selected Key of the note to highlight; may be absent.
+   */
+  void Replace(std::vector<ListItem> items, const wxString& selected);
+
+  /** @brief Tells whether the highlighted row can be seen.
+   * @return False also without any.
+   */
+  [[nodiscard]] bool InSight() const;
+
+  /** @brief Scrolls to the highlighted row, if there is one. */
+  void RevealSelected();
 
   /** @brief Replaces the rows.
    * @param items New rows.

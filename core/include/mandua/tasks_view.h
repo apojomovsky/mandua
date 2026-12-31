@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -291,5 +292,13 @@ class TasksView {
  * @return Such as `12 min`, `3 h`, `Yesterday`, `Fri` or `22 Dec`.
  */
 [[nodiscard]] std::string AgeLabel(std::chrono::seconds ago, const Moment& now);
+
+/** @brief Tells how long ago a file changed, in few letters.
+ * @param changed Its date.
+ * @param now The time of the device.
+ * @return As the other one.
+ */
+[[nodiscard]] std::string AgeLabel(std::filesystem::file_time_type changed,
+                                   const Moment& now);
 
 }  // namespace mandua

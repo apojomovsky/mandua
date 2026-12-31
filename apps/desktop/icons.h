@@ -74,6 +74,8 @@ enum class Icon {
   kTrashEmpty,
   /** @brief A picture. */
   kPicture,
+  /** @brief The order of a list. */
+  kSort,
   /** @brief Tasks that are in no list yet. */
   kInbox,
   /** @brief Making something new. */
@@ -121,6 +123,11 @@ class IconButton : public wxWindow {
 
   /** @brief Adopts the current theme and zoom. */
   void Restyle();
+
+  /** @brief Changes the tooltip.
+   * @param hint New one.
+   */
+  void SetHint(const wxString& hint);
 
   /** @brief Changes the drawing.
    * @param icon New drawing.
