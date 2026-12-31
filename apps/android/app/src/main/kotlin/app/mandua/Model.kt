@@ -27,6 +27,7 @@ import app.mandua.core.Scope
 import app.mandua.core.Settings
 import app.mandua.core.SetupState
 import app.mandua.core.SyncState
+import app.mandua.core.TaskForm
 import app.mandua.core.TextEdit
 import app.mandua.core.TrashPeriod
 import app.mandua.core.TrashedRow
@@ -348,6 +349,20 @@ class Model(
             }
         val at = same.minByOrNull { (i, _) -> kotlin.math.abs(i + 1 - task.line) }?.value
         load(task.id, if (at == null) 0 else at + task.source.length)
+    }
+
+    /** One step of the task that is open, or null if nothing could be written. */
+    suspend fun askTask(step: Notebook.() -> TaskForm): TaskForm? = order.withLock {
+        try {
+            if (!saveNow()) return@withLock null
+            val now = core(step)
+            _tasks.value = now.board
+            remindSoon()
+            now
+        } catch (error: CoreException) {
+            say(error.message.orEmpty(), warning = true)
+            null
+        }
     }
 
     /** One step of the form for a date, or null if it cannot be done. */

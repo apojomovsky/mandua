@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import app.mandua.R
+import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -94,7 +95,10 @@ class TasksTest : Screen() {
         text("Buy seeds")
         tap(box("Sow"))
         see(box("Sow") and chosen)
+        // It opens in its place, and its note from there.
         tap("Sow")
+        see(tagged("taskText"))
+        tap("Open Note")
         says("- [x] Sow due:$today at:21:00")
         // Back to where it was opened, and then to the list.
         press("Back")
@@ -103,6 +107,38 @@ class TasksTest : Screen() {
         until("it is to be done again") { !there(box("Sow") and chosen) }
         place("Notes")
         text("Garden")
+    }
+
+    @Test
+    fun `a task is changed where it is`() {
+        newNote("Garden")
+        rule.runOnUiThread {
+            editor.append("- [ ] Sow due:$today\n  Basil\n  - [x] Dig\n  - [ ] Rake\n")
+        }
+        press("Back")
+        place("TaskLists")
+        text("1/2")
+        tap("Sow")
+        write(tagged("taskText"), "Sow herbs")
+        write(tagged("addStep"), "Water")
+        send(tagged("addStep"))
+        see(tagged("step2") and hasText("Water"))
+        tap(box("Rake"))
+        see(box("Rake") and chosen)
+        picture("aTaskIsOpen")
+        // Something else changes the note that is being written.
+        val file = File(rule.activity.filesDir, "notes/Garden.md")
+        write(tagged("taskNote"), "Basil and mint")
+        file.writeText(file.readText().replace("  Basil", "  Dill"))
+        tap("Open Note")
+        see(tagged("question") and startingWith("Dill"))
+        picture("aTaskAsks")
+        tap("Keep Mine")
+        gone(tagged("question"))
+        tap("Open Note")
+        says("- [ ] Sow herbs due:$today")
+        says("  Basil and mint")
+        says("  - [ ] Water")
     }
 
     /** What a screen reader says, as nobody sees the colours and boxes. */
