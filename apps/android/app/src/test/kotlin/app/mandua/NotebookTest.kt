@@ -44,7 +44,7 @@ class NotebookTest : RealCore() {
             assertEquals(setOf("work"), it.tree(setOf("work")).collapsed)
             assertEquals("work/plan", it.find("plan", true).notes.first().id)
             assertEquals("other", it.backlinks("work/plan").single().id)
-            assertEquals("other", it.openLink("work/plan", "other"))
+            assertEquals("other", it.openLink("work/plan", "other").note)
             assertTrue("other" in it.linkNames("work/plan", "oth"))
             assertEquals("https://example.org", it.follow("other", "https://example.org").address)
             assertEquals("other", it.follow("work/plan", "../other.md").note)

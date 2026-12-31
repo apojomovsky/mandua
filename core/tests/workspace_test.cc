@@ -386,6 +386,14 @@ TEST_CASE("a damaged record of the trash moves nothing outside") {
   CHECK(workspace.Notes() == std::vector<std::string>{"kept"});
 }
 
+TEST_CASE("the beginning of a line is found by its number") {
+  CHECK(mandua::StartOfLine("a\nbc\nd", 1) == 0);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 2) == 2);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 3) == 5);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 9) == 5);
+  CHECK(mandua::StartOfLine("", 3) == 0);
+}
+
 TEST_CASE("renaming a note changes the title that has its old name") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

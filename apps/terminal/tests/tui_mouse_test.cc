@@ -148,6 +148,37 @@ TEST_CASE("mouse: links are followed") {
   CHECK(bench.Screen()[0].ends_with("[[n]] back"));
 }
 
+TEST_CASE("mouse: headings and backlinks open at their place") {
+  Bench bench("see [[other#the-place]] now\n");
+  std::string body = "# Other\n\n";
+  for (int i = 0; i < 80; ++i) body += "word " + std::to_string(i) + "\n\n";
+  body += "to [[n]] back\n\n";
+  for (int i = 0; i < 80; ++i) body += "more " + std::to_string(i) + "\n\n";
+  body += "## The place\n\n";
+  for (int i = 0; i < 80; ++i) body += "last " + std::to_string(i) + "\n\n";
+  Write(bench, "other.md", body);
+  Click(bench, "the-place]]", true);
+  Where(bench, "The place");
+  bench.Press(Event::Escape, 2);
+
+  // The formatted text goes there too.
+  Click(bench, " n");
+  Type(bench.tui, "p");
+  const auto link = Where(bench, "other#the-place");
+  Click(bench, link);
+  Where(bench, "The place");
+  Where(bench, "last 0");
+
+  Click(bench, " n");
+  Type(bench.tui, "l");
+  Click(bench, "other: ");
+  Where(bench, "[[n]] back");
+  // The cursor is there too.
+  Type(bench.tui, "X");
+  bench.Press(Event::Escape, 2);
+  CHECK(Disk(bench, "other.md").find("\nXto [[n]] back") != std::string::npos);
+}
+
 TEST_CASE("mouse: formats and offered names are picked") {
   Bench bench("word\n");
   Write(bench, "other.md", "x");

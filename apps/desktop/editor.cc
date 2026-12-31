@@ -1182,13 +1182,25 @@ void Editor::Load(const std::string& contents, bool read_only) {
   ShowMode();
 }
 
-void Editor::Uncover(std::size_t position) {
-  GotoPos(static_cast<int>(
+void Editor::GoTo(std::size_t position) {
+  // Without scrolling, which would leave it at the edge.
+  SetEmptySelection(static_cast<int>(
       std::min(position, static_cast<std::size_t>(GetTextLength()))));
   // Once a note just opened has its size.
   CallAfter([this] {
-    VerticalCentreCaret();
+    Uncover(static_cast<std::size_t>(GetCurrentPos()));
   });
+}
+
+void Editor::Reveal(std::size_t begin, std::size_t end) {
+  SetSelection(static_cast<int>(begin), static_cast<int>(end));
+  // A picture may give way to its source, which moves the rest.
+  ShowLive();
+  Uncover(begin);
+}
+
+void Editor::Uncover(std::size_t position) {
+  scroller_->Reveal(PixelOf(position), TextHeight(0));
 }
 
 std::string Editor::Bytes() {
@@ -1228,7 +1240,8 @@ bool Editor::Find(const wxString& needle, bool forward) {
       forward ? search(GetSelectionEnd(), length) || search(0, length)
               : search(GetSelectionStart(), 0) || search(length, 0);
   if (!found) return false;
-  SetSelection(GetTargetStart(), GetTargetEnd());
+  Reveal(static_cast<std::size_t>(GetTargetStart()),
+         static_cast<std::size_t>(GetTargetEnd()));
   return true;
 }
 

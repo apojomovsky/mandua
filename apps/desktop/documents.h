@@ -61,6 +61,12 @@ class Document : public wxPanel {
    */
   void SetView(View view);
 
+  /** @brief Shows a place of the note, however it is shown, with the cursor
+   * there.
+   * @param position Byte of the note.
+   */
+  void GoTo(std::size_t position);
+
   /** @brief Gets how the note is shown.
    * @return Current view.
    */

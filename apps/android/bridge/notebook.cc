@@ -752,18 +752,29 @@ class Notebook::Impl {
     return all;
   }
 
+  Json ToldPlace(const LinkedNote& to) {
+    Json told = {{"note", to.id}};
+    if (to.at) {
+      told["at"] = Units(workspace_.Read(to.id).value_or("")).FromByte(*to.at);
+    }
+    return told;
+  }
+
   Json OpenLink(const Json& input) {
-    return workspace_.OpenLink(Text(input, "from"), Text(input, "target"));
+    return ToldPlace(
+        workspace_.OpenLink(Text(input, "from"), Text(input, "target")));
   }
 
   // What a link that is not between brackets leads to.
   Json Follow(const Json& input) {
     const auto from = Text(input, "from");
     const auto target = Text(input, "target");
+    if (const auto to = workspace_.FollowLink(from, target)) {
+      return ToldPlace(*to);
+    }
     auto path = markdown::LinkedPath(from, target);
     if (!path) return {{"address", target}};
     if (path->ends_with(".md")) path->resize(path->size() - 3);
-    if (workspace_.Read(*path)) return {{"note", *path}};
     if (const auto file = LinkedFile(root_, from, target)) {
       return {{"file", file->string()}};
     }

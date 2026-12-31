@@ -117,6 +117,23 @@ inline constexpr int kMaxDepth = 32;
  */
 [[nodiscard]] std::string CodeOf(const Block& block);
 
+/** @brief Finds a heading, as a link to it names it.
+ *
+ * Case, accents, spaces and punctuation do not count, so that `My heading!` and
+ * `my-heading` are the same.
+ * @param source Note contents.
+ * @param heading Its text.
+ * @return Byte where its line begins, the first if there are several.
+ */
+[[nodiscard]] std::optional<std::size_t> FindHeading(std::string_view source,
+                                                     std::string_view heading);
+
+/** @brief Gets the heading that a relative link names.
+ * @param target Link as written, possibly percent-encoded.
+ * @return What follows its `#`; empty if nothing does.
+ */
+[[nodiscard]] std::string LinkedHeading(std::string_view target);
+
 /** @brief Finds the file a relative link or image points at.
  * @param note_id Note holding the link.
  * @param target Link as written, possibly percent-encoded.

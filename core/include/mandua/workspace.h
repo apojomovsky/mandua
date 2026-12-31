@@ -68,6 +68,14 @@ struct Backlink {
   std::string text;
 };
 
+/** @brief Where a link leads. */
+struct LinkedNote {
+  /** @brief Note identifier. */
+  std::string id;
+  /** @brief Byte where the heading that the link names begins, if it does. */
+  std::optional<std::size_t> at;
+};
+
 /** @brief A wiki link written in a note. */
 struct OutgoingLink {
   /** @brief Target as written. */
@@ -304,11 +312,19 @@ class Workspace {
   /** @brief Follows a wiki link, creating the note if there is none.
    * @param from Note holding the link.
    * @param target Target as written.
-   * @return Identifier of the linked note.
+   * @return The linked note.
    * @throws std::invalid_argument if the target cannot name a note.
    * @throws std::runtime_error if the note cannot be created.
    */
-  std::string OpenLink(std::string_view from, std::string_view target);
+  LinkedNote OpenLink(std::string_view from, std::string_view target);
+
+  /** @brief Follows a relative Markdown link, or one to a heading.
+   * @param from Note holding the link.
+   * @param target Target as written.
+   * @return The linked note, or an empty optional if there is none.
+   */
+  [[nodiscard]] std::optional<LinkedNote> FollowLink(
+      std::string_view from, std::string_view target) const;
 
   /** @brief Finds the lines of other notes that link to a note.
    * @param id Note identifier.

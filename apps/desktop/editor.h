@@ -69,7 +69,20 @@ class Editor : public wxStyledTextCtrl {
    */
   void Load(const std::string& contents, bool read_only);
 
-  /** @brief Puts the cursor somewhere, in the middle of the view.
+  /** @brief Puts the cursor somewhere and brings it into view.
+   * @param position Byte of the note.
+   */
+  void GoTo(std::size_t position);
+
+  /** @brief Selects a part and brings it into view.
+   *
+   * What shows already stays where it is.
+   * @param begin First byte of the note.
+   * @param end Byte after the last one.
+   */
+  void Reveal(std::size_t begin, std::size_t end);
+
+  /** @brief Brings a place into view, if it does not show.
    * @param position Byte of the note.
    */
   void Uncover(std::size_t position);

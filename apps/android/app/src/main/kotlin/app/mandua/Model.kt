@@ -666,12 +666,13 @@ class Model(
         // A missing note is created; its links must see what is on disk.
         if (!saveNow()) return@change
         if (link.wiki) {
-            val id = core { openLink(from, link.target) }
+            val to = core { openLink(from, link.target) }
             loadTree()
-            return@change load(id)
+            return@change load(to.note ?: return@change, to.at ?: 0)
         }
         val destination = core { follow(from, link.target) }
-        if (destination.note != null) load(destination.note) else away(destination)
+        if (destination.note != null) load(destination.note, destination.at ?: 0)
+        else away(destination)
     }
 
     suspend fun linkedFile(target: String): File? {
