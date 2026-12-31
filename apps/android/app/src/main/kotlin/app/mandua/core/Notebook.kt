@@ -61,7 +61,11 @@ data class Moved(
     val id: String,
     val relinked: Int,
     val moved: Map<String, String> = emptyMap(),
+    val about: String = "",
 )
+
+/** A folder where a note can go; [path] is empty for none. */
+@Serializable data class FolderChoice(val path: String, val label: String)
 
 /** What came back from the trash: where it is, or nothing, and how to tell it. */
 @Serializable data class Restored(val path: String, val message: String)
@@ -577,6 +581,19 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun createFolder(name: String): String = call("createFolder") { put("name", name) }
 
     fun duplicate(id: String): String = call("duplicate") { put("id", id) }
+
+    /** The folders where a note can go. */
+    fun foldersFor(id: String): List<FolderChoice> = call("foldersFor") { put("id", id) }
+
+    /** @param folder created if there is none; empty for none. */
+    fun moveNote(id: String, folder: String): Moved =
+        call("moveNote") {
+            put("id", id)
+            put("folder", folder)
+        }
+
+    /** Undoes the last [moveNote]. */
+    fun moveBack(): Moved = call("moveBack") {}
 
     fun versions(id: String): Versions = call("versions") { put("id", id) }
 

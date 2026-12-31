@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.Model
 import app.mandua.R
 import app.mandua.core.Row as NoteRow
 import app.mandua.core.SyncState
@@ -147,6 +150,7 @@ fun NotesScreen(actions: Actions) {
             Text(Command.NewNote.title, Modifier.padding(start = 8.dp))
         }
     }
+    FolderDialog(model)
     when (val now = asking) {
         null -> Unit
         is Asking.NewNote ->
@@ -187,6 +191,49 @@ fun NotesScreen(actions: Actions) {
                 model.trash(now.row.path, folder = true)
             }
     }
+}
+
+/** Asks for the folder where a note goes, once [Model.askFolder] looked for them. */
+@Composable
+fun FolderDialog(model: Model) {
+    val (id, folders) = model.folders.collectAsState().value ?: return
+    var naming by rememberSaveable(id) { mutableStateOf(false) }
+    if (naming) {
+        return NameDialog(
+            Command.NewFolder.title,
+            tr("Move"),
+            onDismiss = model::leaveFolders,
+        ) {
+            model.moveNote(id, it)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = model::leaveFolders,
+        title = {
+            Text(
+                Command.MoveToFolder.title.removeSuffix("..."),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            LazyColumn {
+                items(folders) { folder ->
+                    Text(
+                        folder.label,
+                        Modifier.fillMaxWidth()
+                            .clickable {
+                                model.leaveFolders()
+                                model.moveNote(id, folder.path)
+                            }
+                            .padding(vertical = 14.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton({ naming = true }) { Text(Command.NewFolder.title) } },
+        dismissButton = { TextButton(model::leaveFolders) { Text(tr("Cancel")) } },
+    )
 }
 
 /** Shows the orders, with the present one marked. */
@@ -393,6 +440,7 @@ private fun TreeRow(
                 item(Command.CollapseAll.title) { actions.run(Command.CollapseAll) }
             } else {
                 item(Command.Rename.title) { ask(Asking.Rename(row)) }
+                item(Command.MoveToFolder.title) { model.askFolder(row.path) }
                 item(Command.Duplicate.title) {
                     actions.showNote(model.duplicate(row.path))
                 }

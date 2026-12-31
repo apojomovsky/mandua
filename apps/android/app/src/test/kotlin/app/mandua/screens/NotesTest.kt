@@ -210,6 +210,26 @@ class NotesTest : Screen() {
     }
 
     @Test
+    fun `a note goes to a folder and back`() {
+        newNote("archive/2026/Old")
+        press("Back")
+        newNote("Draft")
+        type("kept")
+        press("Back")
+        menuOf("Draft", "Move to Folder...")
+        tap("archive/2026")
+        text("1 note is in archive/2026 now")
+        tap("Undo")
+        text("Now it is Draft")
+        menuOf("Draft", "Move to Folder...")
+        tap("New Folder")
+        write(field, "far/away")
+        tap("Move")
+        text("1 note is in far/away now")
+        text("away")
+    }
+
+    @Test
     fun `notes are renamed, duplicated and trashed`() {
         newNote("Draft")
         type("kept")
