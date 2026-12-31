@@ -1,12 +1,11 @@
 #pragma once
 
+#include <wx/button.h>
 #include <wx/panel.h>
+#include <wx/stattext.h>
 
 #include <cstddef>
 #include <functional>
-
-class wxButton;
-class wxStaticText;
 
 namespace mandua::gui {
 
