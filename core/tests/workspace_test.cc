@@ -167,7 +167,7 @@ TEST_CASE("queries find words in any order, whatever their accents") {
   CHECK(workspace.Notes("amion").empty());
 }
 
-TEST_CASE("a query among five thousand notes comes at once") {
+TEST_CASE("a query among five thousand notes comes at once", "[time]") {
   TemporaryDirectory temporary;
   for (int i = 0; i < 5000; ++i) {
     std::ofstream(temporary.Path() / ("Note " + std::to_string(i) + ".md"))
