@@ -142,6 +142,10 @@ msgstr "1 día"
 msgid "1 hour"
 msgstr "1 hora"
 
+#: apps/terminal/tui.cc
+msgid "1 more below"
+msgstr "1 más abajo"
+
 #: core/src/remind.cc
 msgid "1 reminder"
 msgstr "1 recordatorio"
@@ -876,6 +880,7 @@ msgstr "Continuar:"
 #: apps/desktop/about_dialog.cc
 #: apps/desktop/commands.cc
 #: apps/desktop/device_dialog.cc
+#: apps/terminal/editor.cc
 msgid "Copied"
 msgstr "Copiado"
 
@@ -4327,10 +4332,6 @@ msgstr "p texto  z diagramas"
 msgid "quote"
 msgstr "cita"
 
-#: apps/terminal/devices_panel.cc
-msgid "r rename   d remove   a add   Esc close"
-msgstr "r renombrar   d quitar   a agregar   Esc cerrar"
-
 #: apps/terminal/tui.cc
 msgid "r rename  d trash"
 msgstr "r renombrar  d papelera"
@@ -4647,6 +4648,10 @@ msgstr "{0} meses después de completarla"
 msgid "{0} more"
 msgstr "{0} más"
 
+#: apps/terminal/tui.cc
+msgid "{0} more below"
+msgstr "{0} más abajo"
+
 #: apps/cli/main.cc
 #: apps/pdf/pdf_command.cc
 msgid "{0} needs a value"
@@ -4865,9 +4870,9 @@ msgstr "←→ listas  f nueva lista"
 msgid "←→ menu  ↑↓ select  ⏎ accept  Esc close"
 msgstr "←→ menú  ↑↓ elegir  ⏎ aceptar  Esc cerrar"
 
-#: apps/terminal/tui.cc
-msgid "↑↓ move  ⏎ rename  a add  Esc close"
-msgstr "↑↓ mover  ⏎ renombrar  a agregar  Esc cerrar"
+#: apps/terminal/devices_panel.cc
+msgid "↑↓ move  ⏎ rename  d remove  a add  Esc close"
+msgstr "↑↓ mover  ⏎ renombrar  d quitar  a agregar  Esc cerrar"
 
 #: apps/terminal/tui.cc
 msgid "↑↓ select  Tab calendar and time  ⏎ accept  Esc close"

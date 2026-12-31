@@ -140,6 +140,7 @@ TEST_CASE("terminal: text is selected, replaced, copied and moved") {
   CHECK(bench.Frame().PixelAt(36, 5).inverted);
   bench.Press(Event::CtrlC);
   CHECK(bench.copied == "two");
+  CHECK(Says(bench, "Copied"));
   CHECK(bench.quits == 0);
   Type(bench.tui, "2");
   CHECK(bench.Saved() == "one 2\nthree\n");
@@ -373,6 +374,32 @@ TEST_CASE("terminal: any keys keep the note whole, and all of it undoes") {
     bench.Press(Event::CtrlY, 200);
     CHECK(bench.Saved() == last);
   }
+}
+
+TEST_CASE("terminal: the mode stands out while typing") {
+  Bench bench("one two\n");
+  auto screen = bench.Frame();
+  const auto colour_of = [&screen](const std::string& word) {
+    for (int y = 0; y < screen.dimy(); ++y) {
+      for (int x = 0; x + std::ssize(word) <= screen.dimx(); ++x) {
+        std::string there;
+        for (int i = 0; i < std::ssize(word); ++i) {
+          there += screen.PixelAt(x + i, y).character;
+        }
+        if (there == word) return screen.PixelAt(x, y).foreground_color;
+      }
+    }
+    FAIL("not on the screen: " << word);
+    return ftxui::Color();
+  };
+  CHECK(colour_of("EDIT") != colour_of("Saved"));
+}
+
+TEST_CASE("terminal: keys are all written the same way") {
+  Bench bench("one two\n");
+  const std::string screen = Plain(bench.Frame());
+  CHECK(screen.find("^P") != std::string::npos);
+  CHECK(screen.find("Ctrl+") == std::string::npos);
 }
 
 }  // namespace mandua::testing

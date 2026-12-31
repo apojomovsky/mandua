@@ -331,6 +331,25 @@ TEST_CASE("settings: each one changes at once and is stored") {
   const auto dark = background();
   Type(bench.tui, ",");
   CHECK(Says(bench, "Accent colour"));
+  CHECK(Says(bench, "more below"));
+  const std::string sheet = Plain(bench.Frame());
+  CHECK(sheet.find("Language") < sheet.find("Vim mode"));
+  // Where it says so, a click shows more and changes nothing.
+  Click(bench, "more below");
+  CHECK(mandua::LoadSettings(bench.temporary.Path()).theme ==
+        mandua::Settings().theme);
+  bench.Press(Event::ArrowUp, 30);
+  // Whatever is selected is in sight.
+  for (const std::string name :
+       {"Language", "Vim mode", "Theme", "Accent colour", "Live preview",
+        "Line numbers", "Word wrap", "Tab width", "Autosave delay",
+        "List beside the editor", "Mouse", "Automatic sync", "Remind of tasks",
+        "Open on Home", "Erase from the trash"}) {
+    CHECK(Says(bench, name));
+    bench.Press(Event::ArrowDown);
+  }
+  bench.Press(Event::ArrowUp, 30);
+  bench.Press(Event::ArrowDown);
   for (int i = 0; i < 11; ++i) {
     bench.Press(Event::Return);
     bench.Press(Event::ArrowDown);
@@ -362,7 +381,7 @@ TEST_CASE("settings: each one changes at once and is stored") {
 
   // Backwards, by click, and closed by a click outside.
   Command(bench, "Settings");
-  bench.Press(Event::ArrowDown, 2).Press(Event::ArrowLeft, 2);
+  bench.Press(Event::ArrowDown, 3).Press(Event::ArrowLeft, 2);
   CHECK(mandua::LoadSettings(bench.temporary.Path()).accent == "orange");
   Click(bench, "Tab width");
   CHECK(mandua::LoadSettings(bench.temporary.Path()).tab_width == 2);

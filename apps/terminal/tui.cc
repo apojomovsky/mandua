@@ -337,6 +337,18 @@ constexpr Option Flag(const char* name) {
 }
 
 constexpr Option kOptions[] = {
+    {Mark("Language"),
+     [](const Settings& settings) {
+       return LanguageName(settings.language);
+     },
+     [](Settings& settings, int step) {
+       const auto count = std::ssize(kLanguages);
+       const auto now = std::find(std::begin(kLanguages), std::end(kLanguages),
+                                  settings.language) -
+                        std::begin(kLanguages);
+       settings.language = kLanguages[(now % count + step + count) % count];
+       Speak(settings.language);
+     }},
     Flag<&Settings::vim_mode>(Mark("Vim mode")),
     {Mark("Theme"),
      [](const Settings& settings) {
@@ -389,18 +401,6 @@ constexpr Option kOptions[] = {
     Flag<&Settings::auto_sync>(Mark("Automatic sync")),
     Flag<&Settings::reminders>(Mark("Remind of tasks")),
     Flag<&Settings::start_home>(Mark("Open on Home")),
-    {Mark("Language"),
-     [](const Settings& settings) {
-       return LanguageName(settings.language);
-     },
-     [](Settings& settings, int step) {
-       const auto count = std::ssize(kLanguages);
-       const auto now = std::find(std::begin(kLanguages), std::end(kLanguages),
-                                  settings.language) -
-                        std::begin(kLanguages);
-       settings.language = kLanguages[(now % count + step + count) % count];
-       Speak(settings.language);
-     }},
 };
 // After those, how long the trash keeps things, which is not of the settings,
 // and a row that opens the setup.
@@ -667,11 +667,12 @@ class Tui : public ftxui::ComponentBase {
       // Between a frame, and after a blank.
       return string_width(keys) + 3 <= Terminal::Size().dimx;
     };
-    // Shorter in a narrow window, as programs for terminals write them.
+    // Shorter in a narrow window, as programs for terminals write them: all
+    // of them, as two ways of writing the same would look like two keys.
     const auto shorten = [&] {
-      for (std::size_t at = 0; !fits();) {
-        at = keys.find("Ctrl+", at);
-        if (at == std::string::npos) return;
+      if (fits()) return;
+      for (auto at = keys.find("Ctrl+"); at != std::string::npos;
+           at = keys.find("Ctrl+", at)) {
         keys.replace(at, 5, "^");
       }
     };
@@ -787,7 +788,7 @@ class Tui : public ftxui::ComponentBase {
       prompt = trash_->Prompt();
       keys = trash_->Keys();
     } else if (mode_ == Mode::kDevices) {
-      keys = Tr("↑↓ move  ⏎ rename  a add  Esc close");
+      keys = devices_->Keys();
     } else if (mode_ == Mode::kSetup) {
       keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kTrouble) {
@@ -1664,10 +1665,7 @@ class Tui : public ftxui::ComponentBase {
       counted_ = text;
       words_ = CountWords(text);
     }
-    std::string state = "  ";
-    if (!tab_->editor->ModeName().empty()) {
-      state += std::string(tab_->editor->ModeName()) + "  ";
-    }
+    std::string state;
     state += tab_->session.ReadOnly() ? Tr("Read-only")
              : Dirty()                ? Tr("Unsaved")
                                       : Tr("Saved");
@@ -1677,7 +1675,16 @@ class Tui : public ftxui::ComponentBase {
       state += "  " + Trn(words_, "{0} word", "{0} words");
       state += "  " + tab_->editor->Place();
     }
-    return ftxui::text(state + " ") | ftxui::color(Colours().muted);
+    // While typing, the mode is the word to find first.
+    auto mode = ftxui::text(tab_->editor->ModeName().empty()
+                                ? ""
+                                : std::string(tab_->editor->ModeName()) + "  ");
+    mode = tab_->editor->Typing()
+               ? mode | ftxui::bold | ftxui::color(Colours().accent)
+               : std::move(mode) | ftxui::color(Colours().muted);
+    return ftxui::hbox(
+        {ftxui::text("  ") | ftxui::color(Colours().muted), std::move(mode),
+         ftxui::text(state + " ") | ftxui::color(Colours().muted)});
   }
 
   void Handle(Event event) {
@@ -3241,6 +3248,8 @@ class Tui : public ftxui::ComponentBase {
           offers_top_ + static_cast<std::size_t>(mouse.y - offers_box_.y_min);
       if (row > kSetupRow) return;
       option_ = row;
+      // Where it says that there is more, which is seen then.
+      if (row >= offers_end_) return;
       return ChangeOption(1);
     }
     if (!palette_box_.Contain(mouse.x, mouse.y)) mode_ = back_;
@@ -4605,8 +4614,11 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mouse.button != Mouse::Left || mouse.motion != Mouse::Pressed) return;
     if (offers_box_.Contain(mouse.x, mouse.y)) {
-      return Accept(offers_top_ +
-                    static_cast<std::size_t>(mouse.y - offers_box_.y_min));
+      const auto row =
+          offers_top_ + static_cast<std::size_t>(mouse.y - offers_box_.y_min);
+      // Not what is hidden where it says that there is more.
+      if (row < offers_end_) Accept(row);
+      return;
     }
     if (!palette_box_.Contain(mouse.x, mouse.y)) mode_ = back_;
   }
@@ -4716,28 +4728,39 @@ class Tui : public ftxui::ComponentBase {
   Element Overlay(Element heading, std::vector<Offer> offers,
                   std::size_t selected, int peek_columns = 0) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
-    auto list = std::make_shared<Placed>(
-        [this, offers = std::move(offers), selected](const Box& box) {
-          offers_box_ = box;
-          const auto height =
-              static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
-          offers_top_ = std::min(offers_top_, selected);
-          if (selected >= offers_top_ + height)
-            offers_top_ = selected - height + 1;
-          Elements rows;
-          if (offers.empty()) {
-            rows.push_back(text(" " + Tr("Nothing matches")) |
-                           color(Colours().muted));
-          }
-          const auto last = std::min(offers.size(), offers_top_ + height);
-          for (std::size_t i = offers_top_; i < last; ++i) {
-            auto row = OfferRow(offers[i], box.x_max - box.x_min + 1);
-            // The cursor stays in the text, where one is typing.
-            if (i == selected) row = row | Picked() | bold;
-            rows.push_back(std::move(row));
-          }
-          return vbox(std::move(rows));
-        });
+    auto list = std::make_shared<Placed>([this, offers = std::move(offers),
+                                          selected](const Box& box) {
+      offers_box_ = box;
+      const auto height =
+          static_cast<std::size_t>(std::max(box.y_max - box.y_min + 1, 1));
+      offers_top_ = std::min(offers_top_, selected);
+      // One row of the room says how many are still below.
+      const auto end = [&] {
+        const bool all = offers_top_ + height >= offers.size() || height == 1;
+        return offers_top_ + height - (all ? 0 : 1);
+      };
+      while (selected >= end()) ++offers_top_;
+      Elements rows;
+      if (offers.empty()) {
+        rows.push_back(text(" " + Tr("Nothing matches")) |
+                       color(Colours().muted));
+      }
+      const auto last = std::min(offers.size(), end());
+      offers_end_ = last;
+      for (std::size_t i = offers_top_; i < last; ++i) {
+        auto row = OfferRow(offers[i], box.x_max - box.x_min + 1);
+        // The cursor stays in the text, where one is typing.
+        if (i == selected) row = row | Picked() | bold;
+        rows.push_back(std::move(row));
+      }
+      if (last < offers.size() && height > 1) {
+        const auto below = static_cast<int>(offers.size() - last);
+        rows.push_back(
+            text(" " + Trn(below, "1 more below", "{0} more below")) |
+            color(Colours().muted));
+      }
+      return vbox(std::move(rows));
+    });
     Element content = std::move(list);
     if (peek_columns > 0) {
       content =
@@ -5541,6 +5564,8 @@ class Tui : public ftxui::ComponentBase {
   std::vector<Offer> offers_;
   std::size_t offered_ = 0;
   std::size_t offers_top_ = 0;
+  // After the last one in sight.
+  std::size_t offers_end_ = 0;
   std::vector<Menu> menus_;
   std::size_t menu_ = 0;
   std::size_t menu_row_ = 0;

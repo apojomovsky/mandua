@@ -121,11 +121,12 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     type(",");
     look("Modo Vim");
     look("Ancho de tabulación");
-    // Above the trash and the server.
+    look("más abajo");
+    // Above the server.
     for (int i = 0; i < 30; ++i) tui->OnEvent(Event::ArrowDown);
     tui->OnEvent(Event::ArrowUp);
     look("Solo manualmente");
-    tui->OnEvent(Event::ArrowUp);
+    for (int i = 0; i < 30; ++i) tui->OnEvent(Event::ArrowUp);
     look("Idioma");
     tui->OnEvent(Event::ArrowRight);
     CHECK(Draw(tui, 80).find("Language") != std::string::npos);
