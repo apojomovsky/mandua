@@ -4,6 +4,7 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -55,6 +57,7 @@ import app.mandua.core.DevicesState
 import app.mandua.core.Form
 import app.mandua.core.Invitation
 import app.mandua.core.tr
+import java.io.File
 
 /** While it is there the screen is left out of pictures and of the list of recent apps. */
 @Composable
@@ -64,6 +67,35 @@ fun Private() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
+}
+
+/** The recovery sheet is ready: asks where to. */
+@Composable
+private fun SheetDialog(file: File, actions: Actions) {
+    fun close() {
+        actions.sheet = null
+    }
+    AlertDialog(
+        onDismissRequest = ::close,
+        title = { Text(file.name) },
+        text = { Text(tr("Print it and keep it on paper. Then delete the file.")) },
+        confirmButton = {
+            TextButton({
+                close()
+                actions.share(file)
+            }) {
+                Text(tr("Share"))
+            }
+        },
+        dismissButton = {
+            TextButton({
+                close()
+                actions.store(file)
+            }) {
+                Text(tr("Save"))
+            }
+        },
+    )
 }
 
 /** Connects the notes to a server, step by step. */
@@ -116,6 +148,7 @@ fun SetupScreen(actions: Actions) {
         }
     }
 
+    actions.sheet?.let { SheetDialog(it, actions) }
     Column(Modifier.fillMaxSize()) {
         Bar(Command.SetUpSync.title.removeSuffix("..."), actions::back)
         Column(
@@ -167,8 +200,13 @@ fun SetupScreen(actions: Actions) {
                                 ),
                         )
                     }
-                    TextButton({ actions.copy(state.recoveryKey, secret = true) }) {
-                        Text(tr("Copy"))
+                    FlowRow {
+                        TextButton({ actions.saveSheet() }) {
+                            Text(tr("Save Recovery Sheet..."))
+                        }
+                        TextButton({ actions.copy(state.recoveryKey, secret = true) }) {
+                            Text(tr("Copy"))
+                        }
                     }
                     Check(tr("I saved the recovery key"), saved) { saved = it }
                 }
