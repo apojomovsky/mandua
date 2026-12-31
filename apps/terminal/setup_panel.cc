@@ -405,7 +405,7 @@ Element SetupPanel::Draw(int columns) {
           vbox({text(control.label) | color(Colours().muted),
                 hbox({text(here ? "› " : "  ") | color(Colours().accent),
                       input | flex}) |
-                    bgcolor(Colours().raised),
+                    Underlaid(),
                 text("")}) |
           reflect(boxes_[i]));
       continue;
@@ -416,8 +416,7 @@ Element SetupPanel::Draw(int columns) {
     }
     auto row = hbox({text((here ? "› " : "  ") + label + " ")});
     if (here)
-      row = row | bold | bgcolor(Colours().raised) |
-            ftxui::focusCursorBlockBlinking;
+      row = row | bold | Highlighted() | ftxui::focusCursorBlockBlinking;
     rows.push_back(hbox({row | reflect(boxes_[i]), filler()}));
   }
 

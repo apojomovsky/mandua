@@ -316,7 +316,9 @@ ftxui::Element TablePanel::Draw(int columns, int rows) {
         cell = CellOf(spot, widths[i]);
       }
       cell = hbox({text(" "), std::move(cell), text(" ")});
-      if (here) cell = std::move(cell) | bgcolor(Colours().raised);
+      if (here)
+        cell = std::move(cell) |
+               (button_ || asking_ ? Underlaid() : Highlighted());
       drawn_.push_back({spot, {}});
       cells.push_back(std::move(cell) | reflect(drawn_.back().box));
       cells.push_back(bar());
@@ -350,7 +352,7 @@ ftxui::Element TablePanel::Draw(int columns, int rows) {
   } else {
     auto save = text(" " + Tr("Save Table") + " ") | color(Colours().accent);
     if (button_) {
-      save = std::move(save) | bold | bgcolor(Colours().raised) | focus |
+      save = std::move(save) | bold | Highlighted() | focus |
              focusCursorBlockBlinking;
     }
     all.push_back(hbox({std::move(save) | reflect(save_box_), filler(),

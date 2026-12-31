@@ -8,6 +8,7 @@ target_link_libraries(mandua-tui PRIVATE mandua_tui_lib)
 if(BUILD_TESTING)
   add_executable(mandua_terminal_tests
                  tests/frames_test.cc
+                 tests/tui_colours_test.cc
                  tests/tui_diagrams_test.cc
                  tests/tui_editing_test.cc
                  tests/tui_folders_test.cc

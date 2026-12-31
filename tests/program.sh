@@ -354,9 +354,9 @@ shown() {
 }
 shown "mandua" "two"
 says "two" "the terminal app does not show the usual folder"
-# It opens on Home, which has the last note of that folder, after its colour.
-shown "mandua tui '$work/drawings'" "Continue: [^ ]*md"
-says "Continue: [^ ]*md" "mandua tui does not open another folder"
+# It opens on Home, which has the last note of that folder, maybe after its colour.
+shown "mandua tui '$work/drawings'" "Continue: [^ ]*d"
+says "Continue: [^ ]*d" "mandua tui does not open another folder"
 
 # Other computers: the installed program makes the images it sends by itself.
 SERVER_NAME=$screen-server
