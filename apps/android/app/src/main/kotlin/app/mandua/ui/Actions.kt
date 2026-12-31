@@ -231,6 +231,20 @@ class Actions(
         places.go(place)
     }
 
+    /** Where going back leads, if it can be shown before the user decides. */
+    val preview: Place?
+        get() {
+            val before = places.before ?: return null
+            return when (places.here) {
+                // It may ask first, or lead to another note.
+                Place.Setup -> null
+                Place.Note -> before.takeIf { trail.isEmpty() }
+                // Both show the same rows, and one would take those of the other.
+                Place.Tasks -> before.takeIf { it != Place.Home }
+                else -> before
+            }
+        }
+
     fun back() {
         if (places.here == Place.Setup) return leaveSetup()
         if (places.here != Place.Note) return places.back()

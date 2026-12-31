@@ -3,6 +3,7 @@ package app.mandua.screens
 import android.graphics.Insets
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -255,6 +256,37 @@ class TasksTest : Screen() {
             assertFalse(there(tagged("pull") or tagged("pulling")))
             see(tagged(list))
         }
+    }
+
+    /** While the finger moves, the place where it leads is behind, and leaving it undoes that. */
+    @Test
+    fun `going back shows where it leads`() {
+        newNote("Behind")
+        press("Back")
+        press("Settings")
+        gone(tagged("notes"))
+        val back = rule.activity.onBackPressedDispatcher
+        fun event(progress: Float) = BackEventCompat(0f, 900f, progress, BackEventCompat.EDGE_LEFT)
+        rule.runOnUiThread { back.dispatchOnBackStarted(event(0f)) }
+        rule.runOnUiThread { back.dispatchOnBackProgressed(event(0.5f)) }
+        see(tagged("notes"))
+        text("Appearance")
+        picture("goingBack")
+        rule.runOnUiThread { back.dispatchOnBackCancelled() }
+        gone(tagged("notes"))
+        text("Appearance")
+        rule.runOnUiThread { back.dispatchOnBackStarted(event(0f)) }
+        rule.runOnUiThread { back.dispatchOnBackProgressed(event(0.5f)) }
+        back()
+        gone(hasText("Appearance"))
+        see(tagged("notes"))
+        // Between these two there is only one list.
+        place("TaskLists")
+        rule.runOnUiThread { back.dispatchOnBackStarted(event(0f)) }
+        rule.runOnUiThread { back.dispatchOnBackProgressed(event(0.5f)) }
+        rule.runOnUiThread { back.dispatchOnBackCancelled() }
+        see(tagged("tasks"))
+        assertFalse(there(tagged("home")))
     }
 
     /** With the keyboard open there is still text to see. */

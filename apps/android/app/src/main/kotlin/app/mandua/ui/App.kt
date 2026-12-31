@@ -1,10 +1,17 @@
 package app.mandua.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,9 +45,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -57,7 +67,11 @@ import androidx.compose.ui.unit.dp
 import app.mandua.Command
 import app.mandua.R
 import app.mandua.core.tr
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Asks to allow notifications once there is something to remind of, and nothing is being typed. */
 @Composable
@@ -94,6 +108,7 @@ fun App(actions: Actions) {
     val snackbar = remember { SnackbarHostState() }
     val places = actions.places
     val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(note == null) {
         // It was deleted somewhere else, or by the user.
@@ -142,9 +157,36 @@ fun App(actions: Actions) {
         }
         onDispose { actions.rest = null }
     }
-    BackHandler(places.canLeave) {
+    val screens = remember { SeekableTransitionState(places.here) }
+    // To the side where the finger goes, or 0 if there is no finger.
+    var side by remember { mutableIntStateOf(0) }
+    LaunchedEffect(places.here) {
+        screens.animateTo(places.here)
+        side = 0
+    }
+    PredictiveBackHandler(places.canLeave) { gesture ->
+        val from = places.here
+        val to = actions.preview
+        try {
+            gesture.collect {
+                if (to == null) return@collect
+                side = if (it.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                screens.seekTo(it.progress, to)
+            }
+        } catch (left: CancellationException) {
+            // This is over, but not the screen.
+            scope.launch {
+                screens.animateTo(places.here)
+                side = 0
+            }
+            throw left
+        }
         focus.clearFocus()
         actions.back()
+        if (side == 0) return@PredictiveBackHandler
+        // A note that could not be saved stays.
+        withTimeoutOrNull(3000) { snapshotFlow { places.here }.first { it != from } }
+            ?: screens.animateTo(from)
     }
     Look(colours, settings.light) {
         val under = if (places.here == Place.Notes) colours.sidebar else colours.surface
@@ -165,29 +207,41 @@ fun App(actions: Actions) {
                         .fillMaxWidth()
                         .windowInsetsPadding(if (sides == null) insets else insets.only(sides))
                 ) {
-                    AnimatedContent(
-                        places.here,
+                    rememberTransition(screens, "screen").AnimatedContent(
                         // What is behind the form is not there for who hears the screen.
                         if (table == null) Modifier else Modifier.clearAndSetSemantics {},
-                        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) },
+                        transitionSpec = {
+                            if (side == 0) fadeIn(tween(120)) togetherWith fadeOut(tween(80))
+                            else
+                                ContentTransform(
+                                    EnterTransition.None,
+                                    slideOutHorizontally(tween(200, easing = LinearEasing)) {
+                                        it * side
+                                    },
+                                    // The one that leaves is over it.
+                                    targetContentZIndex = -1f,
+                                )
+                        },
                         contentKey = { it::class },
-                        label = "screen",
                     ) { place ->
-                        when (place) {
-                            Place.Home -> HomeScreen(actions)
-                            Place.Notes -> NotesScreen(actions)
-                            Place.Tasks -> TasksScreen(actions)
-                            Place.Find -> FindScreen(actions)
-                            Place.Note -> NoteScreen(actions)
-                            Place.Setup -> SetupScreen(actions)
-                            Place.AddDevice -> AddDeviceScreen(actions)
-                            Place.Devices -> DevicesScreen(actions)
-                            Place.Trash -> TrashScreen(actions)
-                            is Place.Trashed -> TrashedScreen(actions, place.id)
-                            Place.Settings -> SettingsScreen(actions)
-                            Place.About -> AboutScreen(actions)
-                            Place.Licences -> LicencesScreen(actions)
-                            is Place.Diagram -> DiagramScreen(actions, place)
+                        val ground = if (place == Place.Notes) colours.sidebar else colours.surface
+                        Box(Modifier.fillMaxSize().background(ground.shown)) {
+                            when (place) {
+                                Place.Home -> HomeScreen(actions)
+                                Place.Notes -> NotesScreen(actions)
+                                Place.Tasks -> TasksScreen(actions)
+                                Place.Find -> FindScreen(actions)
+                                Place.Note -> NoteScreen(actions)
+                                Place.Setup -> SetupScreen(actions)
+                                Place.AddDevice -> AddDeviceScreen(actions)
+                                Place.Devices -> DevicesScreen(actions)
+                                Place.Trash -> TrashScreen(actions)
+                                is Place.Trashed -> TrashedScreen(actions, place.id)
+                                Place.Settings -> SettingsScreen(actions)
+                                Place.About -> AboutScreen(actions)
+                                Place.Licences -> LicencesScreen(actions)
+                                is Place.Diagram -> DiagramScreen(actions, place)
+                            }
                         }
                     }
                     if (table != null) TableScreen(actions, table) else AskToNotify(actions)

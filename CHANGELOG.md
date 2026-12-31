@@ -86,6 +86,7 @@
 - On Windows, closing the window can leave the app beside the clock, up to date with the other devices, and
   starting it again shows the window that is open.
 - On the phone, pulling a list down synchronizes.
+- On the phone, the gesture for going back shows where it leads.
 
 ## 0.1.1
 

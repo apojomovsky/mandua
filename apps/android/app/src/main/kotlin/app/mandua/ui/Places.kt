@@ -54,6 +54,10 @@ class Places(saved: String? = null, private val first: Place = Place.Home) {
     val canLeave
         get() = stack.size > 1
 
+    /** Where going back leads, or null at the first place. */
+    val before
+        get() = stack.getOrNull(stack.size - 2)
+
     fun go(place: Place) {
         if (place in roots) stack = listOf(first, place).distinct()
         else if (here != place) stack = stack + place
