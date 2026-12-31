@@ -887,6 +887,11 @@ class Tui : public ftxui::ComponentBase {
     } else if (code == "\x1b[4~" || code == "\x1b[8~" || code == "\x1bOF") {
       event = Event::End;
     }
+    // Only the next key takes back a note that a link made.
+    if (event != Event::CtrlZ && event != Event::Character('u') &&
+        event != Event::Custom && event != AutosaveEvent()) {
+      made_.clear();
+    }
     Guard([&] {
       Handle(std::move(event));
     });
@@ -1467,9 +1472,10 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // Shows the note as it now is on disk, without losing the place.
-  static void LoadAgain(Tab& tab) {
+  void LoadAgain(Tab& tab) {
     tab.editor->Load(tab.session.Contents(), tab.session.ReadOnly(),
                      tab.editor->Cursor());
+    MarkMissing(tab);
   }
 
   void ClickLinks(int x, int y) {
@@ -1723,7 +1729,8 @@ class Tui : public ftxui::ComponentBase {
   void Follow(const std::string& target) {
     if (!Save()) return;
     const bool edit = mode_ != Mode::kList;
-    const auto [id, at] = workspace_.OpenLink(tab_->session.Id(), target);
+    const std::string from = tab_->session.Id();
+    const auto [id, at, created] = workspace_.OpenLink(from, target);
     query_.clear();
     const auto box = tab_->view_box;
     Show(id);
@@ -1737,7 +1744,27 @@ class Tui : public ftxui::ComponentBase {
       tab_->editor->SetCursor(*at);
       ScrollPreview(*tab_, *at);
     }
+    if (created) {
+      made_ = id;
+      made_from_ = from;
+      status_ = Tr("Created {0}", id) + "  " +
+                (edit ? Tr("Ctrl+Z undo") : Tr("u undo"));
+    }
     if (status_.empty()) status_ = Tr("Opened {0}", id);
+  }
+
+  // Takes back the note that following a link has just made.
+  bool Unmake() {
+    const std::string id = std::exchange(made_, {});
+    if (id.empty() || tab_->session.Id() != id || Dirty()) return false;
+    if (!workspace_.TakeBackLinked(id)) return false;
+    const bool edit = Editing();
+    Show(made_from_);
+    if (auto* tab = TabOf(id)) Drop(*tab);
+    Relist();
+    if (edit) Edit();
+    status_ = Tr("Moved to the trash: {0}", id);
+    return true;
   }
 
   bool FollowAt(std::size_t position) {
@@ -1919,6 +1946,7 @@ class Tui : public ftxui::ComponentBase {
 
   void HandleEditor(const Event& event) {
     status_.clear();
+    if (event == Event::CtrlZ && Unmake()) return;
     if (event == kFollow || event == Event::F12) {
       FollowLink();
     } else if (event == Event::CtrlS) {
@@ -2033,6 +2061,7 @@ class Tui : public ftxui::ComponentBase {
     if (tab.parsed != tab.editor->Text()) {
       tab.parsed = tab.editor->Text();
       tab.blocks = markdown::Parse(tab.parsed);
+      markdown::MarkMissing(tab.blocks, tab.missing);
     }
     return RenderMarkdown(tab.blocks, tab.targets, diagrams_, columns);
   }
@@ -2421,7 +2450,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void RestoreTrashed() {
-    if (!Save()) return;
+    if (!Save() || Unmake()) return;
     const bool edit = Editing();
     std::optional<Restored> restored;
     if (taken_.empty()) {
@@ -4633,6 +4662,7 @@ class Tui : public ftxui::ComponentBase {
         saved_ = tab_->session.Id();
       } else if (result) {
         RefreshBoard();
+        MarkMissing(*tab_);
       }
       return true;
     } catch (const std::exception& error) {
@@ -5222,6 +5252,17 @@ class Tui : public ftxui::ComponentBase {
     versions_ = CountVersions(query_.empty() ? entries_ : workspace_.Tree());
     Arrange();
     RefreshBoard();
+    for (auto* tab : AllTabs()) MarkMissing(*tab);
+  }
+
+  // Links to notes that do not exist look different.
+  void MarkMissing(Tab& tab) {
+    auto missing =
+        workspace_.MissingLinks(tab.session.Id(), tab.editor->Text());
+    if (tab.missing == missing) return;
+    tab.missing = std::move(missing);
+    tab.editor->SetMissing(tab.missing);
+    markdown::MarkMissing(tab.blocks, tab.missing);
   }
 
   // Only called while the note is saved, so reopening cannot lose edits.
@@ -5293,6 +5334,9 @@ class Tui : public ftxui::ComponentBase {
   std::unique_ptr<TrashPanel> trash_;
   // The deletion that was just made, until another key is pressed.
   std::string gone_;
+  // The note that following a link has just made, and where the link is.
+  std::string made_;
+  std::string made_from_;
   // The days being typed in the settings.
   int typed_days_ = 0;
   // The whole screen, when it was last drawn.

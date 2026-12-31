@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -209,6 +210,11 @@ class Editor : public ftxui::ComponentBase {
    * @param contents What the file has.
    */
   void Adopt(std::string_view contents);
+
+  /** @brief Tells which wiki links lead to no note.
+   * @param targets Their targets, as Workspace::MissingLinks gives them.
+   */
+  void SetMissing(std::set<std::string> targets);
 
   /** @brief Selects the whole note. */
   void SelectAll();
@@ -464,6 +470,7 @@ class Editor : public ftxui::ComponentBase {
   // Worked out from the text when it is next needed.
   bool stale_ = true;
   markdown::LiveView live_;
+  std::set<std::string> missing_;
   std::vector<std::size_t> lines_;
   // Of the diagrams of the note, for the width they were made for.
   mutable std::vector<std::shared_ptr<const Figure>> figures_;

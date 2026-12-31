@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -90,6 +91,11 @@ class Document : public wxPanel {
     choose_ = std::move(choose);
   }
 
+  /** @brief Tells which wiki links lead to no note.
+   * @param targets Their targets, as Workspace::MissingLinks gives them.
+   */
+  void SetMissing(const std::set<std::string>& targets);
+
   /** @brief Brings the formatted text up to date, if shown. */
   void Render();
 
@@ -171,6 +177,7 @@ class Document : public wxPanel {
   wxWindow* divider_ = nullptr;
   SmoothView* reader_view_ = nullptr;
   MarkdownView* reader_ = nullptr;
+  std::set<std::string> missing_;
   // Where the formatted text was when it was shown.
   int reader_start_ = 0;
   std::function<void(const std::string&)> follow_;
@@ -299,6 +306,11 @@ class Documents : public wxPanel {
    * @return False if any write failed.
    */
   bool SaveAll();
+
+  /** @brief Finds the links of the notes in sight that lead to no note, to show
+   * them so.
+   */
+  void MarkMissing();
 
   /** @brief Saves and closes a tab.
    * @param document Tab to close.
