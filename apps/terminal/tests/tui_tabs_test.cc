@@ -41,6 +41,30 @@ TEST_CASE("tabs: browsing reuses one tab, and working on notes keeps them") {
   CHECK(Disk(bench, "b.md") == "b\n");
 }
 
+TEST_CASE("folders stay folded after creating a note and starting again") {
+  Bench bench("n\n");
+  Write(bench, "a/x.md", "x\n");
+  Write(bench, "b/c/y.md", "y\n");
+  Write(bench, "d/z.md", "z\n");
+  bench.Restart();
+  Click(bench, "▾ a");
+  Click(bench, "▾ d");
+  bench.Press(Event::CtrlN);
+  Type(bench.tui, "d/new");
+  bench.Press(Event::Return);
+  bench.Press(Event::Escape, 2);
+  Where(bench, "▸ a");
+  Where(bench, "▾ d");
+  Where(bench, "▾ c");
+  bench.Restart();
+  Where(bench, "▸ a");
+  Where(bench, "▾ d");
+  Command(bench, "Collapse All Folders");
+  Where(bench, "▸ a");
+  Where(bench, "▸ b");
+  Where(bench, "▸ d");
+}
+
 TEST_CASE("tabs: keys and clicks switch, close and reopen them") {
   Bench bench("n\n");
   Write(bench, "f/b.md", "b\n");

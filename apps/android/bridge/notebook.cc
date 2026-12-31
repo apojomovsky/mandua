@@ -479,16 +479,22 @@ class Notebook::Impl {
   }
 
   Json Tree(const Json& input) {
-    std::set<std::string> collapsed;
-    for (const auto& path : input.value("collapsed", Json::array())) {
-      collapsed.insert(path.get<std::string>());
+    auto collapsed = FoldedFolders(root_);
+    if (input.contains("collapsed")) {
+      collapsed.clear();
+      for (const auto& path : input["collapsed"]) {
+        collapsed.insert(path.get<std::string>());
+      }
     }
+    const auto ids = workspace_.Tree();
+    if (input.value("foldAll", false)) collapsed = AllFolders(ids);
     if (const auto reveal = input.value("reveal", std::string());
         !reveal.empty()) {
       RevealPath(collapsed, reveal);
     }
+    KeepFoldedFolders(root_, collapsed);
     Json rows = Json::array();
-    for (const auto& row : BuildTree(workspace_.Tree(), collapsed)) {
+    for (const auto& row : BuildTree(ids, collapsed)) {
       rows.push_back(
           {{"path", row.path},
            {"name", row.name},
