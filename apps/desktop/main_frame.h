@@ -10,6 +10,7 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -19,6 +20,7 @@
 #include <vector>
 
 #include "mandua/commands.h"
+#include "mandua/note_order.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
 #include "mandua/saving_pause.h"
@@ -33,6 +35,7 @@
 #include "desktop/bar.h"
 #include "desktop/documents.h"
 #include "desktop/file_manager.h"
+#include "desktop/find_bar.h"
 #include "desktop/icons.h"
 #include "desktop/note_list.h"
 #include "desktop/question.h"
@@ -188,18 +191,25 @@ class MainFrame : public wxFrame {
   void NewTaskCommand();
   void NewListCommand();
   void FileTaskCommand();
+  void DeleteTaskCommand();
   void GoToTask(const DueTask& due);
   void CheckReminders();
   void SetDateCommand();
   void ToggleTaskCommand();
-  void Popup(const std::vector<Choice>& choices);
+  // The choice marked, counted from 0, is the present one.
+  void Popup(const std::vector<Choice>& choices, int marked = -1);
 
   void ApplyAppearance();
   void LayoutContent();
   static wxString Hint(CommandId id);
   void ChangeSettings();
   void RefreshSidebar();
+  ListedNotes ListNotes(const std::string& query);
+  bool HandInTree() const;
+  void SortNotesBy(const NoteOrderChoice& chosen);
   void ShowCurrent();
+  // Marks the open notes that have several versions.
+  void ShowVersions();
   void UpdateState();
   void Recount();
   void Report(const wxString& message, bool warning = false);
@@ -223,6 +233,13 @@ class MainFrame : public wxFrame {
   void DeleteFolder(const std::string& path);
   void DuplicateNote(const std::string& id);
   void TrashNote(std::string id);
+  std::vector<std::string> ChosenNotes() const;
+  void MoveToFolder(const std::vector<std::string>& ids);
+  void MoveNotes(const std::vector<std::string>& ids,
+                 const std::string& folder);
+  void ShowMove(const FolderMove& move);
+  void TrashNotes(const std::vector<std::string>& ids);
+  void RemoveRow(const ListItem& item);
   void CopyPath(const std::string& id);
   void NewFolder(const std::string& folder = "");
   void RemoveFolder(const std::string& path);
@@ -237,6 +254,7 @@ class MainFrame : public wxFrame {
   void EditorMenu(Document& document);
   void ReaderMenu(Document& document);
   void Follow(Document& from, const std::string& target);
+  void OfferUnmake(const std::string& id, const std::string& origin);
   void ShowAs(Document& document, View view);
   Document* Editable();
   MarkdownView* ActiveReader();
@@ -246,11 +264,19 @@ class MainFrame : public wxFrame {
   void FollowSystem();
   void AskSystem();
   void Find(bool forward);
+  void OpenFind(bool replacing);
+  void CloseFind();
+  void MarkFound();
+  void Replace(bool all);
   void ReloadExternalChanges();
   void StartSync();
   void ShowSync(const sync::AutoStatus& status);
   void ReadServer();
   void ShowConnection();
+  void TellTaken();
+  void RestoreTaken();
+  // Synchronizes, or tells what is wrong if something is.
+  void AskState();
   void SyncCommand();
   void SetUpSync(wxWindow* parent);
   void SetUpSyncCommand() { SetUpSync(this); }
@@ -292,6 +318,9 @@ class MainFrame : public wxFrame {
   void SaveCommand();
   void RenameCommand();
   void DuplicateCommand();
+  void MoveToFolderCommand();
+  void OtherVersionCommand();
+  void KeepVersionCommand();
   void TrashCommand();
   void RestoreCommand();
   void CloseTabCommand();
@@ -306,11 +335,14 @@ class MainFrame : public wxFrame {
   void PasteCommand();
   void SelectAllCommand();
   void FindCommand();
+  void ReplaceCommand();
   void SearchCommand();
   void CopyPathCommand();
   void PaletteCommand();
   void ToggleSidebarCommand();
   void FocusSidebarCommand();
+  void CollapseAllCommand();
+  void SortNotesCommand();
   void SplitRightCommand();
   void SplitDownCommand();
   void NextPaneCommand();
@@ -394,6 +426,7 @@ class MainFrame : public wxFrame {
   NoteList* trash_list_ = nullptr;
   wxStaticText* trash_about_ = nullptr;
   IconButton* trash_button_ = nullptr;
+  IconButton* sort_button_ = nullptr;
   // What the message that is shown offers.
   wxString offered_;
   wxString offer_word_;
@@ -405,9 +438,9 @@ class MainFrame : public wxFrame {
   wxWindow* backlinks_ = nullptr;
   Bar* backlinks_title_ = nullptr;
   NoteList* backlink_list_ = nullptr;
-  wxWindow* find_bar_ = nullptr;
-  wxStaticText* found_ = nullptr;
-  wxTextCtrl* find_ = nullptr;
+  FindBar* find_bar_ = nullptr;
+  // The note that was being read when finding began, to go back.
+  std::string read_;
   wxTimer autosave_;
   SavingPause saving_pause_;
   wxTimer recount_;
@@ -421,10 +454,26 @@ class MainFrame : public wxFrame {
   std::size_t words_ = 0;
   wxString message_;
   bool warning_ = false;
+  // How many each note has, if several.
+  std::map<std::string, std::size_t> versions_;
   // What is not saved, and why.
   wxString trouble_;
   wxString notice_;
+  // Deletions by other devices that the notice offers to restore.
+  std::vector<std::string> taken_;
+  // What other devices deleted, and the notes that closed since then.
+  std::vector<sync::Removal> removals_;
+  std::vector<std::string> closed_;
   std::set<std::string> collapsed_;
+  // The list as it was last shown, and whether it is to be put in order once
+  // nobody points at it.
+  struct {
+    std::vector<std::string> ids;
+    bool waits = false;
+    // Whether it is by date, and the note that took its place last.
+    bool dated = false;
+    std::string saved;
+  } listed_;
   bool chord_ = false;
   // After Ctrl+T, until the next key.
   bool formatting_ = false;

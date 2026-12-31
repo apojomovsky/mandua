@@ -27,6 +27,16 @@ file manager.
 
 - *Rename Folder*, in the menu of a folder, and `F2` while one is selected in the
   sidebar take a new name; `/` moves it into another folder, as for notes.
+- *Move to Folder...*, in the menu of a note, the File menu and the palette, asks for the folder
+  by some letters of its path. A path that does not exist is offered as a new folder, and *No
+  folder* takes the note out. In the terminal it is `M`.
+- On the desktop several notes can be chosen in the sidebar: `Ctrl` and a click adds or takes out
+  one, and `Shift` with a click or an arrow takes all up to it. Moving, dragging and `Delete` act on
+  all of them. Either all move or, if one cannot, none does.
+- What moved that way can go back, links included, with one *Undo*, until something else is told.
+- `F2` selects only the name, not the folders before it.
+- While dragging, the list scrolls near its edges, and a folded folder unfolds after a moment.
+- After `Delete` the next row is selected and the list keeps the keyboard.
 - Dragging a note or folder onto a folder of the sidebar moves it there. Dropping
   on a note means the folder of that note, and below the last row, no folder. The
   folder that would receive it is highlighted with its contents. `Esc` cancels.
@@ -78,14 +88,25 @@ the host, only this feature is missing.
 The [terminal](0004-terminal-ui.md) and [Android](0028-android-app.md) apps do the same,
 except for the file manager.
 
+## Folding
+
+- Each device remembers which folders are folded, in `.mandua/folded`, shared by the apps
+  of a computer. It is not synchronized, and losing it only unfolds them.
+- Creating, moving or restoring something unfolds the folders around it, and no others.
+- *Collapse All Folders* folds every one, also those inside others. It is in the View
+  menu, the palette and the menu of a folder; in the phone, in the last one. It has no
+  key, as it is seldom needed.
+
 ## Agents
 
-`create_folder`, `remove_folder`, `rename_folder`, `trash_folder` and `restore_trashed` do
+`create_folder`, `remove_folder`, `rename_folder`, `move_notes`, `trash_folder` and `restore_trashed` do
 the same over MCP, and `list_notes` reports `empty_folders`. Opening windows is not offered to agents.
 
 ## Acceptance criteria
 
 - Core tests cover listing, creating, removing, moving and trashing folders, the
   links that change, and refusals.
+- A GUI test moves three notes to a folder that was out of sight, by the command and by
+  dragging, with their links, undoes both, and deletes two neighbours with `Delete` twice.
 - The GUI tests create, remove, rename, drag and trash folders, and check what the
   file manager is asked for, with real and container paths.

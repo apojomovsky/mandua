@@ -232,7 +232,7 @@ VaultKey UnlockVault(Remote& remote, std::string_view secret,
         associated, record->passphrase_wrap);
   }
   if (!opened) {
-    throw std::runtime_error(Tr("Wrong passphrase or recovery key"));
+    throw WrongSecret(Tr("Wrong passphrase or recovery key"));
   }
   if (opened->size() != crypto_box_SECRETKEYBYTES + kKeyBytes) {
     throw std::runtime_error(Tr("The server returned altered content"));

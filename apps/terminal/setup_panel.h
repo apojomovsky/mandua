@@ -31,6 +31,8 @@ class SetupPanel : public ftxui::ComponentBase {
     std::function<void(const std::string&)> copy;
     /** @brief Gets how the synchronization goes. */
     std::function<sync::AutoStatus()> status;
+    /** @brief Saves the page with a recovery key and gets where it is. */
+    std::function<std::filesystem::path(const std::string& key)> sheet;
   };
 
   /** @brief What the panel is for. */
@@ -110,6 +112,7 @@ class SetupPanel : public ftxui::ComponentBase {
   void Submit();
   void Leave();
   void Copy(const std::string& text);
+  void SaveSheet();
   void Invite();
 
   const std::filesystem::path root_;

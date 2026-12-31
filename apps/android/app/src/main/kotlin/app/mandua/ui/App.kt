@@ -65,7 +65,9 @@ private fun AskToNotify(actions: Actions) {
     val settings by actions.model.settings.collectAsState()
     var asked by remember { mutableStateOf(actions.askedToNotify) }
     val calm = actions.places.here in roots
-    if (!reminds || !settings.reminders || actions.notifies || asked || !calm) return
+    // Not over what somebody is writing.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    if (!reminds || !settings.reminders || actions.notifies || asked || !calm || typing) return
     ConfirmDialog(
         tr("You have tasks with an hour. Let Mandu'a remind you of them?"),
         tr("Allow Notifications"),
@@ -99,18 +101,28 @@ fun App(actions: Actions) {
     LaunchedEffect(message) {
         val now = message ?: return@LaunchedEffect
         val long =
-            if (now.warning || now.undo.isNotEmpty()) SnackbarDuration.Long
+            if (now.warning || now.undo.isNotEmpty() || now.task || now.moved || now.made != null)
+                SnackbarDuration.Long
             else SnackbarDuration.Short
         val answer =
             snackbar.showSnackbar(
                 now.text,
-                actionLabel = if (now.undo.isNotEmpty()) Command.Undo.title else null,
+                actionLabel =
+                    when {
+                        now.task || now.moved || now.made != null -> Command.Undo.title
+                        now.undo.isEmpty() -> null
+                        now.lasting -> tr("Restore")
+                        else -> Command.Undo.title
+                    },
                 withDismissAction = now.lasting,
                 duration = if (now.lasting) SnackbarDuration.Indefinite else long,
             )
         model.told(now)
         if (answer == SnackbarResult.ActionPerformed) {
-            model.restore(listOf(now.undo)) { actions.revealed = it }
+            if (now.made != null) model.unmake(now.made.first, now.made.second)
+            else if (now.task) model.undoTask()
+            else if (now.moved) model.moveBack()
+            else model.restore(listOf(now.undo)) { actions.revealed = it }
         }
     }
     LaunchedEffect(Unit) {

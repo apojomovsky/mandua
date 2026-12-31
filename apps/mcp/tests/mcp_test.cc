@@ -279,7 +279,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 23);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 25);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -315,6 +315,10 @@ TEST_CASE("an agent can create, find, edit and trash notes") {
   const auto found = Data(Call(server, "search_notes", {{"query", "Yerba"}}));
   REQUIRE(found["results"][0]["id"] == "work/Plan");
   REQUIRE(found["results"][0]["excerpt"] == "buy yerba");
+  const auto words =
+      Data(Call(server, "search_notes", {{"query", "yérba WORK buy"}}));
+  REQUIRE(words["total"] == 1);
+  REQUIRE(words["results"][0]["excerpt"] == "buy yerba");
 
   const auto read = Data(Call(server, "read_note", {{"id", "work/Plan"}}));
   REQUIRE(read["content"] == "# Plan\nbuy yerba\n");
@@ -335,6 +339,16 @@ TEST_CASE("an agent can create, find, edit and trash notes") {
   REQUIRE(workspace.Read("Done") == "lost");
   REQUIRE_FALSE(workspace.Read("work/Plan"));
   Data(Call(server, "rename_note", {{"id", "Done"}, {"name", "work/Plan"}}));
+
+  const auto moved =
+      Data(Call(server, "move_notes",
+                {{"ids", json::array({"work/Plan"})}, {"folder", "far/away"}}));
+  REQUIRE(moved["ids"] == json::array({"far/away/Plan"}));
+  REQUIRE(Failed(
+      Call(server, "move_notes", {{"ids", "work/Plan"}, {"folder", "x"}})));
+  Data(Call(server, "move_notes",
+            {{"ids", json::array({"far/away/Plan"})}, {"folder", "work"}}));
+  REQUIRE(workspace.Read("work/Plan") == "lost");
 
   Data(Call(server, "trash_note", {{"id", "work/Plan"}}));
   REQUIRE(Failed(Call(server, "read_note", {{"id", "work/Plan"}})));
@@ -548,6 +562,14 @@ TEST_CASE("agents use the lists of tasks") {
   list = Data(Call(server, "list_tasks", {{"list", "House"}}));
   CHECK(list.at("total") == 2);
   CHECK(Data(Call(server, "list_tasks", {{"list", "Inbox"}})).at("total") == 0);
+
+  const auto paint = list.at("tasks").at(0);
+  const json gone = {{"id", paint.at("id")},
+                     {"line", paint.at("line")},
+                     {"text", paint.at("text")}};
+  CHECK(Data(Call(server, "delete_task", gone)).at("deleted") == "- [ ] Paint");
+  CHECK(Failed(Call(server, "delete_task", gone)));
+  CHECK(Data(Call(server, "list_tasks", {{"list", "House"}})).at("total") == 1);
 
   workspace.Create("plan");
   workspace.Save("plan", *workspace.Read("plan"), "- [ ] Mint\n");

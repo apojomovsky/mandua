@@ -504,6 +504,13 @@ std::optional<int> RunCommand(const Words& words) {
   if (name == "tui") {
     return Become(Beside("mandua-tui"), {folder.string()});
   }
+  if (mandua::IsMissing(folder)) {
+    std::cerr << Tr("Your notes folder is not here") << '\n'
+              << mandua::TellMissing(folder) << '\n'
+              << Tr("To use another one: mandua folder <path>") << '\n';
+    return 1;
+  }
+  mandua::KeepNotesFolder(folder);
   if (name == "connect") return Connect(folder);
   if (name == "status") return mandua::StatusCommand(folder);
   return mandua::SyncCommand(folder, {});

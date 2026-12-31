@@ -72,6 +72,16 @@ namespace mandua {
 [[nodiscard]] std::vector<std::string> ReadLines(
     const std::filesystem::path& path);
 
+/** @brief Replaces a small text file that is only a convenience.
+ *
+ * It does not wait for the disk, and failing to write is not an error, as
+ * losing it does no harm. Never for what somebody wrote.
+ * @param path File, whose folder is made if needed.
+ * @param lines Lines without their endings.
+ */
+void WriteLines(const std::filesystem::path& path,
+                const std::vector<std::string>& lines);
+
 /** @brief Tells when the contents of a file last changed.
  * @param file File.
  * @return Milliseconds since 1970, or empty if that cannot be known.
@@ -115,6 +125,32 @@ class WriteError : public std::filesystem::filesystem_error {
 
 /** @brief Pause before trying again to save what could not be saved. */
 inline constexpr int kSaveAgainMilliseconds = 4000;
+
+/** @brief Keeps a folder that has notes from being made again if it goes, as
+ * when its disk is not connected; see CreateFolders(). It lasts until the
+ * program ends.
+ * @param root Folder.
+ */
+void GuardFolder(const std::filesystem::path& root);
+
+/** @brief Lets a folder be made again, as somebody chose it as it is.
+ * @param root Folder.
+ */
+void ReleaseFolder(const std::filesystem::path& root);
+
+/** @brief Tells whether a folder that had something is gone. An empty one
+ * counts, as systems leave one where a disk is not connected.
+ * @param root Folder.
+ * @return True if there is nothing there.
+ */
+[[nodiscard]] bool IsGone(const std::filesystem::path& root);
+
+/** @brief Creates a folder and those above it.
+ * @param folder Folder.
+ * @throws WriteError if it cannot be, or it is in one that GuardFolder() keeps
+ * and is gone.
+ */
+void CreateFolders(const std::filesystem::path& folder);
 
 /** @brief Replaces a file so readers see the old or new bytes, never a mix.
  * @param destination File to write; missing folders are created.

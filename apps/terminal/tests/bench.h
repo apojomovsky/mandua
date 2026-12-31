@@ -84,13 +84,20 @@ struct Bench {
     std::filesystem::create_directories(temporary.Path() / ".mandua");
     std::ofstream(temporary.Path() / ".mandua" / "settings") << settings;
     std::ofstream(temporary.Path() / "n.md", std::ios::binary) << body;
-    mandua::TuiHost host;
     host.copy = [this](const std::string& text) {
       copied = text;
     };
     host.schedule = [this](int milliseconds) {
       scheduled = milliseconds;
     };
+    Restart();
+    tui->OnEvent(Event::Return);
+    Screen();
+  }
+
+  // Closes the app and opens it again on the same notes.
+  void Restart() {
+    tui.reset();
     workspace.emplace(temporary.Path());
     tui = mandua::MakeTui(
         *workspace,
@@ -98,7 +105,6 @@ struct Bench {
           ++quits;
         },
         host);
-    tui->OnEvent(Event::Return);
     Screen();
   }
 
@@ -144,6 +150,7 @@ struct Bench {
   }
 
   TemporaryDirectory temporary;
+  mandua::TuiHost host;
   std::optional<mandua::Workspace> workspace;
   std::string copied;
   int scheduled = 0;

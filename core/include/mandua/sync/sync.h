@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -50,6 +51,38 @@ LastSynchronized(const std::filesystem::path& root);
 [[nodiscard]] std::optional<DeviceConfig> LoadConfig(
     const std::filesystem::path& root);
 
+/** @brief A file that is not the same here as on the server, and why. */
+struct LeftFile {
+  /** @brief Path relative to the notes; empty if nobody can tell. */
+  std::string path;
+  /** @brief The reason, as sentences for people. */
+  std::string reason;
+  /** @brief Whether the next run settles it, without anybody doing anything. */
+  bool passing = false;
+
+  /** @brief Compares by path first.
+   * @param other File to compare with.
+   * @return Order.
+   */
+  auto operator<=>(const LeftFile& other) const = default;
+};
+
+/** @brief Puts a file that was left out in a line.
+ * @param file The file.
+ * @return Its path and the reason.
+ */
+[[nodiscard]] std::string InALine(const LeftFile& file);
+
+/** @brief A file that another device deleted, which is in the trash here. */
+struct Removal {
+  /** @brief Where it was, relative to the notes, with its extension. */
+  std::string path;
+  /** @brief Its deletion, as in Trashed::id. */
+  std::string deletion;
+  /** @brief Name of the device that deleted it; empty if not known. */
+  std::string by;
+};
+
 /** @brief What a synchronization did, as paths relative to the notes. */
 struct Report {
   /** @brief Changes sent to the server. */
@@ -58,12 +91,14 @@ struct Report {
   std::vector<std::string> downloaded;
   /** @brief Files moved to the trash because they were deleted elsewhere. */
   std::vector<std::string> trashed;
+  /** @brief Those of them that did not only change their name. */
+  std::vector<Removal> removals;
   /** @brief Notes combining edits of both sides. */
   std::vector<std::string> merged;
   /** @brief Conflict copies holding this device's version. */
   std::vector<std::string> conflicts;
-  /** @brief Explanations of files left for the next run. */
-  std::vector<std::string> pending;
+  /** @brief Files that were left out, each once. */
+  std::vector<LeftFile> pending;
   /** @brief Revision up to which everything on the server is known. */
   std::int64_t cursor = 0;
 };
@@ -92,6 +127,13 @@ using ProgressListener = std::function<void(const Progress&)>;
  * @return True if it holds a file that is not hidden.
  */
 [[nodiscard]] bool HoldsFiles(const std::filesystem::path& root);
+
+/** @brief Counts the files that changed here since the last synchronization.
+ * @param root Notes directory.
+ * @return How many were written, changed or deleted.
+ * @throws std::runtime_error if the folder cannot be read.
+ */
+[[nodiscard]] std::size_t CountUnsent(const std::filesystem::path& root);
 
 /** @brief Brings a notes directory and a server to the same state.
  * @param root Notes directory.

@@ -14,6 +14,10 @@
 
 namespace mandua::sync {
 
+/** @brief Setting that is "1" since this device was removed, until it is
+ * connected again. */
+inline constexpr const char* kRemovedSetting = "removed";
+
 /** @brief What was last synchronized for one path. */
 struct Entry {
   /** @brief Server revision it corresponds to. */

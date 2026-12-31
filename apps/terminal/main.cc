@@ -17,6 +17,7 @@
 
 #include <ftxui/component/screen_interactive.hpp>
 
+#include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/notes_folder.h"
 #include "mandua/places.h"
@@ -39,6 +40,8 @@ class SyncLabel {
     auto message = news_.Read(status);
     if (!message.text.empty()) message_.text = std::move(message.text);
     if (!message.notice.empty()) message_.notice = std::move(message.notice);
+    std::move(message.removals.begin(), message.removals.end(),
+              std::back_inserter(message_.removals));
     status_ = status;
   }
 
@@ -218,8 +221,11 @@ std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
   });
   // Keeps up how long ago the last synchronization was.
   mandua::DailyTrashCheck trash(root);
-  Later clock([&screen, &clock, &trash] {
+  mandua::KeepNotesFolder(root);
+  Later clock([&screen, &clock, &trash, &root] {
     trash.Tick();
+    // The first note may be from a moment ago.
+    mandua::KeepNotesFolder(root);
     screen.PostEvent(ftxui::Event::Custom);
     clock.Start(kClockPause);
   });
@@ -283,7 +289,46 @@ std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
   };
   screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(), host));
   workspace.OnChange({});
+  mandua::KeepNotesFolder(root);
   return next;
+}
+
+// Waits until there are notes to open, asking while they are missing.
+std::optional<std::filesystem::path> Find(std::filesystem::path root) {
+  using mandua::Tr;
+  while (mandua::IsMissing(root)) {
+    mandua::Speak(mandua::LoadSettings(root).language);
+    std::cout << Tr("Your notes folder is not here") << '\n'
+              << mandua::TellMissing(root) << "\n\n"
+              << Tr("Press Enter to look again, or type the path of another "
+                    "folder:")
+              << ' ' << std::flush;
+    std::string typed;
+    if (!std::getline(std::cin, typed)) return std::nullopt;
+    if (typed.empty()) continue;
+    const auto path = mandua::TypedPath(typed);
+    try {
+      if (!std::filesystem::exists(path)) {
+        std::cout << Tr("There is no folder {0}. Create it? [y/N]",
+                        mandua::ShortPath(path))
+                  << ' ' << std::flush;
+        std::string answer;
+        std::getline(std::cin, answer);
+        // Also as Spanish says it.
+        if (answer.empty() ||
+            std::string_view("yYsS").find(answer[0]) == std::string::npos) {
+          continue;
+        }
+        std::filesystem::create_directories(path);
+      }
+      static_cast<void>(mandua::LookAtFolder(path));
+      mandua::RememberNotesFolder(path);
+      root = path;
+    } catch (const std::exception& error) {
+      std::cout << error.what() << '\n';
+    }
+  }
+  return root;
 }
 
 }  // namespace
@@ -301,7 +346,7 @@ int main(int argc, char** argv) {
   try {
     const std::filesystem::path root =
         argc == 2 ? std::filesystem::path(argv[1]) : mandua::NotesFolder();
-    for (auto next = Run(root); next;) next = Run(*next);
+    for (auto next = Find(root); next;) next = Run(*next);
   } catch (const std::exception& error) {
     std::cerr << "mandua-tui: " << error.what() << '\n';
     return 1;

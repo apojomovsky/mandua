@@ -314,11 +314,28 @@ class ModelTest : RealCore() {
         assertEquals("b", model.id)
         model.follow(Link("new one", wiki = true)) { error("It is a note") }.join()
         assertEquals("new one", model.id)
+        // It is taken back as long as nothing was written in it.
+        val made = model.message.value!!.made!!
+        assertEquals("new one" to "b", made)
+        model.unmake(made.first, made.second).join()
+        assertEquals("b", model.id)
+        assertFalse(File(root, "new one.md").exists())
+        model.open("a").join()
+        model.edit("[[b]] [[new one]]")
+        model.save().join()
+        until("the link is told apart") { model.missing.value == setOf("new one") }
         var address: String? = null
         model.follow(Link("https://example.org", wiki = false)) { address = it.address }.join()
         assertEquals("https://example.org", address)
         model.openLine("b", 3).join()
         assertEquals("one\ntwo\n".length, model.note.value!!.at)
+        write("c", "# Á\n\n## Qué\n")
+        model.follow(Link("c#que", wiki = true)) { error("It is a note") }.join()
+        assertEquals("# Á\n\n".length, model.note.value!!.at)
+        model.follow(Link("#a", wiki = false)) { error("It is a note") }.join()
+        assertEquals(0, model.note.value!!.at)
+        model.follow(Link("c.md#qu%C3%A9", wiki = false)) { error("It is a note") }.join()
+        assertEquals("# Á\n\n".length, model.note.value!!.at)
     }
 
     @Test

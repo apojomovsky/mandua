@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -224,9 +226,13 @@ JNIEXPORT jboolean JNICALL Java_app_mandua_core_Bridge_synchronizeOnce(
 // Runs, glyphs, insets with their sources, and dates with their labels; see
 // Appearance.
 JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_look(
-    JNIEnv* env, jobject /*self*/, jbyteArray text) {
+    JNIEnv* env, jobject /*self*/, jbyteArray text, jbyteArray missing) {
   return Guard(env, jobjectArray{nullptr}, [&] {
-    const auto look = mandua::android::LookOf(FromBytes(env, text));
+    // One target on each line.
+    std::set<std::string> targets;
+    std::istringstream lines(FromBytes(env, missing));
+    for (std::string line; std::getline(lines, line);) targets.insert(line);
+    const auto look = mandua::android::LookOf(FromBytes(env, text), targets);
     const auto texts = [env](const std::vector<std::string>& from) {
       jobjectArray to = env->NewObjectArray(static_cast<jsize>(from.size()),
                                             env->FindClass("[B"), nullptr);
@@ -307,14 +313,17 @@ JNIEXPORT jobjectArray JNICALL Java_app_mandua_core_Bridge_exportPdf(
     static mandua::pdf::Exporter exporter(Fonts());
     const auto notes = mandua::PathFromUtf8(FromBytes(env, root));
     const auto name = FromBytes(env, wanted);
-    const auto profile = name.empty() ? mandua::pdf::LastProfile(notes)
-                                      : mandua::pdf::ProfileOf(name);
+    // A page of the app itself, whatever the user prefers for the notes.
+    const bool sheet = name == "sheet";
+    const auto profile = sheet          ? mandua::pdf::Profile::kPage
+                         : name.empty() ? mandua::pdf::LastProfile(notes)
+                                        : mandua::pdf::ProfileOf(name);
     const std::string key(mandua::pdf::NameOf(profile).key);
-    const auto document =
-        exporter.Export({notes, FromBytes(env, id), FromBytes(env, text)},
-                        mandua::pdf::FormatOf(profile, notes));
+    const auto document = exporter.Export(
+        {notes, FromBytes(env, id), FromBytes(env, text)},
+        sheet ? mandua::pdf::Format() : mandua::pdf::FormatOf(profile, notes));
     mandua::pdf::Save(mandua::PathFromUtf8(FromBytes(env, file)), document);
-    if (!name.empty()) mandua::RememberExportProfile(key);
+    if (!sheet && !name.empty()) mandua::RememberExportProfile(key);
     std::vector<std::string> told = {key, std::to_string(document.pages)};
     told.insert(told.end(), document.problems.begin(), document.problems.end());
     jobjectArray all = env->NewObjectArray(static_cast<jsize>(told.size()),

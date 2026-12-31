@@ -151,7 +151,7 @@ TEST_CASE("code: a note tells it while it is written and when it is read") {
         std::string::npos);
 }
 
-TEST_CASE("code: a long block takes no time") {
+TEST_CASE("code: a long block takes no time", "[time]") {
   std::string code;
   for (int i = 0; i < 1000; ++i) {
     code +=

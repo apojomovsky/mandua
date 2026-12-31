@@ -17,7 +17,10 @@
 #include "mandua/finder.h"
 #include "mandua/fuzzy.h"
 #include "mandua/markdown.h"
+#include "mandua/note_names.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/text.h"
 
 #include "desktop/about_dialog.h"
@@ -56,7 +59,10 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kNewList, "", "", &MainFrame::NewListCommand},
       {CommandId::kSave, "Ctrl+S", "", &MainFrame::SaveCommand},
       {CommandId::kRename, "F2", "", &MainFrame::RenameCommand},
+      {CommandId::kMoveToFolder, "", "", &MainFrame::MoveToFolderCommand},
       {CommandId::kDuplicate, "", "", &MainFrame::DuplicateCommand},
+      {CommandId::kOtherVersion, "", "", &MainFrame::OtherVersionCommand},
+      {CommandId::kKeepVersion, "", "", &MainFrame::KeepVersionCommand},
       {CommandId::kContainingFolder, "Shift+Alt+R", "",
        &MainFrame::ContainingFolderCommand},
       {CommandId::kExportPdf, "", "", &MainFrame::ExportPdfCommand},
@@ -84,6 +90,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kInsertFile, "", "", &MainFrame::InsertFileCommand},
       {CommandId::kSelectAll, "", "Ctrl+A", &MainFrame::SelectAllCommand},
       {CommandId::kFind, "Ctrl+F", "", &MainFrame::FindCommand},
+      {CommandId::kReplace, "Ctrl+H", "", &MainFrame::ReplaceCommand},
       {CommandId::kSearch, "Ctrl+Shift+F", "", &MainFrame::SearchCommand},
       {CommandId::kCopyPath, "", "", &MainFrame::CopyPathCommand},
       {CommandId::kText, "", "Ctrl+T 0",
@@ -110,6 +117,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::FormatCommand<markdown::Format::kTasks>},
       {CommandId::kSetDate, "Ctrl+E", "", &MainFrame::SetDateCommand},
       {CommandId::kFileTask, "", "", &MainFrame::FileTaskCommand},
+      {CommandId::kDeleteTask, "", "", &MainFrame::DeleteTaskCommand},
       {CommandId::kQuote, "", "Ctrl+T Q",
        &MainFrame::FormatCommand<markdown::Format::kQuote>},
       {CommandId::kToggleTask, "", "Ctrl+T X", &MainFrame::ToggleTaskCommand},
@@ -121,6 +129,8 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::ToggleSidebarCommand},
       {CommandId::kFocusSidebar, "Ctrl+Shift+E", "",
        &MainFrame::FocusSidebarCommand},
+      {CommandId::kCollapseAll, "", "", &MainFrame::CollapseAllCommand},
+      {CommandId::kSortNotes, "", "", &MainFrame::SortNotesCommand},
       {CommandId::kBacklinks, "Ctrl+Shift+B", "",
        &MainFrame::ToggleBacklinksCommand},
       {CommandId::kSplitRight, "Ctrl+\\", "", &MainFrame::SplitRightCommand},
@@ -328,15 +338,71 @@ void MainFrame::RenameCommand() {
   if (auto* document = Current()) RenameNote(document->Id());
 }
 
+void MainFrame::MoveToFolderCommand() {
+  auto ids = ChosenNotes();
+  if (auto* document = Current(); ids.empty() && document != nullptr) {
+    ids.push_back(document->Id());
+  }
+  if (!ids.empty()) MoveToFolder(ids);
+}
+
 void MainFrame::DuplicateCommand() {
   if (auto* document = Current()) DuplicateNote(document->Id());
 }
 
+void MainFrame::OtherVersionCommand() {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const auto others = workspace_.OtherVersions(document->Id());
+  if (others.empty()) return Report(Tr("This note has only one version"));
+  // With several, each time the next one.
+  const auto next =
+      std::upper_bound(others.begin(), others.end(), document->Id());
+  if (auto* other = OpenNote(next == others.end() ? others.front() : *next)) {
+    other->Focus();
+  }
+}
+
+void MainFrame::KeepVersionCommand() {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const std::string id = document->Id();
+  const auto others = workspace_.OtherVersions(id);
+  if (others.empty()) return Report(Tr("This note has only one version"));
+  if (!documents_->SaveAll()) return;
+  const auto [question, details] = AskToKeep(id, others);
+  if (!Question(this, Utf(question),
+                {Utf(question), Utf(details), '&' + Tr("Keep This Version"),
+                 Tr("Cancel")})
+           .Ask()) {
+    return;
+  }
+  // It may have changed while it was asked.
+  if (!documents_->SaveAll()) return;
+  const auto kept = workspace_.KeepVersion(id);
+  documents_->Reload();
+  if (kept != id) documents_->Open(kept, /*preview=*/false);
+  for (const auto& gone : others) {
+    auto* tab = documents_->FindNote(gone);
+    if (tab != nullptr && gone != kept) documents_->Discard(*tab);
+  }
+  if (auto* tab = documents_->FindNote(id); tab != nullptr && kept != id) {
+    documents_->Discard(*tab);
+  }
+  RefreshSidebar();
+  tree_->Select(Utf(kept));
+  Report(Tr("Only one version of {0} is left", Utf(kept)));
+}
+
 void MainFrame::TrashCommand() {
+  const auto ids = ChosenNotes();
+  if (!ids.empty()) return TrashNotes(ids);
   if (auto* document = Current()) TrashNote(document->Id());
 }
 
 void MainFrame::RestoreCommand() {
+  // It is what the notice offers.
+  if (!taken_.empty()) return RestoreTaken();
   const auto restored = workspace_.RestoreLast();
   if (!restored) return Report(Tr("There is nothing to restore"));
   const wxString path = Utf(restored->path);
@@ -524,18 +590,11 @@ void MainFrame::ToggleBacklinksCommand() {
 }
 
 void MainFrame::FindCommand() {
-  auto* document = Current();
-  if (document == nullptr) return;
-  // Matches are found and highlighted in the source.
-  if (document->Showing() == View::kReading) ShowAs(*document, View::kSource);
-  const wxString selected = document->Text().GetSelectedText();
-  find_bar_->Show();
-  LayoutContent();
-  if (!selected.empty() && !selected.Contains("\n")) {
-    find_->ChangeValue(selected);
-  }
-  find_->SetFocus();
-  find_->SelectAll();
+  OpenFind(/*replacing=*/false);
+}
+
+void MainFrame::ReplaceCommand() {
+  OpenFind(/*replacing=*/true);
 }
 
 void MainFrame::SearchCommand() {
@@ -567,6 +626,38 @@ void MainFrame::ToggleSidebarCommand() {
 void MainFrame::FocusSidebarCommand() {
   if (!splitter_->IsSplit()) ToggleSidebarCommand();
   (trash_open_ ? trash_list_ : board_open_ ? lists_ : tree_)->SetFocus();
+}
+
+void MainFrame::CollapseAllCommand() {
+  LeaveBoard();
+  search_->ChangeValue("");
+  collapsed_ = AllFolders(workspace_.Tree());
+  RefreshSidebar();
+}
+
+void MainFrame::SortNotesCommand() {
+  std::vector<Choice> choices;
+  for (const auto& each : kNoteOrders) {
+    choices.push_back({Tr(each.title), [this, &each] {
+                         SortNotesBy(each);
+                       }});
+  }
+  Popup(choices, static_cast<int>(NoteOrderOf(settings_.sort).order));
+}
+
+void MainFrame::SortNotesBy(const NoteOrderChoice& chosen) {
+  LeaveBoard();
+  const bool in_sight = tree_->InSight();
+  settings_.sort = chosen.key;
+  SaveSettings(root_, settings_);
+  listed_.ids.clear();
+  RefreshSidebar();
+  if (in_sight) {
+    tree_->RevealSelected();
+  } else {
+    tree_->Scroll(0, 0);
+  }
+  Report(Tr("Sorted: {0}", Tr(chosen.title)));
 }
 
 void MainFrame::SplitRightCommand() {
@@ -655,7 +746,13 @@ void MainFrame::OpenPalette(const wxString& initial) {
       found = finder->Find(query.utf8_string());
     });
     bool by_text = false;
-    for (const auto& note : found) {
+    std::vector<std::string> ids;
+    ids.reserve(found.size());
+    for (const auto& note : found) ids.push_back(note.id);
+    // Those found by name have their folder beside them.
+    const auto names = NamesApart(ids);
+    for (std::size_t i = 0; i < found.size(); ++i) {
+      const FoundNote& note = found[i];
       if (note.by_text && !std::exchange(by_text, true)) {
         items.push_back({ListItem::Kind::kHeading, "", Tr("In the text"), ""});
       }
@@ -664,6 +761,7 @@ void MainFrame::OpenPalette(const wxString& initial) {
       item.label = Utf(note.name.text);
       item.marks = Characters(note.name);
       if (note.by_text) {
+        item.label = Utf(names[i]);
         item.line = Utf(note.line.text);
         item.line.Replace("\t", " ");
         item.line_marks = Characters(note.line);
@@ -706,7 +804,7 @@ void MainFrame::OpenPalette(const wxString& initial) {
     CreateNote(choice->key.utf8_string());
   } else if (auto* document = OpenNote(choice->key.utf8_string());
              document != nullptr && choice->at) {
-    document->Text().Uncover(*choice->at);
+    document->GoTo(*choice->at);
   }
   // It was chosen, however soon it is left.
   if (!commands) visits_.Keep();

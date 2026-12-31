@@ -29,6 +29,7 @@ read-only agents, and what agents are told when notes may be out of date.
 | `append_to_note` | (agents only) |
 | `note_links` | Following links and seeing backlinks |
 | `rename_note` | Rename or move |
+| `move_notes` | Moving one or several notes to a folder |
 | `attach_file` | Pasting or inserting a file |
 | `read_attachment` | Seeing a picture or file |
 | `trash_note` | Move to trash |
@@ -41,6 +42,7 @@ read-only agents, and what agents are told when notes may be out of date.
 | `list_tasks` | *Today* |
 | `add_task` | Adding a task to it |
 | `change_task` | Ticking and moving one |
+| `delete_task` | Delete Task |
 | `export_pdf` | Export to PDF |
 | `sync_notes` | Sync now |
 

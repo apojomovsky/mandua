@@ -583,6 +583,9 @@ class Html {
       if (!span.link.empty()) {
         const std::string scheme = span.wiki ? "wiki:" : "";
         wrap("<a href=\"" + scheme + Escape(span.link) + "\">", "</a>");
+        if (span.missing) {
+          wrap("<font color=\"" + style_.muted + "\"><u>", "</u></font>");
+        }
       }
       if (span.bold) wrap("<b>", "</b>");
       if (span.italic) wrap("<i>", "</i>");
@@ -655,8 +658,59 @@ std::vector<std::string> DiagramsIn(const std::vector<Block>& blocks) {
   return found;
 }
 
+void MarkMissing(std::vector<Block>& blocks,
+                 const std::set<std::string>& targets) {
+  // As deep as kMaxDepth.
+  for (auto& block : blocks) {  // NOLINT(misc-no-recursion)
+    for (auto& span : block.spans) {
+      span.missing = span.wiki && targets.contains(span.link);
+    }
+    MarkMissing(block.children, targets);
+  }
+}
+
 bool IsDiagram(const Block& block) {
   return block.kind == Kind::kCode && FoldCase(block.language) == "mermaid";
+}
+
+std::optional<std::size_t> FindHeading(std::string_view source,
+                                       std::string_view heading) {
+  const auto letters = [](std::string_view text) {
+    std::u32string kept;
+    for (const char32_t c : FoldLetters(text).letters) {
+      if (c >= 0x80 || (c >= U'a' && c <= U'z') || (c >= U'0' && c <= U'9')) {
+        kept += c;
+      }
+    }
+    return kept;
+  };
+  const auto wanted = letters(heading);
+  if (wanted.empty()) return std::nullopt;
+  const std::function<std::optional<std::size_t>(const std::vector<Block>&)>
+      find =
+          [&](const std::vector<Block>& blocks) -> std::optional<std::size_t> {
+    for (const auto& block : blocks) {
+      if (block.kind == Kind::kHeading && block.begin) {
+        std::string text;
+        for (const auto& span : block.spans) text += span.text;
+        if (letters(text) == wanted) {
+          const auto before = *block.begin == 0
+                                  ? std::string_view::npos
+                                  : source.rfind('\n', *block.begin - 1);
+          return before == std::string_view::npos ? 0 : before + 1;
+        }
+      }
+      if (const auto nested = find(block.children)) return nested;
+    }
+    return std::nullopt;
+  };
+  return find(Parse(source));
+}
+
+std::string LinkedHeading(std::string_view target) {
+  const auto hash = target.find('#');
+  return hash == std::string_view::npos ? std::string()
+                                        : Unescape(target.substr(hash + 1));
 }
 
 std::optional<std::string> LinkedPath(std::string_view note_id,

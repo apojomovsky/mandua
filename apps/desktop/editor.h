@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -58,6 +59,24 @@ class Editor : public wxStyledTextCtrl {
    */
   Place Matches(const wxString& needle);
 
+  /** @brief Marks every place holding a text, also as the note changes.
+   * @param needle Text to mark; empty to mark nothing.
+   */
+  void MarkMatches(const wxString& needle);
+
+  /** @brief Replaces the selected match, and does nothing without one.
+   * @param needle Text to find, ignoring case.
+   * @param with What to put there, as it is.
+   */
+  void ReplaceMatch(const wxString& needle, const wxString& with);
+
+  /** @brief Replaces all matches, as one step to undo.
+   * @param needle Text to find, ignoring case.
+   * @param with What to put there, as it is.
+   * @return How many there were.
+   */
+  int ReplaceMatches(const wxString& needle, const wxString& with);
+
   /** @brief Takes over the Vim register, search and change of another editor.
    * @param other Editor used before.
    */
@@ -69,7 +88,20 @@ class Editor : public wxStyledTextCtrl {
    */
   void Load(const std::string& contents, bool read_only);
 
-  /** @brief Puts the cursor somewhere, in the middle of the view.
+  /** @brief Puts the cursor somewhere and brings it into view.
+   * @param position Byte of the note.
+   */
+  void GoTo(std::size_t position);
+
+  /** @brief Selects a part and brings it into view.
+   *
+   * What shows already stays where it is.
+   * @param begin First byte of the note.
+   * @param end Byte after the last one.
+   */
+  void Reveal(std::size_t begin, std::size_t end);
+
+  /** @brief Brings a place into view, if it does not show.
    * @param position Byte of the note.
    */
   void Uncover(std::size_t position);
@@ -131,6 +163,11 @@ class Editor : public wxStyledTextCtrl {
     follow_ = std::move(follow);
     names_ = std::move(names);
   }
+
+  /** @brief Tells which wiki links lead to no note.
+   * @param targets Their targets, as Workspace::MissingLinks gives them.
+   */
+  void SetMissing(std::set<std::string> targets);
 
   /** @brief Gets the wiki link around a position.
    * @param position Byte offset.
@@ -229,7 +266,11 @@ class Editor : public wxStyledTextCtrl {
   void ApplyStyles(const Settings& settings);
   void ShowLive();
   void MarkLinks();
+  void ShowMatches();
+  std::set<std::string> missing_;
   void Change(const markdown::TextEdit& edit);
+  // What is typed next is undone apart from what was typed before.
+  void EndUndoStep();
   [[nodiscard]] std::string_view Contents();
   void DrawGlyphs();
   void DrawCode(wxGraphicsContext& gc);
@@ -277,6 +318,8 @@ class Editor : public wxStyledTextCtrl {
   int font_size_ = 0;
   wxFont table_font_;
   std::function<wxImage(const std::string&)> find_image_;
+  // What is marked wherever it is.
+  wxString marked_;
   // Width the column was centred in.
   int centred_ = -1;
   markdown::LiveView live_;

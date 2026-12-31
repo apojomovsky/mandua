@@ -274,6 +274,24 @@ struct TaskMove {
   std::string to;
 };
 
+/** @brief A task taken out of its note. */
+struct TaskTaken {
+  /** @brief What is left in the note. */
+  std::string left;
+  /** @brief The lines of the task, without their common indentation. */
+  std::string lines;
+};
+
+/** @brief Takes a task out of its note, with what is indented below.
+ * @param from Contents of its note.
+ * @param line Line number where it was, from 1.
+ * @param text The whole line as it was.
+ * @return Both parts, or an empty optional if the line is not there.
+ */
+[[nodiscard]] std::optional<TaskTaken> TakeTask(std::string_view from,
+                                                std::size_t line,
+                                                std::string_view text);
+
 /** @brief Moves a task to the end of another note, with what is indented below.
  * @param from Contents of its note.
  * @param line Line number where it was, from 1.

@@ -181,6 +181,12 @@ class SmoothView : public wxWindow {
    */
   void MoveTo(int position);
 
+  /** @brief Brings a row into view, a third from the top if it did not show.
+   * @param top Pixels from the start to the row.
+   * @param height Its height.
+   */
+  void Reveal(int top, int height);
+
   /** @brief Follows what is shown, which moved, without ending a glide.
    * @param pixels Distance down, or up if negative.
    */

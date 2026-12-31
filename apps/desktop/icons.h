@@ -46,6 +46,8 @@ enum class Icon {
   kBold,
   /** @brief Italic text. */
   kItalic,
+  /** @brief What is before, above. */
+  kUp,
   /** @brief More below. */
   kDown,
   /** @brief More to the right. */
@@ -74,6 +76,8 @@ enum class Icon {
   kTrashEmpty,
   /** @brief A picture. */
   kPicture,
+  /** @brief The order of a list. */
+  kSort,
   /** @brief Tasks that are in no list yet. */
   kInbox,
   /** @brief Making something new. */
@@ -122,6 +126,16 @@ class IconButton : public wxWindow {
   /** @brief Adopts the current theme and zoom. */
   void Restyle();
 
+  /** @brief Changes the background, which is that of the sidebar.
+   * @param ground Theme colour.
+   */
+  void SetGround(wxColour Theme::* ground) { ground_ = ground; }
+
+  /** @brief Changes the tooltip.
+   * @param hint New one.
+   */
+  void SetHint(const wxString& hint);
+
   /** @brief Changes the drawing.
    * @param icon New drawing.
    */
@@ -144,6 +158,7 @@ class IconButton : public wxWindow {
   std::function<void()> action_;
   bool hovered_ = false;
   bool on_ = false;
+  wxColour Theme::* ground_ = &Theme::sidebar;
 };
 
 }  // namespace mandua::gui

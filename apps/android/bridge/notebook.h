@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,9 +38,11 @@ struct Appearance {
 
 /** @brief Works out how a note looks while it is edited.
  * @param text UTF-8 contents.
+ * @param missing Targets of its wiki links that lead to no note.
  * @return Its appearance.
  */
-[[nodiscard]] Appearance LookOf(std::string_view text);
+[[nodiscard]] Appearance LookOf(std::string_view text,
+                                const std::set<std::string>& missing = {});
 
 /** @brief Synchronizes a folder for when no screen shows it.
  * @param root Folder of notes.

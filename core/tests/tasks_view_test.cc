@@ -344,6 +344,40 @@ TEST_CASE("tasks: one goes to another list with what is below it") {
   CHECK_FALSE(f.view.File(0, "Tasks", kNow));
 }
 
+TEST_CASE("tasks: one is deleted with what is below it, and comes back") {
+  Fixture f;
+  const std::string from =
+      "# Tasks\n\n- [ ] Paint\n  Two coats.\n\n  - [x] Brush\n- [ ] Rest\n";
+  f.workspace.Save("Tasks", "", from);
+  f.view.Show({TaskScope::Kind::kNote, "Tasks"}, kNow);
+  REQUIRE(f.view.Delete(0, kNow));
+  CHECK(f.workspace.Read("Tasks") == "# Tasks\n\n- [ ] Rest\n");
+  REQUIRE(f.view.Undo(kNow));
+  CHECK(f.workspace.Read("Tasks") == from);
+  // What was written meanwhile stays, and the task is not lost.
+  REQUIRE(f.view.Delete(0, kNow));
+  f.workspace.Save("Tasks", *f.workspace.Read("Tasks"), "- [ ] Other\n");
+  REQUIRE(f.view.Undo(kNow));
+  CHECK(f.workspace.Read("Tasks") ==
+        "- [ ] Other\n- [ ] Paint\n  Two coats.\n\n  - [x] Brush\n");
+  // Nothing is deleted instead of one that is gone.
+  f.workspace.Save("Tasks", *f.workspace.Read("Tasks"), "- [ ] New\n");
+  CHECK_FALSE(f.view.Delete(0, kNow));
+  CHECK(f.workspace.Read("Tasks") == "- [ ] New\n");
+}
+
+TEST_CASE("tasks: one that goes out of sight says where it is") {
+  Fixture f;
+  f.view.Show({TaskScope::Kind::kToday}, kNow);
+  f.view.Add("Sweep", kNow);
+  CHECK(f.view.Whereabouts(kNow).empty());
+  f.view.Add("Rent tomorrow", kNow);
+  CHECK(f.view.Whereabouts(kNow) == "Inbox · Tomorrow");
+  f.view.Show({TaskScope::Kind::kHome}, kNow);
+  f.view.AddToInbox("Shelf", kNow);
+  CHECK(f.view.Whereabouts(kNow) == "Inbox");
+}
+
 TEST_CASE("tasks: what comes later is by day and then by month") {
   Fixture f(
       "- [ ] A due:2026-12-30 at:09:00\n- [ ] B due:2027-01-12\n"

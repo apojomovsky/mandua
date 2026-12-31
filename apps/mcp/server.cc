@@ -94,28 +94,32 @@ std::string Contents(const Workspace& workspace, const std::string& id) {
   return std::move(*contents);
 }
 
-// The first line containing the query, ignoring ASCII case.
+// The first of the lines that have the most words of the query.
 std::string Excerpt(std::string_view contents, std::string_view query) {
-  const auto same = [](char left, char right) {
-    const auto lower = [](char c) {
-      return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
-    };
-    return lower(left) == lower(right);
-  };
-  const auto at = std::search(contents.begin(), contents.end(), query.begin(),
-                              query.end(), same);
-  if (at == contents.end()) return {};
-  const auto position = static_cast<std::size_t>(at - contents.begin());
-  const auto newline = contents.rfind('\n', position);
-  const auto start = newline == std::string_view::npos ? 0 : newline + 1;
-  auto end = std::min(contents.find('\n', position), contents.size());
-  end = std::min(end, start + 200);
+  const auto words = FoldWords(query);
+  std::string_view best;
+  std::ptrdiff_t most = 0;
+  for (std::size_t at = 0; at < contents.size();) {
+    const auto end = std::min(contents.find('\n', at), contents.size());
+    const auto line = contents.substr(at, end - at);
+    at = end + 1;
+    const auto letters = FoldLetters(line).letters;
+    const auto found =
+        std::count_if(words.begin(), words.end(), [&](const auto& word) {
+          return letters.find(word) != std::u32string::npos;
+        });
+    if (found > most) {
+      most = found;
+      best = line;
+    }
+  }
+  auto end = std::min(best.size(), std::size_t{200});
   // Do not cut a UTF-8 sequence in half.
-  while (end < contents.size() &&
-         (static_cast<unsigned char>(contents[end]) & 0xC0) == 0x80) {
+  while (end < best.size() &&
+         (static_cast<unsigned char>(best[end]) & 0xC0) == 0x80) {
     --end;
   }
-  return std::string(contents.substr(start, end - start));
+  return std::string(best.substr(0, end));
 }
 
 Json Listing(const std::vector<std::string>& ids) {
@@ -371,6 +375,21 @@ Json RenameNote(Workspace& workspace, const Json& arguments) {
   return result;
 }
 
+Json MoveNotes(Workspace& workspace, const Json& arguments) {
+  const auto ids = arguments.find("ids");
+  if (ids == arguments.end() || !ids->is_array() || ids->empty() ||
+      !std::all_of(ids->begin(), ids->end(), [](const Json& id) {
+        return id.is_string();
+      })) {
+    throw std::invalid_argument("`ids` has to be a list of notes");
+  }
+  const auto move = workspace.MoveNotes(ids->get<std::vector<std::string>>(),
+                                        Text(arguments, "folder"));
+  Json now = Json::array();
+  for (const auto& [before, after] : move.notes) now.push_back(after);
+  return {{"ids", now}, {"updated", move.relinked}};
+}
+
 Json SyncNow(const SyncNotes& sync) {
   const auto report = sync ? sync() : std::nullopt;
   if (!report) {
@@ -380,9 +399,11 @@ Json SyncNow(const SyncNotes& sync) {
         "in the "
         "app, or `mandua connect` in a terminal.");
   }
+  Json left = Json::array();
+  for (const auto& file : report->pending) left.push_back(InALine(file));
   return {{"sent", report->uploaded},       {"received", report->downloaded},
           {"merged", report->merged},       {"trashed", report->trashed},
-          {"conflicts", report->conflicts}, {"pending", report->pending}};
+          {"conflicts", report->conflicts}, {"pending", left}};
 }
 
 // As the word in a note, without its name.
@@ -510,6 +531,16 @@ Json FileTask(Workspace& workspace, const Json& arguments) {
   return {{"id", to}};
 }
 
+Json DeleteTask(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  const auto deleted =
+      workspace.DeleteTask(id, LineOf(arguments), Text(arguments, "text"));
+  if (!deleted) ThrowChanged();
+  return {{"id", id},
+          {"deleted", deleted->lines},
+          {"revision", Revision(deleted->note.after)}};
+}
+
 Json ChangeTask(Workspace& workspace, const Json& arguments) {
   if (arguments.contains("list")) return FileTask(workspace, arguments);
   const auto id = Argument(arguments, "id");
@@ -576,7 +607,8 @@ Json ExportPdf(const Options& options, const Json& arguments) {
 struct Tool {
   const char* name;
   const char* description;
-  /** @brief Space-separated argument names; a trailing `?` marks optional. */
+  /** @brief Space-separated argument names; a trailing `?` marks optional, and
+   * `[]` a list of texts. */
   const char* arguments;
   bool read_only;
   bool destructive;
@@ -584,15 +616,17 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 23> kTools = {{
+constexpr std::array<Tool, 25> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
      "folder?", true, false, ListNotes},
     {"find_notes", "Find notes whose id fuzzily matches the query.", "query",
      true, false, FindNotes},
-    {"search_notes", "Full-text search of note contents and ids.", "query",
-     true, false, SearchNotes},
+    {"search_notes",
+     "Finds the notes that have every word, in the text or the id, in any "
+     "order and whatever the accents.",
+     "query", true, false, SearchNotes},
     {"read_note", "Read a note and its current revision.", "id", true, false,
      ReadNote},
     {"create_note",
@@ -639,6 +673,11 @@ constexpr std::array<Tool, 23> kTools = {{
      "`0m,1h,1d`, `no`, or `default` for the usual. `list`, without any of "
      "those, moves a task of a list to another one, which is made if needed.",
      "id line text done? due? remind? list?", false, true, ChangeTask},
+    {"delete_task",
+     "Delete a task, with what is indented below it. `id`, `line` and `text` "
+     "are as list_tasks gives them. It does not go to the trash: `deleted` in "
+     "the result is what it was. To finish one, use change_task.",
+     "id line text", false, true, DeleteTask},
     {"export_pdf",
      "Get a note as a PDF file, to share or print. It writes nothing: the file "
      "is in the result. `format` is `page`, `phone` to be read on one, or "
@@ -652,6 +691,11 @@ constexpr std::array<Tool, 23> kTools = {{
      "Rename or move a note, rewriting [[wiki links]] to it. `name` may "
      "include folders, like `work/Plan`.",
      "id name", false, false, RenameNote},
+    {"move_notes",
+     "Move one or several notes to a folder, rewriting [[wiki links]] to them. "
+     "`folder` is created if there is none, and empty means no folder. If one "
+     "cannot be moved, none is.",
+     "ids[] folder", false, false, MoveNotes},
     {"trash_note", "Move a note to the recoverable trash.", "id", false, true,
      TrashNote},
     {"create_folder",
@@ -691,10 +735,16 @@ Json Describe(const Tool& tool) {
     const auto end = std::min(names.find(' '), names.size());
     std::string name(names.substr(0, end));
     names.remove_prefix(std::min(end + 1, names.size()));
+    const bool several = name.ends_with("[]");
+    if (several) name.resize(name.size() - 2);
     if (name.back() == '?') {
       name.pop_back();
     } else {
       required.push_back(name);
+    }
+    if (several) {
+      properties[name] = {{"type", "array"}, {"items", {{"type", "string"}}}};
+      continue;
     }
     properties[name] = {{"type", "string"}};
   }
