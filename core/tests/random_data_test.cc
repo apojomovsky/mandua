@@ -2,6 +2,9 @@
 // somebody else is read here after being spoilt at random. It may be refused,
 // and nothing else: `make memory-test` runs this too, with more of it, and
 // finds what reads or writes where it should not.
+// By another name, or this copy would take the place of that of the library,
+// which has other options.
+#define httplib httplib_of_the_test
 #include <httplib.h>
 
 #include <algorithm>
