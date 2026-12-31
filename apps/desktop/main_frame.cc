@@ -1355,8 +1355,15 @@ std::optional<std::string> MainFrame::MoveNote(const std::string& id,
     if (auto* document = documents_->FindNote(id)) {
       const std::string before = document->Session().Contents();
       renamed = document->Session().Rename(name, &relinked);
-      // Moving a note can rewrite its links.
-      if (document->Session().Contents() != before) document->Load();
+      // Moving a note can rewrite its links and its title.
+      const std::string& after = document->Session().Contents();
+      if (after != before) {
+        const auto at =
+            static_cast<std::size_t>(document->Text().GetCurrentPos());
+        document->Load();
+        document->Text().GotoPos(
+            static_cast<int>(KeepPlace(before, after, at)));
+      }
       documents_->Retitle(*document);
     } else {
       renamed = workspace_.Rename(id, name, &relinked);

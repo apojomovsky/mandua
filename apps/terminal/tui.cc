@@ -1346,7 +1346,11 @@ class Tui : public ftxui::ComponentBase {
       if (auto* tab = TabOf(item.path)) {
         const std::string before = tab->session.Contents();
         path = tab->session.Rename(name, &changed);
-        if (tab->session.Contents() != before) LoadAgain(*tab);
+        const std::string& after = tab->session.Contents();
+        if (after != before) {
+          tab->editor->Load(after, tab->session.ReadOnly(),
+                            KeepPlace(before, after, tab->editor->Cursor()));
+        }
       } else {
         path = workspace_.Rename(item.path, name, &changed);
       }

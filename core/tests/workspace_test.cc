@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/text.h"
 #include "mandua/trash.h"
 
 #include "test_directory.h"
@@ -102,7 +103,7 @@ TEST_CASE("renaming moves a note without replacing another") {
   workspace.Create("a");
   workspace.Create("b");
   REQUIRE(workspace.Rename("a", " work / Plan ") == "work/Plan");
-  REQUIRE(workspace.Read("work/Plan") == "# a\n\n");
+  REQUIRE(workspace.Read("work/Plan") == "# Plan\n\n");
   REQUIRE_FALSE(workspace.Read("a"));
   REQUIRE(workspace.Rename("work/Plan", "work/Plan") == "work/Plan");
   REQUIRE_THROWS_AS(workspace.Rename("b", "work/Plan"), std::invalid_argument);
@@ -383,4 +384,42 @@ TEST_CASE("a damaged record of the trash moves nothing outside") {
          "a.md\tb.txt\na.md\tc/\na.md\tkept.md\n";
   CHECK(workspace.RestoreLast()->path == "kept");
   CHECK(workspace.Notes() == std::vector<std::string>{"kept"});
+}
+
+TEST_CASE("renaming a note changes the title that has its old name") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  const auto renamed = [&](const std::string& text, const std::string& name) {
+    const auto id = workspace.Create("Trip plan");
+    workspace.Save(id, workspace.Read(id).value(), text);
+    const auto now = workspace.Rename(id, name);
+    auto after = workspace.Read(now).value();
+    workspace.Trash(now);
+    return after;
+  };
+  CHECK(renamed("# Trip plan\n\ntext\n", "Holidays") == "# Holidays\n\ntext\n");
+  CHECK(renamed("\n#  Trip plan \r\ntext\r\n", "work/Holidays") ==
+        "\n#  Holidays \r\ntext\r\n");
+  CHECK(renamed("# Trip plan", "Holidays") == "# Holidays");
+  // The name is the same, in another folder.
+  CHECK(renamed("# Trip plan\n", "work/Trip plan") == "# Trip plan\n");
+  // Whatever somebody wrote stays.
+  for (const std::string text :
+       {"# Trip plan of ours\n", "# trip plan\n", "## Trip plan\n",
+        "Trip plan\n", "text\n\n# Trip plan\n", "#Trip plan\n", ""}) {
+    CAPTURE(text);
+    CHECK(renamed(text, "Holidays") == text);
+  }
+}
+
+TEST_CASE("a cursor stays at its text when the text around it changes") {
+  using mandua::KeepPlace;
+  // After what changed, at the end, before it, and in it.
+  CHECK(KeepPlace("# Plan\nabc", "# Holidays\nabc", 8) == 12);
+  CHECK(KeepPlace("# Plan\nabc", "# Holidays\nabc", 10) == 14);
+  CHECK(KeepPlace("# Plan\nabc", "# Holidays\nabc", 1) == 1);
+  CHECK(KeepPlace("# Plan", "# A", 5) <= 3);
+  CHECK(KeepPlace("same", "same", 2) == 2);
+  // Never in the middle of a letter.
+  CHECK(KeepPlace("\xc3\xa1", "\xc3\xa9", 1) == 0);
 }

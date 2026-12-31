@@ -22,6 +22,7 @@
 - The window of the desktop closes at once, also if the always-on device does not answer.
 - Searching the list finds notes whatever the accents and the order of the words, some of which may be in
   the name and others in the text.
+- Renaming a note also changes the title at its top, if that was its old name.
 - When another device deletes a note that is open, it says which device did, and that the note is in the
   trash, until it is dismissed. *Restore* brings it back on all devices.
 
