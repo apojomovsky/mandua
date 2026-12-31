@@ -76,6 +76,8 @@
   notes wait for the disk too.
 - On the phone, a reminder is no longer lost, nor left on the screen after ticking its task, when something else
   changes at that very moment.
+- The terminal app sends only what changes, which makes it quicker through a slow connection: about a hundred
+  bytes for a letter in place of twenty thousand. `Ctrl+L` draws the screen again.
 
 ## 0.1.1
 
