@@ -147,6 +147,38 @@ TEST_CASE("tables are found while writing, with the place of each cell") {
         List{" | ", " |\n", "c |", "d |"});
 }
 
+TEST_CASE("cells are read as they are written") {
+  using List = std::vector<std::string>;
+  const auto texts = [](const std::string& row) {
+    List found;
+    const Block table = TableOf("| a | b | c |\n|---|---|---|\n" + row + "\n");
+    for (const Block& cell : table.children.at(1).children) {
+      std::string& text = found.emplace_back();
+      for (const Span& span : cell.spans) text += span.text;
+    }
+    return found;
+  };
+  // Two bars together have an empty cell between them.
+  CHECK(texts("| x || z |") == List{"x", "", "z"});
+  CHECK(texts("|| y | z |") == List{"", "y", "z"});
+  CHECK(texts("| x |||") == List{"x", "", ""});
+  CHECK(Places("| a | b | c |\n|---|---|---|\n| x || z |\n") ==
+        List{"a |", "b |", "c |", "x |", "| z", "z |"});
+  CHECK(texts("  x || z") == List{"x", "", "z"});
+  CHECK(texts("| `x || y` | z |") == List{"x || y", "z", ""});
+  CHECK(texts("| x || y | z |") == List{"x", "", "y"});
+  // The backslash is only for the table.
+  CHECK(texts("| `x \\| y` | b | c |") == List{"x | y", "b", "c"});
+  CHECK(texts("| [[Ana\\|she]] | b | c |") == List{"she", "b", "c"});
+  const Block table = TableOf("| a |\n|---|\n| [[Ana\\|she]] |\n");
+  CHECK(table.children.at(1).children.at(0).spans.at(0).link ==
+        TableOf("| a |\n|---|\n| [[Ana]] |\n")
+            .children.at(1)
+            .children.at(0)
+            .spans.at(0)
+            .link);
+}
+
 TEST_CASE("what is not a table to draw stays as text") {
   CHECK(ViewLive("| a | b |\n").insets.empty());
   CHECK(ViewLive("> | a | b |\n> |---|---|\n> | c | d |\n").insets.empty());

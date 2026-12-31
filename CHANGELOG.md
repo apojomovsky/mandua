@@ -65,6 +65,8 @@
 - On the phone, the text below a diagram is no longer drawn over its lines while you edit it.
 - The terminal app says that it copied, how many settings are below and in which mode you are while typing. The
   language is the first setting, and on quitting the cursor is yours again.
+- Tables show what the note says: an empty cell written as `||` no longer moves the ones after it under
+  another column, code shows `|` without its backslash, and `[[Ana\|she]]` leads to *Ana*.
 
 ## 0.1.1
 

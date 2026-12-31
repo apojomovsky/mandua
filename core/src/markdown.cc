@@ -83,6 +83,23 @@ struct Builder {
   int bold = 0;
   int italic = 0;
   int strike = 0;
+  // Of the row being read, where its texts begin and end in the source.
+  std::vector<std::pair<std::size_t, std::size_t>> texts;
+  // Whether the target of a link goes before the text that it shows.
+  bool target = false;
+
+  [[nodiscard]] bool InCell() const { return open.back()->kind == Kind::kCell; }
+
+  // Whether there is a bar between cells at a place of the source.
+  [[nodiscard]] bool Divides(std::size_t at) const {
+    if (source[at] != '|') return false;
+    std::size_t escapes = 0;
+    while (escapes < at && source[at - escapes - 1] == '\\') ++escapes;
+    return escapes % 2 == 0 &&
+           std::none_of(texts.begin(), texts.end(), [&](const auto& text) {
+             return at >= text.first && at < text.second;
+           });
+  }
 
   // Where inline content goes without moving above earlier nested blocks.
   std::vector<Span>& Spans() {
@@ -122,6 +139,37 @@ struct Builder {
     }
   }
 };
+
+// Adds the cells of a row that are two bars together, which the parser skips
+// and makes up for at the end.
+void AddSkippedCells(const Builder& builder, Block& row) {
+  if (!row.begin || builder.texts.empty()) return;
+  const auto& source = builder.source;
+  const auto above = source.rfind('\n', *row.begin);
+  const auto begin = above == std::string_view::npos ? 0 : above + 1;
+  const auto end = std::min(source.find('\n', begin), source.size());
+  auto& cells = row.children;
+  std::vector<Side> sides;
+  for (const Block& cell : cells) sides.push_back(cell.side);
+  const std::size_t count = cells.size();
+  std::size_t bars = 0;
+  // Without a bar before the first text, that text is a cell already.
+  std::size_t before = 1;
+  for (std::size_t at = begin; at < end; ++at) {
+    if (!builder.Divides(at)) continue;
+    if (bars == 0 && builder.texts.front().first > at) before = 0;
+    ++bars;
+    if (at + 1 >= end || !builder.Divides(at + 1)) continue;
+    const std::size_t place = bars - 1 + before;
+    if (place >= count) break;
+    Block cell;
+    cell.kind = Kind::kCell;
+    cells.insert(cells.begin() + static_cast<std::ptrdiff_t>(place),
+                 std::move(cell));
+  }
+  cells.resize(count);
+  for (std::size_t i = 0; i < count; ++i) cells[i].side = sides[i];
+}
 
 // Names the date of a task in full, as this is read on any day.
 void NameDate(Block& item) {
@@ -198,6 +246,7 @@ void ColourSpans(Block& block) {
 int EnterBlock(MD_BLOCKTYPE type, void* detail, void* data) {
   auto& builder = *static_cast<Builder*>(data);
   if (type == MD_BLOCK_TH) builder.open.back()->header = true;
+  if (type == MD_BLOCK_TR) builder.texts.clear();
   const auto kind = KindOf(type);
   if (!kind) return 0;
   if (builder.open.size() > static_cast<std::size_t>(kMaxDepth)) {
@@ -245,6 +294,7 @@ int LeaveBlock(MD_BLOCKTYPE type, void*, void* data) {
   }
   if (block.kind == Kind::kCode) ColourSpans(block);
   if (block.task) NameDate(block);
+  if (block.kind == Kind::kRow) AddSkippedCells(builder, block);
   builder.open.pop_back();
   return 0;
 }
@@ -263,6 +313,12 @@ int EnterSpan(MD_SPANTYPE type, void* detail, void* data) {
     builder.style.link =
         Attribute(static_cast<MD_SPAN_WIKILINK_DETAIL*>(detail)->target);
     builder.style.wiki = true;
+    // In a table, the bar before the text that it shows is escaped.
+    const auto bar = builder.style.link.find('|');
+    if (builder.InCell() && bar != std::string::npos) {
+      builder.style.link.resize(bar);
+      builder.target = true;
+    }
   }
   if (type == MD_SPAN_IMG) {
     builder.style.image =
@@ -283,6 +339,7 @@ int LeaveSpan(MD_SPANTYPE type, void*, void* data) {
   if (type == MD_SPAN_WIKILINK) {
     builder.style.link.clear();
     builder.style.wiki = false;
+    builder.target = false;
   }
   if (type == MD_SPAN_IMG) builder.style.image.clear();
   return 0;
@@ -300,6 +357,19 @@ int Text(MD_TEXTTYPE type, const MD_CHAR* text, MD_SIZE size, void* data) {
         block->begin = static_cast<std::size_t>(text - source.data());
       }
     }
+    if (builder.InCell()) {
+      const auto begin = static_cast<std::size_t>(text - source.data());
+      builder.texts.emplace_back(begin, begin + size);
+    }
+  }
+  if (builder.target) {
+    const auto bar = piece.find('|');
+    if (bar == std::string_view::npos) return 0;
+    builder.target = false;
+    if (bar + 1 < piece.size()) {
+      builder.Add(std::string(piece.substr(bar + 1)));
+    }
+    return 0;
   }
   if (type == MD_TEXT_BR || type == MD_TEXT_SOFTBR) {
     // Strict Markdown joins the lines at some of these.
@@ -310,6 +380,14 @@ int Text(MD_TEXTTYPE type, const MD_CHAR* text, MD_SIZE size, void* data) {
     builder.Add(Decode(piece));
   } else if (type == MD_TEXT_NULLCHAR) {
     builder.Add("\xEF\xBF\xBD");
+  } else if (type == MD_TEXT_CODE && builder.InCell()) {
+    // The backslash is of the table, not of the code.
+    std::string code(piece);
+    for (std::size_t at = 0; (at = code.find("\\|", at)) != std::string::npos;
+         ++at) {
+      code.erase(at, 1);
+    }
+    builder.Add(std::move(code));
   } else {
     builder.Add(std::string(piece));
   }
