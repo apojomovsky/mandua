@@ -223,6 +223,12 @@ with any new program that can change them.
 Something is not right? On Linux, `mandua status` checks your setup and says how to fix what it
 finds.
 
+## Code signing policy and privacy
+
+Mandu'a sends nothing to its authors nor to anybody, except what you ask it to: see
+[Privacy](docs/privacy.md). Which downloads are signed, and who approves them, is in the
+[code signing policy](docs/signing.md).
+
 ## Taking part
 
 The most useful help now is telling how it goes, above all on Android phones and on different
