@@ -103,6 +103,16 @@ struct App {
     return false;
   }
 
+  // Waits for the first synchronization to be asked for, which happens
+  // apart while the page of the recovery key is already shown.
+  bool Asked() const {
+    for (int i = 0; i < 1000; ++i) {
+      if (requests > 0) return true;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+  }
+
   void Type(const std::string& text) const {
     for (const char c : text) tui->OnEvent(Event::Character(c));
   }
@@ -179,6 +189,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     app.Type("orse");
     app.Press(Event::Return);
     REQUIRE(app.Shows("Save your recovery key"));
+    REQUIRE(app.Asked());
     CHECK(app.requests == 1);
 
     // It cannot be lost by leaving.
