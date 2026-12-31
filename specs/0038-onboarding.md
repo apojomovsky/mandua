@@ -30,7 +30,7 @@ Not included: synchronizing over the internet, a phone with a phone, a tutorial,
 | Connect to Server | *Connect an Always-On Device* for one; *Connect a Device* for the others; on the first run, *Connect My Phone* or *Connect My Computer* |
 | Start Fresh | *Start Here* |
 | Synced | *Up to date* |
-| Offline | *Not reachable now* |
+| Offline | *Not connected* |
 | Recovery key | *Recovery sheet* |
 
 ## First run

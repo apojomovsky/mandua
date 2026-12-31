@@ -384,9 +384,11 @@ Json SyncNow(const SyncNotes& sync) {
         "in the "
         "app, or `mandua connect` in a terminal.");
   }
+  Json left = Json::array();
+  for (const auto& file : report->pending) left.push_back(InALine(file));
   return {{"sent", report->uploaded},       {"received", report->downloaded},
           {"merged", report->merged},       {"trashed", report->trashed},
-          {"conflicts", report->conflicts}, {"pending", report->pending}};
+          {"conflicts", report->conflicts}, {"pending", left}};
 }
 
 // As the word in a note, without its name.

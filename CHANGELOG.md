@@ -10,7 +10,12 @@
   look again or to choose another one. It used to begin with a new, empty one.
 - Synchronizing with a disk that is disconnected meanwhile never deletes notes from your other
   devices.
+- Files that cannot be sent or received, such as those over 32 MB, are named with the reason. The apps
+  used to say that everything was up to date.
+- When the synchronization has trouble, choosing its state says what is wrong, that your notes are safe
+  and what to do. Its words are no longer cut.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
+- The window of the desktop closes at once, also if the always-on device does not answer.
 - Searching the list finds notes whatever the accents and the order of the words, some of which may be in
   the name and others in the text.
 
