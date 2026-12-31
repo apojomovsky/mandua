@@ -103,4 +103,18 @@ class Joiner {
  */
 std::optional<ServerAccess> NeedsPassphrase(const std::filesystem::path& root);
 
+/** @brief Tells whether another device removed this one, as far as it knows.
+ * @param root Notes directory.
+ * @return False once it is connected again, or if what it keeps cannot be read.
+ */
+[[nodiscard]] bool WasRemoved(const std::filesystem::path& root);
+
+/** @brief Tells whether a folder has to go through Setup before it can show or
+ * add devices, as it was never connected, was removed or needs its passphrase.
+ * @param root Notes directory.
+ * @return False also if what the folder keeps cannot be read, which whoever
+ *   tries then tells.
+ */
+[[nodiscard]] bool MustConnect(const std::filesystem::path& root);
+
 }  // namespace mandua::sync

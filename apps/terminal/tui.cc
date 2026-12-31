@@ -49,6 +49,7 @@
 #include "mandua/recent_notes.h"
 #include "mandua/saving_pause.h"
 #include "mandua/settings.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/tasks_view.h"
@@ -2411,7 +2412,10 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void SetUpSync() { OpenPanel(SetupPanel::Purpose::kConnect); }
-  void AddDevice() { OpenPanel(SetupPanel::Purpose::kShare); }
+  void AddDevice() {
+    if (sync::MustConnect(workspace_.Root())) return SetUpSync();
+    OpenPanel(SetupPanel::Purpose::kShare);
+  }
 
   void OpenPanel(SetupPanel::Purpose purpose) {
     if (!Save()) return;
@@ -2434,7 +2438,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Devices() {
-    if (!sync::DeviceJob(workspace_.Root()).ready()) return SetUpSync();
+    if (sync::MustConnect(workspace_.Root())) return SetUpSync();
     if (!Save()) return;
     status_.clear();
     devices_ = std::make_shared<DevicesPanel>(workspace_.Root(), host_.wake);

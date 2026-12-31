@@ -265,7 +265,7 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
 
   app.Command("Add Another");
-  CHECK(app.Shows("Connect an always-on device first"));
+  CHECK(app.Shows("Connect your always-on device"));
 }
 
 TEST_CASE("terminal setup: a new folder can start here, and remembers it") {
@@ -433,6 +433,22 @@ TEST_CASE("terminal setup: a removed device is led to connecting again") {
   app.Press(Event::Return);
   CHECK(app.Says("Connect your always-on device"));
   CHECK(app.requests == 0);
+}
+
+TEST_CASE("terminal devices: the passphrase of an update comes first") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  server.Connect(folder.Path(), kPassphrase);
+  // As version 0.1.0 left it.
+  auto config = mandua::sync::LoadConfig(folder.Path()).value();
+  config.key.joining.clear();
+  mandua::sync::SaveConfig(folder.Path(), config);
+  for (const char* command : {"Devices", "Add Another Device"}) {
+    CAPTURE(command);
+    const App app(folder.Path());
+    app.Command(command);
+    CHECK(app.Says("Enter your passphrase once"));
+  }
 }
 
 TEST_CASE("terminal setup: what was left out is listed, and tried again") {

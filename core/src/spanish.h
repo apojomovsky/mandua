@@ -468,6 +468,12 @@ inline constexpr Translation kSpanishTexts[] = {
      "needed.",
      "Se conectó con una versión anterior: solo hace falta tu frase de "
      "contraseña."},
+    {"It was removed from your devices, so nothing is sent or received. Its "
+     "notes are still here. To synchronize again, open Add Another Device on "
+     "one of the others, and paste here the code that it shows.",
+     "Se quitó de tus dispositivos, así que no envía ni recibe nada. Sus notas "
+     "siguen aquí. Para volver a sincronizar, abre Agregar otro dispositivo en "
+     "uno de los demás y pega aquí el código que muestra."},
     {"It was updated, and asks for it once. Until then nothing is sent or "
      "received.",
      "Se actualizó y la pide una sola vez. Hasta entonces no se envía ni se "

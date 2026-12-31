@@ -44,6 +44,8 @@ struct SetupState {
   /** @brief Whether the folder was connected already, with a version that did
    * not keep all that this one needs. */
   bool again = false;
+  /** @brief Whether another device removed this one. */
+  bool removed = false;
   /** @brief Recovery key to show; only in kRecovery. */
   std::string recovery_key;
   /** @brief Whether the folder was configured. */

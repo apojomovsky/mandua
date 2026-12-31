@@ -32,6 +32,7 @@
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/devices.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/tasks.h"
@@ -1291,6 +1292,7 @@ class Notebook::Impl {
     const std::lock_guard lock(status_mutex_);
     const bool idle = status_.state == sync::AutoState::kIdle;
     Json state = {{"connected", connected},
+                  {"mustConnect", sync::MustConnect(root_)},
                   {"state", NameOf(status_.state)},
                   {"label", connected ? sync::StatusLabel(
                                             status_, settings_.auto_sync,
