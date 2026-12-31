@@ -128,38 +128,33 @@ wxTextCtrl* TaskCard::MakeField(const wxString& name, long style) {
 }
 
 void TaskCard::Open(TaskDetails task, const wxString& date) {
-  Forget();
   open_ = true;
-  seen_ = std::move(task);
-  add_->Clear();
-  text_->ChangeValue(Utf(seen_.text));
-  note_->ChangeValue(Utf(seen_.note));
-  MatchSteps();
-  for (std::size_t i = 0; i < steps_.size(); ++i) {
-    steps_[i].text->ChangeValue(Utf(seen_.steps[i].text));
-  }
-  Fill(seen_);
+  form_ = TaskForm(std::move(task));
   date_->SetLabel(date.empty() ? Tr("Set Date...") : date);
+  Fill();
   Show();
 }
 
 void TaskCard::Update(TaskDetails task, const wxString& date) {
   if (!open_) return;
   date_->SetLabel(date.empty() ? Tr("Set Date...") : date);
-  // Writing it finds out what changed.
-  if (busy_ || conflict_ || Pending()) return;
-  const TaskDetails before = std::exchange(seen_, std::move(task));
-  Fill(before);
+  if (busy_ || form_.Question()) return;
+  Read();
+  // Writing what is typed finds out what changed.
+  if (form_.Pending()) return;
+  form_.Adopt(std::move(task));
+  Fill();
 }
 
 void TaskCard::Forget() {
   open_ = false;
-  conflict_.reset();
+  form_ = TaskForm();
   Hide();
 }
 
 void TaskCard::MatchSteps() {
-  while (steps_.size() > seen_.steps.size()) {
+  const std::size_t count = form_.Seen().steps.size();
+  while (steps_.size() > count) {
     const StepRow row = steps_.back();
     steps_.pop_back();
     // It may be in the middle of telling something.
@@ -171,84 +166,74 @@ void TaskCard::MatchSteps() {
       });
     }
   }
-  while (steps_.size() < seen_.steps.size()) {
+  while (steps_.size() < count) {
+    const std::size_t index = steps_.size();
     StepRow row{};
     row.tick = new wxCheckBox(this, wxID_ANY, "");
-    row.text = MakeField(wxString());
+    row.text = MakeField(Tr("Step {0}", index + 1));
     row.text->SetHint(Tr("Without text it is removed"));
     row.date = new wxStaticText(this, wxID_ANY, "");
     row.date->SetFont(UiFont(10.5));
-    row.tick->Bind(wxEVT_CHECKBOX, [this, tick = row.tick](wxCommandEvent&) {
-      CallAfter([this, tick] {
+    row.tick->Bind(wxEVT_CHECKBOX, [this, index](wxCommandEvent&) {
+      CallAfter([this, index] {
         if (!open_) return;
-        const bool ready = Commit();
-        // Others may have gone meanwhile.
-        const auto now = std::find_if(steps_.begin(), steps_.end(),
-                                      [tick](const StepRow& one) {
-                                        return one.tick == tick;
-                                      });
-        if (ready && now != steps_.end()) {
-          Write({Part::kTick, "",
-                 static_cast<std::size_t>(now - steps_.begin())});
+        // Before writing anything else, which may move the steps.
+        if (index < form_.Seen().steps.size()) {
+          Read();
+          Write({Part::kTick, "", index});
         }
         // As it is, if it was not written.
-        Fill(seen_);
+        Fill();
       });
     });
     steps_.push_back(row);
   }
 }
 
-void TaskCard::Fill(const TaskDetails& before) {
-  const auto put = [](wxTextCtrl* field, const std::string& old,
-                      const std::string& now) {
+void TaskCard::Read() {
+  auto& fields = form_.fields;
+  fields.text = text_->GetValue().utf8_string();
+  fields.note = note_->GetValue().utf8_string();
+  for (std::size_t i = 0; i < steps_.size(); ++i) {
+    fields.steps[i] = steps_[i].text->GetValue().utf8_string();
+  }
+  fields.add = add_->GetValue().utf8_string();
+}
+
+void TaskCard::Fill() {
+  const auto put = [](wxTextCtrl* field, const std::string& now) {
     const wxString value = Utf(now);
-    if (field->GetValue() != Utf(old) || field->GetValue() == value) return;
+    if (field->GetValue() == value) return;
     const long at = field->GetInsertionPoint();
     field->ChangeValue(value);
     field->SetInsertionPoint(std::min(at, field->GetLastPosition()));
   };
-  put(text_, before.text, seen_.text);
-  put(note_, before.note, seen_.note);
   MatchSteps();
+  put(text_, form_.fields.text);
+  put(note_, form_.fields.note);
+  put(add_, form_.fields.add);
   for (std::size_t i = 0; i < steps_.size(); ++i) {
-    const TaskStep& step = seen_.steps[i];
+    const TaskStep& step = form_.Seen().steps[i];
     const StepRow& row = steps_[i];
-    if (i < before.steps.size()) {
-      put(row.text, before.steps[i].text, step.text);
-    } else {
-      row.text->ChangeValue(Utf(step.text));
-    }
+    put(row.text, form_.fields.steps[i]);
     row.tick->SetValue(step.done);
     NameIt(row.tick, Utf(step.text));
-    NameIt(row.text, Tr("Step {0}", i + 1));
     row.date->SetLabel(step.due ? Utf(DateLabel(*step.due, Now())) : "");
   }
 }
 
-std::optional<DetailChange> TaskCard::Pending() const {
-  const auto typed = [](const wxTextCtrl* field) {
-    return field->GetValue().utf8_string();
-  };
-  if (typed(text_) != seen_.text)
-    return DetailChange{Part::kText, typed(text_)};
-  if (typed(note_) != seen_.note)
-    return DetailChange{Part::kNote, typed(note_)};
-  // From the last one, as those that are removed change the next numbers.
-  for (std::size_t i = std::min(steps_.size(), seen_.steps.size()); i-- > 0;) {
-    const auto text = typed(steps_[i].text);
-    if (text != seen_.steps[i].text) return DetailChange{Part::kStep, text, i};
-  }
-  if (!add_->IsEmpty()) {
-    return DetailChange{Part::kStep, typed(add_), seen_.steps.size()};
-  }
-  return std::nullopt;
+wxString TaskCard::Unsaved() {
+  if (!open_) return "";
+  Read();
+  const auto change = form_.Pending();
+  return change ? Utf(change->text) : wxString();
 }
 
 bool TaskCard::Commit() {
   if (!open_) return true;
-  if (busy_ || conflict_) return false;
-  while (const auto change = Pending()) {
+  if (busy_ || form_.Question()) return false;
+  Read();
+  while (const auto change = form_.Pending()) {
     if (!Write(*change)) return false;
   }
   return true;
@@ -256,79 +241,26 @@ bool TaskCard::Commit() {
 
 bool TaskCard::Write(const DetailChange& change) {
   busy_ = true;
-  auto outcome = handlers_.change(seen_, change);
+  const auto outcome = handlers_.change(form_.Seen(), change);
   busy_ = false;
   if (!outcome) return false;
   if (outcome->kind == DetailOutcome::Kind::kGone) {
-    const wxString typed = Utf(change.text);
     Forget();
-    handlers_.gone(typed);
+    handlers_.gone(Utf(change.text));
     return false;
   }
-  if (outcome->kind == DetailOutcome::Kind::kConflict) {
-    Ask(*outcome);
-    return false;
-  }
-  const TaskDetails before = std::exchange(seen_, std::move(outcome->task));
-  // What was typed there is written, and may be shown another way.
-  if (change.kind == Part::kText) {
-    text_->ChangeValue(Utf(seen_.text));
-  } else if (change.kind == Part::kNote) {
-    note_->ChangeValue(Utf(seen_.note));
-  } else if (change.kind == Part::kStep) {
-    const auto steps = before.steps.size();
-    if (change.step >= steps) {
-      add_->Clear();
-    } else if (seen_.steps.size() < steps) {
-      // Those after it take the place of the one before each.
-      const auto gone = steps_[change.step];
-      steps_.erase(steps_.begin() + static_cast<std::ptrdiff_t>(change.step));
-      steps_.push_back(gone);
-      TaskDetails moved = before;
-      moved.steps.erase(moved.steps.begin() +
-                        static_cast<std::ptrdiff_t>(change.step));
-      Fill(moved);
-      handlers_.resized();
-      return true;
-    } else {
-      steps_[change.step].text->ChangeValue(
-          Utf(seen_.steps[std::min(change.step, seen_.steps.size() - 1)].text));
-    }
-  }
-  Fill(before);
+  form_.Take(change, *outcome);
+  Fill();
   handlers_.resized();
-  return true;
-}
-
-void TaskCard::Ask(const DetailOutcome& outcome) {
-  conflict_ = outcome.change;
-  const TaskDetails before = std::exchange(seen_, outcome.task);
-  Fill(before);
-  question_->SetLabel(
-      outcome.other.empty()
-          ? Tr("This was removed meanwhile, here or on another device.")
-          : Tr("This changed meanwhile, here or on another device. Now it "
-               "says: {0}",
-               Utf(outcome.other)));
-  handlers_.resized();
+  if (!form_.Question()) return true;
   mine_->SetFocus();
+  return false;
 }
 
 void TaskCard::Choose(bool mine) {
-  if (!conflict_) return;
-  DetailChange change = *std::exchange(conflict_, std::nullopt);
-  const std::size_t step = change.step;
-  if (mine) {
-    // A step that is gone is written again as a new one.
-    change.step = std::min(step, seen_.steps.size());
-    if (!Write(change)) return;
-  } else if (change.kind == Part::kText) {
-    text_->ChangeValue(Utf(seen_.text));
-  } else if (change.kind == Part::kNote) {
-    note_->ChangeValue(Utf(seen_.note));
-  } else if (step < steps_.size()) {
-    steps_[step].text->ChangeValue(Utf(seen_.steps[step].text));
-  }
+  const auto change = form_.Choose(mine);
+  Fill();
+  if (change && !Write(*change)) return;
   handlers_.resized();
   text_->SetFocus();
 }
@@ -357,7 +289,9 @@ void TaskCard::Step(int delta) {
 void TaskCard::HandleKey(wxKeyEvent& event) {
   const int key = event.GetKeyCode();
   const bool control = event.GetModifiers() == wxMOD_CONTROL;
-  if (key == WXK_ESCAPE) return handlers_.close();
+  if (key == WXK_ESCAPE) {
+    return form_.Question() ? mine_->SetFocus() : handlers_.close();
+  }
   if (control && (key == WXK_RETURN || key == WXK_NUMPAD_ENTER)) {
     if (Commit()) handlers_.note();
     return;
@@ -371,10 +305,12 @@ void TaskCard::HandleKey(wxKeyEvent& event) {
     return;
   }
   if (control && key == 'Z') {
-    if (conflict_) return;
+    if (form_.Question()) return;
     // First what was typed and is not written.
-    if (Pending()) return Open(TaskDetails(seen_), date_->GetLabel());
-    return handlers_.undo();
+    Read();
+    if (!form_.Pending()) return handlers_.undo();
+    form_.Reset();
+    return Fill();
   }
   event.Skip();
 }
@@ -392,12 +328,13 @@ void TaskCard::Restyle() {
 int TaskCard::Fit(int width) {
   Lines lines(this, width);
   const int line = text_->GetBestSize().GetHeight();
-  const bool asks = conflict_.has_value();
+  const auto question = form_.Question();
+  const bool asks = question.has_value();
   question_->Show(asks);
   mine_->Show(asks);
   other_->Show(asks);
   if (asks) {
-    question_->SetLabel(question_->GetLabel());
+    question_->SetLabel(Utf(*question));
     question_->Wrap(lines.width_);
     lines.Whole(question_, question_->GetBestSize().GetHeight());
     int left = lines.left_;
@@ -409,8 +346,8 @@ int TaskCard::Fit(int width) {
     lines.top_ += line + lines.gap_;
   }
   // Until somebody chooses, there is nothing else to do.
-  for (wxWindow* one : std::initializer_list<wxWindow*>{text_, note_, add_,
-                                                        date_, open_note_}) {
+  for (wxWindow* one : std::initializer_list<wxWindow*>{
+           text_, note_, add_, date_, open_note_, close_}) {
     one->Enable(!asks);
   }
   lines.Whole(text_, line);
@@ -448,8 +385,8 @@ int TaskCard::Fit(int width) {
   add_->SetSize(lines.left_ + tick, lines.top_,
                 std::max(1, lines.width_ - tick), line);
   lines.top_ += line + lines.gap_;
-  more_->Show(seen_.more);
-  if (seen_.more) lines.Whole(more_, more_->GetBestSize().GetHeight());
+  more_->Show(form_.Seen().more);
+  if (form_.Seen().more) lines.Whole(more_, more_->GetBestSize().GetHeight());
   // The date at the left and the others at the right, or below it.
   const int date = date_->GetBestSize().GetWidth();
   const int note = open_note_->GetBestSize().GetWidth();

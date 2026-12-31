@@ -133,7 +133,8 @@ the phone it comes from below.
 | Its steps, and *Add a step...* | The checkboxes indented below it |
 
 - `Tab` goes from one part to the next, `Esc` closes it, `Ctrl+Z` undoes, and `Ctrl+Enter` or `O`
-  opens its note, as *Open Note* does. The keys are the same on the desktop and in the terminal.
+  opens its note, as *Open Note* does. The keys are the same on the desktop and in the terminal,
+  but for `Ctrl+Enter`, which terminals do not send. `O` works on a row, not while typing.
 - **It saves by itself**, on leaving a part. Each change writes only that part: every other byte of
   the file stays, also what is below a step.
 - A step without text is removed, with what is below it. Undoing brings it back.

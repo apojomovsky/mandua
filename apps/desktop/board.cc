@@ -223,6 +223,16 @@ void MainFrame::FillBoard(bool stay) {
   if (board_.Scope().kind == Scope::kToday) content.more = Utf(LongDay(day_));
   content.rows = board_.Rows();
   content.open = FindOpen();
+  TaskCard& card = board_panel_->Card();
+  if (!open_in_.empty() && !content.open && !card.Busy()) {
+    // It is gone, or belongs to another list now.
+    const wxString typed = card.Unsaved();
+    const bool focused = card.IsDescendant(wxWindow::FindFocus());
+    card.Forget();
+    open_in_.clear();
+    if (focused) board_panel_->Focus();
+    if (!typed.empty()) KeepTyped(typed);
+  }
   board_panel_->Show(std::move(content), stay);
 
   std::vector<ListItem> items;
@@ -372,6 +382,10 @@ void MainFrame::LoseTask(const wxString& typed) {
   open_in_.clear();
   RefreshSidebar();
   board_panel_->Focus();
+  KeepTyped(typed);
+}
+
+void MainFrame::KeepTyped(const wxString& typed) {
   if (typed.empty() || !wxTheClipboard->Open()) {
     return Report(Tr("That task is not there any more"), /*warning=*/true);
   }

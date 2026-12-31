@@ -69,6 +69,7 @@
 #include "terminal/preview.h"
 #include "terminal/setup_panel.h"
 #include "terminal/table_panel.h"
+#include "terminal/task_panel.h"
 #include "terminal/trash_panel.h"
 
 namespace mandua {
@@ -641,6 +642,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kSetup) return panel_;
     if (mode_ == Mode::kDevices) return devices_;
     if (mode_ == Mode::kTable) return table_;
+    if (mode_ == Mode::kBoard) return task_;
     if (mode_ == Mode::kDate) {
       using Part = DatePicker::Part;
       if (picker_->Where() == Part::kList) {
@@ -822,7 +824,7 @@ class Tui : public ftxui::ComponentBase {
             Tr("⏎ open  Space tick  a add a task  n new note  Esc notes  "
                "Ctrl+G tasks");
       } else {
-        if (status_.empty()) {
+        if (status_.empty() && !task_) {
           prompt = text(" " + Tr("⏎ open  Space tick  Ctrl+E date  a add  "
                                  "m move  u undo")) |
                    color(Colours().muted);
@@ -835,6 +837,7 @@ class Tui : public ftxui::ComponentBase {
         if (!scope.id.empty()) keys += "  " + Tr("o as a note");
         keys += "  " + Tr("Esc notes");
       }
+      if (task_) keys = task_->Keys();
     } else if (mode_ == Mode::kTrash) {
       prompt = trash_->Prompt();
       keys = trash_->Keys();
@@ -968,7 +971,7 @@ class Tui : public ftxui::ComponentBase {
                                  landing_ ? landing_->box : Box{0, -1, 0, -1});
     // What is open over a list, and what is typed below it, have their own.
     if (mode_ != Mode::kList && mode_ != Mode::kLinks &&
-        mode_ != Mode::kBoard) {
+        (mode_ != Mode::kBoard || task_)) {
       return canvas;
     }
     return std::make_shared<WithCursor>(std::move(canvas), &cursor_box_);
@@ -1880,6 +1883,19 @@ class Tui : public ftxui::ComponentBase {
       return CloseTable();
     }
     if (mode_ == Mode::kDate) return HandleDate(std::move(event));
+    if (mode_ == Mode::kBoard && task_) {
+      const bool elsewhere = event == Event::F10 || event == kMenuKey ||
+                             event == Event::CtrlG || event == Event::CtrlP ||
+                             event == Event::CtrlB || IsHomeKey(code) ||
+                             code == "\x1bn";
+      if (!elsewhere) {
+        // It may be closed by the key.
+        const auto task = task_;
+        task->OnEvent(std::move(event));
+        return;
+      }
+      if (!CloseTask()) return;
+    }
     if (event == Event::F10 || event == kMenuKey) return OpenMenu();
     if (event == Event::CtrlE) return SetDate();
     if (event == Event::CtrlG) return Tasks();
@@ -2281,6 +2297,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kSetup) return panel_->Paste(std::move(text));
     if (mode_ == Mode::kDevices) return devices_->Paste(std::move(text));
     if (mode_ == Mode::kTable) return table_->Paste(text);
+    if (mode_ == Mode::kBoard && task_) return task_->Paste(text);
     if (mode_ == Mode::kEditor) return tab_->editor->Paste(text);
     const auto field = mode_ == Mode::kSearch    ? search_
                        : mode_ == Mode::kName    ? name_
@@ -4138,6 +4155,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void ShowTasks(const TaskScope& scope) {
+    if (!CloseTask()) return;
     if (!tab_->session.Id().empty()) tab_->editor->FinishDate();
     if (!Save()) return;
     tab_->editor->SetEditing(false);
@@ -4151,6 +4169,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void LeaveBoard() {
+    if (!CloseTask()) return;
     mode_ = Mode::kList;
     status_.clear();
     board_.Show({}, Now());
@@ -4328,6 +4347,92 @@ class Tui : public ftxui::ComponentBase {
     if (board_at_ >= count) board_at_ = count - 1;
     if (!Actionable(board_at_)) StepBoard(1);
     if (!Actionable(board_at_)) StepBoard(-1);
+    FollowTask();
+  }
+
+  // The task that is open in its place ---------------------------------------
+
+  void OpenTask() {
+    const auto* row = CurrentTask();
+    if (row == nullptr) return ActOnRow();
+    if (!Save()) return;
+    status_.clear();
+    auto details = board_.Open(board_at_);
+    if (!details) {
+      status_ = Tr("That task is not there any more");
+      return RefreshBoard();
+    }
+    open_in_ = row->task.id;
+    TaskPanel::Handlers handlers;
+    handlers.change = [this](const TaskDetails& seen,
+                             const DetailChange& change) {
+      return ChangeTask(seen, change);
+    };
+    handlers.gone = [this](const std::string& typed) {
+      LoseTask(typed);
+    };
+    handlers.date = [this] {
+      SetDate();
+    };
+    handlers.note = [this] {
+      OpenSelected();
+    };
+    handlers.undo = [this] {
+      UndoTask();
+    };
+    handlers.close = [this] {
+      CloseTask();
+    };
+    task_ =
+        std::make_shared<TaskPanel>(std::move(*details), std::move(handlers));
+    Add(task_);
+    FollowTask();
+  }
+
+  // Writes what was typed, and closes it unless something is left to be chosen.
+  bool CloseTask() {
+    if (!task_) return true;
+    if (!task_->Commit()) return false;
+    DropTask();
+    return true;
+  }
+
+  void DropTask() {
+    if (const auto task = std::exchange(task_, nullptr)) task->Detach();
+  }
+
+  std::optional<DetailOutcome> ChangeTask(const TaskDetails& seen,
+                                          const DetailChange& change) {
+    if (!Save()) return std::nullopt;
+    status_.clear();
+    auto outcome = board_.Change(open_in_, seen, change, Now());
+    AdoptAll();
+    Relist();
+    board_at_ = board_.RowOf(open_in_, outcome.task).value_or(board_at_);
+    return outcome;
+  }
+
+  void LoseTask(const std::string& typed) {
+    DropTask();
+    status_ = Tr("That task is not there any more");
+    if (typed.empty() || !host_.copy) return;
+    host_.copy(typed);
+    status_ =
+        Tr("That task is not there any more. What you wrote can be pasted");
+  }
+
+  // Goes to the row of the open task, and shows what it says now.
+  void FollowTask() {
+    if (!task_ || task_->Busy()) return;
+    auto now = board_.Again(open_in_, task_->Seen());
+    const auto row = now ? board_.RowOf(open_in_, *now) : std::nullopt;
+    if (!row) {
+      const std::string typed = task_->Unsaved();
+      return now && typed.empty() ? DropTask() : LoseTask(typed);
+    }
+    board_at_ = *row;
+    const auto& due = board_.Rows()[*row].task.task.due;
+    task_->Update(std::move(*now), due ? DateLabel(*due, Now()) : "");
   }
 
   // Whether a row can be selected.
@@ -4353,14 +4458,8 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
-  // Changes files, and then the tabs that show them.
-  template <typename Action>
-  void EditBoard(Action action) {
-    if (!Save()) return;
-    status_.clear();
-    const auto* row = CurrentTask();
-    const std::string title = row != nullptr ? row->title : "";
-    const bool done = action();
+  // Shows in the tabs what was written in their files.
+  void AdoptAll() {
     for (auto* tab : AllTabs()) {
       if (!tab->session.Refresh()) continue;
       if (tab->session.Id().empty()) {
@@ -4371,9 +4470,20 @@ class Tui : public ftxui::ComponentBase {
         tab->editor->Adopt(tab->session.Contents());
       }
     }
+  }
+
+  // Changes files, and then the tabs that show them.
+  template <typename Action>
+  void EditBoard(Action action) {
+    if (!Save()) return;
+    status_.clear();
+    const auto* row = CurrentTask();
+    const std::string title = row != nullptr ? row->title : "";
+    const bool done = action();
+    AdoptAll();
     Relist();
     // The same one, if it moved a little.
-    for (std::size_t i = 0; i < board_.Rows().size(); ++i) {
+    for (std::size_t i = 0; !task_ && i < board_.Rows().size(); ++i) {
       if (Actionable(i) && board_.Rows()[i].title == title) {
         board_at_ = i;
         break;
@@ -4416,6 +4526,7 @@ class Tui : public ftxui::ComponentBase {
     if (row == nullptr) return ActOnRow();
     const DueTask due = row->task;
     LeaveBoard();
+    if (mode_ == Mode::kBoard) return;
     query_.clear();
     Show(due.id);
     if (tab_->session.Id() != due.id) return;
@@ -4438,6 +4549,8 @@ class Tui : public ftxui::ComponentBase {
     } else if (key == " ") {
       TickSelected();
     } else if (event == Event::Return) {
+      OpenTask();
+    } else if (key == "o" && CurrentTask() != nullptr) {
       OpenSelected();
     } else if (event == Event::CtrlZ || key == "u") {
       gone_.empty() ? UndoTask() : RestoreList();
@@ -4493,8 +4606,19 @@ class Tui : public ftxui::ComponentBase {
       return StepBoard(mouse.button == Mouse::WheelUp ? -1 : 1);
     }
     if (mouse.button != Mouse::Left || mouse.motion != Mouse::Pressed) return;
-    const auto row =
+    if (task_ && task_box_.Contain(mouse.x, mouse.y)) {
+      const auto task = task_;
+      return task->Point(mouse);
+    }
+    auto row =
         board_top_ + static_cast<std::size_t>(mouse.y - board_box_.y_min);
+    if (task_) {
+      const bool same = row == board_at_;
+      if (mouse.y > task_box_.y_max) {
+        row -= static_cast<std::size_t>(task_box_.y_max - task_box_.y_min + 1);
+      }
+      if (!CloseTask() || same) return;
+    }
     if (!Actionable(row)) return;
     board_at_ = row;
     const int x = mouse.x - board_box_.x_min;
@@ -4504,7 +4628,7 @@ class Tui : public ftxui::ComponentBase {
     if (x < when_column_ && x >= when_column_ - ftxui::string_width(when)) {
       return SetDate();
     }
-    OpenSelected();
+    OpenTask();
   }
 
   Element BoardBody(const ftxui::Box& box) {
@@ -4519,6 +4643,16 @@ class Tui : public ftxui::ComponentBase {
     const std::size_t first = board_at_ <= 1 ? 0 : board_at_;
     board_top_ = std::min(board_top_, first);
     if (board_at_ >= board_top_ + height) board_top_ = board_at_ - height + 1;
+    Element open;
+    if (task_) {
+      open = task_->Draw(columns);
+      open->ComputeRequirement();
+      // Its row and all of it, if they fit.
+      const auto high = static_cast<std::size_t>(open->requirement().min_y) + 1;
+      if (board_at_ + high > board_top_ + height) {
+        board_top_ = high >= height ? board_at_ : board_at_ + high - height;
+      }
+    }
     int when_width = 0;
     for (const auto& row : rows) {
       if (row.kind != Kind::kTask && row.kind != Kind::kNote) continue;
@@ -4574,9 +4708,12 @@ class Tui : public ftxui::ComponentBase {
                      text("  " + row.when) | color(Colours().muted), filler()});
       } else {
         const bool done = row.task.task.done;
-        auto title = text(Shorten(Printable(row.title), title_width));
+        const std::string steps = row.steps.empty() ? "" : "  " + row.steps;
+        auto title = text(
+            Shorten(Printable(row.title), title_width - string_width(steps)));
         if (done) title = title | color(Colours().muted) | strikethrough;
-        title = hbox({std::move(title), filler()}) |
+        title = hbox({std::move(title), text(steps) | color(Colours().muted),
+                      filler()}) |
                 size(WIDTH, EQUAL, title_width);
         const std::string when = WhenOf(row);
         const int blanks = when_width - string_width(when);
@@ -4593,6 +4730,10 @@ class Tui : public ftxui::ComponentBase {
       }
       if (i == board_at_) line = line | bold | Picked() | reflect(cursor_box_);
       shown.push_back(std::move(line));
+      if (i == board_at_ && open) {
+        shown.push_back(std::move(open) | reflect(task_box_) | yframe |
+                        size(HEIGHT, LESS_THAN, static_cast<int>(height)));
+      }
     }
     return vbox(std::move(shown));
   }
@@ -5007,7 +5148,8 @@ class Tui : public ftxui::ComponentBase {
       return;
     }
     if (Editing()) tab_->editor->FinishDate();
-    if (Save() || quit_armed_) {
+    const bool closed = CloseTask();
+    if ((closed && Save()) || quit_armed_) {
       quit_done_ = true;
       return quit_();
     }
@@ -5708,6 +5850,10 @@ class Tui : public ftxui::ComponentBase {
   std::shared_ptr<SetupPanel> panel_;
   std::shared_ptr<DevicesPanel> devices_;
   std::shared_ptr<TablePanel> table_;
+  // The task that is open in its place, and its note.
+  std::shared_ptr<TaskPanel> task_;
+  std::string open_in_;
+  ftxui::Box task_box_{0, -1, 0, -1};
   std::unique_ptr<TrashPanel> trash_;
   // The deletion that was just made, until another key is pressed.
   std::string gone_;

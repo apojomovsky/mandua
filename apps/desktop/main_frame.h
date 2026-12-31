@@ -204,6 +204,8 @@ class MainFrame : public wxFrame {
   std::optional<DetailOutcome> ChangeOpen(const TaskDetails& seen,
                                           const DetailChange& change);
   void LoseTask(const wxString& typed);
+  // Says that the task is gone, with what was typed in the clipboard.
+  void KeepTyped(const wxString& typed);
   TaskCard::Handlers CardHandlers();
   // Index of the row of the open task.
   [[nodiscard]] std::optional<std::size_t> FindOpen();

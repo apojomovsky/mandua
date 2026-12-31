@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "mandua/task_details.h"
+#include "mandua/task_form.h"
 
 namespace mandua::gui {
 
@@ -63,6 +64,12 @@ class TaskCard : public wxPanel {
    */
   bool Commit();
 
+  /** @brief Gets what is typed and not written. @return Empty if nothing. */
+  [[nodiscard]] wxString Unsaved();
+
+  /** @brief Tells whether it is writing right now. @return True meanwhile. */
+  [[nodiscard]] bool Busy() const { return busy_; }
+
   /** @brief Hides it, whatever was typed. */
   void Forget();
 
@@ -70,7 +77,7 @@ class TaskCard : public wxPanel {
   [[nodiscard]] bool IsOpen() const { return open_; }
 
   /** @brief Gets the task as it was last read. */
-  [[nodiscard]] const TaskDetails& Seen() const { return seen_; }
+  [[nodiscard]] const TaskDetails& Seen() const { return form_.Seen(); }
 
   /** @brief Places what is in it.
    * @param width How wide it is.
@@ -94,13 +101,10 @@ class TaskCard : public wxPanel {
   wxTextCtrl* MakeField(const wxString& name, long style = 0);
   // Has as many rows as steps there are.
   void MatchSteps();
-  // Writes in the fields what the task says, but not in those that were
-  // changed since `before`.
-  void Fill(const TaskDetails& before);
-  // The next change that was typed and is not written.
-  [[nodiscard]] std::optional<DetailChange> Pending() const;
+  // Takes what is typed, and shows what there is.
+  void Read();
+  void Fill();
   bool Write(const DetailChange& change);
-  void Ask(const DetailOutcome& outcome);
   void Choose(bool mine);
   // Gives the keyboard to the next part, or to the one before.
   void Step(int delta);
@@ -122,9 +126,7 @@ class TaskCard : public wxPanel {
   wxButton* date_;
   wxButton* open_note_;
   wxButton* close_;
-  TaskDetails seen_;
-  // What was typed over something that changed meanwhile.
-  std::optional<DetailChange> conflict_;
+  TaskForm form_;
   bool open_ = false;
   bool busy_ = false;
 };
