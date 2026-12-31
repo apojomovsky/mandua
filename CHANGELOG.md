@@ -65,6 +65,8 @@
 - On the phone, the text below a diagram is no longer drawn over its lines while you edit it.
 - The terminal app says that it copied, how many settings are below and in which mode you are while typing. The
   language is the first setting, and on quitting the cursor is yours again.
+- On the desktop, `Tab` stops only where something can be done, and shows where it is. `Shift+F10` and the
+  menu key open the menu of the selected note, folder or task.
 
 ## 0.1.1
 

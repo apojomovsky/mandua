@@ -126,6 +126,20 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
       if (Selectable(row)) handlers_.menu(static_cast<std::size_t>(row));
     });
   });
+  list_->Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent& event) {
+    // That of the mouse was already seen to.
+    if (event.GetPosition() != wxDefaultPosition) return;
+    if (!Selectable(selected_)) return;
+    // Selecting it again brings it into sight.
+    Select(selected_);
+    const auto row = static_cast<std::size_t>(selected_);
+    const wxRect& place = places_[row];
+    menu_place_ = list_->ClientToScreen(
+        wxPoint(place.x + Px(this, kTickWidth),
+                place.GetBottom() + 1 - list_->GetViewStart().y));
+    handlers_.menu(row);
+    menu_place_ = wxDefaultPosition;
+  });
   Restyle();
 }
 

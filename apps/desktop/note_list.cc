@@ -136,6 +136,22 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
     if (!chosen_.contains(item.key)) Forget();
     handlers_.menu(&item);
   });
+  Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent& event) {
+    // That of the mouse was already seen to.
+    if (!handlers_.menu || event.GetPosition() != wxDefaultPosition) return;
+    if (Selected()) Reveal(selected_);
+    const int below =
+        Selected() ? (selected_ + 1) * RowHeight() - GetViewStart().y : 0;
+    menu_place_ = ClientToScreen(wxPoint(Px(this, 24), below));
+    if (Selected() && !IsRemark(*Current())) {
+      const ListItem item = *Current();
+      if (!chosen_.contains(item.key)) Forget();
+      handlers_.menu(&item);
+    } else {
+      handlers_.menu(nullptr);
+    }
+    menu_place_ = wxDefaultPosition;
+  });
 }
 
 void NoteList::Press(const wxMouseEvent& event) {

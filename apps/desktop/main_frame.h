@@ -198,6 +198,8 @@ class MainFrame : public wxFrame {
   void ToggleTaskCommand();
   // The choice marked, counted from 0, is the present one.
   void Popup(const std::vector<Choice>& choices, int marked = -1);
+  // Where the next one goes on the screen, if not at the pointer.
+  wxPoint menu_place_ = wxDefaultPosition;
 
   void ApplyAppearance();
   void LayoutContent();

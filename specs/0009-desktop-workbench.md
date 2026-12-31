@@ -103,6 +103,15 @@ It tells what a click would do before it is done:
 It follows `Ctrl` without moving the mouse. A checkbox of a note that may not change, or with
 live preview off, is text.
 
+## Keyboard in the window
+
+Outside the text, `Tab` and `Shift+Tab` go through what does something: the search, the list, the
+connection, the tabs and the note. What only holds or separates other things is no stop, and every
+stop shows that it has the keys. `Enter` or `Space` in the connection does what a click does, and the
+arrows change of tab. `Shift+F10` or the menu key opens the menu of the selected row, below it.
+
+A window test goes round with `Tab`, and opens the menus of a note and of a task with the keyboard.
+
 ## Keyboard in dialogs
 
 `Tab` and the arrows go only through what can be pressed, chosen or written in. The texts of a

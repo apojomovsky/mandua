@@ -56,10 +56,13 @@ Palette::Palette(wxWindow* parent, const wxString& hint, Provider provider,
     divider_ = new wxWindow(panel, wxID_ANY, wxDefaultPosition, wxSize(1, 1),
                             wxBORDER_NONE);
     divider_->SetBackgroundColour(Colours().border);
+    divider_->DisableFocusFromKeyboard();
     peek_view_ = new SmoothView(panel);
     peek_view_->SetBackgroundColour(Colours().surface);
     peek_view_->SetMinSize(wxSize(Px(this, kPeekWidth), -1));
     peek_ = new MarkdownView(peek_view_, preview_->root, preview_->settings);
+    // It follows the list, which has the keys.
+    peek_view_->DisableFocusFromKeyboard();
     row->Add(divider_, 0, wxEXPAND);
     row->Add(peek_view_, 0, wxEXPAND);
   }

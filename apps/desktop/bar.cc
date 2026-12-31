@@ -16,6 +16,7 @@ Bar::Bar(wxWindow* parent, const Style& style)
     : wxPanel(parent), style_(style) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   Restyle();
+  SetCanFocus(false);
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
     Paint();
   });
@@ -33,6 +34,21 @@ Bar::Bar(wxWindow* parent, const Style& style)
     const auto action = link_action_;
     action();
   });
+  Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent& event) {
+    const int key = event.GetKeyCode();
+    const bool press =
+        key == WXK_RETURN || key == WXK_NUMPAD_ENTER || key == WXK_SPACE;
+    if (!press || event.HasAnyModifiers() || !item_ || !item_action_) {
+      return event.Skip();
+    }
+    item_action_();
+  });
+  for (const auto& type : {wxEVT_SET_FOCUS, wxEVT_KILL_FOCUS}) {
+    Bind(type, [this](wxFocusEvent& event) {
+      Refresh();
+      event.Skip();
+    });
+  }
 }
 
 void Bar::SetLeft(const wxString& text, const wxColour& colour, bool whole) {
@@ -103,6 +119,8 @@ int Bar::RightWidth(const Room& room) const {
 
 void Bar::SetItem(std::optional<Item> item) {
   item_ = std::move(item);
+  // GTK moves the focus by itself, and has to be told.
+  SetCanFocus(AcceptsFocusFromKeyboard());
   // The tooltip may be showing.
   if (pointed_ && link_.empty()) {
     if (item_) {
@@ -116,6 +134,7 @@ void Bar::SetItem(std::optional<Item> item) {
 
 void Bar::OnItemClick(std::function<void()> action) {
   item_action_ = std::move(action);
+  SetCanFocus(AcceptsFocusFromKeyboard());
 }
 
 int Bar::ItemWidth(const wxString& text) const {
@@ -230,6 +249,13 @@ void Bar::Paint() {
     dc.DrawText(room.item, left + Px(this, 13), top);
   }
   wxGCDC smooth(dc);
+  if (HasFocus()) {
+    wxRect around(left, 0, ItemWidth(room.item), size.GetHeight());
+    around.Inflate(Px(this, 7), -Px(this, 5));
+    smooth.SetPen(wxPen(Colours().accent));
+    smooth.SetBrush(*wxTRANSPARENT_BRUSH);
+    smooth.DrawRoundedRectangle(around, Px(this, 6));
+  }
   const int dot = Px(this, 7);
   smooth.SetPen(*wxTRANSPARENT_PEN);
   smooth.SetBrush(wxBrush(item_->colour));

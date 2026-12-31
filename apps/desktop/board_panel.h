@@ -98,6 +98,11 @@ class BoardPanel : public wxPanel {
   /** @brief Gives the keyboard to the rows. */
   void Focus();
 
+  /** @brief Tells where the menu that was requested goes.
+   * @return Place on the screen, below the row; none if it goes at the pointer.
+   */
+  [[nodiscard]] wxPoint MenuPlace() const { return menu_place_; }
+
   /** @brief Gives the keyboard to the field for a new task. */
   void FocusField() { add_->SetFocus(); }
 
@@ -147,6 +152,7 @@ class BoardPanel : public wxPanel {
   std::vector<wxRect> places_;
   bool columns_ = false;
   int selected_ = -1;
+  wxPoint menu_place_ = wxDefaultPosition;
   int hover_ = -1;
   int when_width_ = 0;
   // Whether any task tells which note it is in.
