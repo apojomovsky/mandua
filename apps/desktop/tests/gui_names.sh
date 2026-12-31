@@ -51,7 +51,8 @@ names() {
 
 mkdir -p "$shots" "$notes/.mandua"
 printf '# Garden\n\nWater\n' >"$notes/Garden.md"
-printf -- '- [ ] Rent due:%s\n' "$(date +%F)" >"$notes/Tasks.md"
+printf -- '- [ ] Rent due:%s\n- [ ] Water due:%s\n' "$(date +%F)" "$(date +%F)" >"$notes/Tasks.md"
+printf '# Shed\n' >"$notes/Shed.md"
 printf 'Garden\nGarden\n' >"$notes/.mandua/session"
 echo 'start_home=off' >"$notes/.mandua/settings"
 . "$(dirname "$0")/window_manager.sh"
@@ -63,12 +64,26 @@ xdotool windowactivate --sync "$window"
 resize 1280 760
 
 names "Search notes" "Notes"
+# The row where the keyboard is, and what is told when it moves.
+row() { eventually grep -q "^row	$1" "$MANDUA_NAMES"; }
+told() { eventually grep -q "^$1	$2" "$MANDUA_NAMES"; }
 key ctrl+f
 names "Find"
 key Escape
 key ctrl+p
 names "Find or create a note" "Results"
+xdotool type Shed
+told aloud "Shed"
 key Escape
+key alt+Home
+row "Continue: Garden"
+key Down
+told told "Rent, To do, "
+key space
+told told "Rent, Done, "
+key space
+key Down
+told told "Water, To do, "
 key ctrl+g
 names "Add a task" "Tasks"
 key Down

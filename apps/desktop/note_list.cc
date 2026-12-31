@@ -11,6 +11,7 @@
 #include "mandua/note_names.h"
 
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -65,6 +66,20 @@ int DrawMarked(wxDC& dc, const wxString& text, std::vector<Span> marks,
   return whole;
 }
 
+// What a row shows, for who hears it.
+wxString Spoken(const ListItem& item) {
+  wxString all = item.label;
+  const auto add = [&all](const wxString& more) {
+    if (!more.empty()) all += ", " + more;
+  };
+  if (item.kind == ListItem::Kind::kFolder) {
+    add(item.expanded ? Tr("Expanded") : Tr("Collapsed"));
+  }
+  add(item.detail);
+  add(item.line);
+  return all;
+}
+
 }  // namespace
 
 bool NoteList::IsRemark(const ListItem& item) {
@@ -82,6 +97,17 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
                    GetClientRect().Contains(pointer) ? RowAt(pointer.y) : -1;
                Refresh();
              })) {
+  NameRows(this, {[this] {
+                    return static_cast<int>(items_.size());
+                  },
+                  [this] {
+                    return Selected() ? selected_ : -1;
+                  },
+                  [this](int row) {
+                    return Spoken(items_[static_cast<std::size_t>(row)]);
+                  },
+                  // Those of a pop-up are moved from the field over them.
+                  background == &Theme::popup});
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   Restyle();
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
@@ -568,6 +594,7 @@ void NoteList::Paint() {
     DrawRow(dc, static_cast<std::size_t>(row),
             wxRect(0, top, area.GetWidth(), height));
   }
+  TellRow(this);
 }
 
 void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
