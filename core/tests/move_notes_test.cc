@@ -19,7 +19,7 @@ void Write(const TemporaryDirectory& directory, const std::string& id,
            const std::string& text) {
   const auto file = directory.Path() / (id + ".md");
   std::filesystem::create_directories(file.parent_path());
-  std::ofstream(file) << text;
+  std::ofstream(file, std::ios::binary) << text;
 }
 
 }  // namespace
