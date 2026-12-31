@@ -62,7 +62,7 @@ FROM ${ENGINES} AS engines
 FROM tools
 # Formats Kotlin: java -jar /opt/ktfmt.jar --kotlinlang-style <files>
 ADD --chmod=644 --checksum=sha256:5b3d5286fd2defcc7dc8e28c21ddf156cc6b2d8682bdcd929ce4333e7a6201f2 \
-    https://repo1.maven.org/maven2/com/facebook/ktfmt/0.64/ktfmt-0.64-with-dependencies.jar /opt/ktfmt.jar
+    https://maven-central.storage-download.googleapis.com/maven2/com/facebook/ktfmt/0.64/ktfmt-0.64-with-dependencies.jar /opt/ktfmt.jar
 # The description that the manager of the SDK would leave. The build of the app does not
 # understand the one in the archive, which has a version with a point.
 COPY <<'END' /opt/android/platforms/android-37.1/package.xml
