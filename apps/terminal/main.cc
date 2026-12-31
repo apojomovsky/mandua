@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <csignal>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -15,6 +16,7 @@
 #include <thread>
 #include <utility>
 
+#include <ftxui/component/component.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 
 #include "mandua/files.h"
@@ -26,6 +28,8 @@
 #include "mandua/sync/status.h"
 #include "mandua/trash_period.h"
 
+#include "terminal/colours.h"
+#include "terminal/frames.h"
 #include "terminal/tui.h"
 
 namespace {
@@ -203,11 +207,35 @@ class NoFlowControl {
   bool active_;
 };
 
+// Knows that the terminal had another size, also if it is the same again: what
+// it shows may not be.
+class Resizes {
+ public:
+  // FTXUI listens as well, once it starts, so this waits for its first event.
+  bool Take() {
+    if (!std::exchange(listening_, true)) {
+      before = std::signal(SIGWINCH, [](int signal) {
+        resized = 1;
+        if (before != SIG_DFL && before != SIG_IGN && before != SIG_ERR) {
+          before(signal);
+        }
+      });
+    }
+    return std::exchange(resized, 0) != 0;
+  }
+
+ private:
+  static inline volatile std::sig_atomic_t resized = 0;
+  static inline void (*before)(int) = SIG_DFL;
+  bool listening_ = false;
+};
+
 // Shows the notes of a folder until the user quits. Returns another folder, if
 // that is what the user wants to see.
 std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
   mandua::Workspace workspace(root);
   const NoFlowControl no_flow_control;
+  mandua::UsePalette(mandua::FindPalette());
   auto screen = ftxui::ScreenInteractive::Fullscreen();
   screen.TrackMouse(false);
   screen.ForceHandleCtrlC(false);
@@ -287,7 +315,19 @@ std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
   host.mouse = [&mouse](bool taken) {
     mouse.Set(taken);
   };
-  screen.Loop(mandua::MakeTui(workspace, screen.ExitLoopClosure(), host));
+  {
+    // Only what changes is sent, which matters far from here.
+    mandua::FrameStream frames(std::cout);
+    Resizes resizes;
+    screen.Loop(ftxui::CatchEvent(
+        mandua::MakeTui(workspace, screen.ExitLoopClosure(), host),
+        [&frames, &resizes](const ftxui::Event& event) {
+          // With Ctrl+L the user asks for it, as in other programs.
+          const bool asked = event == ftxui::Event::CtrlL;
+          if (resizes.Take() || asked) frames.Forget();
+          return asked;
+        }));
+  }
   // The cursor that the user had chosen, and not the usual one.
   std::cout << "\x1b[0 q" << std::flush;
   workspace.OnChange({});

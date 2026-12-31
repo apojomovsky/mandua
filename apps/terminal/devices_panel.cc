@@ -188,7 +188,7 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
     if (here && naming_) {
       auto field = name_.empty() ? empty_->Render() : input_->Render();
       lines.push_back(hbox({std::move(mark), std::move(field) | flex}) |
-                      bgcolor(Colours().raised) | reflect(boxes_[i]));
+                      Underlaid() | reflect(boxes_[i]));
       continue;
     }
     auto line =
@@ -196,8 +196,8 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
               text("  " + sync::DeviceLabel(device, now) + " ") |
                   color(Colours().muted)});
     if (here)
-      line = line | bold | bgcolor(Colours().raised) | focus |
-             ftxui::focusCursorBlockBlinking;
+      line =
+          line | bold | Highlighted() | focus | ftxui::focusCursorBlockBlinking;
     lines.push_back(std::move(line) | reflect(boxes_[i]));
   }
   Elements all{text(Tr("Devices")) | bold | color(Colours().accent), text(""),

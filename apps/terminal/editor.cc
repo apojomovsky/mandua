@@ -911,6 +911,12 @@ void Editor::DrawNames(ftxui::Screen& screen, int x, int y) {
           entry == offer_ ? Colours().accent : Colours().raised;
       pixel.foreground_color =
           entry == offer_ ? Colours().raised : Colours().bright;
+      if (UsedPalette() != Palette::kTheme) {
+        // They need a ground to stand out from the note below.
+        pixel.background_color = pixel.foreground_color = ftxui::Color::Default;
+        pixel.inverted = entry != offer_;
+        pixel.bold = entry == offer_;
+      }
     }
   }
 }
