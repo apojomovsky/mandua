@@ -24,6 +24,8 @@
   the name and others in the text.
 - When another device deletes a note that is open, it says which device did, and that the note is in the
   trash, until it is dismissed. *Restore* brings it back on all devices.
+- Folders stay folded after creating a note and after starting again. *Collapse All Folders* folds them
+  all at once.
 
 ## 0.1.1
 

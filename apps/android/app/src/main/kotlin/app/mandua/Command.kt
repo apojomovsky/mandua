@@ -45,6 +45,7 @@ enum class Command(val english: String) {
     Quote("Quote"),
     Preview("Toggle Preview"),
     Diagrams("Show Diagrams"),
+    CollapseAll("Collapse All Folders"),
     Backlinks("Toggle Backlinks"),
     LivePreview("Toggle Live Preview"),
     FormatBar("Toggle Formatting Bar"),

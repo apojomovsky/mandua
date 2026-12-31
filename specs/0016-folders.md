@@ -78,6 +78,15 @@ the host, only this feature is missing.
 The [terminal](0004-terminal-ui.md) and [Android](0028-android-app.md) apps do the same,
 except for the file manager.
 
+## Folding
+
+- Each device remembers which folders are folded, in `.mandua/folded`, shared by the apps
+  of a computer. It is not synchronized, and losing it only unfolds them.
+- Creating, moving or restoring something unfolds the folders around it, and no others.
+- *Collapse All Folders* folds every one, also those inside others. It is in the View
+  menu, the palette and the menu of a folder; in the phone, in the last one. It has no
+  key, as it is seldom needed.
+
 ## Agents
 
 `create_folder`, `remove_folder`, `rename_folder`, `trash_folder` and `restore_trashed` do

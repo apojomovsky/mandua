@@ -214,8 +214,7 @@ class Model(
     // The list of notes.
 
     private suspend fun loadTree(reveal: String = "") {
-        val collapsed = _tree.value.collapsed
-        _tree.value = core { tree(collapsed, reveal) }
+        _tree.value = core { tree(reveal = reveal) }
         _tasks.value = core { tasks() }
         readVersions()
         remindSoon()
@@ -342,6 +341,8 @@ class Model(
         }
         if (_tasks.value.day != LocalDate.now().toString()) change { loadTree() }
     }
+
+    fun foldAll() = change { _tree.value = core { tree(foldAll = true) } }
 
     fun fold(folder: String) = change {
         val collapsed = _tree.value.collapsed

@@ -186,6 +186,32 @@ key ctrl+w
 shot empty
 quit
 
+# Folders stay folded after creating a note, and after starting again.
+mkdir -p "$notes/a"
+printf 'x\n' >"$notes/a/x.md"
+printf 'y\n' >"$notes/work/y.md"
+start
+click 1 100 112
+eventually grep -qx a "$notes/.mandua/folded"
+key ctrl+n
+text "work/new"
+key Return
+eventually test -f "$notes/work/new.md"
+[ "$(cat "$notes/.mandua/folded")" = a ] || fail "creating a note unfolded others"
+quit
+start
+shot folded
+# Rows: a, ideas, work, new, The plan, y.
+click 1 100 256
+command "Copy Note Path"
+[ "$(xclip -selection clipboard -o)" = "$notes/work/y.md" ] ||
+  fail "folders did not stay folded"
+command "Collapse All Folders"
+eventually grep -qx work "$notes/.mandua/folded"
+shot all-folded
+quit
+rm -r "$notes/a" "$notes/work/y.md" "$notes/work/new.md" "$notes/.mandua/folded"
+
 # The connection status follows the server.
 export MANDUA_TOKEN=folders-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"

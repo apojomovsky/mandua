@@ -287,6 +287,7 @@ class Actions(
                 model.reveal(id)
                 leaveNote(toList = true)
             }
+            Command.CollapseAll -> model.foldAll()
             Command.TrashView -> places.go(Place.Trash)
             Command.InsertFile -> outside.chooseFile()
             Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }

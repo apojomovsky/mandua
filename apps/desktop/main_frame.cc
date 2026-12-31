@@ -135,6 +135,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
       workspace_(root),
       settings_(LoadSettings(root)),
       board_(workspace_),
+      collapsed_(FoldedFolders(root)),
       day_(Now().day),
       autosave_(this),
       recount_(this),
@@ -920,6 +921,7 @@ void MainFrame::SetZoom(int zoom) {
 void MainFrame::RefreshSidebar() {
   const auto query = search_->GetValue().utf8_string();
   const auto ids = query.empty() ? workspace_.Tree() : workspace_.Notes(query);
+  KeepFoldedFolders(root_, collapsed_);
   // Search results are always shown, even inside collapsed folders.
   const auto rows =
       BuildTree(ids, query.empty() ? collapsed_ : std::set<std::string>{});
@@ -1201,7 +1203,7 @@ void MainFrame::CreateNote(const std::string& name) {
   Guard([&] {
     const auto id = workspace_.Create(name);
     search_->ChangeValue("");
-    collapsed_.clear();
+    RevealPath(collapsed_, id);
     auto* document = documents_->Open(id, /*preview=*/false);
     LeaveBoard();
     RefreshSidebar();
@@ -1459,6 +1461,10 @@ void MainFrame::SidebarMenu(const ListItem* item) {
         {item->expanded ? Tr("Collapse") : Tr("Expand"),
          [this, folder] {
            Activate(folder);
+         }},
+        {Title(CommandOf(CommandId::kCollapseAll)),
+         [this] {
+           CollapseAllCommand();
          }},
         {Tr("Open Folder"), [this, key] {
            Reveal(key, gui::Reveal::kFolder);

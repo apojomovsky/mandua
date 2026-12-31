@@ -72,6 +72,16 @@ namespace mandua {
 [[nodiscard]] std::vector<std::string> ReadLines(
     const std::filesystem::path& path);
 
+/** @brief Replaces a small text file that is only a convenience.
+ *
+ * It does not wait for the disk, and failing to write is not an error, as
+ * losing it does no harm. Never for what somebody wrote.
+ * @param path File, whose folder is made if needed.
+ * @param lines Lines without their endings.
+ */
+void WriteLines(const std::filesystem::path& path,
+                const std::vector<std::string>& lines);
+
 /** @brief Tells when the contents of a file last changed.
  * @param file File.
  * @return Milliseconds since 1970, or empty if that cannot be known.

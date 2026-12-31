@@ -537,10 +537,16 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
         return if (answer is JsonNull) null else json.decodeFromJsonElement<T>(answer)
     }
 
-    fun tree(collapsed: Set<String>, reveal: String = ""): Tree =
+    /** The folders stay as they were left, unless [collapsed] says otherwise. */
+    fun tree(
+        collapsed: Set<String>? = null,
+        reveal: String = "",
+        foldAll: Boolean = false,
+    ): Tree =
         call("tree") {
-            putJsonArray("collapsed") { collapsed.forEach { add(it) } }
+            if (collapsed != null) putJsonArray("collapsed") { collapsed.forEach { add(it) } }
             put("reveal", reveal)
+            put("foldAll", foldAll)
         }
 
     fun create(name: String): String = call("create") { put("name", name) }
