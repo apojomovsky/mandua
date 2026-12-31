@@ -52,7 +52,14 @@ constexpr std::size_t kLongestName = 240;
 // Something on the server that has to stay as it is.
 class LeftAlone : public std::runtime_error {
  public:
-  using std::runtime_error::runtime_error;
+  explicit LeftAlone(const std::string& reason, std::string path = "")
+      : std::runtime_error(reason), path_(std::move(path)) {}
+
+  // Of the file, if it can be told.
+  const std::string& Path() const { return path_; }
+
+ private:
+  std::string path_;
 };
 
 std::string TellDamaged() {
@@ -434,6 +441,7 @@ class Run {
       Reconcile(blob->revision, version);
       if (left_out_.contains(id)) state_.TakeIn(id);
     } catch (const LeftAlone& error) {
+      if (name.empty()) name = error.Path();
       LeaveOut(id, {blob->revision, {}, {}, error.what()}, name);
     } catch (const fs::filesystem_error& error) {
       if (error.code() == std::errc::filename_too_long) {
@@ -535,10 +543,10 @@ class Run {
       throw Damaged(Tr("The server returned an unsafe file name"));
     }
     if (!IsSafeRelativePath(version.path)) {
-      throw LeftAlone(
-          AllowedOnWindows(version.path)
-              ? Tr("The server returned an unsafe file name")
-              : Tr("{0}: Windows does not allow this name", version.path));
+      if (AllowedOnWindows(version.path)) {
+        throw LeftAlone(Tr("The server returned an unsafe file name"));
+      }
+      throw LeftAlone(Tr("Windows does not allow this name."), version.path);
     }
     return version;
   }
