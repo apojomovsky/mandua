@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include "mandua/settings.h"
 #include "mandua/workspace.h"
@@ -15,7 +16,10 @@
 
 namespace mandua::gui {
 
-/** @brief Every desktop preference, applied as soon as it changes. */
+class SectionList;
+
+/** @brief Every desktop preference, in sections, applied as soon as it changes.
+ */
 class SettingsDialog : public wxDialog {
  public:
   /** @brief Creates the dialog.
@@ -32,10 +36,26 @@ class SettingsDialog : public wxDialog {
                  std::function<void(wxWindow*)> set_up_sync);
 
  private:
-  void AddTrash(wxFlexGridSizer* grid, Workspace& workspace);
-  void AddPdf(wxFlexGridSizer* grid, const std::filesystem::path& notes);
-  void Rescale();
+  struct Section {
+    wxString name;
+    wxFlexGridSizer* grid;
+    // Hides again what does not apply, as showing a section shows it all.
+    std::function<void()> shown;
+  };
 
+  void AddTrash(Section& section, Workspace& workspace);
+  void AddPdf(Section& section, const std::filesystem::path& notes);
+  void ShowSection(std::size_t which);
+  // Measures everything again, as when the zoom changes.
+  void Rescale();
+  // Makes room for what the section in sight has now.
+  void Grow();
+  void FitTo(const wxSize& content);
+
+  std::vector<Section> sections_;
+  std::size_t section_ = 0;
+  wxSize content_;
+  SectionList* list_ = nullptr;
   wxScrolledWindow* body_;
   std::unique_ptr<Glide> glide_;
 };

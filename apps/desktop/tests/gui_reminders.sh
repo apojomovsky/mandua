@@ -115,8 +115,8 @@ eventually shown Trees
 # Both are in the settings.
 key ctrl+comma
 sleep 0.8
-xdotool mousemove 450 530 click --repeat 30 --delay 30 5
-sleep 1
+key End Up
+sleep 0.3
 import -window root "$shots/settings.png"
 key Escape
 key ctrl+q

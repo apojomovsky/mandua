@@ -59,6 +59,7 @@
 - Errors speak of your notes and your always-on device, not of vaults, servers and directories. A note
   that another program changed is told in the same words in every app.
 - A PDF read aloud says which tasks are done, and which language it is in.
+- On the desktop, the settings are in sections, so that nothing is out of sight.
 - The terminal app says that it copied, how many settings are below and in which mode you are while typing. The
   language is the first setting, and on quitting the cursor is yours again.
 
