@@ -144,7 +144,8 @@ TEST_CASE("tasks: the calendar works with keys and with the mouse") {
   const auto saved = bench.Saved();
   const auto due = ReadDay(saved.substr(saved.find("due:") + 4, 10));
   REQUIRE(due);
-  CHECK(due->month() == AddMonths(AddDays(Now().day, 1), 1).month());
+  // It opens on today, whatever the date was.
+  CHECK(due->month() == AddMonths(Now().day, 1).month());
   CHECK(WeekdayOf(*due) == 0);
   CHECK(saved.find(" at:13:00\n") != std::string::npos);
   // A second click on a day sets it.
