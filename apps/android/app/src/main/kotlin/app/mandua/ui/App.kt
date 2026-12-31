@@ -13,12 +13,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,10 +33,14 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -39,16 +48,21 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -58,11 +72,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
 import app.mandua.R
@@ -157,6 +174,12 @@ fun App(actions: Actions) {
         }
         onDispose { actions.rest = null }
     }
+    val width = LocalWindowInfo.current.containerSize.width
+    val wide = with(LocalDensity.current) { width.toDp() } >= WIDE
+    // Turning the tablet moves it with what is being typed, instead of beginning again.
+    val open = remember {
+        movableContentOf { onList: (() -> Unit)? -> NoteScreen(actions, onList) }
+    }
     val screens = remember { SeekableTransitionState(places.here) }
     // To the side where the finger goes, or 0 if there is no finger.
     var side by remember { mutableIntStateOf(0) }
@@ -193,18 +216,29 @@ fun App(actions: Actions) {
         // Room for the keyboard is worth more than the bar.
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         val table = actions.tables.form
-        val bar = places.here in roots && !typing && table == null
+        val inSight = places.here in roots || wide && places.here == Place.Note
+        val top = wide && inSight && !typing && table == null
+        val bar = !wide && inSight && !typing && table == null
         val sides = if (bar) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else null
         val insets = WindowInsets.safeDrawing
-        CompositionLocalProvider(LocalContentColor provides colours.text.shown) {
+        CompositionLocalProvider(
+            LocalContentColor provides colours.text.shown,
+            LocalWide provides wide,
+        ) {
             Column(
                 Modifier.fillMaxSize().background(under.shown).semantics {
                     testTagsAsResourceId = true
                 }
             ) {
+                if (top) TopRow(actions, settings.light)
                 Box(
                     Modifier.weight(1f)
                         .fillMaxWidth()
+                        .then(
+                            if (top)
+                                Modifier.consumeWindowInsets(insets.only(WindowInsetsSides.Top))
+                            else Modifier
+                        )
                         .windowInsetsPadding(if (sides == null) insets else insets.only(sides))
                 ) {
                     rememberTransition(screens, "screen").AnimatedContent(
@@ -222,16 +256,27 @@ fun App(actions: Actions) {
                                     targetContentZIndex = -1f,
                                 )
                         },
-                        contentKey = { it::class },
+                        // Beside each other, they are one.
+                        contentKey = {
+                            if (wide && it == Place.Note) Place.Notes::class else it::class
+                        },
                     ) { place ->
                         val ground = if (place == Place.Notes) colours.sidebar else colours.surface
-                        Box(Modifier.fillMaxSize().background(ground.shown)) {
+                        // Lines as long as a tablet are hard to read.
+                        val whole = place in BESIDE || place is Place.Diagram
+                        Box(
+                            Modifier.fillMaxSize()
+                                .background(ground.shown)
+                                .wrapContentWidth()
+                                .widthIn(max = if (wide && !whole) READABLE else Dp.Unspecified)
+                                .fillMaxWidth()
+                        ) {
                             when (place) {
                                 Place.Home -> HomeScreen(actions)
-                                Place.Notes -> NotesScreen(actions)
+                                Place.Notes,
+                                Place.Note -> NotesAndNote(actions, place, open)
                                 Place.Tasks -> TasksScreen(actions)
                                 Place.Find -> FindScreen(actions)
-                                Place.Note -> NoteScreen(actions)
                                 Place.Setup -> SetupScreen(actions)
                                 Place.AddDevice -> AddDeviceScreen(actions)
                                 Place.Devices -> DevicesScreen(actions)
@@ -244,11 +289,12 @@ fun App(actions: Actions) {
                             }
                         }
                     }
+                    FolderDialog(model)
                     if (table != null) TableScreen(actions, table) else AskToNotify(actions)
                     SnackbarHost(
                         snackbar,
                         Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = if (places.here in roots) 84.dp else 56.dp),
+                            .padding(bottom = if (places.here in roots && !wide) 84.dp else 56.dp),
                     )
                 }
                 if (bar) PlacesBar(actions)
@@ -256,6 +302,129 @@ fun App(actions: Actions) {
         }
     }
 }
+
+/** The list of notes and the open one: both if there is room, or else one of them. */
+@Composable
+private fun NotesAndNote(
+    actions: Actions,
+    place: Place,
+    open: @Composable ((() -> Unit)?) -> Unit,
+) {
+    val wide = LocalWide.current
+    var list by rememberSaveable { mutableStateOf(true) }
+    val note by actions.model.note.collectAsState()
+    SideEffect { actions.besideList = wide && (list || place == Place.Notes) }
+    if (!wide) {
+        if (place == Place.Note) open(null) else NotesScreen(actions)
+        return
+    }
+    // With nothing beside it, it cannot be hidden.
+    val shown = list || place == Place.Notes
+    Beside({ NotesScreen(actions, note?.id) }, shown) {
+        if (place == Place.Note) {
+            Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = READABLE)) { open { list = !list } }
+            }
+        } else {
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                Text(tr("No note is open"), color = LocalColours.current.muted.shown)
+            }
+        }
+    }
+}
+
+/** Shows [list] at the left of [content] in a wide window, or else only [content]. */
+@Composable
+fun Beside(
+    list: @Composable () -> Unit,
+    shown: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colours = LocalColours.current
+    Row(Modifier.fillMaxSize()) {
+        if (LocalWide.current && shown) {
+            Box(Modifier.width(320.dp).fillMaxHeight().background(colours.sidebar.shown)) { list() }
+            VerticalDivider()
+        }
+        Column(
+            Modifier.weight(1f).fillMaxHeight().background(colours.surface.shown),
+            content = content,
+        )
+    }
+}
+
+/** The places of the app in a wide window, over all, as on a computer. */
+@Composable
+private fun TopRow(actions: Actions, light: Boolean) {
+    val colours = LocalColours.current
+    val board by actions.model.tasks.collectAsState()
+    val sides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+    Row(
+        Modifier.fillMaxWidth()
+            .background(colours.sidebar.shown)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painterResource(if (light) R.drawable.logo_light else R.drawable.logo_dark),
+            "Mandu'a",
+            Modifier.padding(end = 12.dp).size(width = 38.dp, height = 28.dp),
+        )
+        Row(Modifier.weight(1f).selectableGroup()) {
+            for ((place, command, icon) in inBar) {
+                val here = place == actions.places.root
+                Row(
+                    Modifier.clip(CircleShape)
+                        .background(if (here) colours.raised.shown else colours.sidebar.shown)
+                        .selectable(here, role = Role.Tab) { actions.run(command) }
+                        .testTag("place${command.name}")
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 16.dp),
+                    Arrangement.spacedBy(8.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    val tint = if (here) colours.accent.shown else colours.muted.shown
+                    Sign(icon, Modifier.size(20.dp), tint)
+                    Text(
+                        command.title,
+                        color = if (here) colours.bright.shown else colours.muted.shown,
+                    )
+                    if (place == Place.Tasks && board.count > 0) {
+                        Text(
+                            board.count.toString(),
+                            Modifier.testTag("due"),
+                            color = colours.accent.shown,
+                        )
+                    }
+                }
+            }
+        }
+        SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
+        SignButton(R.drawable.icon_settings, Command.Settings.title) {
+            actions.run(Command.Settings)
+        }
+    }
+    HorizontalDivider()
+}
+
+/** Whether there is room for a list beside what is open, as on a tablet on its side. */
+val LocalWide = compositionLocalOf { false }
+
+// What Android calls expanded.
+private val WIDE = 840.dp
+
+private val READABLE = 800.dp
+
+// Those that have a list beside them.
+private val BESIDE = setOf(Place.Notes, Place.Note, Place.Tasks)
+
+private val inBar =
+    listOf(
+        Triple(Place.Home, Command.Home, R.drawable.icon_home),
+        Triple(Place.Notes, Command.Notes, R.drawable.icon_note),
+        Triple(Place.Tasks, Command.TaskLists, R.drawable.icon_check_box),
+    )
 
 /** The places of the app, at the bottom. */
 @Composable
@@ -270,47 +439,42 @@ private fun PlacesBar(actions: Actions) {
             .heightIn(min = 64.dp)
             .selectableGroup()
     ) {
-        listOf(
-                Triple(Place.Home, Command.Home, R.drawable.icon_home),
-                Triple(Place.Notes, Command.Notes, R.drawable.icon_note),
-                Triple(Place.Tasks, Command.TaskLists, R.drawable.icon_check_box),
-            )
-            .forEach { (place, command, icon) ->
-                val here = actions.places.here == place
-                Column(
-                    Modifier.weight(1f)
-                        .selectable(here, role = Role.Tab) { actions.run(command) }
-                        .testTag("place${command.name}")
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+        inBar.forEach { (place, command, icon) ->
+            val here = actions.places.here == place
+            Column(
+                Modifier.weight(1f)
+                    .selectable(here, role = Role.Tab) { actions.run(command) }
+                    .testTag("place${command.name}")
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.clip(CircleShape)
+                        .background(if (here) colours.raised.shown else colours.sidebar.shown)
+                        .padding(horizontal = 18.dp, vertical = 4.dp)
                 ) {
-                    Box(
-                        Modifier.clip(CircleShape)
-                            .background(if (here) colours.raised.shown else colours.sidebar.shown)
-                            .padding(horizontal = 18.dp, vertical = 4.dp)
-                    ) {
-                        Sign(
-                            icon,
-                            Modifier.size(22.dp),
-                            if (here) colours.accent.shown else colours.muted.shown,
-                        )
-                        if (place == Place.Tasks && board.count > 0) {
-                            Text(
-                                board.count.toString(),
-                                Modifier.align(Alignment.TopEnd)
-                                    .offset(x = 14.dp, y = (-4).dp)
-                                    .testTag("due"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colours.accent.shown,
-                            )
-                        }
-                    }
-                    Text(
-                        command.title,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (here) colours.bright.shown else colours.muted.shown,
+                    Sign(
+                        icon,
+                        Modifier.size(22.dp),
+                        if (here) colours.accent.shown else colours.muted.shown,
                     )
+                    if (place == Place.Tasks && board.count > 0) {
+                        Text(
+                            board.count.toString(),
+                            Modifier.align(Alignment.TopEnd)
+                                .offset(x = 14.dp, y = (-4).dp)
+                                .testTag("due"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colours.accent.shown,
+                        )
+                    }
                 }
+                Text(
+                    command.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (here) colours.bright.shown else colours.muted.shown,
+                )
             }
+        }
     }
 }
