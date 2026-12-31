@@ -35,6 +35,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Alt+P` | Switch between the source and the formatted note |
 | `Alt+V`, `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
+| `Ctrl+H` | Replace in the note: one match, or all of them at once, which one `Ctrl+Z` undoes |
 | `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
 | `Ctrl+W`, `Ctrl+Shift+W` | Close this tab; `Ctrl+K Ctrl+W` closes all |
 | `Ctrl+Shift+T` | Reopen a closed tab |
@@ -80,5 +81,5 @@ your main one. They cover the language, opening on *Home*, Vim mode, the theme (
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
 autosave delay, automatic sync, [running with the window closed](sync.md#while-you-work) and [reminders](writing.md#reminders). *Sync Now* is in the Devices menu and the command palette.
 
-Not available yet: find and replace, custom shortcuts, and opening one note in two panes.
+Not available yet: custom shortcuts, and opening one note in two panes.
 See the [workbench specification](../specs/0009-desktop-workbench.md).

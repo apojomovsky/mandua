@@ -90,6 +90,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kInsertFile, "", "", &MainFrame::InsertFileCommand},
       {CommandId::kSelectAll, "", "Ctrl+A", &MainFrame::SelectAllCommand},
       {CommandId::kFind, "Ctrl+F", "", &MainFrame::FindCommand},
+      {CommandId::kReplace, "Ctrl+H", "", &MainFrame::ReplaceCommand},
       {CommandId::kSearch, "Ctrl+Shift+F", "", &MainFrame::SearchCommand},
       {CommandId::kCopyPath, "", "", &MainFrame::CopyPathCommand},
       {CommandId::kText, "", "Ctrl+T 0",
@@ -589,18 +590,11 @@ void MainFrame::ToggleBacklinksCommand() {
 }
 
 void MainFrame::FindCommand() {
-  auto* document = Current();
-  if (document == nullptr) return;
-  // Matches are found and highlighted in the source.
-  if (document->Showing() == View::kReading) ShowAs(*document, View::kSource);
-  const wxString selected = document->Text().GetSelectedText();
-  find_bar_->Show();
-  LayoutContent();
-  if (!selected.empty() && !selected.Contains("\n")) {
-    find_->ChangeValue(selected);
-  }
-  find_->SetFocus();
-  find_->SelectAll();
+  OpenFind(/*replacing=*/false);
+}
+
+void MainFrame::ReplaceCommand() {
+  OpenFind(/*replacing=*/true);
 }
 
 void MainFrame::SearchCommand() {

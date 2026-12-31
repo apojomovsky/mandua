@@ -758,24 +758,22 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
     });
   });
 
-  find_bar_ = new wxPanel(panel);
-  find_ = new wxTextCtrl(find_bar_, wxID_ANY, "", wxDefaultPosition,
-                         wxDefaultSize, wxTE_PROCESS_ENTER);
-  find_->SetHint(Tr("Find in note"));
-  find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
-    // Typing refines the current match instead of jumping to the next one.
-    if (auto* document = Current()) {
-      document->Text().SetEmptySelection(document->Text().GetSelectionStart());
-    }
-    Find(/*forward=*/true);
-  });
-  auto* find_sizer = new wxBoxSizer(wxHORIZONTAL);
-  find_sizer->AddStretchSpacer(1);
-  found_ = new wxStaticText(find_bar_, wxID_ANY, "");
-  find_sizer->Add(found_, 0, wxALIGN_CENTER_VERTICAL);
-  find_sizer->Add(find_, 1, wxALL, FromDIP(8));
-  find_bar_->SetSizer(find_sizer);
-  find_bar_->Hide();
+  find_bar_ = new FindBar(panel, {[this](bool forward, bool typed) {
+                                    // Typing refines the match instead of going
+                                    // to the next one.
+                                    if (auto* document = Current();
+                                        typed && document != nullptr) {
+                                      document->Text().SetEmptySelection(
+                                          document->Text().GetSelectionStart());
+                                    }
+                                    Find(forward);
+                                  },
+                                  [this](bool all) {
+                                    Replace(all);
+                                  },
+                                  [this] {
+                                    CloseFind();
+                                  }});
 
   auto* body = new wxBoxSizer(wxVERTICAL);
   body->Add(documents_, 1, wxEXPAND);
@@ -894,11 +892,8 @@ void MainFrame::ApplyAppearance() {
   lists_side_->SetBackgroundColour(colours.sidebar);
   for (auto* button : tools_) button->Restyle();
   foot_->Restyle();
-  find_bar_->SetBackgroundColour(colours.surface);
+  find_bar_->Restyle();
   search_->SetFont(UiFont(10.5));
-  find_->SetFont(UiFont(10.5));
-  found_->SetFont(UiFont(9.5));
-  found_->SetForegroundColour(colours.muted);
   status_->Restyle();
   ShowConnection();
   tree_->Restyle();
@@ -1046,6 +1041,7 @@ void MainFrame::ShowCurrent() {
   ShowTrashIcon();
   ArrangeSidebar();
   if (document == nullptr) find_bar_->Hide();
+  MarkFound();
   LayoutContent();
   message_.clear();
   visits_.Show(document != nullptr ? document->Id() : std::string());
@@ -1921,20 +1917,67 @@ void MainFrame::Follow(Document& from, const std::string& target) {
 void MainFrame::Find(bool forward) {
   auto* document = Current();
   if (document == nullptr) return;
-  const wxString needle = find_->GetValue();
-  wxString count;
-  if (document->Text().Find(needle, forward)) {
-    const auto place = document->Text().Matches(needle);
-    count = Tr("{0} of {1}", place.at, place.all);
-  } else if (!needle.empty()) {
-    count = Tr("No matches");
+  const wxString wanted = find_bar_->Wanted();
+  MarkFound();
+  find_bar_->Tell(document->Text().Find(wanted, forward)
+                      ? document->Text().Matches(wanted)
+                      : Editor::Place());
+}
+
+void MainFrame::OpenFind(bool replacing) {
+  auto* document = Current();
+  if (document == nullptr) return;
+  // Matches are found and marked in the source.
+  if (document->Showing() == View::kReading) {
+    ShowAs(*document, View::kSource);
+    read_ = document->Id();
   }
-  found_->SetForegroundColour(needle.empty() ||
-                                      !count.StartsWith(Tr("No matches"))
-                                  ? Colours().muted
-                                  : Colours().warning);
-  found_->SetLabel(count);
-  find_bar_->Layout();
+  wxString selected = document->Text().GetSelectedText();
+  if (selected.Contains("\n")) selected.clear();
+  find_bar_->Open(selected, replacing);
+  LayoutContent();
+  MarkFound();
+  find_bar_->Tell(document->Text().Matches(find_bar_->Wanted()));
+}
+
+void MainFrame::CloseFind() {
+  find_bar_->Hide();
+  MarkFound();
+  LayoutContent();
+  auto* document = Current();
+  const std::string read = std::exchange(read_, {});
+  if (document == nullptr) return;
+  if (document->Id() == read && document->Showing() == View::kSource) {
+    ShowAs(*document, View::kReading);
+  }
+  document->Focus();
+}
+
+// Only in the note in use, while the bar is there.
+void MainFrame::MarkFound() {
+  const auto* current = find_bar_->IsShown() ? Current() : nullptr;
+  for (const auto& id : documents_->Ids()) {
+    auto* document = documents_->FindNote(id);
+    if (document == nullptr) continue;
+    document->Text().MarkMatches(document == current ? find_bar_->Wanted()
+                                                     : wxString());
+  }
+}
+
+void MainFrame::Replace(bool all) {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const wxString wanted = find_bar_->Wanted();
+  if (!all) {
+    document->Text().ReplaceMatch(wanted, find_bar_->Replacement());
+    return Find(/*forward=*/true);
+  }
+  const int count =
+      document->Text().ReplaceMatches(wanted, find_bar_->Replacement());
+  find_bar_->Tell(document->Text().Matches(wanted));
+  Report(Trn(static_cast<std::size_t>(count),
+             "Replaced {0} match. Ctrl+Z in the note undoes it",
+             "Replaced {0} matches. Ctrl+Z in the note undoes it"));
 }
 
 void MainFrame::ReloadExternalChanges() {
@@ -2007,17 +2050,14 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       return RunFormat(key);
     }
   }
+  if (key == WXK_ESCAPE && documents_->CancelDrag()) return;
+  if (find_bar_->HandleKey(event)) return;
   if (key == WXK_ESCAPE) {
-    if (documents_->CancelDrag()) return;
     if (document && document->Text().HasFocus() &&
         (document->Text().Modal() || document->Text().AutoCompActive())) {
       return event.Skip();
     }
-    if (find_->HasFocus()) {
-      find_bar_->Hide();
-      LayoutContent();
-      if (document) document->Focus();
-    } else if (trash_search_->HasFocus()) {
+    if (trash_search_->HasFocus()) {
       trash_search_->Clear();
       trash_list_->SetFocus();
     } else if (search_->HasFocus()) {
@@ -2031,9 +2071,6 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       event.Skip();
     }
     return;
-  }
-  if ((key == WXK_RETURN || key == WXK_NUMPAD_ENTER) && find_->HasFocus()) {
-    return Find(!event.ShiftDown());
   }
   if (AsksForCommands(event)) return PaletteCommand();
   // Dispatched here because a focused control may bind the same keys and

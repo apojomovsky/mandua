@@ -51,6 +51,8 @@
   *Undo* takes it back. On the desktop, `Ctrl` or `Shift` with a click chooses several notes to move or
   delete together, dragging reaches folders out of sight, and `Delete` goes on to the next note.
 - *Reopen Closed Tab* is in the *Go* menu, with the other commands of tabs.
+- On the desktop, *Replace in Note...* (`Ctrl+H`) replaces one match or all of them, and one `Ctrl+Z` undoes it.
+  Finding marks every match, has buttons, and goes back to reading if you were.
 
 ## 0.1.1
 
