@@ -25,6 +25,7 @@ jobs:
       desktop: ${{ steps.jobs.outputs.desktop }}
       analysis: ${{ steps.jobs.outputs.analysis }}
       android: ${{ steps.jobs.outputs.android }}
+      windows: ${{ steps.jobs.outputs.windows }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -159,3 +160,21 @@ jobs:
         with:
           path: .cache/gradle/caches/modules-2
           key: ${{ steps.android.outputs.libraries-key }}
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.windows == '1'
+    uses: ./.github/workflows/windows.yml
+
+  # The jobs of another workflow have no name when they are skipped, so the protection of master
+  # asks for this one.
+  on-windows:
+    needs: [plan, windows]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PLAN: ${{ needs.plan.result }}
+      WINDOWS: ${{ needs.windows.result }}
+    steps:
+      - run: '[ "$PLAN" = success ] && { [ "$WINDOWS" = success ] || [ "$WINDOWS" = skipped ]; }'
