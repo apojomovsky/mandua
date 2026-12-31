@@ -60,6 +60,8 @@
   that another program changed is told in the same words in every app.
 - A PDF read aloud says which tasks are done, and which language it is in.
 - On the desktop, the settings are in sections, so that nothing is out of sight.
+- `Enter` in an empty item or quote leaves a blank line, so that what you write next is not part of it in
+  other programs either.
 - The terminal app says that it copied, how many settings are below and in which mode you are while typing. The
   language is the first setting, and on quitting the cursor is yours again.
 
