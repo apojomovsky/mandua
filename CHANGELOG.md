@@ -43,6 +43,7 @@
 - Links to notes that do not exist yet look dimmed, and following one says that it created the note and
   offers *Undo*.
 - The foot of the desktop says whether the note is saved.
+- A saved copy no longer has, once in a while, the date of a note two seconds early.
 - *Sort Notes...* lists notes and folders by name or by last change, in both directions, on each
   device as you like. *Chapter 2* now comes before *Chapter 10*, and ñ after n.
 - Renaming a note no longer makes those that link to it look newly changed.
