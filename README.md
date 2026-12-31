@@ -43,7 +43,7 @@ diagrams, for paper or for the screen of a phone.
 ### Plan your day
 
 Type "Pay rent friday 9pm" and it becomes a task with a date. Tasks can repeat and be sorted into
-lists, and those with an hour remind you, on the phone and on Linux. *Home* shows what is due
+lists, and those with an hour remind you, on the phone and on the computer. *Home* shows what is due
 beside the notes you used last. A line in a note can be a task too: give it a date.
 
 <picture>
@@ -206,7 +206,7 @@ with any new program that can change them.
   disk encryption of your system if you need it.
 - **On Android, removing the app deletes the notes that were not synchronized.** It has been tried
   on very few real phones.
-- **Windows is a preview**, with only the desktop app, and no reminders yet.
+- **Windows is a preview**, with only the desktop app.
 
 ## Guides
 

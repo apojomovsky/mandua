@@ -42,9 +42,7 @@
 #include "desktop/sheet.h"
 #include "desktop/top_row.h"
 #include "desktop/tray.h"
-#ifdef __WXGTK__
 #include "remind/notifier.h"
-#endif
 
 namespace mandua::gui {
 
@@ -492,9 +490,8 @@ class MainFrame : public wxFrame {
   wxString passing_;
   // Last, so that it stops before what it reports to goes away.
   std::unique_ptr<sync::AutoSync> sync_;
-#ifdef __WXGTK__
   std::unique_ptr<remind::Notifier> notifier_;
-#else
+#ifndef __WXGTK__
   std::unique_ptr<Listener> listener_;
 #endif
   // Only while the window is closed.

@@ -35,7 +35,11 @@ NAMES = {
     KOTLIN + "/kotlin/app/mandua/Command.kt": r'\w+\("([^"]+)"\)',
 }
 # Only what is marked is shown there: the rest are words of protocols.
-PROTOCOLS = {"apps/desktop/tray.cc", "apps/desktop/system_look.cc"}
+PROTOCOLS = {
+    "apps/desktop/tray.cc",
+    "apps/desktop/system_look.cc",
+    "apps/remind/notifier_windows.cc",
+}
 # Words that no language changes, code of others, and mistakes of our own.
 EXCUSED = [
     r"^ ?Mandu'a",

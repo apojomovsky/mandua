@@ -103,6 +103,7 @@
   notes to move them or delete them together, with one *Undo*.
 - On the desktop, a screen reader says the rows of *Home*, *Tasks*, the notes and the other lists as
   one moves through them.
+- On Windows, tasks remind with a notification while Mandu'a runs, also with its window closed.
 
 ## 0.1.1
 

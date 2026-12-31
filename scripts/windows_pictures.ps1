@@ -96,4 +96,24 @@ foreach ($name in "Add Another Device", "Connect an Always", "About Mandu") {
   Shot "6-$($name.Split(' ')[0].ToLower())"
   Press "{ESC}"
 }
+# A task reminds within two minutes, and is ticked from its notification.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$due = (Get-Date).AddMinutes(1).ToString("'due:'yyyy-MM-dd 'at:'HH:mm")
+[IO.File]::WriteAllText("$notes\Garden.md", "- [ ] Water the plants $due`n")
+$named = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), "Done"
+$button = $null
+for ($i = 0; $i -lt 130 -and $null -eq $button; $i++) {
+  Start-Sleep 1
+  foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll("Children", [System.Windows.Automation.Condition]::TrueCondition)) {
+    if ($window.Current.ProcessId -eq $program.Id) { continue }
+    $button = $window.FindFirst("Descendants", $named)
+    if ($null -ne $button) { break }
+  }
+}
+Shot "7-reminder"
+if ($null -eq $button) { throw "No notification came" }
+$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+for ($i = 0; $i -lt 20 -and (Get-Content "$notes\Garden.md") -notmatch "\[x\]"; $i++) { Start-Sleep 1 }
+Shot "8-reminder-done"
+if ((Get-Content "$notes\Garden.md") -notmatch "\[x\]") { throw "The notification did not tick the task" }
 Stop-Process $program

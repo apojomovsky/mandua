@@ -105,12 +105,14 @@ Section un.
   Call un.WaitUntilClosed
   Delete "$INSTDIR\mandua-gui.exe"
   Delete "$INSTDIR\merman_ffi.dll"
+  Delete "$INSTDIR\mandua.png"
   RMDir /r "$INSTDIR\fonts"
   RMDir /r "$INSTDIR\licences"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Mandu'a.lnk"
   DeleteRegKey HKCU "${KEY}"
+  DeleteRegKey HKCU "Software\Classes\AppUserModelId\apojomovsky.Mandua"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Mandua"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Mandua"
 SectionEnd

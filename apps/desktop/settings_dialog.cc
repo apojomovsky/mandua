@@ -379,9 +379,9 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                  set_up_sync(this);
                });
   row(Tr("Always-on device"), server);
-#ifdef __WXGTK__
   section(Tr("Reminders"));
   toggle(Tr("Remind of tasks"), &Settings::reminders);
+#ifdef __WXGTK__
   auto* closed = new wxCheckBox(body_, wxID_ANY, "");
   closed->SetValue(remind::InBackground());
   // It has to be installed for that.
@@ -396,6 +396,10 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
     }
   });
   row(Tr("Also when Mandu'a is closed"), closed);
+#else
+  note(
+      Tr("Mandu'a reminds while it runs, also with its window closed. To have "
+         "it always running, turn on \"Start when I log in\", in Devices."));
 #endif
   section("PDF");
   AddPdf(sections_.back(), notes);
