@@ -34,6 +34,10 @@ enum class Format : std::uint8_t {
   kCode,
   /** @brief Link. */
   kLink,
+  /** @brief Items of a list, one level further in. */
+  kIndent,
+  /** @brief Items of a list, one level further out. */
+  kOutdent,
 };
 
 /** @brief A replacement in a note. Positions are byte offsets. */
@@ -79,6 +83,36 @@ struct TextEdit {
  */
 [[nodiscard]] std::optional<TextEdit> ContinueLine(std::string_view source,
                                                    std::size_t cursor);
+
+/** @brief Moves items of lists one level, with what is below each.
+ * @param source Note contents.
+ * @param begin Start of the selection.
+ * @param end End of the selection; `begin` if there is only a cursor.
+ * @param in Whether further in, below the item before; else further out.
+ * @return Change to make, or an empty optional if there is none.
+ */
+[[nodiscard]] std::optional<TextEdit> MoveItems(std::string_view source,
+                                                std::size_t begin,
+                                                std::size_t end, bool in);
+
+/** @brief Tells whether moving items is what a tab does somewhere.
+ * @param source Note contents.
+ * @param begin Start of the selection.
+ * @param end End of the selection; `begin` if there is only a cursor.
+ * @return Whether some item is there, even if it cannot move.
+ */
+[[nodiscard]] bool HasItems(std::string_view source, std::size_t begin,
+                            std::size_t end);
+
+/** @brief Works out what erasing backwards does where the text of an item
+ * begins.
+ * @param source Note contents.
+ * @param cursor Where to erase.
+ * @return Change that takes its whole mark away, or an empty optional anywhere
+ * else.
+ */
+[[nodiscard]] std::optional<TextEdit> EraseMark(std::string_view source,
+                                                std::size_t cursor);
 
 /** @brief Finds the text style of a line.
  * @param source Note contents.
