@@ -27,6 +27,32 @@ constexpr int kTwoColumns = 760;
 
 }  // namespace
 
+namespace {
+
+// What a row shows, for who hears it.
+wxString Spoken(const TaskRow& row) {
+  wxString all = Utf(row.title);
+  const auto add = [&all](const wxString& more) {
+    if (!more.empty()) all += ", " + more;
+  };
+  if (row.kind == Kind::kContinue) all = Tr("Continue:") + " " + all;
+  if (row.kind == Kind::kFold) add(row.open ? Tr("Expanded") : Tr("Collapsed"));
+  wxString when = Utf(row.when);
+  if (row.kind == Kind::kTask) {
+    add(row.task.task.done ? Tr("Done") : Tr("To do"));
+    // Red says it on the screen, and its text may say it already.
+    const wxString late = Tr("Overdue {0}", "");
+    if (row.overdue && !when.StartsWith(late.Strip())) {
+      when = Tr("Overdue {0}", when);
+    }
+  }
+  add(when);
+  add(Utf(row.note));
+  return all;
+}
+
+}  // namespace
+
 BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
                        Handlers handlers)
     : wxPanel(parent),
@@ -46,6 +72,16 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   list_->SetBackgroundStyle(wxBG_STYLE_PAINT);
   NameIt(list_, Tr("Tasks"));
+  NameRows(list_,
+           {[this] {
+              return static_cast<int>(content_.rows.size());
+            },
+            [this] {
+              return Selectable(selected_) ? selected_ : -1;
+            },
+            [this](int row) {
+              return Spoken(content_.rows[static_cast<std::size_t>(row)]);
+            }});
   list_->SetScrollRate(0, 1);
   welcome_room_->SetScrollRate(0, 10);
   welcome_room_->Bind(wxEVT_CHILD_FOCUS, [this](wxChildFocusEvent& event) {
@@ -500,6 +536,7 @@ void BoardPanel::Paint() {
     if (area.GetBottom() < 0 || area.y >= end) continue;
     DrawRow(dc, *dc.GetGraphicsContext(), static_cast<int>(row), area);
   }
+  TellRow(list_);
 }
 
 namespace {

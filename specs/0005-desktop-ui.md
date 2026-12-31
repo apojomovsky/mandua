@@ -27,3 +27,7 @@ writing column and keyboard access to everything. Linux first, using wxWidgets.
 10. Whatever the keyboard can reach has a name for a screen reader: that of its label or hint,
     and for a choice also its value. What the keyboard cannot use is not a stop of `Tab`.
     `make gui-names` checks it.
+11. In the lists that the app draws, a screen reader finds each row, with all that it shows: a
+    task with whether it is done, its date, also if it is late, and its list. Moving to a row
+    says it, and so does ticking its task. In the finder, the keyboard stays in the field and the
+    row is said all the same.

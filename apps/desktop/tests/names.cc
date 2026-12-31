@@ -29,6 +29,46 @@ std::string Called(AtkObject* object) {
   return name.empty() ? NameOf(object) : name;
 }
 
+// The row where the keyboard is, in a list that has rows.
+void WriteRow(AtkObject* list, std::ofstream* out) {
+  if (atk_object_get_role(list) != ATK_ROLE_LIST) return;
+  const int count = atk_object_get_n_accessible_children(list);
+  for (int i = 0; i < count; ++i) {
+    AtkObject* row = atk_object_ref_accessible_child(list, i);
+    if (row == nullptr) continue;
+    AtkStateSet* states = atk_object_ref_state_set(row);
+    if (atk_state_set_contains_state(states, ATK_STATE_FOCUSED)) {
+      *out << "row\t" << NameOf(row) << '\t'
+           << atk_object_get_index_in_parent(row) + 1 << " of " << count
+           << '\n';
+    }
+    g_object_unref(states);
+    g_object_unref(row);
+  }
+}
+
+// What the app told by itself, one after another.
+std::string& Told() {
+  static std::string told;
+  return told;
+}
+
+void Listen(AtkObject* list) {
+  if (g_object_get_data(G_OBJECT(list), "heard") != nullptr) return;
+  g_object_set_data(G_OBJECT(list), "heard", list);
+  g_signal_connect(list, "active-descendant-changed",
+                   G_CALLBACK(+[](AtkObject*, AtkObject* row, gpointer) {
+                     Told() += "told\t" + NameOf(row) + '\n';
+                   }),
+                   nullptr);
+  if (g_signal_lookup("notification", ATK_TYPE_OBJECT) == 0) return;
+  g_signal_connect(list, "notification",
+                   G_CALLBACK(+[](AtkObject*, const char* text, int, gpointer) {
+                     Told() += std::string("aloud\t") + text + '\n';
+                   }),
+                   nullptr);
+}
+
 void Write(GtkWidget* widget, gpointer to) {
   if (!gtk_widget_get_mapped(widget)) return;
   if (gtk_widget_get_can_focus(widget) && gtk_widget_is_sensitive(widget)) {
@@ -42,6 +82,10 @@ void Write(GtkWidget* widget, gpointer to) {
                 ? " holds others"
                 : "")
         << '\n';
+    Listen(object);
+    if (gtk_widget_has_focus(widget)) {
+      WriteRow(object, static_cast<std::ofstream*>(to));
+    }
   }
   if (GTK_IS_CONTAINER(widget)) {
     gtk_container_forall(GTK_CONTAINER(widget), Write, to);
@@ -60,6 +104,7 @@ gboolean WriteAll(gpointer /*data*/) {
       if (gtk_window_is_active(GTK_WINDOW(window))) Write(window, &out);
     }
     g_list_free(windows);
+    out << Told();
   }
   std::rename((path + ".new").c_str(), path.c_str());
   return G_SOURCE_CONTINUE;

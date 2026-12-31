@@ -11,6 +11,7 @@
 
 #include "desktop/icons.h"
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/theme.h"
 
 #ifdef __WXGTK__
@@ -45,6 +46,20 @@ DeviceRows::DeviceRows(wxWindow* parent,
       rename_(std::move(rename)),
       remove_(std::move(remove)) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
+  NameIt(this, Tr("Devices"));
+  NameRows(this, {[this] {
+                    return static_cast<int>(devices_.size());
+                  },
+                  [this] {
+                    return devices_.empty() ? -1 : selected_;
+                  },
+                  [this](int row) {
+                    const auto& device =
+                        devices_[static_cast<std::size_t>(row)];
+                    return Utf(device.name) + ", " +
+                           Utf(sync::DeviceLabel(
+                               device, std::chrono::system_clock::now()));
+                  }});
   SetFont(UiFont(10));
   // The line around it stays where it is, so nothing is moved on the screen.
   EnableScrolling(false, false);
@@ -242,6 +257,7 @@ void DeviceRows::Paint() {
   dc.SetPen(wxPen(Colours().border));
   dc.SetBrush(*wxTRANSPARENT_BRUSH);
   dc.DrawRoundedRectangle(all, corner);
+  TellRow(this);
 }
 
 void DeviceRows::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {

@@ -101,6 +101,8 @@
   terminal app, and the settings are a gear beside the connection.
 - The terminal app, with `Space`, and the phone, with *Select* in the menu of a note, choose several
   notes to move them or delete them together, with one *Undo*.
+- On the desktop, a screen reader says the rows of *Home*, *Tasks*, the notes and the other lists as
+  one moves through them.
 
 ## 0.1.1
 
