@@ -450,7 +450,6 @@ private fun Editor(actions: Actions, editing: Editing) {
     AndroidView(
         { context ->
             val editor = NoteEditor(context, editing)
-            editor.contentDescription = tr("Note")
             val side = (20 * density.density).toInt()
             // Room below, so that the last line can be away from the keyboard.
             editor.setPadding(side, side / 4, side, side * 6)

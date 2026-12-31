@@ -54,6 +54,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -455,6 +457,7 @@ private fun Calendar(form: DateForm, onMonths: (Int) -> Unit, onDay: (String) ->
                     ) {
                         Text(
                             cell.number.toString(),
+                            Modifier.clearAndSetSemantics { contentDescription = cell.name },
                             color =
                                 when {
                                     cell.chosen -> MaterialTheme.colorScheme.onPrimary

@@ -49,6 +49,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
@@ -532,8 +533,12 @@ private fun TaskRow(
             )
         } else {
             TextButton(onMove) {
+                // Its text may say so already.
+                val late = row.overdue && !row.`when`.startsWith(tr("Overdue {0}", "").trim())
+                val said = if (late) tr("Overdue {0}", row.`when`) else row.`when`
                 Text(
                     row.`when`,
+                    Modifier.semantics { contentDescription = said },
                     color = if (row.overdue) colours.overdue.shown else colours.muted.shown,
                 )
             }
@@ -545,9 +550,11 @@ private fun TaskRow(
 @Composable
 private fun Fold(row: DueRow, onClick: () -> Unit) {
     val colours = LocalColours.current
+    val state = if (row.open) tr("Expanded") else tr("Collapsed")
     Row(
         Modifier.fillMaxWidth()
             .clickable(onClick = onClick)
+            .semantics { stateDescription = state }
             .heightIn(min = 52.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,

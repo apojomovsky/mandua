@@ -1165,6 +1165,7 @@ class Notebook::Impl {
     Json days = Json::array();
     for (const Day day : CalendarPage(picker_->Month())) {
       days.push_back({{"day", WriteDay(day)},
+                      {"name", LongDay(day)},
                       {"number", static_cast<unsigned>(day.day())},
                       {"within", day.month() == picker_->Month().month()},
                       {"today", day == picker_->Today()},
