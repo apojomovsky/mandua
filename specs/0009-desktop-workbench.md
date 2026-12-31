@@ -110,6 +110,11 @@ question, and codes that are there to be copied with their button, are not stops
 
 ## Settings
 
+They are in sections, listed at the left: Appearance, Editor, Notes, Devices, Reminders (only on
+Linux for now) and PDF. One shows at a time, and the window keeps its size from one to another. It
+opens on the list, where the arrows, `Home` and `End` choose; `Tab`, `Enter` or the right arrow goes
+to what is in the section. Nothing scrolls unless the screen is low or the zoom high.
+
 Changes apply immediately and persist: theme (system, light, dark), accent colour, zoom,
 editor font and size, column width, live preview, formatting bar, line numbers, word
 wrap, tab width, autosave delay, automatic sync and Vim mode. Zoom goes in round steps from

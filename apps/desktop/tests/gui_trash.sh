@@ -151,13 +151,8 @@ open_note Stays
 key ctrl+shift+d
 key ctrl+comma
 eventually xdotool search --onlyvisible --name "^Settings$"
-# The last ones: contents, numbers, size, margin, paper, two reminders, and it.
-key shift+Tab
-i=0
-while [ $i -lt 8 ]; do
-  key shift+Tab
-  i=$((i + 1))
-done
+# In the third section, after where it opens and the backlinks.
+key Down Down Tab Tab Tab
 shot period-before
 key Down
 eventually grep -qx "$(printf 'days\t7')" "$notes/.mandua/trash"

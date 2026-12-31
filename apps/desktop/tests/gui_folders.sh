@@ -441,6 +441,19 @@ sort_notes() {
   start
   shot sort-again
   quit
+  # Looking at one note after another, in the same tab: the newest folder is the first, with a
+  # note that is empty and one that is not.
+  mkdir "$notes/new"
+  : >"$notes/new/Empty.md"
+  printf '# Full\n\nWith [[Nobody]] and **more**.\n' >"$notes/new/Full.md"
+  start
+  for _ in 1 2 3 4; do
+    click 1 100 140
+    click 1 100 169
+  done
+  shot looked
+  kill -0 "$pid" || fail "looking at notes closed the app"
+  quit
   grep -qx 'sort=newest' "$notes/.mandua/settings" || fail "the order was lost"
 }
 
