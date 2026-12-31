@@ -44,8 +44,8 @@ LangString WELCOME ${LANG_ENGLISH} "This wizard will install Mandu'a, an app for
 LangString WELCOME ${LANG_SPANISHINTERNATIONAL} "Este asistente instalará Mandu'a, una aplicación para tomar notas y organizar tus tareas.$\r$\n$\r$\nSe instalará solo para tu usuario, por lo que no se necesitan permisos de administrador.$\r$\n$\r$\nHaz clic en Instalar para comenzar."
 LangString REMOVING ${LANG_ENGLISH} "Mandu'a will be uninstalled from this computer. Your notes and settings will be kept."
 LangString REMOVING ${LANG_SPANISHINTERNATIONAL} "Se desinstalará Mandu'a de esta computadora. Tus notas y tu configuración se conservarán."
-LangString OPEN ${LANG_ENGLISH} "Mandu'a is running. Close it and click Retry to continue."
-LangString OPEN ${LANG_SPANISHINTERNATIONAL} "Mandu'a está en ejecución. Cierra la aplicación y haz clic en Reintentar para continuar."
+LangString OPEN ${LANG_ENGLISH} "Mandu'a is running, maybe with its window closed. Choose Quit in its menu, or in that of its icon beside the clock, and click Retry to continue."
+LangString OPEN ${LANG_SPANISHINTERNATIONAL} "Mandu'a está en ejecución, quizás con la ventana cerrada. Elige Salir en su menú, o en el de su ícono junto al reloj, y haz clic en Reintentar para continuar."
 LangString TOO_OLD ${LANG_ENGLISH} "Mandu'a requires Windows 10 or later."
 LangString TOO_OLD ${LANG_SPANISHINTERNATIONAL} "Mandu'a requiere Windows 10 o una versión posterior."
 

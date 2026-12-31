@@ -39,10 +39,18 @@ uses Windows finds that its windows still behave as all the others there.
 
 It is made with NSIS (zlib licence). An `.msi` mostly helps companies that manage many computers.
 
+## With the window closed
+
+- **It stays beside the clock**, as [0038](0038-onboarding.md) says for Linux: it asks the first
+  time, and the setting is the same. A click on the icon shows the window, and its menu has the
+  state and *Quit*.
+- **Starting it again** with the same notes shows the window that is there, closed or not.
+- **It ends with the session**, as Windows would wait for it otherwise.
+
 ## Left out for now
 
 - The choice of places that Windows 11 offers over the button that fills the screen.
-- Reminders with the app closed, and staying beside the clock.
+- Reminders.
 - The terminal app, the command line and the server for agents.
 
 ## Verification
@@ -53,4 +61,5 @@ It is made with NSIS (zlib licence). An `.msi` mostly helps companies that manag
   itself, does not touch an open app, and removes the program but not the notes.
 - For a change of how it looks, `windows.yml` started by hand opens the app on that same Windows, at
   100% and at 150%, and leaves pictures to look at in `windows-pictures`.
+- Staying beside the clock is tried by hand, on Windows or in Wine, as is ending the session.
 - How Windows treats the window when it is moved and arranged has to be tried by hand.
