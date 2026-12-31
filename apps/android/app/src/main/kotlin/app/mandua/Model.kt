@@ -787,6 +787,8 @@ class Model(
 
     fun newLine(text: String, cursor: Int) = notebook.newLine(text, cursor)
 
+    fun eraseMark(text: String, cursor: Int) = notebook.eraseMark(text, cursor)
+
     fun styleAt(text: String, at: Int): Command {
         val title = notebook.styleAt(text, at)
         return Command.entries.first { it.english == title }

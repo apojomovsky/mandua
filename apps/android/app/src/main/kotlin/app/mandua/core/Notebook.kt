@@ -727,6 +727,13 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("cursor", cursor)
         }
 
+    /** @return what erasing before [cursor] does where the text of an item begins. */
+    fun eraseMark(text: String, cursor: Int): TextEdit? =
+        callOrNull("eraseMark") {
+            put("text", text)
+            put("cursor", cursor)
+        }
+
     /** @return title of the command that gives the line its style. */
     fun styleAt(text: String, at: Int): String =
         call("styleAt") {

@@ -397,7 +397,8 @@ TEST_CASE("the cursor is always visible while text is edited") {
     ftxui::Render(screen, tui->Render());
     return screen.cursor();
   };
-  REQUIRE(cursor().shape == Shape::Hidden);
+  // The list it starts in has the cursor on its selected row.
+  REQUIRE(cursor().shape == Shape::BlockBlinking);
 
   // Plain editing: a bar that follows the arrows.
   tui->OnEvent(Event::Return);
@@ -417,7 +418,8 @@ TEST_CASE("the cursor is always visible while text is edited") {
   Type(tui, "nab");
   REQUIRE(cursor().shape == Shape::BarBlinking);
   tui->OnEvent(Event::Escape);
-  REQUIRE(cursor().shape == Shape::Hidden);
+  // Back in the list, on its selected row.
+  REQUIRE(cursor().shape == Shape::BlockBlinking);
 
   // Vim: a block, or a bar while inserting.
   ToggleVim(tui);

@@ -53,6 +53,9 @@
 - *Reopen Closed Tab* is in the *Go* menu, with the other commands of tabs.
 - On the desktop, *Replace in Note...* (`Ctrl+H`) replaces one match or all of them, and one `Ctrl+Z` undoes it.
   Finding marks every match, has buttons, and goes back to reading if you were.
+- `Tab` and `Shift+Tab` move the items of a list in and out, with what is below them, and numbers count again.
+  The phone has two buttons for it. `Backspace` where an item begins takes its whole mark away.
+- In the terminal, the cursor is on the selected row of each list, for screen readers and magnifiers.
 - Errors speak of your notes and your always-on device, not of vaults, servers and directories. A note
   that another program changed is told in the same words in every app.
 

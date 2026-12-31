@@ -49,6 +49,25 @@ TEST_CASE("folders: they fold by key and by click") {
   CHECK(bench.Screen()[0] == "Xdeep");
 }
 
+TEST_CASE("folders: the cursor is on the selected row") {
+  Bench bench("n\n");
+  Write(bench, "a/b/deep.md", "deep\n");
+  Write(bench, "a/top.md", "top\n");
+  bench.Press(Event::Escape, 2);
+  const auto at = [&] {
+    return bench.Frame().cursor();
+  };
+  // On the row of the note that is open, and it follows the arrows. The
+  // sidebar rows begin five lines down, as Sidebar() reads them.
+  CHECK(Sidebar(bench).size() == 5);
+  CHECK(at().shape == ftxui::Screen::Cursor::Shape::BlockBlinking);
+  CHECK(at().y == 5 + 4);
+  bench.Press(Event::ArrowUp);
+  CHECK(at().y == 5 + 3);
+  bench.Press(Event::ArrowUp);
+  CHECK(at().y == 5 + 2);
+}
+
 TEST_CASE("folders: they are created, filled and removed") {
   Bench bench("n\n");
   bench.Press(Event::Escape, 2);
