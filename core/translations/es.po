@@ -782,6 +782,7 @@ msgid "Collapse All Folders"
 msgstr "Contraer todas las carpetas"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "Collapsed"
 msgstr "Contraída"
 
@@ -1089,6 +1090,7 @@ msgid "Discard"
 msgstr "Descartar"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Reader.kt
 #: apps/remind/notifier.cc
 #: core/src/pdf.cc
 msgid "Done"
@@ -1263,6 +1265,7 @@ msgid "Expand"
 msgstr "Expandir"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "Expanded"
 msgstr "Expandida"
 
@@ -2331,8 +2334,9 @@ msgstr "Sin guardar. Ctrl+Q otra vez descarta tus cambios"
 msgid "Not seen yet"
 msgstr "Aún no se ha visto"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/editor/NoteEditor.kt
 #: apps/desktop/documents.cc
+#: apps/desktop/markdown_view.cc
 msgid "Note"
 msgstr "Nota"
 
@@ -2608,6 +2612,7 @@ msgstr "Reducir sangría"
 msgid "Overdue"
 msgstr "Vencidas"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 #: core/src/dates.cc
 msgid "Overdue {0}"
 msgstr "Venció el {0}"
@@ -3799,6 +3804,10 @@ msgstr "Este fin de semana"
 msgid "Those that share your notes"
 msgstr "Los que comparten tus notas"
 
+#: apps/android/app/src/main/kotlin/app/mandua/editor/NoteEditor.kt
+msgid "Tick"
+msgstr "Marcar"
+
 #: core/include/mandua/commands.h
 msgid "Tick or Untick Task"
 msgstr "Marcar o desmarcar tarea"
@@ -3819,6 +3828,7 @@ msgstr "Hora y recordatorios..."
 msgid "Title"
 msgstr "Título"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Reader.kt
 #: core/src/pdf.cc
 msgid "To do"
 msgstr "Pendiente"
@@ -3943,6 +3953,10 @@ msgstr "Nombre de nota no seguro"
 #: apps/terminal/tui.cc
 msgid "Unsaved"
 msgstr "Sin guardar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/editor/NoteEditor.kt
+msgid "Untick"
+msgstr "Desmarcar"
 
 #: core/src/sync/devices.cc
 #: core/src/sync/status.cc
@@ -4241,10 +4255,12 @@ msgstr "Mientras Mandu'a siga en segundo plano, tus otros dispositivos se manten
 msgid "Zoom"
 msgstr "Zoom"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DiagramScreen.kt
 #: core/include/mandua/commands.h
 msgid "Zoom In"
 msgstr "Acercar"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DiagramScreen.kt
 #: core/include/mandua/commands.h
 msgid "Zoom Out"
 msgstr "Alejar"

@@ -43,7 +43,7 @@ and undo are those of the system.
 - **Connect to Server**: the steps of [spec 0021](0021-easy-sync-setup.md).
 - **Settings**: theme of the system, light or dark, accent, live preview, formatting bar, backlinks and automatic
   synchronization; the connection; and *About*, with the licences of everything inside.
-- **Diagram**: one diagram, to zoom and move around.
+- **Diagram**: one diagram, to zoom, with two fingers or with buttons, and move around.
 
 ## Behaviour
 
@@ -55,6 +55,9 @@ and undo are those of the system.
 - With the cursor in a link, a button opens it. In the formatted view a tap does.
   Web addresses open in the browser, and attachments in the app that Android offers.
 - Sizes of text follow the ones chosen in Android.
+- What is seen is also said by a screen reader: boxes, days with their month, what is
+  overdue and what is folded. While writing it reads the note, and offers to tick the
+  task of the line with the cursor.
 - *Insert File* takes any file that the system offers.
 
 ## Synchronization
