@@ -324,7 +324,7 @@ private fun TreeRow(
                 style = MaterialTheme.typography.bodyLarge,
                 color = colours.text.shown,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = TextOverflow.MiddleEllipsis,
             )
             if (row.versions.isNotEmpty()) {
                 Text(

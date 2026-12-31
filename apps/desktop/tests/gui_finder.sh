@@ -139,6 +139,39 @@ text "new idea"
 key Up Return
 eventually test -f "$notes/new idea.md"
 
+# Notes that only the end of a long name, or their folder, tells apart.
+long="A long name that three notes share except for how it ends"
+for folder in work home trips/2026 trips/2027 .; do
+  mkdir -p "$notes/$folder"
+  printf 'about quinces\n\n[[Trip]]\n' >"$notes/$folder/Notes.md"
+done
+for end in one two three; do echo "about pears" >"$notes/$long $end.md"; done
+for note in work/Notes home/Notes trips/2026/Notes "$long two" "$long three"; do
+  key ctrl+p
+  text "$note"
+  key Return
+  key ctrl+Return
+done
+shot 7-tabs
+key ctrl+p
+text "quinces"
+sleep 0.5
+shot 8-text-results
+key Escape
+key ctrl+p
+text "a long name"
+shot 9-long
+key Escape
+key ctrl+p
+text "trip"
+key Return ctrl+shift+b
+xdotool mousemove 120 200
+sleep 1.5
+shot 10-backlinks
+key ctrl+p
+text "new idea"
+key Return
+
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=

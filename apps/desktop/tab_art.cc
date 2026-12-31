@@ -83,7 +83,7 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
   dc.SetFont(font);
   const wxColour text = page.active ? colours.bright : colours.muted;
   dc.SetTextForeground(text);
-  dc.DrawText(wxControl::Ellipsize(page.caption, dc, wxELLIPSIZE_END,
+  dc.DrawText(wxControl::Ellipsize(page.caption, dc, wxELLIPSIZE_MIDDLE,
                                    tab.width - Px(window, 48)),
               tab.x + Px(window, 14),
               tab.y + (tab.height - dc.GetCharHeight()) / 2);
