@@ -15,6 +15,7 @@
 - When the synchronization has trouble, choosing its state says what is wrong, that your notes are safe
   and what to do. Its words are no longer cut.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
+- The window of the desktop closes at once, also if the always-on device does not answer.
 
 ## 0.1.1
 

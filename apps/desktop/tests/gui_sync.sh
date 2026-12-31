@@ -157,6 +157,31 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 
+# With an always-on device that does not answer, closing does not keep the window,
+# nor stop the app from being opened again, and what was written is sent later.
+start
+key ctrl+End
+text " goodbye"
+kill -STOP "$served"
+xdotool key ctrl+q
+sleep 1
+if xdotool search --onlyvisible --class mandua-gui >/dev/null 2>&1; then
+  kill -CONT "$served"
+  fail "the window stays while the last changes are sent"
+fi
+kill -0 "$pid" 2>/dev/null || echo "it had nothing to wait for" >&2
+first=$pid
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+kill -CONT "$served"
+wait "$first" || fail "application exited with an error"
+sleep 1
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+received " goodbye"
+
 # A note erased elsewhere while a date is chosen for it: its tab goes after that.
 printf -- '- [ ] Rent\n' | "$cli" "$other" put gone
 "$cli" "$other" sync >/dev/null

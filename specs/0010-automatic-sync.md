@@ -80,5 +80,6 @@ in its top row:
 - A device is not woken by its own changes.
 - Bursts of changes cause one synchronization.
 - A pending change is sent when the interface exits.
-- An unresponsive server cannot keep an interface from closing.
+- An unresponsive server cannot keep an interface from closing. The window of the desktop goes away at
+  once and the app finishes sending without it; meanwhile it can be opened again.
 - Agents can synchronize and learn what changed.

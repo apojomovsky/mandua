@@ -45,6 +45,10 @@
 #include "desktop/theme.h"
 #include "desktop/trash_panel.h"
 
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
+
 namespace mandua::gui {
 namespace {
 
@@ -1803,15 +1807,17 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   }
   autosave_.Stop();
   recount_.Stop();
-  // Sending the last edits may take a few seconds.
   Hide();
-  workspace_.OnChange({});
-  sync_.reset();
 #ifdef __WXGTK__
   tray_.reset();
-  // Another window may take its place.
+  // Another window may take its place, also while this one finishes.
   notifier_.reset();
+  // Otherwise the window would go away only after the wait below.
+  gdk_display_flush(gdk_display_get_default());
 #endif
+  workspace_.OnChange({});
+  // Sending the last edits may take a few seconds.
+  sync_.reset();
   // Tearing down the tabs must not call back into a half-destroyed window.
   documents_->SetHandlers({});
   wheel_.reset();
