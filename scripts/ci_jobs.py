@@ -11,7 +11,7 @@ import fnmatch
 import subprocess
 import sys
 
-JOBS = ("core", "desktop", "analysis", "android")
+JOBS = ("core", "desktop", "analysis", "android", "windows")
 
 # The first pattern that a file matches decides. "*" also matches "/".
 RULES = (
@@ -31,20 +31,21 @@ RULES = (
     ("apps/android/bridge/*", ("analysis", "android")),
     ("apps/android/*", ("android",)),
     ("docker/android.Dockerfile", ("android",)),
+    ("docker/windows.Dockerfile", ("windows",)),
+    ("scripts/windows*", ("windows",)),
+    ("tests/windows*", ("windows",)),
+    (".github/workflows/windows.yml", ("windows",)),
     # These have a workflow of their own.
-    ("docker/windows.Dockerfile", ()),
-    ("scripts/windows.sh", ()),
-    (".github/workflows/windows.yml", ()),
     (".github/workflows/coverage.yml", ()),
     ("scripts/coverage.py", ()),
     ("docker/release.Dockerfile", ()),
     ("apps/desktop/tests/*", ("desktop",)),
-    ("apps/desktop/*", ("core", "desktop", "analysis")),
+    ("apps/desktop/*", ("core", "desktop", "analysis", "windows")),
     ("apps/terminal/*", ("core", "analysis")),
     ("apps/cli/*", ("core", "analysis")),
     ("apps/mcp/*", ("core", "analysis")),
     ("apps/server/*", ("core", "analysis")),
-    ("core/tests/*", ("core", "analysis")),
+    ("core/tests/*", ("core", "analysis", "windows")),
     ("tests/*", ("core",)),
 )
 

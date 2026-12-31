@@ -1,23 +1,8 @@
 name: windows
 
 # The app for Windows, to try it, and the tests of the core on a real Windows. Both are compiled
-# on Linux.
+# on Linux. The checks of each change call it (ci.yml), and so does a release.
 on:
-  pull_request:
-    paths:
-      - "apps/desktop/**"
-      - "assets/**"
-      - "core/**"
-      - "tests/**"
-      - "engine/**"
-      - "vcpkg.json"
-      - "CMakeLists.txt"
-      - "docker/dev.Dockerfile"
-      - "docker/windows.Dockerfile"
-      - "scripts/windows*.sh"
-      - ".github/workflows/windows.yml"
-  push:
-    branches: [master]
   workflow_dispatch:
   workflow_call:
 
