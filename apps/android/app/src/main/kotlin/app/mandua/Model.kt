@@ -30,6 +30,7 @@ import app.mandua.core.TrashPeriod
 import app.mandua.core.TrashedRow
 import app.mandua.core.TrashedText
 import app.mandua.core.Tree
+import app.mandua.core.Trouble
 import app.mandua.core.tr
 import app.mandua.core.trn
 import java.io.Closeable
@@ -765,6 +766,9 @@ class Model(
         saveNow()
         if (core { requestSync() }) readSync() else connect()
     }
+
+    /** What is wrong with the synchronization, or null once all is well. */
+    suspend fun syncTrouble(): Trouble? = withContext(io) { notebook.syncTrouble() }
 
     fun invite() = change { _invitation.value = core { beginInvitation() } }
 

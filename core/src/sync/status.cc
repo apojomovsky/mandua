@@ -1,8 +1,11 @@
 #include "mandua/sync/status.h"
 
+#include <algorithm>
+#include <chrono>
 #include <utility>
 #include <vector>
 
+#include "mandua/dates.h"
 #include "mandua/language.h"
 
 namespace mandua::sync {
@@ -34,7 +37,96 @@ std::string Ago(std::chrono::system_clock::duration passed) {
   return Tr("Up to date {0} h ago", minutes / 60);
 }
 
+std::string Attention(std::size_t files) {
+  return Trn(files, "{0} file needs a look", "{0} files need a look");
+}
+
+Moment Local(std::chrono::system_clock::time_point at) {
+  return MomentOf(std::chrono::system_clock::to_time_t(at));
+}
+
+std::string Last(const std::filesystem::path& root, const AutoStatus& status,
+                 std::chrono::system_clock::time_point now) {
+  const auto at = status.synced_at ? status.synced_at : LastSynchronized(root);
+  if (!at) return "";
+  const auto then = Local(*at);
+  if (then.day == Local(now).day) {
+    return Tr("Last synchronized today at {0}", WriteTime(then.time));
+  }
+  return Tr("Last synchronized: {0}", FullDate({then.day, then.time}));
+}
+
+std::string Waiting(const std::filesystem::path& root, bool unreachable) {
+  std::size_t count = 0;
+  try {
+    count = CountUnsent(root);
+  } catch (const std::exception&) {
+    // How many is the least of it.
+  }
+  if (count == 0) return Tr("You can go on writing.");
+  return unreachable
+             ? Trn(count,
+                   "You can go on writing. {0} change will be sent as soon as "
+                   "it answers.",
+                   "You can go on writing. {0} changes will be sent as soon as "
+                   "it answers.")
+             : Trn(count, "{0} change waits to be sent.",
+                   "{0} changes wait to be sent.");
+}
+
 }  // namespace
+
+std::size_t CountTrouble(const Report& report) {
+  return static_cast<std::size_t>(std::count_if(
+      report.pending.begin(), report.pending.end(), [](const LeftFile& file) {
+        return !file.passing;
+      }));
+}
+
+std::optional<Trouble> Explain(const std::filesystem::path& root,
+                               const AutoStatus& status,
+                               std::chrono::system_clock::time_point now) {
+  Trouble trouble;
+  const auto safe = Tr("Your notes are safe on this device.");
+  if (status.state == AutoState::kFailed) {
+    trouble.last = Last(root, status, now);
+    trouble.button = Tr("Try Again");
+    if (status.outdated) {
+      trouble.title = Tr("Mandu'a needs your passphrase");
+      trouble.text = {Tr("It was updated, and asks for it once. Until then "
+                         "nothing is sent or received."),
+                      safe};
+      trouble.button = Tr("Enter Passphrase");
+      trouble.action = Trouble::Action::kConnect;
+    } else if (status.refused) {
+      trouble.title = Tr("Connect this device again");
+      trouble.text = {status.error, safe};
+      trouble.button = Tr("Connect Again");
+      trouble.action = Trouble::Action::kConnect;
+    } else if (status.unreachable) {
+      trouble.title = Tr("Not connected");
+      trouble.text = {Tr("Your always-on device does not answer. It may be "
+                         "off, or you may be away from its network."),
+                      safe + ' ' + Waiting(root, true)};
+    } else {
+      trouble.title = Tr("It could not synchronize");
+      trouble.text = {status.error, safe + ' ' + Waiting(root, false)};
+    }
+    return trouble;
+  }
+  const auto count = CountTrouble(status.report);
+  if (status.state != AutoState::kIdle || count == 0) return std::nullopt;
+  trouble.title = Attention(count);
+  for (const auto& file : status.report.pending) {
+    if (file.passing) continue;
+    trouble.files.push_back(file);
+    trouble.files.back().path = Name(file.path);
+  }
+  trouble.text = {Tr("Everything else is up to date.")};
+  trouble.last = Last(root, status, now);
+  trouble.button = Tr("Try Again");
+  return trouble;
+}
 
 std::string StatusLabel(const AutoStatus& status, bool automatic,
                         std::chrono::system_clock::time_point now) {
@@ -46,23 +138,18 @@ std::string StatusLabel(const AutoStatus& status, bool automatic,
     case AutoState::kFailed:
       // Trying again is of no use: somebody has to do something.
       if (status.outdated) return Tr("Enter your passphrase");
-      if (status.refused) return Tr("Connect this device again");
-      if (status.unsent) {
-        return status.unreachable ? Tr("Not reachable now, changes to send")
-                                  : Tr("Sync error, changes to send");
-      }
-      return status.unreachable ? Tr("Not reachable now") : Tr("Sync error");
+      if (status.refused) return Tr("Connect again");
+      if (status.unsent) return Tr("Changes to send");
+      return status.unreachable ? Tr("Not connected") : Tr("Sync error");
     case AutoState::kIdle:
       break;
   }
+  if (const auto files = CountTrouble(status.report); files > 0) {
+    return Attention(files);
+  }
   if (status.unsent) return Tr("Changes to send");
   if (!automatic) return Tr("Auto sync off");
-  std::string text =
-      status.synced_at ? Ago(now - *status.synced_at) : Tr("Up to date");
-  if (const auto left = status.report.pending.size(); left > 0) {
-    text += Tr(", {0} left for later", left);
-  }
-  return text;
+  return status.synced_at ? Ago(now - *status.synced_at) : Tr("Up to date");
 }
 
 SyncMessage SyncNews::Read(const AutoStatus& status) {
@@ -85,6 +172,13 @@ SyncMessage SyncNews::Read(const AutoStatus& status) {
     Add(message.text, Mark("Merged {0}"), Mark(", merged {0}"), report.merged);
     Add(message.text, Mark("Removed {0}"), Mark(", removed {0}"),
         report.trashed);
+    const auto trouble = CountTrouble(report);
+    if (trouble > 0 && (asked_ || trouble != trouble_)) {
+      if (!message.text.empty()) message.text += ". ";
+      message.text += Attention(trouble);
+      message.warning = true;
+    }
+    trouble_ = trouble;
     if (message.text.empty() && asked_ && report.conflicts.empty()) {
       message.text = report.uploaded.empty()
                          ? Tr("Everything is up to date")

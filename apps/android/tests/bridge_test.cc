@@ -464,6 +464,23 @@ TEST_CASE("notebook: two phones share notes through a server") {
   });
   CHECK(Disk(second, "plan.md") == "changed");
 
+  // What cannot arrive is told with its reason, until it does.
+  CHECK(second("syncTrouble").is_null());
+  std::filesystem::create_directory(second.Root() / "trip.md");
+  first("create", {{"name", "trip"}});
+  second.Until("syncState", [](const Json& state) {
+    return state["trouble"] == true && state["good"] == false;
+  });
+  const auto trouble = second("syncTrouble");
+  REQUIRE(trouble["files"].size() == 1);
+  CHECK(trouble["files"][0]["name"] == "trip");
+  CHECK(trouble["connect"] == false);
+  std::filesystem::remove(second.Root() / "trip.md");
+  CHECK(second("requestSync") == true);
+  second.Until("syncState", [](const Json& state) {
+    return state["good"] == true;
+  });
+
   // Each knows the other, which has not told its name.
   second("beginDevices");
   const auto quiet = [](const Json& state) {
