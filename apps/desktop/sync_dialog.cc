@@ -1,13 +1,21 @@
 #include "desktop/sync_dialog.h"
 
 #include <wx/clipbrd.h>
+#include <wx/filedlg.h>
 #include <wx/sizer.h>
+#include <wx/utils.h>
 
 #include <exception>
 #include <string>
 #include <utility>
 
+#include "mandua/files.h"
+#include "mandua/notes_folder.h"
+#include "mandua/recovery_sheet.h"
+
+#include "desktop/exporter.h"
 #include "desktop/language.h"
+#include "desktop/question.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -46,6 +54,7 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
                        std::function<void()> configured, bool* stay_open)
     : wxDialog(parent, wxID_ANY, Tr("Connect an Always-On Device")),
+      root_(root),
       configured_(std::move(configured)),
       setup_(root, [this] {
         // Called on another thread.
@@ -94,6 +103,11 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   recovery_->DisableFocusFromKeyboard();
   recovery_page_->GetSizer()->Add(recovery_, 0, wxEXPAND | wxBOTTOM,
                                   Px(this, 8));
+  auto* sheet =
+      new wxButton(recovery_page_, wxID_ANY, Tr("Save Recovery Sheet..."));
+  sheet->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    SaveSheet();
+  });
   auto* copy = new wxButton(recovery_page_, wxID_ANY, Tr("Copy"));
   copy->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     if (wxTheClipboard->Open()) {
@@ -102,7 +116,10 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
       Say(Tr("Recovery key copied"), /*warning=*/false);
     }
   });
-  recovery_page_->GetSizer()->Add(copy, 0, wxBOTTOM, Px(this, 14));
+  auto* ways = new wxBoxSizer(wxHORIZONTAL);
+  ways->Add(sheet, 0, wxRIGHT, Px(this, 8));
+  ways->Add(copy);
+  recovery_page_->GetSizer()->Add(ways, 0, wxBOTTOM, Px(this, 14));
   saved_ =
       new wxCheckBox(recovery_page_, wxID_ANY, Tr("I saved the recovery key"));
   saved_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
@@ -270,6 +287,34 @@ void SyncDialog::Leave() {
   }
 }
 
+void SyncDialog::SaveSheet() {
+  const auto usual = RecoverySheetPath();
+  wxFileDialog dialog(this, Tr("Save Recovery Sheet"),
+                      Utf(usual.parent_path().string()),
+                      Utf(usual.filename().string()), "PDF|*.pdf",
+                      wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
+  if (dialog.ShowModal() != wxID_OK) return;
+  auto path = PathFromUtf8(dialog.GetPath().utf8_string());
+  if (path.extension() != ".pdf") path += ".pdf";
+  try {
+    const wxBusyCursor busy;
+    SaveRecoverySheet(SharedExporter(), setup_.State().recovery_key, root_,
+                      path);
+  } catch (const std::exception& error) {
+    return Say(Utf(error.what()), /*warning=*/true);
+  }
+  const auto told = Tr("Saved to {0}", ShortPath(path));
+  Say(told, /*warning=*/false);
+  Question done(
+      this, Tr("Save Recovery Sheet"),
+      {told, Tr("Print it and keep it on paper. Then delete the file."),
+       Tr("Open"), Tr("Close")},
+      /*harmless=*/true);
+  if (done.Ask() && !wxLaunchDefaultApplication(Utf(path.string()))) {
+    Say(Tr("No app could open {0}", ShortPath(path)), /*warning=*/true);
+  }
+}
+
 void SyncDialog::Follow() {
   const auto state = setup_.State();
   // Disabling a page takes the focus away from its field.
@@ -279,7 +324,8 @@ void SyncDialog::Follow() {
   for (auto* page : {code_page_, address_page_, unlock_page_, create_page_}) {
     page->Enable(!busy_);
   }
-  next_->Enable(!busy_);
+  next_->Enable(!busy_ &&
+                (step_ != SetupStep::kRecovery || saved_->GetValue()));
   swap_->Enable(!busy_);
   cancel_->Enable(state.may_leave);
   if (state.configured && !std::exchange(told_, true)) configured_();

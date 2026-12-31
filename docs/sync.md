@@ -60,7 +60,8 @@ Open *Devices...* on another one and choose *Remove...* beside it.
 ## 3. Keep the passphrase and the recovery key
 
 The first device chooses the passphrase that encrypts the notes, and shows a recovery key
-**once**. The other devices ask for either one.
+**once**. The other devices ask for either one. *Save Recovery Sheet...* makes a page with that key
+to print: keep it on paper, away from your devices, and delete the file.
 
 **If you lose both, nobody can read the copy on the server, including you.** The notes on
 your devices are not affected.

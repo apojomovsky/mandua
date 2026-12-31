@@ -188,6 +188,8 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     CHECK(app.Says("Save the recovery key first"));
     app.Click("Copy");
     CHECK(app.copied.size() == 71);
+    app.Click("Save Recovery Sheet");
+    CHECK(app.Says("Saved to"));
     app.Click("I saved the recovery key");
     app.Click("Continue");
     REQUIRE(app.Says("First synchronization"));
