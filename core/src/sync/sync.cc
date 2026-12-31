@@ -877,7 +877,11 @@ Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& given,
     report = again();
   } catch (const Removed& removed) {
     const auto self = FindSelf(State(root), key.vault_id);
-    if (self && TellsRemoval(key, removed.Change(), self->id)) throw;
+    if (self && TellsRemoval(key, removed.Change(), self->id)) {
+      // Connecting it again says so.
+      State(root).Set(kRemovedSetting, "1");
+      throw;
+    }
     throw std::runtime_error(
         Tr("Your always-on device refuses this one, and does not prove that "
            "another of your devices removed it"));

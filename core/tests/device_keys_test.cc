@@ -20,6 +20,7 @@
 #include "mandua/sync/devices.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/joiner.h"
+#include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
 #include "mandua/trash.h"
@@ -263,9 +264,21 @@ TEST_CASE("a removed device can be authorized again, and nothing is lost") {
   all.phone.Write("only there.md", "written while it was out");
   all.laptop.Write("note.md", "one on the laptop\ntwo\nthree\n");
   all.laptop.Sync();
+  CHECK_FALSE(sync::MustConnect(all.phone.Path()));
   CHECK_THROWS(all.phone.Sync());
+  // From then on it says so, wherever it is connected from.
+  CHECK(sync::MustConnect(all.phone.Path()));
+  {
+    const sync::Setup setup(all.phone.Path());
+    CHECK(setup.State().step == sync::SetupStep::kServer);
+    const auto text = sync::TextOf(setup.State());
+    CHECK(text.title == "Connect this device again");
+    CHECK(text.explanation.find("Its notes are still here") !=
+          std::string::npos);
+  }
 
   all.phone.Join(sync::InviteDevice(all.tablet.Path()));
+  CHECK_FALSE(sync::MustConnect(all.phone.Path()));
   all.phone.Sync();
   all.laptop.Sync();
   CHECK(all.laptop.Read("note.md") ==
@@ -755,4 +768,21 @@ TEST_CASE("a note deleted elsewhere tells who did it, and can come back") {
   for (const auto* each : {&all.laptop, &all.phone, &all.tablet}) {
     CHECK(each->Read("Plan.md") == "the plan");
   }
+}
+
+TEST_CASE("a code that was used opens nothing of the vault") {
+  Three all;
+  const auto access =
+      sync::ParseConnectionCode(sync::InviteDevice(all.laptop.Path()));
+  Folder other;
+  sync::Joiner joiner(other.Path(), access);
+  REQUIRE(joiner.HasVault());
+  joiner.Unlock(kPassphrase);
+  const auto late = sync::Connect(access);
+  CHECK_THROWS_AS(late->Vault(), sync::Refused);
+  CHECK_THROWS_AS(late->Changes(), sync::Refused);
+  // Whoever used it can go on, as when keeping it failed.
+  joiner.Unlock(kPassphrase);
+  joiner.Save();
+  other.Sync();
 }

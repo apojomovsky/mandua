@@ -27,6 +27,7 @@
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
 
@@ -571,11 +572,12 @@ void MainFrame::SetUpSync(wxWindow* parent) {
 }
 
 void MainFrame::AddDeviceCommand() {
+  if (sync::MustConnect(root_)) return SetUpSync(this);
   DeviceDialog(this, root_).ShowModal();
 }
 
 void MainFrame::DevicesCommand() {
-  if (!sync::DeviceJob(root_).ready()) return SetUpSync(this);
+  if (sync::MustConnect(root_)) return SetUpSync(this);
   // Adding one was asked for there, so it goes back there.
   while (DevicesDialog(this, root_).ShowThem()) AddDeviceCommand();
 }

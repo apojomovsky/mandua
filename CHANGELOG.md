@@ -15,6 +15,10 @@
 - When the synchronization has trouble, choosing its state says what is wrong, that your notes are safe
   and what to do. Its words are no longer cut.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
+- *Devices* and *Add Another Device* ask for your passphrase when an update needs it, and a device that
+  was removed says so when it is connected again.
+- A connection code that was used or is old says so at once, before asking for the passphrase, and one
+  can go back from there to give another code.
 - The window of the desktop closes at once, also if the always-on device does not answer.
 - Searching the list finds notes whatever the accents and the order of the words, some of which may be in
   the name and others in the text.
