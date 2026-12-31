@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <unordered_set>
@@ -504,6 +505,66 @@ std::string Workspace::Rename(std::string_view id, std::string_view name,
     Announce();
   }
   return renamed;
+}
+
+std::vector<std::string> Workspace::Relocate(const Moves& moves) {
+  if (moves.empty()) return {};
+  std::vector<std::string> relinked;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto before = store_.List();
+    std::set<std::string> taken;
+    for (const auto& [from, to] : moves) {
+      if (!store_.Read(from)) {
+        throw std::invalid_argument(Tr("Note not found: {0}", from));
+      }
+      if (store_.Read(to) || !taken.insert(to).second) {
+        throw std::invalid_argument(Tr("A note named {0} already exists", to));
+      }
+    }
+    std::size_t done = 0;
+    try {
+      for (; done < moves.size(); ++done) {
+        store_.Rename(moves[done].first, moves[done].second);
+      }
+    } catch (const std::exception&) {
+      // All of them or none.
+      while (done > 0) {
+        --done;
+        store_.Rename(moves[done].second, moves[done].first);
+      }
+      throw;
+    }
+    const std::map<std::string, std::string> places(moves.begin(), moves.end());
+    const auto renames = [&](const std::string& note) {
+      const auto at = places.find(note);
+      return at == places.end() ? note : at->second;
+    };
+    relinked = Relink(before, renames);
+    RenameRecentNotes(root_, renames);
+  }
+  Announce();
+  return relinked;
+}
+
+FolderMove Workspace::MoveNotes(const std::vector<std::string>& ids,
+                                std::string_view folder) {
+  FolderMove move;
+  if (!folder.empty()) move.path = TrimParts(folder);
+  for (const auto& id : ids) {
+    const std::string name(BareName(id));
+    auto to = move.path.empty() ? name : move.path + "/" + name;
+    if (to != id) move.notes.emplace_back(id, std::move(to));
+  }
+  move.relinked = Relocate(move.notes);
+  return move;
+}
+
+FolderMove Workspace::MoveBack(const FolderMove& move) {
+  FolderMove back;
+  for (const auto& [from, to] : move.notes) back.notes.emplace_back(to, from);
+  back.relinked = Relocate(back.notes);
+  return back;
 }
 
 std::filesystem::path Workspace::MovableFolder(std::string_view path) const {

@@ -50,6 +50,11 @@ class Palette : public Popup {
   /** @brief Puts the cursor after the initial text so typing extends it. */
   void ContinueTyping() { query_->SetInsertionPointEnd(); }
 
+  /** @brief Selects only the end of the initial text, to type over it.
+   * @param from Where that begins.
+   */
+  void SelectFrom(long from) { query_->SetSelection(from, -1); }
+
   /** @brief Leaves room for few rows only, as when asking for a name.
    * @param rows How many.
    */

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <wx/scrolwin.h>
+#include <wx/timer.h>
 
 #include <cstddef>
 #include <functional>
@@ -76,6 +77,8 @@ class NoteList : public wxScrolledCanvas {
     std::function<void(const ListItem&, bool)> pick = nullptr;
     /** @brief Another key was pressed; false if it does nothing. */
     std::function<bool(const wxKeyEvent&)> key = nullptr;
+    /** @brief A dragged row stays over a folded folder. */
+    std::function<void(const ListItem&)> unfold = nullptr;
   };
 
   /** @brief Creates an empty list.
@@ -96,6 +99,22 @@ class NoteList : public wxScrolledCanvas {
    * @param handlers New handlers.
    */
   void SetHandlers(Handlers handlers);
+
+  /** @brief Lets several notes be chosen, with Ctrl or Shift. */
+  void AllowSeveral() { several_ = true; }
+
+  /** @brief Gets the notes chosen together.
+   * @return Their keys in order; none unless there are two at least.
+   */
+  [[nodiscard]] std::vector<wxString> Chosen() const;
+
+  /** @brief Finds what is left to select once some rows go away.
+   * @param gone Keys of notes that go.
+   * @return The row after the selected one, or else the one before; nothing if
+   * no other is left.
+   */
+  [[nodiscard]] std::optional<ListItem> Neighbour(
+      const std::vector<wxString>& gone) const;
 
   /** @brief Replaces the rows and stays where it was scrolled, unless another
    * note is highlighted now.
@@ -170,6 +189,9 @@ class NoteList : public wxScrolledCanvas {
   bool IsHeading(int row) const;
   static bool IsRemark(const ListItem& item);
   void Turn(bool right);
+  void Choose(const wxString& key, bool through);
+  void Forget();
+  void DragOn();
   bool Marked(const ListItem& item) const;
 
   wxColour Theme::* background_;
@@ -183,6 +205,15 @@ class NoteList : public wxScrolledCanvas {
   std::optional<ListItem> pressed_;
   wxPoint pressed_at_;
   bool dragging_ = false;
+  // Scrolls and unfolds while something is dragged.
+  wxTimer drag_clock_;
+  int over_ = -1;
+  int over_ticks_ = 0;
+  bool several_ = false;
+  std::set<wxString> chosen_;
+  // Where a choice with Shift begins, and what was selected before a press.
+  wxString anchor_;
+  wxString before_;
   std::optional<wxString> marked_;
   Glide glide_;
 };

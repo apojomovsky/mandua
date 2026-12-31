@@ -193,6 +193,7 @@ fun NoteScreen(actions: Actions) {
                 Command.Rename -> asked = Asked.Rename
                 // The one on the screen now: this lives on when another one is shown.
                 Command.Trash -> model.note.value?.let { model.trash(it.id, folder = false) }
+                Command.MoveToFolder -> model.note.value?.let { model.askFolder(it.id) }
                 Command.Duplicate ->
                     model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
                 Command.OtherVersion -> model.otherVersion()
@@ -306,6 +307,7 @@ fun NoteScreen(actions: Actions) {
         DateSheet(actions, before, { editing.dating = null }, editing::setDate)
     }
     actions.exported?.let { ExportedDialog(it, actions) }
+    FolderDialog(model)
 }
 
 /** The file is ready: asks where to. */
@@ -388,6 +390,7 @@ private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
                 item(Command.Backlinks, if (shown) tr("Hide Backlinks") else tr("Show Backlinks"))
                 HorizontalDivider()
                 item(Command.Rename)
+                item(Command.MoveToFolder)
                 item(Command.Duplicate)
                 item(Command.ExportPdf)
                 item(Command.Reveal, tr("Show in List"))

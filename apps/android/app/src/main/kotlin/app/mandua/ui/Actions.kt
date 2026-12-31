@@ -316,6 +316,7 @@ class Actions(
             Command.DeleteTask,
             Command.Rename,
             Command.Trash,
+            Command.MoveToFolder,
             Command.Duplicate,
             Command.OtherVersion,
             Command.KeepVersion -> editing?.invoke(command)

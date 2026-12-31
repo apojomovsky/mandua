@@ -409,6 +409,9 @@ class Notebook::Impl {
         {"create", &Impl::Create},
         {"createFolder", &Impl::CreateFolder},
         {"duplicate", &Impl::Duplicate},
+        {"foldersFor", &Impl::Folders},
+        {"moveNote", &Impl::MoveNote},
+        {"moveBack", &Impl::MoveBack},
         {"versions", &Impl::Versions},
         {"keepVersion", &Impl::KeepVersion},
         {"rename", &Impl::Rename},
@@ -537,6 +540,33 @@ class Notebook::Impl {
 
   Json Duplicate(const Json& input) {
     return workspace_.Duplicate(Text(input, "id"));
+  }
+
+  Json Folders(const Json& input) {
+    Json folders = Json::array();
+    for (const auto& choice :
+         FoldersFor(workspace_.Tree(), {Text(input, "id")}, "")) {
+      folders.push_back({{"path", choice.path}, {"label", choice.label}});
+    }
+    return folders;
+  }
+
+  Json MoveNote(const Json& input) {
+    moved_ = workspace_.MoveNotes({Text(input, "id")}, Text(input, "folder"));
+    return TellMove(moved_);
+  }
+
+  // Only the last move.
+  Json MoveBack(const Json&) {
+    return TellMove(workspace_.MoveBack(std::exchange(moved_, {})));
+  }
+
+  static Json TellMove(const FolderMove& move) {
+    return {{"id", move.notes.empty() ? "" : move.notes.front().second},
+            {"relinked", move.relinked.size()},
+            {"about", AboutMove(move.notes.size(), move.path)},
+            {"moved", std::map<std::string, std::string>(move.notes.begin(),
+                                                         move.notes.end())}};
   }
 
   Json Versions(const Json& input) {
@@ -1576,6 +1606,7 @@ class Notebook::Impl {
   // Held while something is done.
   std::mutex mutex_;
   Workspace workspace_;
+  FolderMove moved_;
   NoteVisits visits_;
   std::string shown_;
   Settings settings_;

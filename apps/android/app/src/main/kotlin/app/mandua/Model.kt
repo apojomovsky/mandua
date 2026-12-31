@@ -14,8 +14,10 @@ import app.mandua.core.DueRow
 import app.mandua.core.Event
 import app.mandua.core.Exported
 import app.mandua.core.Findings
+import app.mandua.core.FolderChoice
 import app.mandua.core.Invitation
 import app.mandua.core.Link
+import app.mandua.core.Moved
 import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
 import app.mandua.core.PdfProfile
@@ -82,6 +84,8 @@ data class Message(
     /** A note that a link has just made, and where the link is, to take it back. */
     val made: Pair<String, String>? = null,
     val task: Boolean = false,
+    /** A note went to a folder, and can go back. */
+    val moved: Boolean = false,
 )
 
 // Milliseconds that typing without a pause puts off saving, at most.
@@ -392,6 +396,40 @@ class Model(
         val copy = core { duplicate(id) }
         loadTree(copy)
         load(copy)
+    }
+
+    private val _folders = MutableStateFlow<Pair<String, List<FolderChoice>>?>(null)
+    /** The note that is to be moved, and the folders where it can go. */
+    val folders = _folders.asStateFlow()
+
+    fun askFolder(id: String) = change { _folders.value = id to core { foldersFor(id) } }
+
+    fun leaveFolders() {
+        _folders.value = null
+    }
+
+    fun moveNote(id: String, folder: String) = change {
+        if (!saveNow()) return@change
+        val moved = core { moveNote(id, folder) }
+        showMove(moved)
+        _message.value = Message(moved.about, moved = true)
+    }
+
+    fun moveBack() = change {
+        if (!saveNow()) return@change
+        val moved = core { moveBack() }
+        showMove(moved)
+        say(tr("Now it is {0}", moved.id))
+    }
+
+    private suspend fun showMove(moved: Moved) {
+        _note.value?.let { open ->
+            val id = moved.moved[open.id] ?: open.id
+            _note.value = open.copy(id = id)
+            core { show(id) }
+            reload()
+        }
+        loadTree(moved.id)
     }
 
     /** Renames a note or folder; `/` in the name moves it. */

@@ -64,7 +64,9 @@ the trash are beside it.
 *New Folder* and *New Note* are the buttons beside the search, and are also in the sidebar menus. An empty folder can
 be removed from its menu; it is not synchronized until it holds a note. Drag notes and
 folders onto a folder to move them, or below the last row to take them out; `F2` renames the
-selected folder. Links to the moved notes are updated. Folders stay folded as you left them, and
+selected folder. `Ctrl` or `Shift` with a click chooses several notes, to drag, move or delete them
+together. *Move to Folder...*, in their menu, finds the folder by its name or makes a new one, and
+*Undo* takes them back. Links to the moved notes are updated. Folders stay folded as you left them, and
 *Collapse All Folders*, in the menu of any folder, folds them all. *Move to Trash* moves a folder with
 everything in it to [the trash](files.md#the-trash), after asking. *Sort Notes...*, the button beside
 the search or `o` in the list, puts notes and folders by name or by last change. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
