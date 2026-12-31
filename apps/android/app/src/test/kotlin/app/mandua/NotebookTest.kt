@@ -8,6 +8,7 @@ import app.mandua.core.Look
 import app.mandua.core.Notebook
 import app.mandua.core.PdfProfile
 import app.mandua.core.Scope
+import app.mandua.core.Tree
 import app.mandua.core.What
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -31,6 +32,23 @@ class NotebookTest : RealCore() {
             assertFalse(it.save(id, base, odd.replace("\u0000", "")).conflict)
             assertEquals(odd.replace("\u0000", ""), it.read(id)!!.text)
         }
+    }
+
+    @Test
+    fun `notes are listed in the order that was chosen`() {
+        write("Chapter 10", "x")
+        write("Chapter 2", "x")
+        File(root, "Chapter 2.md").setLastModified(1_000_000_000_000)
+        val names = { tree: Tree -> tree.rows.map { it.name } }
+        notebook().use {
+            assertEquals(listOf("Chapter 2", "Chapter 10"), names(it.tree()))
+            assertEquals("", it.tree().rows.first().age)
+            assertEquals(4, it.tree().orders.size)
+            it.changeSettings(it.settings().copy(sort = "newest"))
+            assertEquals(listOf("Chapter 10", "Chapter 2"), names(it.tree()))
+            assertTrue("2001" in it.tree().rows.last().age)
+        }
+        notebook().use { assertEquals("newest", it.tree().sort) }
     }
 
     @Test

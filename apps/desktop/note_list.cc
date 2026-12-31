@@ -210,6 +210,25 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
   if (!Select(selected)) Refresh();
 }
 
+void NoteList::Replace(std::vector<ListItem> items, const wxString& selected) {
+  const wxString before = Selected() ? Current()->key : wxString();
+  const int at = GetViewStart().y;
+  SetItems(std::move(items), selected);
+  if (Selected() && Current()->key != before) return;
+  glide_.Stop();
+  Scroll(0, at);
+}
+
+bool NoteList::InSight() const {
+  if (!Selected()) return false;
+  const int top = selected_ * RowHeight() - GetViewStart().y;
+  return top >= 0 && top + RowHeight() <= GetClientSize().GetHeight();
+}
+
+void NoteList::RevealSelected() {
+  if (Selected()) Reveal(selected_);
+}
+
 bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
   if (key.empty()) return false;
   for (std::size_t i = 0; i < items_.size(); ++i) {
@@ -442,7 +461,11 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
 
   const int right = pill.GetRight() - Px(this, 10);
   int detail_width = 0;
-  if (!item.detail.empty()) {
+  const bool fits =
+      !item.yields ||
+      dc.GetTextExtent(item.label + item.detail).GetWidth() + Px(this, 16) <=
+          right - left;
+  if (!item.detail.empty() && fits) {
     const wxString detail = wxControl::Ellipsize(
         item.detail, dc, wxELLIPSIZE_START, pill.width / 2);
     detail_width = dc.GetTextExtent(detail).GetWidth() + Px(this, 8);

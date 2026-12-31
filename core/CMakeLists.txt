@@ -30,7 +30,7 @@ add_custom_target(mandua_build_info
   BYPRODUCTS ${build_info} VERBATIM)
 
 add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/code.cc src/copy.cc src/edit_session.cc src/files.cc src/format.cc src/language.cc src/live_view.cc src/markdown.cc src/markdown_store.cc src/table.cc src/dates.cc src/remind.cc src/reminders.cc src/repeat.cc src/tasks.cc src/date_picker.cc src/tasks_view.cc
-            src/merge.cc src/note_names.cc src/note_tree.cc src/note_versions.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/places.cc src/text.cc src/theme.cc src/trash.cc src/trash_period.cc src/trash_view.cc src/vim.cc
+            src/merge.cc src/note_names.cc src/note_order.cc src/note_tree.cc src/note_versions.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/places.cc src/text.cc src/theme.cc src/trash.cc src/trash_period.cc src/trash_view.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
 target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

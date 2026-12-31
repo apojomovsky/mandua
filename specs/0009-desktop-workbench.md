@@ -161,7 +161,9 @@ custom themes.
 - The shown tab is always on the screen; arrows at the ends of the strip tell of others.
 - The folder of the notes is in the status bar only if it is not the usual one; the hint of
   the bar always has it.
-- The status bar leaves out the folder of the notes, then the words and the position, and
+- The status bar says whether the note is saved: *Saved*, *Saving…* or *Not saved*. They take the
+  same width, so nothing beside them moves.
+- The status bar leaves out the folder of the notes, then the words, whether the note is saved, and
   then the state of synchronization. A notice is shown whole before any of them.
 - What asks for a name says so under the field, and offers nothing for an unchanged name.
 - Text has a contrast of at least 4.5 to 1 with what is behind it, in both themes.

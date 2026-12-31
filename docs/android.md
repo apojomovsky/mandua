@@ -21,6 +21,8 @@ notes. It does not update by itself.
   button adds a task or a note.
 - In *Tasks*, choose a list at the top, and add to it at the bottom. Touch and hold a task to move
   it to another list. The menu makes a new list, and renames one.
+- The button with an arrow and lines, above the list, sorts notes and folders by name or by last
+  change.
 - Touch and hold a note or folder to rename it, move it by putting a `/` in its name, or put
   it in the trash. *Undo* brings it back.
 - The trash can at the top has [what was deleted](files.md#the-trash), to read, restore or erase.

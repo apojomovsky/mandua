@@ -13,6 +13,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `F1`, `Ctrl+Shift+P` | Find any command; also `>` in the list, or as the first letter after `Ctrl+P` |
 | `n`, `Ctrl+N` | New note |
 | `f` | New folder |
+| `o` | Choose the order: by name or by last change |
 | `r`, `F2` | Rename; `/` in the name moves it to another folder |
 | `c` | Copy the note |
 | `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |

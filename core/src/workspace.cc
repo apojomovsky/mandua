@@ -11,6 +11,7 @@
 #include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/note_order.h"
 #include "mandua/note_versions.h"
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
@@ -25,29 +26,6 @@ std::string_view Trim(std::string_view text) {
   const auto first = text.find_first_not_of(" \t\r\n");
   if (first == std::string_view::npos) return {};
   return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
-}
-
-// Orders identifiers as a file tree: at each level folders precede notes.
-bool TreeOrder(std::string_view left, std::string_view right) {
-  while (true) {
-    const auto left_end = left.find('/');
-    const auto right_end = right.find('/');
-    const bool left_folder = left_end != std::string_view::npos;
-    const bool right_folder = right_end != std::string_view::npos;
-    if (left_folder != right_folder) return left_folder;
-    const auto left_part = left.substr(0, left_end);
-    const auto right_part = right.substr(0, right_end);
-    if (left_part != right_part) {
-      // As people read them; the bytes decide between names that read the same.
-      const auto left_letters = FoldLetters(left_part).letters;
-      const auto right_letters = FoldLetters(right_part).letters;
-      if (left_letters != right_letters) return left_letters < right_letters;
-      return left_part < right_part;
-    }
-    if (!left_folder) return false;
-    left.remove_prefix(left_end + 1);
-    right.remove_prefix(right_end + 1);
-  }
 }
 
 std::string TrimParts(std::string_view name) {
@@ -97,7 +75,7 @@ Workspace::~Workspace() = default;
 std::vector<std::string> Workspace::Notes(std::string_view query) {
   if (Trim(query).empty()) {
     auto result = store_.List();
-    std::sort(result.begin(), result.end(), TreeOrder);
+    SortNotes(result, NoteOrder::kName);
     return result;
   }
   RefreshIndex();
@@ -136,8 +114,31 @@ std::vector<std::string> Workspace::Tree() const {
   }
   // Those have a place of their own.
   std::erase_if(result, IsTaskList);
-  std::sort(result.begin(), result.end(), TreeOrder);
+  SortNotes(result, NoteOrder::kName);
   return result;
+}
+
+ListedNotes Workspace::Listed(std::string_view query, NoteOrder order) {
+  ListedNotes listed;
+  const bool all = query.empty();
+  const bool dated = order == NoteOrder::kNewest || order == NoteOrder::kOldest;
+  if (!all || !dated) listed.ids = all ? Tree() : Notes(query);
+  if (dated) {
+    // One look at the disk gives the notes and their dates.
+    for (auto& stamp : store_.Stamps()) {
+      if (all && IsTaskList(stamp.id)) continue;
+      if (all) listed.ids.push_back(stamp.id);
+      listed.dates.emplace(std::move(stamp.id), stamp.modified);
+    }
+    if (all) {
+      for (const auto& folder : store_.EmptyFolders()) {
+        listed.ids.push_back(folder + "/");
+      }
+    }
+    DateFolders(listed.dates);
+  }
+  if (order != NoteOrder::kName) SortNotes(listed.ids, order, listed.dates);
+  return listed;
 }
 
 // Folders are not indexed or synchronized, so nothing is announced.
@@ -170,7 +171,7 @@ void Workspace::RefreshIndex() {
     if (!same) {
       ids_.clear();
       for (const auto& stamp : stamps_) ids_.push_back(stamp.id);
-      std::sort(ids_.begin(), ids_.end(), TreeOrder);
+      SortNotes(ids_, NoteOrder::kName);
     }
     index_stale_ = false;
   }
@@ -473,7 +474,7 @@ std::vector<std::string> Workspace::Relink(const std::vector<std::string>& ids,
     const auto edited = Retarget(RelinkAttachments(*contents, id, now), id,
                                  before, after, renames);
     if (edited == *contents) continue;
-    store_.Save(now, edited);
+    store_.Correct(now, edited);
     if (now == id) relinked.push_back(id);
   }
   return relinked;

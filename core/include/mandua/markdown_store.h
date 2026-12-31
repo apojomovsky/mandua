@@ -47,6 +47,14 @@ class MarkdownStore {
    */
   void Save(std::string_view id, std::string_view markdown) const;
 
+  /** @brief Replaces a note with a text that says the same, such as after
+   * correcting its links, and keeps its date but for a millisecond.
+   * @param id Note identifier.
+   * @param markdown New contents.
+   * @throws std::runtime_error if it cannot be written.
+   */
+  void Correct(std::string_view id, std::string_view markdown) const;
+
   /** @brief Lists the sorted identifiers of readable note filenames.
    * @return Valid identifiers corresponding to regular Markdown files.
    * @throws std::filesystem::filesystem_error on filesystem errors.

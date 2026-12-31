@@ -122,6 +122,19 @@ void MarkdownStore::Save(std::string_view id, std::string_view markdown) const {
   WriteFileAtomically(NotePath(id), markdown);
 }
 
+void MarkdownStore::Correct(std::string_view id,
+                            std::string_view markdown) const {
+  const auto path = NotePath(id);
+  std::error_code unknown;
+  const auto before = std::filesystem::last_write_time(path, unknown);
+  Save(id, markdown);
+  if (unknown) return;
+  std::error_code ignored;
+  // A bit later, as the index sees by the date that a file is another.
+  std::filesystem::last_write_time(path, before + std::chrono::milliseconds(1),
+                                   ignored);
+}
+
 std::vector<std::string> MarkdownStore::List() const {
   std::vector<std::string> ids;
   Walk(root_, [&](std::string id, const auto&) {

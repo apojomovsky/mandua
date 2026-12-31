@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "mandua/files.h"
+#include "mandua/note_order.h"
 #include "mandua/notes_folder.h"
 
 namespace mandua {
@@ -60,10 +61,9 @@ constexpr Number kNumbers[] = {
 };
 
 const Name kNames[] = {
-    {"theme", &Settings::theme},
-    {"accent", &Settings::accent},
-    {"language", &Settings::language},
-    {"font", &Settings::editor_font},
+    {"theme", &Settings::theme},       {"accent", &Settings::accent},
+    {"language", &Settings::language}, {"font", &Settings::editor_font},
+    {"sort", &Settings::sort},
 };
 
 void Apply(Settings& settings, std::string_view key, std::string_view value) {
@@ -134,6 +134,7 @@ void Apply(Settings& settings, const Lines& lines) {
                 settings.theme) == std::end(kThemeNames)) {
     settings.theme = kThemeNames[0];
   }
+  settings.sort = NoteOrderOf(settings.sort).key;
   ResolveTheme(settings, /*system_light=*/false);
 }
 

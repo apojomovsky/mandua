@@ -25,6 +25,8 @@ data class Row(
     val folder: Boolean,
     /** How many versions the note has, as in "2 versions", or nothing. */
     val versions: String = "",
+    /** How long ago it changed, if the list is in that order. */
+    val age: String = "",
 )
 
 /** The [others] of a note that changed in several places at once, and how to tell it. */
@@ -36,7 +38,17 @@ data class Versions(
     val details: String = "",
 )
 
-@Serializable data class Tree(val rows: List<Row>, val collapsed: Set<String>)
+/** An order for the list of notes. */
+@Serializable data class Order(val key: String, val title: String)
+
+/** The list of notes, in the order [sort] of [orders]. */
+@Serializable
+data class Tree(
+    val rows: List<Row>,
+    val collapsed: Set<String>,
+    val sort: String = "name",
+    val orders: List<Order> = emptyList(),
+)
 
 /** A note as it is on disk. */
 @Serializable data class Note(val id: String, val text: String, val readOnly: Boolean)
@@ -302,6 +314,8 @@ data class Settings(
     /** Whether tasks remind on this phone. */
     val reminders: Boolean = true,
     val language: String = "system",
+    /** Key of the order of the list of notes. */
+    val sort: String = "name",
     /** Whether the app opens on its home. */
     val startHome: Boolean = true,
     val autosaveMs: Long = 800,

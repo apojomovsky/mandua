@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +52,7 @@ import app.mandua.Command
 import app.mandua.R
 import app.mandua.core.Row as NoteRow
 import app.mandua.core.SyncState
+import app.mandua.core.Tree
 import app.mandua.core.Trouble
 import app.mandua.core.tr
 import kotlinx.coroutines.delay
@@ -83,10 +85,17 @@ fun NotesScreen(actions: Actions) {
         delay(1500)
         actions.revealed = null
     }
+    val sort = remember { mutableStateOf(tree.sort) }
+    LaunchedEffect(tree.sort) {
+        // Otherwise it would follow the note that was on top.
+        if (tree.sort != sort.value) list.scrollToItem(0)
+        sort.value = tree.sort
+    }
     Box(Modifier.fillMaxSize().background(LocalColours.current.sidebar.shown)) {
         Column {
             Bar(Command.Notes.title, onBack = null) {
                 SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
+                SortButton(tree) { model.sort(it) }
                 SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
                     asking = Asking.NewFolder("")
                 }
@@ -177,6 +186,31 @@ fun NotesScreen(actions: Actions) {
             ) {
                 model.trash(now.row.path, folder = true)
             }
+    }
+}
+
+/** Shows the orders, with the present one marked. */
+@Composable
+private fun SortButton(tree: Tree, onChoose: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SignButton(R.drawable.icon_sort, Command.SortNotes.title.removeSuffix("...")) {
+            open = true
+        }
+        DropdownMenu(open, { open = false }) {
+            for (order in tree.orders) {
+                val chosen = order.key == tree.sort
+                DropdownMenuItem(
+                    { Text(order.title) },
+                    {
+                        open = false
+                        onChoose(order.key)
+                    },
+                    Modifier.semantics { selected = chosen },
+                    trailingIcon = { if (chosen) Sign(R.drawable.icon_check) },
+                )
+            }
+        }
     }
 }
 
@@ -332,6 +366,13 @@ private fun TreeRow(
                     Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = colours.warning.shown,
+                )
+            } else if (row.age.isNotEmpty()) {
+                Text(
+                    row.age,
+                    Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colours.muted.shown,
                 )
             }
         }

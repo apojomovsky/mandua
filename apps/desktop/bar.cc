@@ -78,6 +78,29 @@ void Bar::SetRight(const wxString& text, const wxColour& colour,
   Refresh();
 }
 
+void Bar::SetState(const wxString& word, const wxColour& colour,
+                   const std::vector<wxString>& words) {
+  if (state_ == word && state_colour_ == colour && states_ == words) return;
+  state_ = word;
+  state_colour_ = colour;
+  states_ = words;
+  Refresh();
+}
+
+int Bar::StateWidth() const {
+  if (state_.empty()) return 0;
+  int width = GetTextExtent(state_).GetWidth();
+  for (const auto& word : states_) {
+    width = std::max(width, GetTextExtent(word).GetWidth());
+  }
+  return width + Px(this, 16);
+}
+
+// Of the right text and the state before it.
+int Bar::RightWidth(const Room& room) const {
+  return GetTextExtent(room.right).GetWidth() + (room.state ? StateWidth() : 0);
+}
+
 void Bar::SetItem(std::optional<Item> item) {
   item_ = std::move(item);
   // The tooltip may be showing.
@@ -117,26 +140,28 @@ Bar::Room Bar::Arrange() const {
             "", 0};
   }
   const wxString& least = shorter_.empty() ? right_ : shorter_;
-  Room choices[] = {{item_ ? item_->more + text : text, right_},
-                    {text, right_},
+  const bool state = !state_.empty();
+  Room choices[] = {{item_ ? item_->more + text : text, right_, state},
+                    {text, right_, state},
+                    {text, least, state},
                     {text, least},
                     {"", least}};
   const int wanted = GetTextExtent(left_).GetWidth() + LinkWidth();
   const int needed = whole_ ? wanted : std::min(wanted, Px(this, 120));
   for (Room& room : choices) {
     room.left = GetClientSize().GetWidth() - (item_ ? 3 : 2) * padding -
-                GetTextExtent(room.right).GetWidth() - ItemWidth(room.item);
+                RightWidth(room) - ItemWidth(room.item);
     if (room.left >= needed) return room;
   }
   // The state matters more than the name of the note, which is in its tab.
-  return whole_ ? choices[3] : choices[2];
+  return whole_ ? choices[4] : choices[3];
 }
 
 int Bar::ItemLeft(const Room& room) const {
   const int padding = Px(this, 16);
   if (style_.leading) return padding;
-  return GetClientSize().GetWidth() - 2 * padding -
-         GetTextExtent(room.right).GetWidth() - ItemWidth(room.item);
+  return GetClientSize().GetWidth() - 2 * padding - RightWidth(room) -
+         ItemWidth(room.item);
 }
 
 bool Bar::OnItem(int x) const {
@@ -191,6 +216,13 @@ void Bar::Paint() {
   }
   dc.SetTextForeground(right_colour_);
   dc.DrawText(room.right, size.GetWidth() - right_width - padding, top);
+  if (room.state) {
+    dc.SetTextForeground(state_colour_);
+    dc.DrawText(state_,
+                size.GetWidth() - padding - right_width - Px(this, 16) -
+                    dc.GetTextExtent(state_).GetWidth(),
+                top);
+  }
   if (!item_) return;
   const int left = ItemLeft(room);
   if (!room.item.empty()) {
