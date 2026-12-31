@@ -300,6 +300,38 @@ std::optional<std::vector<Rewrite>> Workspace::MoveTask(std::string_view id,
   return written;
 }
 
+std::optional<DeletedTask> Workspace::DeleteTask(std::string_view id,
+                                                 std::size_t line,
+                                                 std::string_view text) {
+  std::optional<DeletedTask> deleted;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto from = store_.Read(id);
+    if (!from) return std::nullopt;
+    auto taken = TakeTask(*from, line, text);
+    if (!taken) return std::nullopt;
+    deleted = {{std::string(id), *from, std::move(taken->left)},
+               std::move(taken->lines)};
+    store_.Save(id, deleted->note.after);
+  }
+  Announce();
+  return deleted;
+}
+
+void Workspace::RestoreTask(const DeletedTask& task) {
+  if (TakeBack({task.note})) return;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto& id = task.note.id;
+    const auto there = store_.Read(id).value_or(Heading(id));
+    const std::string first = task.lines.substr(0, task.lines.find('\n'));
+    const auto moved = mandua::MoveTask(task.lines, 1, first, there);
+    if (!moved) return;
+    store_.Save(id, moved->to);
+  }
+  Announce();
+}
+
 bool Workspace::TakeBack(const std::vector<Rewrite>& rewrites) {
   {
     const std::lock_guard lock(FilesMutex());

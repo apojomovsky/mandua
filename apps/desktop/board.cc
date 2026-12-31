@@ -91,6 +91,9 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
   handlers.undo = [this] {
     UndoTask();
   };
+  handlers.remove = [this] {
+    DeleteTaskCommand();
+  };
   handlers.leave = [this] {
     LeaveBoard();
   };
@@ -289,7 +292,10 @@ bool MainFrame::AddTask(const std::string& text, bool to_inbox) {
     id = to_inbox ? board_.AddToInbox(text, Now()) : board_.Add(text, Now());
     return true;
   });
-  if (added) Report(Tr("Added to {0}", Utf(TaskListName(id))));
+  if (added) {
+    const auto where = board_.Whereabouts(Now());
+    Report(Tr("Added to {0}", Utf(where.empty() ? TaskListName(id) : where)));
+  }
   return added;
 }
 
@@ -298,9 +304,11 @@ void MainFrame::MoveTask(std::size_t row) {
   const auto answer = DateDialog(this, Now(), before).Ask();
   board_panel_->Focus();
   if (!answer) return;
-  EditBoard([&] {
+  const bool moved = EditBoard([&] {
     return board_.Move(row, answer->due, Now());
   });
+  const auto where = moved ? board_.Whereabouts(Now()) : std::string();
+  if (!where.empty()) Report(Tr("Moved to {0}", Utf(where)));
 }
 
 void MainFrame::UndoTask() {
@@ -387,6 +395,17 @@ void MainFrame::FileTaskCommand() {
     return board_.File(*row, id, Now());
   });
   if (moved) Report(Tr("Moved to {0}", Utf(TaskListName(id))));
+}
+
+void MainFrame::DeleteTaskCommand() {
+  const auto row = board_open_ ? board_panel_->Current() : std::nullopt;
+  if (!row) return Report(Tr("Choose a task first"));
+  const auto title = Utf(board_.Rows()[*row].title);
+  const bool deleted = EditBoard([&] {
+    return board_.Delete(*row, Now());
+  });
+  board_panel_->Focus();
+  if (deleted) Report(Tr("Deleted {0}. Ctrl+Z brings it back", title));
 }
 
 void MainFrame::RenameList() {
@@ -476,6 +495,10 @@ void MainFrame::TaskMenu(std::size_t row) {
                          FileTaskCommand();
                        }});
   }
+  choices.push_back({"", nullptr});
+  choices.push_back({Tr("Delete Task"), [this] {
+                       DeleteTaskCommand();
+                     }});
   Popup(choices);
 }
 

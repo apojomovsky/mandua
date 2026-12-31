@@ -438,6 +438,7 @@ class Notebook::Impl {
         {"moveTask", &Impl::MoveTask},
         {"addTask", &Impl::AddTask},
         {"undoTask", &Impl::UndoTask},
+        {"deleteTask", &Impl::DeleteTask},
         {"foldTasks", &Impl::FoldTasks},
         {"dateForm", &Impl::DateForm},
         {"remind", &Impl::Remind},
@@ -996,7 +997,10 @@ class Notebook::Impl {
 
   Json MoveTask(const Json& input) {
     const auto row = RowOf(input);
-    return ToldTasks(row && board_.Move(*row, DueOf(input), Now()));
+    const bool found = row && board_.Move(*row, DueOf(input), Now());
+    Json told = ToldTasks(found);
+    if (found) told["where"] = board_.Whereabouts(Now());
+    return told;
   }
 
   // To the list with that name, which is made if needed.
@@ -1026,7 +1030,13 @@ class Notebook::Impl {
     const auto id = board_.Add(Text(input, "text"), Now());
     Json told = ToldTasks(true);
     told["added"] = TaskListName(id);
+    told["where"] = board_.Whereabouts(Now());
     return told;
+  }
+
+  Json DeleteTask(const Json& input) {
+    const auto row = RowOf(input);
+    return ToldTasks(row && board_.Delete(*row, Now()));
   }
 
   Json UndoTask(const Json& /*input*/) { return ToldTasks(board_.Undo(Now())); }

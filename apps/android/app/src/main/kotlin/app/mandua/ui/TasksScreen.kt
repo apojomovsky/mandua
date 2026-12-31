@@ -347,6 +347,7 @@ private fun BoardRow(actions: Actions, at: Int, row: DueRow, ask: (Wanted) -> Un
                 onTick = { model.tick(at, row) },
                 onMove = { ask(Wanted.Date(at, row)) },
                 onFile = { ask(Wanted.List(at, row)) },
+                onDelete = { model.deleteTask(at, row) },
                 onOpen = { actions.showNote(model.openTask(row)) },
             )
         "fold" -> Fold(row) { model.foldTasks() }
@@ -470,6 +471,7 @@ private fun TaskRow(
     onTick: () -> Unit,
     onMove: () -> Unit,
     onFile: () -> Unit,
+    onDelete: () -> Unit,
     onOpen: () -> Unit,
 ) {
     val colours = LocalColours.current
@@ -518,6 +520,7 @@ private fun TaskRow(
                 item(tr("Open in Its Note"), onOpen)
                 item(Command.SetDate.title, onMove)
                 if (row.files) item(Command.FileTask.title, onFile)
+                item(Command.DeleteTask.title, onDelete)
             }
         }
         if (row.`when`.isEmpty()) {

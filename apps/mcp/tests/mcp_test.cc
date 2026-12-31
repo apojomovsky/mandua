@@ -279,7 +279,7 @@ TEST_CASE("both protocol eras are served") {
   REQUIRE(hello["result"]["protocolVersion"] == "2025-06-18");
   REQUIRE_FALSE(server.Handle(
       R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
-  REQUIRE(Send(server, bare)["result"]["tools"].size() == 23);
+  REQUIRE(Send(server, bare)["result"]["tools"].size() == 24);
 }
 
 TEST_CASE("malformed messages get protocol errors") {
@@ -552,6 +552,14 @@ TEST_CASE("agents use the lists of tasks") {
   list = Data(Call(server, "list_tasks", {{"list", "House"}}));
   CHECK(list.at("total") == 2);
   CHECK(Data(Call(server, "list_tasks", {{"list", "Inbox"}})).at("total") == 0);
+
+  const auto paint = list.at("tasks").at(0);
+  const json gone = {{"id", paint.at("id")},
+                     {"line", paint.at("line")},
+                     {"text", paint.at("text")}};
+  CHECK(Data(Call(server, "delete_task", gone)).at("deleted") == "- [ ] Paint");
+  CHECK(Failed(Call(server, "delete_task", gone)));
+  CHECK(Data(Call(server, "list_tasks", {{"list", "House"}})).at("total") == 1);
 
   workspace.Create("plan");
   workspace.Save("plan", *workspace.Read("plan"), "- [ ] Mint\n");

@@ -114,6 +114,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::FormatCommand<markdown::Format::kTasks>},
       {CommandId::kSetDate, "Ctrl+E", "", &MainFrame::SetDateCommand},
       {CommandId::kFileTask, "", "", &MainFrame::FileTaskCommand},
+      {CommandId::kDeleteTask, "", "", &MainFrame::DeleteTaskCommand},
       {CommandId::kQuote, "", "Ctrl+T Q",
        &MainFrame::FormatCommand<markdown::Format::kQuote>},
       {CommandId::kToggleTask, "", "Ctrl+T X", &MainFrame::ToggleTaskCommand},

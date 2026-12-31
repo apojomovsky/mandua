@@ -41,6 +41,7 @@ read-only agents, and what agents are told when notes may be out of date.
 | `list_tasks` | *Today* |
 | `add_task` | Adding a task to it |
 | `change_task` | Ticking and moving one |
+| `delete_task` | Delete Task |
 | `export_pdf` | Export to PDF |
 | `sync_notes` | Sync now |
 
