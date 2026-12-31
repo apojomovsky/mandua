@@ -73,11 +73,14 @@ import app.mandua.core.tr
 @Composable
 fun Reader(actions: Actions, place: Int, onLeave: (Int) -> Unit) {
     val note = actions.model.note.collectAsState().value ?: return
-    val blocks by
-        produceState<List<Block>?>(null, note.id, note.base, note.loaded, Language.changes) {
-            value = actions.model.blocks(actions.model.text)
     val read by
-        produceState<Pair<Int, List<Block>>?>(null, note.id, note.base, note.loaded) {
+        produceState<Pair<Int, List<Block>>?>(
+            null,
+            note.id,
+            note.base,
+            note.loaded,
+            Language.changes,
+        ) {
             value = note.loaded to actions.model.blocks(actions.model.text)
         }
     val (loaded, shown) = read ?: return
