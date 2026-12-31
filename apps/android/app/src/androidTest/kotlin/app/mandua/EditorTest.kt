@@ -1,6 +1,7 @@
 package app.mandua
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -96,6 +97,8 @@ class EditorTest : EditorHost {
             val under = FrameLayout(it)
             under.isFocusableInTouchMode = true
             under.addView(scroller)
+            // As the text is white.
+            under.setBackgroundColor(0xFF shl 24)
             it.setContentView(under)
             val black = 0xFF shl 24
             style =
@@ -216,6 +219,51 @@ class EditorTest : EditorHost {
         assertTrue(lineHeight(DIAGRAM.lastIndexOf("```")) > HEIGHT)
         on { editor.setSelection(0) }
         assertEquals(0, lineHeight(inside))
+    }
+
+    /** How many dots of the screen are not as the editor would be if it were all drawn now. */
+    private fun outOfPlace(): Int {
+        SystemClock.sleep(300)
+        val screen =
+            instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        val scroller = editor.parent as ScrollView
+        val place = IntArray(2)
+        lateinit var fresh: Bitmap
+        on {
+            scroller.getLocationOnScreen(place)
+            val root = editor.rootView
+            fresh = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(fresh))
+        }
+        var different = 0
+        var written = 0
+        // Not at the edges, where the system has its own.
+        for (y in place[1] + editor.paddingTop + 80 until place[1] + scroller.height * 3 / 4) {
+            for (x in place[0] + 40 until place[0] + scroller.width - 40) {
+                val had = screen.getPixel(x, y)
+                val wanted = fresh.getPixel(x, y)
+                if ((wanted and 0xFF) > 128) ++written
+                if (kotlin.math.abs((had and 0xFF) - (wanted and 0xFF)) > 128) ++different
+            }
+        }
+        assertTrue("Nothing is written", written > 1000)
+        return different
+    }
+
+    @Test
+    fun whatFollowsAPictureMovesWithIt() {
+        val lines = "flowchart LR\n  A --> B\n  B --> C\n  B --> D"
+        // Android keeps what it drew in pieces of some hundreds of letters.
+        val words = "after it there is more to read than fits in a line\n\n".repeat(12)
+        val text = "- [x] one\n- [ ] two\n\n```mermaid\n$lines\n```\n\n${words}last"
+        load(text, cursor = text.length)
+        on { editor.isCursorVisible = false }
+        val seen = mutableListOf(outOfPlace())
+        for (at in listOf("mermaid", "last", "B --> D", "one", "flowchart", "after")) {
+            on { editor.setSelection(text.indexOf(at)) }
+            seen += outOfPlace()
+        }
+        assertTrue("Dots out of place: $seen", seen.all { it < 100 })
     }
 
     private fun tap(x: Float, y: Float) {
