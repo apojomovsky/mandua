@@ -30,6 +30,7 @@
   trash, until it is dismissed. *Restore* brings it back on all devices.
 - Folders stay folded after creating a note and after starting again. *Collapse All Folders* folds them
   all at once.
+- On Windows, a note that stays out because of its name is told by that name.
 
 ## 0.1.1
 
