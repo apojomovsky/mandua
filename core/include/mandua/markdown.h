@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,8 @@ struct Span {
   std::string link;
   /** @brief Whether `link` is the target of a `[[wiki link]]`. */
   bool wiki = false;
+  /** @brief Whether that leads to no note. See MarkMissing. */
+  bool missing = false;
   /** @brief Image source, when an image. */
   std::string image;
   /** @brief A line break, without text. */
@@ -98,6 +101,13 @@ inline constexpr int kMaxDepth = 32;
  */
 [[nodiscard]] std::vector<Block> Parse(std::string_view source);
 
+/** @brief Marks the wiki links that lead to no note.
+ * @param blocks Parsed note.
+ * @param targets Their targets, as Workspace::MissingLinks gives them.
+ */
+void MarkMissing(std::vector<Block>& blocks,
+                 const std::set<std::string>& targets);
+
 /** @brief Tells whether an element is a diagram.
  * @param block Element of a note.
  * @return Whether it is a code block marked `mermaid`.
@@ -116,6 +126,23 @@ inline constexpr int kMaxDepth = 32;
  * @return Text between its fences.
  */
 [[nodiscard]] std::string CodeOf(const Block& block);
+
+/** @brief Finds a heading, as a link to it names it.
+ *
+ * Case, accents, spaces and punctuation do not count, so that `My heading!` and
+ * `my-heading` are the same.
+ * @param source Note contents.
+ * @param heading Its text.
+ * @return Byte where its line begins, the first if there are several.
+ */
+[[nodiscard]] std::optional<std::size_t> FindHeading(std::string_view source,
+                                                     std::string_view heading);
+
+/** @brief Gets the heading that a relative link names.
+ * @param target Link as written, possibly percent-encoded.
+ * @return What follows its `#`; empty if nothing does.
+ */
+[[nodiscard]] std::string LinkedHeading(std::string_view target);
 
 /** @brief Finds the file a relative link or image points at.
  * @param note_id Note holding the link.

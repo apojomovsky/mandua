@@ -13,7 +13,9 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `F1`, `Ctrl+Shift+P` | Find any command; also `>` in the list, or as the first letter after `Ctrl+P` |
 | `n`, `Ctrl+N` | New note |
 | `f` | New folder |
+| `o` | Choose the order: by name or by last change |
 | `r`, `F2` | Rename; `/` in the name moves it to another folder |
+| `M` | Move the note to a folder, found by some letters or new; `u` right after moves it back |
 | `c` | Copy the note |
 | `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move a note or folder to the trash; only a folder asks first |
@@ -54,7 +56,7 @@ line you are on, and long lines wrap.
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
 | `Shift` with arrows, `Ctrl+A` | Select, unless Vim mode is on |
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
-| `Tab`, `Shift+Tab` | Indent, unindent |
+| `Tab`, `Shift+Tab` | Move an item of a list in or out; elsewhere, indent or unindent |
 | `[[` | Pick a note to link to |
 
 In *Home* and *Tasks*:
@@ -67,6 +69,7 @@ In *Home* and *Tasks*:
 | `Enter` | Open its note there, or show the next days |
 | `Ctrl+E` | Change its date |
 | `m` | Move it to another list |
+| `Delete` | Delete it, with what is below it |
 | `a` | Add a task |
 | `f` | New list |
 | `r`, `d`, `o` | Rename the list, move it to the trash, or open it as a note |

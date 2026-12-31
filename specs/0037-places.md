@@ -109,6 +109,11 @@ The sidebar has:
 - **`M`** moves a task to another list, or a new one, with what is indented below it. It is
   written there before it is taken from here, so a failure may leave two but never none. One that
   is in a note stays in its note.
+- **`Delete`** deletes a task, with what is indented below it, and the app says so. It does not go
+  to the trash: undoing brings it back to its place, or to the end of its note if that changed
+  since. On the phone it is in the menu of the task, and the message has *Undo*.
+- A task that is added or moved out of sight says where it went: its list, and its date.
+- On the phone, the question about notifications waits until the keyboard closes.
 - A list is made with *New List...*, renamed and moved to the trash like a note.
 - In the desktop too, single letters do what they do in the terminal.
 - Beside each task is its list in grey, or its note in the colour of links.

@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "mandua/note_names.h"
+
 #include "desktop/language.h"
 #include "desktop/theme.h"
 
@@ -15,16 +17,32 @@ namespace mandua::gui {
 
 namespace {
 
+// How often a drag scrolls, and for how many times it stays over a folder
+// before that unfolds.
+constexpr int kDragPause = 40;
+constexpr int kDragWait = 15;
+
 // Draws a text cut to a width, with some of it in the accent colour. Returns
 // the width drawn.
-int DrawMarked(wxDC& dc, const wxString& text, const std::vector<Span>& marks,
-               wxPoint at, int width, const wxColour& colour) {
+int DrawMarked(wxDC& dc, const wxString& text, std::vector<Span> marks,
+               wxPoint at, int width, const wxColour& colour,
+               wxEllipsizeMode where) {
   const wxString shown =
-      wxControl::Ellipsize(text, dc, wxELLIPSIZE_END, std::max(width, 0));
+      wxControl::Ellipsize(text, dc, where, std::max(width, 0));
   dc.SetTextForeground(colour);
   const int whole = dc.GetTextExtent(shown).GetWidth();
-  // The last character stands for what was cut off.
-  const std::size_t end = shown == text ? shown.size() : shown.size() - 1;
+  const std::size_t end = shown.size();
+  if (shown != text && !shown.empty()) {
+    // Some dots stand for what was cut, before the end that both have.
+    std::size_t begin = 0;
+    while (begin < end && shown[begin] == text[begin]) ++begin;
+    std::size_t tail = 0;
+    while (tail < end - begin &&
+           shown[end - 1 - tail] == text[text.size() - 1 - tail]) {
+      ++tail;
+    }
+    marks = CutMarks(marks, {begin, text.size() - tail}, end - begin - tail);
+  }
   if (shown.empty() || marks.empty()) {
     dc.DrawText(shown, at);
     return whole;
@@ -74,6 +92,10 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
     event.Skip();
   });
   Bind(wxEVT_KEY_DOWN, &NoteList::HandleKey, this);
+  drag_clock_.SetOwner(this);
+  Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+    DragOn();
+  });
   for (const auto& type : {wxEVT_SET_FOCUS, wxEVT_KILL_FOCUS}) {
     Bind(type, [this](wxFocusEvent& event) {
       event.Skip();
@@ -111,6 +133,7 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
     selected_ = row;
     Refresh();
     const ListItem item = items_[static_cast<std::size_t>(row)];
+    if (!chosen_.contains(item.key)) Forget();
     handlers_.menu(&item);
   });
 }
@@ -118,7 +141,10 @@ NoteList::NoteList(wxWindow* parent, wxColour Theme::* background)
 void NoteList::Press(const wxMouseEvent& event) {
   SetFocus();
   const int row = RowAt(event);
-  if (row < 0) return;
+  if (row < 0) return Forget();
+  before_ = Selected() && Current()->kind == ListItem::Kind::kNote
+                ? Current()->key
+                : wxString();
   selected_ = row;
   pressed_ = items_[static_cast<std::size_t>(row)];
   pressed_at_ = event.GetPosition();
@@ -133,6 +159,7 @@ void NoteList::Point(const wxMouseEvent& event) {
     dragging_ = dragging_ || std::abs(moved.x) > threshold ||
                 std::abs(moved.y) > threshold;
     if (dragging_) {
+      if (!drag_clock_.IsRunning()) drag_clock_.Start(kDragPause);
       handlers_.drag(*pressed_, ClientToScreen(event.GetPosition()));
       return;
     }
@@ -140,12 +167,16 @@ void NoteList::Point(const wxMouseEvent& event) {
   const int row = RowAt(event);
   if (row != hover_) {
     hover_ = row;
+    const auto over = static_cast<std::size_t>(row);
+    const bool cut = row >= 0 && cut_.contains(over);
+    SetToolTip(cut ? items_[over].key : wxString());
     Refresh();
   }
 }
 
 void NoteList::Release(const wxMouseEvent& event) {
   if (HasCapture()) ReleaseMouse();
+  drag_clock_.Stop();
   if (!pressed_) return;
   // The handlers may replace the rows.
   const ListItem item = *std::exchange(pressed_, std::nullopt);
@@ -159,7 +190,14 @@ void NoteList::Release(const wxMouseEvent& event) {
   if (!GetClientRect().Contains(event.GetPosition())) return;
   if (handlers_.pick && (event.ControlDown() || event.ShiftDown())) {
     handlers_.pick(item, event.ShiftDown());
-  } else if (handlers_.select && item.kind == ListItem::Kind::kNote) {
+    return;
+  }
+  if (several_ && item.kind == ListItem::Kind::kNote &&
+      (event.ControlDown() || event.ShiftDown())) {
+    return Choose(item.key, event.ShiftDown());
+  }
+  Forget();
+  if (handlers_.select && item.kind == ListItem::Kind::kNote) {
     handlers_.select(item);
   } else if (handlers_.activate) {
     handlers_.activate(item);
@@ -167,8 +205,96 @@ void NoteList::Release(const wxMouseEvent& event) {
 }
 
 void NoteList::Interrupt() {
+  drag_clock_.Stop();
   pressed_.reset();
   if (std::exchange(dragging_, false) && handlers_.cancel) handlers_.cancel();
+}
+
+// Reaches what is out of sight: the edges scroll, and folded folders open.
+void NoteList::DragOn() {
+  if (!dragging_) return drag_clock_.Stop();
+  const wxPoint at = ScreenToClient(wxGetMousePosition());
+  const wxRect area = GetClientRect();
+  if (!area.Contains(at)) {
+    over_ = -1;
+    return;
+  }
+  const int edge = RowHeight();
+  const int step = at.y < edge                  ? -edge / 3
+                   : at.y >= area.height - edge ? edge / 3
+                                                : 0;
+  if (step != 0) {
+    const int before = GetViewStart().y;
+    Scroll(0, std::max(0, before + step));
+    if (GetViewStart().y != before) {
+      over_ = -1;
+      handlers_.drag(*pressed_, ClientToScreen(at));
+      return;
+    }
+  }
+  const int row = RowAt(at.y);
+  if (row != std::exchange(over_, row)) over_ticks_ = 0;
+  if (row < 0 || ++over_ticks_ != kDragWait || !handlers_.unfold) return;
+  const ListItem item = items_[static_cast<std::size_t>(row)];
+  if (item.kind == ListItem::Kind::kFolder && !item.expanded) {
+    handlers_.unfold(item);
+  }
+}
+
+// Adds a note to those chosen together or takes it out, or takes all up to it.
+void NoteList::Choose(const wxString& key, bool through) {
+  if (chosen_.empty() && !before_.empty()) {
+    chosen_.insert(before_);
+    anchor_ = before_;
+  }
+  if (through && !anchor_.empty()) {
+    chosen_.clear();
+    bool within = false;
+    for (const auto& item : items_) {
+      if (item.kind != ListItem::Kind::kNote) continue;
+      const bool end = item.key == key || item.key == anchor_;
+      if (within || end) chosen_.insert(item.key);
+      if (end && key != anchor_) within = !within;
+    }
+  } else {
+    if (chosen_.erase(key) == 0) chosen_.insert(key);
+    anchor_ = key;
+  }
+  Refresh();
+}
+
+void NoteList::Forget() {
+  if (chosen_.empty()) return;
+  chosen_.clear();
+  Refresh();
+}
+
+std::vector<wxString> NoteList::Chosen() const {
+  std::vector<wxString> keys;
+  for (const auto& item : items_) {
+    if (item.kind == ListItem::Kind::kNote && chosen_.contains(item.key)) {
+      keys.push_back(item.key);
+    }
+  }
+  if (keys.size() < 2) keys.clear();
+  return keys;
+}
+
+std::optional<ListItem> NoteList::Neighbour(
+    const std::vector<wxString>& gone) const {
+  const auto stays = [&gone](const ListItem& item) {
+    return item.kind == ListItem::Kind::kFolder ||
+           (item.kind == ListItem::Kind::kNote && !item.key.empty() &&
+            std::find(gone.begin(), gone.end(), item.key) == gone.end());
+  };
+  const auto from = static_cast<std::size_t>(std::max(selected_, 0));
+  for (std::size_t i = from; i < items_.size(); ++i) {
+    if (stays(items_[i])) return items_[i];
+  }
+  for (std::size_t i = std::min(from, items_.size()); i > 0; --i) {
+    if (stays(items_[i - 1])) return items_[i - 1];
+  }
+  return std::nullopt;
 }
 
 void NoteList::Restyle() {
@@ -189,8 +315,28 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
   items_ = std::move(items);
   selected_ = -1;
   hover_ = -1;
+  cut_.clear();
   Measure();
   if (!Select(selected)) Refresh();
+}
+
+void NoteList::Replace(std::vector<ListItem> items, const wxString& selected) {
+  const wxString before = Selected() ? Current()->key : wxString();
+  const int at = GetViewStart().y;
+  SetItems(std::move(items), selected);
+  if (Selected() && Current()->key != before) return;
+  glide_.Stop();
+  Scroll(0, at);
+}
+
+bool NoteList::InSight() const {
+  if (!Selected()) return false;
+  const int top = selected_ * RowHeight() - GetViewStart().y;
+  return top >= 0 && top + RowHeight() <= GetClientSize().GetHeight();
+}
+
+void NoteList::RevealSelected() {
+  if (Selected()) Reveal(selected_);
 }
 
 bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
@@ -313,6 +459,28 @@ int NoteList::RowAt(int y) const {
 }
 
 void NoteList::HandleKey(wxKeyEvent& event) {
+  const int code = event.GetKeyCode();
+  if (several_ && event.ShiftDown() && (code == WXK_UP || code == WXK_DOWN)) {
+    // Past folders, which are not chosen together with notes.
+    int row = selected_;
+    const int step = code == WXK_UP ? -1 : 1;
+    do {
+      row += step;
+      if (row < 0 || row >= static_cast<int>(items_.size())) return;
+    } while (items_[static_cast<std::size_t>(row)].kind !=
+             ListItem::Kind::kNote);
+    before_ = Selected() && Current()->kind == ListItem::Kind::kNote
+                  ? Current()->key
+                  : wxString();
+    selected_ = row;
+    Reveal(row);
+    return Choose(items_[static_cast<std::size_t>(row)].key, /*through=*/true);
+  }
+  if (code == WXK_ESCAPE && !chosen_.empty()) return Forget();
+  if (code == WXK_UP || code == WXK_DOWN || code == WXK_HOME ||
+      code == WXK_END || code == WXK_PAGEUP || code == WXK_PAGEDOWN) {
+    Forget();
+  }
   switch (event.GetKeyCode()) {
     case WXK_UP:
       Move(-1);
@@ -388,12 +556,15 @@ void NoteList::Paint() {
 
 void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   const ListItem& item = items_[row];
-  const bool selected = static_cast<int>(row) == selected_;
+  const bool selected =
+      static_cast<int>(row) == selected_ ||
+      (item.kind == ListItem::Kind::kNote && chosen_.contains(item.key));
   if (Marked(item)) {
     dc.SetPen(*wxTRANSPARENT_PEN);
     dc.SetBrush(wxBrush(Colours().selection));
     dc.DrawRectangle(area);
   }
+  cut_.erase(row);
   wxRect pill = area;
   pill.Deflate(Px(this, 8), Px(this, 1));
   if (selected || static_cast<int>(row) == hover_) {
@@ -424,12 +595,19 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
 
   const int right = pill.GetRight() - Px(this, 10);
   int detail_width = 0;
-  if (!item.detail.empty()) {
+  const bool fits =
+      !item.yields ||
+      dc.GetTextExtent(item.label + item.detail).GetWidth() + Px(this, 16) <=
+          right - left;
+  if (!item.detail.empty() && fits) {
     const wxString detail = wxControl::Ellipsize(
         item.detail, dc, wxELLIPSIZE_START, pill.width / 2);
     detail_width = dc.GetTextExtent(detail).GetWidth() + Px(this, 8);
-    dc.SetTextForeground(selected ? Colours().text : Colours().muted);
+    dc.SetTextForeground(item.warns ? Colours().warning
+                         : selected ? Colours().text
+                                    : Colours().muted);
     dc.DrawText(detail, right - detail_width + Px(this, 8), text_top);
+    if (detail != item.detail) cut_.insert(row);
   }
   const wxColour muted = selected ? Colours().text : Colours().muted;
   wxColour colour = selected ? Colours().bright : Colours().text;
@@ -446,16 +624,22 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
     }
   }
   const int room = right - left - detail_width;
+  // The end of a name often tells it from others; that of a line does not.
+  const auto where =
+      item.depth > 0 && !InSidebar() ? wxELLIPSIZE_END : wxELLIPSIZE_MIDDLE;
+  const int whole = dc.GetTextExtent(item.label).GetWidth();
+  if (whole > (item.line.empty() ? room : room / 2)) cut_.insert(row);
   if (item.line.empty()) {
-    DrawMarked(dc, item.label, item.marks, {left, text_top}, room, colour);
+    DrawMarked(dc, item.label, item.marks, {left, text_top}, room, colour,
+               where);
     return;
   }
   // A long name leaves half of the row to the line.
   const int name = DrawMarked(dc, item.label, item.marks, {left, text_top},
-                              room / 2, colour) +
+                              room / 2, colour, where) +
                    Px(this, 12);
   DrawMarked(dc, item.line, item.line_marks, {left + name, text_top},
-             room - name, muted);
+             room - name, muted, wxELLIPSIZE_END);
 }
 
 }  // namespace mandua::gui

@@ -49,6 +49,25 @@ TEST_CASE("folders: they fold by key and by click") {
   CHECK(bench.Screen()[0] == "Xdeep");
 }
 
+TEST_CASE("folders: the cursor is on the selected row") {
+  Bench bench("n\n");
+  Write(bench, "a/b/deep.md", "deep\n");
+  Write(bench, "a/top.md", "top\n");
+  bench.Press(Event::Escape, 2);
+  const auto at = [&] {
+    return bench.Frame().cursor();
+  };
+  // On the row of the note that is open, and it follows the arrows. The
+  // sidebar rows begin five lines down, as Sidebar() reads them.
+  CHECK(Sidebar(bench).size() == 5);
+  CHECK(at().shape == ftxui::Screen::Cursor::Shape::BlockBlinking);
+  CHECK(at().y == 5 + 4);
+  bench.Press(Event::ArrowUp);
+  CHECK(at().y == 5 + 3);
+  bench.Press(Event::ArrowUp);
+  CHECK(at().y == 5 + 2);
+}
+
 TEST_CASE("folders: they are created, filled and removed") {
   Bench bench("n\n");
   bench.Press(Event::Escape, 2);
@@ -69,6 +88,36 @@ TEST_CASE("folders: they are created, filled and removed") {
   Type(bench.tui, "d");
   CHECK(Says(bench, "Removed folder empty"));
   CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "empty"));
+}
+
+TEST_CASE("folders: a note goes to one that is chosen, and back") {
+  Bench bench("n\n");
+  Write(bench, "deep/er/x.md", "x\n");
+  Write(bench, "other.md", "see [[n]]\n");
+  // While editing too, with the text not yet saved.
+  Type(bench.tui, "X");
+  bench.Press(Event::Escape, 2);
+  Type(bench.tui, "M");
+  CHECK(Says(bench, "Move to:"));
+  // It is in no folder already.
+  CHECK_FALSE(Says(bench, "No folder"));
+  Type(bench.tui, "er");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "deep/er/n.md") == "Xn\n");
+  CHECK(Says(bench, "1 note is in deep/er now"));
+  CHECK(bench.Screen()[0] == "Xn");
+  Type(bench.tui, "u");
+  CHECK(Disk(bench, "n.md") == "Xn\n");
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "deep/er/n.md"));
+  // To a new one.
+  Type(bench.tui, "M");
+  Type(bench.tui, "new/place");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "new/place/n.md") == "Xn\n");
+  Type(bench.tui, "M");
+  CHECK(Says(bench, "No folder"));
+  bench.Press(Event::Escape);
+  CHECK(Disk(bench, "new/place/n.md") == "Xn\n");
 }
 
 TEST_CASE("folders: notes and folders are renamed and links follow") {

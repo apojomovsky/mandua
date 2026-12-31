@@ -177,7 +177,7 @@ class HttpRemote : public Remote {
              const std::string& token, std::string fingerprint)
       : client_(origin), prefix_(std::move(prefix)) {
     if (!client_.is_valid())
-      throw std::invalid_argument(Tr("Invalid server URL"));
+      throw std::invalid_argument(Tr("That is not an address"));
     SurviveClosedConnections();
     client_.set_bearer_token_auth(token);
     client_.set_keep_alive(true);
@@ -387,7 +387,8 @@ class HttpRemote : public Remote {
     if (result->status == 412) {
       throw KeysChanged(Tr("A device was removed; synchronize again"));
     }
-    throw std::runtime_error(Tr("The server answered {0}", result->status));
+    throw std::runtime_error(
+        Tr("Your always-on device answered {0}", result->status));
   }
 
   httplib::Client client_;
@@ -432,7 +433,8 @@ HttpServer::HttpServer(ServerStore& storage, const Identity& identity)
            SSL_CTX_use_PrivateKey(&context, ReadKey(identity.key).get()) == 1;
   });
   if (!impl_->server->is_valid()) {
-    throw std::runtime_error(Tr("The server's certificate cannot be used"));
+    throw std::runtime_error(
+        Tr("The certificate of your always-on device cannot be used"));
   }
   Prepare(storage, {});
 }
@@ -759,7 +761,8 @@ std::unique_ptr<Remote> Connect(const ServerAccess& access) {
   if (scheme_end == std::string::npos ||
       (scheme != "http" && scheme != "https") ||
       url.find_first_of("@?# ") != std::string::npos) {
-    throw std::invalid_argument(Tr("Use an http:// or https:// server URL"));
+    throw std::invalid_argument(
+        Tr("The address must begin with http:// or https://"));
   }
   const auto start = scheme_end + 3;
   const auto slash = url.find('/', start);
@@ -772,7 +775,7 @@ std::unique_ptr<Remote> Connect(const ServerAccess& access) {
                                ? authority.substr(0, authority.find(']') + 1)
                                : authority.substr(0, authority.find(':'));
   if (host.empty())
-    throw std::invalid_argument(Tr("The server URL has no host"));
+    throw std::invalid_argument(Tr("The address does not name a device"));
   if (scheme == "http" && !access.allow_http && !IsLoopback(host)) {
     throw std::invalid_argument(
         Tr("Plain HTTP would expose the token; use https:// or --allow-http"));

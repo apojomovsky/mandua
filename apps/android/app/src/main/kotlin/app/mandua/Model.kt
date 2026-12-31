@@ -14,8 +14,10 @@ import app.mandua.core.DueRow
 import app.mandua.core.Event
 import app.mandua.core.Exported
 import app.mandua.core.Findings
+import app.mandua.core.FolderChoice
 import app.mandua.core.Invitation
 import app.mandua.core.Link
+import app.mandua.core.Moved
 import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
 import app.mandua.core.PdfProfile
@@ -30,6 +32,8 @@ import app.mandua.core.TrashPeriod
 import app.mandua.core.TrashedRow
 import app.mandua.core.TrashedText
 import app.mandua.core.Tree
+import app.mandua.core.Trouble
+import app.mandua.core.Versions
 import app.mandua.core.tr
 import app.mandua.core.trn
 import java.io.Closeable
@@ -70,16 +74,25 @@ data class OpenNote(
  *
  * @property lasting whether it stays until it was seen.
  * @property undo the deletion that it is about, which can be restored.
+ * @property task whether it is about a deleted task, which can be brought back.
  */
 data class Message(
     val text: String,
     val warning: Boolean = false,
     val lasting: Boolean = false,
     val undo: String = "",
+    /** A note that a link has just made, and where the link is, to take it back. */
+    val made: Pair<String, String>? = null,
+    val task: Boolean = false,
+    /** A note went to a folder, and can go back. */
+    val moved: Boolean = false,
 )
 
 // Milliseconds that typing without a pause puts off saving, at most.
 private const val LONGEST_WITHOUT_SAVING = 5000L
+
+// Pause before trying again to save what could not be saved.
+private const val SAVE_AGAIN = 4000L
 
 /**
  * What the app shows and does, without screens. Everything but [io] happens on the thread of
@@ -98,6 +111,7 @@ class Model(
     private val _note = MutableStateFlow<OpenNote?>(null)
     private val _found = MutableStateFlow(Findings(emptyList(), exists = true))
     private val _backlinks = MutableStateFlow<List<Backlink>>(emptyList())
+    private val _versions = MutableStateFlow(Versions())
     private val _settings = MutableStateFlow(notebook.followSystem(systemLight))
     private val _colours = MutableStateFlow(notebook.colours())
     private val _sync = MutableStateFlow(SyncState())
@@ -120,6 +134,8 @@ class Model(
     val note: StateFlow<OpenNote?> = _note.asStateFlow()
     val found: StateFlow<Findings> = _found.asStateFlow()
     val backlinks: StateFlow<List<Backlink>> = _backlinks.asStateFlow()
+    /** The other versions of the open note. */
+    val versions: StateFlow<Versions> = _versions.asStateFlow()
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     val colours: StateFlow<Colours> = _colours.asStateFlow()
     val sync: StateFlow<SyncState> = _sync.asStateFlow()
@@ -178,6 +194,8 @@ class Model(
     fun say(text: String, warning: Boolean = false, lasting: Boolean = false) {
         // It is still on the screen.
         if (_message.value?.text == text) return
+        // What it offers would be lost.
+        if (_message.value?.let { it.lasting && it.undo.isNotEmpty() } == true && !warning) return
         _message.value = Message(text, warning, lasting)
     }
 
@@ -204,9 +222,9 @@ class Model(
     // The list of notes.
 
     private suspend fun loadTree(reveal: String = "") {
-        val collapsed = _tree.value.collapsed
-        _tree.value = core { tree(collapsed, reveal) }
+        _tree.value = core { tree(reveal = reveal) }
         _tasks.value = core { tasks() }
+        readVersions()
         remindSoon()
     }
 
@@ -258,8 +276,11 @@ class Model(
     private fun changeTasks(work: Notebook.() -> Board) = change {
         val now = core { work() }
         _tasks.value = now
+        // Another change would be the one undone.
+        _message.value?.let { if (it.task) told(it) }
         remindSoon()
         if (!now.found) say(tr("That task is not there any more"))
+        else if (now.where.isNotEmpty()) say(tr("Moved to {0}", now.where))
     }
 
     fun tick(row: Int, task: DueRow) = changeTasks { tickTask(row, task) }
@@ -280,9 +301,8 @@ class Model(
     fun addTask(text: String) = change {
         val now = core { addTask(text) }
         _tasks.value = now
-        // It may be out of sight.
-        if (now.scope.kind == "home" || now.scope.kind == "upcoming")
-            say(tr("Added to {0}", now.added))
+        _message.value?.let { if (it.task) told(it) }
+        if (now.where.isNotEmpty()) say(tr("Added to {0}", now.where))
         loadTree()
     }
 
@@ -295,6 +315,15 @@ class Model(
     }
 
     fun undoTask() = changeTasks { undoTask() }
+
+    /** Deletes a task, and offers to bring it back. */
+    fun deleteTask(row: Int, task: DueRow) = change {
+        val now = core { deleteTask(row, task) }
+        _tasks.value = now
+        remindSoon()
+        if (now.found) _message.value = Message(tr("Deleted {0}", task.title), task = true)
+        else say(tr("That task is not there any more"))
+    }
 
     fun foldTasks() = changeTasks { foldTasks() }
 
@@ -332,11 +361,19 @@ class Model(
         if (_tasks.value.day != LocalDate.now().toString()) change { loadTree() }
     }
 
+    fun foldAll() = change { _tree.value = core { tree(foldAll = true) } }
+
     fun fold(folder: String) = change {
         val collapsed = _tree.value.collapsed
         _tree.value = core {
             tree(if (folder in collapsed) collapsed - folder else collapsed + folder)
         }
+    }
+
+    /** Puts the list in the order of a [key]. */
+    fun sort(key: String) = change {
+        _settings.value = core { changeSettings(_settings.value.copy(sort = key)) }
+        loadTree()
     }
 
     fun reveal(path: String) = change { loadTree(path) }
@@ -359,6 +396,40 @@ class Model(
         val copy = core { duplicate(id) }
         loadTree(copy)
         load(copy)
+    }
+
+    private val _folders = MutableStateFlow<Pair<String, List<FolderChoice>>?>(null)
+    /** The note that is to be moved, and the folders where it can go. */
+    val folders = _folders.asStateFlow()
+
+    fun askFolder(id: String) = change { _folders.value = id to core { foldersFor(id) } }
+
+    fun leaveFolders() {
+        _folders.value = null
+    }
+
+    fun moveNote(id: String, folder: String) = change {
+        if (!saveNow()) return@change
+        val moved = core { moveNote(id, folder) }
+        showMove(moved)
+        _message.value = Message(moved.about, moved = true)
+    }
+
+    fun moveBack() = change {
+        if (!saveNow()) return@change
+        val moved = core { moveBack() }
+        showMove(moved)
+        say(tr("Now it is {0}", moved.id))
+    }
+
+    private suspend fun showMove(moved: Moved) {
+        _note.value?.let { open ->
+            val id = moved.moved[open.id] ?: open.id
+            _note.value = open.copy(id = id)
+            core { show(id) }
+            reload()
+        }
+        loadTree(moved.id)
     }
 
     /** Renames a note or folder; `/` in the name moves it. */
@@ -491,10 +562,58 @@ class Model(
         edited = null
         _note.value = OpenNote(read.id, read.text, read.readOnly, ++loads, at)
         readLinks()
+        readVersions()
+    }
+
+    private suspend fun readVersions() {
+        val id = _note.value?.id
+        _versions.value = if (id == null) Versions() else core { versions(id) }
+    }
+
+    /** Shows another version of the open note; with several, each time the next one. */
+    fun otherVersion() = change {
+        val id = _note.value?.id ?: return@change
+        val others = _versions.value.others
+        if (others.isEmpty()) return@change say(tr("This note has only one version"))
+        if (saveNow()) load(others.firstOrNull { it > id } ?: others.first())
+    }
+
+    /** Leaves only the version that is open; the others go to the trash. */
+    fun keepVersion() = change {
+        if (!saveNow()) return@change
+        val id = _note.value?.id ?: return@change
+        val kept = core { keepVersion(id) }
+        loadTree(kept)
+        load(kept, at = null)
+        say(tr("Only one version of {0} is left", kept))
+    }
+
+    private val _missing = MutableStateFlow(emptySet<String>())
+
+    /** Targets of the wiki links of the open note that lead to no note. */
+    val missing = _missing.asStateFlow()
+
+    private suspend fun readMissing() {
+        val id = _note.value?.id ?: return
+        val text = text
+        _missing.value = core { missingLinks(id, text) }
+    }
+
+    /** Puts the note that a link has just made in the trash, and goes back to the link. */
+    fun unmake(id: String, from: String) = change {
+        if (!saveNow()) return@change
+        if (!core { takeBackLinked(id) }) {
+            return@change say(tr("{0} has changed since, and stays", id))
+        }
+        loadTree()
+        readTrash()
+        load(from, null)
+        say(tr("Moved to the trash: {0}", id))
     }
 
     private suspend fun readLinks() {
         val id = _note.value?.id ?: return
+        readMissing()
         _backlinks.value = if (_settings.value.backlinks) core { backlinks(id) } else emptyList()
     }
 
@@ -503,6 +622,7 @@ class Model(
         edited = null
         _note.value = null
         _backlinks.value = emptyList()
+        _versions.value = Versions()
         core { show("") }
     }
 
@@ -562,9 +682,17 @@ class Model(
                 // does not happen, unless it is on the screen.
                 val shown = _message.value
                 if (if (retry) !saveTold else shown == null || shown != saveFailure) {
-                    say(tr("Save failed: {0}", error.message), warning = true)
+                    say(
+                        tr("{0} is not saved: {1}. Trying again…", open.name, error.message),
+                        warning = true,
+                        lasting = true,
+                    )
                     saveFailure = _message.value
                     saveTold = true
+                }
+                autosave = scope.launch {
+                    delay(SAVE_AGAIN)
+                    change { saveNow(retry = true) }
                 }
                 return false
             }
@@ -576,11 +704,18 @@ class Model(
             edit(text)
         }
         saveTold = false
+        readMissing()
+        saveFailure?.let(::told)
+        saveFailure = null
         if (saved.conflict) {
             core { show(saved.id) }
             loadTree(saved.id)
             say(
-                tr("{0} changed somewhere else. What you wrote is in {1}", open.name, saved.id),
+                tr(
+                    "Another program changed {0}. What you wrote is in {1}",
+                    open.name,
+                    saved.id,
+                ),
                 warning = true,
                 lasting = true,
             )
@@ -620,12 +755,16 @@ class Model(
         // A missing note is created; its links must see what is on disk.
         if (!saveNow()) return@change
         if (link.wiki) {
-            val id = core { openLink(from, link.target) }
+            val to = core { openLink(from, link.target) }
             loadTree()
-            return@change load(id)
+            load(to.note ?: return@change, to.at ?: 0)
+            if (to.created)
+                _message.value = Message(tr("Created {0}", to.note), made = to.note to from)
+            return@change
         }
         val destination = core { follow(from, link.target) }
-        if (destination.note != null) load(destination.note) else away(destination)
+        if (destination.note != null) load(destination.note, destination.at ?: 0)
+        else away(destination)
     }
 
     suspend fun linkedFile(target: String): File? {
@@ -639,13 +778,16 @@ class Model(
         return core { linkNames(from, query) }
     }
 
-    suspend fun blocks(text: String): List<Block> = withContext(io) { notebook.parse(text) }
+    suspend fun blocks(text: String, missing: Set<String> = emptySet()): List<Block> =
+        withContext(io) { notebook.parse(text, missing) }
 
     // Quick enough to wait for, as they answer to keys.
     fun format(command: Command, text: String, begin: Int, end: Int) =
         notebook.format(command.english, text, begin, end)
 
     fun newLine(text: String, cursor: Int) = notebook.newLine(text, cursor)
+
+    fun eraseMark(text: String, cursor: Int) = notebook.eraseMark(text, cursor)
 
     fun styleAt(text: String, at: Int): Command {
         val title = notebook.styleAt(text, at)
@@ -690,7 +832,10 @@ class Model(
         if (setting != null && setting != now.language) {
             _settings.value = core { changeSettings(now.copy(language = setting)) }
         }
-        // It has texts of the core.
+        // These have texts of the core.
+        loadTree()
+        readTrash()
+        if (_devices.value != null) readDevices()
         readSync()
     }
 
@@ -739,10 +884,14 @@ class Model(
         }
         if (now.changedFiles) {
             change {
+                val open = _note.value?.id
                 core { changed() }
                 reload()
                 loadTree()
                 readTrash()
+                now.removals
+                    .find { it.id == open && _note.value == null }
+                    ?.let { _message.value = Message(it.text, true, true, it.deletion) }
             }
         }
     }
@@ -752,6 +901,9 @@ class Model(
         saveNow()
         if (core { requestSync() }) readSync() else connect()
     }
+
+    /** What is wrong with the synchronization, or null once all is well. */
+    suspend fun syncTrouble(): Trouble? = withContext(io) { notebook.syncTrouble() }
 
     fun invite() = change { _invitation.value = core { beginInvitation() } }
 
@@ -804,6 +956,17 @@ class Model(
     fun continueSetup(step: Notebook.() -> SetupState) = change {
         core { step() }
         readSetup()
+    }
+
+    /** Makes the page with the recovery key in an own [folder], emptied before. */
+    fun recoverySheet(folder: File, done: (File) -> Unit) = change {
+        done(
+            core {
+                folder.deleteRecursively()
+                folder.mkdirs()
+                recoverySheet(folder)
+            }
+        )
     }
 
     fun endSetup() = change {

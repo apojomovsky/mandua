@@ -34,7 +34,7 @@ internal object Bridge {
 
     external fun synchronizeOnce(root: ByteArray): Boolean
 
-    external fun look(text: ByteArray): Array<Any>
+    external fun look(text: ByteArray, missing: ByteArray): Array<Any>
 
     /** Widths of the columns of a table; see `markdown::ShareColumns`. */
     external fun columns(least: DoubleArray, most: DoubleArray, room: Double): DoubleArray

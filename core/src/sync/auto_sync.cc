@@ -88,10 +88,7 @@ std::string Describe(const AutoStatus& status) {
     text += ' ' + Tr("Both versions were kept of {0} that differed.",
                      count(report.conflicts.size()));
   }
-  if (!report.pending.empty()) {
-    text +=
-        ' ' + Tr("Left for the next time: {0}.", count(report.pending.size()));
-  }
+  for (const auto& file : report.pending) text += '\n' + InALine(file);
   return text;
 }
 
@@ -326,7 +323,8 @@ void AutoSync::RunOnce(std::unique_lock<std::mutex>& lock) {
               error.what(),
               {},
               dynamic_cast<const Unreachable*>(&error) != nullptr,
-              dynamic_cast<const Refused*>(&error) != nullptr};
+              dynamic_cast<const Refused*>(&error) != nullptr,
+              dynamic_cast<const Outdated*>(&error) != nullptr};
   }
   status.unsent = failure != nullptr && sending;
   status.finished = true;

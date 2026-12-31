@@ -82,6 +82,8 @@ and undo are those of the system.
   but Docker. Notes of the emulator are kept until `make android-reset`.
 - `make android-apk` leaves an installable file for phones, without what only the emulator
   needs. It is signed with a key made on that computer, in `.cache/android/key.p12`.
+  Releases have their own since 0.1.1, an RSA one for which the first vouches, as the Play
+  Store asks for that kind.
   Android only updates an app with the same key.
 - `make android-check` runs every test. It is apart from `make check`, which has only
   those of the bridge, as it needs virtualization and an image of several gigabytes.

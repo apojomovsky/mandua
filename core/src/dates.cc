@@ -25,7 +25,9 @@ constexpr std::size_t kMostWords = 13;
 constexpr int kFar = 180;
 
 struct Names {
-  // Names of days begin on Monday. The others are only for reading.
+  // Names of days begin on Monday. These are to be shown, and the others are
+  // what is read, without accents.
+  std::array<std::string_view, 7> shown_days;
   std::array<std::string_view, 7> days;
   std::array<std::string_view, 7> short_days;
   std::array<std::string_view, 7> letters;
@@ -36,6 +38,8 @@ struct Names {
 constexpr Names kEnglish = {
     {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
      "sunday"},
+    {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+     "sunday"},
     {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
     {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"},
     {"January", "February", "March", "April", "May", "June", "July", "August",
@@ -44,6 +48,7 @@ constexpr Names kEnglish = {
      "Nov", "Dec"}};
 
 constexpr Names kSpanish = {
+    {"lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"},
     {"lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"},
     {"lun", "mar", "mié", "jue", "vie", "sáb", "dom"},
     {"lu", "ma", "mi", "ju", "vi", "sá", "do"},
@@ -674,12 +679,15 @@ std::string WithTime(std::string text, const Due& due) {
 }  // namespace
 
 Moment Now() {
-  const std::time_t now = std::time(nullptr);
+  return MomentOf(std::time(nullptr));
+}
+
+Moment MomentOf(std::time_t at) {
   std::tm local{};
 #ifdef _WIN32
-  localtime_s(&local, &now);
+  localtime_s(&local, &at);
 #else
-  localtime_r(&now, &local);
+  localtime_r(&at, &local);
 #endif
   return {std::chrono::year(local.tm_year + 1900) / (local.tm_mon + 1) /
               local.tm_mday,
@@ -891,7 +899,7 @@ std::vector<Instant> RemindsAt(const Due& due) {
 
 std::string LongDay(Day day) {
   std::string name(
-      SpokenNames().days[static_cast<std::size_t>(WeekdayOf(day))]);
+      SpokenNames().shown_days[static_cast<std::size_t>(WeekdayOf(day))]);
   name[0] = static_cast<char>(name[0] - 'a' + 'A');
   return name + " " + std::to_string(static_cast<unsigned>(day.day())) +
          (Spoken() == Language::kSpanish ? " de " : " ") +

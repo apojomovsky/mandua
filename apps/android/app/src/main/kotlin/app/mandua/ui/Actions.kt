@@ -91,6 +91,11 @@ class Actions(
 
     var exported by mutableStateOf<Exported?>(null)
 
+    /** The page with the recovery key, until it is told where to. */
+    var sheet by mutableStateOf<File?>(null)
+
+    fun saveSheet() = model.recoverySheet(outside.exports) { sheet = it }
+
     /** A copy of all notes, waiting for where to send it. */
     var copied by mutableStateOf<SavedCopy?>(null)
 
@@ -112,6 +117,9 @@ class Actions(
     /** Set with [editing]; ends what is being typed, before leaving the text. */
     var finish: (() -> Unit)? = null
 
+    /** Set with the window; the keyboard goes away, as nobody is writing any more. */
+    var rest: (() -> Unit)? = null
+
     /** Set with [editing]; puts text where the cursor is. */
     var insert: ((String) -> Unit)? = null
 
@@ -129,6 +137,7 @@ class Actions(
 
     fun follow(link: Link) {
         val from = model.note.value?.id ?: return
+        rest?.invoke()
         scope.launch {
             model.follow(link, ::goAway).join()
             if (model.note.value?.id != from) trail += from
@@ -231,11 +240,14 @@ class Actions(
     /** To where it was opened from. @param toList to the list of notes instead. */
     fun leaveNote(toList: Boolean = false) {
         finish?.invoke()
+        rest?.invoke()
         trail.clear()
         scope.launch {
             // What could not be saved stays on the screen.
             model.leave().join()
             if (model.note.value != null) return@launch
+            // The list was already in sight, and the user may have gone on from there.
+            if (places.here != Place.Note && places.here !in roots) return@launch
             if (toList) places.go(Place.Notes) else places.leaveNote()
         }
     }
@@ -247,6 +259,8 @@ class Actions(
                 model.say(tr("Save the recovery key first, and say so."), warning = true)
             return
         }
+        // The key does not stay behind in a file of the app.
+        outside.exports.deleteRecursively()
         model.endSetup()
         places.back()
     }
@@ -266,8 +280,11 @@ class Actions(
                 model.beginSetup()
                 places.go(Place.Setup)
             }
-            Command.AddDevice -> places.go(Place.AddDevice)
-            Command.Devices -> places.go(Place.Devices)
+            Command.AddDevice,
+            Command.Devices ->
+                // The passphrase, or a new code, comes first.
+                if (model.sync.value.mustConnect) run(Command.SetUpSync)
+                else places.go(if (command == Command.Devices) Place.Devices else Place.AddDevice)
             Command.Backlinks -> model.change(settings.copy(backlinks = !settings.backlinks))
             Command.LivePreview -> model.change(settings.copy(livePreview = !settings.livePreview))
             Command.FormatBar -> model.change(settings.copy(formatBar = !settings.formatBar))
@@ -279,6 +296,7 @@ class Actions(
                 model.reveal(id)
                 leaveNote(toList = true)
             }
+            Command.CollapseAll -> model.foldAll()
             Command.TrashView -> places.go(Place.Trash)
             Command.InsertFile -> outside.chooseFile()
             Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }
@@ -286,6 +304,7 @@ class Actions(
             Command.BringBackCopy -> outside.chooseCopy()
             Command.Preview -> {
                 finish?.invoke()
+                rest?.invoke()
                 reading = !reading
             }
             // These need a dialog, which the list of notes and the note have.
@@ -294,10 +313,16 @@ class Actions(
             Command.NewTask,
             Command.NewList,
             Command.FileTask,
+            Command.DeleteTask,
             Command.Rename,
             Command.Trash,
-            Command.Duplicate -> editing?.invoke(command)
+            Command.MoveToFolder,
+            Command.Duplicate,
+            Command.OtherVersion,
+            Command.KeepVersion -> editing?.invoke(command)
             Command.Diagrams,
+            // The list has a menu for it.
+            Command.SortNotes,
             Command.Undo,
             Command.Redo,
             Command.Find,
@@ -312,6 +337,8 @@ class Actions(
             Command.Bullets,
             Command.Numbers,
             Command.Tasks,
+            Command.Indent,
+            Command.Outdent,
             Command.SetDate,
             Command.Quote,
             Command.FollowLink -> editing?.invoke(command)

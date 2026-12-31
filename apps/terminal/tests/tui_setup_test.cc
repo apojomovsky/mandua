@@ -2,6 +2,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>
@@ -15,8 +16,10 @@
 #include "mandua/settings.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
 #include "mandua/sync/vault.h"
+#include "mandua/trash.h"
 
 #include "terminal/tui.h"
 #include "test_directory.h"
@@ -40,6 +43,9 @@ struct App {
     };
     host.sync = [this] {
       return status;
+    };
+    host.news = [this] {
+      return std::exchange(news, {});
     };
     host.request = [this] {
       ++requests;
@@ -97,6 +103,16 @@ struct App {
     return false;
   }
 
+  // Waits for the first synchronization to be asked for, which happens
+  // apart while the page of the recovery key is already shown.
+  bool Asked() const {
+    for (int i = 0; i < 1000; ++i) {
+      if (requests > 0) return true;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+  }
+
   void Type(const std::string& text) const {
     for (const char c : text) tui->OnEvent(Event::Character(c));
   }
@@ -136,6 +152,7 @@ struct App {
   mandua::Workspace workspace;
   mandua::sync::AutoStatus status;
   int requests = 0;
+  mandua::sync::SyncMessage news;
   int quits = 0;
   std::string copied;
   std::filesystem::path opened;
@@ -172,6 +189,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     app.Type("orse");
     app.Press(Event::Return);
     REQUIRE(app.Shows("Save your recovery key"));
+    REQUIRE(app.Asked());
     CHECK(app.requests == 1);
 
     // It cannot be lost by leaving.
@@ -181,6 +199,8 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     CHECK(app.Says("Save the recovery key first"));
     app.Click("Copy");
     CHECK(app.copied.size() == 71);
+    app.Click("Save Recovery Sheet");
+    CHECK(app.Says("Saved to"));
     app.Click("I saved the recovery key");
     app.Click("Continue");
     REQUIRE(app.Says("First synchronization"));
@@ -215,9 +235,12 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   REQUIRE(app.Shows("Unlock your notes"));
   app.Type("wrong horse");
   app.Press(Event::Return);
-  CHECK(app.Shows("Wrong passphrase"));
+  CHECK(app.Shows("That is not the passphrase of your notes"));
   CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
-  app.Press(Event::Backspace, 11);
+  app.Click("Back");
+  CHECK(app.Says("Connect your always-on device"));
+  app.Press(Event::Return);
+  REQUIRE(app.Shows("Unlock your notes"));
   app.Type(kPassphrase);
   app.Press(Event::Return);
   CHECK(app.Shows("First synchronization"));
@@ -265,7 +288,7 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
 
   app.Command("Add Another");
-  CHECK(app.Shows("Connect an always-on device first"));
+  CHECK(app.Shows("Connect your always-on device"));
 }
 
 TEST_CASE("terminal setup: a new folder can start here, and remembers it") {
@@ -424,9 +447,82 @@ TEST_CASE("terminal setup: a removed device is led to connecting again") {
   App app(folder.Path());
   app.status = {AutoState::kFailed, "This device was removed", {}};
   app.status.refused = true;
+  // First what it means, and then the form.
   app.Type("s");
+  CHECK(app.Says("Your notes are safe on this device."));
+  app.Press(Event::Escape);
+  CHECK_FALSE(app.Says("Your notes are safe"));
+  app.Type("s");
+  app.Press(Event::Return);
   CHECK(app.Says("Connect your always-on device"));
   CHECK(app.requests == 0);
+}
+
+TEST_CASE("terminal devices: the passphrase of an update comes first") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  server.Connect(folder.Path(), kPassphrase);
+  // As version 0.1.0 left it.
+  auto config = mandua::sync::LoadConfig(folder.Path()).value();
+  config.key.joining.clear();
+  mandua::sync::SaveConfig(folder.Path(), config);
+  for (const char* command : {"Devices", "Add Another Device"}) {
+    CAPTURE(command);
+    const App app(folder.Path());
+    app.Command(command);
+    CHECK(app.Says("Enter your passphrase once"));
+  }
+}
+
+TEST_CASE("terminal setup: what was left out is listed, and tried again") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  server.Connect(folder.Path(), kPassphrase);
+  App app(folder.Path());
+  app.status.state = AutoState::kIdle;
+  app.Type("s");
+  // All is well, so it only synchronizes.
+  CHECK(app.requests == 1);
+  app.status.report.pending = {{"video.mp4", "It is too large."}};
+  app.Type("s");
+  CHECK(app.requests == 1);
+  CHECK(app.Says("1 file needs a look"));
+  CHECK(app.Says("video.mp4"));
+  CHECK(app.Says("It is too large."));
+  app.Press(Event::Return);
+  CHECK(app.requests == 2);
+  CHECK_FALSE(app.Says("video.mp4"));
+}
+
+TEST_CASE("terminal: an open note deleted elsewhere can be brought back") {
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "Plan.md", "the plan\n");
+  mandua::WriteFileAtomically(folder.Path() / "Rest.md", "the rest\n");
+  App app(folder.Path());
+  app.Press(Event::Return);
+  REQUIRE(app.Says("the plan"));
+  app.Press(Event::Escape, 2);
+
+  const auto deletion = mandua::MoveToTrash(folder.Path(), "Plan.md", true);
+  app.news.text = "Removed Plan";
+  app.news.removals = {{"Plan.md", deletion, "Pixel 8"}};
+  app.Press(mandua::NotesChangedEvent());
+  CHECK(app.Says("Plan was deleted on Pixel 8. It is in the trash"));
+  // It stays, whatever else is done.
+  app.Press(Event::ArrowDown);
+  CHECK(app.Says("Plan was deleted on Pixel 8"));
+  app.Type("u");
+  CHECK(app.Says("the plan"));
+  CHECK(std::filesystem::exists(folder.Path() / "Plan.md"));
+  CHECK_FALSE(app.Says("was deleted on"));
+
+  // One that was not open is only named.
+  mandua::MoveToTrash(folder.Path(), "Rest.md", true);
+  app.news.text = "Removed Rest";
+  app.news.removals = {{"Rest.md", "any", "Pixel 8"}};
+  app.Press(mandua::NotesChangedEvent());
+  CHECK(app.Says("Removed Rest"));
+  CHECK_FALSE(app.Says("was deleted on"));
 }
 
 TEST_CASE("terminal devices: without a server it offers to connect") {

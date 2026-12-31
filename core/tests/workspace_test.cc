@@ -1,5 +1,7 @@
 #include "mandua/workspace.h"
 
+#include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -9,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/text.h"
 #include "mandua/trash.h"
 
 #include "test_directory.h"
@@ -100,7 +103,7 @@ TEST_CASE("renaming moves a note without replacing another") {
   workspace.Create("a");
   workspace.Create("b");
   REQUIRE(workspace.Rename("a", " work / Plan ") == "work/Plan");
-  REQUIRE(workspace.Read("work/Plan") == "# a\n\n");
+  REQUIRE(workspace.Read("work/Plan") == "# Plan\n\n");
   REQUIRE_FALSE(workspace.Read("a"));
   REQUIRE(workspace.Rename("work/Plan", "work/Plan") == "work/Plan");
   REQUIRE_THROWS_AS(workspace.Rename("b", "work/Plan"), std::invalid_argument);
@@ -138,6 +141,51 @@ TEST_CASE("queries match identifiers and word prefixes in text") {
           std::vector<std::string>{"work"});
   REQUIRE(workspace.Notes("!!! \"").empty());
   REQUIRE(workspace.Notes().size() == 2);
+}
+
+TEST_CASE("queries find words in any order, whatever their accents") {
+  using Ids = std::vector<std::string>;
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("Árbol genealógico");
+  workspace.Save("Árbol genealógico", "# Árbol genealógico\n\n", "Familia");
+  workspace.Create("Old map of the road");
+  workspace.Create("trips/Salta");
+  workspace.Save("trips/Salta", "# Salta\n\n", "Un PEQUEÑO camión en la ruta");
+  for (const char* query : {"arbol", "árbol", "ÁRBOL", "GENEALOGICO arb",
+                            "familia árbol", " árbol  - "}) {
+    CAPTURE(query);
+    CHECK(workspace.Notes(query) == Ids{"Árbol genealógico"});
+  }
+  CHECK(workspace.Notes("map road") == Ids{"Old map of the road"});
+  CHECK(workspace.Notes("road ma") == Ids{"Old map of the road"});
+  // One word in the name, others in the text or in the folder.
+  CHECK(workspace.Notes("camion salta") == Ids{"trips/Salta"});
+  CHECK(workspace.Notes("pequeno trips") == Ids{"trips/Salta"});
+  CHECK(workspace.Notes("ruta road").empty());
+  // In the text, only from the start of a word.
+  CHECK(workspace.Notes("amion").empty());
+}
+
+TEST_CASE("a query among five thousand notes comes at once", "[time]") {
+  TemporaryDirectory temporary;
+  for (int i = 0; i < 5000; ++i) {
+    std::ofstream(temporary.Path() / ("Note " + std::to_string(i) + ".md"))
+        << "Some words about árboles and roads, number " << i << '\n';
+  }
+  mandua::Workspace workspace(temporary.Path());
+  static_cast<void>(workspace.Notes("a"));
+  for (const char* query : {"a", "arbol road", "note so"}) {
+    std::chrono::duration<double, std::milli> best{1e9};
+    for (int i = 0; i < 5; ++i) {
+      const auto start = std::chrono::steady_clock::now();
+      CHECK(workspace.Notes(query).size() == 5000);
+      best = std::min<std::chrono::duration<double, std::milli>>(
+          best, std::chrono::steady_clock::now() - start);
+    }
+    CAPTURE(query);
+    CHECK(best.count() < 50);
+  }
 }
 
 TEST_CASE("empty folders are listed with the notes") {
@@ -336,4 +384,50 @@ TEST_CASE("a damaged record of the trash moves nothing outside") {
          "a.md\tb.txt\na.md\tc/\na.md\tkept.md\n";
   CHECK(workspace.RestoreLast()->path == "kept");
   CHECK(workspace.Notes() == std::vector<std::string>{"kept"});
+}
+
+TEST_CASE("the beginning of a line is found by its number") {
+  CHECK(mandua::StartOfLine("a\nbc\nd", 1) == 0);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 2) == 2);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 3) == 5);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 9) == 5);
+  CHECK(mandua::StartOfLine("", 3) == 0);
+}
+
+TEST_CASE("renaming a note changes the title that has its old name") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  const auto renamed = [&](const std::string& text, const std::string& name) {
+    const auto id = workspace.Create("Trip plan");
+    workspace.Save(id, workspace.Read(id).value(), text);
+    const auto now = workspace.Rename(id, name);
+    auto after = workspace.Read(now).value();
+    workspace.Trash(now);
+    return after;
+  };
+  CHECK(renamed("# Trip plan\n\ntext\n", "Holidays") == "# Holidays\n\ntext\n");
+  CHECK(renamed("\n#  Trip plan \r\ntext\r\n", "work/Holidays") ==
+        "\n#  Holidays \r\ntext\r\n");
+  CHECK(renamed("# Trip plan", "Holidays") == "# Holidays");
+  // The name is the same, in another folder.
+  CHECK(renamed("# Trip plan\n", "work/Trip plan") == "# Trip plan\n");
+  // Whatever somebody wrote stays.
+  for (const std::string text :
+       {"# Trip plan of ours\n", "# trip plan\n", "## Trip plan\n",
+        "Trip plan\n", "text\n\n# Trip plan\n", "#Trip plan\n", ""}) {
+    CAPTURE(text);
+    CHECK(renamed(text, "Holidays") == text);
+  }
+}
+
+TEST_CASE("a cursor stays at its text when the text around it changes") {
+  using mandua::KeepPlace;
+  // After what changed, at the end, before it, and in it.
+  CHECK(KeepPlace("# Plan\nabc", "# Holidays\nabc", 8) == 12);
+  CHECK(KeepPlace("# Plan\nabc", "# Holidays\nabc", 10) == 14);
+  CHECK(KeepPlace("# Plan\nabc", "# Holidays\nabc", 1) == 1);
+  CHECK(KeepPlace("# Plan", "# A", 5) <= 3);
+  CHECK(KeepPlace("same", "same", 2) == 2);
+  // Never in the middle of a letter.
+  CHECK(KeepPlace("\xc3\xa1", "\xc3\xa9", 1) == 0);
 }

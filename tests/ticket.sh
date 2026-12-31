@@ -26,8 +26,9 @@ cat >bin/gh <<'END'
 case "$*" in
   *git/matching-refs*) ls "$CLAIMS" ;;
   *"state=open"*)
-    printf '7\t0\tpriority:low\tseven\n8\t0\tpriority:high\teight\n9\t1\tpriority:high\tnine\n'
-    printf '10\t0\tneeds-decision,priority:high\tten\n11\t0\tpriority:normal\televen\n'
+    printf '7\t0\tpriority:low\t0.2.0 Two\tseven\n8\t0\tpriority:high\t0.2.0 Two\teight\n'
+    printf '9\t1\tpriority:high\t0.2.0 Two\tnine\n10\t0\tneeds-decision,priority:high\t-\tten\n'
+    printf '11\t0\tpriority:normal\t0.10.0 Ten\televen\n13\t0\tpriority:high\t-\tthirteen\n'
     ;;
   *commits/master*) echo abc ;;
   *"POST"*git/refs*)
@@ -44,11 +45,13 @@ case "$*" in
 esac
 END
 chmod +x bin/gh
+export TICKET_BOARD=true
 git init -q -b master repo
 cd repo
 
-# The most urgent first; without those that wait for something.
-[ "$(sh "$script" next | tr '\n' '|')" = "#8 high: eight|#11 normal: eleven|#7 low: seven|" ] ||
+# The next release first, and in it the most urgent; without those that wait for something.
+wanted="#8 0.2.0 high: eight|#7 0.2.0 low: seven|#11 0.10.0 normal: eleven|#13 - high: thirteen|"
+[ "$(sh "$script" next | tr '\n' '|')" = "$wanted" ] ||
   fail "next says: $(sh "$script" next)"
 
 refused "named after the ticket" claim 8

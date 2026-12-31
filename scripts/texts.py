@@ -2,21 +2,23 @@
 """Checks that every text shown to people has a translation.
 
 Looks at the literals of the code. Those in Tr(), Trn() and Mark(), or tr() and
-trn() in Kotlin, have to be in the table of Spanish texts, with the same places
-to fill in, and nothing else may be there. Any other literal that looks like a
-sentence has to be excused below. With --missing, prints what lacks a translation.
+trn() in Kotlin, have to be in each file of core/translations, with the same
+places to fill in, and nothing else may be there. Any other literal that looks
+like a sentence has to be excused below. With --update, puts in those files what
+is new, without translation, takes out what nothing shows, and puts them in order.
 """
 
 import pathlib
 import re
 import sys
 
+import translations
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TABLE = ROOT / "core/src/spanish.h"
+TRANSLATIONS = ROOT / "core/translations"
 KOTLIN = "apps/android/app/src/main"
 # Programs and those who fix them read what these say, not the users of the apps.
 NOT_SHOWN = [
-    "core/src/spanish.h",
     # Words of programming languages.
     "core/src/code.cc",
     "core/src/sqlite.h",
@@ -29,6 +31,7 @@ NOT_SHOWN = [
 # Names of commands, which Tr() gets from here.
 NAMES = {
     "core/include/mandua/commands.h": r'\{CommandId::\w+,\s*"([^"]+)"',
+    "core/include/mandua/note_order.h": r'\{NoteOrder::\w+, "[^"]+", "([^"]+)"',
     KOTLIN + "/kotlin/app/mandua/Command.kt": r'\w+\("([^"]+)"\)',
 }
 # Only what is marked is shown there: the rest are words of protocols.
@@ -39,7 +42,7 @@ EXCUSED = [
     r"^Alexis Pojomovsky$",
     r"^(Inter|JetBrains Mono|JetBrainsMono|Regular|Italic|Bold|BoldItalic|GTK|wxWidgets)-?$",
     r"^(English|Español|Success|GET|PUT|Bearer |Authorization|Content-Type|Connection|Retry-After)$",
-    r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Tab$|PgUp|PgDn)",
+    r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Del$|Tab$|PgUp|PgDn)",
     r"\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE|PRAGMA|ALTER|FROM|WHERE|VALUES)\b",
     r"^\nCommit \$",
     r"^(There is no (action|format) |Nothing is being set up$|No date is being asked for$|There are no (fonts|colours)$)",
@@ -144,7 +147,8 @@ def places(text):
     return sorted(set(re.findall(r"\{\d\}", text)))
 
 
-def main():
+def shown():
+    """Gets the files that show each text, and what is wrong in them."""
     problems = []
     used = {}
     files = [
@@ -161,7 +165,7 @@ def main():
             continue
         for line, text, marked in literals(path):
             if marked:
-                used.setdefault(text, f"{name}:{line}")
+                used.setdefault(text, []).append((name, f"{name}:{line}"))
             elif not looks_shown(text) or name in NAMES or name in PROTOCOLS:
                 continue
             elif not any(re.search(excuse, text) for excuse in EXCUSED):
@@ -169,27 +173,53 @@ def main():
     # Titles of commands are translated where they are shown.
     for name, pattern in NAMES.items():
         for text in re.findall(pattern, (ROOT / name).read_text()):
-            used.setdefault(text, name)
-    entries = []
-    if TABLE.exists():
-        found = [text for _, text, _ in literals(TABLE)]
-        entries = list(zip(found[::2], found[1::2]))
-    table = dict(entries)
-    if "--missing" in sys.argv:
-        for text, where in sorted(used.items()):
-            if text not in table:
-                print(f"{where}\t{text!r}")
-        print(*problems, sep="\n", file=sys.stderr)
-        return 0
+            used.setdefault(text, []).append((name, name))
+    return used, problems
+
+
+def check(file, used):
+    """Yields what is wrong in a file of translations."""
+    name = str(file.relative_to(ROOT))
+    try:
+        header, entries = translations.read(file.read_text(encoding="utf-8"), name)
+    except ValueError as error:
+        yield str(error)
+        return
+    table = {entry.english: entry for entry in entries}
     for text, where in used.items():
-        if text not in table:
-            problems.append(f"{where}: no translation of {text!r}")
-        elif places(text) != places(table[text]):
-            problems.append(f"{where}: other places in the translation of {text!r}")
-    for text in table.keys() - used.keys():
-        problems.append(f"{TABLE.relative_to(ROOT)}: nothing shows {text!r}")
-    if len(table) != len(entries):
-        problems.append(f"{TABLE.relative_to(ROOT)}: a text is there twice")
+        entry = table.get(text)
+        if entry is None or not entry.other:
+            yield f"{where[0][1]}: no translation of {text!r} in {name}"
+        elif entry.fuzzy:
+            yield f"{name}: marked as fuzzy: {text!r}"
+        elif places(text) != places(entry.other):
+            yield f"{where[0][1]}: other places in the translation of {text!r} in {name}"
+    for text in sorted(table.keys() - used.keys()):
+        yield f"{name}: nothing shows {text!r}"
+
+
+def update(file, used):
+    """Puts in a file of translations the texts that there are now."""
+    header, entries = translations.read(file.read_text(encoding="utf-8"), str(file))
+    table = {entry.english: entry for entry in entries}
+    kept = []
+    for text, where in used.items():
+        entry = table.get(text) or translations.Entry(text)
+        entry.places = tuple({name for name, _ in where})
+        kept.append(entry)
+    file.write_text(translations.write(header, kept), encoding="utf-8")
+
+
+def main():
+    used, problems = shown()
+    files = sorted(TRANSLATIONS.glob("*.po"))
+    if "--update" in sys.argv:
+        for file in files:
+            update(file, used)
+    for file in files:
+        problems += check(file, used)
+    if not files:
+        problems.append("There are no translations")
     print(*problems, sep="\n", file=sys.stderr, end="\n" if problems else "")
     return 1 if problems else 0
 

@@ -446,6 +446,10 @@ int Tasks(const Words& words) {
   return 1;
 }
 
+bool IsHelp(std::string_view word) {
+  return word == "help" || word == "--help" || word == "-h";
+}
+
 // Empty if the words are not a command of today.
 std::optional<int> RunCommand(const Words& words) {
   if (words.empty()) {
@@ -453,7 +457,8 @@ std::optional<int> RunCommand(const Words& words) {
   }
   const auto& name = words[0];
   const Words rest(words.begin() + 1, words.end());
-  if (name == "help" || name == "--help" || name == "-h") {
+  // Asked of any command, it changes nothing.
+  if (IsHelp(name) || (!rest.empty() && rest[0] != "help" && IsHelp(rest[0]))) {
     std::cout << Tr(kUsage);
     return 0;
   }
@@ -461,6 +466,13 @@ std::optional<int> RunCommand(const Words& words) {
     const auto build = mandua::AboutBuild();
     std::cout << "Mandu'a " << build.version << " (" << build.commit << ")\n";
     return 0;
+  }
+  // What a task says may begin like an option.
+  const Words without = {"folder", "copy", "bring-back", "tasks", "gui",
+                         "tui",    "sync", "connect",    "status"};
+  if (!rest.empty() && rest[0].starts_with("-") &&
+      std::find(without.begin(), without.end(), name) != without.end()) {
+    return Wrong(Tr("there is no option {0}", rest[0]));
   }
   if (name == "agent" || name == "server") return Manage(name, rest);
   if (name == "mcp") return Mcp(rest);
@@ -492,6 +504,13 @@ std::optional<int> RunCommand(const Words& words) {
   if (name == "tui") {
     return Become(Beside("mandua-tui"), {folder.string()});
   }
+  if (mandua::IsMissing(folder)) {
+    std::cerr << Tr("Your notes folder is not here") << '\n'
+              << mandua::TellMissing(folder) << '\n'
+              << Tr("To use another one: mandua folder <path>") << '\n';
+    return 1;
+  }
+  mandua::KeepNotesFolder(folder);
   if (name == "connect") return Connect(folder);
   if (name == "status") return mandua::StatusCommand(folder);
   return mandua::SyncCommand(folder, {});
@@ -513,6 +532,11 @@ int Run(int argc, char** argv) {
       (!alone && command != "show" && command != "put" && command != "delete" &&
        command != "search")) {
     return Usage();
+  }
+  // Only writing makes a folder; elsewhere it is a name with a mistake.
+  if (command != "put" && !fs::is_directory(argv[1])) {
+    std::cerr << Tr("{0} does not exist", argv[1]) << '\n';
+    return 1;
   }
   if (command == "restore") {
     const auto restored = mandua::Workspace(argv[1]).RestoreLast();

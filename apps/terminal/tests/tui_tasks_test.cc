@@ -144,7 +144,8 @@ TEST_CASE("tasks: the calendar works with keys and with the mouse") {
   const auto saved = bench.Saved();
   const auto due = ReadDay(saved.substr(saved.find("due:") + 4, 10));
   REQUIRE(due);
-  CHECK(due->month() == AddMonths(AddDays(Now().day, 1), 1).month());
+  // It opens on today, whatever the date was.
+  CHECK(due->month() == AddMonths(Now().day, 1).month());
   CHECK(WeekdayOf(*due) == 0);
   CHECK(saved.find(" at:13:00\n") != std::string::npos);
   // A second click on a day sets it.
@@ -420,6 +421,42 @@ TEST_CASE("places: Home shows tasks and notes, and leads to them") {
   CHECK_FALSE(Says(bench, "Upcoming"));
 }
 
+TEST_CASE("places: the cursor is on the selected row of the board") {
+  Bench bench("- [ ] Rent " + DueIn(0) + "\n- [ ] Soap " + DueIn(1) + "\n");
+  bench.Press(Event::Escape, 2);
+  bench.Press(kHome);
+  const auto at = [&] {
+    return bench.Frame().cursor();
+  };
+  // The first row that can be chosen has it, and it follows the keys.
+  CHECK(at().shape == ftxui::Screen::Cursor::Shape::BlockBlinking);
+  CHECK(at().y == Where(bench, "☐ Rent").y);
+  bench.Press(Event::ArrowDown);
+  const int row = Where(bench, "☐ Soap").y;
+  CHECK(at().y == row);
+  // What is open over it has the keys, and so the cursor.
+  bench.Press(Event::Special("\x1bm"));
+  CHECK(at().y != row);
+  bench.Press(Event::Escape);
+  CHECK(at().y == row);
+  bench.Press(Event::CtrlP);
+  CHECK(at().y != row);
+}
+
+TEST_CASE("places: from Home and Tasks, no command takes a note out of sight") {
+  for (const char* title :
+       {"Move to Trash", "Rename", "Duplicate Note", "Export to PDF"}) {
+    CAPTURE(title);
+    Bench bench("- [ ] Rent " + DueIn(0) + "\n");
+    bench.Press(kHome).Press(Event::CtrlP);
+    Type(bench.tui, std::string(">") + title);
+    bench.Press(Event::Return);
+    CHECK(Says(bench, "Choose a note first"));
+    CHECK(std::filesystem::exists(bench.temporary.Path() / "n.md"));
+    CHECK(bench.workspace->Notes().size() == 1);
+  }
+}
+
 TEST_CASE("places: it opens on Home if that is wanted, and not when empty") {
   const auto starts_home = [](const std::string& settings, bool note) {
     TemporaryDirectory temporary;
@@ -472,6 +509,11 @@ TEST_CASE("places: tasks have lists, with no need of a date") {
   CHECK(Disk(bench, "Tasks/House.md").ends_with("- [ ] Buy a shelf\n"));
   CHECK(Says(bench, "Moved to House"));
   Type(bench.tui, "u");
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
+  bench.Press(Event::Delete);
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n");
+  CHECK(Says(bench, "Deleted Buy a shelf"));
+  bench.Press(Event::CtrlZ);
   CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
   Type(bench.tui, "m");
   Type(bench.tui, "Garden");

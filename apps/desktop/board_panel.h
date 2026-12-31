@@ -52,6 +52,8 @@ class BoardPanel : public wxPanel {
     std::function<void()> settings;
     /** @brief The last change is to be undone. */
     std::function<void()> undo;
+    /** @brief The selected task is to be deleted. */
+    std::function<void()> remove;
     /** @brief The user is done here. */
     std::function<void()> leave;
     /** @brief What the welcome of a new folder does. */

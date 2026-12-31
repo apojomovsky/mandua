@@ -23,7 +23,8 @@ Versions Versions::Read(std::string_view text) {
         colon == std::string_view::npos ||
         std::from_chars(line.data() + colon + 1, end, count).ptr != end ||
         count <= 0) {
-      throw std::runtime_error(Tr("The server returned malformed content"));
+      throw std::runtime_error(
+          Tr("Your always-on device sent something that cannot be read"));
     }
     versions.last_[std::string(line.substr(0, colon))] = count;
     text.remove_prefix(line.size() + 1);
@@ -71,6 +72,16 @@ Versions Versions::Changed(const std::string& device) const {
 std::int64_t Versions::Last(const std::string& name) const {
   const auto at = last_.find(name);
   return at == last_.end() ? 0 : at->second;
+}
+
+std::string Versions::Since(const Versions& before) const {
+  std::string who;
+  for (const auto& [device, count] : last_) {
+    if (count <= before.Last(device)) continue;
+    if (!who.empty()) return {};
+    who = device;
+  }
+  return who;
 }
 
 std::string Versions::Text() const {

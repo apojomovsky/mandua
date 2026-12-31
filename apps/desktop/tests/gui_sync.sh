@@ -29,6 +29,13 @@ fail() {
   exit 1
 }
 
+click() {
+  xdotool mousemove "$1" "$2"
+  sleep 0.1
+  xdotool click 1
+  sleep 0.6
+}
+
 # Waits up to five seconds for a command to succeed.
 eventually() {
   tries=50
@@ -122,6 +129,59 @@ received "and back"
 received "from elsewhere"
 [ ! -e "$notes/shared-conflict.md" ] || fail "reload caused a conflict"
 
+# What cannot be sent is named with its reason, which a click on the state shows.
+truncate -s 33M "$notes/video.mp4"
+start
+sleep 2
+shot 22-needs-a-look
+click 100 756
+shot 22-left-out
+key Escape
+rm "$notes/video.mp4"
+sleep 3
+# Without an answer, it says that the notes are safe.
+kill "$served"
+key ctrl+End
+text " alone"
+sleep 7
+shot 22-no-server
+click 100 756
+shot 22-safe
+"$server" "$work/server" --port 18788 --http >>"$work/server.log" &
+served=$!
+eventually curl -s -o /dev/null http://127.0.0.1:18788
+# Its button tries again.
+key Return
+received " alone"
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+
+# With an always-on device that does not answer, closing does not keep the window,
+# nor stop the app from being opened again, and what was written is sent later.
+start
+key ctrl+End
+text " goodbye"
+kill -STOP "$served"
+xdotool key ctrl+q
+sleep 1
+if xdotool search --onlyvisible --class mandua-gui >/dev/null 2>&1; then
+  kill -CONT "$served"
+  fail "the window stays while the last changes are sent"
+fi
+kill -0 "$pid" 2>/dev/null || echo "it had nothing to wait for" >&2
+first=$pid
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+kill -CONT "$served"
+wait "$first" || fail "application exited with an error"
+sleep 1
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
+received " goodbye"
+
 # A note erased elsewhere while a date is chosen for it: its tab goes after that.
 printf -- '- [ ] Rent\n' | "$cli" "$other" put gone
 "$cli" "$other" sync >/dev/null
@@ -139,6 +199,20 @@ shot 22-gone
 key Escape
 sleep 1
 kill -0 "$pid" || fail "it closed when the note was erased elsewhere"
+# It says so until dismissed, and restoring brings it back everywhere.
+shot 22-taken
+key ctrl+shift+p
+text "restore last"
+key Return
+eventually test -f "$notes/gone.md"
+sleep 1
+shot 22-back
+tries=30
+until "$cli" "$other" sync >/dev/null && [ -e "$other/gone.md" ]; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || fail "what was restored did not reach the other device"
+  sleep 0.5
+done
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
@@ -208,6 +282,22 @@ text "$MANDUA_PASSPHRASE"
 key Return
 sleep 3
 shot 25-recovery-key
+# The sheet, with the button before the one that copies.
+mkdir -p "$work/paper"
+key shift+Tab shift+Tab
+key space
+sleep 1
+key ctrl+a
+text "$work/paper/sheet.pdf"
+key Return
+sleep 2
+shot 25-recovery-sheet
+[ "$(stat -c %a "$work/paper/sheet.pdf")" = 600 ] || fail "no private recovery sheet"
+pdftotext -layout "$work/paper/sheet.pdf" - | grep -Eq '([0-9a-f]{8}-){7}[0-9a-f]{8}' ||
+  fail "the key is not whole on a line of the sheet"
+pdftoppm -r 60 -png "$work/paper/sheet.pdf" "$shots/25-sheet"
+key Escape
+key Tab Tab
 key Escape
 key space
 key Return

@@ -305,7 +305,20 @@ TEST_CASE("notebook: links lead to notes, files and addresses") {
   CHECK(phone("linkAt", {{"text", "x\n[t](b.md) y"}, {"at", 13}}).is_null());
   CHECK(phone("linkAt", {{"text", "\xf0\x9f\x98\x80 [[b]]"}, {"at", 1}})
             .is_null());
-  CHECK(phone("openLink", {{"from", "a"}, {"target", "new"}}) == "new");
+  CHECK(phone("openLink", {{"from", "a"}, {"target", "new"}}) ==
+        Json{{"note", "new"}, {"created", true}});
+  CHECK(phone("missingLinks", {{"from", "a"}, {"text", "[[b]] [[gone]]"}}) ==
+        Json{"gone"});
+  const auto parsed =
+      phone("parse", {{"text", "[[b]] [[gone]]"}, {"missing", Json{"gone"}}});
+  CHECK_FALSE(parsed[0]["spans"][0].contains("missing"));
+  CHECK(parsed[0]["spans"][2]["missing"] == true);
+  CHECK(phone("takeBackLinked", {{"id", "new"}}) == true);
+  CHECK(phone("takeBackLinked", {{"id", "none"}}) == false);
+  // The last one is the only one marked.
+  const auto look = LookOf("[[b]] [[gone]]", {"gone"});
+  CHECK(look.runs[2] >> 16 == 0);
+  CHECK(look.runs[look.runs.size() - 4] >> 16 == 1);
   CHECK(phone("follow", {{"from", "a"}, {"target", "b.md"}})["note"] == "b");
   CHECK(phone("follow",
               {{"from", "a"}, {"target", "https://x.org"}})["address"] ==
@@ -429,6 +442,9 @@ TEST_CASE("notebook: two phones share notes through a server") {
                         {"repeated", "correct horse battery"}});
   const auto created = first.Until("setupState", step("recovery"));
   CHECK_FALSE(created["recoveryKey"].get<std::string>().empty());
+  const auto sheet = first("recoverySheet");
+  CHECK(sheet["text"].get<std::string>().find(
+            created["recoveryKey"].get<std::string>()) != std::string::npos);
   first("confirmSaved");
   CHECK(first("setupState")["step"] == "done");
   first("endSetup");
@@ -463,6 +479,23 @@ TEST_CASE("notebook: two phones share notes through a server") {
     return told;
   });
   CHECK(Disk(second, "plan.md") == "changed");
+
+  // What cannot arrive is told with its reason, until it does.
+  CHECK(second("syncTrouble").is_null());
+  std::filesystem::create_directory(second.Root() / "trip.md");
+  first("create", {{"name", "trip"}});
+  second.Until("syncState", [](const Json& state) {
+    return state["trouble"] == true && state["good"] == false;
+  });
+  const auto trouble = second("syncTrouble");
+  REQUIRE(trouble["files"].size() == 1);
+  CHECK(trouble["files"][0]["name"] == "trip");
+  CHECK(trouble["connect"] == false);
+  std::filesystem::remove(second.Root() / "trip.md");
+  CHECK(second("requestSync") == true);
+  second.Until("syncState", [](const Json& state) {
+    return state["good"] == true;
+  });
 
   // Each knows the other, which has not told its name.
   second("beginDevices");
@@ -589,6 +622,10 @@ TEST_CASE("bridge: what is due is ticked, moved, added and undone") {
   const auto added = phone("addTask", {{"text", "Sweep"}});
   CHECK(added["count"] == 1);
   CHECK(added["added"] == "Inbox");
+  CHECK(added["where"] == "");
+  CHECK(phone("addTask", {{"text", "Rent 2099-03-05"}})["where"] ==
+        "Inbox · Thu 5 Mar 2099");
+  CHECK(phone("undoTask")["found"] == true);
   CHECK(Disk(phone, "Tasks.md").ends_with("- [ ] Sweep due:" + day(0) + "\n"));
   CHECK(phone("showTasks", {{"kind", "today"}})["count"] == 1);
 }
@@ -623,6 +660,10 @@ TEST_CASE("bridge: the home, and lists of tasks") {
   CHECK(phone("fileTask", row)["found"] == true);
   CHECK(Disk(phone, "Tasks/House.md").ends_with("- [ ] Shelf\n"));
   CHECK(phone("fileTask", row)["found"] == false);
+  CHECK(phone("undoTask")["found"] == true);
+  CHECK(phone("deleteTask", row)["found"] == true);
+  CHECK(Disk(phone, "Tasks.md").find("Shelf") == std::string::npos);
+  CHECK(phone("deleteTask", row)["found"] == false);
   CHECK(phone("undoTask")["found"] == true);
   row["list"] = "Garden";
   CHECK(phone("fileTask", row)["found"] == true);

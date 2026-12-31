@@ -18,9 +18,37 @@ import kotlinx.serialization.json.putJsonArray
 
 /** A line of the tree of notes. */
 @Serializable
-data class Row(val path: String, val name: String, val depth: Int, val folder: Boolean)
+data class Row(
+    val path: String,
+    val name: String,
+    val depth: Int,
+    val folder: Boolean,
+    /** How many versions the note has, as in "2 versions", or nothing. */
+    val versions: String = "",
+    /** How long ago it changed, if the list is in that order. */
+    val age: String = "",
+)
 
-@Serializable data class Tree(val rows: List<Row>, val collapsed: Set<String>)
+/** The [others] of a note that changed in several places at once, and how to tell it. */
+@Serializable
+data class Versions(
+    val others: List<String> = emptyList(),
+    val about: String = "",
+    val question: String = "",
+    val details: String = "",
+)
+
+/** An order for the list of notes. */
+@Serializable data class Order(val key: String, val title: String)
+
+/** The list of notes, in the order [sort] of [orders]. */
+@Serializable
+data class Tree(
+    val rows: List<Row>,
+    val collapsed: Set<String>,
+    val sort: String = "name",
+    val orders: List<Order> = emptyList(),
+)
 
 /** A note as it is on disk. */
 @Serializable data class Note(val id: String, val text: String, val readOnly: Boolean)
@@ -33,7 +61,11 @@ data class Moved(
     val id: String,
     val relinked: Int,
     val moved: Map<String, String> = emptyMap(),
+    val about: String = "",
 )
+
+/** A folder where a note can go; [path] is empty for none. */
+@Serializable data class FolderChoice(val path: String, val label: String)
 
 /** What came back from the trash: where it is, or nothing, and how to tell it. */
 @Serializable data class Restored(val path: String, val message: String)
@@ -156,6 +188,7 @@ data class Board(
     val found: Boolean = true,
     /** Where a new one went. */
     val added: String = "",
+    val where: String = "",
 )
 
 /** A notification to show. */
@@ -223,8 +256,12 @@ data class DateForm(
 @Serializable
 data class Destination(
     val note: String? = null,
+    /** Where the heading that the link names begins in the note. */
+    val at: Int? = null,
     val file: String? = null,
     val address: String? = null,
+    /** Whether the note was made just now. */
+    val created: Boolean = false,
 )
 
 /** A run of text of a formatted note. */
@@ -239,6 +276,8 @@ data class Span(
     val ink: Ink = Ink.Plain,
     val link: String? = null,
     val wiki: Boolean = false,
+    /** Whether that leads to no note. */
+    val missing: Boolean = false,
     val image: String? = null,
     val lineBreak: Boolean = false,
 )
@@ -279,6 +318,8 @@ data class Settings(
     /** Whether tasks remind on this phone. */
     val reminders: Boolean = true,
     val language: String = "system",
+    /** Key of the order of the list of notes. */
+    val sort: String = "name",
     /** Whether the app opens on its home. */
     val startHome: Boolean = true,
     val autosaveMs: Long = 800,
@@ -367,20 +408,47 @@ data class About(
     val libraries: List<String>,
 )
 
+/**
+ * A note that another device deleted.
+ *
+ * @property text what to say if it was open.
+ * @property deletion what brings it back.
+ */
+@Serializable data class Removal(val id: String, val text: String, val deletion: String)
+
 @Serializable
 data class SyncState(
     val connected: Boolean = false,
+    /** Whether a code or the passphrase is missing to show or add devices. */
+    val mustConnect: Boolean = false,
     val state: String = "off",
     val label: String = "",
     val progress: String = "",
     val error: String = "",
+    /** Whether [Notebook.syncTrouble] has something to tell. */
+    val trouble: Boolean = false,
     val good: Boolean = false,
     val message: String = "",
     val warning: Boolean = false,
     val notice: String = "",
     val changedFiles: Boolean = false,
     val told: String = "",
+    val removals: List<Removal> = emptyList(),
 )
+
+/** What is wrong with the synchronization, and what the [button] does about it. */
+@Serializable
+data class Trouble(
+    val title: String,
+    val text: List<String>,
+    val files: List<LeftFile>,
+    val last: String,
+    val button: String,
+    /** Whether it asks for what is missing to be let in, instead of trying again. */
+    val connect: Boolean,
+) {
+    @Serializable data class LeftFile(val name: String, val reason: String)
+}
 
 @Serializable
 data class SetupState(
@@ -389,10 +457,14 @@ data class SetupState(
     val explanation: String,
     val busy: Boolean = false,
     val mayLeave: Boolean = true,
+    /** Whether one can go back to the code. */
+    val mayReturn: Boolean = false,
     val error: String = "",
     val recoveryKey: String = "",
     val configured: Boolean = false,
 )
+
+@Serializable private data class Page(val id: String, val text: String)
 
 /** What a device looks like. */
 @Serializable
@@ -492,10 +564,16 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
         return if (answer is JsonNull) null else json.decodeFromJsonElement<T>(answer)
     }
 
-    fun tree(collapsed: Set<String>, reveal: String = ""): Tree =
+    /** The folders stay as they were left, unless [collapsed] says otherwise. */
+    fun tree(
+        collapsed: Set<String>? = null,
+        reveal: String = "",
+        foldAll: Boolean = false,
+    ): Tree =
         call("tree") {
-            putJsonArray("collapsed") { collapsed.forEach { add(it) } }
+            if (collapsed != null) putJsonArray("collapsed") { collapsed.forEach { add(it) } }
             put("reveal", reveal)
+            put("foldAll", foldAll)
         }
 
     fun create(name: String): String = call("create") { put("name", name) }
@@ -503,6 +581,24 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun createFolder(name: String): String = call("createFolder") { put("name", name) }
 
     fun duplicate(id: String): String = call("duplicate") { put("id", id) }
+
+    /** The folders where a note can go. */
+    fun foldersFor(id: String): List<FolderChoice> = call("foldersFor") { put("id", id) }
+
+    /** @param folder created if there is none; empty for none. */
+    fun moveNote(id: String, folder: String): Moved =
+        call("moveNote") {
+            put("id", id)
+            put("folder", folder)
+        }
+
+    /** Undoes the last [moveNote]. */
+    fun moveBack(): Moved = call("moveBack") {}
+
+    fun versions(id: String): Versions = call("versions") { put("id", id) }
+
+    /** Keeps one version and trashes the others. @return its name now. */
+    fun keepVersion(id: String): String = call("keepVersion") { put("id", id) }
 
     fun rename(id: String, name: String): Moved =
         call("rename") {
@@ -579,8 +675,18 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun backlinks(id: String): List<Backlink> = call("backlinks") { put("id", id) }
 
+    /** @return targets of the wiki links of a note that lead to none. */
+    fun missingLinks(from: String, text: String): Set<String> =
+        call("missingLinks") {
+            put("from", from)
+            put("text", text)
+        }
+
+    /** Puts a note that [openLink] made in the trash. @return false if it was written in. */
+    fun takeBackLinked(id: String): Boolean = call("takeBackLinked") { put("id", id) }
+
     /** @return the note that a wiki link means, which may be new. */
-    fun openLink(from: String, target: String): String =
+    fun openLink(from: String, target: String): Destination =
         call("openLink") {
             put("from", from)
             put("target", target)
@@ -617,6 +723,13 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun newLine(text: String, cursor: Int): TextEdit? =
         callOrNull("newLine") {
+            put("text", text)
+            put("cursor", cursor)
+        }
+
+    /** @return what erasing before [cursor] does where the text of an item begins. */
+    fun eraseMark(text: String, cursor: Int): TextEdit? =
+        callOrNull("eraseMark") {
             put("text", text)
             put("cursor", cursor)
         }
@@ -708,6 +821,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun undoTask(): Board = call("undoTask")
 
+    /** Deletes a task with what is below it; [undoTask] brings it back. */
+    fun deleteTask(row: Int, task: DueRow): Board = call("deleteTask") { which(row, task) }
+
     fun foldTasks(): Board = call("foldTasks")
 
     /** Begins to ask for a date. @param before the one that there is. */
@@ -737,7 +853,12 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun turnMonth(months: Int): DateForm = call("dateForm") { put("months", months) }
 
-    fun parse(text: String): List<Block> = call("parse") { put("text", text) }
+    /** @param missing targets of its wiki links that lead to no note. */
+    fun parse(text: String, missing: Set<String> = emptySet()): List<Block> =
+        call("parse") {
+            put("text", text)
+            putJsonArray("missing") { missing.forEach { add(it) } }
+        }
 
     /** Titles of the commands that a phone has. */
     fun commands(): List<String> = call("commands")
@@ -811,6 +932,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     /** Messages in it are told once. */
     fun syncState(): SyncState = call("syncState")
 
+    /** Tells what is wrong, or nothing if all is well. */
+    fun syncTrouble(): Trouble? = callOrNull("syncTrouble")
+
     /** Asks the server for a code that connects another device. */
     fun beginInvitation(): Invitation = call("beginInvitation")
 
@@ -855,7 +979,23 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("repeated", repeated)
         }
 
+    /** Makes the page with the recovery key, to print or store, in a [folder]. */
+    fun recoverySheet(folder: File): File {
+        val page: Page = call("recoverySheet")
+        val file = File(folder, page.id + ".pdf")
+        Bridge.exportPdf(
+            root.path.encodeToByteArray(),
+            page.id.encodeToByteArray(),
+            page.text.encodeToByteArray(),
+            file.path.encodeToByteArray(),
+            "sheet".encodeToByteArray(),
+        )
+        return file
+    }
+
     fun confirmSaved(): SetupState = call("confirmSaved")
+
+    fun returnToCode(): SetupState = call("returnToCode")
 
     fun endSetup(): Boolean = call("endSetup")
 

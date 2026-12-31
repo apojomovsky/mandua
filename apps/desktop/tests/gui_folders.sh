@@ -3,7 +3,7 @@
 # About dialog and watches the connection status under a virtual X server.
 # Usage: xvfb-run gui_folders.sh <mandua-gui> <screenshot-directory> <mandua>
 #        <mandua-server> <part>
-# The parts are independent: files and move.
+# The parts are independent: files, move, group and sort.
 set -eu
 
 app=$1
@@ -186,6 +186,32 @@ key ctrl+w
 shot empty
 quit
 
+# Folders stay folded after creating a note, and after starting again.
+mkdir -p "$notes/a"
+printf 'x\n' >"$notes/a/x.md"
+printf 'y\n' >"$notes/work/y.md"
+start
+click 1 100 112
+eventually grep -qx a "$notes/.mandua/folded"
+key ctrl+n
+text "work/new"
+key Return
+eventually test -f "$notes/work/new.md"
+[ "$(cat "$notes/.mandua/folded")" = a ] || fail "creating a note unfolded others"
+quit
+start
+shot folded
+# Rows: a, ideas, work, new, The plan, y.
+click 1 100 256
+command "Copy Note Path"
+[ "$(xclip -selection clipboard -o)" = "$notes/work/y.md" ] ||
+  fail "folders did not stay folded"
+command "Collapse All Folders"
+eventually grep -qx work "$notes/.mandua/folded"
+shot all-folded
+quit
+rm -r "$notes/a" "$notes/work/y.md" "$notes/work/new.md" "$notes/.mandua/folded"
+
 # The connection status follows the server.
 export MANDUA_TOKEN=folders-test-token-0123456789
 export MANDUA_PASSPHRASE="correct horse battery"
@@ -303,6 +329,8 @@ move() {
   click 1 100 140
   click 1 100 140
   key F2
+  # Only the name is selected, not the folder before it.
+  key ctrl+a
   text "projects/2027"
   key Return
   eventually test -f "$notes/projects/2027/Home.md"
@@ -318,8 +346,107 @@ move() {
   grep -qx 'The plan' "$notes/.mandua/session" || fail "the tab was lost"
 }
 
+together() {
+  for name in X1 X2 X3; do eventually test -f "$notes/$1/$name.md"; done
+  eventually grep -qxF "[[$1/X1]] [[$1/X2]] [[$1/X3]]" "$notes/work/The plan.md"
+}
+
+group() {
+  mkdir "$notes/zz"
+  i=10
+  while [ $i -lt 50 ]; do
+    mkdir "$notes/f$i"
+    i=$((i + 1))
+  done
+  for name in X1 X2 X3; do printf '%s\n' "$name" >"$notes/zz/$name.md"; done
+  printf '[[zz/X1]] [[zz/X2]] [[zz/X3]]\n' >"$notes/work/The plan.md"
+  start
+  # The last three rows, far below the first folder.
+  click 1 100 284
+  key End
+  key shift+Up shift+Up
+  shot several
+  command "Move to Folder"
+  text "f10"
+  shot move-to
+  key Return
+  together f10
+  shot moved-together
+  # Undo, in the status bar.
+  click 1 597 754
+  together zz
+  # Dragged to the top edge, the list goes on until its first folder.
+  click 1 100 284
+  key End
+  key shift+Up shift+Up
+  press 100 730 100 112
+  sleep 7
+  shot drag-together
+  release
+  together f10
+  click 1 597 754
+  together zz
+  # The list keeps the keyboard, with the next one.
+  click 1 100 284
+  key End
+  key Delete
+  eventually absent "$notes/zz/X3.md"
+  key Delete
+  eventually absent "$notes/zz/X2.md"
+  shot deleted
+  [ -f "$notes/zz/X1.md" ] || fail "more than two were deleted"
+  quit
+}
+
+dated() {
+  printf 'text\n' >"$notes/$1.md"
+  touch -d "$2 days ago" "$notes/$1.md"
+}
+
+sort_notes() {
+  mkdir "$notes/zoo"
+  dated "Chapter 10" 2
+  dated "Chapter 2" 9
+  dated "Chapter 1" 400
+  dated "zoo/Old" 30
+  start
+  # Rows: work, The plan, zoo, Old, Chapter 1, Chapter 2, Chapter 10.
+  click 1 100 284
+  shot sort-name
+  # o in the list, and the third of the four.
+  key o
+  shot sort-menu
+  key Down Down Down Return
+  eventually grep -qx 'sort=newest' "$notes/.mandua/settings"
+  xdotool mousemove 900 600
+  shot sort-newest
+  # Rows: work, The plan, zoo, Old, Chapter 10, Chapter 2, Chapter 1. Writing in the last one
+  # takes it to the top, but not while the pointer is in the list.
+  click 1 100 284
+  key Return
+  text "new "
+  key ctrl+s
+  shot sort-waits
+  xdotool mousemove 900 600
+  sleep 0.5
+  shot sort-settled
+  # It is the first of the notes now, so clicking the last opens another.
+  click 1 100 284
+  key Return
+  text "more "
+  key ctrl+s
+  eventually grep -q '^new ' "$notes/Chapter 1.md"
+  eventually grep -q '^more ' "$notes/Chapter 2.md"
+  quit
+  start
+  shot sort-again
+  quit
+  grep -qx 'sort=newest' "$notes/.mandua/settings" || fail "the order was lost"
+}
+
 case $part in
-  files | move) "$part" ;;
+  sort) sort_notes ;;
+  files | move | group) "$part" ;;
   *) fail "unknown part $part" ;;
 esac
 echo "gui folders test: $part passed"

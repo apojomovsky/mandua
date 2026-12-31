@@ -1,6 +1,7 @@
 package app.mandua.core
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
@@ -9,6 +10,10 @@ import java.io.File
 object Language {
     // Screens that read it are drawn again when it changes.
     private var texts by mutableStateOf(emptyMap<String, String>())
+
+    /** Another number after each change, for screens that keep texts of the core. */
+    var changes by mutableIntStateOf(0)
+        private set
 
     /**
      * Chooses the language, also for what the core tells.
@@ -25,6 +30,7 @@ object Language {
                 )
                 .map(ByteArray::decodeToString)
         texts = told.chunked(2).associate { (english, other) -> english to other }
+        changes++
     }
 
     /** Fills in a text of the table; the places are `{0}`, `{1}` and so on. */

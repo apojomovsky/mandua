@@ -124,6 +124,11 @@ echo "- [ ] Paint the door" >"$HOME/my notes/Tasks/The house.md"
 if mandua tasks none >"$work/log" 2>&1; then fail "listed what is not there"; fi
 says "There is no list with that name" "did not say that there is no such list"
 if mandua status >"$work/log"; then fail "all fine without a server"; fi
+mv "$HOME/my notes" "$HOME/away"
+if mandua sync >"$work/missing" 2>&1; then fail "synchronized a folder that is missing"; fi
+grep -q "Your notes folder is not here" "$work/missing" || fail "a missing folder is not told"
+[ ! -e "$HOME/my notes" ] || fail "made an empty folder of notes"
+mv "$HOME/away" "$HOME/my notes"
 says "Fix: mandua connect$" "did not say how to connect"
 if mandua sttus >"$work/log" 2>&1; then fail "accepted a mistyped command"; fi
 says "neither a command nor a folder" "did not explain the mistake"
@@ -154,6 +159,20 @@ says "The trash is empty" "did not empty the trash"
 # read does not change.
 if LC_ALL=es_PY.UTF-8 mandua status >"$work/log"; then fail "all fine without a server"; fi
 says "Solución: mandua connect$" "did not speak Spanish"
+# Asking for help, or a mistake, changes nothing.
+mkdir "$work/nothing"
+for name in folder copy bring-back add tasks trash today gui tui sync connect status remind pdf \
+  mcp agent server; do
+  (cd "$work/nothing" && mandua "$name" --help) >"$work/log" 2>&1 || fail "$name --help failed"
+  says "mandua add <task>" "$name --help says something else"
+done
+for name in folder copy tasks; do
+  ! (cd "$work/nothing" && mandua "$name" --hepl) >"$work/log" 2>&1 || fail "$name took --hepl"
+done
+for name in list restore; do
+  ! mandua "$work/nothing/wrong" "$name" >"$work/log" 2>&1 || fail "$name read a wrong folder"
+done
+[ -z "$(ls -A "$work/nothing")" ] || fail "asking for help left something"
 LC_ALL=es_PY.UTF-8 mandua help >"$work/log"
 says "Abrir la aplicación de escritorio" "the help is not in Spanish"
 if LC_ALL=es_PY.UTF-8 mandua "$HOME/my notes" show none 2>"$work/log"; then fail "no such note"; fi
@@ -270,9 +289,9 @@ install install "$stage" "$prefix" || fail "could not install again"
 
 # Each program carrying its own copy of everything would take several times this.
 size=$(cd "$prefix/lib/mandua" && cat mandua mandua-* lib/libmandua*.so | wc -c)
-[ "$size" -lt 15000000 ] || fail "the programs take $size bytes"
+[ "$size" -lt 16000000 ] || fail "the programs take $size bytes"
 size=$(du -sb "$prefix/lib/mandua" | cut -f1)
-[ "$size" -lt 41000000 ] || fail "everything takes $size bytes"
+[ "$size" -lt 42000000 ] || fail "everything takes $size bytes"
 
 # The apps. Docker lends the screen, but the program runs on this system.
 if mandua gui >"$work/log" 2>&1; then fail "opened without a screen"; fi

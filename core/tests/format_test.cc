@@ -173,11 +173,12 @@ TEST_CASE("A new line in an empty item ends the list") {
   CHECK(Enter("- [ ] |") == "\n|");
   CHECK(Enter("> |") == "\n|");
   CHECK(Enter("> one\n> |") == "> one\n\n|");
-  CHECK(Enter("> - |") == "> \n|");
-  CHECK(Enter("> - one\n> - |") == "> - one\n> \n|");
+  CHECK(Enter("> - |") == "> \n> |");
+  CHECK(Enter("> - one\n> - |") == "> - one\n> \n> |");
+  CHECK(Enter("> - one\n> - |\n") == "> - one\n> \n> |\n");
   CHECK(Enter("- one\r\n- |") == "- one\r\n\r\n|");
   CHECK(Enter("> one\r\n> |") == "> one\r\n\r\n|");
-  CHECK(Enter("> - one\r\n> - |") == "> - one\r\n> \r\n|");
+  CHECK(Enter("> - one\r\n> - |") == "> - one\r\n> \r\n> |");
   // Between items the written line has a line of its own, and at the end
   // of a note that already ends in a line end no second blank is added.
   CHECK(Enter("- one\n- |\n- three") == "- one\n\n|\n- three");

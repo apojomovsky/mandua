@@ -1,5 +1,6 @@
 #include "mandua/copy.h"
 
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -205,4 +206,15 @@ TEST_CASE("a copy has a name with its date") {
   CHECK(usual.extension() == ".zip");
   CHECK(mandua::CopyPathOf("/x/mine") == fs::absolute("/x/mine.zip"));
   CHECK(mandua::CopyPathOf("/x/mine.zip") == fs::absolute("/x/mine.zip"));
+}
+
+TEST_CASE("what a copy brings back has the date of its last change") {
+  const Folders at;
+  constexpr std::int64_t march = 1772366400000;  // In 2026.
+  WriteFileAtomically(at.notes / "a.md", "First\n", march);
+  WriteFileAtomically(at.notes / "photo.png", "bytes", march);
+  SaveCopy(at.notes, at.copy);
+  BringBackCopy(at.other, at.copy);
+  CHECK(mandua::ChangedAt(at.other / "a.md") == march);
+  CHECK(mandua::ChangedAt(at.other / "photo.png") == march);
 }

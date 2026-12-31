@@ -152,6 +152,41 @@ std::string FoldCase(std::string_view text) {
   return folded;
 }
 
+std::size_t StartOfLine(std::string_view text, std::size_t line) {
+  std::size_t start = 0;
+  for (; line > 1; --line) {
+    const auto end = text.find('\n', start);
+    if (end == std::string_view::npos) break;
+    start = end + 1;
+  }
+  return start;
+}
+
+std::size_t KeepPlace(std::string_view before, std::string_view after,
+                      std::size_t cursor) {
+  cursor = std::min(cursor, before.size());
+  const auto shortest = std::min(before.size(), after.size());
+  std::size_t same = 0;
+  while (same < shortest && before[same] == after[same]) ++same;
+  if (cursor <= same && same > 0 && cursor < after.size()) {
+    same = cursor;
+  } else {
+    std::size_t end = 0;
+    while (end < shortest - same &&
+           before[before.size() - 1 - end] == after[after.size() - 1 - end]) {
+      ++end;
+    }
+    if (cursor >= before.size() - end) {
+      return after.size() - (before.size() - cursor);
+    }
+  }
+  while (same > 0 && same < after.size() &&
+         (static_cast<unsigned char>(after[same]) & 0xC0U) == 0x80U) {
+    --same;
+  }
+  return same;
+}
+
 std::size_t CountCharacters(std::string_view text) {
   return static_cast<std::size_t>(
       std::count_if(text.begin(), text.end(), [](char c) {

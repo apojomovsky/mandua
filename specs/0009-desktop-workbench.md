@@ -14,6 +14,8 @@ this one applies. Behaviour and shortcuts follow VS Code.
 - Tabs can be dragged to reorder, to another pane, or to a side of any pane to
   split it. See [Splitting with the mouse](#splitting-with-the-mouse).
 - Closing a tab saves it. A tab whose text cannot be saved stays open.
+- While a note cannot be saved, the foot of the window names it and says why in plain words, whatever
+  else happens, and it is tried again every few seconds. The terminal app and the phone do the same.
 - Open tabs and panes, with their sizes, are restored at the next start.
 
 ## Splitting with the mouse
@@ -77,6 +79,7 @@ the editor, sidebar notes, folders, the empty sidebar and tabs.
 | `Ctrl+\` | Split right |
 | `F6` | Focus the next pane |
 | `Ctrl+F` | Find in note; `Enter`, `Shift+Enter`, `Esc` |
+| `Ctrl+H` | Replace in note; `Tab` changes field, `Enter` replaces one and `Ctrl+Enter` all |
 | `Ctrl+Shift+F` | Search all notes |
 | `Ctrl+Shift+E` | Focus the sidebar |
 | `Ctrl+B` | Show or hide the sidebar |
@@ -141,6 +144,17 @@ in the desktop app. *Copy* puts the same text on the clipboard, for bug reports.
 commit marked as modified was built with changes that are not in it; outside a Git
 checkout it is unknown. The line with the heart opens the page of the project, in every app.
 
+## Finding in a note
+
+- A row below the note takes the text, tells which match is selected and how many there are, and has
+  buttons for the previous one, the next one and closing. Every match is marked, also while the note
+  changes. Capital letters do not matter.
+- *Replace in Note...* adds a second row. *Replace* changes the selected match and goes to the next;
+  *Replace All* changes them all, and one `Ctrl+Z` brings every byte back. What is written goes in as
+  it is.
+- Finding from the formatted text shows the source, and closing goes back to it.
+- The terminal and the phone find, but do not replace yet, except in Vim mode.
+
 ## Logo
 
 The logo is the mark alone, without words or background. `assets/logo-light.svg` is for
@@ -151,7 +165,7 @@ any colour. The mark is a single stroke with rounded loops, not a traced picture
 
 ## Not included
 
-Replace, synced scrolling, the same note in two panes, custom key bindings and
+Synced scrolling, the same note in two panes, custom key bindings and
 custom themes.
 
 ## Where room is short
@@ -159,7 +173,9 @@ custom themes.
 - The shown tab is always on the screen; arrows at the ends of the strip tell of others.
 - The folder of the notes is in the status bar only if it is not the usual one; the hint of
   the bar always has it.
-- The status bar leaves out the folder of the notes, then the words and the position, and
+- The status bar says whether the note is saved: *Saved*, *Saving…* or *Not saved*. They take the
+  same width, so nothing beside them moves.
+- The status bar leaves out the folder of the notes, then the words, whether the note is saved, and
   then the state of synchronization. A notice is shown whole before any of them.
 - What asks for a name says so under the field, and offers nothing for an unchanged name.
 - Text has a contrast of at least 4.5 to 1 with what is behind it, in both themes.
@@ -168,5 +184,6 @@ custom themes.
 ## Acceptance criteria
 
 - Core tests cover renaming, drop zones and the persistence of settings and panes.
+- A GUI test replaces one match and all of them, undoes each at once and compares the bytes.
 - The GUI test drives tabs, shortcuts, zoom, settings and renaming on real files,
   and splits panes by dragging tabs and notes with the mouse.

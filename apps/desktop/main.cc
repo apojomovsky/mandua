@@ -25,6 +25,7 @@
 #include "desktop/diagram_view.h"
 #include "desktop/main_frame.h"
 #include "desktop/menus.h"
+#include "desktop/notes_place.h"
 #include "desktop/theme.h"
 #ifdef __WXGTK__
 #include "desktop/tray.h"
@@ -123,7 +124,8 @@ void SkipTextsOfQuestions() {
 }
 #endif
 
-// The app was running already, and showed its window.
+// There is no window to show: the app was running already, or was closed before
+// its notes were found.
 bool handed_over = false;
 
 class Application : public wxApp {
@@ -156,7 +158,12 @@ class Application : public wxApp {
       handed_over = mandua::gui::ShowOpenApp(root, reminder.utf8_string());
       if (handed_over) return false;
 #endif
-      auto* frame = Show(root);
+      const auto found = mandua::gui::FindFolder(root);
+      if (!found) {
+        handed_over = true;
+        return false;
+      }
+      auto* frame = Show(*found);
       // The fonts of the system are read apart, before a diagram needs them.
       mandua::gui::WarmDiagrams();
       frame->CallAfter([frame, reminder, reminded] {
@@ -204,6 +211,7 @@ class Application : public wxApp {
   mandua::gui::MainFrame* Show(const std::filesystem::path& root) {
     mandua::AdoptSettings(root);
     mandua::Speak(mandua::LoadSettings(root).language);
+    mandua::KeepNotesFolder(root);
     auto* frame = new mandua::gui::MainFrame(
         root, [this](const std::filesystem::path& other) {
           // The app ends when it has no window, so the new one comes first.

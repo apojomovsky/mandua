@@ -180,7 +180,8 @@ int SyncCommand(const std::filesystem::path& root,
   } else {
     config = sync::LoadConfig(root);
     if (!config) {
-      std::cerr << Tr("These notes are not connected to a server yet. To do "
+      std::cerr << Tr("These notes are not connected to an always-on device "
+                      "yet. To do "
                       "it: mandua connect")
                 << '\n';
       return 1;
@@ -199,7 +200,9 @@ int SyncCommand(const std::filesystem::path& root,
   Print(Tr("merged"), report.merged);
   Print(Tr("trashed"), report.trashed);
   Print(Tr("conflict"), report.conflicts);
-  Print(Tr("pending"), report.pending);
+  std::vector<std::string> left;
+  for (const auto& file : report.pending) left.push_back(InALine(file));
+  Print(Tr("not synchronized"), left);
   std::cout << Tr("Sent {0}, received {1}, conflicts {2}, pending {3}.",
                   report.uploaded.size(), report.downloaded.size(),
                   report.conflicts.size(), report.pending.size())

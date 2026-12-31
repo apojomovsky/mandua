@@ -41,6 +41,7 @@ written in the list that you see. It needs neither a note nor a date.
 
 - *New Task...* (`Alt+N`) adds one from anywhere. Without a date it has none, except in *Today*.
 - *Move Task to List...* takes a task to another list, with what is indented below it.
+- *Delete Task* deletes it, also with what is below. *Undo* brings it back.
 - A line of a checklist in an ordinary note is a task once it has a date. It stays in its note,
   whose name is beside it. Without a date, it is only a line of that note.
 
@@ -121,7 +122,8 @@ See the [reminders specification](../specs/0036-reminders.md).
 
 Write `[[Name]]` to link to a note in any folder, or `[[Name|label]]` to show other text.
 The apps offer names as you type `[[`, links work in the formatted note, and following a
-link to a note that does not exist creates it. Renaming a note updates the links to it, and
+link to a note that does not exist creates it, with *Undo* at hand. Such links are dimmed until
+then. Renaming a note updates the links to it, and
 backlinks show which lines point at the note you are reading. See the [wiki links
 specification](../specs/0014-wiki-links.md).
 

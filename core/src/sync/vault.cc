@@ -103,7 +103,7 @@ std::string Associated(std::string_view vault_id, std::string_view lock) {
 std::string Subkey(const VaultKey& key, std::uint64_t number) {
   Initialize();
   if (key.key.size() != crypto_kdf_KEYBYTES) {
-    throw std::invalid_argument(Tr("Invalid vault key"));
+    throw std::invalid_argument(Tr("That is not a recovery key"));
   }
   std::string subkey(kKeyBytes, '\0');
   crypto_kdf_derive_from_key(Bytes(subkey), subkey.size(), number, "mandua01",
@@ -205,7 +205,9 @@ NewVault CreateVault(Remote& remote, std::string_view passphrase, KdfCost cost,
   created.key.joining = JoiningKey(secret).public_key;
   if (!remote.CreateVault(
           Lock(created.key, secret, recovery, passphrase, cost))) {
-    throw std::runtime_error(Tr("The server already has a vault"));
+    throw std::runtime_error(
+        Tr("Your always-on device already holds the notes of another folder. "
+           "Use a device that holds none."));
   }
   if (lock_secret != nullptr) *lock_secret = secret;
   return created;
@@ -214,7 +216,8 @@ NewVault CreateVault(Remote& remote, std::string_view passphrase, KdfCost cost,
 VaultKey UnlockVault(Remote& remote, std::string_view secret,
                      std::string_view last, std::string* lock_secret) {
   const auto record = remote.Vault();
-  if (!record) throw std::runtime_error(Tr("The server has no vault"));
+  if (!record)
+    throw std::runtime_error(Tr("Your always-on device holds no notes yet"));
   if (record->lock.empty()) {
     throw std::runtime_error(
         Tr("Your always-on device has its data in a form from before version "
@@ -232,10 +235,10 @@ VaultKey UnlockVault(Remote& remote, std::string_view secret,
         associated, record->passphrase_wrap);
   }
   if (!opened) {
-    throw std::runtime_error(Tr("Wrong passphrase or recovery key"));
+    throw WrongSecret(Tr("That is not the passphrase of your notes"));
   }
   if (opened->size() != crypto_box_SECRETKEYBYTES + kKeyBytes) {
-    throw std::runtime_error(Tr("The server returned altered content"));
+    throw std::runtime_error(Tr("What arrived is damaged, and was not used"));
   }
   const auto half = opened->substr(0, crypto_box_SECRETKEYBYTES);
   VaultKey key{record->id, opened->substr(crypto_box_SECRETKEYBYTES),
@@ -324,7 +327,7 @@ std::string Unseal(const VaultKey& key, std::string_view object_id,
     throw KeysChanged(Tr("A device was removed; synchronize again"));
   }
   if (!plaintext) {
-    throw std::runtime_error(Tr("The server returned altered content"));
+    throw std::runtime_error(Tr("What arrived is damaged, and was not used"));
   }
   return *std::move(plaintext);
 }

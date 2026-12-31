@@ -270,7 +270,9 @@ ftxui::Element TrashPanel::Draw(int columns) {
                           color(Colours().accent),
                       text(Name(row)) | flex_shrink, filler(),
                       text(" " + row.when + " ") | color(Colours().muted)});
-    if (here) line = line | bold | bgcolor(Colours().raised) | focus;
+    if (here)
+      line = line | bold | bgcolor(Colours().raised) | focus |
+             ftxui::focusCursorBlockBlinking;
     lines.push_back(std::move(line) | reflect(boxes_[i]));
   }
   auto list = vbox({vbox(std::move(lines)) | yframe | flex | reflect(list_box_),

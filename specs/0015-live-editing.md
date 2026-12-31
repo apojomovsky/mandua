@@ -72,6 +72,8 @@ A row above the note offers, for the focused pane only:
 
 - Repeating an action removes the format.
 - Every action is one undo step, and is in the `Format` menu and the palette.
+- Typing undoes word by word, and a new line is a step too, as in the terminal app. In Vim mode, all that
+  was typed in one stay in insert mode is one step.
 - `Toggle Formatting Bar` hides the row. Shown by default. It is also hidden
   in the formatted view.
 - `Ctrl+B` stays with the sidebar, so formatting has no shortcuts.
@@ -79,4 +81,12 @@ A row above the note offers, for the focused pane only:
 `Enter` in a list item or quote starts the next one, with the following number
 or an unticked box, and renumbers the items below. In an empty one it ends the
 list instead, leaving a blank line, so that what is written next is not part
-of it in either view. In Vim mode this applies while inserting.
+of it in either view. A list inside a quote ends, and the quote goes on. In Vim mode this applies while inserting.
+
+`Tab` moves an item in, below the one before it, and `Shift+Tab` out, beside the one it
+was below. What is below an item goes with it, those after it stay where they are, and
+numbers count again. Several selected items move together; if the first one cannot, none
+does. It does nothing where an item cannot move, so no list becomes a block of code.
+*Indent* and *Outdent* do the same, and are buttons on the phone. In code, and outside
+lists, `Tab` writes blanks as before. `Backspace` where an item begins, before its
+mark or after it, takes the whole mark away.
