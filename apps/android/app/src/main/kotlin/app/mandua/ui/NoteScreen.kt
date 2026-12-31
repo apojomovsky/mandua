@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -228,6 +230,7 @@ fun NoteScreen(actions: Actions) {
     val editing = remember { Editing(actions) }
     var asked by remember { mutableStateOf<Asked?>(null) }
     var finding by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf(false) }
 
     DisposableEffect(editing) {
         actions.editing = { command ->
@@ -235,8 +238,10 @@ fun NoteScreen(actions: Actions) {
             when (command) {
                 Command.Undo -> view?.undo()
                 Command.Redo -> view?.redo()
-                Command.Find -> {
+                Command.Find,
+                Command.Replace -> {
                     actions.reading = false
+                    replacing = command == Command.Replace
                     finding = true
                 }
                 Command.Rename -> asked = Asked.Rename
@@ -281,7 +286,8 @@ fun NoteScreen(actions: Actions) {
     Column(Modifier.fillMaxSize()) {
         if (room >= ROOM_FOR_BAR) NoteBar(note.name, actions, note.readOnly)
         VersionBar(actions)
-        if (finding && !actions.reading) FindBar(editing) { finding = false }
+        if (finding && !actions.reading)
+            FindBar(editing, replacing && !note.readOnly) { finding = false }
         Box(Modifier.weight(1f)) {
             if (actions.reading) {
                 Reader(actions, actions.place) { actions.place = it }
@@ -438,6 +444,7 @@ private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
                 if (!readOnly && !actions.reading) item(Command.Redo)
                 item(Command.QuickOpen)
                 item(Command.Find)
+                if (!readOnly && !actions.reading) item(Command.Replace)
                 if (!readOnly && !actions.reading) item(Command.InsertFile)
                 item(Command.Diagrams)
                 val shown = actions.model.settings.collectAsState().value.backlinks
@@ -704,8 +711,9 @@ private fun Formats(actions: Actions, editing: Editing) {
 
 /** Finds text in the open note. */
 @Composable
-private fun FindBar(editing: Editing, onClose: () -> Unit) {
+private fun FindBar(editing: Editing, replacing: Boolean, onClose: () -> Unit) {
     val typed = rememberTextFieldState()
+    val replacement = rememberTextFieldState()
     val query = typed.text.toString()
     val focus = remember { FocusRequester() }
     val matches =
@@ -724,7 +732,36 @@ private fun FindBar(editing: Editing, onClose: () -> Unit) {
     fun previous() {
         (matches.lastOrNull { it < at } ?: matches.lastOrNull())?.let(::select)
     }
+    /** The selected one, and on to the next. */
+    fun replace() {
+        val view = editing.view ?: return
+        if (current < 0 || view.selectionEnd != at + query.length) return next()
+        val with = replacement.text.toString()
+        val past = at + with.length
+        view.change(TextEdit(at, at + query.length, with, past, past))
+        val left = matches(view.contents, query)
+        (left.firstOrNull { it >= past } ?: left.firstOrNull())?.let(::select)
+    }
+    /** From the first to the last one it is a single change, so one undo brings all back. */
+    fun replaceAll() {
+        val view = editing.view ?: return
+        val begin = matches.firstOrNull() ?: return
+        val with = replacement.text.toString()
+        val changed = StringBuilder()
+        var end = begin
+        for (match in matches) {
+            changed.append(view.contents, end, match).append(with)
+            end = match + query.length
+        }
+        val past = begin + changed.length
+        view.change(TextEdit(begin, end, changed.toString(), past, past))
+    }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    DisposableEffect(editing.view) {
+        val view = editing.view
+        view?.finding = true
+        onDispose { view?.finding = false }
+    }
     LaunchedEffect(query) {
         (matches.firstOrNull { it >= at } ?: matches.firstOrNull())?.let(::select)
     }
@@ -764,6 +801,34 @@ private fun FindBar(editing: Editing, onClose: () -> Unit) {
         }
         SignButton(R.drawable.icon_down, tr("Next"), enabled = matches.isNotEmpty()) { next() }
         SignButton(R.drawable.icon_close, tr("Close"), onClick = onClose)
+    }
+    if (!replacing) return
+    // With large texts the buttons go below.
+    FlowRow(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            replacement,
+            Modifier.weight(1f).widthIn(min = 120.dp).testTag("replacement"),
+            textStyle =
+                MaterialTheme.typography.bodyLarge.copy(MaterialTheme.colorScheme.onSurface),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            onKeyboardAction = { replace() },
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorator = { field ->
+                if (replacement.text.isEmpty()) {
+                    Text(
+                        tr("Replace with"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                field()
+            },
+        )
+        TextButton(::replace, enabled = matches.isNotEmpty()) { Text(tr("Replace")) }
+        TextButton(::replaceAll, enabled = matches.isNotEmpty()) { Text(tr("Replace All")) }
     }
 }
 

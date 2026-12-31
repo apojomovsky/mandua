@@ -152,6 +152,10 @@ bool AsksForCommands(const Event& event) {
          code == "\x1b[27;6;80~" || code == "\x1b[27;6;112~";
 }
 
+// In the row to replace, as terminals do not send Ctrl+Enter.
+const Event kAltA = Event::Special(
+    "\x1b"
+    "a");
 // Alt+Home, as terminals write it.
 bool IsHomeKey(const std::string& code) {
   return code == "\x1b[1;3H" || code == "\x1b\x1b[H" || code == "\x1b\x1b[1~" ||
@@ -588,6 +592,7 @@ class Tui : public ftxui::ComponentBase {
     search_ = ftxui::Input(&query_, line);
     name_ = ftxui::Input(&name_text_, line);
     find_ = ftxui::Input(&needle_, line);
+    with_ = ftxui::Input(&replacement_, line);
     palette_ = ftxui::Input(&wanted_, line);
     when_ = ftxui::Input(&when_text_, line);
     hour_ = ftxui::Input(&hour_text_, line);
@@ -599,7 +604,7 @@ class Tui : public ftxui::ComponentBase {
     // Direct children, as FTXUI shows the cursor only in a component that is
     // the active child of every one above it.
     for (const ftxui::Component& part :
-         {search_, name_, find_, palette_, when_, hour_, empty_}) {
+         {search_, name_, find_, with_, palette_, when_, hour_, empty_}) {
       Add(part);
     }
     Guard([this] {
@@ -625,7 +630,9 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kEditor || mode_ == Mode::kFormat) return tab_->editor;
     if (mode_ == Mode::kSearch) return query_.empty() ? empty_ : search_;
     if (mode_ == Mode::kName) return name_text_.empty() ? empty_ : name_;
-    if (mode_ == Mode::kFind) return needle_.empty() ? empty_ : find_;
+    if (mode_ == Mode::kFind) {
+      return (writing_ ? replacement_ : needle_).empty() ? empty_ : Finding();
+    }
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
         mode_ == Mode::kLists || mode_ == Mode::kOrders ||
         mode_ == Mode::kFolders) {
@@ -745,9 +752,24 @@ class Tui : public ftxui::ComponentBase {
                  color(Colours().accent);
       }
     } else if (mode_ == Mode::kFind) {
-      prompt = hbox({text(" " + Tr("Find:") + " ") | color(Colours().accent),
-                     Field(find_) | flex, text(status_)});
-      keys = Tr("⏎ next  ↑↓ previous, next  Esc back to the note");
+      const auto field = [this](const ftxui::Component& one,
+                                const std::string& typed) {
+        return (one == Finding() ? Field(one) : text(Printable(typed))) | flex;
+      };
+      Elements row = {text(" " + Tr("Find:") + " ") | color(Colours().accent),
+                      field(find_, needle_)};
+      if (replacing_) {
+        row.push_back(text(" " + Tr("Replace with:") + " ") |
+                      color(Colours().accent));
+        row.push_back(field(with_, replacement_));
+      }
+      row.push_back(text(status_));
+      prompt = hbox(std::move(row));
+      keys = !replacing_ ? Tr("⏎ next  ↑↓ previous, next  Esc back to the note")
+             : writing_
+                 ? Tr("⏎ replace  Alt+A all  ↑↓ matches  Tab field  Esc back")
+                 : Tr("⏎ next  Alt+A replace all  ↑↓ matches  Tab field  Esc "
+                      "back");
     } else if (mode_ == Mode::kFormat) {
       // Two rows, so that all of it fits in 80 columns.
       Elements rows[2];
@@ -1834,6 +1856,7 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::F6) return NextPane();
     if (code == "\x1b[17;2~") return StepPane(-1);
     if (code == "\x1bv") return SidePreview();
+    if (code == "\x1bh") return StartReplace();
     if (code.size() == 2 && code[0] == '\x1b' && code[1] >= '1' &&
         code[1] <= '9') {
       const auto index = static_cast<std::size_t>(code[1] - '1');
@@ -2151,9 +2174,18 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
+  // The field of the row to find that takes the keys.
+  const ftxui::Component& Finding() const { return writing_ ? with_ : find_; }
+
+  void StartReplace() {
+    StartFind();
+    replacing_ = mode_ == Mode::kFind;
+  }
+
   void StartFind() {
     if (!EditNote()) return;
     mode_ = Mode::kFind;
+    replacing_ = writing_ = false;
     status_.clear();
     line_cursor_ = static_cast<int>(needle_.size());
   }
@@ -2166,11 +2198,27 @@ class Tui : public ftxui::ComponentBase {
       status_.clear();
       return;
     }
+    if (replacing_ && (event == Event::Tab || event == Event::TabReverse)) {
+      writing_ = !writing_;
+      line_cursor_ =
+          static_cast<int>((writing_ ? replacement_ : needle_).size());
+      return;
+    }
+    if (replacing_ && event == kAltA) {
+      const int count = tab_->editor->ReplaceMatches(needle_, replacement_);
+      status_ = (count == 0 ? Tr("Not found")
+                            : Trn(count, "1 replaced", "{0} replaced")) +
+                " ";
+      return;
+    }
     if (event == Event::ArrowUp) {
       forward = false;
+    } else if (writing_ && event == Event::Return) {
+      tab_->editor->ReplaceMatch(needle_, replacement_);
+      stay = true;
     } else if (event != Event::ArrowDown && event != Event::Return) {
       const std::string before = needle_;
-      find_->OnEvent(std::move(event));
+      Finding()->OnEvent(std::move(event));
       if (needle_ == before) return;
       stay = true;
     }
@@ -2185,7 +2233,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kEditor) return tab_->editor->Paste(text);
     const auto field = mode_ == Mode::kSearch    ? search_
                        : mode_ == Mode::kName    ? name_
-                       : mode_ == Mode::kFind    ? find_
+                       : mode_ == Mode::kFind    ? Finding()
                        : mode_ == Mode::kPalette ? palette_
                        : mode_ == Mode::kFiles   ? palette_
                        : mode_ == Mode::kLists   ? palette_
@@ -3510,6 +3558,7 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+V", &Tui::PasteCopied, CommandId::kPaste, 0},
         {"Ctrl+A", &Tui::SelectAll, CommandId::kSelectAll, 0},
         {"Ctrl+F", &Tui::StartFind, CommandId::kFind, 0},
+        {"Alt+H", &Tui::StartReplace, CommandId::kReplace, 0},
         {"/", &Tui::StartSearch, CommandId::kSearch, '/'},
         {"", &Tui::CopyPath, CommandId::kCopyPath, 0},
         {"Ctrl+T 0", &Tui::Format<Format::kText>, CommandId::kText, 0},
@@ -5593,6 +5642,7 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Component search_;
   ftxui::Component name_;
   ftxui::Component find_;
+  ftxui::Component with_;
   ftxui::Component palette_;
   // The fields of the form for a date, and its state.
   ftxui::Component when_;
@@ -5712,6 +5762,10 @@ class Tui : public ftxui::ComponentBase {
   std::size_t selected_ = 0;
   Mode mode_ = Mode::kList;
   std::string needle_;
+  std::string replacement_;
+  bool replacing_ = false;
+  // Whether what replaces it is being typed.
+  bool writing_ = false;
   std::string query_;
   std::string name_text_;
   std::string status_;

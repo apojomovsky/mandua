@@ -239,6 +239,20 @@ class Editor : public ftxui::ComponentBase {
    */
   bool Find(std::string_view needle, bool forward, bool stay);
 
+  /** @brief Replaces the selected text if it is a match, leaving the cursor
+   * past what is written.
+   * @param needle Text that was found, ignoring case.
+   * @param with What takes its place, as it is.
+   */
+  void ReplaceMatch(std::string_view needle, std::string_view with);
+
+  /** @brief Replaces every match, as one step to undo.
+   * @param needle Text to find, ignoring case.
+   * @param with What takes its place, as it is.
+   * @return How many there were.
+   */
+  int ReplaceMatches(std::string_view needle, std::string_view with);
+
   /** @brief Tells whether plain keys type.
    * @return False in Vim's other modes, and while only moving around.
    */

@@ -150,6 +150,10 @@ msgstr "1 más abajo"
 msgid "1 reminder"
 msgstr "1 recordatorio"
 
+#: apps/terminal/tui.cc
+msgid "1 replaced"
+msgstr "1 reemplazada"
+
 #: core/src/reminders.cc
 msgid "1 task is due"
 msgstr "Vence 1 tarea"
@@ -2540,6 +2544,7 @@ msgid "Open Folder"
 msgstr "Abrir carpeta"
 
 #: apps/desktop/tray.cc
+#: apps/desktop/tray_windows.cc
 msgid "Open Mandu'a"
 msgstr "Abrir Mandu'a"
 
@@ -2613,6 +2618,7 @@ msgid "Overdue"
 msgstr "Vencidas"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/terminal/tui.cc
 #: core/src/dates.cc
 msgid "Overdue {0}"
 msgstr "Venció el {0}"
@@ -2697,6 +2703,7 @@ msgid "Press n to write your first note"
 msgstr "Presiona n para escribir tu primera nota"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/palette.cc
 #: core/include/mandua/commands.h
 msgid "Preview"
 msgstr "Vista previa"
@@ -2739,6 +2746,7 @@ msgstr "Abrir rápidamente"
 
 #: apps/desktop/staying.cc
 #: apps/desktop/tray.cc
+#: apps/desktop/tray_windows.cc
 #: core/include/mandua/commands.h
 msgid "Quit"
 msgstr "Salir"
@@ -2916,21 +2924,29 @@ msgstr "Reabrir pestaña cerrada"
 msgid "Repeat the passphrase"
 msgstr "Repite la frase de contraseña"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: apps/desktop/find_bar.cc
 msgid "Replace"
 msgstr "Reemplazar"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: apps/desktop/find_bar.cc
 msgid "Replace All"
 msgstr "Reemplazar todo"
 
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
 msgid "Replace in Note..."
 msgstr "Reemplazar en la nota..."
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: apps/desktop/find_bar.cc
 msgid "Replace with"
 msgstr "Reemplazar por"
+
+#: apps/terminal/tui.cc
+msgid "Replace with:"
+msgstr "Reemplazar por:"
 
 #: apps/desktop/export.cc
 msgid "Replace {0}?"
@@ -3396,7 +3412,7 @@ msgid "Tap a device to rename it."
 msgstr "Toca un dispositivo para cambiarle el nombre."
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
-#: apps/desktop/board.cc
+#: apps/desktop/board_panel.cc
 #: apps/desktop/main_frame.cc
 #: apps/terminal/tui.cc
 #: core/include/mandua/commands.h
@@ -4953,6 +4969,10 @@ msgstr "{0} páginas"
 msgid "{0} reminders"
 msgstr "{0} recordatorios"
 
+#: apps/terminal/tui.cc
+msgid "{0} replaced"
+msgstr "{0} reemplazadas"
+
 #: core/src/vim.cc
 msgid "{0} replacement"
 msgstr "{0} reemplazo"
@@ -5135,6 +5155,10 @@ msgid "⏎ export  Esc cancel"
 msgstr "⏎ exportar  Esc cancelar"
 
 #: apps/terminal/tui.cc
+msgid "⏎ next  Alt+A replace all  ↑↓ matches  Tab field  Esc back"
+msgstr "⏎ siguiente  Alt+A reemplazar todo  ↑↓ coincidencias  Tab campo  Esc volver"
+
+#: apps/terminal/tui.cc
 msgid "⏎ next  ↑↓ previous, next  Esc back to the note"
 msgstr "⏎ siguiente  ↑↓ anterior, siguiente  Esc volver a la nota"
 
@@ -5149,6 +5173,10 @@ msgstr "⏎ abrir  Espacio marcar  a tarea  n nota  Esc notas  Ctrl+G tareas"
 #: apps/terminal/tui.cc
 msgid "⏎ rename  / moves to a folder  Esc cancel"
 msgstr "⏎ renombrar  / mueve a una carpeta  Esc cancelar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ replace  Alt+A all  ↑↓ matches  Tab field  Esc back"
+msgstr "⏎ reemplazar  Alt+A todo  ↑↓ coincidencias  Tab campo  Esc volver"
 
 #: apps/terminal/tui.cc
 msgid "⏎ run  e name  vs split  preview  qa quit  Esc cancel"

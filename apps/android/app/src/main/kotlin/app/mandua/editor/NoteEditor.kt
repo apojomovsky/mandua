@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
@@ -125,6 +126,28 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
     /** What the note says. */
     val contents
         get() = text.toString()
+
+    /** While finding, what is found is marked although the keyboard is elsewhere. */
+    var finding = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private val foundArea = Path()
+    private val foundBrush = Paint()
+
+    override fun onDraw(canvas: Canvas) {
+        // Android draws what is selected only where the keyboard is.
+        if (finding && !isFocused && selectionStart < selectionEnd) {
+            foundArea.reset()
+            layout?.getSelectionPath(selectionStart, selectionEnd, foundArea)
+            foundArea.offset(compoundPaddingLeft.toFloat(), extendedPaddingTop.toFloat())
+            foundBrush.color = highlightColor
+            canvas.drawPath(foundArea, foundBrush)
+        }
+        super.onDraw(canvas)
+    }
 
     /** Takes another text, which cannot be undone. */
     fun load(contents: String, cursor: Int?, readOnly: Boolean) {
