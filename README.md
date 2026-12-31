@@ -9,6 +9,14 @@
 
 <p align="center"><b>Your second brain, in files that stay yours.</b></p>
 
+<p align="center">
+  <a href="https://github.com/apojomovsky/mandua/actions/workflows/ci.yml"><img src="https://github.com/apojomovsky/mandua/actions/workflows/ci.yml/badge.svg?branch=master" alt="Checks"></a>
+  <a href="https://apojomovsky.github.io/mandua/coverage/"><img src="https://apojomovsky.github.io/mandua/coverage/coverage.svg" alt="Coverage of the core"></a>
+  <a href="https://github.com/apojomovsky/mandua/releases/latest"><img src="https://img.shields.io/github/v/release/apojomovsky/mandua" alt="Release"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/for-Linux%20%7C%20Android%20%7C%20Windows%20%28preview%29-555" alt="For Linux, Android and, as a preview, Windows"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/apojomovsky/mandua" alt="License: MIT"></a>
+</p>
+
 Mandu'a is a free, open source app for your notes and tasks, on Linux, Android and, as a preview,
 Windows. It works without internet and without an account. Every note is an ordinary text file in
 a folder of yours, and your devices can share them, encrypted, through a computer that you own.

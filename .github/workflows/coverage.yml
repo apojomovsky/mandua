@@ -1,0 +1,41 @@
+name: coverage
+
+# How much of the core the unit tests run, for the badge of the README. Every night, as it
+# compiles everything in another way.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/dev-image
+      - run: make coverage
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: .build/site
+
+  publish:
+    needs: measure
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}coverage/
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5.0.1

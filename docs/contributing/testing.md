@@ -35,4 +35,7 @@ The commands are in [AGENTS.md](../../AGENTS.md#commands).
   `apps/android/app/src/test/kotlin/app/mandua/screens`, use the whole app without a phone, and
   leave pictures in `.build/screenshots/screens`. Only what needs Android itself, such as its
   keyboard, notifications or dialogs for files, is a journey in `apps/android/journeys`.
+- `make coverage` tells which lines of the core no unit test runs. It is for finding what was
+  forgotten, not a number to reach. Every night it goes to
+  [its page](https://apojomovsky.github.io/mandua/coverage/).
 - Test what goes wrong as well: a full disk, a damaged file, a wrong clock, no network.

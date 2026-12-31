@@ -217,8 +217,6 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
   if (const auto* device = Chosen(); removing_ && device) {
     all.push_back(paragraph(sync::RemovalQuestion(*device)) | bold);
     all.push_back(paragraph(Tr(sync::kRemovalHelp)));
-    all.push_back(text(""));
-    all.push_back(text(Tr("y remove   Esc cancel")) | color(Colours().muted));
     return finish();
   }
   const bool wrong = state_.unreachable || !state_.error.empty();
@@ -228,9 +226,13 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
   all.push_back(hbox({text(Tr("Add Another Device...")) |
                           color(Colours().accent) | reflect(add_box_),
                       filler(), text(Tr("Close")) | reflect(close_box_)}));
-  all.push_back(text(Tr("r rename   d remove   a add   Esc close")) |
-                color(Colours().muted));
   return finish();
+}
+
+std::string DevicesPanel::Keys() const {
+  return removing_ && Chosen() != nullptr
+             ? Tr("y remove   Esc cancel")
+             : Tr("↑↓ move  ⏎ rename  d remove  a add  Esc close");
 }
 
 }  // namespace mandua
