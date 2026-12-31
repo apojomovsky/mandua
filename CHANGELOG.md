@@ -22,6 +22,7 @@
 - The window of the desktop closes at once, also if the always-on device does not answer.
 - Searching the list finds notes whatever the accents and the order of the words, some of which may be in
   the name and others in the text.
+- Renaming a note also changes the title at its top, if that was its old name.
 - *Find in Note* on the desktop brings what it found into view.
 - Links to a heading, as `[[Note#Heading]]`, lead to it. Backlinks and what is found in the text open the
   note at their line, in the formatted text too.

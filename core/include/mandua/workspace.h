@@ -212,7 +212,8 @@ class Workspace {
 
   /** @brief Gives a note a new name, possibly in another folder.
    *
-   * Wiki links are rewritten so that they keep meaning the same notes.
+   * Wiki links are rewritten so that they keep meaning the same notes. A title
+   * at its beginning that is its old name becomes the new one.
    * @param id Existing note identifier.
    * @param name New name, as accepted by Create.
    * @param relinked If not null, receives the other notes rewritten.

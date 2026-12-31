@@ -67,6 +67,16 @@ struct FoldedText {
  */
 [[nodiscard]] std::size_t StartOfLine(std::string_view text, std::size_t line);
 
+/** @brief Finds where a cursor goes when something else changes the text.
+ * @param before Text that it was in.
+ * @param after Text that replaces it.
+ * @param cursor Bytes before the cursor.
+ * @return Bytes before it in the new text, beside the same letters if they are
+ * still there.
+ */
+[[nodiscard]] std::size_t KeepPlace(std::string_view before,
+                                    std::string_view after, std::size_t cursor);
+
 /** @brief Counts characters, as a column of text does.
  * @param text UTF-8 text without anything wide or combined.
  * @return Number of characters.

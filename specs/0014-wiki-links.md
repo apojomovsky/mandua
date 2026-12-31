@@ -28,6 +28,10 @@ Renaming or moving a note rewrites every wiki link that would otherwise stop
 pointing at the same note, keeping labels and headings. Relative Markdown links
 between notes are not rewritten.
 
+If a note begins with a title that is exactly its old name, as the one that a new note gets, it
+changes with it. No other title does, and changing the title does not rename the note, as links and
+other devices depend on names.
+
 ## Backlinks
 
 The index records each note's links. The backlinks of a note are the lines of
