@@ -38,6 +38,17 @@ class WideTest : Screen() {
     }
 
     @Test
+    fun `the open note is still there after the tasks`() {
+        newNote("Garden")
+        type("Sow")
+        place("TaskLists")
+        place("Notes")
+        says("Sow")
+        press("Back")
+        text("No note is open")
+    }
+
+    @Test
     fun `turning the tablet keeps what is being written`() {
         newNote("Garden")
         type("Sow and water")

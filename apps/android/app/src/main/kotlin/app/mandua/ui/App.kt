@@ -176,6 +176,7 @@ fun App(actions: Actions) {
     }
     val width = LocalWindowInfo.current.containerSize.width
     val wide = with(LocalDensity.current) { width.toDp() } >= WIDE
+    SideEffect { actions.wide = wide }
     // Turning the tablet moves it with what is being typed, instead of beginning again.
     val open = remember {
         movableContentOf { onList: (() -> Unit)? -> NoteScreen(actions, onList) }

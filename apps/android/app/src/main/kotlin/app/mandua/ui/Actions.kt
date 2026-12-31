@@ -114,6 +114,9 @@ class Actions(
 
     private var kept = -1 to 0
 
+    /** Whether there is room for a list beside what is open. */
+    var wide = false
+
     /** Whether the list of notes is in sight beside the open one. */
     var besideList = false
 
@@ -239,6 +242,8 @@ class Actions(
             model.showTasks(if (again) last else Scope("today"))
         }
         places.go(place)
+        // It stays open beside the list, whatever was seen meanwhile.
+        if (place == Place.Notes && wide && model.note.value != null) places.go(Place.Note)
     }
 
     /** Where going back leads, if it can be shown before the user decides. */
