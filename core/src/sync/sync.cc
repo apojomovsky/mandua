@@ -317,6 +317,7 @@ class Run {
     ReceiveChanges();
     SendChanges();
     state_.Set(kDated, "1");
+    TellRemovals();
     for (auto* paths :
          {&report_.uploaded, &report_.downloaded, &report_.trashed,
           &report_.merged, &report_.conflicts}) {
@@ -327,6 +328,36 @@ class Run {
   }
 
  private:
+  // A file that was removed, by an identifier, and the hash of its content.
+  struct Gone {
+    Removal removal;
+    std::string hash;
+  };
+
+  // One whose content came under another name was renamed.
+  void TellRemovals() {
+    if (removals_.empty()) return;
+    std::set<std::string> came;
+    for (const auto& path : report_.downloaded) {
+      if (const auto entry = state_.Find(path)) came.insert(entry->hash);
+    }
+    std::map<std::string, std::string> names;
+    try {
+      const auto devices = ListDevices(root_, remote_, key_);
+      for (const auto& device : devices.value_or(std::vector<Device>())) {
+        names[device.id] = device.name;
+      }
+    } catch (const std::exception&) {
+      // Who did it is the least of it.
+    }
+    for (auto& gone : removals_) {
+      if (came.contains(gone.hash)) continue;
+      const auto name = names.find(gone.removal.by);
+      gone.removal.by = name == names.end() ? std::string() : name->second;
+      report_.removals.push_back(std::move(gone.removal));
+    }
+  }
+
   void Tell(const Progress& progress) const {
     if (progress_) progress_(progress);
   }
@@ -658,6 +689,12 @@ class Run {
     if (!Changed(local, base) || !local) {
       // Either only the server changed, or a change beats our deletion.
       if (!Replace(path, local, remote.content, remote.date)) return;
+      if (local && !remote.content) {
+        removals_.push_back(
+            {{path, std::exchange(deletion_, {}),
+              base ? remote.versions.Since(base->versions) : std::string()},
+             Hash(*local, {})});
+      }
       state_.Record(path, revision, remote.content, remote.versions);
       (remote.content ? report_.downloaded : report_.trashed).push_back(path);
     } else if (!remote.content) {
@@ -738,7 +775,7 @@ class Run {
       if (content) {
         WriteFileAtomically(file, *content, date);
       } else if (expected) {
-        MoveToTrash(root_, path, true);
+        deletion_ = MoveToTrash(root_, path, true);
       }
       return true;
     } catch (const std::runtime_error& error) {
@@ -780,6 +817,9 @@ class Run {
   std::set<std::string> handled_;
   std::map<std::string, LeftOut> left_out_;
   Report report_;
+  std::vector<Gone> removals_;
+  // Of the last file that went to the trash.
+  std::string deletion_;
   std::set<std::string> left_;
 };
 

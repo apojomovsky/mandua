@@ -186,6 +186,8 @@ class Model(
     fun say(text: String, warning: Boolean = false, lasting: Boolean = false) {
         // It is still on the screen.
         if (_message.value?.text == text) return
+        // What it offers would be lost.
+        if (_message.value?.let { it.lasting && it.undo.isNotEmpty() } == true && !warning) return
         _message.value = Message(text, warning, lasting)
     }
 
@@ -783,10 +785,14 @@ class Model(
         }
         if (now.changedFiles) {
             change {
+                val open = _note.value?.id
                 core { changed() }
                 reload()
                 loadTree()
                 readTrash()
+                now.removals
+                    .find { it.id == open && _note.value == null }
+                    ?.let { _message.value = Message(it.text, true, true, it.deletion) }
             }
         }
     }

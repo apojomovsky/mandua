@@ -2,6 +2,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>
@@ -15,8 +16,10 @@
 #include "mandua/settings.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
 #include "mandua/sync/vault.h"
+#include "mandua/trash.h"
 
 #include "terminal/tui.h"
 #include "test_directory.h"
@@ -40,6 +43,9 @@ struct App {
     };
     host.sync = [this] {
       return status;
+    };
+    host.news = [this] {
+      return std::exchange(news, {});
     };
     host.request = [this] {
       ++requests;
@@ -136,6 +142,7 @@ struct App {
   mandua::Workspace workspace;
   mandua::sync::AutoStatus status;
   int requests = 0;
+  mandua::sync::SyncMessage news;
   int quits = 0;
   std::string copied;
   std::filesystem::path opened;
@@ -453,6 +460,37 @@ TEST_CASE("terminal setup: what was left out is listed, and tried again") {
   app.Press(Event::Return);
   CHECK(app.requests == 2);
   CHECK_FALSE(app.Says("video.mp4"));
+}
+
+TEST_CASE("terminal: an open note deleted elsewhere can be brought back") {
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "Plan.md", "the plan\n");
+  mandua::WriteFileAtomically(folder.Path() / "Rest.md", "the rest\n");
+  App app(folder.Path());
+  app.Press(Event::Return);
+  REQUIRE(app.Says("the plan"));
+  app.Press(Event::Escape, 2);
+
+  const auto deletion = mandua::MoveToTrash(folder.Path(), "Plan.md", true);
+  app.news.text = "Removed Plan";
+  app.news.removals = {{"Plan.md", deletion, "Pixel 8"}};
+  app.Press(mandua::NotesChangedEvent());
+  CHECK(app.Says("Plan was deleted on Pixel 8. It is in the trash"));
+  // It stays, whatever else is done.
+  app.Press(Event::ArrowDown);
+  CHECK(app.Says("Plan was deleted on Pixel 8"));
+  app.Type("u");
+  CHECK(app.Says("the plan"));
+  CHECK(std::filesystem::exists(folder.Path() / "Plan.md"));
+  CHECK_FALSE(app.Says("was deleted on"));
+
+  // One that was not open is only named.
+  mandua::MoveToTrash(folder.Path(), "Rest.md", true);
+  app.news.text = "Removed Rest";
+  app.news.removals = {{"Rest.md", "any", "Pixel 8"}};
+  app.Press(mandua::NotesChangedEvent());
+  CHECK(app.Says("Removed Rest"));
+  CHECK_FALSE(app.Says("was deleted on"));
 }
 
 TEST_CASE("terminal devices: without a server it offers to connect") {

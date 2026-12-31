@@ -104,7 +104,12 @@ fun App(actions: Actions) {
         val answer =
             snackbar.showSnackbar(
                 now.text,
-                actionLabel = if (now.undo.isNotEmpty()) Command.Undo.title else null,
+                actionLabel =
+                    when {
+                        now.undo.isEmpty() -> null
+                        now.lasting -> tr("Restore")
+                        else -> Command.Undo.title
+                    },
                 withDismissAction = now.lasting,
                 duration = if (now.lasting) SnackbarDuration.Indefinite else long,
             )

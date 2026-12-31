@@ -383,6 +383,14 @@ data class About(
     val libraries: List<String>,
 )
 
+/**
+ * A note that another device deleted.
+ *
+ * @property text what to say if it was open.
+ * @property deletion what brings it back.
+ */
+@Serializable data class Removal(val id: String, val text: String, val deletion: String)
+
 @Serializable
 data class SyncState(
     val connected: Boolean = false,
@@ -398,6 +406,7 @@ data class SyncState(
     val notice: String = "",
     val changedFiles: Boolean = false,
     val told: String = "",
+    val removals: List<Removal> = emptyList(),
 )
 
 /** What is wrong with the synchronization, and what the [button] does about it. */
