@@ -1375,6 +1375,39 @@ bool Editor::Find(std::string_view needle, bool forward, bool stay) {
   return true;
 }
 
+void Editor::ReplaceMatch(std::string_view needle, std::string_view with) {
+  const auto begin = select_begin_;
+  const auto selected = std::string_view(text_).substr(begin, needle.size());
+  if (needle.empty() || read_only_ || select_end_ - begin != needle.size() ||
+      FoldCase(selected) != FoldCase(needle)) {
+    return;
+  }
+  sealed_ = true;
+  Replace(begin, select_end_, with, begin + with.size(), Kind::kOther);
+  sealed_ = true;
+}
+
+int Editor::ReplaceMatches(std::string_view needle, std::string_view with) {
+  if (needle.empty() || read_only_) return 0;
+  const auto text = FoldCase(text_);
+  const auto wanted = FoldCase(needle);
+  const auto begin = text.find(wanted);
+  // From the first to the last one it is a single change.
+  std::string changed;
+  std::size_t end = begin;
+  int count = 0;
+  for (auto at = begin; at != std::string::npos; at = text.find(wanted, end)) {
+    changed.append(text_, end, at - end).append(with);
+    end = at + wanted.size();
+    ++count;
+  }
+  if (count == 0) return 0;
+  sealed_ = true;
+  Replace(begin, end, changed, begin + changed.size(), Kind::kOther);
+  sealed_ = true;
+  return count;
+}
+
 // Pointer -------------------------------------------------------------------
 
 Editor::Hit Editor::HitAt(int x, int y) const {

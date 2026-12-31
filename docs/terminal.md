@@ -54,6 +54,7 @@ line you are on, and long lines wrap.
 | Key | Action |
 | --- | --- |
 | `Ctrl+F` | Find in the note |
+| `Alt+H` | Replace in the note; `Tab` changes field, `Enter` replaces one and `Alt+A` all |
 | `Ctrl+T` | Format: titles, bold, lists, checklists, tables, ticking a task and more |
 | `Ctrl+E` | Set or remove the date of a task |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo |

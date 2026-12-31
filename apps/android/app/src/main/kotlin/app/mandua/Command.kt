@@ -29,6 +29,7 @@ enum class Command(val english: String) {
     Redo("Redo"),
     InsertFile("Insert File..."),
     Find("Find in Note"),
+    Replace("Replace in Note..."),
     Search("Search All Notes"),
     Text("Text"),
     Title("Title"),

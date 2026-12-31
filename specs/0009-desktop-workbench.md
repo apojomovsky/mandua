@@ -167,7 +167,8 @@ checkout it is unknown. The line with the heart opens the page of the project, i
   *Replace All* changes them all, and one `Ctrl+Z` brings every byte back. What is written goes in as
   it is.
 - Finding from the formatted text shows the source, and closing goes back to it.
-- The terminal and the phone find, but do not replace yet, except in Vim mode.
+- The terminal and the phone do the same. In the terminal it is `Alt+H`, as many terminals send
+  `Ctrl+H` for Backspace, and `Alt+A` replaces all, as they do not send `Ctrl+Enter`.
 
 ## Logo
 

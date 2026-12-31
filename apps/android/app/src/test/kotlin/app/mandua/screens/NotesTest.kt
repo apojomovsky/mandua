@@ -12,6 +12,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.core.view.drawToBitmap
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.TextLook
 import java.io.File
@@ -207,10 +208,36 @@ class NotesTest : Screen() {
         tap("Find in Note")
         write(tagged("find"), "ONE")
         text("1 of 2")
+        // Which one it is can be seen, though the keyboard is elsewhere.
+        fun drawn() = editor.drawToBitmap()
+        val first = drawn()
         press("Next")
         text("2 of 2")
+        assertFalse(first.sameAs(drawn()))
         press("Close")
         says("one two one")
+    }
+
+    @Test
+    fun `matches are replaced one by one or all at once`() {
+        newNote("Words")
+        type("Uno río, el RÍO y (río)")
+        press("More")
+        tap("Replace in Note")
+        write(tagged("find"), "río")
+        write(tagged("replacement"), "a$1")
+        text("1 of 3")
+        picture("replacing")
+        tap("Replace")
+        says("Uno a$1, el RÍO y (río)")
+        text("1 of 2")
+        tap("Replace All")
+        says("Uno a$1, el a$1 y (a$1)")
+        text("No matches")
+        press("Undo")
+        says("Uno a$1, el RÍO y (río)")
+        press("Undo")
+        says("Uno río, el RÍO y (río)")
     }
 
     @Test

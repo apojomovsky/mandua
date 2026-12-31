@@ -346,6 +346,7 @@ class Actions(
             Command.Undo,
             Command.Redo,
             Command.Find,
+            Command.Replace,
             Command.Text,
             Command.Title,
             Command.Subtitle,

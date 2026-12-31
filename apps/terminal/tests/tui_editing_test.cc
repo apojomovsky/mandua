@@ -240,6 +240,42 @@ TEST_CASE("terminal: text is found within the note") {
   CHECK(bench.Saved() == "Xha\nbeta alpha\n");
 }
 
+TEST_CASE("terminal: matches are replaced one by one or all at once") {
+  const std::string before = "Río a río\r\nRÍO [x](río.md)\n";
+  Bench bench(before);
+  // The row stays open while it saves itself.
+  const auto saved = [&bench] {
+    bench.Press(mandua::AutosaveEvent());
+    return Bytes(bench.temporary.Path() / "n.md");
+  };
+  bench.Press(Event::Special("\x1bh"));
+  Type(bench.tui, "río");
+  bench.Press(Event::Tab);
+  Type(bench.tui, "a\\1");
+  CHECK(Draw(bench.tui).find("Replace with: a\\1") != std::string::npos);
+  // One, and on to the next.
+  bench.Press(Event::Return);
+  CHECK(saved() == "a\\1 a río\r\nRÍO [x](río.md)\n");
+  bench.Press(Event::Return);
+  CHECK(saved() == "a\\1 a a\\1\r\nRÍO [x](río.md)\n");
+  bench.Press(Event::Escape).Press(Event::CtrlZ);
+  CHECK(saved() == "a\\1 a río\r\nRÍO [x](río.md)\n");
+  bench.Press(Event::CtrlZ);
+  CHECK(saved() == before);
+  // All, with what was typed before.
+  bench.Press(Event::Special("\x1bh"))
+      .Press(Event::Special("\x1b"
+                            "a"));
+  CHECK(saved() == "a\\1 a a\\1\r\na\\1 [x](a\\1.md)\n");
+  CHECK(Draw(bench.tui).find("4 replaced") != std::string::npos);
+  bench.Press(
+      Event::Special("\x1b"
+                     "a"));
+  CHECK(Draw(bench.tui).find("Not found") != std::string::npos);
+  bench.Press(Event::Escape).Press(Event::CtrlZ);
+  CHECK(saved() == before);
+}
+
 TEST_CASE("terminal: notes save themselves after a pause") {
   Bench bench("a", "autosave_ms=500\n");
   // It waits for midnight, when what is due changes.
