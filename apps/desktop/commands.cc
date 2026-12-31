@@ -17,6 +17,7 @@
 #include "mandua/finder.h"
 #include "mandua/fuzzy.h"
 #include "mandua/markdown.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
 #include "mandua/text.h"
@@ -125,6 +126,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kFocusSidebar, "Ctrl+Shift+E", "",
        &MainFrame::FocusSidebarCommand},
       {CommandId::kCollapseAll, "", "", &MainFrame::CollapseAllCommand},
+      {CommandId::kSortNotes, "", "", &MainFrame::SortNotesCommand},
       {CommandId::kBacklinks, "Ctrl+Shift+B", "",
        &MainFrame::ToggleBacklinksCommand},
       {CommandId::kSplitRight, "Ctrl+\\", "", &MainFrame::SplitRightCommand},
@@ -624,6 +626,31 @@ void MainFrame::CollapseAllCommand() {
   search_->ChangeValue("");
   collapsed_ = AllFolders(workspace_.Tree());
   RefreshSidebar();
+}
+
+void MainFrame::SortNotesCommand() {
+  std::vector<Choice> choices;
+  for (const auto& each : kNoteOrders) {
+    choices.push_back({Tr(each.title), [this, &each] {
+                         SortNotesBy(each);
+                       }});
+  }
+  Popup(choices, static_cast<int>(NoteOrderOf(settings_.sort).order));
+}
+
+void MainFrame::SortNotesBy(const NoteOrderChoice& chosen) {
+  LeaveBoard();
+  const bool in_sight = tree_->InSight();
+  settings_.sort = chosen.key;
+  SaveSettings(root_, settings_);
+  listed_.ids.clear();
+  RefreshSidebar();
+  if (in_sight) {
+    tree_->RevealSelected();
+  } else {
+    tree_->Scroll(0, 0);
+  }
+  Report(Tr("Sorted: {0}", Tr(chosen.title)));
 }
 
 void MainFrame::SplitRightCommand() {

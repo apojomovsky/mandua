@@ -29,6 +29,7 @@ NOT_SHOWN = [
 # Names of commands, which Tr() gets from here.
 NAMES = {
     "core/include/mandua/commands.h": r'\{CommandId::\w+,\s*"([^"]+)"',
+    "core/include/mandua/note_order.h": r'\{NoteOrder::\w+, "[^"]+", "([^"]+)"',
     KOTLIN + "/kotlin/app/mandua/Command.kt": r'\w+\("([^"]+)"\)',
 }
 # Only what is marked is shown there: the rest are words of protocols.

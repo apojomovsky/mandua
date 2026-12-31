@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "mandua/commands.h"
+#include "mandua/note_order.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
 #include "mandua/saving_pause.h"
@@ -193,13 +194,17 @@ class MainFrame : public wxFrame {
   void CheckReminders();
   void SetDateCommand();
   void ToggleTaskCommand();
-  void Popup(const std::vector<Choice>& choices);
+  // The choice marked, counted from 0, is the present one.
+  void Popup(const std::vector<Choice>& choices, int marked = -1);
 
   void ApplyAppearance();
   void LayoutContent();
   static wxString Hint(CommandId id);
   void ChangeSettings();
   void RefreshSidebar();
+  ListedNotes ListNotes(const std::string& query);
+  bool HandInTree() const;
+  void SortNotesBy(const NoteOrderChoice& chosen);
   void ShowCurrent();
   // Marks the open notes that have several versions.
   void ShowVersions();
@@ -321,6 +326,7 @@ class MainFrame : public wxFrame {
   void ToggleSidebarCommand();
   void FocusSidebarCommand();
   void CollapseAllCommand();
+  void SortNotesCommand();
   void SplitRightCommand();
   void SplitDownCommand();
   void NextPaneCommand();
@@ -404,6 +410,7 @@ class MainFrame : public wxFrame {
   NoteList* trash_list_ = nullptr;
   wxStaticText* trash_about_ = nullptr;
   IconButton* trash_button_ = nullptr;
+  IconButton* sort_button_ = nullptr;
   // What the message that is shown offers.
   wxString offered_;
   wxString offer_word_;
@@ -442,6 +449,15 @@ class MainFrame : public wxFrame {
   std::vector<sync::Removal> removals_;
   std::vector<std::string> closed_;
   std::set<std::string> collapsed_;
+  // The list as it was last shown, and whether it is to be put in order once
+  // nobody points at it.
+  struct {
+    std::vector<std::string> ids;
+    bool waits = false;
+    // Whether it is by date, and the note that took its place last.
+    bool dated = false;
+    std::string saved;
+  } listed_;
   bool chord_ = false;
   // After Ctrl+T, until the next key.
   bool formatting_ = false;

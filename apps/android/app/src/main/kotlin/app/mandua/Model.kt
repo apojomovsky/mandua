@@ -351,6 +351,12 @@ class Model(
         }
     }
 
+    /** Puts the list in the order of a [key]. */
+    fun sort(key: String) = change {
+        _settings.value = core { changeSettings(_settings.value.copy(sort = key)) }
+        loadTree()
+    }
+
     fun reveal(path: String) = change { loadTree(path) }
 
     fun create(name: String) = change {

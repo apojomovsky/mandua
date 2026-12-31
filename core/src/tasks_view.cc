@@ -214,10 +214,7 @@ void TasksView::ListHome(const Agenda& agenda, const Moment& now) {
     if (!named) rows_.push_back({Kind::kHeading, Tr("Recent notes")});
     named = true;
     --left;
-    add_note(Kind::kNote, one.id).when = AgeLabel(
-        std::chrono::duration_cast<std::chrono::seconds>(
-            std::filesystem::file_time_type::clock::now() - one.modified),
-        now);
+    add_note(Kind::kNote, one.id).when = AgeLabel(one.modified, now);
   }
 }
 
@@ -466,6 +463,13 @@ std::string AgeLabel(std::chrono::seconds ago, const Moment& now) {
     label += " " + std::to_string(static_cast<int>(day.year()));
   }
   return label;
+}
+
+std::string AgeLabel(std::filesystem::file_time_type changed,
+                     const Moment& now) {
+  return AgeLabel(std::chrono::duration_cast<std::chrono::seconds>(
+                      std::filesystem::file_time_type::clock::now() - changed),
+                  now);
 }
 
 }  // namespace mandua

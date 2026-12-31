@@ -24,6 +24,7 @@
 #include "mandua/language.h"
 #include "mandua/live_view.h"
 #include "mandua/markdown.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
 #include "mandua/pdf.h"
@@ -221,6 +222,7 @@ Json Told(const Settings& settings) {
           {"autoSync", settings.auto_sync},
           {"reminders", settings.reminders},
           {"language", settings.language},
+          {"sort", settings.sort},
           {"startHome", settings.start_home},
           {"autosaveMs", settings.autosave_ms}};
 }
@@ -486,7 +488,8 @@ class Notebook::Impl {
         collapsed.insert(path.get<std::string>());
       }
     }
-    const auto ids = workspace_.Tree();
+    const auto& order = NoteOrderOf(settings_.sort);
+    const auto [ids, dates] = workspace_.Listed("", order.order);
     if (input.value("foldAll", false)) collapsed = AllFolders(ids);
     if (const auto reveal = input.value("reveal", std::string());
         !reveal.empty()) {
@@ -494,16 +497,25 @@ class Notebook::Impl {
     }
     KeepFoldedFolders(root_, collapsed);
     Json rows = Json::array();
-    for (const auto& row : BuildTree(ids, collapsed)) {
+    const auto now = Now();
+    for (const auto& row : BuildTree(ids, collapsed, dates)) {
       rows.push_back(
           {{"path", row.path},
            {"name", row.name},
            {"depth", row.depth},
            {"folder", row.folder},
            {"versions",
-            row.versions > 0 ? VersionsLabel(row.versions) : std::string()}});
+            row.versions > 0 ? VersionsLabel(row.versions) : std::string()},
+           {"age", row.changed ? AgeLabel(*row.changed, now) : std::string()}});
     }
-    return {{"rows", rows}, {"collapsed", collapsed}};
+    Json orders = Json::array();
+    for (const auto& each : kNoteOrders) {
+      orders.push_back({{"key", each.key}, {"title", Tr(each.title)}});
+    }
+    return {{"rows", rows},
+            {"collapsed", collapsed},
+            {"sort", order.key},
+            {"orders", orders}};
   }
 
   Json Create(const Json& input) {
@@ -1191,6 +1203,7 @@ class Notebook::Impl {
     change("autoSync", settings_.auto_sync);
     change("reminders", settings_.reminders);
     change("language", settings_.language);
+    change("sort", settings_.sort);
     change("startHome", settings_.start_home);
     ResolveTheme(settings_, system_light_);
     SaveSettings(root_, settings_);

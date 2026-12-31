@@ -41,6 +41,7 @@
 #include "mandua/fuzzy.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
@@ -107,7 +108,9 @@ enum class Mode {
   // The home, or the tasks.
   kBoard,
   // Which list a task goes to.
-  kLists
+  kLists,
+  // In which order notes are.
+  kOrders
 };
 
 // What `Ctrl+T` offers, by the key that picks it.
@@ -551,7 +554,7 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kName) return name_text_.empty() ? empty_ : name_;
     if (mode_ == Mode::kFind) return needle_.empty() ? empty_ : find_;
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders) {
       return wanted_.empty() ? empty_ : palette_;
     }
     if (mode_ == Mode::kSetup) return panel_;
@@ -690,6 +693,8 @@ class Tui : public ftxui::ComponentBase {
           Tr("type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kLists) {
       keys = Tr("type to find a list or name a new one  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kOrders) {
+      keys = Tr("↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kFiles) {
       keys = Tr("type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close");
     } else if (mode_ == Mode::kSettings) {
@@ -819,7 +824,8 @@ class Tui : public ftxui::ComponentBase {
                   flex,
               separator(), hbox({prompt | flex, StateView()}), hints}) |
         border;
-    if (mode_ == Mode::kPalette || mode_ == Mode::kLists) {
+    if (mode_ == Mode::kPalette || mode_ == Mode::kLists ||
+        mode_ == Mode::kOrders) {
       screen = dbox({std::move(screen), PaletteView()});
     } else if (mode_ == Mode::kSettings) {
       screen = dbox({std::move(screen), SettingsView()});
@@ -945,6 +951,7 @@ class Tui : public ftxui::ComponentBase {
     list_top_ =
         std::min(list_top_, rows_.size() - std::min(height, rows_.size()));
     Elements shown;
+    const auto now = Now();
     const std::size_t last = std::min(rows_.size(), list_top_ + height);
     for (std::size_t i = list_top_; i < last; ++i) {
       const TreeRow& entry = rows_[i];
@@ -954,13 +961,24 @@ class Tui : public ftxui::ComponentBase {
         label += folded ? "▸ " : "▾ ";
       }
       const int width = box.x_max - box.x_min + 1;
-      const std::string versions =
-          entry.versions > 0 ? VersionsLabel(entry.versions) + ' ' : "";
-      const int used = static_cast<int>(CountCharacters(versions));
+      std::string beside;
+      if (entry.versions > 0) {
+        beside = VersionsLabel(entry.versions) + ' ';
+      } else if (entry.changed) {
+        beside = AgeLabel(*entry.changed, now) + ' ';
+        // The name matters more.
+        if (string_width(label + entry.name) + string_width(beside) + 1 >
+            width) {
+          beside.clear();
+        }
+      }
+      const int used = string_width(beside);
       auto row = text(Shorten(label + entry.name, width - used));
       if (used > 0) {
-        row = hbox({std::move(row), filler(),
-                    text(versions) | color(Colours().warning)});
+        row =
+            hbox({std::move(row), filler(),
+                  text(beside) | color(entry.versions > 0 ? Colours().warning
+                                                          : Colours().muted)});
       }
       if (i == selected_ && !BoardShown()) {
         // Quieter while the keys go to the note.
@@ -987,7 +1005,8 @@ class Tui : public ftxui::ComponentBase {
   void Arrange() {
     KeepFoldedFolders(workspace_.Root(), collapsed_);
     rows_ = BuildTree(entries_,
-                      query_.empty() ? collapsed_ : std::set<std::string>{});
+                      query_.empty() ? collapsed_ : std::set<std::string>{},
+                      dates_);
     if (Editing()) chosen_ = {tab_->session.Id(), false};
     auto found = Find();
     if (found == rows_.end() && query_.empty()) {
@@ -1034,9 +1053,51 @@ class Tui : public ftxui::ComponentBase {
 
   void CollapseAll() {
     query_.clear();
-    collapsed_ = AllFolders(entries_ = workspace_.Tree());
+    Relist();
+    collapsed_ = AllFolders(entries_);
     FocusList();
     Arrange();
+  }
+
+  // Asks in which order the list is.
+  void SortNotes() {
+    FocusList();
+    back_ = mode_;
+    mode_ = Mode::kOrders;
+    status_.clear();
+    wanted_.clear();
+    line_cursor_ = 0;
+    FillPalette();
+    offered_ = static_cast<std::size_t>(NoteOrderOf(settings_.sort).order);
+  }
+
+  void FillOrders() {
+    offers_.clear();
+    offered_ = 0;
+    std::vector<std::string> titles;
+    for (const auto& each : kNoteOrders) titles.push_back(Tr(each.title));
+    for (const auto& title : FuzzyFilter(titles, wanted_)) {
+      const auto at = static_cast<std::size_t>(
+          std::find(titles.begin(), titles.end(), title) - titles.begin());
+      const auto& each = kNoteOrders[at];
+      offers_.push_back({Offer::Kind::kList, each.key, title,
+                         settings_.sort == each.key ? "✓" : ""});
+    }
+  }
+
+  void SortBy(const NoteOrderChoice& chosen) {
+    mode_ = back_;
+    // As the list shows it now, before it follows the selection again.
+    const bool in_sight =
+        selected_ >= list_top_ &&
+        selected_ < list_top_ + static_cast<std::size_t>(std::max(
+                                    list_box_.y_max - list_box_.y_min + 1, 1));
+    settings_.sort = chosen.key;
+    SaveSettings(workspace_.Root(), settings_);
+    Relist();
+    list_follow_ = in_sight;
+    if (!in_sight) list_top_ = 0;
+    status_ = Tr("Sorted: {0}", Tr(chosen.title));
   }
 
   void Fold(const std::string& folder) {
@@ -1067,7 +1128,7 @@ class Tui : public ftxui::ComponentBase {
   void HandleMouse(const ftxui::Mouse& mouse) {
     using ftxui::Mouse;
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders) {
       return PointPalette(mouse);
     }
     if (mode_ == Mode::kSettings) return PointSettings(mouse);
@@ -1540,7 +1601,7 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kName) return HandleName(std::move(event));
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders) {
       return HandlePalette(std::move(event));
     }
     if (mode_ == Mode::kSettings) return HandleSettings(event);
@@ -1902,6 +1963,7 @@ class Tui : public ftxui::ComponentBase {
                        : mode_ == Mode::kPalette ? palette_
                        : mode_ == Mode::kFiles   ? palette_
                        : mode_ == Mode::kLists   ? palette_
+                       : mode_ == Mode::kOrders  ? palette_
                                                  : nullptr;
     // In the list the text would be taken for commands.
     if (field == nullptr && mode_ != Mode::kDate) return;
@@ -1912,7 +1974,7 @@ class Tui : public ftxui::ComponentBase {
     field->OnEvent(Event::Character(std::move(text)));
     if (mode_ == Mode::kSearch) Reload();
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists)
+        mode_ == Mode::kLists || mode_ == Mode::kOrders)
       FillPalette();
   }
 
@@ -3217,6 +3279,7 @@ class Tui : public ftxui::ComponentBase {
         {"Alt+P", &Tui::TogglePreview, CommandId::kPreview, 'p'},
         {"Esc", &Tui::FocusList, CommandId::kFocusSidebar, 0},
         {"", &Tui::CollapseAll, CommandId::kCollapseAll, 0},
+        {"o", &Tui::SortNotes, CommandId::kSortNotes, 'o'},
         {"l", &Tui::Links, CommandId::kBacklinks, 'l'},
         {"", &Tui::ToggleLive, CommandId::kLivePreview, 0},
         {"", &Tui::ToggleVim, CommandId::kVim, 0},
@@ -4205,6 +4268,7 @@ class Tui : public ftxui::ComponentBase {
   void FillPalette() {
     if (mode_ == Mode::kFiles) return FillFiles();
     if (mode_ == Mode::kLists) return FillLists();
+    if (mode_ == Mode::kOrders) return FillOrders();
     offers_.clear();
     offered_ = 0;
     if (wanted_.starts_with('>')) {
@@ -4270,7 +4334,8 @@ class Tui : public ftxui::ComponentBase {
 
   void HandlePalette(Event event) {
     const bool to_commands = AsksForCommands(event);
-    if (mode_ == Mode::kLists && (to_commands || event == Event::CtrlP)) {
+    if ((mode_ == Mode::kLists || mode_ == Mode::kOrders) &&
+        (to_commands || event == Event::CtrlP)) {
       mode_ = back_;
     } else if (to_commands || event == Event::CtrlP) {
       // The key of what is shown closes it, and the other one goes there.
@@ -4319,6 +4384,7 @@ class Tui : public ftxui::ComponentBase {
     const Offer offer = offers_[index];
     if (mode_ == Mode::kFiles) return AcceptFile(offer);
     if (mode_ == Mode::kLists) return AcceptList(offer.key);
+    if (mode_ == Mode::kOrders) return SortBy(NoteOrderOf(offer.key));
     mode_ = back_;
     if (offer.kind == Offer::Kind::kCommand) {
       RunAction(*Named(offer.key));
@@ -4347,6 +4413,11 @@ class Tui : public ftxui::ComponentBase {
   Element PaletteView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const int room = PeekRoom();
+    if (mode_ == Mode::kOrders) {
+      return Overlay(hbox({text(Tr("Sort by:") + " ") | color(Colours().muted),
+                           Field(palette_) | flex}),
+                     offers_, offered_);
+    }
     if (mode_ == Mode::kLists) {
       return Overlay(hbox({text(Tr("Move to:") + " ") | color(Colours().muted),
                            Field(palette_) | flex}),
@@ -4477,7 +4548,13 @@ class Tui : public ftxui::ComponentBase {
         notice_ = Tr("Changed on disk! Your version is in {0} (Esc to dismiss)",
                      result->id);
       }
-      if (result) RefreshBoard();
+      if (result && !dates_.empty() && saved_ != tab_->session.Id()) {
+        // By date it goes to its place, once.
+        Relist();
+        saved_ = tab_->session.Id();
+      } else if (result) {
+        RefreshBoard();
+      }
       return true;
     } catch (const std::exception& error) {
       unsaved_ = NotSaved(tab_->session.Id(), error.what());
@@ -5044,7 +5121,10 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Relist() {
-    entries_ = query_.empty() ? workspace_.Tree() : workspace_.Notes(query_);
+    saved_.clear();
+    auto listed = workspace_.Listed(query_, NoteOrderOf(settings_.sort).order);
+    entries_ = std::move(listed.ids);
+    dates_ = std::move(listed.dates);
     versions_ = CountVersions(query_.empty() ? entries_ : workspace_.Tree());
     Arrange();
     RefreshBoard();
@@ -5202,6 +5282,10 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Box palette_box_{0, -1, 0, -1};
   // Notes and empty folders, and the rows made of them.
   std::vector<std::string> entries_;
+  // When they changed, if that is their order.
+  NoteDates dates_;
+  // The note that took its place last by being saved.
+  std::string saved_;
   std::vector<TreeRow> rows_;
   // How many each note has, if several.
   std::map<std::string, std::size_t> versions_;

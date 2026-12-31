@@ -149,6 +149,12 @@ const char* Shapes(Icon icon) {
       return R"(<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>)"
              R"(<path d="M3 6h18"/>)"
              R"(<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>)";
+    case Icon::kSort:
+      return R"(<path d="m3 16 4 4 4-4"/>)"
+             R"(<path d="M7 20V4"/>)"
+             R"(<path d="M11 4h10"/>)"
+             R"(<path d="M11 8h7"/>)"
+             R"(<path d="M11 12h4"/>)";
     case Icon::kPicture:
       return R"(<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>)"
              R"(<circle cx="9" cy="9" r="2"/>)"
@@ -239,6 +245,10 @@ IconButton::IconButton(wxWindow* parent, Icon icon, const wxString& hint,
 void IconButton::Restyle() {
   SetMinSize(wxSize(Px(this, 28), Px(this, 28)));
   Refresh();
+}
+
+void IconButton::SetHint(const wxString& hint) {
+  if (GetToolTipText() != hint) SetToolTip(hint);
 }
 
 void IconButton::SetIcon(Icon icon) {

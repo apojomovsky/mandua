@@ -25,6 +25,8 @@ struct Settings {
   /** @brief Accent colour name: `coral`, `violet`, `blue`, `green` or `orange`.
    */
   std::string accent = "coral";
+  /** @brief Order of the list of notes: a key of kNoteOrders. */
+  std::string sort = "name";
   /** @brief Interface zoom steps; zero is the normal size. */
   int zoom = 0;
   /** @brief Editor font family. */

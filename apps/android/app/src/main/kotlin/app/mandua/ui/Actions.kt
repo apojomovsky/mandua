@@ -310,6 +310,8 @@ class Actions(
             Command.OtherVersion,
             Command.KeepVersion -> editing?.invoke(command)
             Command.Diagrams,
+            // The list has a menu for it.
+            Command.SortNotes,
             Command.Undo,
             Command.Redo,
             Command.Find,

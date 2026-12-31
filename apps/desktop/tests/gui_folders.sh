@@ -3,7 +3,7 @@
 # About dialog and watches the connection status under a virtual X server.
 # Usage: xvfb-run gui_folders.sh <mandua-gui> <screenshot-directory> <mandua>
 #        <mandua-server> <part>
-# The parts are independent: files and move.
+# The parts are independent: files, move and sort.
 set -eu
 
 app=$1
@@ -344,7 +344,54 @@ move() {
   grep -qx 'The plan' "$notes/.mandua/session" || fail "the tab was lost"
 }
 
+dated() {
+  printf 'text\n' >"$notes/$1.md"
+  touch -d "$2 days ago" "$notes/$1.md"
+}
+
+sort_notes() {
+  mkdir "$notes/zoo"
+  dated "Chapter 10" 2
+  dated "Chapter 2" 9
+  dated "Chapter 1" 400
+  dated "zoo/Old" 30
+  start
+  # Rows: work, The plan, zoo, Old, Chapter 1, Chapter 2, Chapter 10.
+  click 1 100 284
+  shot sort-name
+  # o in the list, and the third of the four.
+  key o
+  shot sort-menu
+  key Down Down Down Return
+  eventually grep -qx 'sort=newest' "$notes/.mandua/settings"
+  xdotool mousemove 900 600
+  shot sort-newest
+  # Rows: work, The plan, zoo, Old, Chapter 10, Chapter 2, Chapter 1. Writing in the last one
+  # takes it to the top, but not while the pointer is in the list.
+  click 1 100 284
+  key Return
+  text "new "
+  key ctrl+s
+  shot sort-waits
+  xdotool mousemove 900 600
+  sleep 0.5
+  shot sort-settled
+  # It is the first of the notes now, so clicking the last opens another.
+  click 1 100 284
+  key Return
+  text "more "
+  key ctrl+s
+  eventually grep -q '^new ' "$notes/Chapter 1.md"
+  eventually grep -q '^more ' "$notes/Chapter 2.md"
+  quit
+  start
+  shot sort-again
+  quit
+  grep -qx 'sort=newest' "$notes/.mandua/settings" || fail "the order was lost"
+}
+
 case $part in
+  sort) sort_notes ;;
   files | move) "$part" ;;
   *) fail "unknown part $part" ;;
 esac

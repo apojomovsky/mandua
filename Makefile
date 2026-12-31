@@ -60,7 +60,7 @@ GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
 
 GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore many)
 GUI_SMOKE := $(addprefix gui-smoke-,notes vim workbench preview attachments links)
-GUI_FOLDERS := $(addprefix gui-folders-,files move)
+GUI_FOLDERS := $(addprefix gui-folders-,files move sort)
 # Their notes are in memory, so that a busy disk does not delay the tests.
 GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \

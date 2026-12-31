@@ -7,8 +7,14 @@
 
 namespace mandua {
 std::vector<TreeRow> BuildTree(const std::vector<std::string>& ids,
-                               const std::set<std::string>& collapsed) {
+                               const std::set<std::string>& collapsed,
+                               const NoteDates& dates) {
   std::vector<TreeRow> rows;
+  const auto date = [&dates](TreeRow& row) {
+    if (dates.empty()) return;
+    const auto at = dates.find(row.folder ? row.path + "/" : row.path);
+    if (at != dates.end()) row.changed = at->second;
+  };
   const auto versions = CountVersions(ids);
   std::vector<std::string> open;
   for (const auto& id : ids) {
@@ -24,6 +30,7 @@ std::vector<TreeRow> BuildTree(const std::vector<std::string>& ids,
         open.push_back(folder);
         rows.push_back(
             {folder, id.substr(start, end - start), depth, /*folder=*/true});
+        date(rows.back());
       }
       hidden = collapsed.count(folder) > 0;
       start = end + 1;
@@ -31,6 +38,7 @@ std::vector<TreeRow> BuildTree(const std::vector<std::string>& ids,
     if (hidden || start == id.size()) continue;
     open.resize(static_cast<std::size_t>(depth));
     rows.push_back({id, id.substr(start), depth, /*folder=*/false});
+    date(rows.back());
     if (const auto at = versions.find(id); at != versions.end()) {
       rows.back().versions = at->second;
     }

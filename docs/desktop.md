@@ -65,8 +65,8 @@ be removed from its menu; it is not synchronized until it holds a note. Drag not
 folders onto a folder to move them, or below the last row to take them out; `F2` renames the
 selected folder. Links to the moved notes are updated. Folders stay folded as you left them, and
 *Collapse All Folders*, in the menu of any folder, folds them all. *Move to Trash* moves a folder with
-everything in it to [the trash](files.md#the-trash), after asking.
-*Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
+everything in it to [the trash](files.md#the-trash), after asking. *Sort Notes...*, the button beside
+the search or `o` in the list, puts notes and folders by name or by last change. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
 the Help menu shows the build and the library versions.
 
 In *Home* and *Tasks*, the arrows move, `Space` ticks, `Enter` opens the note, `Ctrl+E` changes the

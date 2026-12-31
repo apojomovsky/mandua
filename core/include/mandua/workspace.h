@@ -12,6 +12,7 @@
 #include "mandua/attachments.h"
 #include "mandua/copy.h"
 #include "mandua/markdown_store.h"
+#include "mandua/note_order.h"
 #include "mandua/tasks.h"
 #include "mandua/trash.h"
 
@@ -84,6 +85,14 @@ struct OutgoingLink {
   std::optional<std::string> id;
 };
 
+/** @brief Notes in the order that was chosen for the list of them. */
+struct ListedNotes {
+  /** @brief Entries for BuildTree. */
+  std::vector<std::string> ids;
+  /** @brief When they changed, if that is the order; otherwise none. */
+  NoteDates dates;
+};
+
 /** @brief Application operations on a notes directory, shared by interfaces. */
 class Workspace {
  public:
@@ -126,6 +135,15 @@ class Workspace {
    * @throws std::runtime_error if the directory cannot be read.
    */
   [[nodiscard]] std::vector<std::string> Tree() const;
+
+  /** @brief Lists what the sidebar shows, in the order that was chosen.
+   * @param query What was searched there, as for Notes(); empty lists all, as
+   *   Tree() does.
+   * @param order Order to follow.
+   * @return The notes and folders, and their dates if they are needed.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  [[nodiscard]] ListedNotes Listed(std::string_view query, NoteOrder order);
 
   /** @brief Lists the folders holding nothing but hidden files.
    * @return Sorted paths; folders that only hold such folders are left out.

@@ -550,6 +550,7 @@ bool Documents::Save(Document& document) {
     const bool mended = !std::exchange(document.trouble, {}).empty();
     if (handlers_.changed) handlers_.changed();
     if (mended && handlers_.trouble) handlers_.trouble();
+    if (handlers_.saved) handlers_.saved(document.Id());
     return true;
   } catch (const std::exception& error) {
     document.trouble = NotSaved(document.Id(), error.what());
