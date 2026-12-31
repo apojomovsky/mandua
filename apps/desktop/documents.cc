@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "mandua/files.h"
+#include "mandua/note_names.h"
 
 #include "desktop/language.h"
 #include "desktop/tab_pane.h"
@@ -668,10 +669,7 @@ void Documents::Retitle(Document& document) {
   TabPane* pane = PaneOf(document);
   if (pane == nullptr) return;
   const auto page = static_cast<std::size_t>(pane->GetPageIndex(&document));
-  const std::string& id = document.Id();
-  const auto slash = id.find_last_of('/');
-  pane->SetPageText(page, Utf(id.substr(slash + 1)));
-  pane->SetPageToolTip(page, Utf(id));
+  pane->SetPageToolTip(page, Utf(document.Id()));
   RepaintTabs();
 }
 
@@ -729,7 +727,19 @@ void Documents::Restyle() {
   RepaintTabs();
 }
 
+void Documents::NameTabs() {
+  const auto names = NamesApart(Ids());
+  auto name = names.begin();
+  for (auto* document : All()) {
+    TabPane* pane = PaneOf(*document);
+    const auto page = static_cast<std::size_t>(pane->GetPageIndex(document));
+    const wxString text = Utf(*name++);
+    if (pane->GetPageText(page) != text) pane->SetPageText(page, text);
+  }
+}
+
 void Documents::RepaintTabs() {
+  NameTabs();
   for (auto* pane : Panes()) {
     for (auto* child : pane->GetChildren()) child->Refresh();
   }

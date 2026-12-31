@@ -80,6 +80,30 @@ class TasksTest : Screen() {
         text("Garden")
     }
 
+    /** Also what the core wrote for a screen that is open. */
+    @Test
+    fun `another language changes every text at once`() {
+        fun speak(language: String) = rule.runOnUiThread { rule.activity.speak(language) }
+        try {
+            place("Home")
+            press("Add")
+            tap("New Task")
+            write(field, "Fix the shelf")
+            tap("Add")
+            text("Today")
+            speak("es")
+            text("Hoy")
+            gone(startingWith("Today"))
+            press("Configuración")
+            text("Solo manualmente")
+            speak("en")
+            text("Only when I say so")
+            gone(hasText("Solo manualmente"))
+        } finally {
+            speak("en")
+        }
+    }
+
     /** Tasks need neither a note nor a date. */
     @Test
     fun `tasks have lists of their own`() {

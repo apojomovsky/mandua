@@ -154,7 +154,7 @@ private fun FoundRow(note: Found, onClick: () -> Unit) {
                 Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = TextOverflow.MiddleEllipsis,
             )
             Text(
                 marked(note.folder),
