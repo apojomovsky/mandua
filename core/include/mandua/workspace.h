@@ -94,7 +94,9 @@ class Workspace {
   [[nodiscard]] const std::filesystem::path& Root() const { return root_; }
 
   /** @brief Lists notes, optionally filtered.
-   * @param query Identifier substring or full-text phrase; empty lists all.
+   * @param query Words that are all in the path or at the start of words of
+   *   the text, in any order, whatever their case and accents; empty lists
+   *   all.
    * @return Matching identifiers, folders before notes at every level.
    * @throws std::runtime_error if notes or the index cannot be read.
    */
