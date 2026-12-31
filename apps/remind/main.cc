@@ -24,6 +24,9 @@ namespace {
 namespace fs = std::filesystem;
 using mandua::Tr;
 
+// While the folder of the notes is not there.
+constexpr guint kLookEverySeconds = 5;
+
 // Opens the desktop app at a task, unless one is open already.
 void Open(const fs::path& root, const std::string& tag,
           const std::string& token) {
@@ -49,7 +52,6 @@ int Run() {
   setenv("GIO_USE_VFS", "local", 1);
   setenv("GSETTINGS_BACKEND", "memory", 1);
   const auto root = mandua::NotesFolder();
-  mandua::Workspace workspace(root);
   GMainLoop* loop = g_main_loop_new(nullptr, FALSE);
   const auto quit = [](gpointer ending) -> gboolean {
     g_main_loop_quit(static_cast<GMainLoop*>(ending));
@@ -90,7 +92,27 @@ int Run() {
                      }),
                      &chosen);
   }
-  {
+  std::error_code gone;
+  if (!fs::is_directory(root, gone)) {
+    // It may be on a disk that is not connected yet. Once there, all begins
+    // again, as the settings are there too.
+    const guint looking = g_timeout_add_seconds(
+        kLookEverySeconds,
+        [](gpointer data) -> gboolean {
+          const auto& it = *static_cast<Choice*>(data);
+          std::error_code missing;
+          it.moved = fs::is_directory(it.root, missing);
+          // Whoever turns it off cannot find it yet.
+          if (it.moved || !mandua::remind::InBackground()) {
+            g_main_loop_quit(it.loop);
+          }
+          return G_SOURCE_CONTINUE;
+        },
+        &chosen);
+    g_main_loop_run(loop);
+    g_source_remove(looking);
+  } else {
+    mandua::Workspace workspace(root);
     const mandua::remind::Notifier notifier(
         workspace, mandua::remind::Role::kBackground, handlers);
     g_main_loop_run(loop);

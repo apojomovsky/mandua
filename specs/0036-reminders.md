@@ -99,6 +99,8 @@ on will both remind. *Settings > Reminders* turns them off on one device.
 - That program has no window. It sleeps until the next reminder or until a note changes, and
   writes only when *Done* is pressed. The test for it limits it to 15 MB of memory of its
   own, and to no work while nothing happens.
+- If the folder of the notes is not there, as with a disk that is not connected yet, it waits
+  for it, looking every five seconds, and never creates it.
 - Only one of the two reminds when both run.
 - It does **not** synchronize: a task added on the phone is known here after the app
   synchronizes. The phone reminds of it meanwhile.
