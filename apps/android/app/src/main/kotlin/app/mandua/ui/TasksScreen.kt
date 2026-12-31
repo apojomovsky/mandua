@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
@@ -48,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -91,12 +94,13 @@ fun TasksScreen(actions: Actions) {
         if (shown) model.readTasks() else model.showTasks(Scope("today"))
     }
     if (!shown) return
-    Column(Modifier.fillMaxSize()) {
-        Bar(Command.TaskLists.title, onBack = null) {
+    val wide = LocalWide.current
+    Beside({ Lists(board) { model.showTasks(it) } }) {
+        Bar(if (wide) board.title else Command.TaskLists.title, onBack = null) {
             SignButton(R.drawable.icon_undo, Command.Undo.title) { model.undoTask() }
             ListMenu(actions, board.entries.find { it.scope == board.scope }) { wanted = it }
         }
-        Lists(board) { model.showTasks(it) }
+        if (!wide) Lists(board) { model.showTasks(it) }
         Pulled(actions) {
             LazyColumn(Modifier.fillMaxSize().testTag("tasks")) {
                 itemsIndexed(board.rows) { i, row -> BoardRow(actions, i, row) { wanted = it } }
@@ -140,10 +144,14 @@ fun HomeScreen(actions: Actions) {
     Box(Modifier.fillMaxSize()) {
         Column {
             val light = model.settings.collectAsState().value.light
-            Bar("Mandu'a", onBack = null, logo = true, light = light) {
-                SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
-                SignButton(R.drawable.icon_settings, Command.Settings.title) {
-                    actions.run(Command.Settings)
+            if (!LocalWide.current) {
+                Bar("Mandu'a", onBack = null, logo = true, light = light) {
+                    SignButton(R.drawable.icon_search, tr("Find")) {
+                        actions.run(Command.QuickOpen)
+                    }
+                    SignButton(R.drawable.icon_settings, Command.Settings.title) {
+                        actions.run(Command.Settings)
+                    }
                 }
             }
             SyncPlace(actions, sync)
@@ -218,6 +226,12 @@ private fun Lists(board: Board, onChoose: (Scope) -> Unit) {
     val state = rememberLazyListState()
     val here = board.entries.indexOfFirst { it.scope == board.scope }
     LaunchedEffect(here) { if (here >= 0) state.animateScrollToItem((here - 1).coerceAtLeast(0)) }
+    if (LocalWide.current) {
+        LazyColumn(Modifier.fillMaxSize().selectableGroup().testTag("lists"), state) {
+            items(board.entries) { ListRow(it, it.scope == board.scope) { onChoose(it.scope) } }
+        }
+        return
+    }
     LazyRow(
         Modifier.fillMaxWidth().testTag("lists"),
         state,
@@ -238,6 +252,35 @@ private fun Lists(board: Board, onChoose: (Scope) -> Unit) {
                     else ({ Text(entry.count.toString(), color = colours.muted.shown) }),
             )
         }
+    }
+}
+
+/** One of [Lists], beside the tasks. */
+@Composable
+private fun ListRow(entry: TaskEntry, chosen: Boolean, onClick: () -> Unit) {
+    val colours = LocalColours.current
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (chosen) colours.selection.shown else colours.sidebar.shown)
+            .selectable(chosen, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // One of a note is not a list.
+        if (entry.scope.kind == "note" && !entry.list)
+            Sign(
+                R.drawable.icon_note,
+                Modifier.padding(end = 8.dp).size(16.dp),
+                colours.link.shown,
+            )
+        Text(
+            entry.name,
+            Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (entry.count > 0) Text(entry.count.toString(), color = colours.muted.shown)
     }
 }
 

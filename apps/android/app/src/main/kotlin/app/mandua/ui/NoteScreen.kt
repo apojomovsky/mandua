@@ -219,9 +219,9 @@ private fun roomToType(): Dp {
         density.fontScale.coerceAtLeast(1f)
 }
 
-/** The open note. */
+/** The open note. @param onList hides or shows the list beside it, if there is room for one. */
 @Composable
-fun NoteScreen(actions: Actions) {
+fun NoteScreen(actions: Actions, onList: (() -> Unit)? = null) {
     val model = actions.model
     val open by model.note.collectAsState()
     val settings by model.settings.collectAsState()
@@ -284,7 +284,7 @@ fun NoteScreen(actions: Actions) {
 
     val room = roomToType()
     Column(Modifier.fillMaxSize()) {
-        if (room >= ROOM_FOR_BAR) NoteBar(note.name, actions, note.readOnly)
+        if (room >= ROOM_FOR_BAR) NoteBar(note.name, actions, note.readOnly, onList)
         VersionBar(actions)
         if (finding && !actions.reading)
             FindBar(editing, replacing && !note.readOnly) { finding = false }
@@ -367,7 +367,6 @@ fun NoteScreen(actions: Actions) {
         DateSheet(actions, before, { editing.dating = null }, editing::setDate)
     }
     actions.exported?.let { ExportedDialog(it, actions) }
-    FolderDialog(model)
 }
 
 /** The file is ready: asks where to. */
@@ -417,9 +416,17 @@ private fun ExportedDialog(exported: Exported, actions: Actions) {
 }
 
 @Composable
-private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
+private fun NoteBar(
+    name: String,
+    actions: Actions,
+    readOnly: Boolean,
+    onList: (() -> Unit)?,
+) {
     var menu by remember { mutableStateOf(false) }
     Bar(name, actions::back) {
+        if (onList != null) {
+            SignButton(R.drawable.icon_sidebar, tr("Toggle Sidebar"), onClick = onList)
+        }
         if (!readOnly && !actions.reading) {
             SignButton(R.drawable.icon_undo, Command.Undo.title) { actions.run(Command.Undo) }
         }
