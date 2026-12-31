@@ -447,6 +447,16 @@ void CheckFolders(const fs::path& root, const std::string& path) {
   }
 }
 
+// Gives a file its name once it is on the disk.
+void Finish(const fs::path& part, const fs::path& to, std::error_code& error) {
+  try {
+    FlushFile(part);
+    fs::rename(part, to);
+  } catch (const fs::filesystem_error& failure) {
+    error = failure.code();
+  }
+}
+
 void Extract(Reader& reader, const Entry& entry, const fs::path& to) {
   fs::create_directories(to.parent_path());
   auto part = to;
@@ -459,7 +469,7 @@ void Extract(Reader& reader, const Entry& entry, const fs::path& to) {
   out.close();
   SetChangedAt(part, DateOf(entry.changed));
   std::error_code error;
-  if (out) fs::rename(part, to, error);
+  if (out) Finish(part, to, error);
   if (!out || error) {
     throw std::runtime_error(Tr("Cannot write {0}", ShortPath(to)));
   }
@@ -542,7 +552,7 @@ Copied SaveCopy(const fs::path& root, const fs::path& file) {
   Append(out, End(entries.size(), place, size));
   out.close();
   check();
-  fs::rename(part, file, error);
+  Finish(part, file, error);
   if (error) throw std::runtime_error(Tr("Cannot write {0}", ShortPath(file)));
   return copied;
 }

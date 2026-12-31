@@ -10,6 +10,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 
 #include "mandua/language.h"
@@ -142,6 +145,7 @@ void Write(const std::filesystem::path& destination, std::string_view bytes,
   output.close();
   if (!output) throw WriteError(destination, LastError());
   if (changed) SetChangedAt(source, *changed);
+  FlushFile(source);
   ReplaceFile(source, destination);
 }
 
@@ -333,6 +337,34 @@ void SetChangedAt(const std::filesystem::path& file, std::int64_t changed) {
           std::chrono::file_clock::from_sys(
               std::chrono::sys_time<milliseconds>(milliseconds(changed)))),
       ignored);
+}
+
+void FlushFile(const std::filesystem::path& file) {
+#ifdef _WIN32
+  const HANDLE handle =
+      CreateFileW(file.c_str(), GENERIC_WRITE,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  bool flushed = handle != INVALID_HANDLE_VALUE;
+  flushed = flushed && FlushFileBuffers(handle) != 0;
+  const DWORD error = flushed ? ERROR_SUCCESS : GetLastError();
+  if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+  if (flushed || error == ERROR_INVALID_FUNCTION ||
+      error == ERROR_NOT_SUPPORTED) {
+    return;
+  }
+  const std::error_code code(static_cast<int>(error), std::system_category());
+#else
+  const int opened = open(file.c_str(), O_RDONLY | O_CLOEXEC);
+  const bool flushed = opened >= 0 && fsync(opened) == 0;
+  const std::error_code code(errno, std::generic_category());
+  if (opened >= 0) close(opened);
+  if (flushed || code == std::errc::invalid_argument ||
+      code == std::errc::not_supported) {
+    return;
+  }
+#endif
+  throw std::filesystem::filesystem_error("", file, code);
 }
 
 void WriteFileAtomically(const std::filesystem::path& destination,
