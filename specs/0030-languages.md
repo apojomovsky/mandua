@@ -23,7 +23,7 @@ the user can choose another in the settings.
 
 - Neutral Latin American: *tú*, no *vos* or *vosotros*; *computadora*, *archivo*, *carpeta*.
 - Buttons and commands are infinitives: *Guardar*, *Conectar al servidor*.
-- Terms are the same everywhere, from a short glossary beside the translations: *note* is
+- Terms are the same everywhere, from a short glossary at the beginning of the translations: *note* is
   *nota*, *trash* is *papelera*, *recovery key* is *clave de recuperación*, *passphrase* is
   *frase de contraseña*, *sync* is *sincronizar*.
 - Dates and numbers are written as that language does.
@@ -42,6 +42,9 @@ the user can choose another in the settings.
 
 - One table in the core, from the English text to the Spanish one, for all apps. Android
   takes its text from it too, through the bridge, so that nothing is translated twice.
+- The source of that table is `core/translations/es.po`, in the format of gettext, which
+  translators and their editors know. The build turns it into C++, so the apps need no
+  library for it and read no file. A mistake in the file stops the build.
 - A text with something in it is translated whole, with places to fill in (`{0} notes in
   {1}`), never in pieces, and has a form for one and another for many where it needs it.
 - Code asks for a text by its English one. A check that runs with the linter finds every
