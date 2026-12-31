@@ -1,15 +1,18 @@
 #pragma once
 
 #include <wx/button.h>
+#include <wx/scrolwin.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
+#include <memory>
 #include <optional>
 
 #include "mandua/date_picker.h"
 
 #include "desktop/note_list.h"
 #include "desktop/popup.h"
+#include "desktop/scroll.h"
 
 namespace mandua::gui {
 
@@ -34,6 +37,8 @@ class DateDialog : public Popup {
   class Calendar;
   class Chips;
 
+  // As high as its content, or as the screen, where all but the button scrolls.
+  void FitScreen();
   void ShowRows();
   void ShowPicked();
   void ShowTime();
@@ -46,6 +51,8 @@ class DateDialog : public Popup {
 
   DatePicker picker_;
   std::optional<DateAnswer> answer_;
+  wxScrolledWindow* body_;
+  std::unique_ptr<Glide> glide_;
   wxTextCtrl* query_;
   NoteList* list_;
   Calendar* calendar_;

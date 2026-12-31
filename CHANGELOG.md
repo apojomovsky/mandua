@@ -67,6 +67,7 @@
   language is the first setting, and on quitting the cursor is yours again.
 - On the desktop, `Tab` stops only where something can be done, and shows where it is. `Shift+F10` and the
   menu key open the menu of the selected note, folder or task.
+- On the desktop, the form of dates keeps its button on the screen with very large text, and the rest scrolls.
 
 ## 0.1.1
 
