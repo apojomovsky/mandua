@@ -724,3 +724,20 @@ TEST_CASE("what version 0.1.0 left goes on once the passphrase is given") {
   next.Sync();
   CHECK(next.Read("a.md") == "a");
 }
+
+TEST_CASE("a code that was used opens nothing of the vault") {
+  Three all;
+  const auto access =
+      sync::ParseConnectionCode(sync::InviteDevice(all.laptop.Path()));
+  Folder other;
+  sync::Joiner joiner(other.Path(), access);
+  REQUIRE(joiner.HasVault());
+  joiner.Unlock(kPassphrase);
+  const auto late = sync::Connect(access);
+  CHECK_THROWS_AS(late->Vault(), sync::Refused);
+  CHECK_THROWS_AS(late->Changes(), sync::Refused);
+  // Whoever used it can go on, as when keeping it failed.
+  joiner.Unlock(kPassphrase);
+  joiner.Save();
+  other.Sync();
+}

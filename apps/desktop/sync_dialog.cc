@@ -198,8 +198,10 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   recovery_page_->Show(step_ == SetupStep::kRecovery);
   recovery_->SetValue(Utf(state.recovery_key));
   if (stay_ != nullptr) stay_->Show(done);
-  swap_->Show(server);
-  swap_->SetLabel(advanced_ ? Tr("Use a Code") : Tr("Advanced"));
+  swap_->Show(server || state.may_return);
+  swap_->SetLabel(!server     ? Tr("Back")
+                  : advanced_ ? Tr("Use a Code")
+                              : Tr("Advanced"));
   cancel_->Show(step_ != SetupStep::kRecovery && !done);
   next_->SetLabel(step_ == SetupStep::kUnlock   ? Tr("Connect")
                   : step_ == SetupStep::kCreate ? Tr("Encrypt and Connect")
@@ -250,7 +252,12 @@ void SyncDialog::Next() {
 
 void SyncDialog::Swap() {
   if (busy_) return;
-  advanced_ = !advanced_;
+  if (step_ == SetupStep::kServer) {
+    advanced_ = !advanced_;
+  } else {
+    setup_.Return();
+    secret_->Clear();
+  }
   Enter(setup_.State());
 }
 
