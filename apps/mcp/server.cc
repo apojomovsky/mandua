@@ -516,6 +516,16 @@ Json FileTask(Workspace& workspace, const Json& arguments) {
   return {{"id", to}};
 }
 
+Json DeleteTask(Workspace& workspace, const Json& arguments) {
+  const auto id = Argument(arguments, "id");
+  const auto deleted =
+      workspace.DeleteTask(id, LineOf(arguments), Text(arguments, "text"));
+  if (!deleted) ThrowChanged();
+  return {{"id", id},
+          {"deleted", deleted->lines},
+          {"revision", Revision(deleted->note.after)}};
+}
+
 Json ChangeTask(Workspace& workspace, const Json& arguments) {
   if (arguments.contains("list")) return FileTask(workspace, arguments);
   const auto id = Argument(arguments, "id");
@@ -590,7 +600,7 @@ struct Tool {
   Json (*run)(Workspace&, const Json&);
 };
 
-constexpr std::array<Tool, 23> kTools = {{
+constexpr std::array<Tool, 24> kTools = {{
     {"list_notes",
      "List note ids and empty folders, optionally only those inside a "
      "folder.",
@@ -647,6 +657,11 @@ constexpr std::array<Tool, 23> kTools = {{
      "`0m,1h,1d`, `no`, or `default` for the usual. `list`, without any of "
      "those, moves a task of a list to another one, which is made if needed.",
      "id line text done? due? remind? list?", false, true, ChangeTask},
+    {"delete_task",
+     "Delete a task, with what is indented below it. `id`, `line` and `text` "
+     "are as list_tasks gives them. It does not go to the trash: `deleted` in "
+     "the result is what it was. To finish one, use change_task.",
+     "id line text", false, true, DeleteTask},
     {"export_pdf",
      "Get a note as a PDF file, to share or print. It writes nothing: the file "
      "is in the result. `format` is `page`, `phone` to be read on one, or "

@@ -313,6 +313,7 @@ class Actions(
             Command.NewTask,
             Command.NewList,
             Command.FileTask,
+            Command.DeleteTask,
             Command.Rename,
             Command.Trash,
             Command.Duplicate,

@@ -30,6 +30,14 @@ struct Rewrite {
   std::string after;
 };
 
+/** @brief A task that was deleted. */
+struct DeletedTask {
+  /** @brief What was written in its note. */
+  Rewrite note;
+  /** @brief Its lines. */
+  std::string lines;
+};
+
 /** @brief Outcome of saving an edited note. */
 struct SaveResult {
   /** @brief Identifier that now holds the edited contents. */
@@ -404,6 +412,24 @@ class Workspace {
                                                std::size_t line,
                                                std::string_view text,
                                                std::string_view to);
+
+  /** @brief Deletes a task from its note, with what is below it.
+   * @param id Its note.
+   * @param line Line number where it was.
+   * @param text The whole line as it was.
+   * @return What it was, or an empty optional if the line is not there any
+   * more, and then nothing is written.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  std::optional<DeletedTask> DeleteTask(std::string_view id, std::size_t line,
+                                        std::string_view text);
+
+  /** @brief Brings a deleted task back to its place, or to the end of its note
+   * if that changed since.
+   * @param task What was deleted.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  void RestoreTask(const DeletedTask& task);
 
   /** @brief Takes back what was written in some notes, the last one first.
    * @param rewrites What was written.
