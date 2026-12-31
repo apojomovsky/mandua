@@ -66,7 +66,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test lint format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-places gui-welcome gui-menus gui-buttons gui-title gui-trash gui-tray gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test lint texts format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -283,6 +283,10 @@ lint: image
 	$(DOCKER_RUN) python3 scripts/texts.py
 	@if grep -rnE '\\(brief|param|return|throws)' core apps --include="*.cc" --include="*.h"; then echo 'Use @ for Doxygen commands.' >&2; exit 1; fi
 
+# Puts new texts in the files of translations, and takes out those that nothing shows.
+texts: image
+	$(DOCKER_RUN) python3 scripts/texts.py --update
+
 # Kotlin too, if the image that has its formatter is there.
 format: image
 	$(DOCKER_RUN) sh -c 'find core apps -type f \( -name "*.cc" -o -name "*.h" \) -exec clang-format -i {} +'
@@ -310,10 +314,10 @@ tidy: TIDY_FILES = $(if $(filter file,$(origin FILES)),,$(FILES))
 # Several with spaces between them are a choice.
 tidy: SPACE := $(subst ,, )
 tidy: TIDY_PATTERN = $(if $(TIDY_FILES),($(subst $(SPACE),|,$(strip $(TIDY_FILES)))),(core|apps)/)
-# Of what the build makes it only reads one header.
+# Of what the build makes it only reads two headers.
 tidy: configure
 	@if grep -Eq '"file": "/workspace/$(TIDY_PATTERN)' .build/compile_commands.json; then \
-	  $(DOCKER_RUN) sh -c 'cmake --build .build --target mandua_build_info && run-clang-tidy -p .build -quiet "/workspace/$(TIDY_PATTERN)"'; \
+	  $(DOCKER_RUN) sh -c 'cmake --build .build --target mandua_build_info mandua_translations && run-clang-tidy -p .build -quiet "/workspace/$(TIDY_PATTERN)"'; \
 	elif git ls-files '*.cc' | grep -Eq '^$(TIDY_PATTERN)'; then \
 	  echo 'Not analysed, as Linux does not compile it: $(TIDY_PATTERN)'; \
 	else echo 'No source matches $(TIDY_PATTERN)' >&2; exit 1; fi

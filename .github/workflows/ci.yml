@@ -33,6 +33,7 @@ jobs:
       - run: sh tests/ticket.sh
       - run: sh tests/engine_image.sh
       - run: python3 tests/tidy_files.py
+      - run: python3 tests/translations.py
       - id: jobs
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

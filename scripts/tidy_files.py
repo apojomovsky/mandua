@@ -15,7 +15,7 @@ import sys
 
 CODE = re.compile(r"(core|apps)/[\w./+-]+\.(cc|h)")
 # What clang-tidy never reads.
-OTHERS = ("*.md", "*.sh", "*.py", "*.kt", "*.kts", "*.xml", "*.png", "docs/*", "packaging/*",
+OTHERS = ("*.md", "*.sh", "*.py", "*.kt", "*.kts", "*.xml", "*.png", "*.po", "docs/*", "packaging/*",
           ".githooks/*", "apps/android/*.properties")
 SOURCE_NAME = re.compile(r"[\w./+-]+\.(cc|h)\b")
 # What in the Makefile decides how the sources are compiled and analysed: its variables, and

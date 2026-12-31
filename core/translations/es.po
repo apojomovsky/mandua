@@ -1,0 +1,4938 @@
+# Mandu'a in Latin American Spanish.
+#
+# It says "tú", and commands and buttons are infinitives. The same word is always used for:
+# note, nota; folder, carpeta; trash, papelera; recovery key, clave de recuperación;
+# passphrase, frase de contraseña; sync, sincronizar; always-on device, dispositivo siempre
+# encendido; reminder, recordatorio, and what it does, avisar; delete, eliminar, which leaves
+# things in the trash; erase, borrar, for good; to bring back a copy, restaurar; up to date,
+# sincronizado; out of reach, sin conexión; backlinks, enlaces entrantes; settings,
+# configuración; computer, computadora.
+#
+# {0} is something that the app fills in. & goes before the letter that opens a menu or
+# presses a button. `make texts` puts new texts here, and `make lint` finds what is missing.
+msgid ""
+msgstr ""
+"Project-Id-Version: Mandu'a\n"
+"Language: es_419\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: core/src/pdf_format.cc
+msgid "\"{0}\" has to be a colour such as #7048d8"
+msgstr "\"{0}\" debe ser un color, por ejemplo #7048d8"
+
+#: core/src/pdf_format.cc
+msgid "\"{0}\" has to be a number from {1} to {2}"
+msgstr "\"{0}\" debe ser un número entre {1} y {2}"
+
+#: core/src/pdf_format.cc
+msgid "\"{0}\" has to be a text"
+msgstr "\"{0}\" debe ser un texto"
+
+#: core/src/pdf_format.cc
+msgid "\"{0}\" has to be one of: {1}"
+msgstr "\"{0}\" solo admite estos valores: {1}"
+
+#: core/src/pdf_format.cc
+msgid "\"{0}\" has to be true or false"
+msgstr "\"{0}\" debe ser true o false"
+
+#: apps/desktop/devices_dialog.cc
+#: apps/desktop/export.cc
+#: apps/desktop/main_frame.cc
+#: apps/desktop/trash.cc
+msgid "&Cancel"
+msgstr "&Cancelar"
+
+#: core/include/mandua/commands.h
+msgid "&Devices"
+msgstr "&Dispositivos"
+
+#: apps/desktop/main_frame.cc
+msgid "&Discard"
+msgstr "&Descartar"
+
+#: core/include/mandua/commands.h
+msgid "&Edit"
+msgstr "&Edición"
+
+#: apps/desktop/trash.cc
+msgid "&Erase"
+msgstr "&Borrar"
+
+#: apps/desktop/trash.cc
+msgid "&Erase All"
+msgstr "&Borrar todo"
+
+#: core/include/mandua/commands.h
+msgid "&File"
+msgstr "&Archivo"
+
+#: core/include/mandua/commands.h
+msgid "&Go"
+msgstr "&Ir"
+
+#: core/include/mandua/commands.h
+msgid "&Help"
+msgstr "A&yuda"
+
+#: apps/desktop/main_frame.cc
+msgid "&Keep Editing"
+msgstr "&Seguir editando"
+
+#: apps/desktop/main_frame.cc
+msgid "&Move to Trash"
+msgstr "&Mover a la papelera"
+
+#: apps/desktop/devices_dialog.cc
+msgid "&Remove"
+msgstr "&Quitar"
+
+#: apps/desktop/export.cc
+msgid "&Replace"
+msgstr "&Reemplazar"
+
+#: core/include/mandua/commands.h
+msgid "&View"
+msgstr "&Ver"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "(Esc to dismiss)"
+msgstr "(Esc para cerrar)"
+
+#: apps/terminal/trash_panel.cc
+#: apps/terminal/tui.cc
+msgid "(y/N)"
+msgstr "(s/N)"
+
+#: apps/desktop/commands.cc
+#: apps/desktop/documents.cc
+#: apps/terminal/tui.cc
+msgid "*This file is not UTF-8 text.*"
+msgstr "*Este archivo no es texto UTF-8.*"
+
+#: core/src/sync/status.cc
+msgid ", merged {0}"
+msgstr ", combinado: {0}"
+
+#: core/src/sync/status.cc
+msgid ", received {0}"
+msgstr ", recibido: {0}"
+
+#: core/src/sync/status.cc
+msgid ", removed {0}"
+msgstr ", eliminado: {0}"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid ", updated links in {0}"
+msgstr ", enlaces actualizados en {0}"
+
+#: core/src/copy.cc
+msgid ", {0} beside yours"
+msgstr ", {0} en una copia aparte"
+
+#: core/src/remind.cc
+msgid "1 day"
+msgstr "1 día"
+
+#: core/src/remind.cc
+msgid "1 hour"
+msgstr "1 hora"
+
+#: core/src/remind.cc
+msgid "1 reminder"
+msgstr "1 recordatorio"
+
+#: core/src/reminders.cc
+msgid "1 task is due"
+msgstr "Vence 1 tarea"
+
+#: core/src/remind.cc
+msgid "1 week"
+msgstr "1 semana"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+msgid "A / makes folders, as in work/Plan"
+msgstr "Usa / para crear carpetas, por ejemplo trabajo/Plan"
+
+#: core/src/sync/connection.cc
+msgid "A connection code starts with mandua://"
+msgstr "Los códigos de conexión empiezan con mandua://"
+
+#: core/src/sync/devices.cc
+#: core/src/sync/http.cc
+#: core/src/sync/vault.cc
+msgid "A device was removed; synchronize again"
+msgstr "Se quitó un dispositivo; sincroniza de nuevo"
+
+#: core/src/sync/sync.cc
+msgid "A file on your always-on device is damaged. A device that has it will send it again."
+msgstr "Un archivo de tu dispositivo siempre encendido está dañado. Un dispositivo que lo tenga lo enviará de nuevo."
+
+#: core/src/workspace.cc
+msgid "A folder cannot go inside itself"
+msgstr "No se puede mover una carpeta dentro de sí misma"
+
+#: core/src/sync/sync.cc
+msgid "A folder here has the same name. Rename the folder, and this will arrive."
+msgstr "Aquí hay una carpeta con el mismo nombre. Cámbiale el nombre a la carpeta y esto llegará."
+
+#: core/src/markdown_store.cc
+#: core/src/workspace.cc
+msgid "A folder named {0} already exists"
+msgstr "Ya existe una carpeta llamada {0}"
+
+#: core/src/markdown_store.cc
+#: core/src/workspace.cc
+msgid "A note named {0} already exists"
+msgstr "Ya existe una nota llamada {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
+msgid "A task is due"
+msgstr "Vence una tarea"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/about_dialog.cc
+#: core/include/mandua/commands.h
+msgid "About Mandu'a"
+msgstr "Acerca de Mandu'a"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Accent colour"
+msgstr "Color de acento"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Access token"
+msgstr "Token de acceso"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/desktop/date_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Add"
+msgstr "Agregar"
+
+#: apps/desktop/board.cc
+msgid "Add \"{0}\""
+msgstr "Agregar \"{0}\""
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_dialog.cc
+msgid "Add Another Device"
+msgstr "Agregar otro dispositivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/devices_dialog.cc
+#: apps/terminal/devices_panel.cc
+#: core/include/mandua/commands.h
+msgid "Add Another Device..."
+msgstr "Agregar otro dispositivo..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Add a reminder"
+msgstr "Agregar un recordatorio"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+msgid "Add a task"
+msgstr "Agregar una tarea"
+
+#: apps/desktop/board.cc
+#: apps/desktop/board_panel.cc
+msgid "Add a task, such as Pay rent friday 9pm"
+msgstr "Agrega una tarea, p. ej. Pagar el alquiler el viernes 9pm"
+
+#: apps/terminal/setup_panel.cc
+msgid "Add another device"
+msgstr "Agregar otro dispositivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/desktop/date_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Add..."
+msgstr "Agregar..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/cli/main.cc
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "Added to {0}"
+msgstr "Se agregó a {0}"
+
+#: apps/cli/main.cc
+msgid "Added to {0}: {1}"
+msgstr "Se agregó a {0}: {1}"
+
+#: apps/terminal/tui.cc
+msgid "Added {0}"
+msgstr "Se agregó {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Address"
+msgstr "Dirección"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Adds its notes and replaces none"
+msgstr "Agrega las notas de la copia sin reemplazar ninguna"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+msgid "Advanced"
+msgstr "Avanzado"
+
+#: apps/terminal/setup_panel.cc
+msgid "Advanced: use an address and token"
+msgstr "Avanzado: usar una dirección y un token"
+
+#: core/src/trash_period.cc
+msgid "After a year"
+msgstr "Después de un año"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "After how many days?"
+msgstr "¿Después de cuántos días?"
+
+#: core/src/recovery_sheet.cc
+msgid "After printing it, delete the file."
+msgstr "Después de imprimirla, borra el archivo."
+
+#: core/src/sync/devices.cc
+#: core/src/sync/http.cc
+msgid "After this update, your passphrase is needed once to go on synchronizing"
+msgstr "Después de esta actualización hace falta tu frase de contraseña una vez para seguir sincronizando"
+
+#: core/src/trash_period.cc
+msgid "After {0} days"
+msgstr "Después de {0} días"
+
+#: apps/desktop/attach.cc
+msgid "All files"
+msgstr "Todos los archivos"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "All your notes in one file"
+msgstr "Todas tus notas en un solo archivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Allow"
+msgstr "Permitir"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Allow Access"
+msgstr "Permitir acceso"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Allow Notifications"
+msgstr "Permitir notificaciones"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Allow unencrypted HTTP (trusted networks only)"
+msgstr "Permitir HTTP sin cifrar (solo en redes de confianza)"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Also when Mandu'a is closed"
+msgstr "Incluso con Mandu'a cerrado"
+
+#: apps/terminal/tui.cc
+msgid "Alt+M menu"
+msgstr "Alt+M menú"
+
+#: apps/terminal/tui.cc
+msgid "Alt+V preview"
+msgstr "Alt+V vista previa"
+
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Always-on device"
+msgstr "Dispositivo siempre encendido"
+
+#: core/src/sync/setup.cc
+msgid "An always-on device, such as a small computer at home, keeps an encrypted copy that it cannot read, and passes changes between your devices. Paste the connection code that installing it printed, or that another device shows in Add Another Device."
+msgstr "Un dispositivo siempre encendido, como una computadora pequeña en casa, guarda una copia cifrada que no puede leer y lleva los cambios de un dispositivo a otro. Pega el código de conexión que apareció al instalarlo o el que otro dispositivo muestra en \"Agregar otro dispositivo\"."
+
+#: core/src/trash_view.cc
+msgid "And {0} more"
+msgstr "Y {0} más"
+
+#: apps/desktop/main_frame.cc
+msgid "And {0} more."
+msgstr "Y {0} más."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Android blocks notifications, so nothing reminds"
+msgstr "Android bloquea las notificaciones, así que no recibirás recordatorios"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Android blocks those of Mandu'a, so nothing reminds"
+msgstr "Android bloquea las notificaciones de Mandu'a, así que no recibirás recordatorios"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Android does not let Mandu'a reach devices of your own network. If your always-on device is there, allow access to nearby devices."
+msgstr "Android no permite que Mandu'a se conecte a otros dispositivos de tu red. Si tu dispositivo siempre encendido está en ella, permite el acceso a dispositivos cercanos."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Android may delay reminders while the phone sleeps, unless you allow alarms"
+msgstr "Android puede retrasar los recordatorios mientras el teléfono está en reposo, a menos que permitas las alarmas"
+
+#: core/src/sync/http.cc
+msgid "Another device answers at this address. If yours was installed anew, connect it again with its new code"
+msgstr "En esta dirección responde otro dispositivo. Si reinstalaste el tuyo, vuelve a conectarlo con su código nuevo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+msgid "Another folder before the / moves it"
+msgstr "Para moverla, escribe otra carpeta antes de la /"
+
+#: core/src/sync/sync.cc
+msgid "Another one here has the same name with other capitals. Rename that one, and this will arrive."
+msgstr "Aquí hay otro con el mismo nombre y otras mayúsculas. Cámbiale el nombre a ese y este llegará."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Another program changed {0}. What you wrote is in {1}"
+msgstr "Otro programa cambió {0}. Lo que escribiste está en {1}"
+
+#: core/src/sync/sync.cc
+msgid "Another synchronization is running"
+msgstr "Ya hay una sincronización en curso"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Appearance"
+msgstr "Apariencia"
+
+#: core/src/remind.cc
+msgid "At the time"
+msgstr "En el momento"
+
+#: core/src/remind.cc
+msgid "At {0}"
+msgstr "A las {0}"
+
+#: apps/desktop/attach.cc
+#: apps/terminal/folder.cc
+#: core/src/attachments.cc
+msgid "Attachments are limited to 32 MiB"
+msgstr "Los archivos adjuntos pueden pesar hasta 32 MiB"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/about_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Author"
+msgstr "Autor"
+
+#: apps/desktop/main_frame.cc
+#: core/src/sync/status.cc
+msgid "Auto sync off"
+msgstr "Sincronización apagada"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Automatic"
+msgstr "Automática"
+
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Automatic sync"
+msgstr "Sincronización automática"
+
+#: apps/cli/status_command.cc
+msgid "Automatic sync is off"
+msgstr "La sincronización automática está desactivada"
+
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Autosave delay (ms)"
+msgstr "Retraso del autoguardado (ms)"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Parts.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Back"
+msgstr "Atrás"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Backlinks"
+msgstr "Enlaces entrantes"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Backlinks panel"
+msgstr "Panel de enlaces entrantes"
+
+#: core/src/trash_view.cc
+msgid "Before that"
+msgstr "Anteriores"
+
+#: core/src/trash_view.cc
+msgid "Before this version"
+msgstr "Antes de esta versión"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Bold"
+msgstr "Negrita"
+
+#: core/src/sync/auto_sync.cc
+msgid "Both versions were kept of {0} that differed."
+msgstr "Se conservaron ambas versiones de {0} con diferencias."
+
+#: apps/desktop/export.cc
+msgid "Bring Back a Copy"
+msgstr "Restaurar una copia"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Bring Back a Copy..."
+msgstr "Restaurar una copia..."
+
+#: apps/desktop/about_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Build"
+msgstr "Compilación"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Bulleted List"
+msgstr "Lista con viñetas"
+
+#: apps/desktop/format_bar.cc
+msgid "Bulleted list"
+msgstr "Lista con viñetas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Parts.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/desktop/commands.cc
+#: apps/desktop/notes_place.cc
+#: apps/desktop/sync_dialog.cc
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: core/src/sync/vault.cc
+msgid "Cannot derive a key from the passphrase"
+msgstr "No se pudo generar la clave a partir de la frase de contraseña"
+
+#: core/src/sync/vault.cc
+msgid "Cannot initialize cryptography"
+msgstr "No se pudo iniciar el cifrado"
+
+#: core/src/sync/http.cc
+msgid "Cannot listen on {0}"
+msgstr "No se pudo escuchar en {0}"
+
+#: core/src/sync/identity.cc
+msgid "Cannot make or read a certificate"
+msgstr "No se pudo crear o leer el certificado"
+
+#: core/src/markdown_store.cc
+msgid "Cannot open note: {0}"
+msgstr "No se pudo abrir la nota: {0}"
+
+#: apps/terminal/folder.cc
+msgid "Cannot open {0}: {1}"
+msgstr "No se pudo abrir {0}: {1}"
+
+#: core/src/sync/http.cc
+msgid "Cannot reach your always-on device"
+msgstr "No se pudo conectar con tu dispositivo siempre encendido"
+
+#: core/src/markdown_store.cc
+msgid "Cannot read note: {0}"
+msgstr "No se pudo leer la nota: {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/MainActivity.kt
+msgid "Cannot read the file: {0}"
+msgstr "No se pudo leer el archivo: {0}"
+
+#: apps/desktop/attach.cc
+msgid "Cannot read the picture"
+msgstr "No se pudo leer la imagen"
+
+#: core/src/markdown.cc
+#: core/src/wiki_links.cc
+msgid "Cannot read this Markdown"
+msgstr "No se pudo leer este Markdown"
+
+#: apps/desktop/attach.cc
+#: apps/pdf/pdf_command.cc
+#: apps/terminal/folder.cc
+#: core/src/copy.cc
+msgid "Cannot read {0}"
+msgstr "No se pudo leer {0}"
+
+#: apps/remind/background.cc
+msgid "Cannot remove {0}: {1}"
+msgstr "No se pudo borrar {0}: {1}"
+
+#: core/src/files.cc
+msgid "Cannot replace note"
+msgstr "No se pudo reemplazar la nota"
+
+#: apps/cli/main.cc
+msgid "Cannot start the desktop app"
+msgstr "No se pudo iniciar la aplicación de escritorio"
+
+#: apps/cli/main.cc
+msgid "Cannot start {0}: {1}"
+msgstr "No se pudo iniciar {0}: {1}"
+
+#: apps/pdf/pdf_command.cc
+msgid "Cannot write standard output"
+msgstr "No se pudo escribir en la salida estándar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/MainActivity.kt
+msgid "Cannot write the file: {0}"
+msgstr "No se pudo escribir el archivo: {0}"
+
+#: core/src/copy.cc
+#: core/src/pdf_format.cc
+msgid "Cannot write {0}"
+msgstr "No se pudo escribir {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Change Always-On Device"
+msgstr "Cambiar el dispositivo siempre encendido"
+
+#: core/src/sync/status.cc
+msgid "Changes to send"
+msgstr "Cambios por enviar"
+
+#: core/src/sync/setup.cc
+msgid "Check the capital letters. The recovery key that you saved works here too"
+msgstr "Revisa las mayúsculas. También puedes usar la clave de recuperación que guardaste"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Checklist"
+msgstr "Lista de tareas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Choose"
+msgstr "Elegir"
+
+#: apps/desktop/notes_place.cc
+msgid "Choose Another Folder..."
+msgstr "Elegir otra carpeta..."
+
+#: apps/desktop/export.cc
+msgid "Choose Another Place..."
+msgstr "Elegir otra ubicación..."
+
+#: core/src/recovery_sheet.cc
+msgid "Choose Connect an Always-On Device, and paste its connection code."
+msgstr "Elige Conectar un dispositivo siempre encendido y pega su código de conexión."
+
+#: apps/terminal/tui.cc
+msgid "Choose a note first"
+msgstr "Primero elige una nota"
+
+#: core/src/sync/setup.cc
+msgid "Choose a passphrase"
+msgstr "Elige una frase de contraseña"
+
+#: core/src/copy.cc
+msgid "Choose a place outside your notes, or the copy would be one more of their files"
+msgstr "Elige una ubicación fuera de la carpeta de tus notas; si no, la copia quedaría entre ellas"
+
+#: core/src/recovery_sheet.cc
+msgid "Choose a place outside your notes, or the key would go wherever they do"
+msgstr "Elige un lugar fuera de tus notas, o la clave iría a donde vayan ellas"
+
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "Choose a task first"
+msgstr "Primero elige una tarea"
+
+#: apps/desktop/notes_place.cc
+msgid "Choose the folder of your notes"
+msgstr "Elige la carpeta de tus notas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
+msgid "Clear"
+msgstr "Borrar"
+
+#: apps/desktop/main_frame.cc
+msgid "Click to see what to do"
+msgstr "Haz clic para ver qué hacer"
+
+#: apps/desktop/main_frame.cc
+msgid "Click to synchronize now"
+msgstr "Haz clic para sincronizar ahora"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Clock"
+msgstr "Reloj"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/about_dialog.cc
+#: apps/desktop/device_dialog.cc
+#: apps/desktop/devices_dialog.cc
+#: apps/desktop/export.cc
+#: apps/desktop/main_frame.cc
+#: apps/desktop/settings_dialog.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/desktop/top_row.cc
+#: apps/desktop/top_row_windows.cc
+#: apps/terminal/devices_panel.cc
+#: apps/terminal/setup_panel.cc
+msgid "Close"
+msgstr "Cerrar"
+
+#: apps/desktop/find_bar.cc
+msgid "Close (Esc)"
+msgstr "Cerrar (Esc)"
+
+#: apps/desktop/main_frame.cc
+msgid "Close All"
+msgstr "Cerrar todas"
+
+#: core/include/mandua/commands.h
+msgid "Close All Tabs"
+msgstr "Cerrar todas las pestañas"
+
+#: core/include/mandua/commands.h
+msgid "Close Other Tabs"
+msgstr "Cerrar las demás pestañas"
+
+#: apps/desktop/main_frame.cc
+msgid "Close Others"
+msgstr "Cerrar las demás"
+
+#: core/include/mandua/commands.h
+msgid "Close Tab"
+msgstr "Cerrar pestaña"
+
+#: core/include/mandua/commands.h
+msgid "Close Tabs to the Right"
+msgstr "Cerrar las pestañas de la derecha"
+
+#: apps/desktop/main_frame.cc
+msgid "Close to the Right"
+msgstr "Cerrar las de la derecha"
+
+#: apps/desktop/staying.cc
+msgid "Closing the window"
+msgstr "Al cerrar la ventana"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Code"
+msgstr "Código"
+
+#: apps/desktop/main_frame.cc
+msgid "Collapse"
+msgstr "Contraer"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Collapse All Folders"
+msgstr "Contraer todas las carpetas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+msgid "Collapsed"
+msgstr "Contraída"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Column width"
+msgstr "Ancho de columna"
+
+#: core/src/tasks_view.cc
+msgid "Coming up"
+msgstr "Próximas"
+
+#: core/include/mandua/commands.h
+msgid "Command Palette"
+msgstr "Paleta de comandos"
+
+#: apps/desktop/board_panel.cc
+msgid "Commands"
+msgstr "Comandos"
+
+#: apps/desktop/about_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Commit"
+msgstr "Commit"
+
+#: apps/desktop/about_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Compiler"
+msgstr "Compilador"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Connect"
+msgstr "Conectar"
+
+#: core/src/sync/status.cc
+msgid "Connect Again"
+msgstr "Conectar de nuevo"
+
+#: core/src/sync/status.cc
+msgid "Connect again"
+msgstr "Conectar de nuevo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/sync_dialog.cc
+msgid "Connect an Always-On Device"
+msgstr "Conectar un dispositivo siempre encendido"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Connect an Always-On Device..."
+msgstr "Conectar un dispositivo siempre encendido..."
+
+#: core/src/sync/joiner.cc
+msgid "Connect an always-on device first, to have one to share"
+msgstr "Para agregar otro dispositivo, primero conecta uno siempre encendido"
+
+#: core/src/sync/setup.cc
+#: core/src/sync/status.cc
+msgid "Connect this device again"
+msgstr "Conecta de nuevo este dispositivo"
+
+#: core/src/sync/setup.cc
+msgid "Connect your always-on device"
+msgstr "Conecta tu dispositivo siempre encendido"
+
+#: apps/terminal/tui.cc
+msgid "Connect..."
+msgstr "Conectar..."
+
+#: apps/desktop/main_frame.cc
+msgid "Connected to {0}"
+msgstr "Conectado a {0}"
+
+#: apps/cli/main.cc
+msgid "Connected. From now on {0} synchronizes by itself while an app is open."
+msgstr "Conexión lista. A partir de ahora, {0} se sincroniza automáticamente mientras haya una aplicación abierta."
+
+#: apps/desktop/main_frame.cc
+msgid "Connecting"
+msgstr "Conectando"
+
+#: apps/cli/main.cc
+msgid "Connecting {0} to your server."
+msgstr "Conectando {0} a tu servidor."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/cli/sync_command.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Connection code"
+msgstr "Código de conexión"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+#: core/src/sync/auto_sync.cc
+msgid "Contacting your device…"
+msgstr "Conectando con tu dispositivo…"
+
+#: core/src/sync/sync.cc
+msgid "Content needs a newer version of Mandu'a"
+msgstr "El contenido requiere una versión más reciente de Mandu'a"
+
+#: core/src/pdf.cc
+msgid "Contents"
+msgstr "Índice"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Continue"
+msgstr "Continuar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/desktop/board_panel.cc
+#: apps/terminal/tui.cc
+msgid "Continue:"
+msgstr "Continuar:"
+
+#: apps/android/app/src/main/kotlin/app/mandua/MainActivity.kt
+#: apps/desktop/about_dialog.cc
+#: apps/desktop/commands.cc
+#: apps/desktop/device_dialog.cc
+msgid "Copied"
+msgstr "Copiado"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/about_dialog.cc
+#: apps/desktop/device_dialog.cc
+#: apps/desktop/main_frame.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+#: core/include/mandua/commands.h
+msgid "Copy"
+msgstr "Copiar"
+
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Copy Note Path"
+msgstr "Copiar ruta de la nota"
+
+#: apps/desktop/main_frame.cc
+msgid "Copy Path"
+msgstr "Copiar ruta"
+
+#: apps/terminal/tui.cc
+msgid "Copy to bring back:"
+msgstr "Copia para restaurar:"
+
+#: core/src/files.cc
+msgid "Could not create a temporary folder for the note"
+msgstr "No se pudo crear una carpeta temporal para la nota"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+msgid "Create"
+msgstr "Crear"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
+#: apps/desktop/commands.cc
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Create \"{0}\""
+msgstr "Crear \"{0}\""
+
+#: apps/desktop/main_frame.cc
+#: core/src/note_tree.cc
+msgid "Create folder \"{0}\""
+msgstr "Crear la carpeta \"{0}\""
+
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "Create list \"{0}\""
+msgstr "Crear la lista \"{0}\""
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Created folder {0}"
+msgstr "Se creó la carpeta {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Created {0}"
+msgstr "Se creó {0}"
+
+#: apps/terminal/tui.cc
+msgid "Ctrl+P open  Ctrl+F find  Ctrl+T format"
+msgstr "Ctrl+P abrir  Ctrl+F buscar  Ctrl+T formato"
+
+#: apps/terminal/tui.cc
+msgid "Ctrl+Q quit"
+msgstr "Ctrl+Q salir"
+
+#: apps/terminal/tui.cc
+msgid "Ctrl+Z undo"
+msgstr "Ctrl+Z deshacer"
+
+#: apps/android/app/src/main/kotlin/app/mandua/core/Notebook.kt
+#: core/include/mandua/pdf.h
+msgid "Custom"
+msgstr "Personalizado"
+
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Cut"
+msgstr "Cortar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Dark"
+msgstr "Oscuro"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Date..."
+msgstr "Fecha..."
+
+#: apps/desktop/settings_dialog.cc
+msgid "Days"
+msgstr "Días"
+
+#: core/src/date_picker.cc
+msgid "Del"
+msgstr "Supr"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board.cc
+#: core/include/mandua/commands.h
+msgid "Delete Task"
+msgstr "Eliminar tarea"
+
+#: core/src/trash_view.cc
+msgid "Deleted on another device, arrived on {0}"
+msgstr "Se eliminó en otro dispositivo y llegó aquí el {0}"
+
+#: core/src/trash_view.cc
+msgid "Deleted on {0}"
+msgstr "Se eliminó el {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+msgid "Deleted {0}"
+msgstr "Se eliminó {0}"
+
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "Deleted {0}. Ctrl+Z brings it back"
+msgstr "Se eliminó {0}. Ctrl+Z la recupera"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/devices_dialog.cc
+#: apps/terminal/devices_panel.cc
+msgid "Devices"
+msgstr "Dispositivos"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Devices..."
+msgstr "Dispositivos..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DiagramScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Reader.kt
+#: apps/desktop/diagram_view.cc
+#: core/src/pdf.cc
+msgid "Diagram"
+msgstr "Diagrama"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DiagramScreen.kt
+#: apps/desktop/diagram_view.cc
+#: apps/terminal/tui.cc
+msgid "Diagram {0} of {1}"
+msgstr "Diagrama {0} de {1}"
+
+#: core/src/diagram.cc
+msgid "Diagrams are not available"
+msgstr "Los diagramas no están disponibles"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
+#: apps/remind/notifier.cc
+#: core/src/pdf.cc
+msgid "Done"
+msgstr "Completada"
+
+#: core/src/tasks.cc
+msgid "Done. Next: {0}"
+msgstr "Completada. Próxima: {0}"
+
+#: apps/desktop/main_frame.cc
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Duplicate Note"
+msgstr "Duplicar nota"
+
+#: apps/terminal/editor.cc
+msgid "EDIT"
+msgstr "EDITAR"
+
+#: apps/cli/main.cc
+msgid ""
+"Each device needs a new connection code. To get one: mandua server code\n"
+"you@host, or Add Another Device in an app that is connected."
+msgstr ""
+"Cada dispositivo necesita un código de conexión nuevo. Para obtenerlo: mandua\n"
+"server code usuario@equipo, o \"Agregar otro dispositivo\" en una aplicación conectada."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Edit"
+msgstr "Editar"
+
+#: apps/desktop/main_frame.cc
+msgid "Edit Source"
+msgstr "Editar el texto"
+
+#: core/src/sync/status.cc
+msgid "Edited on two devices: your version is in {0}"
+msgstr "Editada en dos dispositivos: tu versión está en {0}"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Editor"
+msgstr "Editor"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Editor font"
+msgstr "Fuente del editor"
+
+#: apps/desktop/trash.cc
+msgid "Empty the trash?"
+msgstr "¿Vaciar la papelera?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/desktop/trash.cc
+msgid "Empty..."
+msgstr "Vaciar..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Encrypt and Connect"
+msgstr "Cifrar y conectar"
+
+#: apps/desktop/board_panel.cc
+msgid "Enter"
+msgstr "Enter"
+
+#: core/src/sync/status.cc
+msgid "Enter Passphrase"
+msgstr "Escribir la frase"
+
+#: core/src/sync/status.cc
+msgid "Enter your passphrase"
+msgstr "Escribe tu frase"
+
+#: core/src/sync/setup.cc
+msgid "Enter your passphrase once"
+msgstr "Escribe tu frase de contraseña una vez"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+msgid "Erase"
+msgstr "Borrar"
+
+#: apps/desktop/trash.cc
+msgid "Erase \"{0}\"?"
+msgstr "¿Borrar \"{0}\"?"
+
+#: apps/terminal/trash_panel.cc
+msgid "Erase everything in the trash of this computer?"
+msgstr "¿Borrar todo lo que hay en la papelera de esta computadora?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Erase from the trash"
+msgstr "Borrar de la papelera"
+
+#: apps/cli/main.cc
+msgid "Erase {0} for good from this computer? [y/N] "
+msgstr "Se borrarán definitivamente de esta computadora: {0}. ¿Continuar? [s/N] "
+
+#: apps/terminal/trash_panel.cc
+msgid "Erase {0} from this computer for good?"
+msgstr "¿Borrar definitivamente {0} de esta computadora?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+msgid "Erase {0} thing for good?"
+msgstr "¿Borrar definitivamente {0} elemento?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+msgid "Erase {0} things for good?"
+msgstr "¿Borrar definitivamente {0} elementos?"
+
+#: apps/desktop/trash.cc
+msgid "Erase {0}?"
+msgstr "¿Borrar {0}?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/desktop/trash.cc
+#: apps/desktop/trash_panel.cc
+msgid "Erase..."
+msgstr "Borrar..."
+
+#: apps/cli/main.cc
+#: apps/desktop/trash.cc
+#: apps/terminal/trash_panel.cc
+msgid "Erased from this computer: {0}"
+msgstr "Se borró de esta computadora: {0}"
+
+#: apps/android/bridge/notebook.cc
+msgid "Erased from this phone: {0}"
+msgstr "Se borró de este teléfono: {0}"
+
+#: apps/terminal/tui.cc
+msgid "Esc back"
+msgstr "Esc volver"
+
+#: apps/terminal/trash_panel.cc
+#: apps/terminal/tui.cc
+msgid "Esc notes"
+msgstr "Esc notas"
+
+#: apps/terminal/tui.cc
+msgid "Esc stop editing"
+msgstr "Esc dejar de editar"
+
+#: core/src/sync/status.cc
+msgid "Everything else is up to date."
+msgstr "Todo lo demás está al día."
+
+#: core/src/copy.cc
+msgid "Everything in the copy was here already"
+msgstr "Todo lo que hay en la copia ya estaba aquí"
+
+#: apps/cli/status_command.cc
+msgid "Everything is fine."
+msgstr "Todo en orden."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
+#: apps/desktop/welcome_panel.cc
+msgid "Everything is here"
+msgstr "Todo está aquí"
+
+#: core/src/sync/status.cc
+msgid "Everything is up to date"
+msgstr "Todo está sincronizado"
+
+#: apps/desktop/main_frame.cc
+msgid "Expand"
+msgstr "Expandir"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+msgid "Expanded"
+msgstr "Expandida"
+
+#: apps/terminal/tui.cc
+msgid "Export for {0} to:"
+msgstr "Exportar ({0}) a:"
+
+#: apps/desktop/export.cc
+msgid "Export to PDF"
+msgstr "Exportar a PDF"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Export to PDF..."
+msgstr "Exportar a PDF..."
+
+#: apps/desktop/export.cc
+msgid "Exported to {0}"
+msgstr "Se exportó a {0}"
+
+#: apps/terminal/tui.cc
+msgid "Exported to {1}, {0} page"
+msgstr "Se exportó a {1} ({0} página)"
+
+#: apps/terminal/tui.cc
+msgid "Exported to {1}, {0} pages"
+msgstr "Se exportó a {1} ({0} páginas)"
+
+#: apps/pdf/pdf_command.cc
+msgid ""
+"Exports a note as a PDF file.\n"
+"\n"
+"  mandua pdf <note> [file]   To that file or folder; - is standard output\n"
+"      --for <what>           page, phone, or custom: .mandua/pdf.json in the\n"
+"                             notes; the last one chosen if it is left out\n"
+"      --format <file>        Another format, as that file\n"
+"      --force                Replace the file if it exists\n"
+"      --notes <folder>       Notes other than those of mandua folder\n"
+"  mandua pdf --defaults      Print a format to start from\n"
+"\n"
+"The note is its name or a Markdown file of any folder.\n"
+msgstr ""
+"Exporta una nota como archivo PDF.\n"
+"\n"
+"  mandua pdf <nota> [archivo]  En ese archivo o carpeta; - es la salida estándar\n"
+"      --for <uso>              page, phone o custom: .mandua/pdf.json en las\n"
+"                               notas; si se omite, lo último elegido\n"
+"      --format <archivo>       Usar el formato de ese archivo\n"
+"      --force                  Reemplazar el archivo si existe\n"
+"      --notes <carpeta>        Notas distintas de las de mandua folder\n"
+"  mandua pdf --defaults        Mostrar un formato de ejemplo\n"
+"\n"
+"Indica la nota por su nombre, o un archivo Markdown de cualquier carpeta.\n"
+
+#: core/include/mandua/commands.h
+msgid "F&ormat"
+msgstr "F&ormato"
+
+#: apps/terminal/tui.cc
+msgid "F1 has what to do with them"
+msgstr "En F1 está lo que puedes hacer con ellas"
+
+#: apps/terminal/tui.cc
+msgid "F12 link"
+msgstr "F12 enlace"
+
+#: apps/terminal/tui.cc
+msgid "F6 pane"
+msgstr "F6 panel"
+
+#: apps/desktop/main_frame.cc
+msgid "File path copied"
+msgstr "Se copió la ruta del archivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+msgid "Find"
+msgstr "Buscar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Find in Note"
+msgstr "Buscar en la nota"
+
+#: apps/desktop/find_bar.cc
+msgid "Find in note"
+msgstr "Buscar en la nota"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
+msgid "Find or create a note"
+msgstr "Busca o crea una nota"
+
+#: apps/desktop/commands.cc
+msgid "Find or create a note, or type > for commands"
+msgstr "Busca o crea una nota, o escribe > para ver comandos"
+
+#: apps/terminal/tui.cc
+msgid "Find:"
+msgstr "Buscar:"
+
+#: core/src/sync/setup.cc
+msgid "First synchronization"
+msgstr "Primera sincronización"
+
+#: apps/cli/status_command.cc
+msgid "Fix: {0}"
+msgstr "Solución: {0}"
+
+#: core/include/mandua/commands.h
+msgid "Focus Next Pane"
+msgstr "Ir al siguiente panel"
+
+#: core/include/mandua/commands.h
+msgid "Focus Sidebar"
+msgstr "Ir a la barra lateral"
+
+#: core/src/markdown_store.cc
+#: core/src/workspace.cc
+msgid "Folder not found: {0}"
+msgstr "No se encontró la carpeta: {0}"
+
+#: apps/terminal/tui.cc
+msgid "Folder of notes:"
+msgstr "Carpeta de notas:"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Follow Link"
+msgstr "Abrir enlace"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Font size"
+msgstr "Tamaño de fuente"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "For the same notes on every device"
+msgstr "Para tener las mismas notas en todos tus dispositivos"
+
+#: core/include/mandua/commands.h
+msgid "Formatting Bar"
+msgstr "Barra de formato"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Formatting bar"
+msgstr "Barra de formato"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: core/src/trash_period.cc
+msgid "From {0} to {1} days"
+msgstr "Entre {0} y {1} días"
+
+#: core/src/sync/devices.cc
+msgid "Give it a name"
+msgstr "Ponle un nombre"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_dialog.cc
+msgid "Hide"
+msgstr "Ocultar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Hide Backlinks"
+msgstr "Ocultar enlaces entrantes"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Hide Markdown symbols away from the cursor"
+msgstr "Oculta los símbolos de Markdown, salvo donde está el cursor"
+
+#: apps/terminal/setup_panel.cc
+msgid "Hide the code"
+msgstr "Ocultar el código"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
+#: core/src/tasks_view.cc
+msgid "Home"
+msgstr "Inicio"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "How many"
+msgstr "Cantidad"
+
+#: core/src/recovery_sheet.cc
+msgid "How to keep it"
+msgstr "Cómo guardarla"
+
+#: core/src/recovery_sheet.cc
+msgid "How to use it"
+msgstr "Cómo usarla"
+
+#: apps/desktop/welcome_panel.cc
+msgid "I already have a folder of notes..."
+msgstr "Ya tengo una carpeta de notas..."
+
+#: apps/terminal/tui.cc
+msgid "I already have notes"
+msgstr "Ya tengo notas"
+
+#: apps/terminal/tui.cc
+msgid "I already use Mandu'a somewhere else"
+msgstr "Ya uso Mandu'a en otro dispositivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
+#: apps/desktop/welcome_panel.cc
+msgid "I already use Mandu'a somewhere else..."
+msgstr "Ya uso Mandu'a en otro dispositivo..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "I saved the recovery key"
+msgstr "Ya guardé la clave de recuperación"
+
+#: apps/desktop/editor.cc
+#: apps/terminal/editor.cc
+msgid "INSERT"
+msgstr "INSERTAR"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
+#: apps/remind/notifier.cc
+msgid "In an hour"
+msgstr "En una hora"
+
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "In notes"
+msgstr "En notas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "In the text"
+msgstr "En el texto"
+
+#: core/src/sync/devices.cc
+msgid "In use lately"
+msgstr "Activo hace poco"
+
+#: core/src/tasks.cc
+msgid "Inbox"
+msgstr "Bandeja de entrada"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Indent"
+msgstr "Aumentar sangría"
+
+#: apps/desktop/attach.cc
+msgid "Insert File"
+msgstr "Insertar archivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Insert File..."
+msgstr "Insertar archivo..."
+
+#: core/src/recovery_sheet.cc
+msgid "Install Mandu'a on a computer or a phone."
+msgstr "Instala Mandu'a en una computadora o un teléfono."
+
+#: core/src/sync/vault.cc
+msgid "Invalid hexadecimal field"
+msgstr "Campo hexadecimal no válido"
+
+#: core/src/sync/changes.cc
+#: core/src/sync/vault.cc
+msgid "Invalid key"
+msgstr "Clave no válida"
+
+#: core/src/markdown_store.cc
+msgid "Invalid note identifier"
+msgstr "Nombre de nota no válido"
+
+#: core/src/sync/http.cc
+msgid "Invalid revision"
+msgstr "Revisión no válida"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Pictures.kt
+msgid "It cannot be drawn"
+msgstr "No se puede dibujar"
+
+#: core/src/sync/sync.cc
+msgid "It cannot be read on this device."
+msgstr "No se puede leer en este dispositivo."
+
+#: apps/desktop/trash.cc
+msgid "It cannot be restored on this computer."
+msgstr "No se podrá restaurar en esta computadora."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+msgid "It cannot be restored on this phone. Other devices keep their own trash."
+msgstr "No se podrá restaurar en este teléfono. Los demás dispositivos tienen su propia papelera."
+
+#: core/src/sync/sync.cc
+msgid "It changed meanwhile, and goes next time."
+msgstr "Cambió mientras tanto; irá la próxima vez."
+
+#: core/src/sync/sync.cc
+msgid "It changed on another device meanwhile, and goes next time."
+msgstr "Cambió mientras tanto en otro dispositivo; irá la próxima vez."
+
+#: core/src/sync/status.cc
+msgid "It could not synchronize"
+msgstr "No se pudo sincronizar"
+
+#: apps/terminal/tui.cc
+msgid "It exists: ⏎ again replaces it"
+msgstr "Ya existe: ⏎ otra vez para reemplazarlo"
+
+#: apps/desktop/notes_place.cc
+msgid "It has {0} note. Nothing is moved or converted. Mandu'a keeps its settings there, in a hidden folder."
+msgstr "Tiene {0} nota. No se moverá ni se convertirá nada. Mandu'a guardará ahí su configuración, en una carpeta oculta."
+
+#: apps/desktop/notes_place.cc
+msgid "It has {0} notes. Nothing is moved or converted. Mandu'a keeps its settings there, in a hidden folder."
+msgstr "Tiene {0} notas. No se moverá ni se convertirá nada. Mandu'a guardará ahí su configuración, en una carpeta oculta."
+
+#: apps/desktop/trash.cc
+msgid "It holds {0}. They cannot be restored on this computer."
+msgstr "Contiene {0}. No se podrán restaurar en esta computadora."
+
+#: apps/desktop/main_frame.cc
+msgid "It holds {0}. You can restore it from the trash."
+msgstr "Contiene {0}. Puedes restaurarla desde la papelera."
+
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "It is in a note, and stays there"
+msgstr "Está en una nota y no se puede mover a una lista"
+
+#: core/src/sync/sync.cc
+msgid "It is larger than {0} MB, so it stays only on this device."
+msgstr "Ocupa más de {0} MB, así que queda solo en este dispositivo."
+
+#: apps/android/bridge/notebook.cc
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+#: core/src/trash_view.cc
+msgid "It is no longer in the trash"
+msgstr "Ya no está en la papelera"
+
+#: core/src/note_versions.cc
+msgid "It stays as {1}, on all your devices. The other one goes to the trash."
+msgstr "Queda como {1} en todos tus dispositivos. La otra va a la papelera."
+
+#: core/src/note_versions.cc
+msgid "It stays as {1}, on all your devices. The other {0} go to the trash."
+msgstr "Queda como {1} en todos tus dispositivos. Las otras {0} van a la papelera."
+
+#: core/include/mandua/sync/devices.h
+msgid "It stops receiving your notes. Those already on it stay there, and whoever gets past its screen lock can read them. You can connect it again whenever you want."
+msgstr "Dejará de recibir tus notas. Las que ya tiene seguirán ahí, y quien logre desbloquearlo podrá leerlas. Puedes volver a conectarlo cuando quieras."
+
+#: core/src/sync/setup.cc
+msgid "It unlocks your notes if you forget the passphrase. It is shown only now, so keep it somewhere safe."
+msgstr "Te permite desbloquear tus notas si olvidas la frase de contraseña. Solo se muestra esta vez, así que guárdala en un lugar seguro."
+
+#: apps/cli/main.cc
+#: core/src/trash_view.cc
+msgid "It was already back: {0}"
+msgstr "Ya se había restaurado: {0}"
+
+#: apps/cli/main.cc
+msgid "It was connected with an earlier version: only your passphrase is needed."
+msgstr "Se conectó con una versión anterior: solo hace falta tu frase de contraseña."
+
+#: core/src/sync/setup.cc
+msgid "It was removed from your devices, so nothing is sent or received. Its notes are still here. To synchronize again, open Add Another Device on one of the others, and paste here the code that it shows."
+msgstr "Se quitó de tus dispositivos, así que no envía ni recibe nada. Sus notas siguen aquí. Para volver a sincronizar, abre Agregar otro dispositivo en uno de los demás y pega aquí el código que muestra."
+
+#: core/src/sync/status.cc
+msgid "It was updated, and asks for it once. Until then nothing is sent or received."
+msgstr "Se actualizó y la pide una sola vez. Hasta entonces no se envía ni se recibe nada."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Italic"
+msgstr "Cursiva"
+
+#: core/src/sync/sync.cc
+msgid "Its name is too long for this device."
+msgstr "Su nombre es demasiado largo para este dispositivo."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Jetpack Compose, AndroidX and Kotlin"
+msgstr "Jetpack Compose, AndroidX y Kotlin"
+
+#: apps/desktop/staying.cc
+msgid "Keep Mandu'a running?"
+msgstr "¿Seguir en segundo plano?"
+
+#: apps/desktop/staying.cc
+msgid "Keep Running"
+msgstr "Seguir en segundo plano"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/version_bar.cc
+msgid "Keep This One..."
+msgstr "Conservar esta..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/commands.cc
+msgid "Keep This Version"
+msgstr "Conservar esta versión"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Keep This Version..."
+msgstr "Conservar esta versión..."
+
+#: apps/desktop/settings_dialog.cc
+msgid "Keep running with the window closed"
+msgstr "Seguir en segundo plano al cerrar la ventana"
+
+#: apps/desktop/sync_dialog.cc
+msgid "Keep running with the window closed, so that devices stay up to date"
+msgstr "Seguir en segundo plano al cerrar la ventana, para mantener los dispositivos al día"
+
+#: apps/terminal/tui.cc
+msgid "Keep this version of {0}, and move the others to the trash?"
+msgstr "¿Conservar esta versión de {0} y mover las otras a la papelera?"
+
+#: core/src/note_versions.cc
+msgid "Keep this version?"
+msgstr "¿Conservar esta versión?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/terminal/tui.cc
+msgid "Language"
+msgstr "Idioma"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Language (after reopening)"
+msgstr "Idioma (se aplica al reabrir)"
+
+#: core/src/trash_view.cc
+msgid "Last 7 days"
+msgstr "Últimos 7 días"
+
+#: core/include/mandua/note_order.h
+msgid "Last changed, newest first"
+msgstr "Último cambio, de reciente a antiguo"
+
+#: core/include/mandua/note_order.h
+msgid "Last changed, oldest first"
+msgstr "Último cambio, de antiguo a reciente"
+
+#: core/src/trash_view.cc
+msgid "Last day"
+msgstr "Último día"
+
+#: apps/desktop/main_frame.cc
+msgid "Last synchronized at {0}"
+msgstr "Última sincronización: {0}"
+
+#: core/src/sync/status.cc
+msgid "Last synchronized today at {0}"
+msgstr "Última sincronización: hoy a las {0}"
+
+#: core/src/sync/status.cc
+msgid "Last synchronized: {0}"
+msgstr "Última sincronización: {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Legal"
+msgstr "Legal"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Letter"
+msgstr "Carta"
+
+#: apps/desktop/about_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Libraries"
+msgstr "Bibliotecas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Licences"
+msgstr "Licencias"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Light"
+msgstr "Claro"
+
+#: core/include/mandua/commands.h
+msgid "Light Theme"
+msgstr "Tema claro"
+
+#: apps/terminal/tui.cc
+msgid "Light theme"
+msgstr "Tema claro"
+
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Line numbers"
+msgstr "Números de línea"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Link"
+msgstr "Enlace"
+
+#: apps/desktop/main_frame.cc
+msgid "Link copied"
+msgstr "Se copió el enlace"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/terminal/tui.cc
+msgid "Linked from"
+msgstr "Enlazada desde"
+
+#: apps/terminal/tui.cc
+msgid "Links to"
+msgstr "Enlaza a"
+
+#: apps/terminal/tui.cc
+msgid "List beside the editor"
+msgstr "Lista junto al editor"
+
+#: core/src/trash_view.cc
+msgid "List of tasks"
+msgstr "Lista de tareas"
+
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "Lists"
+msgstr "Listas"
+
+#: core/include/mandua/commands.h
+msgid "Live Preview"
+msgstr "Vista previa en vivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/commands.cc
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Live preview"
+msgstr "Vista previa en vivo"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/editor.cc
+msgid "Ln {0}, Col {1}"
+msgstr "Lín {0}, Col {1}"
+
+#: apps/desktop/notes_place.cc
+msgid "Look Again"
+msgstr "Volver a buscar"
+
+#: core/src/sync/devices.cc
+msgid "Looking for changes…"
+msgstr "Buscando cambios…"
+
+#: core/src/recovery_sheet.cc
+msgid "Made on {0}."
+msgstr "Hecha el {0}."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Made with"
+msgstr "Hecho con"
+
+#: core/src/about.cc
+msgid "Made with {0} in Paraguay"
+msgstr "Hecho con {0} en Paraguay"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Making a code…"
+msgstr "Generando un código…"
+
+#: apps/cli/main.cc
+msgid ""
+"Mandu'a keeps your notes as Markdown files, on your computers only.\n"
+"\n"
+"  mandua [folder]               Open the terminal app; also mandua tui\n"
+"  mandua gui [folder]           Open the desktop app\n"
+"  mandua folder [folder]        Show or choose the folder of your notes\n"
+"  mandua connect [folder]       Connect it to your server\n"
+"  mandua sync [folder]          Synchronize now\n"
+"  mandua status [folder]        Tell how everything is\n"
+"  mandua pdf <note> [file]      Export a note; see mandua pdf help\n"
+"  mandua copy [file]            Save all your notes to one file\n"
+"  mandua bring-back <file>      Add the notes of such a file; replaces none\n"
+"  mandua trash                  List what is in the trash\n"
+"  mandua trash restore <name>   Put back a note or folder\n"
+"  mandua trash empty [--yes]    Erase all of it for good\n"
+"  mandua today                  List what is due\n"
+"  mandua tasks [list]           List your lists of tasks, or one of them\n"
+"  mandua add <task>             Add a task, such as \"Pay rent friday 9pm\"\n"
+"  mandua remind on|off          Remind of tasks also with Mandu'a closed\n"
+"\n"
+"  mandua agent install          Let AI agents of this computer use the notes\n"
+"  mandua agent install you@host    or those of another\n"
+"      --read-only  --dir <folder there>  --setup  --yes\n"
+"  mandua agent uninstall [you@host]\n"
+"\n"
+"  mandua server install you@host   Install or update a server\n"
+"      --dir <folder there>  --address <host>  --port <n>  --listen <address>\n"
+"  mandua server code|backup|restore|uninstall [you@host]\n"
+"      --file <copy>\n"
+"\n"
+"  mandua mcp [--read-only] [folder]  The MCP server, which agents start\n"
+"  mandua version\n"
+"\n"
+"For scripts:\n"
+"  mandua <folder> list|show|put|delete|restore|search [<note or phrase>]\n"
+"  mandua <folder> sync [setup [<url> [--allow-http]]]\n"
+msgstr ""
+"Mandu'a guarda tus notas como archivos Markdown, solo en tus computadoras.\n"
+"\n"
+"  mandua [carpeta]              Abrir la aplicación de terminal (o mandua tui)\n"
+"  mandua gui [carpeta]          Abrir la aplicación de escritorio\n"
+"  mandua folder [carpeta]       Mostrar o elegir la carpeta de tus notas\n"
+"  mandua connect [carpeta]      Conectarla a tu servidor\n"
+"  mandua sync [carpeta]         Sincronizar ahora\n"
+"  mandua status [carpeta]       Mostrar el estado de todo\n"
+"  mandua pdf <nota> [archivo]   Exportar una nota; ver mandua pdf help\n"
+"  mandua copy [archivo]         Guardar todas tus notas en un archivo\n"
+"  mandua bring-back <archivo>   Agregar las notas de una copia sin reemplazar\n"
+"  mandua trash                  Ver lo que está en la papelera\n"
+"  mandua trash restore <nombre> Restaurar una nota o carpeta\n"
+"  mandua trash empty [--yes]    Borrar todo definitivamente\n"
+"  mandua today                  Mostrar las tareas vencidas y próximas\n"
+"  mandua tasks [lista]          Mostrar tus listas de tareas, o una de ellas\n"
+"  mandua add <tarea>            Agregar una tarea, como \"Pagar el alquiler viernes 9pm\"\n"
+"  mandua remind on|off          Recordar las tareas también con Mandu'a cerrado\n"
+"\n"
+"  mandua agent install          Permitir que los agentes de IA de esta\n"
+"                                computadora usen las notas\n"
+"  mandua agent install usuario@equipo   o los de otra\n"
+"      --read-only  --dir <carpeta remota>  --setup  --yes\n"
+"  mandua agent uninstall [usuario@equipo]\n"
+"\n"
+"  mandua server install usuario@equipo  Instalar o actualizar un servidor\n"
+"      --dir <carpeta remota>  --address <equipo>  --port <n>\n"
+"      --listen <dirección>\n"
+"  mandua server code|backup|restore|uninstall [usuario@equipo]\n"
+"      --file <copia>\n"
+"\n"
+"  mandua mcp [--read-only] [carpeta]  El servidor MCP, que inician los agentes\n"
+"  mandua version\n"
+"\n"
+"Para scripts:\n"
+"  mandua <carpeta> list|show|put|delete|restore|search [<nota o frase>]\n"
+"  mandua <carpeta> sync [setup [<url> [--allow-http]]]\n"
+
+#: core/src/notes_folder.cc
+msgid "Mandu'a looked in {0}. Nothing was deleted. The disk may not be connected, or the folder may have been moved or renamed."
+msgstr "Mandu'a buscó en {0}. No se borró nada. Puede que el disco no esté conectado, o que la carpeta se haya movido o tenga otro nombre."
+
+#: core/src/sync/status.cc
+msgid "Mandu'a needs your passphrase"
+msgstr "Mandu'a necesita tu frase de contraseña"
+
+#: core/src/recovery_sheet.cc
+msgid "Mandu'a recovery sheet"
+msgstr "Hoja de recuperación de Mandu'a"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Margin (mm)"
+msgstr "Margen (mm)"
+
+#: apps/desktop/top_row.cc
+#: apps/desktop/top_row_windows.cc
+msgid "Maximize"
+msgstr "Maximizar"
+
+#: core/src/sync/status.cc
+msgid "Merged {0}"
+msgstr "Combinado: {0}"
+
+#: apps/desktop/top_row.cc
+#: apps/desktop/top_row_windows.cc
+msgid "Minimize"
+msgstr "Minimizar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+msgid "More"
+msgstr "Más"
+
+#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
+msgid "Mouse"
+msgstr "Mouse"
+
+#: apps/terminal/tui.cc
+msgid "Mouse off: the terminal has it"
+msgstr "Mouse: no; ahora lo usa la terminal"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+msgid "Move"
+msgstr "Mover"
+
+#: apps/terminal/tui.cc
+msgid "Move \"{0}\" to trash?"
+msgstr "¿Mover \"{0}\" a la papelera?"
+
+#: apps/terminal/tui.cc
+msgid "Move \"{0}\" with {1} to trash?"
+msgstr "¿Mover \"{0}\" con {1} a la papelera?"
+
+#: core/include/mandua/commands.h
+msgid "Move Tab Left"
+msgstr "Mover pestaña a la izquierda"
+
+#: core/include/mandua/commands.h
+msgid "Move Tab Right"
+msgstr "Mover pestaña a la derecha"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board.cc
+#: core/include/mandua/commands.h
+msgid "Move Task to List..."
+msgstr "Mover tarea a una lista..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/desktop/main_frame.cc
+msgid "Move the folder \"{0}\" to the trash?"
+msgstr "¿Mover la carpeta \"{0}\" a la papelera?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Move to Folder..."
+msgstr "Mover a una carpeta..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board.cc
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Move to Trash"
+msgstr "Mover a la papelera"
+
+#: apps/desktop/main_frame.cc
+msgid "Move to a folder, or name a new one"
+msgstr "Elige una carpeta o escribe el nombre de una nueva"
+
+#: apps/desktop/board.cc
+msgid "Move to a list, or name a new one"
+msgstr "Elige una lista o escribe el nombre de una nueva"
+
+#: apps/terminal/tui.cc
+msgid "Move to:"
+msgstr "Mover a:"
+
+#: apps/terminal/tui.cc
+msgid "Move {0} to {1}"
+msgstr "Mover {0} a {1}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Moved to the trash: {0}"
+msgstr "Se movió a la papelera: {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/board.cc
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Moved to {0}"
+msgstr "Se movió a {0}"
+
+#: apps/terminal/editor.cc
+msgid "NAVIGATE"
+msgstr "NAVEGAR"
+
+#: apps/desktop/editor.cc
+#: apps/terminal/editor.cc
+msgid "NORMAL"
+msgstr "NORMAL"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Name of the device"
+msgstr "Nombre del dispositivo"
+
+#: apps/desktop/main_frame.cc
+msgid "Name the new folder, e.g. projects/2027"
+msgstr "Nombre de la nueva carpeta, p. ej. proyectos/2027"
+
+#: apps/desktop/board.cc
+msgid "Name the new list, e.g. House"
+msgstr "Nombre de la nueva lista, p. ej. Casa"
+
+#: apps/desktop/main_frame.cc
+msgid "Name the new note, e.g. projects/Roadmap"
+msgstr "Nombre de la nueva nota, p. ej. proyectos/Plan"
+
+#: core/include/mandua/note_order.h
+msgid "Name, A to Z"
+msgstr "Nombre, de la A a la Z"
+
+#: core/include/mandua/note_order.h
+msgid "Name, Z to A"
+msgstr "Nombre, de la Z a la A"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "New Folder"
+msgstr "Nueva carpeta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/desktop/main_frame.cc
+msgid "New Folder Here"
+msgstr "Nueva carpeta aquí"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board.cc
+#: core/include/mandua/commands.h
+msgid "New List..."
+msgstr "Nueva lista..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board_panel.cc
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "New Note"
+msgstr "Nueva nota"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/desktop/main_frame.cc
+msgid "New Note Here"
+msgstr "Nueva nota aquí"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "New Task..."
+msgstr "Nueva tarea..."
+
+#: apps/terminal/tui.cc
+msgid "New folder:"
+msgstr "Nueva carpeta:"
+
+#: apps/terminal/tui.cc
+msgid "New list:"
+msgstr "Nueva lista:"
+
+#: apps/desktop/main_frame.cc
+msgid "New name"
+msgstr "Nuevo nombre"
+
+#: apps/terminal/tui.cc
+msgid "New name:"
+msgstr "Nuevo nombre:"
+
+#: apps/terminal/tui.cc
+msgid "New note:"
+msgstr "Nueva nota:"
+
+#: apps/terminal/tui.cc
+msgid "New task:"
+msgstr "Nueva tarea:"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DiagramScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Next"
+msgstr "Siguiente"
+
+#: apps/desktop/find_bar.cc
+msgid "Next (Enter)"
+msgstr "Siguiente (Enter)"
+
+#: apps/cli/main.cc
+msgid "Next 7 days"
+msgstr "Próximos 7 días"
+
+#: core/include/mandua/commands.h
+msgid "Next Tab"
+msgstr "Pestaña siguiente"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Next month"
+msgstr "Mes siguiente"
+
+#: core/src/date_picker.cc
+msgid "Next week"
+msgstr "La semana que viene"
+
+#: core/src/tasks_view.cc
+msgid "Next {0} days"
+msgstr "Próximos {0} días"
+
+#: core/src/remind.cc
+msgid "No"
+msgstr "No"
+
+#: apps/desktop/export.cc
+#: apps/desktop/sync_dialog.cc
+msgid "No app could open {0}"
+msgstr "Ninguna aplicación pudo abrir {0}"
+
+#: apps/terminal/tui.cc
+msgid "No closed tab to reopen"
+msgstr "No hay pestañas cerradas para reabrir"
+
+#: core/src/date_picker.cc
+msgid "No date"
+msgstr "Sin fecha"
+
+#: apps/desktop/file_manager.cc
+msgid "No file manager could be reached"
+msgstr "No se encontró ningún administrador de archivos"
+
+#: core/src/note_tree.cc
+msgid "No folder"
+msgstr "Sin carpeta"
+
+#: core/src/pdf.cc
+msgid "No font has these letters: {0}"
+msgstr "Ninguna fuente incluye estos caracteres: {0}"
+
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "No link at the cursor"
+msgstr "No hay ningún enlace en el cursor"
+
+#: apps/desktop/main_frame.cc
+msgid "No links to this note"
+msgstr "Ninguna nota tiene enlaces a esta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/desktop/find_bar.cc
+#: apps/desktop/trash.cc
+#: apps/terminal/trash_panel.cc
+msgid "No matches"
+msgstr "Sin resultados"
+
+#: apps/terminal/tui.cc
+msgid "No matching notes"
+msgstr "No se encontraron notas"
+
+#: apps/desktop/empty_panel.cc
+#: apps/terminal/tui.cc
+msgid "No note is open"
+msgstr "No hay ninguna nota abierta"
+
+#: apps/terminal/tui.cc
+msgid "No notes yet. Press n."
+msgstr "Aún no hay notas. Crea una con n."
+
+#: apps/desktop/devices_dialog.cc
+msgid "No other device shares your notes yet."
+msgstr "Todavía no compartes tus notas con otro dispositivo."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/desktop/date_dialog.cc
+#: apps/terminal/tui.cc
+#: core/src/date_picker.cc
+msgid "No such date"
+msgstr "No existe esa fecha"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/android/bridge/notebook.cc
+#: apps/desktop/main_frame.cc
+msgid "No such note: {0}"
+msgstr "No existe la nota: {0}"
+
+#: core/src/date_picker.cc
+msgid "No such time"
+msgstr "No existe esa hora"
+
+#: apps/desktop/commands.cc
+#: apps/terminal/editor.cc
+msgid "No task on this line"
+msgstr "No hay ninguna tarea en esta línea"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "No time"
+msgstr "Sin hora"
+
+#: core/src/places.cc
+msgid "Nobody told where to keep files"
+msgstr "No se indicó dónde guardar los archivos"
+
+#: core/src/sync/sync.cc
+msgid "None of your notes are in this folder, so nothing was synchronized or deleted. Is it the right one?"
+msgstr "Ninguna de tus notas está en esta carpeta, así que no se sincronizó ni se eliminó nada. ¿Es la carpeta correcta?"
+
+#: apps/terminal/tui.cc
+#: core/src/vim.cc
+msgid "Not a command: {0}"
+msgstr "No es un comando: {0}"
+
+#: apps/desktop/attach.cc
+msgid "Not a file the app can see: {0} (add its folder to FILES)"
+msgstr "La aplicación no tiene acceso a este archivo: {0} (agrega su carpeta a FILES)"
+
+#: apps/terminal/folder.cc
+msgid "Not a file: {0}"
+msgstr "No es un archivo: {0}"
+
+#: core/src/markdown_store.cc
+msgid "Not a usable folder name: {0}"
+msgstr "Nombre de carpeta no válido: {0}"
+
+#: core/src/diagram.cc
+msgid "Not a valid diagram"
+msgstr "El diagrama no es válido"
+
+#: core/src/diagram.cc
+msgid "Not a valid diagram, line {0}"
+msgstr "El diagrama no es válido (línea {0})"
+
+#: core/src/sync/status.cc
+msgid "Not connected"
+msgstr "Sin conexión"
+
+#: apps/terminal/tui.cc
+msgid "Not found"
+msgstr "No se encontró"
+
+#: core/src/vim.cc
+msgid "Not found: {0}"
+msgstr "No se encontró: {0}"
+
+#: apps/desktop/main_frame.cc
+msgid "Not saved"
+msgstr "Sin guardar"
+
+#: apps/terminal/tui.cc
+msgid "Not saved. Ctrl+Q again discards your edits"
+msgstr "Sin guardar. Ctrl+Q otra vez descarta tus cambios"
+
+#: core/src/sync/devices.cc
+msgid "Not seen yet"
+msgstr "Aún no se ha visto"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Note"
+msgstr "Nota"
+
+#: core/src/markdown_store.cc
+msgid "Note is not a regular file: {0}"
+msgstr "La nota no es un archivo común: {0}"
+
+#: apps/pdf/pdf_command.cc
+#: core/src/workspace.cc
+msgid "Note not found: {0}"
+msgstr "No se encontró la nota: {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/cli/status_command.cc
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
+msgid "Notes"
+msgstr "Notas"
+
+#: apps/desktop/main_frame.cc
+msgid "Notes in {0}"
+msgstr "Notas en {0}"
+
+#: core/src/vim.cc
+msgid "Notes save themselves: u undoes, and :q closes"
+msgstr "Las notas se guardan solas: u deshace y :q cierra"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Notes that link to the open one"
+msgstr "Notas con enlaces a la que está abierta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: core/src/copy.cc
+msgid "Notes {0}"
+msgstr "Notas {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/desktop/trash.cc
+#: apps/terminal/trash_panel.cc
+msgid "Notes, folders and lists that you delete wait here."
+msgstr "Aquí verás las notas, carpetas y listas que elimines."
+
+#: apps/terminal/tui.cc
+msgid "Nothing"
+msgstr "Nada"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Actions.kt
+msgid "Nothing here opens {0}"
+msgstr "Ninguna aplicación puede abrir {0}"
+
+#: core/src/trash_period.cc
+msgid "Nothing in the trash is erased by itself."
+msgstr "Nada se borra automáticamente de la papelera."
+
+#: apps/cli/main.cc
+msgid "Nothing is due"
+msgstr "No hay tareas vencidas ni próximas"
+
+#: core/src/tasks_view.cc
+msgid "Nothing is due later"
+msgstr "No hay tareas próximas"
+
+#: core/src/tasks_view.cc
+msgid "Nothing is due today"
+msgstr "No hay tareas para hoy"
+
+#: apps/terminal/tui.cc
+msgid "Nothing is selected"
+msgstr "No hay nada seleccionado"
+
+#: apps/terminal/tui.cc
+msgid "Nothing matches"
+msgstr "Sin resultados"
+
+#: core/src/tasks_view.cc
+msgid "Nothing to do here"
+msgstr "No hay nada por hacer aquí"
+
+#: core/src/vim.cc
+msgid "Nothing to replace"
+msgstr "No hay nada que reemplazar"
+
+#: apps/cli/main.cc
+msgid "Nothing was erased"
+msgstr "No se borró nada"
+
+#: apps/cli/sync_command.cc
+msgid "Nothing was given for: {0}"
+msgstr "Falta un dato: {0}"
+
+#: apps/cli/main.cc
+msgid "Nothing was moved: the ones in {0} are still there."
+msgstr "No se movió nada: las notas de {0} siguen ahí."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
+msgid "Nothing was ticked. Tap to see it."
+msgstr "No se marcó nada. Toca para ver la tarea."
+
+#: core/src/tasks_view.cc
+msgid "Now"
+msgstr "Ahora"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+msgid "Now it is {0}"
+msgstr "Ahora se llama {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+msgid "Now it is {1}, with the links of {0} note"
+msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} nota"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+msgid "Now it is {1}, with the links of {0} notes"
+msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} notas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Numbered List"
+msgstr "Lista numerada"
+
+#: apps/desktop/format_bar.cc
+msgid "Numbered list"
+msgstr "Lista numerada"
+
+#: core/src/recovery_sheet.cc
+msgid "On paper, with your important documents. Not beside your devices, nor among your notes."
+msgstr "En papel, con tus documentos importantes. No junto a tus dispositivos ni entre tus notas."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "On the Minute"
+msgstr "Avisar a la hora exacta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid ""
+"On the other device choose Connect an Always-On Device and paste this code. It will also ask for the passphrase, or the recovery key.\n"
+"\n"
+"The code connects one device and lasts a day. Until then it is like a password: send it only to yourself."
+msgstr ""
+"En el otro dispositivo, elige \"Conectar un dispositivo siempre encendido\" y pega este código. También te pedirá la frase de contraseña o la clave de recuperación.\n"
+"\n"
+"El código sirve para un solo dispositivo y vence en un día. Hasta entonces, trátalo como una contraseña: envíatelo solo a ti."
+
+#: core/include/mandua/sync/setup.h
+msgid "On the other device, open Connect an Always-On Device and paste this code, then enter your passphrase. The code connects one device and lasts a day. Treat it like a password: send it only through something you trust."
+msgstr "En el otro dispositivo, abre \"Conectar un dispositivo siempre encendido\", pega este código y escribe tu frase de contraseña. El código sirve para un solo dispositivo y vence en un día. Trátalo como una contraseña: envíalo solo por un medio de confianza."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "On this phone, when they are due"
+msgstr "En este teléfono, cuando venzan"
+
+#: apps/terminal/tui.cc
+msgid "Only notes can be copied"
+msgstr "Solo se pueden duplicar notas"
+
+#: apps/desktop/main_frame.cc
+#: core/src/sync/status.cc
+msgid "Only on this computer"
+msgstr "Solo en esta computadora"
+
+#: apps/android/bridge/notebook.cc
+msgid "Only on this phone"
+msgstr "Solo en este teléfono"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "Only one version of {0} is left"
+msgstr "Queda una sola versión de {0}"
+
+#: core/src/vim.cc
+msgid "Only the clipboard register, \"+, is available"
+msgstr "Solo está disponible el registro del portapapeles, \"+"
+
+#: core/src/vim.cc
+msgid "Only the flags g and i are available"
+msgstr "Solo están disponibles las opciones g e i"
+
+#: core/src/trash_period.cc
+msgid "Only when I say so"
+msgstr "Solo manualmente"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Reader.kt
+#: apps/desktop/export.cc
+#: apps/desktop/main_frame.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/desktop/trash.cc
+#: apps/remind/notifier.cc
+msgid "Open"
+msgstr "Abrir"
+
+#: apps/desktop/export.cc
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Open Containing Folder"
+msgstr "Abrir ubicación del archivo"
+
+#: apps/desktop/main_frame.cc
+msgid "Open Folder"
+msgstr "Abrir carpeta"
+
+#: apps/desktop/tray.cc
+msgid "Open Mandu'a"
+msgstr "Abrir Mandu'a"
+
+#: apps/desktop/main_frame.cc
+msgid "Open Notes Folder"
+msgstr "Abrir carpeta de notas"
+
+#: apps/terminal/tui.cc
+msgid "Open a Folder..."
+msgstr "Abrir una carpeta..."
+
+#: apps/desktop/board_panel.cc
+#: apps/desktop/main_frame.cc
+msgid "Open a Note"
+msgstr "Abrir una nota"
+
+#: apps/terminal/tui.cc
+msgid "Open another note first: splitting moves the tab shown"
+msgstr "Primero abre otra nota: al dividir, se mueve la pestaña actual"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/desktop/board.cc
+msgid "Open as a Note"
+msgstr "Abrir como nota"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/desktop/board.cc
+msgid "Open in Its Note"
+msgstr "Abrir en su nota"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Open on Home"
+msgstr "Mostrar Inicio al abrir"
+
+#: apps/desktop/main_frame.cc
+msgid "Open to the Side"
+msgstr "Abrir al lado"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Open {0}"
+msgstr "Abrir {0}"
+
+#: apps/terminal/tui.cc
+msgid "Opened {0}"
+msgstr "Se abrió {0}"
+
+#: apps/terminal/tui.cc
+msgid "Or just press n and write."
+msgstr "O presiona n y empieza a escribir."
+
+#: apps/desktop/trash.cc
+msgid "Other devices keep their own trash."
+msgstr "Los demás dispositivos conservan su propia papelera."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Other..."
+msgstr "Otra opción..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Outdent"
+msgstr "Reducir sangría"
+
+#: apps/cli/main.cc
+#: core/src/tasks_view.cc
+msgid "Overdue"
+msgstr "Vencidas"
+
+#: core/src/dates.cc
+msgid "Overdue {0}"
+msgstr "Venció el {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "PDF files: custom format"
+msgstr "Archivos PDF: formato personalizado"
+
+#: apps/android/app/src/main/kotlin/app/mandua/core/Notebook.kt
+#: core/include/mandua/pdf.h
+msgid "Page"
+msgstr "Página"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Page numbers"
+msgstr "Números de página"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Paper"
+msgstr "Papel"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/cli/sync_command.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Passphrase"
+msgstr "Frase de contraseña"
+
+#: apps/cli/sync_command.cc
+msgid "Passphrase again"
+msgstr "Repite la frase de contraseña"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/cli/sync_command.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Passphrase or recovery key"
+msgstr "Frase de contraseña o clave de recuperación"
+
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Paste"
+msgstr "Pegar"
+
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "Path copied"
+msgstr "Se copió la ruta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/core/Notebook.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+#: core/include/mandua/pdf.h
+msgid "Phone"
+msgstr "Teléfono"
+
+#: core/src/pdf.cc
+msgid "Picture"
+msgstr "Imagen"
+
+#: core/src/sync/http.cc
+msgid "Plain HTTP would expose the token; use https:// or --allow-http"
+msgstr "HTTP sin cifrar expondría el token; usa https:// o --allow-http"
+
+#: apps/cli/sync_command.cc
+msgid "Press Enter once you have saved it."
+msgstr "Presiona Enter cuando la hayas guardado."
+
+#: apps/terminal/main.cc
+msgid "Press Enter to look again, or type the path of another folder:"
+msgstr "Pulsa Enter para volver a buscar, o escribe la ruta de otra carpeta:"
+
+#: apps/terminal/editor.cc
+msgid "Press i to edit"
+msgstr "Presiona i para editar"
+
+#: apps/terminal/tui.cc
+msgid "Press n to write your first note"
+msgstr "Presiona n para escribir tu primera nota"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: core/include/mandua/commands.h
+msgid "Preview"
+msgstr "Vista previa"
+
+#: core/include/mandua/commands.h
+msgid "Preview to the Side"
+msgstr "Vista previa al lado"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DiagramScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Previous"
+msgstr "Anterior"
+
+#: apps/desktop/find_bar.cc
+msgid "Previous (Shift+Enter)"
+msgstr "Anterior (Shift+Enter)"
+
+#: core/include/mandua/commands.h
+msgid "Previous Tab"
+msgstr "Pestaña anterior"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Previous month"
+msgstr "Mes anterior"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Print it and keep it on paper. Then delete the file."
+msgstr "Imprímela y guárdala en papel. Después borra el archivo."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Quick Open"
+msgstr "Abrir rápidamente"
+
+#: apps/desktop/palette.cc
+msgid "Quick open"
+msgstr "Abrir rápidamente"
+
+#: apps/desktop/staying.cc
+#: apps/desktop/tray.cc
+#: core/include/mandua/commands.h
+msgid "Quit"
+msgstr "Salir"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Quote"
+msgstr "Cita"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Read-only"
+msgstr "Solo lectura"
+
+#: apps/terminal/editor.cc
+#: apps/terminal/tui.cc
+msgid "Read-only: not a text note"
+msgstr "Solo lectura: no es una nota de texto"
+
+#: apps/desktop/main_frame.cc
+msgid "Read-only: this file is not UTF-8 text"
+msgstr "Solo lectura: este archivo no es texto UTF-8"
+
+#: apps/desktop/main_frame.cc
+msgid "Reading"
+msgstr "Lectura"
+
+#: core/src/sync/status.cc
+msgid "Received {0}"
+msgstr "Recibido: {0}"
+
+#: core/src/sync/auto_sync.cc
+msgid "Receiving {0} of {1}…"
+msgstr "Recibiendo {0} de {1}…"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
+msgid "Recent"
+msgstr "Recientes"
+
+#: core/src/tasks_view.cc
+msgid "Recent notes"
+msgstr "Notas recientes"
+
+#: apps/desktop/sync_dialog.cc
+msgid "Recovery key copied"
+msgstr "Se copió la clave de recuperación"
+
+#: apps/cli/sync_command.cc
+msgid "Recovery key, shown only now. Keep it somewhere safe:"
+msgstr "Esta es tu clave de recuperación. Solo se muestra esta vez; guárdala en un lugar seguro:"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Redo"
+msgstr "Rehacer"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/desktop/date_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Remind"
+msgstr "Avisar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Remind of tasks"
+msgstr "Recordar las tareas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Reminders"
+msgstr "Recordatorios"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Reminders are off on this phone"
+msgstr "Los recordatorios están desactivados en este teléfono"
+
+#: apps/remind/background.cc
+msgid "Reminders of Mandu'a"
+msgstr "Recordatorios de Mandu'a"
+
+#: apps/remind/background.cc
+msgid "Reminders with Mandu'a closed need it to be installed"
+msgstr "Para recibir recordatorios con Mandu'a cerrado, hay que instalarlo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/devices_dialog.cc
+msgid "Remove"
+msgstr "Quitar"
+
+#: apps/desktop/main_frame.cc
+msgid "Remove Empty Folder"
+msgstr "Eliminar carpeta vacía"
+
+#: core/src/sync/devices.cc
+msgid "Remove this device from another one"
+msgstr "Este dispositivo solo se puede quitar desde otro"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Remove {0}"
+msgstr "Quitar {0}"
+
+#: core/src/sync/devices.cc
+msgid "Remove {0}?"
+msgstr "¿Quitar {0}?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_rows.cc
+msgid "Remove..."
+msgstr "Quitar..."
+
+#: apps/terminal/tui.cc
+msgid "Removed elsewhere: {0}"
+msgstr "Se eliminó en otro lugar: {0}"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Removed folder {0}"
+msgstr "Se eliminó la carpeta {0}"
+
+#: core/src/sync/status.cc
+msgid "Removed {0}"
+msgstr "Eliminado: {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+msgid "Rename"
+msgstr "Renombrar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+msgid "Rename Folder"
+msgstr "Renombrar carpeta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Rename Note"
+msgstr "Renombrar nota"
+
+#: apps/desktop/main_frame.cc
+msgid "Rename Note..."
+msgstr "Renombrar nota..."
+
+#: apps/terminal/tui.cc
+msgid "Rename the folder to move it: / separates folders"
+msgstr "Para mover la carpeta, cámbiale el nombre: / separa las carpetas"
+
+#: apps/desktop/main_frame.cc
+msgid "Rename to \"{0}\""
+msgstr "Renombrar como \"{0}\""
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/desktop/board.cc
+#: apps/desktop/device_rows.cc
+#: apps/desktop/main_frame.cc
+msgid "Rename..."
+msgstr "Renombrar..."
+
+#: apps/desktop/main_frame.cc
+msgid "Renamed to {0}"
+msgstr "Ahora se llama {0}"
+
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Reopen Closed Tab"
+msgstr "Reabrir pestaña cerrada"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Repeat the passphrase"
+msgstr "Repite la frase de contraseña"
+
+#: apps/desktop/find_bar.cc
+msgid "Replace"
+msgstr "Reemplazar"
+
+#: apps/desktop/find_bar.cc
+msgid "Replace All"
+msgstr "Reemplazar todo"
+
+#: core/include/mandua/commands.h
+msgid "Replace in Note..."
+msgstr "Reemplazar en la nota..."
+
+#: apps/desktop/find_bar.cc
+msgid "Replace with"
+msgstr "Reemplazar por"
+
+#: apps/desktop/export.cc
+msgid "Replace {0}?"
+msgstr "¿Reemplazar {0}?"
+
+#: apps/desktop/main_frame.cc
+msgid "Replaced {0} match. Ctrl+Z in the note undoes it"
+msgstr "{0} coincidencia reemplazada. Ctrl+Z en la nota lo deshace"
+
+#: apps/desktop/main_frame.cc
+msgid "Replaced {0} matches. Ctrl+Z in the note undoes it"
+msgstr "{0} coincidencias reemplazadas. Ctrl+Z en la nota lo deshace"
+
+#: core/include/mandua/commands.h
+msgid "Reset Zoom"
+msgstr "Restablecer zoom"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/desktop/main_frame.cc
+#: apps/desktop/trash.cc
+#: apps/desktop/trash_panel.cc
+msgid "Restore"
+msgstr "Restaurar"
+
+#: core/include/mandua/commands.h
+msgid "Restore Last Trashed"
+msgstr "Restaurar lo último eliminado"
+
+#: core/src/trash_view.cc
+msgid "Restored as {0}, because another one has its name"
+msgstr "Se restauró como {0}, porque ya hay otro elemento con su nombre"
+
+#: apps/android/bridge/notebook.cc
+#: apps/cli/main.cc
+#: apps/desktop/commands.cc
+#: apps/desktop/main_frame.cc
+#: apps/desktop/trash.cc
+#: apps/terminal/trash_panel.cc
+#: apps/terminal/tui.cc
+#: core/src/trash_view.cc
+msgid "Restored {0}"
+msgstr "Se restauró {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Reveal Note in Sidebar"
+msgstr "Mostrar nota en la barra lateral"
+
+#: apps/desktop/main_frame.cc
+msgid "Reveal in Sidebar"
+msgstr "Mostrar en la barra lateral"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: core/include/mandua/commands.h
+msgid "Save"
+msgstr "Guardar"
+
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Save Recovery Sheet"
+msgstr "Guardar hoja de recuperación"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+msgid "Save Recovery Sheet..."
+msgstr "Guardar hoja de recuperación..."
+
+#: apps/desktop/export.cc
+msgid "Save a Copy"
+msgstr "Guardar una copia"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Save a Copy..."
+msgstr "Guardar una copia..."
+
+#: apps/terminal/tui.cc
+msgid "Save a copy to:"
+msgstr "Guardar una copia en:"
+
+#: apps/desktop/sync_dialog.cc
+msgid "Save the recovery key first, and say so above."
+msgstr "Primero guarda la clave de recuperación y marca la casilla de arriba."
+
+#: apps/terminal/setup_panel.cc
+msgid "Save the recovery key first, and say so below."
+msgstr "Primero guarda la clave de recuperación y marca la casilla de abajo."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Actions.kt
+msgid "Save the recovery key first, and say so."
+msgstr "Primero guarda la clave de recuperación y marca la casilla."
+
+#: core/src/sync/setup.cc
+msgid "Save your recovery key"
+msgstr "Guarda tu clave de recuperación"
+
+#: apps/android/app/src/main/kotlin/app/mandua/MainActivity.kt
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Saved"
+msgstr "Guardado"
+
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Saved to {0}"
+msgstr "Guardado en {0}"
+
+#: apps/terminal/tui.cc
+msgid "Saved {0}"
+msgstr "Se guardó {0}"
+
+#: apps/desktop/main_frame.cc
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Search All Notes"
+msgstr "Buscar en todas las notas"
+
+#: apps/desktop/main_frame.cc
+msgid "Search notes"
+msgstr "Buscar notas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/desktop/trash.cc
+msgid "Search the trash"
+msgstr "Buscar en la papelera"
+
+#: apps/terminal/trash_panel.cc
+msgid "Search:"
+msgstr "Buscar:"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Section"
+msgstr "Sección"
+
+#: apps/cli/main.cc
+msgid "See mandua help."
+msgstr "Consulta mandua help."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/version_bar.cc
+msgid "See the Other One"
+msgstr "Ver la otra"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "See the Other Version"
+msgstr "Ver la otra versión"
+
+#: core/src/sync/devices.cc
+msgid "Seen {0} day ago"
+msgstr "Activo hace {0} día"
+
+#: core/src/sync/devices.cc
+msgid "Seen {0} days ago"
+msgstr "Activo hace {0} días"
+
+#: core/src/sync/devices.cc
+msgid "Seen {0} h ago"
+msgstr "Activo hace {0} h"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+msgid "Select"
+msgstr "Seleccionar"
+
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Select All"
+msgstr "Seleccionar todo"
+
+#: apps/terminal/tui.cc
+msgid "Select a note to read it"
+msgstr "Selecciona una nota para leerla"
+
+#: core/src/sync/auto_sync.cc
+msgid "Sending {0} of {1}…"
+msgstr "Enviando {0} de {1}…"
+
+#: apps/terminal/setup_panel.cc
+msgid "Sent to the clipboard. If your terminal does not allow it, select it holding Shift."
+msgstr "Se envió al portapapeles. Si tu terminal no lo permite, mantén presionada la tecla Shift y selecciónala."
+
+#: apps/terminal/setup_panel.cc
+msgid "Sent to the clipboard. If your terminal does not allow it, show the code and select it holding Shift."
+msgstr "Se envió al portapapeles. Si tu terminal no lo permite, muestra el código y selecciónalo con la tecla Shift presionada."
+
+#: apps/cli/sync_command.cc
+msgid "Sent {0}, received {1}, conflicts {2}, pending {3}."
+msgstr "Enviados: {0}, recibidos: {1}, conflictos: {2}, pendientes: {3}."
+
+#: apps/cli/status_command.cc
+msgid "Server"
+msgstr "Servidor"
+
+#: apps/cli/sync_command.cc
+msgid "Server token"
+msgstr "Token del servidor"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board.cc
+#: core/include/mandua/commands.h
+msgid "Set Date..."
+msgstr "Asignar fecha..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Set Time"
+msgstr "Asignar hora"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Set Up..."
+msgstr "Configurar..."
+
+#: apps/desktop/date_dialog.cc
+#: apps/desktop/format_bar.cc
+msgid "Set date"
+msgstr "Asignar fecha"
+
+#: apps/cli/sync_command.cc
+msgid "Setting up asks for the connection code of the server, or for its token if a URL is given."
+msgstr "Para configurar la sincronización se pide el código de conexión del servidor, o su token si se indica una URL."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board_panel.cc
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
+msgid "Settings"
+msgstr "Configuración"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Share"
+msgstr "Compartir"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_dialog.cc
+msgid "Show"
+msgstr "Mostrar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Show Backlinks"
+msgstr "Mostrar enlaces entrantes"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Show Diagrams"
+msgstr "Mostrar diagramas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Show in List"
+msgstr "Mostrar en la lista"
+
+#: apps/terminal/setup_panel.cc
+msgid "Show the code"
+msgstr "Mostrar el código"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Show the code that connects it"
+msgstr "Muestra el código para conectarlo"
+
+#: core/include/mandua/commands.h
+msgid "Sidebar"
+msgstr "Barra lateral"
+
+#: core/src/sync/sync.cc
+msgid "Something else here has the same name. Rename it, and this will arrive."
+msgstr "Aquí hay otra cosa con el mismo nombre. Cámbiale el nombre y esto llegará."
+
+#: apps/cli/status_command.cc
+msgid "Something needs your attention."
+msgstr "Hay algo que requiere tu atención."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Sort Notes..."
+msgstr "Ordenar notas..."
+
+#: apps/terminal/tui.cc
+msgid "Sort by:"
+msgstr "Ordenar por:"
+
+#: apps/desktop/commands.cc
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Sorted: {0}"
+msgstr "Orden: {0}"
+
+#: apps/desktop/main_frame.cc
+msgid "Space tick    Enter open    Ctrl+E date    M move to a list"
+msgstr "Espacio marcar    Enter abrir    Ctrl+E fecha    M mover a una lista"
+
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Split Down"
+msgstr "Dividir hacia abajo"
+
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Split Right"
+msgstr "Dividir a la derecha"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
+#: apps/desktop/welcome_panel.cc
+#: apps/terminal/tui.cc
+msgid "Start Here"
+msgstr "Empezar aquí"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Subtitle"
+msgstr "Subtítulo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+msgid "Such as Pay rent friday 9pm"
+msgstr "Por ejemplo: Pagar el alquiler el viernes 9pm"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Sync Now"
+msgstr "Sincronizar ahora"
+
+#: core/src/sync/status.cc
+msgid "Sync error"
+msgstr "Error al sincronizar"
+
+#: core/src/sync/status.cc
+msgid "Sync failed: {0}"
+msgstr "No se pudo sincronizar: {0}"
+
+#: core/src/sync/auto_sync.cc
+msgid "Sync failed: {0}. It will be tried again."
+msgstr "No se pudo sincronizar: {0}. Se volverá a intentar."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Synchronization"
+msgstr "Sincronización"
+
+#: apps/cli/sync_command.cc
+#: core/src/sync/auto_sync.cc
+#: core/src/sync/device_list.cc
+msgid "Synchronization is not set up"
+msgstr "La sincronización no está configurada"
+
+#: core/src/sync/auto_sync.cc
+#: core/src/sync/http.cc
+msgid "Synchronization was cancelled"
+msgstr "Se canceló la sincronización"
+
+#: core/src/sync/devices.cc
+msgid "Synchronize once first, so that the others know this device"
+msgstr "Primero sincroniza una vez, para que los demás reconozcan este dispositivo"
+
+#: core/src/sync/auto_sync.cc
+msgid "Synchronized: {0} received, {1} sent."
+msgstr "Sincronizado. Recibido: {0}; enviado: {1}."
+
+#: apps/desktop/main_frame.cc
+msgid "Synchronizing with {0}"
+msgstr "Sincronizando con {0}"
+
+#: apps/desktop/main_frame.cc
+#: core/src/sync/status.cc
+msgid "Syncing…"
+msgstr "Sincronizando…"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Languages.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/about_dialog.cc
+#: apps/desktop/settings_dialog.cc
+#: core/src/language.cc
+msgid "System"
+msgstr "Sistema"
+
+#: apps/desktop/settings_dialog.cc
+msgid "System title bar (after reopening)"
+msgstr "Barra de título del sistema (se aplica al reabrir)"
+
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Tab width"
+msgstr "Ancho de tabulación"
+
+#: apps/terminal/tui.cc
+msgid "Tab ↑↓ move  ⏎ accept  Esc close"
+msgstr "Tab ↑↓ mover  ⏎ aceptar  Esc cerrar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Table of contents"
+msgstr "Índice"
+
+#: apps/terminal/tui.cc
+msgid "Table {0} of {1}"
+msgstr "Tabla {0} de {1}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Tap a device to rename it."
+msgstr "Toca un dispositivo para cambiarle el nombre."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
+msgid "Tasks"
+msgstr "Tareas"
+
+#: apps/remind/main.cc
+msgid "Tasks remind also when Mandu'a is closed."
+msgstr "Recibirás recordatorios de tus tareas incluso con Mandu'a cerrado."
+
+#: apps/remind/main.cc
+msgid "Tasks remind only while the desktop app is open."
+msgstr "Recibirás recordatorios de tus tareas solo mientras la aplicación de escritorio esté abierta."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Text"
+msgstr "Texto"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+msgid "Text size"
+msgstr "Tamaño del texto"
+
+#: apps/desktop/format_bar.cc
+msgid "Text style"
+msgstr "Estilo de texto"
+
+#: core/src/sync/devices.cc
+msgid "That device is not known any more"
+msgstr "Ya no se reconoce ese dispositivo"
+
+#: apps/cli/status_command.cc
+msgid "That is another folder"
+msgstr "Esa es otra carpeta"
+
+#: core/src/sync/vault.cc
+msgid "That is not a recovery key"
+msgstr "Eso no es una clave de recuperación"
+
+#: core/src/sync/http.cc
+msgid "That is not an address"
+msgstr "Eso no es una dirección"
+
+#: core/src/sync/vault.cc
+msgid "That is not the passphrase of your notes"
+msgstr "Esa no es la frase de contraseña de tus notas"
+
+#: core/src/notes_folder.cc
+msgid "That one has much more than notes. Choose a folder inside it"
+msgstr "Esa carpeta tiene mucho más que notas. Elige una que esté dentro de ella"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
+msgid "That task changed"
+msgstr "Esa tarea cambió"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/board.cc
+#: apps/terminal/tui.cc
+msgid "That task is not there any more"
+msgstr "Esa tarea ya no está ahí"
+
+#: core/src/pdf.cc
+msgid "The PDF could not be made: {0}"
+msgstr "No se pudo crear el PDF: {0}"
+
+#: core/src/sync/http.cc
+msgid "The address does not name a device"
+msgstr "A la dirección le falta el nombre del dispositivo"
+
+#: core/src/sync/http.cc
+msgid "The address must begin with http:// or https://"
+msgstr "La dirección debe comenzar con http:// o https://"
+
+#: core/src/workspace.cc
+msgid "The assets folder holds the attachments"
+msgstr "La carpeta assets contiene los adjuntos"
+
+#: core/src/sync/http.cc
+msgid "The certificate of your always-on device cannot be used"
+msgstr "No se puede usar el certificado de tu dispositivo siempre encendido"
+
+#: core/src/sync/http.cc
+msgid "The certificate of your always-on device is not trusted, so nothing was sent. Connect with a code from it instead"
+msgstr "El certificado de tu dispositivo siempre encendido no es de confianza, así que no se envió nada. Conéctate con un código de ese dispositivo"
+
+#: core/src/sync/connection.cc
+msgid "The connection code is not complete; copy all of it"
+msgstr "El código de conexión está incompleto; cópialo entero"
+
+#: core/src/copy.cc
+msgid "The copy is damaged, so nothing was brought back"
+msgstr "La copia está dañada, así que no se restauró nada"
+
+#: apps/android/bridge/notebook.cc
+msgid "The file cannot be read"
+msgstr "No se pudo leer el archivo"
+
+#: apps/desktop/export.cc
+msgid "The file that is there will be lost."
+msgstr "Se perderá el archivo existente."
+
+#: core/src/trash_view.cc
+msgid "The folder is empty"
+msgstr "La carpeta está vacía"
+
+#: core/src/markdown_store.cc
+msgid "The folder {0} is not empty"
+msgstr "La carpeta {0} no está vacía"
+
+#: core/src/pdf.cc
+msgid "The font {0} is not installed"
+msgstr "La fuente {0} no está instalada"
+
+#: core/src/pdf.cc
+msgid "The fonts of the app are missing"
+msgstr "Faltan las fuentes de la aplicación"
+
+#: core/src/pdf_format.cc
+msgid "The format has no \"{0}\""
+msgstr "El formato no tiene \"{0}\""
+
+#: core/src/pdf_format.cc
+msgid "The format is not valid JSON"
+msgstr "El formato no es JSON válido"
+
+#: core/src/sync/self.cc
+msgid "The key of this device is damaged"
+msgstr "La clave de este dispositivo está dañada"
+
+#: core/src/workspace.cc
+msgid "The name is incomplete"
+msgstr "El nombre está incompleto"
+
+#: core/src/notes_folder.cc
+msgid "The name of the folder has a line break"
+msgstr "El nombre de la carpeta tiene un salto de línea"
+
+#: core/src/markdown_store.cc
+msgid "The notes folder is not a folder"
+msgstr "El lugar de las notas no es una carpeta"
+
+#: apps/cli/sync_command.cc
+#: core/src/sync/setup.cc
+msgid "The passphrases differ"
+msgstr "Las frases de contraseña no coinciden"
+
+#: core/src/workspace.cc
+msgid "The task has no text"
+msgstr "La tarea no tiene texto"
+
+#: core/src/sync/http.cc
+msgid "The token needs at least 16 characters"
+msgstr "El token debe tener al menos 16 caracteres"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/cli/main.cc
+#: apps/desktop/trash.cc
+#: apps/terminal/trash_panel.cc
+msgid "The trash is empty"
+msgstr "La papelera está vacía"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Theme"
+msgstr "Tema"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "There are no diagrams in this note"
+msgstr "Esta nota no tiene diagramas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
+msgid "There are no notes yet."
+msgstr "Aún no hay notas."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
+msgid "There is no account, and nothing is sent to us. If you lose this phone or remove the app, what is only here is lost."
+msgstr "No necesitas una cuenta y no se nos envía nada. Si pierdes este teléfono o desinstalas la aplicación, perderás lo que esté solo aquí."
+
+#: apps/desktop/welcome_panel.cc
+#: apps/terminal/tui.cc
+msgid "There is no account, and nothing is sent to us. Notes are ordinary files in a folder of this computer."
+msgstr "No necesitas una cuenta y no se nos envía nada. Las notas son archivos comunes en una carpeta de esta computadora."
+
+#: apps/pdf/pdf_command.cc
+#: core/src/copy.cc
+#: core/src/notes_folder.cc
+#: core/src/pdf_format.cc
+msgid "There is no folder {0}"
+msgstr "No existe la carpeta {0}"
+
+#: apps/terminal/main.cc
+msgid "There is no folder {0}. Create it? [y/N]"
+msgstr "No existe la carpeta {0}. ¿Crearla? [s/N]"
+
+#: core/src/sync/state.cc
+msgid "There is no lasting place here for the key to the notes. Start Mandu'a with its own commands"
+msgstr "Aquí no hay un lugar permanente para guardar la clave de las notas. Inicia Mandu'a con sus propios comandos"
+
+#: apps/cli/main.cc
+msgid "There is no list with that name"
+msgstr "No hay ninguna lista con ese nombre"
+
+#: apps/terminal/tui.cc
+msgid "There is no room for another pane"
+msgstr "No hay espacio para otro panel"
+
+#: apps/desktop/editor.cc
+#: apps/desktop/markdown_view.cc
+msgid "There is no such note yet. Following the link creates it"
+msgstr "Esa nota todavía no existe. Al seguir el enlace se crea"
+
+#: apps/cli/main.cc
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "There is nothing to restore"
+msgstr "No hay nada que restaurar"
+
+#: apps/cli/main.cc
+msgid "There is nothing with that name in the trash"
+msgstr "No hay nada con ese nombre en la papelera"
+
+#: apps/terminal/tui.cc
+msgid "There is only one pane"
+msgstr "Hay un solo panel"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: core/include/mandua/sync/devices.h
+msgid "These devices share your notes. Each has a complete copy."
+msgstr "Estos dispositivos comparten tus notas. Cada uno tiene una copia completa."
+
+#: apps/cli/sync_command.cc
+msgid "These notes are not connected to an always-on device yet. To do it: mandua connect"
+msgstr "Estas notas aún no están conectadas a un dispositivo siempre encendido. Para hacerlo: mandua connect"
+
+#: apps/desktop/main_frame.cc
+msgid ""
+"These notes are not on any other device\n"
+"Click to connect one"
+msgstr ""
+"Estas notas no están en ningún otro dispositivo\n"
+"Haz clic para conectar uno"
+
+#: apps/cli/main.cc
+msgid "They are on this computer only. To connect them: mandua connect"
+msgstr "Están solo en esta computadora. Para conectarlas: mandua connect"
+
+#: apps/desktop/trash.cc
+msgid "They cannot be restored on this computer."
+msgstr "No se podrán restaurar en esta computadora."
+
+#: apps/terminal/tui.cc
+msgid "They stay here and go nowhere else"
+msgstr "Se guardan aquí y en ningún otro lugar"
+
+#: core/src/trash_period.cc
+msgid "Things in the trash are erased after a year, with a week's notice."
+msgstr "Lo que está en la papelera se borra después de un año, con una semana de aviso previo."
+
+#: core/src/trash_period.cc
+msgid "Things in the trash are erased after {0} days, with a week's notice."
+msgstr "Lo que está en la papelera se borra después de {0} días, con una semana de aviso previo."
+
+#: core/src/sync/setup.cc
+msgid "This code was used already, or is more than a day old. Open Add Another Device on a device that is connected, to get a new one"
+msgstr "Este código ya se usó o tiene más de un día. Abre Agregar otro dispositivo en un dispositivo conectado para obtener uno nuevo"
+
+#: apps/cli/status_command.cc
+#: apps/desktop/welcome_panel.cc
+msgid "This computer"
+msgstr "Esta computadora"
+
+#: core/src/sync/devices.cc
+msgid "This device"
+msgstr "Este dispositivo"
+
+#: core/src/sync/setup.cc
+msgid "This device and your others both have files: they will be combined, and nothing is deleted."
+msgstr "Hay archivos en este dispositivo y en los demás: se combinarán y no se eliminará nada."
+
+#: core/src/sync/devices.cc
+msgid "This device has no key for what is new. Connect it again"
+msgstr "Este dispositivo no tiene la clave del contenido nuevo. Vuelve a conectarlo"
+
+#: core/src/sync/setup.cc
+msgid "This device is connected. From now on it synchronizes by itself, and you can go on working meanwhile."
+msgstr "Este dispositivo ya está conectado. A partir de ahora se sincroniza automáticamente, y puedes seguir trabajando mientras tanto."
+
+#: core/src/sync/http.cc
+msgid "This device was removed. Its notes are still here. To synchronize again, connect it with a new code"
+msgstr "Se quitó este dispositivo. Sus notas siguen aquí. Para volver a sincronizar, conéctalo con un código nuevo"
+
+#: core/src/diagram.cc
+#: core/src/pdf.cc
+msgid "This diagram cannot be drawn"
+msgstr "No se puede dibujar este diagrama"
+
+#: core/src/diagram.cc
+msgid "This diagram is too large to draw"
+msgstr "Este diagrama es demasiado grande para dibujarlo"
+
+#: core/src/pdf.cc
+#: core/src/trash_view.cc
+msgid "This file is not UTF-8 text"
+msgstr "Este archivo no es texto UTF-8"
+
+#: core/src/sync/joiner.cc
+msgid "This folder was set up without a code. Give the other device the same address and token"
+msgstr "Esta carpeta se configuró sin un código. Usa la misma dirección y el mismo token en el otro dispositivo"
+
+#: core/src/copy.cc
+msgid "This is not a copy made by Mandu'a"
+msgstr "Este archivo no es una copia hecha con Mandu'a"
+
+#: core/src/diagram.cc
+msgid "This is not a kind of diagram that Mermaid has"
+msgstr "Mermaid no admite este tipo de diagrama"
+
+#: apps/desktop/trash.cc
+#: apps/terminal/trash_panel.cc
+msgid "This is the trash of this computer only."
+msgstr "Esta papelera es solo de esta computadora."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+msgid "This is the trash of this phone only."
+msgstr "Esta papelera es solo de este teléfono."
+
+#: core/src/recovery_sheet.cc
+msgid "This key opens your notes if you forget the passphrase. Nobody can make another one for you, and Mandu'a shows it only once."
+msgstr "Esta clave abre tus notas si olvidas la frase de contraseña. Nadie puede hacerte otra, y Mandu'a la muestra una sola vez."
+
+#: apps/desktop/commands.cc
+msgid "This note has no diagrams"
+msgstr "Esta nota no tiene diagramas"
+
+#: apps/terminal/tui.cc
+msgid "This note has no diagrams or wide tables"
+msgstr "Esta nota no tiene diagramas ni tablas anchas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "This note has only one version"
+msgstr "Esta nota tiene una sola versión"
+
+#: core/src/note_versions.cc
+msgid "This note has two versions. It was changed in two places at once."
+msgstr "Esta nota tiene dos versiones. Se cambió en dos lugares a la vez."
+
+#: core/src/note_versions.cc
+msgid "This note has {0} versions. It was changed in several places at once."
+msgstr "Esta nota tiene {0} versiones. Se cambió en varios lugares a la vez."
+
+#: apps/terminal/tui.cc
+msgid "This note is no longer there"
+msgstr "Esta nota ya no está"
+
+#: apps/desktop/attach.cc
+msgid "This note is read-only"
+msgstr "Esta nota es de solo lectura"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
+msgid "This phone"
+msgstr "Este teléfono"
+
+#: apps/terminal/tui.cc
+msgid "This task can only be ticked in the editor"
+msgstr "Esta tarea solo se puede marcar en el editor"
+
+#: core/src/sync/setup.cc
+msgid "This version makes sure that only somebody who knows your passphrase can add a device. Enter it here to go on synchronizing. Your notes stay as they are."
+msgstr "Esta versión se asegura de que solo quien conoce tu frase de contraseña pueda agregar un dispositivo. Escríbela aquí para seguir sincronizando. Tus notas quedan como están."
+
+#: core/src/date_picker.cc
+msgid "This weekend"
+msgstr "Este fin de semana"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Those that share your notes"
+msgstr "Los que comparten tus notas"
+
+#: core/include/mandua/commands.h
+msgid "Tick or Untick Task"
+msgstr "Marcar o desmarcar tarea"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/desktop/date_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Time"
+msgstr "Hora"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Time and Reminders..."
+msgstr "Hora y recordatorios..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/format_bar.cc
+#: core/include/mandua/commands.h
+msgid "Title"
+msgstr "Título"
+
+#: core/src/pdf.cc
+msgid "To do"
+msgstr "Pendiente"
+
+#: apps/cli/sync_command.cc
+msgid "To do it: mandua connect"
+msgstr "Para hacerlo: mandua connect"
+
+#: apps/cli/main.cc
+msgid "To use another one: mandua folder <path>"
+msgstr "Para usar otra: mandua folder <ruta>"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/cli/main.cc
+#: core/src/date_picker.cc
+#: core/src/dates.cc
+#: core/src/tasks_view.cc
+#: core/src/trash_view.cc
+msgid "Today"
+msgstr "Hoy"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Toggle Backlinks"
+msgstr "Mostrar u ocultar enlaces entrantes"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Toggle Formatting Bar"
+msgstr "Mostrar u ocultar barra de formato"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Toggle Light Theme"
+msgstr "Activar o desactivar tema claro"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Toggle Live Preview"
+msgstr "Activar o desactivar vista previa en vivo"
+
+#: core/include/mandua/commands.h
+msgid "Toggle Mouse"
+msgstr "Activar o desactivar mouse"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Toggle Preview"
+msgstr "Mostrar u ocultar vista previa"
+
+#: core/include/mandua/commands.h
+msgid "Toggle Sidebar"
+msgstr "Mostrar u ocultar barra lateral"
+
+#: core/include/mandua/commands.h
+msgid "Toggle Vim Mode"
+msgstr "Activar o desactivar modo Vim"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: core/src/date_picker.cc
+#: core/src/dates.cc
+msgid "Tomorrow"
+msgstr "Mañana"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/main_frame.cc
+#: apps/desktop/settings_dialog.cc
+#: apps/desktop/trash.cc
+#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
+msgid "Trash"
+msgstr "Papelera"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_dialog.cc
+#: apps/terminal/setup_panel.cc
+#: core/src/sync/status.cc
+msgid "Try Again"
+msgstr "Intentar de nuevo"
+
+#: apps/cli/sync_command.cc
+msgid "Try again."
+msgstr "Vuelve a intentarlo."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Turn On"
+msgstr "Activar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+msgid "Type It"
+msgstr "Escribir"
+
+#: apps/desktop/date_dialog.cc
+msgid "Type a date, such as fri 9pm, in 3 days or 14 jan"
+msgstr "Escribe una fecha: vie 21:00, en 3 días o 14 ene"
+
+#: core/src/recovery_sheet.cc
+msgid "Type this key where it asks for the passphrase."
+msgstr "Escribe esta clave donde pide la frase de contraseña."
+
+#: apps/desktop/main_frame.cc
+msgid "U restore    Space mark    Delete erase    Esc notes"
+msgstr "U restaurar    Espacio marcar    Supr borrar    Esc notas"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Undo"
+msgstr "Deshacer"
+
+#: core/src/sync/setup.cc
+msgid "Unlock your notes"
+msgstr "Desbloquea tus notas"
+
+#: core/src/sync/devices.cc
+msgid "Unnamed device"
+msgstr "Dispositivo sin nombre"
+
+#: core/src/attachments.cc
+msgid "Unsafe note id"
+msgstr "Nombre de nota no seguro"
+
+#: apps/terminal/tui.cc
+msgid "Unsaved"
+msgstr "Sin guardar"
+
+#: core/src/sync/devices.cc
+#: core/src/sync/status.cc
+msgid "Up to date"
+msgstr "Sincronizado"
+
+#: core/src/sync/status.cc
+msgid "Up to date again"
+msgstr "Sincronizado de nuevo"
+
+#: core/src/sync/status.cc
+msgid "Up to date {0} h ago"
+msgstr "Sincronizado hace {0} h"
+
+#: core/src/sync/status.cc
+msgid "Up to date {0} min ago"
+msgstr "Sincronizado hace {0} min"
+
+#: core/src/sync/status.cc
+msgid "Up to date, {0} sent"
+msgstr "Sincronizado. Enviados: {0}"
+
+#: core/src/tasks_view.cc
+msgid "Upcoming"
+msgstr "Próximas"
+
+#: apps/desktop/notes_place.cc
+msgid "Use This Folder"
+msgstr "Usar esta carpeta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/sync_dialog.cc
+msgid "Use a Code"
+msgstr "Usar un código"
+
+#: apps/terminal/setup_panel.cc
+msgid "Use a connection code instead"
+msgstr "Usar un código de conexión"
+
+#: core/src/sync/vault.cc
+msgid "Use a passphrase of at least 8 characters"
+msgstr "La frase de contraseña debe tener al menos 8 caracteres"
+
+#: apps/desktop/welcome_panel.cc
+msgid "Use it on this computer"
+msgstr "Usar en esta computadora"
+
+#: apps/desktop/notes_place.cc
+msgid "Use this folder"
+msgstr "Usar esta carpeta"
+
+#: apps/desktop/notes_place.cc
+msgid "Use {0}?"
+msgstr "¿Usar {0}?"
+
+#: apps/desktop/editor.cc
+#: apps/terminal/editor.cc
+msgid "VISUAL"
+msgstr "VISUAL"
+
+#: apps/desktop/editor.cc
+#: apps/terminal/editor.cc
+msgid "VISUAL LINE"
+msgstr "VISUAL LÍNEA"
+
+#: apps/desktop/about_dialog.cc
+msgid "Version"
+msgstr "Versión"
+
+#: core/include/mandua/commands.h
+msgid "Vim Mode"
+msgstr "Modo Vim"
+
+#: apps/desktop/commands.cc
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Vim mode"
+msgstr "Modo Vim"
+
+#: core/src/trash_view.cc
+msgid "Was in no folder"
+msgstr "No estaba en ninguna carpeta"
+
+#: core/src/trash_view.cc
+msgid "Was in {0}"
+msgstr "Estaba en {0}"
+
+#: core/src/sync/vault.cc
+msgid "What arrived is damaged, and was not used"
+msgstr "Lo que llegó está dañado y no se usó"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "What was deleted, to restore or erase it"
+msgstr "Lo que eliminaste, para restaurarlo o borrarlo definitivamente"
+
+#: apps/desktop/diagram_view.cc
+msgid "Wheel or + - to zoom, drag to move, 0 to fit"
+msgstr "Rueda o + - para acercar o alejar, arrastra para mover, 0 para ajustar"
+
+#: apps/desktop/diagram_view.cc
+msgid "Wheel or + - to zoom, drag to move, 0 to fit, Tab for the next"
+msgstr "Rueda o + - para acercar o alejar, arrastra para mover, 0 para ajustar, Tab para el siguiente"
+
+#: apps/desktop/export.cc
+msgid "Where to export"
+msgstr "Dónde exportar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "While the app is open, and every now and then when it is not"
+msgstr "Con la aplicación abierta y, de vez en cuando, también cerrada"
+
+#: core/src/recovery_sheet.cc
+msgid "Whoever has it and one of your devices or connection codes can read all your notes."
+msgstr "Quien la tenga, junto con uno de tus dispositivos o códigos de conexión, puede leer todas tus notas."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: core/include/mandua/copy.h
+msgid "Whoever opens this file can read your notes. Keep it somewhere other than this device."
+msgstr "Cualquiera que abra este archivo podrá leer tus notas. Guárdalo fuera de este dispositivo."
+
+#: apps/terminal/editor.cc
+#: apps/terminal/preview.cc
+msgid "Wider than this window: z shows it whole"
+msgstr "Más ancho que esta ventana: z lo muestra entero"
+
+#: core/src/trash_view.cc
+msgid "Will be erased on {0}"
+msgstr "Se borrará el {0}"
+
+#: core/src/sync/sync.cc
+msgid "Windows does not allow this name."
+msgstr "Windows no permite este nombre."
+
+#: apps/desktop/settings_dialog.cc
+#: apps/terminal/tui.cc
+msgid "Word wrap"
+msgstr "Ajuste de línea"
+
+#: core/src/tasks_view.cc
+msgid "Yesterday"
+msgstr "Ayer"
+
+#: core/src/sync/status.cc
+msgid "You can go on writing."
+msgstr "Puedes seguir escribiendo."
+
+#: core/src/sync/status.cc
+msgid "You can go on writing. {0} change will be sent as soon as it answers."
+msgstr "Puedes seguir escribiendo. {0} cambio se enviará en cuanto responda."
+
+#: core/src/sync/status.cc
+msgid "You can go on writing. {0} changes will be sent as soon as it answers."
+msgstr "Puedes seguir escribiendo. {0} cambios se enviarán en cuanto responda."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
+msgid "You have tasks with an hour. Let Mandu'a remind you of them?"
+msgstr "Tienes tareas con hora. ¿Quieres que Mandu'a te las recuerde?"
+
+#: core/src/sync/setup.cc
+msgid "Your always-on device already holds notes. Enter their passphrase to add this device."
+msgstr "Tu dispositivo siempre encendido ya tiene notas. Escribe la frase de contraseña de esas notas para agregar este dispositivo."
+
+#: core/src/sync/vault.cc
+msgid "Your always-on device already holds the notes of another folder. Use a device that holds none."
+msgstr "Tu dispositivo siempre encendido ya guarda las notas de otra carpeta. Usa uno que no guarde ninguna."
+
+#: core/src/sync/http.cc
+msgid "Your always-on device answered {0}"
+msgstr "Tu dispositivo siempre encendido respondió {0}"
+
+#: core/src/sync/devices.cc
+msgid "Your always-on device cannot be reached. The others will appear when it can."
+msgstr "No se pudo conectar con tu dispositivo siempre encendido. Los demás aparecerán cuando haya conexión."
+
+#: core/src/sync/devices.cc
+msgid "Your always-on device cannot be reached. This is the list from {0}."
+msgstr "No se pudo conectar con tu dispositivo siempre encendido. Esta es la lista de las {0}."
+
+#: core/src/sync/devices.cc
+msgid "Your always-on device cannot be reached. This is the list of {0}."
+msgstr "No se pudo conectar con tu dispositivo siempre encendido. Esta es la lista del {0}."
+
+#: core/src/sync/status.cc
+msgid "Your always-on device does not answer. It may be off, or you may be away from its network."
+msgstr "Tu dispositivo siempre encendido no responde. Puede estar apagado, o quizás estás fuera de su red."
+
+#: core/src/sync/vault.cc
+msgid "Your always-on device does not know of a device that was removed. Was it restored from a backup? Remove that device again, and use a new code"
+msgstr "Quitaste un dispositivo, pero tu dispositivo siempre encendido no lo tiene registrado. ¿Se restauró desde un respaldo? Vuelve a quitar ese dispositivo y usa un código nuevo"
+
+#: core/src/sync/http.cc
+msgid "Your always-on device does not know this one. A code connects one device and lasts a day: connect again with a new one"
+msgstr "Tu dispositivo siempre encendido no reconoce a este. Cada código sirve para un solo dispositivo y vence en un día: vuelve a conectarte con uno nuevo"
+
+#: core/src/sync/http.cc
+msgid "Your always-on device has an earlier version of Mandu'a. Update it first"
+msgstr "Tu dispositivo siempre encendido tiene una versión anterior de Mandu'a. Actualízalo primero"
+
+#: core/src/sync/vault.cc
+msgid "Your always-on device has its data in a form from before version 0.1.0, which is not read any more. Set it up anew: your notes are on your devices"
+msgstr "Tu dispositivo siempre encendido tiene sus datos en un formato anterior a la versión 0.1.0, que ya no se lee. Configúralo de nuevo: tus notas están en tus dispositivos"
+
+#: core/src/sync/connection.cc
+msgid "Your always-on device has no connection code"
+msgstr "Tu dispositivo siempre encendido no tiene código de conexión"
+
+#: core/src/sync/sync.cc
+msgid "Your always-on device has other notes now. Connect again"
+msgstr "Tu dispositivo siempre encendido ahora tiene otras notas. Vuelve a conectarte"
+
+#: core/src/sync/joiner.cc
+msgid "Your always-on device has the passphrase that you gave before. Enter that one"
+msgstr "Tu dispositivo siempre encendido tiene la frase de contraseña que diste antes. Escribe esa"
+
+#: core/src/sync/vault.cc
+msgid "Your always-on device holds no notes yet"
+msgstr "Tu dispositivo siempre encendido aún no guarda notas"
+
+#: core/src/sync/devices.cc
+#: core/src/sync/joiner.cc
+msgid "Your always-on device is busy; try again in a while"
+msgstr "Tu dispositivo siempre encendido está ocupado; inténtalo de nuevo en un rato"
+
+#: apps/cli/sync_command.cc
+msgid "Your always-on device is new. Choose a passphrase: it encrypts your notes, and your other devices will ask for it."
+msgstr "Tu dispositivo siempre encendido es nuevo. Elige una frase de contraseña: con ella se cifran tus notas, y tus otros dispositivos te la pedirán."
+
+#: core/src/sync/setup.cc
+msgid "Your always-on device is new. The passphrase encrypts your notes, and it never learns it. Your other devices will ask for it."
+msgstr "Tu dispositivo siempre encendido es nuevo. Tus notas se cifran con la frase de contraseña, que ese dispositivo nunca llega a conocer. Tus otros dispositivos te la pedirán."
+
+#: core/src/sync/device_list.cc
+msgid "Your always-on device needs an update to tell which devices use it"
+msgstr "Tu dispositivo siempre encendido necesita una actualización para decir qué dispositivos lo usan"
+
+#: core/src/sync/sync.cc
+msgid "Your always-on device refuses this one, and does not prove that another of your devices removed it"
+msgstr "Tu dispositivo siempre encendido rechaza a este, pero no demuestra que lo haya quitado otro de tus dispositivos"
+
+#: core/src/sync/changes.cc
+#: core/src/sync/devices.cc
+msgid "Your always-on device returned a key that none of your devices made"
+msgstr "Tu dispositivo siempre encendido devolvió una clave que no creó ninguno de tus dispositivos"
+
+#: core/src/sync/sync.cc
+msgid "Your always-on device sent an unsafe file name"
+msgstr "Tu dispositivo siempre encendido envió un nombre de archivo no seguro"
+
+#: core/src/sync/sync.cc
+#: core/src/sync/versions.cc
+msgid "Your always-on device sent something that cannot be read"
+msgstr "Tu dispositivo siempre encendido envió algo que no se puede leer"
+
+#: apps/desktop/main_frame.cc
+msgid "Your last edits could not be saved. Discard them?"
+msgstr "No se pudieron guardar tus últimos cambios. ¿Quieres descartarlos?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
+#: apps/desktop/welcome_panel.cc
+#: apps/terminal/tui.cc
+msgid "Your notes and tasks live with you"
+msgstr "Tus notas y tareas se quedan contigo"
+
+#: apps/terminal/setup_panel.cc
+msgid "Your notes are being encrypted, one moment."
+msgstr "Se están cifrando tus notas. Espera un momento."
+
+#: apps/cli/main.cc
+msgid "Your notes are now those in {0}."
+msgstr "Ahora tus notas son las de {0}."
+
+#: core/src/sync/status.cc
+msgid "Your notes are safe on this device."
+msgstr "Tus notas están a salvo en este dispositivo."
+
+#: apps/cli/main.cc
+#: apps/desktop/notes_place.cc
+#: apps/terminal/main.cc
+#: core/src/markdown_store.cc
+msgid "Your notes folder is not here"
+msgstr "Tu carpeta de notas no está aquí"
+
+#: apps/desktop/welcome_panel.cc
+msgid "Your notes stay here and go nowhere else. You can connect another device any day."
+msgstr "Tus notas se guardan aquí y en ningún otro lugar. Puedes conectar otro dispositivo cuando quieras."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "Your notes, on your devices, encrypted end to end."
+msgstr "Tus notas, en tus dispositivos, con cifrado de extremo a extremo."
+
+#: apps/desktop/staying.cc
+msgid "Your other devices stay up to date with this computer while it runs, also with its window closed. To see it again, use its icon beside those of the system, or open it as always. You can change this in the settings."
+msgstr "Mientras Mandu'a siga en segundo plano, tus otros dispositivos se mantendrán al día con esta computadora, aunque la ventana esté cerrada. Para volver a verla, usa el ícono de Mandu'a, junto a los del sistema, o abre la aplicación como siempre. Puedes cambiar esto en la configuración."
+
+#: apps/desktop/settings_dialog.cc
+msgid "Zoom"
+msgstr "Zoom"
+
+#: core/include/mandua/commands.h
+msgid "Zoom In"
+msgstr "Acercar"
+
+#: core/include/mandua/commands.h
+msgid "Zoom Out"
+msgstr "Alejar"
+
+#: apps/desktop/main_frame.cc
+msgid "Zoom {0}"
+msgstr "Zoom {0}"
+
+#: core/src/pdf.cc
+msgid "[image: {0}]"
+msgstr "[imagen: {0}]"
+
+#: apps/cli/main.cc
+msgid "`{0}` is neither a command nor a folder"
+msgstr "`{0}` no es un comando ni una carpeta"
+
+#: core/src/repeat.cc
+msgid "a day after it is done"
+msgstr "un día después de completarla"
+
+#: core/src/files.cc
+msgid "a folder has its name"
+msgstr "una carpeta tiene su nombre"
+
+#: core/src/repeat.cc
+msgid "a month after it is done"
+msgstr "un mes después de completarla"
+
+#: core/src/repeat.cc
+msgid "a week after it is done"
+msgstr "una semana después de completarla"
+
+#: core/src/repeat.cc
+msgid "a year after it is done"
+msgstr "un año después de completarla"
+
+#: apps/terminal/tui.cc
+msgid "any key goes back"
+msgstr "cualquier tecla para volver"
+
+#: apps/terminal/tui.cc
+msgid "any other key goes back"
+msgstr "cualquier otra tecla vuelve"
+
+#: core/include/mandua/pdf.h
+msgid "as in the settings"
+msgstr "según la configuración"
+
+#: core/src/attachments.cc
+msgid "assets is not a folder"
+msgstr "assets no es una carpeta"
+
+#: core/src/date_picker.cc
+msgid "before"
+msgstr "antes"
+
+#: core/src/date_picker.cc
+msgid "before, at {0}"
+msgstr "antes, a las {0}"
+
+#: apps/desktop/settings_dialog.cc
+msgid "blue"
+msgstr "azul"
+
+#: apps/terminal/tui.cc
+msgid "bold"
+msgstr "negrita"
+
+#: core/src/live_view.cc
+msgid "cannot read Markdown"
+msgstr "no se pudo leer el Markdown"
+
+#: apps/cli/status_command.cc
+msgid "check that its computer is on and in reach. If it has a new address: mandua connect{0}"
+msgstr "revisa que su computadora esté encendida y conectada a la red. Si cambió de dirección: mandua connect{0}"
+
+#: apps/terminal/tui.cc
+msgid "checklist"
+msgstr "tareas"
+
+#: apps/terminal/tui.cc
+msgid "code"
+msgstr "código"
+
+#: apps/cli/sync_command.cc
+msgid "conflict"
+msgstr "conflicto"
+
+#: apps/desktop/settings_dialog.cc
+msgid "coral"
+msgstr "coral"
+
+#: apps/terminal/tui.cc
+msgid "dark"
+msgstr "oscuro"
+
+#: core/src/date_picker.cc
+msgid "days"
+msgstr "días"
+
+#: apps/cli/status_command.cc
+msgid "does not use Mandu'a (mandua agent install adds it)"
+msgstr "no usa Mandu'a (mandua agent install lo agrega)"
+
+#: core/src/repeat.cc
+msgid "every day"
+msgstr "cada día"
+
+#: core/src/repeat.cc
+msgid "every month"
+msgstr "cada mes"
+
+#: core/src/repeat.cc
+msgid "every week"
+msgstr "cada semana"
+
+#: core/src/repeat.cc
+msgid "every year"
+msgstr "cada año"
+
+#: core/src/repeat.cc
+msgid "every {0} days"
+msgstr "cada {0} días"
+
+#: core/src/repeat.cc
+msgid "every {0} months"
+msgstr "cada {0} meses"
+
+#: core/src/repeat.cc
+msgid "every {0} weeks"
+msgstr "cada {0} semanas"
+
+#: core/src/repeat.cc
+msgid "every {0} years"
+msgstr "cada {0} años"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
+#: apps/terminal/tui.cc
+msgid "fri 9pm, in 3 days, 14 jan"
+msgstr "vie 21:00, en 3 días, 14 ene"
+
+#: apps/desktop/settings_dialog.cc
+msgid "green"
+msgstr "verde"
+
+#: core/src/date_picker.cc
+msgid "hours"
+msgstr "horas"
+
+#: apps/terminal/tui.cc
+msgid "i edit  Esc back"
+msgstr "i editar  Esc volver"
+
+#: apps/terminal/tui.cc
+msgid "italic"
+msgstr "cursiva"
+
+#: core/src/files.cc
+msgid "its folder cannot be written to"
+msgstr "no se puede escribir en su carpeta"
+
+#: core/src/files.cc
+msgid "its folder is not there"
+msgstr "su carpeta no está"
+
+#: apps/cli/status_command.cc
+msgid "its program is not on this computer: {0}"
+msgstr "su programa no está en esta computadora: {0}"
+
+#: apps/terminal/tui.cc
+msgid "l links  Ctrl+P open  > commands  q quit"
+msgstr "l enlaces  Ctrl+P abrir  > comandos  q salir"
+
+#: apps/terminal/tui.cc
+msgid "light"
+msgstr "claro"
+
+#: apps/terminal/tui.cc
+msgid "link"
+msgstr "enlace"
+
+#: apps/terminal/tui.cc
+msgid "list"
+msgstr "lista"
+
+#: apps/cli/status_command.cc
+msgid "mandua folder <folder>, to choose where your notes are"
+msgstr "mandua folder <carpeta> para elegir dónde están tus notas"
+
+#: apps/cli/sync_command.cc
+msgid "merged"
+msgstr "combinado"
+
+#: core/src/date_picker.cc
+msgid "minutes"
+msgstr "minutos"
+
+#: core/src/remind.cc
+msgid "no reminder"
+msgstr "sin recordatorio"
+
+#: apps/desktop/date_dialog.cc
+#: apps/terminal/tui.cc
+msgid "none"
+msgstr "ninguna"
+
+#: apps/cli/status_command.cc
+msgid "none: these notes are on this computer only"
+msgstr "ninguno: estas notas están solo en esta computadora"
+
+#: apps/cli/sync_command.cc
+msgid "not synchronized"
+msgstr "sin sincronizar"
+
+#: apps/terminal/tui.cc
+msgid "numbers"
+msgstr "números"
+
+#: apps/terminal/tui.cc
+msgid "o as a note"
+msgstr "o como nota"
+
+#: apps/terminal/tui.cc
+msgid "off"
+msgstr "no"
+
+#: apps/terminal/tui.cc
+msgid "on"
+msgstr "sí"
+
+#: apps/desktop/settings_dialog.cc
+msgid "orange"
+msgstr "naranja"
+
+#: apps/terminal/tui.cc
+msgid "p preview"
+msgstr "p vista previa"
+
+#: apps/terminal/tui.cc
+msgid "p source  PgUp/PgDn scroll  z diagrams"
+msgstr "p texto  RePág/AvPág mover  z diagramas"
+
+#: apps/terminal/tui.cc
+msgid "p source  z diagrams"
+msgstr "p texto  z diagramas"
+
+#: apps/terminal/tui.cc
+msgid "quote"
+msgstr "cita"
+
+#: apps/terminal/devices_panel.cc
+msgid "r rename   d remove   a add   Esc close"
+msgstr "r renombrar   d quitar   a agregar   Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "r rename  d trash"
+msgstr "r renombrar  d papelera"
+
+#: apps/cli/sync_command.cc
+msgid "received"
+msgstr "recibido"
+
+#: core/src/remind.cc
+msgid "reminds at the time"
+msgstr "avisa en el momento"
+
+#: core/src/remind.cc
+msgid "reminds at {0}"
+msgstr "avisa a las {0}"
+
+#: core/src/remind.cc
+msgid "reminds {0} before"
+msgstr "avisa {0} antes"
+
+#: apps/desktop/export.cc
+msgid "replaces the file"
+msgstr "reemplaza el archivo"
+
+#: apps/terminal/tui.cc
+msgid "s connect"
+msgstr "s conectar"
+
+#: apps/terminal/tui.cc
+msgid "s sync"
+msgstr "s sincronizar"
+
+#: apps/terminal/tui.cc
+msgid "section"
+msgstr "sección"
+
+#: apps/cli/sync_command.cc
+msgid "sent"
+msgstr "enviado"
+
+#: apps/terminal/tui.cc
+msgid "set up…"
+msgstr "configurar…"
+
+#: apps/terminal/tui.cc
+msgid "subtitle"
+msgstr "subtítulo"
+
+#: apps/terminal/tui.cc
+msgid "system"
+msgstr "sistema"
+
+#: apps/terminal/tui.cc
+msgid "text"
+msgstr "texto"
+
+#: apps/desktop/main_frame.cc
+msgid "the always-on device"
+msgstr "el dispositivo siempre encendido"
+
+#: apps/cli/main.cc
+msgid "the desktop app is not installed"
+msgstr "la aplicación de escritorio no está instalada"
+
+#: apps/cli/main.cc
+msgid "the desktop app needs a graphical session"
+msgstr "la aplicación de escritorio necesita una sesión gráfica"
+
+#: core/src/files.cc
+msgid "the disk is full"
+msgstr "el disco está lleno"
+
+#: apps/terminal/tui.cc
+msgid "the top"
+msgstr "la carpeta principal"
+
+#: apps/cli/main.cc
+msgid "there is no `{0} {1}`"
+msgstr "no existe `{0} {1}`"
+
+#: apps/cli/main.cc
+#: apps/pdf/pdf_command.cc
+msgid "there is no option {0}"
+msgstr "no existe la opción {0}"
+
+#: apps/cli/main.cc
+msgid "this needs the whole program, as it is installed"
+msgstr "para esto hace falta el programa completo, tal como se instala"
+
+#: apps/terminal/tui.cc
+msgid "tick"
+msgstr "marcar"
+
+#: apps/terminal/tui.cc
+msgid "title"
+msgstr "título"
+
+#: core/include/mandua/pdf.h
+msgid "to print, or for a computer"
+msgstr "para imprimir o para una computadora"
+
+#: core/include/mandua/pdf.h
+msgid "to read on a phone"
+msgstr "para leer en un teléfono"
+
+#: apps/cli/sync_command.cc
+msgid "trashed"
+msgstr "papelera"
+
+#: apps/terminal/trash_panel.cc
+#: apps/terminal/tui.cc
+msgid "type to filter  ↑↓ select  ⏎ keep  Esc clear"
+msgstr "escribe para filtrar  ↑↓ elegir  ⏎ aplicar  Esc limpiar"
+
+#: apps/terminal/tui.cc
+msgid "type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close"
+msgstr "escribe para filtrar  ↑↓ elegir  ⏎ abrir o insertar  ⌫ subir  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "type to find a folder or name a new one  ⏎ accept  Esc close"
+msgstr "escribe para buscar una carpeta o crear otra  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "type to find a list or name a new one  ⏎ accept  Esc close"
+msgstr "escribe una lista o el nombre de una nueva  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close"
+msgstr "escribe para buscar  > comandos  ↑↓ elegir  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "u restore  Esc dismiss"
+msgstr "u restaurar  Esc cerrar"
+
+#: apps/terminal/trash_panel.cc
+msgid "u restore  Space mark  d erase  e empty  / search  Esc notes"
+msgstr "u restaurar  Espacio marcar  d borrar  e vaciar  / buscar  Esc notas"
+
+#: apps/terminal/tui.cc
+msgid "u undo"
+msgstr "u deshacer"
+
+#: apps/cli/status_command.cc
+msgid "uses {0}, and can change notes"
+msgstr "usa {0}, y puede cambiar notas"
+
+#: apps/cli/status_command.cc
+msgid "uses {0}, and can only read"
+msgstr "usa {0}, y solo puede leer"
+
+#: apps/desktop/settings_dialog.cc
+msgid "violet"
+msgstr "violeta"
+
+#: core/src/date_picker.cc
+msgid "weeks"
+msgstr "semanas"
+
+#: apps/cli/main.cc
+msgid "what is `{0}`?"
+msgstr "¿qué es `{0}`?"
+
+#: apps/terminal/tui.cc
+msgid "x see the other one  X keep this one"
+msgstr "x ver la otra  X conservar esta"
+
+#: apps/terminal/trash_panel.cc
+#: apps/terminal/tui.cc
+msgid "y confirm  any other key cancels"
+msgstr "s confirmar  cualquier otra tecla cancela"
+
+#: apps/terminal/devices_panel.cc
+msgid "y remove   Esc cancel"
+msgstr "s quitar   Esc cancelar"
+
+#: apps/desktop/about_dialog.cc
+#: apps/desktop/masthead.cc
+#: apps/terminal/tui.cc
+msgid "your second brain"
+msgstr "tu segundo cerebro"
+
+#: apps/cli/status_command.cc
+msgid "{0} answers"
+msgstr "{0} responde"
+
+#: apps/cli/status_command.cc
+msgid "{0} answers, but nothing was synchronized yet"
+msgstr "{0} responde, pero aún no se sincronizó nada"
+
+#: core/src/sync/status.cc
+msgid "{0} change waits to be sent."
+msgstr "Hay {0} cambio por enviar."
+
+#: core/src/sync/status.cc
+msgid "{0} changes wait to be sent."
+msgstr "Hay {0} cambios por enviar."
+
+#: core/src/copy.cc
+#: core/src/workspace.cc
+msgid "{0} copy"
+msgstr "{0} - copia"
+
+#: core/src/pdf.cc
+msgid "{0} could not be shown"
+msgstr "No se pudo mostrar {0}"
+
+#: core/src/trash_view.cc
+msgid "{0} day left"
+msgstr "Queda {0} día"
+
+#: core/src/remind.cc
+msgid "{0} days"
+msgstr "{0} días"
+
+#: core/src/repeat.cc
+msgid "{0} days after it is done"
+msgstr "{0} días después de completarla"
+
+#: core/src/trash_view.cc
+msgid "{0} days left"
+msgstr "Quedan {0} días"
+
+#: apps/cli/status_command.cc
+msgid "{0} does not answer. Changes wait here until it does"
+msgstr "{0} no responde. Los cambios quedan aquí hasta que responda"
+
+#: apps/android/bridge/notebook.cc
+#: apps/cli/main.cc
+#: apps/cli/status_command.cc
+msgid "{0} does not exist"
+msgstr "{0} no existe"
+
+#: apps/cli/main.cc
+msgid "{0} exists already"
+msgstr "{0} ya existe"
+
+#: apps/pdf/pdf_command.cc
+msgid "{0} exists; --force replaces it"
+msgstr "{0} ya existe; --force lo reemplaza"
+
+#: core/src/sync/auto_sync.cc
+msgid "{0} file"
+msgstr "{0} archivo"
+
+#: core/src/copy.cc
+msgid "{0} file is back"
+msgstr "Se restauró {0} archivo"
+
+#: core/src/sync/status.cc
+msgid "{0} file needs a look"
+msgstr "Revisa {0} archivo"
+
+#: core/src/sync/auto_sync.cc
+#: core/src/sync/status.cc
+msgid "{0} files"
+msgstr "{0} archivos"
+
+#: core/src/copy.cc
+msgid "{0} files are back"
+msgstr "Se restauraron {0} archivos"
+
+#: core/src/sync/status.cc
+msgid "{0} files need a look"
+msgstr "Revisa {0} archivos"
+
+#: core/src/sync/status.cc
+msgid "{0} files were edited on two devices: your versions end in -conflict"
+msgstr "{0} archivos se editaron en dos dispositivos: tus versiones terminan en -conflict"
+
+#: core/src/tasks_view.cc
+msgid "{0} h"
+msgstr "{0} h"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/desktop/main_frame.cc
+msgid "{0} has changed since, and stays"
+msgstr "{0} cambió después, y se queda"
+
+#: apps/cli/status_command.cc
+msgid "{0} has other notes now"
+msgstr "{0} ahora tiene otras notas"
+
+#: core/src/remind.cc
+msgid "{0} hours"
+msgstr "{0} horas"
+
+#: core/src/markdown_store.cc
+msgid "{0} is not a folder"
+msgstr "{0} no es una carpeta"
+
+#: core/src/copy.cc
+msgid "{0} is not a folder here"
+msgstr "Aquí, {0} no es una carpeta"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: core/src/files.cc
+msgid "{0} is not saved: {1}. Trying again…"
+msgstr "{0} no se guardó: {1}. Se volverá a intentar…"
+
+#: core/src/copy.cc
+msgid "{0} is too large for a copy"
+msgstr "{0} es demasiado grande para una copia"
+
+#: core/src/remind.cc
+#: core/src/tasks_view.cc
+msgid "{0} min"
+msgstr "{0} min"
+
+#: core/src/repeat.cc
+msgid "{0} months after it is done"
+msgstr "{0} meses después de completarla"
+
+#: core/src/tasks_view.cc
+msgid "{0} more"
+msgstr "{0} más"
+
+#: apps/cli/main.cc
+#: apps/pdf/pdf_command.cc
+msgid "{0} needs a value"
+msgstr "Falta el valor de {0}"
+
+#: apps/cli/status_command.cc
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+#: core/src/copy.cc
+msgid "{0} note"
+msgstr "{0} nota"
+
+#: apps/desktop/main_frame.cc
+#: core/src/copy.cc
+msgid "{0} note is back"
+msgstr "{0} nota restaurada"
+
+#: apps/desktop/main_frame.cc
+msgid "{0} note is back in its place"
+msgstr "{0} nota volvió a su lugar"
+
+#: core/src/note_tree.cc
+msgid "{0} note is in no folder now"
+msgstr "{0} nota ya no está en ninguna carpeta"
+
+#: core/src/note_tree.cc
+msgid "{0} note is in {1} now"
+msgstr "{0} nota está ahora en {1}"
+
+#: core/src/copy.cc
+msgid "{0} note is now also in {1}"
+msgstr "Se copió {0} nota a {1}"
+
+#: apps/desktop/main_frame.cc
+msgid "{0} note moved to the trash"
+msgstr "{0} nota movida a la papelera"
+
+#: apps/cli/status_command.cc
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+#: core/src/copy.cc
+msgid "{0} notes"
+msgstr "{0} notas"
+
+#: apps/desktop/main_frame.cc
+#: core/src/copy.cc
+msgid "{0} notes are back"
+msgstr "{0} notas restauradas"
+
+#: apps/desktop/main_frame.cc
+msgid "{0} notes are back in their places"
+msgstr "{0} notas volvieron a su lugar"
+
+#: core/src/note_tree.cc
+msgid "{0} notes are in no folder now"
+msgstr "{0} notas ya no están en ninguna carpeta"
+
+#: core/src/note_tree.cc
+msgid "{0} notes are in {1} now"
+msgstr "{0} notas están ahora en {1}"
+
+#: core/src/copy.cc
+msgid "{0} notes are now also in {1}"
+msgstr "Se copiaron {0} notas a {1}"
+
+#: apps/desktop/main_frame.cc
+msgid "{0} notes moved to the trash"
+msgstr "{0} notas movidas a la papelera"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/find_bar.cc
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
+
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "{0} off"
+msgstr "{0}: no"
+
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "{0} on"
+msgstr "{0}: sí"
+
+#: core/src/sync/status.cc
+msgid "{0} open notes were deleted on another device. They are in the trash"
+msgstr "Se eliminaron {0} notas abiertas en otro dispositivo. Están en la papelera"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/export.cc
+msgid "{0} page"
+msgstr "{0} página"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/export.cc
+msgid "{0} pages"
+msgstr "{0} páginas"
+
+#: core/src/remind.cc
+msgid "{0} reminders"
+msgstr "{0} recordatorios"
+
+#: core/src/vim.cc
+msgid "{0} replacement"
+msgstr "{0} reemplazo"
+
+#: core/src/vim.cc
+msgid "{0} replacements"
+msgstr "{0} reemplazos"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
+#: apps/desktop/trash.cc
+#: apps/terminal/trash_panel.cc
+msgid "{0} selected"
+msgstr "{0} seleccionados"
+
+#: core/src/reminders.cc
+msgid "{0} tasks are due"
+msgstr "Vencen {0} tareas"
+
+#: apps/terminal/tui.cc
+msgid "{0} there. ⏎ again uses it"
+msgstr "Tiene {0}. ⏎ otra vez para usar esta carpeta"
+
+#: core/src/trash_view.cc
+msgid "{0} thing"
+msgstr "{0} elemento"
+
+#: core/src/trash_period.cc
+msgid "{0} thing will be erased, not before {1}. Until then, a longer time saves it."
+msgstr "Se borrará {0} elemento, no antes del {1}. Hasta entonces, puedes evitarlo con un plazo más largo."
+
+#: core/src/trash_view.cc
+msgid "{0} things"
+msgstr "{0} elementos"
+
+#: core/src/trash_period.cc
+msgid "{0} things will be erased, none before {1}. Until then, a longer time saves them."
+msgstr "Se borrarán {0} elementos, ninguno antes del {1}. Hasta entonces, puedes evitarlo con un plazo más largo."
+
+#: core/src/note_versions.cc
+msgid "{0} version"
+msgstr "{0} versión"
+
+#: core/src/note_versions.cc
+msgid "{0} versions"
+msgstr "{0} versiones"
+
+#: core/src/sync/status.cc
+msgid "{0} was deleted on another device. It is in the trash"
+msgstr "{0} se eliminó en otro dispositivo. Está en la papelera"
+
+#: core/src/sync/status.cc
+msgid "{0} was deleted on {1}. It is in the trash"
+msgstr "{0} se eliminó en {1}. Está en la papelera"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+msgid "{0} was deleted or renamed somewhere else"
+msgstr "{0} se eliminó o renombró en otro lugar"
+
+#: core/src/remind.cc
+msgid "{0} weeks"
+msgstr "{0} semanas"
+
+#: core/src/repeat.cc
+msgid "{0} weeks after it is done"
+msgstr "{0} semanas después de completarla"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "{0} word"
+msgstr "{0} palabra"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "{0} words"
+msgstr "{0} palabras"
+
+#: core/src/repeat.cc
+msgid "{0} years after it is done"
+msgstr "{0} años después de completarla"
+
+#: core/src/sync/setup.cc
+msgid "{0}. Is it running, and is this device on its network?"
+msgstr "{0}. ¿Está encendido el servidor? ¿Está este dispositivo en su misma red?"
+
+#: core/src/copy.cc
+msgid "{0}: Windows does not allow this name"
+msgstr "{0}: Windows no permite este nombre"
+
+#: core/src/trash.cc
+msgid "{0}: a link leads elsewhere"
+msgstr "{0}: un enlace apunta a otro lugar"
+
+#: apps/pdf/pdf_command.cc
+msgid "{1}, 1 page"
+msgstr "{1}, 1 página"
+
+#: apps/pdf/pdf_command.cc
+msgid "{1}, {0} pages"
+msgstr "{1}, {0} páginas"
+
+#: apps/terminal/tui.cc
+msgid "←↑↓→ move  Esc back"
+msgstr "←↑↓→ mover  Esc volver"
+
+#: apps/terminal/tui.cc
+msgid "←↑↓→ move  Tab next one  Esc back"
+msgstr "←↑↓→ mover  Tab el siguiente  Esc volver"
+
+#: apps/terminal/tui.cc
+msgid "←→ lists  f new list"
+msgstr "←→ listas  f nueva lista"
+
+#: apps/terminal/tui.cc
+msgid "←→ menu  ↑↓ select  ⏎ accept  Esc close"
+msgstr "←→ menú  ↑↓ elegir  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "↑↓ move  ⏎ rename  a add  Esc close"
+msgstr "↑↓ mover  ⏎ renombrar  a agregar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "↑↓ select  Tab calendar and time  ⏎ accept  Esc close"
+msgstr "↑↓ elegir  Tab calendario y hora  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "↑↓ select  ←→ ⏎ change  Esc close"
+msgstr "↑↓ elegir  ←→ ⏎ cambiar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "↑↓ select  ⏎ accept  Esc close"
+msgstr "↑↓ elegir  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "↑↓ select  ⏎ accept  a add a task  n new note  Esc notes"
+msgstr "↑↓ elegir  ⏎ aceptar  a agregar tarea  n nueva nota  Esc notas"
+
+#: apps/terminal/tui.cc
+msgid "↑↓ select  ⏎ accept  n new note  q quit"
+msgstr "↑↓ elegir  ⏎ aceptar  n nueva nota  q salir"
+
+#: apps/terminal/tui.cc
+msgid "↑↓ select  ⏎ open  Esc back"
+msgstr "↑↓ elegir  ⏎ abrir  Esc volver"
+
+#: apps/terminal/tui.cc
+msgid "⏎ accept  Esc cancel"
+msgstr "⏎ aceptar  Esc cancelar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ add  friday 9pm is a date  Esc cancel"
+msgstr "⏎ agregar  viernes 21:00 es una fecha  Esc cancelar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ create  / puts it in a folder  Esc cancel"
+msgstr "⏎ crear  / la pone en una carpeta  Esc cancelar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ edit  n new  f folder  r rename or move  c copy  d trash  / search"
+msgstr "⏎ editar  n nueva  f carpeta  r renombrar  c copiar  d papelera  / buscar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ export  Esc cancel"
+msgstr "⏎ exportar  Esc cancelar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ next  ↑↓ previous, next  Esc back to the note"
+msgstr "⏎ siguiente  ↑↓ anterior, siguiente  Esc volver a la nota"
+
+#: apps/terminal/tui.cc
+msgid "⏎ open  Space tick  Ctrl+E date  a add  m move  u undo"
+msgstr "⏎ abrir  Espacio marcar  Ctrl+E fecha  a agregar  m mover  u deshacer"
+
+#: apps/terminal/tui.cc
+msgid "⏎ open  Space tick  a add a task  n new note  Esc notes  Ctrl+G tasks"
+msgstr "⏎ abrir  Espacio marcar  a tarea  n nota  Esc notas  Ctrl+G tareas"
+
+#: apps/terminal/tui.cc
+msgid "⏎ rename  / moves to a folder  Esc cancel"
+msgstr "⏎ renombrar  / mueve a una carpeta  Esc cancelar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ run  e name  vs split  preview  qa quit  Esc cancel"
+msgstr "⏎ ejecutar  e nombre  vs dividir  preview  qa salir  Esc cancelar"
+
+#: apps/terminal/tui.cc
+msgid "⏎ ←→ fold  n new note here  f new folder  r rename or move  d trash  / search"
+msgstr "⏎ ←→ plegar  n nota aquí  f carpeta  r renombrar  d papelera  / buscar"
