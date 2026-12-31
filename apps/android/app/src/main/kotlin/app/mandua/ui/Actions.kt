@@ -305,11 +305,10 @@ class Actions(
                 // The passphrase, or a new code, comes first.
                 if (model.sync.value.mustConnect) run(Command.SetUpSync)
                 else places.go(if (command == Command.Devices) Place.Devices else Place.AddDevice)
-            Command.Backlinks -> model.change(settings.copy(backlinks = !settings.backlinks))
-            Command.LivePreview -> model.change(settings.copy(livePreview = !settings.livePreview))
-            Command.FormatBar -> model.change(settings.copy(formatBar = !settings.formatBar))
-            Command.Theme ->
-                model.change(settings.copy(theme = if (settings.light) "dark" else "light"))
+            Command.Backlinks -> model.set { copy(backlinks = !backlinks) }
+            Command.LivePreview -> model.set { copy(livePreview = !livePreview) }
+            Command.FormatBar -> model.set { copy(formatBar = !formatBar) }
+            Command.Theme -> model.set { copy(theme = if (light) "dark" else "light") }
             Command.Reveal -> {
                 val id = model.note.value?.id ?: return
                 revealed = id

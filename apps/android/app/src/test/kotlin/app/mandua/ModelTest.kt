@@ -371,7 +371,7 @@ class ModelTest : RealCore() {
         model.open("a").join()
         assertTrue(model.backlinks.value.isEmpty())
         val dark = model.colours.value
-        model.change(model.settings.value.copy(theme = "light", backlinks = true)).join()
+        model.set { copy(theme = "light", backlinks = true) }.join()
         assertTrue(model.colours.value != dark)
         assertEquals("b", model.backlinks.value.single().id)
     }

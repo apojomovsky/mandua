@@ -92,6 +92,7 @@
 - On Linux, reminders with Mandu'a closed wait for a notes folder that is not there yet, as on a
   disk connected later.
 - On the desktop, the buttons for reading and for both views light up at once.
+- On the phone, a setting chosen right after another one no longer undoes it.
 - The terminal app, with `Alt+H`, and the phone replace text in a note, one match or all of them.
 - On the phone, what is found in a note is marked.
 
