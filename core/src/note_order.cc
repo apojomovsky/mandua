@@ -5,6 +5,7 @@
 #include <iterator>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 
 #include "mandua/text.h"
 
@@ -52,81 +53,87 @@ std::u32string KeyOf(std::string_view name) {
   return key;
 }
 
-class Sorter {
- public:
-  Sorter(NoteOrder order, const NoteDates& dates)
-      : dates_(dates),
-        by_date_(order == NoteOrder::kNewest || order == NoteOrder::kOldest),
-        backwards_(order == NoteOrder::kNameBackwards ||
-                   order == NoteOrder::kOldest) {}
+// A folder or the name of a note, with all that decides its place.
+struct Part {
+  std::string_view name;
+  const std::u32string* key;
+  std::optional<std::filesystem::file_time_type> date;
+};
 
-  // Works out the keys of the parts of an identifier.
-  void Learn(std::string_view id) {
-    for (std::size_t start = 0; start < id.size();) {
-      const auto end = std::min(id.find('/', start), id.size());
-      const auto part = id.substr(start, end - start);
-      if (const auto [at, added] = keys_.try_emplace(part); added) {
-        at->second = KeyOf(part);
-      }
+struct Entry {
+  std::string_view id;
+  // Its folders, and the note.
+  std::vector<Part> parts;
+};
+
+// Prepares everything once, as looking it up in each comparison is slow.
+class Reader {
+ public:
+  explicit Reader(const NoteDates* dates) : dates_(dates) {}
+
+  Entry Read(std::string_view id) {
+    Entry entry{id, {}};
+    for (std::size_t start = 0;;) {
+      const auto end = id.find('/', start);
+      const bool folder = end != std::string_view::npos;
+      const auto name = id.substr(start, folder ? end - start : end);
+      const auto [at, added] = keys_.try_emplace(name);
+      if (added) at->second = KeyOf(name);
+      entry.parts.push_back(
+          {name, &at->second, DateOf(id.substr(0, folder ? end + 1 : end))});
+      if (!folder) return entry;
       start = end + 1;
     }
   }
 
-  bool operator()(std::string_view left, std::string_view right) const {
-    for (std::size_t start = 0;;) {
-      const auto left_end = left.find('/', start);
-      const auto right_end = right.find('/', start);
-      const bool folder = left_end != std::string_view::npos;
-      if (folder != (right_end != std::string_view::npos)) return folder;
-      const auto left_part = left.substr(start, left_end - start);
-      const auto right_part = right.substr(start, right_end - start);
-      if (left_part != right_part) {
-        const auto end = [folder](std::size_t slash) {
-          return folder ? slash + 1 : slash;
-        };
-        return Before(left.substr(0, end(left_end)), left_part,
-                      right.substr(0, end(right_end)), right_part);
-      }
-      if (!folder) return false;
-      start = left_end + 1;
-    }
-  }
-
  private:
-  bool Before(std::string_view left, std::string_view left_name,
-              std::string_view right, std::string_view right_name) const {
-    if (!by_date_) {
-      return backwards_ ? NameBefore(right_name, left_name)
-                        : NameBefore(left_name, right_name);
-    }
-    const auto one = DateOf(left);
-    const auto other = DateOf(right);
-    if (one.has_value() != other.has_value()) return one.has_value();
-    if (one != other) return backwards_ ? *one < *other : *one > *other;
-    return NameBefore(left_name, right_name);
-  }
-
-  bool NameBefore(std::string_view left, std::string_view right) const {
-    const auto& one = keys_.at(left);
-    const auto& other = keys_.at(right);
-    if (one != other) return one < other;
-    // They read the same: fewer zeros, and then the bytes, decide.
-    if (left.size() != right.size()) return left.size() < right.size();
-    return left < right;
-  }
-
   std::optional<std::filesystem::file_time_type> DateOf(
       std::string_view path) const {
-    const auto at = dates_.find(path);
-    if (at == dates_.end()) return std::nullopt;
+    if (dates_ == nullptr) return std::nullopt;
+    const auto at = dates_->find(path);
+    if (at == dates_->end()) return std::nullopt;
     return at->second;
   }
 
-  const NoteDates& dates_;
-  bool by_date_;
-  bool backwards_;
+  // Null if they do not matter.
+  const NoteDates* dates_;
+  // Its keys stay in place as it grows.
   std::unordered_map<std::string_view, std::u32string> keys_;
 };
+
+bool NameBefore(const Part& left, const Part& right) {
+  if (left.key != right.key) {
+    if (const auto order = left.key->compare(*right.key)) return order < 0;
+  }
+  // They read the same: fewer zeros, and then the bytes, decide.
+  if (left.name.size() != right.name.size()) {
+    return left.name.size() < right.name.size();
+  }
+  return left.name < right.name;
+}
+
+bool Before(const Entry& left, const Entry& right, bool by_date,
+            bool backwards) {
+  for (std::size_t i = 0;; ++i) {
+    const bool folder = i + 1 < left.parts.size();
+    if (folder != (i + 1 < right.parts.size())) return folder;
+    const auto& one = left.parts[i];
+    const auto& other = right.parts[i];
+    if (one.name == other.name) {
+      if (!folder) return false;
+      continue;
+    }
+    if (one.date.has_value() != other.date.has_value()) {
+      return one.date.has_value();
+    }
+    if (one.date != other.date) {
+      return backwards ? *one.date < *other.date : *one.date > *other.date;
+    }
+    // The same date does not turn the names around.
+    return backwards && !by_date ? NameBefore(other, one)
+                                 : NameBefore(one, other);
+  }
+}
 
 }  // namespace
 
@@ -157,12 +164,22 @@ void DateFolders(NoteDates& dates) {
 
 void SortNotes(std::vector<std::string>& ids, NoteOrder order,
                const NoteDates& dates) {
-  Sorter sorter(order, dates);
-  // The keys look into the texts, so what is moved is where those are.
-  std::vector<std::string_view> sorted(ids.begin(), ids.end());
-  for (const auto id : sorted) sorter.Learn(id);
-  std::sort(sorted.begin(), sorted.end(), std::cref(sorter));
-  ids = std::vector<std::string>(sorted.begin(), sorted.end());
+  const bool by_date =
+      order == NoteOrder::kNewest || order == NoteOrder::kOldest;
+  const bool backwards =
+      order == NoteOrder::kNameBackwards || order == NoteOrder::kOldest;
+  Reader reader(by_date ? &dates : nullptr);
+  std::vector<Entry> entries;
+  entries.reserve(ids.size());
+  for (const auto& id : ids) entries.push_back(reader.Read(id));
+  std::sort(entries.begin(), entries.end(),
+            [by_date, backwards](const Entry& left, const Entry& right) {
+              return Before(left, right, by_date, backwards);
+            });
+  std::vector<std::string> sorted;
+  sorted.reserve(ids.size());
+  for (const auto& entry : entries) sorted.emplace_back(entry.id);
+  ids = std::move(sorted);
 }
 
 }  // namespace mandua
