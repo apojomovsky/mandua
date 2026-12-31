@@ -27,9 +27,7 @@
 #include "desktop/menus.h"
 #include "desktop/notes_place.h"
 #include "desktop/theme.h"
-#ifdef __WXGTK__
 #include "desktop/tray.h"
-#endif
 
 namespace {
 
@@ -153,11 +151,9 @@ class Application : public wxApp {
       const auto root = argc == 2 && !reminded
                             ? mandua::PathFromUtf8(argv[1].utf8_string())
                             : mandua::NotesFolder();
-#ifdef __WXGTK__
       // It may be running with its window closed.
       handed_over = mandua::gui::ShowOpenApp(root, reminder.utf8_string());
       if (handed_over) return false;
-#endif
       const auto found = mandua::gui::FindFolder(root);
       if (!found) {
         handed_over = true;
@@ -175,6 +171,17 @@ class Application : public wxApp {
       wxMessageBox(wxString::FromUTF8(error.what()), "Mandu'a");
       return false;
     }
+#ifdef __WXMSW__
+    // When the session ends the app does too: staying would hold up Windows.
+    Bind(wxEVT_QUERY_END_SESSION, [](wxCloseEvent& event) {
+      auto* frame =
+          dynamic_cast<mandua::gui::MainFrame*>(wxTheApp->GetTopWindow());
+      if (frame == nullptr || !event.CanVeto()) return event.Skip();
+      frame->QuitCommand();
+      // Something could not be saved, and the user chose to stay.
+      if (!frame->IsBeingDeleted()) event.Veto();
+    });
+#endif
 #ifdef __UNIX__
     // Closing the window saves, so termination requests go through it.
     for (const int signal : {SIGINT, SIGTERM}) {

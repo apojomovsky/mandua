@@ -345,9 +345,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   AddTrash(sections_.back(), workspace);
   section(Tr("Devices"));
   toggle(Tr("Automatic sync"), &Settings::auto_sync);
-#ifdef __WXGTK__
   toggle(Tr("Keep running with the window closed"), &Settings::stay_open);
-#endif
   auto* server = new wxButton(body_, wxID_ANY, Tr("Set Up..."));
   server->Bind(wxEVT_BUTTON,
                [this, set_up_sync = std::move(set_up_sync)](wxCommandEvent&) {

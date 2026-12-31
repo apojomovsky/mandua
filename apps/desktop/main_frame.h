@@ -41,9 +41,8 @@
 #include "desktop/question.h"
 #include "desktop/sheet.h"
 #include "desktop/top_row.h"
-
-#ifdef __WXGTK__
 #include "desktop/tray.h"
+#ifdef __WXGTK__
 #include "remind/notifier.h"
 #endif
 
@@ -304,11 +303,10 @@ class MainFrame : public wxFrame {
   void StayHidden();
   // How things are, in the icon that stands for the window.
   void TellTray();
-#ifdef __WXGTK__
-  // Shows the window again; `token` lets it come to the front, if any.
+  // Shows the window again; on Linux, `token` lets it come to the front, if
+  // any.
   void ComeBack(const std::string& token);
   std::string StateForTray() const;
-#endif
 
   void NewNoteCommand() { NewNote(); }
   void NewFolderCommand() { NewFolder(); }
@@ -493,9 +491,11 @@ class MainFrame : public wxFrame {
   std::unique_ptr<sync::AutoSync> sync_;
 #ifdef __WXGTK__
   std::unique_ptr<remind::Notifier> notifier_;
+#else
+  std::unique_ptr<Listener> listener_;
+#endif
   // Only while the window is closed.
   std::unique_ptr<Tray> tray_;
-#endif
   // The app was asked to end, and not only to close its window.
   bool quitting_ = false;
 };

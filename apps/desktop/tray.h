@@ -10,9 +10,9 @@ namespace mandua::gui {
 /** @brief The icon of the app among those of the desktop, for when its window
  * is closed.
  *
- * It speaks the protocol of KDE, StatusNotifierItem, which GNOME understands
- * with an extension that some distributions include. Where nothing shows such
- * icons it does nothing, and it appears if something does later.
+ * On Linux it speaks the protocol of KDE, StatusNotifierItem, which GNOME
+ * understands with an extension that some distributions include. Where nothing
+ * shows such icons it does nothing, and it appears if something does later.
  */
 class Tray {
  public:
@@ -42,6 +42,33 @@ class Tray {
   class Impl;
   std::unique_ptr<Impl> impl_;
 };
+
+#ifdef __WXMSW__
+/** @brief Hears when the app is started again with the same notes. On Linux,
+ * what reminds does it.
+ */
+class Listener {
+ public:
+  /** @brief Shows the window.
+   * Its text is the tag of the reminder to show there; may be empty.
+   */
+  using Open = std::function<void(const std::string&)>;
+
+  /** @brief Begins to listen.
+   * @param root The notes that are open.
+   * @param open Called on the thread of this, while the other one waits.
+   */
+  Listener(const std::filesystem::path& root, Open open);
+  ~Listener();
+  Listener(const Listener&) = delete;
+  Listener& operator=(const Listener&) = delete;
+
+ private:
+  const Open open_;
+  // One of Windows, that is never seen.
+  void* window_ = nullptr;
+};
+#endif
 
 /** @brief Shows the window of the app if it is running already with some notes,
  * perhaps with its window closed.

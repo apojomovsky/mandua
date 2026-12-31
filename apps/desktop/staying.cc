@@ -8,11 +8,10 @@
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
 #include "desktop/question.h"
+#include "desktop/tray.h"
 
 #ifdef __WXGTK__
 #include <gtk/gtk.h>
-
-#include "desktop/tray.h"
 #endif
 
 namespace mandua::gui {
@@ -22,8 +21,6 @@ void MainFrame::QuitCommand() {
   // Unless something could not be saved, and that made the user stay.
   if (!Close()) quitting_ = false;
 }
-
-#ifdef __WXGTK__
 
 bool MainFrame::Stays() {
   if (quitting_ || server_.empty() || !settings_.stay_open) return false;
@@ -56,13 +53,19 @@ void MainFrame::StayHidden() {
                                  StateForTray());
 }
 
-void MainFrame::ComeBack(const std::string& token) {
+void MainFrame::ComeBack([[maybe_unused]] const std::string& token) {
+#ifdef __WXGTK__
   auto* window = GTK_WINDOW(GetHandle());
   // Without what the desktop gave, it may not let the window come forward.
   if (!token.empty()) gtk_window_set_startup_id(window, token.c_str());
+#endif
   if (!IsShown()) Show();
   if (IsIconized()) Iconize(false);
+#ifdef __WXGTK__
   gtk_window_present(window);
+#else
+  Raise();
+#endif
   tray_.reset();
 }
 
@@ -74,17 +77,5 @@ std::string MainFrame::StateForTray() const {
 void MainFrame::TellTray() {
   if (tray_) tray_->Tell(StateForTray());
 }
-
-#else
-
-bool MainFrame::Stays() {
-  return false;
-}
-
-void MainFrame::StayHidden() {}
-
-void MainFrame::TellTray() {}
-
-#endif
 
 }  // namespace mandua::gui

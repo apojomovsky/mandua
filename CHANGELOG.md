@@ -83,6 +83,8 @@
   bytes for a letter in place of twenty thousand. `Ctrl+L` draws the screen again.
 - On small phones, on their side and with large text, one sees what one writes, the days to choose and the
   titles of tasks.
+- On Windows, closing the window can leave the app beside the clock, up to date with the other devices, and
+  starting it again shows the window that is open.
 - On the desktop, a screen reader says what each field, list, tab and setting is, and `Tab` no longer stops at
   lines and buttons that do nothing with the keyboard.
 
