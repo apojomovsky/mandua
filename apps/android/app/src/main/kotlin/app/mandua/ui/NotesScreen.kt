@@ -3,6 +3,7 @@ package app.mandua.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,18 +16,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,8 +51,10 @@ import app.mandua.Command
 import app.mandua.R
 import app.mandua.core.Row as NoteRow
 import app.mandua.core.SyncState
+import app.mandua.core.Trouble
 import app.mandua.core.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What a dialog of the list of notes is about. */
 private sealed interface Asking {
@@ -86,7 +97,7 @@ fun NotesScreen(actions: Actions) {
                     actions.run(Command.Settings)
                 }
             }
-            SyncRow(sync) { actions.run(Command.Sync) }
+            SyncPlace(actions, sync)
             if (sync.state == "failed" && !actions.reachesHome) {
                 HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
             }
@@ -169,13 +180,82 @@ fun NotesScreen(actions: Actions) {
     }
 }
 
-/** How the synchronization is; a tap does it now. */
+/** How the synchronization is. A tap does it now, or tells what is wrong. */
+@Composable
+fun SyncPlace(actions: Actions, sync: SyncState) {
+    val shown = remember { mutableStateOf<Trouble?>(null) }
+    val scope = rememberCoroutineScope()
+    SyncRow(sync) {
+        scope.launch {
+            val trouble = if (sync.trouble) actions.model.syncTrouble() else null
+            // Also if it was settled meanwhile.
+            if (trouble == null) actions.run(Command.Sync)
+            shown.value = trouble
+        }
+    }
+    shown.value?.let { TroubleSheet(actions, it) { shown.value = null } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TroubleSheet(actions: Actions, trouble: Trouble, onDismiss: () -> Unit) {
+    val colours = LocalColours.current
+    ModalBottomSheet(
+        onDismiss,
+        sheetState =
+            rememberBottomSheetState(
+                SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        containerColor = colours.raised.shown,
+        contentColor = colours.text.shown,
+    ) {
+        Column(
+            // A sheet is a window of its own.
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                trouble.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = colours.warning.shown,
+            )
+            for (file in trouble.files) {
+                Column {
+                    if (file.name.isNotEmpty()) {
+                        Text(file.name, style = MaterialTheme.typography.titleSmall)
+                    }
+                    Text(file.reason, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            for (part in trouble.text) Text(part, style = MaterialTheme.typography.bodyMedium)
+            if (trouble.last.isNotEmpty()) {
+                Text(
+                    trouble.last,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colours.muted.shown,
+                )
+            }
+            Button({
+                onDismiss()
+                actions.run(if (trouble.connect) Command.SetUpSync else Command.Sync)
+            }) {
+                Text(trouble.button)
+            }
+        }
+    }
+}
+
+/** The line that says it. */
 @Composable
 fun SyncRow(sync: SyncState, onClick: () -> Unit) {
     val colours = LocalColours.current
     val dot =
         when {
-            sync.state == "failed" -> colours.warning
+            sync.trouble -> colours.warning
             sync.good -> colours.good
             else -> colours.muted
         }
@@ -196,14 +276,6 @@ fun SyncRow(sync: SyncState, onClick: () -> Unit) {
             color = colours.muted.shown,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-    if (sync.state == "failed" && sync.error.isNotEmpty()) {
-        Text(
-            sync.error,
-            Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = colours.warning.shown,
         )
     }
 }

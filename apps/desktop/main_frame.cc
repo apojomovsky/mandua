@@ -46,6 +46,10 @@
 #include "desktop/theme.h"
 #include "desktop/trash_panel.h"
 
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
+
 namespace mandua::gui {
 namespace {
 
@@ -437,7 +441,9 @@ void MainFrame::ShowConnection() {
       item.colour = colours.warning;
       break;
     case sync::AutoState::kIdle:
-      if (connection_.unsent) {
+      if (CountTrouble(connection_.report) > 0) {
+        item.colour = colours.warning;
+      } else if (connection_.unsent) {
         item.colour = colours.accent;
       } else if (settings_.auto_sync) {
         item.hint = Tr("Connected to {0}", server_);
@@ -454,12 +460,52 @@ void MainFrame::ShowConnection() {
     item.hint += "\n" + Tr("Last synchronized at {0}", at.FormatISOTime());
   }
   if (connection_.state != sync::AutoState::kSyncing) {
-    item.hint += "\n" + (connection_.refused ? Tr("Click to go on")
-                                             : Tr("Click to synchronize now"));
+    const bool wrong = connection_.state == sync::AutoState::kFailed ||
+                       CountTrouble(connection_.report) > 0;
+    item.hint += "\n" + (wrong ? Tr("Click to see what to do")
+                               : Tr("Click to synchronize now"));
   }
   item.hint += "\n" + Tr("Notes in {0}", path);
   item.more = folder;
   show(std::move(item));
+}
+
+void MainFrame::AskState() {
+  documents_->SaveAll();
+  const auto trouble =
+      server_.empty()
+          ? std::nullopt
+          : sync::Explain(root_, connection_, std::chrono::system_clock::now());
+  if (!trouble) return SyncCommand();
+  std::string details;
+  const auto add = [&details](const std::string& paragraph) {
+    if (paragraph.empty()) return;
+    if (!details.empty()) details += "\n\n";
+    details += paragraph;
+  };
+  // As many as a small window has room for.
+  constexpr std::size_t most = 5;
+  for (std::size_t i = 0; i < std::min(most, trouble->files.size()); ++i) {
+    const auto& file = trouble->files[i];
+    add(file.path + (file.path.empty() ? "" : "\n") + file.reason);
+  }
+  if (trouble->files.size() > most) {
+    add(mandua::Tr("And {0} more.", trouble->files.size() - most));
+  }
+  for (const auto& paragraph : trouble->text) add(paragraph);
+  add(trouble->last);
+  const bool mend = Question(this, Utf(trouble->title),
+                             {Utf(trouble->title), Utf(details),
+                              Utf(trouble->button), Tr("Close")},
+                             /*harmless=*/true)
+                        .Ask();
+  // What is typed next goes to the note.
+  if (auto* document = Current()) document->Focus();
+  if (!mend) return;
+  if (trouble->action == sync::Trouble::Action::kConnect) {
+    return SetUpSync(this);
+  }
+  RequestSync();
 }
 
 void MainFrame::SyncCommand() {
@@ -584,7 +630,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                           /*leading=*/true});
   foot_->OnItemClick([this] {
     Guard([this] {
-      SyncCommand();
+      AskState();
     });
   });
 
@@ -631,7 +677,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
 
   status_->OnItemClick([this] {
     Guard([this] {
-      SyncCommand();
+      AskState();
     });
   });
 
@@ -1763,15 +1809,17 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   }
   autosave_.Stop();
   recount_.Stop();
-  // Sending the last edits may take a few seconds.
   Hide();
-  workspace_.OnChange({});
-  sync_.reset();
 #ifdef __WXGTK__
   tray_.reset();
-  // Another window may take its place.
+  // Another window may take its place, also while this one finishes.
   notifier_.reset();
+  // Otherwise the window would go away only after the wait below.
+  gdk_display_flush(gdk_display_get_default());
 #endif
+  workspace_.OnChange({});
+  // Sending the last edits may take a few seconds.
+  sync_.reset();
   // Tearing down the tabs must not call back into a half-destroyed window.
   documents_->SetHandlers({});
   wheel_.reset();

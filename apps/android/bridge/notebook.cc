@@ -456,6 +456,7 @@ class Notebook::Impl {
         {"startSync", &Impl::StartSync},
         {"requestSync", &Impl::RequestSync},
         {"syncState", &Impl::SyncState},
+        {"syncTrouble", &Impl::SyncTrouble},
         {"beginInvitation", &Impl::BeginInvitation},
         {"invitation", &Impl::Invitation},
         {"beginDevices", &Impl::BeginDevices},
@@ -1299,7 +1300,10 @@ class Notebook::Impl {
                                       : Tr("Only on this phone")},
                   {"progress", progress_},
                   {"error", status_.error},
-                  {"good", idle && !status_.unsent && settings_.auto_sync},
+                  {"trouble", CountTrouble(status_.report) > 0 ||
+                                  status_.state == sync::AutoState::kFailed},
+                  {"good", idle && !status_.unsent && settings_.auto_sync &&
+                               CountTrouble(status_.report) == 0},
                   {"message", message_.text},
                   {"warning", message_.warning},
                   {"notice", message_.notice},
@@ -1309,6 +1313,27 @@ class Notebook::Impl {
     message_ = {};
     changed_ = false;
     return state;
+  }
+
+  Json SyncTrouble(const Json& /*input*/) {
+    sync::AutoStatus status;
+    {
+      const std::lock_guard lock(status_mutex_);
+      status = status_;
+    }
+    const auto trouble =
+        sync::Explain(root_, status, std::chrono::system_clock::now());
+    if (!trouble) return nullptr;
+    Json files = Json::array();
+    for (const auto& file : trouble->files) {
+      files.push_back({{"name", file.path}, {"reason", file.reason}});
+    }
+    return {{"title", trouble->title},
+            {"text", trouble->text},
+            {"files", files},
+            {"last", trouble->last},
+            {"button", trouble->button},
+            {"connect", trouble->action == sync::Trouble::Action::kConnect}};
   }
 
   Json BeginInvitation(const Json& input) {

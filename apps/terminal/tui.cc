@@ -51,6 +51,7 @@
 #include "mandua/settings.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
 #include "mandua/tasks_view.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
@@ -93,6 +94,8 @@ enum class Mode {
   kLinks,
   kPalette,
   kAbout,
+  // What is wrong with the synchronization.
+  kTrouble,
   kDiagram,
   kSettings,
   kSetup,
@@ -722,6 +725,9 @@ class Tui : public ftxui::ComponentBase {
       keys = Tr("↑↓ move  ⏎ rename  a add  Esc close");
     } else if (mode_ == Mode::kSetup) {
       keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kTrouble) {
+      keys =
+          Printable(trouble_.button) + ": ⏎  " + Tr("any other key goes back");
     } else if (mode_ == Mode::kAbout) {
       keys = Tr("any key goes back");
     } else if (mode_ == Mode::kDiagram) {
@@ -1103,6 +1109,8 @@ class Tui : public ftxui::ComponentBase {
     quit_armed_ = false;
     grabbed_.reset();
     if (mode_ == Mode::kAbout) mode_ = Mode::kList;
+    if (state_box_.Contain(mouse.x, mouse.y)) return SyncNow();
+    if (mode_ == Mode::kTrouble) mode_ = back_;
     if (mode_ == Mode::kFormat) {
       for (std::size_t i = 0; i < std::size(format_boxes_); ++i) {
         if (format_boxes_[i].Contain(mouse.x, mouse.y)) {
@@ -1495,6 +1503,11 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kAbout) {
       mode_ = Mode::kList;
+      return;
+    }
+    if (mode_ == Mode::kTrouble) {
+      mode_ = back_;
+      if (event == Event::Return || event == Event::Character('s')) Mend();
       return;
     }
     if (mode_ == Mode::kDelete) {
@@ -2327,6 +2340,7 @@ class Tui : public ftxui::ComponentBase {
       return true;
     };
     menu_word_ = {0, -1, 0, -1};
+    state_box_ = {0, -1, 0, -1};
     Elements parts{text(" Mandu'a ") | bold | color(Colours().accent)};
     for (std::size_t i = 0; i < std::size(places); ++i) {
       auto place = text(" " + places[i] + " ") | reflect(places_[i]);
@@ -2344,20 +2358,57 @@ class Tui : public ftxui::ComponentBase {
     if (fits(folder)) parts.push_back(text(" " + folder + " "));
     if (!status.empty()) {
       const bool failed =
-          host_.sync && host_.sync().state == sync::AutoState::kFailed;
+          host_.sync && (host_.sync().state == sync::AutoState::kFailed ||
+                         CountTrouble(host_.sync().report) > 0);
       parts.push_back(text(" " + status + " ") |
-                      color(failed ? Colours().warning : Colours().muted));
+                      color(failed ? Colours().warning : Colours().muted) |
+                      reflect(state_box_));
     }
     return hbox(std::move(parts)) | color(Colours().muted);
   }
 
+  // Synchronizes, or tells what is wrong if something is.
   void SyncNow() {
-    const bool refused = host_.sync && host_.sync().refused;
-    if (refused ||
-        (!Connected() && !sync::DeviceJob(workspace_.Root()).ready())) {
+    if (!Connected() && !sync::DeviceJob(workspace_.Root()).ready()) {
       return SetUpSync();
     }
+    if (host_.sync) {
+      auto trouble = sync::Explain(workspace_.Root(), host_.sync(),
+                                   std::chrono::system_clock::now());
+      if (trouble && mode_ != Mode::kTrouble) {
+        if (!Save()) return;
+        trouble_ = std::move(*trouble);
+        back_ = Here();
+        status_.clear();
+        mode_ = Mode::kTrouble;
+        return;
+      }
+    }
     if (host_.request) host_.request();
+  }
+
+  // Does what the page about it offers.
+  void Mend() {
+    if (trouble_.action == sync::Trouble::Action::kConnect) return SetUpSync();
+    if (host_.request) host_.request();
+  }
+
+  Element TroubleView() const {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    Elements lines{text(trouble_.title) | bold | color(Colours().warning),
+                   text("")};
+    for (const auto& file : trouble_.files) {
+      if (!file.path.empty())
+        lines.push_back(text(Printable(file.path)) | bold);
+      lines.push_back(paragraph(Printable(file.reason)));
+      lines.push_back(text(""));
+    }
+    for (const auto& part : trouble_.text) {
+      lines.push_back(paragraph(Printable(part)));
+      lines.push_back(text(""));
+    }
+    lines.push_back(text(trouble_.last) | color(Colours().muted));
+    return vbox(std::move(lines)) | yframe;
   }
 
   void SetUpSync() { OpenPanel(SetupPanel::Purpose::kConnect); }
@@ -4828,6 +4879,7 @@ class Tui : public ftxui::ComponentBase {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const bool focused = &pane == pane_;
     if (focused && mode_ == Mode::kAbout) return AboutView();
+    if (focused && mode_ == Mode::kTrouble) return TroubleView();
     if (pane.shown == nullptr) {
       if (offers_setup_) {
         return mode_ == Mode::kSetup ? text("") : WelcomeView();
@@ -5007,6 +5059,8 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Box set_box_{0, -1, 0, -1};
   std::deque<ftxui::Box> choice_boxes_;
   ftxui::Box month_boxes_[2];
+  ftxui::Box state_box_;
+  sync::Trouble trouble_;
   ftxui::Box day_boxes_[kCalendarDays];
   // What is due, on which day, and the selected row and the first one drawn.
   TasksView board_{workspace_};
