@@ -1143,6 +1143,9 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
     // Apart from the word before it.
     EndUndoStep();
   }
+  if (types && !AutoCompActive() && !GetReadOnly() && HandleItem(event)) {
+    return;
+  }
   if (types && event.GetModifiers() == wxMOD_NONE && !AutoCompActive() &&
       EnterPicture(code)) {
     return;
@@ -1194,6 +1197,25 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
     return event.Skip();
   }
   if (key.empty() || (!Feed(key) && key != "<Tab>")) event.Skip();
+}
+
+// Tab moves the items of a list, and erasing takes a mark away as a whole.
+bool Editor::HandleItem(const wxKeyEvent& event) {
+  const int code = event.GetKeyCode();
+  const auto begin = static_cast<std::size_t>(GetSelectionStart());
+  const auto end = static_cast<std::size_t>(GetSelectionEnd());
+  if (code == WXK_TAB && (event.GetModifiers() & ~wxMOD_SHIFT) == 0 &&
+      markdown::HasItems(Contents(), begin, end)) {
+    ApplyFormat(event.ShiftDown() ? markdown::Format::kOutdent
+                                  : markdown::Format::kIndent);
+    return true;
+  }
+  if (code != WXK_BACK || event.GetModifiers() != wxMOD_NONE || begin != end) {
+    return false;
+  }
+  const auto edit = markdown::EraseMark(Contents(), begin);
+  if (edit) Change(*edit);
+  return edit.has_value();
 }
 
 void Editor::HandleChar(wxKeyEvent& event) {

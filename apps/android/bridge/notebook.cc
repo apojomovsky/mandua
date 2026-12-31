@@ -63,6 +63,8 @@ constexpr std::pair<CommandId, markdown::Format> kFormats[] = {
     {CommandId::kBullets, markdown::Format::kBullets},
     {CommandId::kNumbers, markdown::Format::kNumbers},
     {CommandId::kTasks, markdown::Format::kTasks},
+    {CommandId::kIndent, markdown::Format::kIndent},
+    {CommandId::kOutdent, markdown::Format::kOutdent},
     {CommandId::kQuote, markdown::Format::kQuote},
 };
 
@@ -395,9 +397,10 @@ class Notebook::Impl {
   // About a text alone. They do not wait for others, as they answer to keys.
   static const std::map<std::string_view, Json (*)(const Json&)>& OfText() {
     static const std::map<std::string_view, Json (*)(const Json&)> actions = {
-        {"format", &Format},   {"newLine", &NewLine},     {"styleAt", &StyleAt},
-        {"linkAt", &LinkAt},   {"parse", &Parse},         {"taskAt", &TaskAt},
-        {"setDate", &SetDate}, {"typedDate", &TypedDate}, {"tickAt", &TickAt},
+        {"format", &Format},   {"newLine", &NewLine}, {"eraseMark", &EraseMark},
+        {"styleAt", &StyleAt}, {"linkAt", &LinkAt},   {"parse", &Parse},
+        {"taskAt", &TaskAt},   {"setDate", &SetDate}, {"typedDate", &TypedDate},
+        {"tickAt", &TickAt},
     };
     return actions;
   }
@@ -887,6 +890,14 @@ class Notebook::Impl {
     return Told(
         markdown::ContinueLine(text, units.ToByte(Number(input, "cursor"))),
         text, units);
+  }
+
+  static Json EraseMark(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    return Told(
+        markdown::EraseMark(text, units.ToByte(Number(input, "cursor"))), text,
+        units);
   }
 
   static Json StyleAt(const Json& input) {

@@ -81,3 +81,11 @@ A row above the note offers, for the focused pane only:
 `Enter` in a list item or quote starts the next one, with the following number
 or an unticked box, and renumbers the items below. In an empty one it ends the
 list instead. In Vim mode this applies while inserting.
+
+`Tab` moves an item in, below the one before it, and `Shift+Tab` out, beside the one it
+was below. What is below an item goes with it, those after it stay where they are, and
+numbers count again. Several selected items move together; if the first one cannot, none
+does. It does nothing where an item cannot move, so no list becomes a block of code.
+*Indent* and *Outdent* do the same, and are buttons on the phone. In code, and outside
+lists, `Tab` writes blanks as before. `Backspace` where an item begins, before its
+mark or after it, takes the whole mark away.

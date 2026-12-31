@@ -308,6 +308,7 @@ class Editor : public wxStyledTextCtrl {
   void CloseLink();
   bool Feed(std::string_view key);
   void HandleKeyDown(wxKeyEvent& event);
+  bool HandleItem(const wxKeyEvent& event);
   void HandleChar(wxKeyEvent& event);
   void LeaveModes();
   void Restore(VimResult::History history);

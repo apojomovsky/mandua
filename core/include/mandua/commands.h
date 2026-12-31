@@ -62,6 +62,8 @@ enum class CommandId : std::uint8_t {
   kBullets,
   kNumbers,
   kTasks,
+  kIndent,
+  kOutdent,
   /** @brief Asks when a task is due. */
   kSetDate,
   /** @brief Asks which list the selected task goes to. */
@@ -244,6 +246,8 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kBullets, "Bulleted List"},
     {CommandId::kNumbers, "Numbered List"},
     {CommandId::kTasks, "Checklist"},
+    {CommandId::kIndent, "Indent"},
+    {CommandId::kOutdent, "Outdent"},
     {CommandId::kSetDate, "Set Date..."},
     {CommandId::kFileTask, "Move Task to List..."},
     {CommandId::kDeleteTask, "Delete Task"},

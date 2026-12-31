@@ -155,6 +155,16 @@ text "two"
 key Return Return
 text "end"
 expect "Enter continues and ends a list" "- one" "- two" "end"
+key Up Tab
+expect "Tab moves an item in" "- one" "  - two" "end"
+key Tab
+expect "and no further" "- one" "  - two" "end"
+key shift+Tab
+expect "Shift+Tab moves it out" "- one" "- two" "end"
+key Home BackSpace
+expect "Backspace takes the mark away" "- one" "two" "end"
+key ctrl+z
+expect "which is undone" "- one" "- two" "end"
 key ctrl+a
 click $numbers $row
 expect "numbers replace bullets" "1. one" "2. two" "3. end"

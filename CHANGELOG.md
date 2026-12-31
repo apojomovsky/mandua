@@ -53,6 +53,8 @@
 - *Reopen Closed Tab* is in the *Go* menu, with the other commands of tabs.
 - On the desktop, *Replace in Note...* (`Ctrl+H`) replaces one match or all of them, and one `Ctrl+Z` undoes it.
   Finding marks every match, has buttons, and goes back to reading if you were.
+- `Tab` and `Shift+Tab` move the items of a list in and out, with what is below them, and numbers count again.
+  The phone has two buttons for it. `Backspace` where an item begins takes its whole mark away.
 
 ## 0.1.1
 
