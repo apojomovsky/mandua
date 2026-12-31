@@ -282,6 +282,22 @@ text "$MANDUA_PASSPHRASE"
 key Return
 sleep 3
 shot 25-recovery-key
+# The sheet, with the button before the one that copies.
+mkdir -p "$work/paper"
+key shift+Tab shift+Tab
+key space
+sleep 1
+key ctrl+a
+text "$work/paper/sheet.pdf"
+key Return
+sleep 2
+shot 25-recovery-sheet
+[ "$(stat -c %a "$work/paper/sheet.pdf")" = 600 ] || fail "no private recovery sheet"
+pdftotext -layout "$work/paper/sheet.pdf" - | grep -Eq '([0-9a-f]{8}-){7}[0-9a-f]{8}' ||
+  fail "the key is not whole on a line of the sheet"
+pdftoppm -r 60 -png "$work/paper/sheet.pdf" "$shots/25-sheet"
+key Escape
+key Tab Tab
 key Escape
 key space
 key Return
