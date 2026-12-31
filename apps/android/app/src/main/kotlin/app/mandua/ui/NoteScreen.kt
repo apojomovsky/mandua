@@ -431,6 +431,7 @@ private fun Editor(actions: Actions, editing: Editing) {
         }
     editing.scale = density.density * density.fontScale
     editing.style = style
+    val missing by model.missing.collectAsState()
     AndroidView(
         { context ->
             val editor = NoteEditor(context, editing)
@@ -463,7 +464,7 @@ private fun Editor(actions: Actions, editing: Editing) {
         // Read here, so that a new one gets here.
         version
         val editor = scroller.getChildAt(0) as NoteEditor
-        editor.apply(style, settings.livePreview)
+        editor.apply(style, settings.livePreview, missing)
         if (editing.loaded != note.loaded) {
             val first = editing.loaded == -1
             val again = first && actions.place > 0

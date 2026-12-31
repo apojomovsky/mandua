@@ -22,6 +22,14 @@ linking note's folder, then the least nested, then the first in order.
 Following a link to a note that does not exist creates it, in the linking
 note's folder unless the target names one.
 
+Such links are dimmed and underlined, with dashes on the desktop, while written and in the
+formatted text, so that nobody creates a note without meaning to. The core tells which they are;
+the apps ask when a note opens, is saved or the list of notes changes, and on a pause of typing in
+the desktop, but not on each key. A heading that is not there does not count.
+
+Creating a note this way says so and offers *Undo*, which moves it to the trash and goes back to the
+link. If something was written in it, it stays.
+
 ## Renaming
 
 Renaming or moving a note rewrites every wiki link that would otherwise stop

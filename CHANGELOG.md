@@ -40,6 +40,8 @@
 - On the phone, *Find* or the settings opened right after leaving a note no longer close by themselves.
 - Tasks can be deleted from their lists, and brought back. One that is added or moved out of sight says where it went.
 - On the phone, the question about notifications waits until you finish typing.
+- Links to notes that do not exist yet look dimmed, and following one says that it created the note and
+  offers *Undo*.
 - A saved copy no longer has, once in a while, the date of a note two seconds early.
 
 ## 0.1.1

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +51,8 @@ struct ByteStyle {
   bool strike = false;
   /** @brief Part of a link. */
   bool link = false;
+  /** @brief Part of a wiki link that leads to no note. See MarkMissing. */
+  bool missing = false;
   /** @brief What it is of a program, in a code block that says its language. */
   Ink ink = Ink::kPlain;
 };
@@ -136,5 +139,13 @@ struct LiveView {
  * @return Its appearance.
  */
 [[nodiscard]] LiveView ViewLive(std::string_view source);
+
+/** @brief Marks the wiki links that lead to no note, and unmarks the others.
+ * @param view How the note looks.
+ * @param source Its contents.
+ * @param targets Their targets, as Workspace::MissingLinks gives them.
+ */
+void MarkMissing(LiveView& view, std::string_view source,
+                 const std::set<std::string>& targets);
 
 }  // namespace mandua::markdown

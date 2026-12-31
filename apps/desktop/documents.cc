@@ -214,9 +214,17 @@ int Document::Above() const {
              : Px(this, 18);
 }
 
+void Document::SetMissing(const std::set<std::string>& targets) {
+  if (missing_ == targets) return;
+  missing_ = targets;
+  editor_->SetMissing(missing_);
+  Render();
+}
+
 void Document::Render() {
   if (view_ == View::kSource) return;
   // Only files that are not UTF-8 are opened read-only.
+  reader_->SetMissing(missing_);
   reader_->Render(Id(),
                   session_.ReadOnly()
                       ? mandua::Tr("*This file is not UTF-8 text.*")
@@ -570,6 +578,14 @@ bool Documents::SaveAll() {
   bool saved = true;
   for (auto* document : All()) saved = Save(*document) && saved;
   return saved;
+}
+
+void Documents::MarkMissing() {
+  for (auto* document : All()) {
+    if (!document->IsShown() || document->Session().ReadOnly()) continue;
+    document->SetMissing(
+        workspace_.MissingLinks(document->Id(), document->Text().Bytes()));
+  }
 }
 
 bool Documents::Close(Document& document) {

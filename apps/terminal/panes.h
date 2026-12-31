@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,8 @@ struct Tab {
   std::string parsed;
   /** @brief The note, ready to be rendered. */
   std::vector<markdown::Block> blocks;
+  /** @brief Targets of its links that lead to no note. */
+  std::set<std::string> missing;
   /** @brief What can be clicked in the rendered note. */
   PreviewTargets targets;
   /** @brief Where the rendered note was drawn. */

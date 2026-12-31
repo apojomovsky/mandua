@@ -53,6 +53,7 @@ internal data class TextLook(
     val italic: Boolean,
     val strike: Boolean,
     val link: Boolean,
+    val missing: Boolean,
     val ink: Ink,
 ) : MetricAffectingSpan(), Decoration {
     private val typeface: Typeface = run {
@@ -81,6 +82,7 @@ internal data class TextLook(
         updateMeasureState(paint)
         paint.color =
             when {
+                missing -> style.muted
                 link -> style.link
                 what in What.Heading1..What.Heading3 || bold -> style.bright
                 what == What.CodeBlock -> style.inks[ink] ?: style.code
@@ -88,6 +90,7 @@ internal data class TextLook(
                 what == What.Text || what == What.Table -> style.text
                 else -> style.muted
             }
+        if (missing) paint.isUnderlineText = true
         if (strike) paint.isStrikeThruText = true
     }
 }

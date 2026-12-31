@@ -1,10 +1,13 @@
 #include "mandua/wiki_links.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/live_view.h"
+#include "mandua/markdown.h"
 #include "mandua/workspace.h"
 
 #include "test_directory.h"
@@ -83,6 +86,48 @@ TEST_CASE("following a link to a missing note creates it beside the source") {
   REQUIRE(workspace.OpenLink("work/Plan", "home/List").id == "home/List");
   REQUIRE_THROWS_AS(workspace.OpenLink("work/Plan", "../out"),
                     std::invalid_argument);
+}
+
+TEST_CASE("links that lead nowhere are told, and what they create goes back") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("work/Plan");
+  workspace.Create("Home");
+  const std::string text =
+      "[[home]] [[Plan#soon]] [[#here]] [[Next|later]] [[a/B]] `[[Code]]`";
+  CHECK(workspace.MissingLinks("work/Plan", text) ==
+        std::set<std::string>{"Next", "a/B"});
+  CHECK(workspace.MissingLinks("work/Plan", "none").empty());
+
+  // Every view gets them marked.
+  const std::string note = "[[home]] [[Next|later]]\n\n| [[Next]] |\n| - |\n";
+  const auto missing = workspace.MissingLinks("work/Plan", note);
+  auto view = mandua::markdown::ViewLive(note);
+  mandua::markdown::MarkMissing(view, note, missing);
+  CHECK_FALSE(view.bytes[note.find("home")].missing);
+  CHECK(view.bytes[note.find("later")].missing);
+  REQUIRE(view.insets.size() == 1);
+  const auto& cell = view.insets[0].table->children.at(0).children.at(0);
+  CHECK(cell.spans.at(0).missing);
+  auto blocks = mandua::markdown::Parse(note);
+  mandua::markdown::MarkMissing(blocks, missing);
+  const auto html = mandua::markdown::ToHtml(blocks, {});
+  CHECK(html.find("\"wiki:home\">home") != std::string::npos);
+  CHECK(html.find("\"wiki:Next\"><font color=\"#666666\"><u>later") !=
+        std::string::npos);
+
+  CHECK_FALSE(workspace.OpenLink("work/Plan", "home").created);
+  auto next = workspace.OpenLink("work/Plan", "Next");
+  CHECK(next.created);
+  REQUIRE(workspace.TakeBackLinked(next.id));
+  CHECK_FALSE(workspace.Read(next.id));
+  CHECK(workspace.InTrash().size() == 1);
+  CHECK_FALSE(workspace.TakeBackLinked(next.id));
+  // Not once something was written in it.
+  next = workspace.OpenLink("work/Plan", "Next");
+  workspace.Save(next.id, *workspace.Read(next.id), "# Next\n\nMine\n");
+  CHECK_FALSE(workspace.TakeBackLinked(next.id));
+  CHECK(workspace.Read(next.id) == "# Next\n\nMine\n");
 }
 
 TEST_CASE("renaming a note keeps links pointing at it") {

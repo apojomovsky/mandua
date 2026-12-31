@@ -155,10 +155,18 @@ bool Editor::Inserting() const {
 
 // Text and lines ------------------------------------------------------------
 
+void Editor::SetMissing(std::set<std::string> targets) {
+  if (missing_ == targets) return;
+  missing_ = std::move(targets);
+  stale_ = true;
+  Sync();
+}
+
 void Editor::Sync() {
   if (!stale_) return;
   stale_ = false;
   live_ = markdown::ViewLive(text_);
+  if (!missing_.empty()) markdown::MarkMissing(live_, text_, missing_);
   figures_.clear();
   lines_.assign(1, 0);
   for (auto at = text_.find('\n'); at != std::string::npos;
@@ -264,7 +272,7 @@ Editor::Paint Editor::PaintOf(std::size_t position, bool revealed) const {
       break;
   }
   if (style.link && style.look != Look::kHidden) {
-    paint.colour = Colours().link;
+    paint.colour = style.missing ? Colours().muted : Colours().link;
     paint.underline = true;
   }
   return paint;
@@ -502,7 +510,7 @@ std::shared_ptr<const Editor::Figure> Editor::TableOf(const Inset& inset,
         paint.italic = look.italic;
         paint.strike = look.strike;
         if (!look.link.empty()) {
-          paint.colour = Colours().link;
+          paint.colour = look.missing ? Colours().muted : Colours().link;
           paint.underline = true;
         }
       }

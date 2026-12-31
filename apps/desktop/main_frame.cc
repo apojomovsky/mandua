@@ -948,6 +948,7 @@ void MainFrame::RefreshSidebar() {
   }
   versions_ = CountVersions(query.empty() ? ids : workspace_.Tree());
   ShowVersions();
+  documents_->MarkMissing();
   tree_->SetItems(std::move(items),
                   Current() ? Utf(Current()->Id()) : wxString());
   RefreshBacklinks();
@@ -998,6 +999,9 @@ void MainFrame::Recount() {
   if (auto* document = Current()) {
     document->Render();
   }
+  Guard([this] {
+    documents_->MarkMissing();
+  });
   UpdateState();
 }
 
@@ -1639,6 +1643,19 @@ void MainFrame::ReaderMenu(Document& document) {
           }}});
 }
 
+void MainFrame::OfferUnmake(const std::string& id, const std::string& origin) {
+  Offer(Tr("Created {0}", Utf(id)), Tr("Undo"), [this, id, origin] {
+    if (!documents_->SaveAll()) return;
+    if (!workspace_.TakeBackLinked(id)) {
+      return Report(Tr("{0} has changed since, and stays", Utf(id)));
+    }
+    OpenNote(origin);
+    if (auto* made = documents_->FindNote(id)) documents_->Discard(*made);
+    RefreshSidebar();
+    Report(Tr("Moved to the trash: {0}", Utf(id)));
+  });
+}
+
 void MainFrame::Follow(Document& from, const std::string& target) {
   const View view = from.Showing();
   const auto go = [&](const LinkedNote& to) {
@@ -1650,8 +1667,11 @@ void MainFrame::Follow(Document& from, const std::string& target) {
   // A missing note is created, and headings are looked for on disk.
   if (!documents_->SaveAll()) return;
   if (target.starts_with("wiki:")) {
-    go(workspace_.OpenLink(from.Id(), target.substr(5)));
+    const std::string origin = from.Id();
+    const auto to = workspace_.OpenLink(origin, target.substr(5));
+    go(to);
     RefreshSidebar();
+    if (to.created) OfferUnmake(to.id, origin);
     return;
   }
   if (const auto to = workspace_.FollowLink(from.Id(), target)) return go(*to);

@@ -241,6 +241,7 @@ class MainFrame : public wxFrame {
   void EditorMenu(Document& document);
   void ReaderMenu(Document& document);
   void Follow(Document& from, const std::string& target);
+  void OfferUnmake(const std::string& id, const std::string& origin);
   void ShowAs(Document& document, View view);
   Document* Editable();
   MarkdownView* ActiveReader();
