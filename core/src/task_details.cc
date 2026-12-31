@@ -328,6 +328,63 @@ std::optional<TaskDetails> FindDetails(std::string_view source,
   return Read(source, TasksIn(source), LineAt(source, position).begin);
 }
 
+std::optional<TaskDetails> FindAgain(std::string_view source,
+                                     const TaskDetails& seen) {
+  const auto tasks = TasksIn(source);
+  if (const auto begin = Find(source, tasks, seen.line, seen.source)) {
+    return Read(source, tasks, *begin);
+  }
+  const auto lines = [](std::string_view text) {
+    const Range first = LineAt(text, 0);
+    return std::pair(Part(text, first), text.substr(first.end));
+  };
+  const auto [line, below] = lines(seen.source);
+  if (const auto begin = Find(source, tasks, seen.line, line)) {
+    return Read(source, tasks, *begin);
+  }
+  // The nearest one that has something of it.
+  std::optional<TaskDetails> found;
+  const auto away = [&seen](const TaskDetails& task) {
+    return task.line > seen.line ? task.line - seen.line
+                                 : seen.line - task.line;
+  };
+  for (const auto& task : tasks) {
+    auto one = Read(source, tasks, task.begin);
+    if (!one) continue;
+    const bool same = one->text == seen.text ||
+                      (!below.empty() && lines(one->source).second == below);
+    if (same && (!found || away(*one) < away(*found))) found = std::move(one);
+  }
+  return found;
+}
+
+std::optional<DetailChange> Reapply(const TaskDetails& seen,
+                                    const TaskDetails& now,
+                                    const DetailChange& change) {
+  using Kind = DetailChange::Kind;
+  if (change.kind == Kind::kText) {
+    return seen.text == now.text ? std::optional(change) : std::nullopt;
+  }
+  if (change.kind == Kind::kNote) {
+    return seen.note == now.note ? std::optional(change) : std::nullopt;
+  }
+  DetailChange again = change;
+  if (change.step >= seen.steps.size()) {
+    again.step = now.steps.size();
+    return again;
+  }
+  const TaskStep& step = seen.steps[change.step];
+  if (change.step < now.steps.size() && now.steps[change.step] == step) {
+    return again;
+  }
+  // Others may have come before it.
+  const auto& steps = now.steps;
+  if (std::count(steps.begin(), steps.end(), step) != 1) return std::nullopt;
+  again.step = static_cast<std::size_t>(
+      std::find(steps.begin(), steps.end(), step) - steps.begin());
+  return again;
+}
+
 std::optional<DetailEdit> ChangeDetails(std::string_view source,
                                         const TaskDetails& seen,
                                         const DetailChange& change, Day today) {

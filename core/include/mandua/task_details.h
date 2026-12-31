@@ -77,6 +77,48 @@ struct DetailChange {
                                                      std::size_t line,
                                                      std::string_view text);
 
+/** @brief Finds a task again after its note changed.
+ * @param source Note contents.
+ * @param seen The task as it was shown.
+ * @return The task as it is now: the one with the same line, the same text or
+ * the same lines below; an empty optional if there is none.
+ */
+[[nodiscard]] std::optional<TaskDetails> FindAgain(std::string_view source,
+                                                   const TaskDetails& seen);
+
+/** @brief Puts a change that was made on a task as it was, on what it is now.
+ * @param seen The task as it was shown.
+ * @param now The task as it is.
+ * @param change The change.
+ * @return The same change for `now`, or an empty optional if that very part
+ * changed meanwhile.
+ */
+[[nodiscard]] std::optional<DetailChange> Reapply(const TaskDetails& seen,
+                                                  const TaskDetails& now,
+                                                  const DetailChange& change);
+
+/** @brief What came of changing an open task. */
+struct DetailOutcome {
+  /** @brief What happened. */
+  enum class Kind {
+    /** @brief It says that now. */
+    kWritten,
+    /** @brief That part changed meanwhile, and nothing was written. */
+    kConflict,
+    /** @brief The task is not there any more, and nothing was written. */
+    kGone,
+  };
+
+  /** @brief What happened. */
+  Kind kind = Kind::kGone;
+  /** @brief The task as it is now, unless it is gone. */
+  TaskDetails task = {};
+  /** @brief With a conflict, the change that would write it over `task`. */
+  DetailChange change = {};
+  /** @brief With a conflict, what that part says now; empty if nothing. */
+  std::string other = {};
+};
+
 /** @brief What to write in a note for a change of a task. */
 struct DetailEdit {
   /** @brief The change of its contents, always after `task`. */

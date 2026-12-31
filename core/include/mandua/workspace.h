@@ -433,13 +433,14 @@ class Workspace {
    * @param seen The task as it was shown.
    * @param change What to change.
    * @param today The day of the device.
-   * @return The task as it is now and what was written, or an empty optional if
-   * it is not as it was shown, and then nothing is written.
+   * @return What came of it, and what was written, which is nothing unless its
+   * kind is `kWritten`. A change of another part meanwhile is kept.
    * @throws std::runtime_error if the note cannot be read or written.
    */
-  std::optional<std::pair<TaskDetails, Rewrite>> ChangeDetails(
-      std::string_view id, const TaskDetails& seen, const DetailChange& change,
-      Day today);
+  std::pair<DetailOutcome, Rewrite> ChangeDetails(std::string_view id,
+                                                  const TaskDetails& seen,
+                                                  const DetailChange& change,
+                                                  Day today);
 
   /** @brief Writes a task at the end of a note, which is made if needed.
    * @param id Note for tasks.

@@ -396,16 +396,9 @@ std::optional<TaskDetails> TasksView::Open(std::size_t row) const {
                      done ? done->change.after : task.task.source);
 }
 
-std::optional<TaskDetails> TasksView::Change(const std::string& id,
-                                             const TaskDetails& seen,
-                                             const DetailChange& change,
-                                             const Moment& now) {
-  auto changed = workspace_.ChangeDetails(id, seen, change, now.day);
-  if (!changed) {
-    Refresh(now);
-    return std::nullopt;
-  }
-  auto& [task, rewrite] = *changed;
+DetailOutcome TasksView::Change(const std::string& id, const TaskDetails& seen,
+                                const DetailChange& change, const Moment& now) {
+  auto [outcome, rewrite] = workspace_.ChangeDetails(id, seen, change, now.day);
   if (rewrite.before != rewrite.after) {
     // One that was just ticked is still in sight, with its new text.
     const auto first = [](std::string_view lines) {
@@ -418,7 +411,7 @@ std::optional<TaskDetails> TasksView::Change(const std::string& id,
         continue;
       }
       for (auto& now_is : TasksIn(rewrite.after)) {
-        if (now_is.line == task.line) one.task.task = std::move(now_is);
+        if (now_is.line == outcome.task.line) one.task.task = std::move(now_is);
       }
     }
     Written written;
@@ -426,7 +419,13 @@ std::optional<TaskDetails> TasksView::Change(const std::string& id,
     changes_.push_back(std::move(written));
   }
   Refresh(now);
-  return std::move(task);
+  return outcome;
+}
+
+std::optional<TaskDetails> TasksView::Again(const std::string& id,
+                                            const TaskDetails& seen) const {
+  const auto contents = workspace_.Read(id);
+  return contents ? FindAgain(*contents, seen) : std::nullopt;
 }
 
 std::optional<std::size_t> TasksView::RowOf(const std::string& id,

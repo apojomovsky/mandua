@@ -218,14 +218,20 @@ class TasksView {
    * @param seen The task as it was shown.
    * @param change What to change.
    * @param now The time of the device.
-   * @return The task as it is now, or an empty optional if it is not as it was
-   * shown; then nothing was written.
+   * @return What came of it.
    * @throws std::runtime_error if the note cannot be read or written.
    */
-  std::optional<TaskDetails> Change(const std::string& id,
-                                    const TaskDetails& seen,
-                                    const DetailChange& change,
-                                    const Moment& now);
+  DetailOutcome Change(const std::string& id, const TaskDetails& seen,
+                       const DetailChange& change, const Moment& now);
+
+  /** @brief Reads an open task again.
+   * @param id Its note.
+   * @param seen The task as it was shown.
+   * @return The task as it is now, or an empty optional if it is gone.
+   * @throws std::runtime_error if the note cannot be read.
+   */
+  [[nodiscard]] std::optional<TaskDetails> Again(const std::string& id,
+                                                 const TaskDetails& seen) const;
 
   /** @brief Finds the row of an open task.
    * @param id Its note.
