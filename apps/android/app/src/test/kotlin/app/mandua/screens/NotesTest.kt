@@ -3,8 +3,11 @@ package app.mandua.screens
 import android.text.style.CharacterStyle
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
@@ -322,6 +325,11 @@ class NotesTest : Screen() {
             pinch(center, center + Offset(-60f, 0f), center, center + Offset(60f, 0f))
         }
         picture("aDiagramLarger")
+        // With one finger too.
+        repeat(8) { if (there(named("Zoom Out") and isEnabled())) press("Zoom Out") }
+        see(named("Zoom Out")).assertIsNotEnabled()
+        press("Zoom In")
+        see(named("Zoom Out")).assertIsEnabled()
         press("Back")
         see(tagged("reader"))
         press("Edit")

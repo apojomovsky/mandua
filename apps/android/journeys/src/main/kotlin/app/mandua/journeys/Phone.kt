@@ -102,7 +102,7 @@ open class Phone {
     }
 
     protected val editor
-        get() = see(By.desc("Note"))
+        get() = see(By.hint("Note"))
 
     protected fun until(what: String, seconds: Int = 15, holds: () -> Boolean) {
         val end = System.currentTimeMillis() + seconds * 1000
@@ -123,7 +123,7 @@ open class Phone {
         var last: String? = null
         while (System.currentTimeMillis() < end) {
             try {
-                last = device.findObject(By.desc("Note"))?.text
+                last = device.findObject(By.hint("Note"))?.text
                 if (last != null && text in last) return
             } catch (_: StaleObjectException) {
                 // It was replaced by another one.

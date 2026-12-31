@@ -76,6 +76,8 @@
   notes wait for the disk too.
 - On the phone, a reminder is no longer lost, nor left on the screen after ticking its task, when something else
   changes at that very moment.
+- On the phone, a screen reader reads the text of the note that is edited, ticks the task at the cursor, and says
+  which tasks are done or overdue and the whole date of each day. Diagrams have buttons to zoom.
 
 ## 0.1.1
 
