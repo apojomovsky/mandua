@@ -71,6 +71,20 @@ class SyncTest : Phone() {
         until("the change comes", 30) { "Hello again" in editor.text }
     }
 
+    /** The computer deletes the note while it is open, and the phone brings it back. */
+    @Test
+    fun b_restores() {
+        tap("From the phone")
+        says("Hello again")
+        device.executeShellCommand("touch $FOLDER/reading")
+        see(By.textContains("It is in the trash"), 30)
+        picture("deleted_elsewhere")
+        tap("Restore")
+        see(By.text("From the phone"))
+        gone(By.textContains("It is in the trash"))
+        see(By.textStartsWith("Up to date"), 30)
+    }
+
     /** The phone and the computer are there, and the phone gets another name. */
     @Test
     fun b_namesDevices() {

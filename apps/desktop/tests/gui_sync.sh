@@ -199,6 +199,20 @@ shot 22-gone
 key Escape
 sleep 1
 kill -0 "$pid" || fail "it closed when the note was erased elsewhere"
+# It says so until dismissed, and restoring brings it back everywhere.
+shot 22-taken
+key ctrl+shift+p
+text "restore last"
+key Return
+eventually test -f "$notes/gone.md"
+sleep 1
+shot 22-back
+tries=30
+until "$cli" "$other" sync >/dev/null && [ -e "$other/gone.md" ]; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] || fail "what was restored did not reach the other device"
+  sleep 0.5
+done
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=

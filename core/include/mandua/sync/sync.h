@@ -73,6 +73,16 @@ struct LeftFile {
  */
 [[nodiscard]] std::string InALine(const LeftFile& file);
 
+/** @brief A file that another device deleted, which is in the trash here. */
+struct Removal {
+  /** @brief Where it was, relative to the notes, with its extension. */
+  std::string path;
+  /** @brief Its deletion, as in Trashed::id. */
+  std::string deletion;
+  /** @brief Name of the device that deleted it; empty if not known. */
+  std::string by;
+};
+
 /** @brief What a synchronization did, as paths relative to the notes. */
 struct Report {
   /** @brief Changes sent to the server. */
@@ -81,6 +91,8 @@ struct Report {
   std::vector<std::string> downloaded;
   /** @brief Files moved to the trash because they were deleted elsewhere. */
   std::vector<std::string> trashed;
+  /** @brief Those of them that did not only change their name. */
+  std::vector<Removal> removals;
   /** @brief Notes combining edits of both sides. */
   std::vector<std::string> merged;
   /** @brief Conflict copies holding this device's version. */

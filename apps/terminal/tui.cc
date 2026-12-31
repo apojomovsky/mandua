@@ -790,6 +790,9 @@ class Tui : public ftxui::ComponentBase {
     }
     if (ShowsNotice()) {
       prompt = text(" " + Printable(notice_)) | color(Colours().warning) | bold;
+      if (!taken_.empty() && mode_ == Mode::kList) {
+        keys = Tr("u restore  Esc dismiss");
+      }
     }
     if (!unsaved_.empty()) {
       prompt = text(" " + (quit_armed_ ? Tr("Not saved. Ctrl+Q again discards "
@@ -1489,8 +1492,10 @@ class Tui : public ftxui::ComponentBase {
     }
     if (event == Event::Custom) return ShowNews();
     if (event == NotesChangedEvent()) {
+      const auto open = OpenIds();
       ShowChanges();
-      return ShowNews();
+      ShowNews();
+      return TellTaken(open);
     }
     const std::string code = event.input();
     quit_armed_ = false;
@@ -1503,6 +1508,7 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::Escape && ShowsNotice() &&
         (mode_ == Mode::kList || !tab_->editor->Typing())) {
       notice_.clear();
+      taken_.clear();
       return;
     }
     if (mode_ == Mode::kAbout) {
@@ -1736,8 +1742,11 @@ class Tui : public ftxui::ComponentBase {
   void ShowNews() {
     if (!host_.news) return;
     auto news = host_.news();
+    std::move(news.removals.begin(), news.removals.end(),
+              std::back_inserter(removals_));
     if (!news.notice.empty()) {
       notice_ = std::move(news.notice);
+      taken_.clear();
       status_.clear();
     }
     // Elsewhere it would get in the way of what is being asked.
@@ -1745,6 +1754,27 @@ class Tui : public ftxui::ComponentBase {
         (mode_ == Mode::kList || mode_ == Mode::kEditor)) {
       status_ = std::move(news.text);
     }
+  }
+
+  std::vector<std::string> OpenIds() {
+    std::vector<std::string> open;
+    for (const auto* tab : AllTabs()) {
+      if (!tab->session.Id().empty()) open.push_back(tab->session.Id());
+    }
+    return open;
+  }
+
+  // Of the notes that were open, those that another device deleted.
+  void TellTaken(std::vector<std::string> before) {
+    const auto open = OpenIds();
+    std::erase_if(before, [&](const auto& id) {
+      return std::find(open.begin(), open.end(), id) != open.end();
+    });
+    auto taken = sync::TakenAway(std::exchange(removals_, {}), before);
+    if (!taken) return;
+    notice_ = std::move(taken->text);
+    taken_ = std::move(taken->deletions);
+    status_.clear();
   }
 
   // Unsaved edits are left alone; saving them makes a conflict copy if needed.
@@ -1756,7 +1786,11 @@ class Tui : public ftxui::ComponentBase {
     RefreshOthers();
     // The listed links may no longer be right.
     if (mode_ == Mode::kLinks) mode_ = Mode::kList;
-    if (mode_ == Mode::kList || mode_ == Mode::kSearch) return Reload();
+    if (mode_ == Mode::kList || mode_ == Mode::kSearch) {
+      Reload();
+      // The list may have gone on to the neighbour of one that is gone.
+      return RefreshOthers();
+    }
     const std::string id = tab_->session.Id();
     const bool changed = tab_->session.Refresh();
     Relist();
@@ -2247,7 +2281,18 @@ class Tui : public ftxui::ComponentBase {
   void RestoreTrashed() {
     if (!Save()) return;
     const bool edit = Editing();
-    const auto restored = workspace_.RestoreLast();
+    std::optional<Restored> restored;
+    if (taken_.empty()) {
+      restored = workspace_.RestoreLast();
+    } else {
+      // It is what the notice offers.
+      for (const auto& deletion : std::exchange(taken_, {})) {
+        if (auto back = workspace_.RestoreTrashed(deletion)) {
+          restored = std::move(back);
+        }
+      }
+      notice_.clear();
+    }
     if (!restored) {
       status_ = Tr("There is nothing to restore");
       return;
@@ -5161,6 +5206,9 @@ class Tui : public ftxui::ComponentBase {
   std::string status_;
   // Stays until dismissed, unlike the status.
   std::string notice_;
+  // Deletions that the notice is about, and those not looked at yet.
+  std::vector<std::string> taken_;
+  std::vector<sync::Removal> removals_;
   int line_cursor_ = 0;
   bool quit_armed_ = false;
   // Text being pasted, while it arrives.
