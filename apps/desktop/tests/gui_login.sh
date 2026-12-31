@@ -77,9 +77,9 @@ eventually running 0
 # Started again, it shows the same one; hidden, it leaves it as it is.
 "$app" --hidden &
 eventually icons 2
-"$app" --hidden || fail "the second hidden one fails"
+timeout 15 "$app" --hidden || fail "the second hidden one goes on"
 visible && fail "the second hidden one shows the window"
-"$app" || fail "it cannot be opened again"
+timeout 15 "$app" || fail "it cannot be opened again"
 eventually visible
 running 1 || fail "there are $(apps)"
 pkill -x mandua-gui
@@ -122,7 +122,7 @@ key alt+F4
 eventually hidden
 sleep 0.5
 running 1 || fail "it ended"
-"$app"
+timeout 15 "$app" || fail "it cannot be opened with the switch on"
 eventually visible
 sleep 0.5
 front
