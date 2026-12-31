@@ -167,6 +167,45 @@ std::size_t SkipBlanks(std::string_view line, std::size_t at) {
   return std::min(line.find_first_not_of(" \t", at), line.size());
 }
 
+// Where code that begins at a place ends, or the end of its marks.
+std::size_t SkipCode(std::string_view line, std::size_t at) {
+  const auto begin = std::min(line.find_first_not_of('`', at), line.size());
+  for (auto next = begin; (next = line.find('`', next)) < line.size();) {
+    const auto end = std::min(line.find_first_not_of('`', next), line.size());
+    if (end - next == begin - at) return end;
+    next = end;
+  }
+  return begin;
+}
+
+// Takes text up to the end of its line, and where the line begins.
+void PlaceRow(Block& row, std::string_view text, std::size_t at) {
+  const auto cells = CellsIn(text, at);
+  for (std::size_t i = 0; i < row.children.size(); ++i) {
+    std::size_t begin = text.size();
+    if (i < cells.size()) {
+      const auto [first, end] = cells[i];
+      begin = SkipBlanks(text, first);
+      // In the middle of the blanks of an empty one, if there are several.
+      if (begin >= end) begin = end > first + 1 ? end - 1 : end;
+    }
+    row.children[i].begin = begin;
+  }
+}
+
+void FindTables(const std::vector<Block>& blocks,
+                std::vector<const Block*>& found) {
+  for (const Block& block : blocks) {
+    if (block.kind == Kind::kTable) {
+      found.push_back(&block);
+    } else if (block.kind != Kind::kQuote) {
+      FindTables(block.children, found);
+    }
+  }
+}
+
+}  // namespace
+
 // The header may be on the line where an item of a list begins.
 std::size_t SkipMarkers(std::string_view line, std::size_t at) {
   while (true) {
@@ -185,33 +224,23 @@ std::size_t SkipMarkers(std::string_view line, std::size_t at) {
   }
 }
 
-// Takes text up to the end of its line, and where the line begins.
-void PlaceRow(Block& row, std::string_view text, std::size_t at) {
-  at = SkipBlanks(text, at);
-  if (at < text.size() && text[at] == '|') ++at;
-  for (Block& cell : row.children) {
-    const std::size_t from = at;
-    at = SkipBlanks(text, at);
-    const bool empty = at < text.size() && text[at] == '|';
-    // In the middle of the blanks of an empty one, if there are several.
-    cell.begin = empty && at > from + 1 ? at - 1 : at;
-    while (at < text.size() && text[at] != '|') at += text[at] == '\\' ? 2 : 1;
-    at = std::min(at + 1, text.size());
-  }
-}
-
-void FindTables(const std::vector<Block>& blocks,
-                std::vector<const Block*>& found) {
-  for (const Block& block : blocks) {
-    if (block.kind == Kind::kTable) {
-      found.push_back(&block);
-    } else if (block.kind != Kind::kQuote) {
-      FindTables(block.children, found);
+std::vector<mandua::Span> CellsIn(std::string_view line, std::size_t at) {
+  std::vector<mandua::Span> cells;
+  at = SkipBlanks(line, at);
+  if (at < line.size() && line[at] == '|') ++at;
+  while (SkipBlanks(line, at) < line.size()) {
+    const std::size_t begin = at;
+    while (at < line.size() && line[at] != '|') {
+      at = line[at] == '`'    ? SkipCode(line, at)
+           : line[at] == '\\' ? at + 2
+                              : at + 1;
     }
+    at = std::min(at, line.size());
+    cells.push_back({begin, at});
+    if (at < line.size()) ++at;
   }
+  return cells;
 }
-
-}  // namespace
 
 std::vector<double> ShareColumns(const std::vector<double>& least,
                                  const std::vector<double>& most, double room) {

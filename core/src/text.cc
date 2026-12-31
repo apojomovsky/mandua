@@ -194,6 +194,50 @@ std::size_t CountCharacters(std::string_view text) {
       }));
 }
 
+std::size_t ColumnsOf(std::string_view text) {
+  struct Range {
+    char32_t first;
+    char32_t last;
+  };
+  // Marks that go over the letter before them, and what joins or varies it.
+  constexpr Range none[] = {
+      {0x0300, 0x036F}, {0x1AB0, 0x1AFF}, {0x1DC0, 0x1DFF}, {0x200B, 0x200F},
+      {0x20D0, 0x20FF}, {0xFE00, 0xFE0F}, {0xFE20, 0xFE2F}, {0x1F3FB, 0x1F3FF}};
+  constexpr Range wide[] = {
+      {0x1100, 0x115F},   {0x231A, 0x231B},   {0x23E9, 0x23EC},
+      {0x25FD, 0x25FE},   {0x2614, 0x2615},   {0x26AA, 0x26AB},
+      {0x2705, 0x2705},   {0x2728, 0x2728},   {0x274C, 0x274C},
+      {0x2753, 0x2755},   {0x2757, 0x2757},   {0x2B50, 0x2B50},
+      {0x2E80, 0x303E},   {0x3041, 0xA4CF},   {0xA960, 0xA97F},
+      {0xAC00, 0xD7A3},   {0xF900, 0xFAFF},   {0xFE30, 0xFE6F},
+      {0xFF00, 0xFF60},   {0xFFE0, 0xFFE6},   {0x1F300, 0x1F64F},
+      {0x1F680, 0x1F6FF}, {0x1F900, 0x1F9FF}, {0x1FA70, 0x1FAFF},
+      {0x20000, 0x3FFFD}};
+  const auto among = [](const auto& ranges, char32_t letter) {
+    return std::any_of(std::begin(ranges), std::end(ranges),
+                       [letter](const Range& range) {
+                         return letter >= range.first && letter <= range.last;
+                       });
+  };
+  std::size_t columns = 0;
+  for (std::size_t i = 0; i < text.size();) {
+    const auto byte = static_cast<unsigned char>(text[i]);
+    const std::size_t size = byte < 0x80U   ? 1
+                             : byte < 0xE0U ? 2
+                             : byte < 0xF0U ? 3
+                                            : 4;
+    char32_t letter = size == 1 ? byte : byte & (0xFFU >> (size + 1));
+    for (std::size_t k = 1; k < size && i + k < text.size(); ++k) {
+      letter =
+          (letter << 6U) | (static_cast<unsigned char>(text[i + k]) & 0x3FU);
+    }
+    i += size;
+    if (size == 1 || !among(none, letter))
+      columns += among(wide, letter) ? 2 : 1;
+  }
+  return columns;
+}
+
 std::size_t CountWords(std::string_view text) {
   std::size_t words = 0;
   bool counted = false;

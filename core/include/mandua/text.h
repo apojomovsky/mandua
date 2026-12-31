@@ -83,6 +83,13 @@ struct FoldedText {
  */
 [[nodiscard]] std::size_t CountCharacters(std::string_view text);
 
+/** @brief Measures a text in columns of a font where letters are equally wide.
+ * @param text UTF-8 text.
+ * @return Two for each wide letter, such as those of Chinese and most emojis,
+ * none for marks over a letter, and one for the others.
+ */
+[[nodiscard]] std::size_t ColumnsOf(std::string_view text);
+
 /** @brief Counts words, leaving out Markdown punctuation on its own.
  * @param text UTF-8 text.
  * @return Number of words.

@@ -1,6 +1,6 @@
 # 0044: Creating and editing tables
 
-Status: proposed
+Status: accepted
 
 ## Scope
 

@@ -763,6 +763,10 @@ msgstr "Contraída"
 msgid "Column width"
 msgstr "Ancho de columna"
 
+#: core/src/table_form.cc
+msgid "Column {0}"
+msgstr "Columna {0}"
+
 #: core/src/tasks_view.cc
 msgid "Coming up"
 msgstr "Próximas"
@@ -1010,6 +1014,7 @@ msgstr "Se eliminó {0}. Ctrl+Z la recupera"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/devices_dialog.cc
+#: apps/desktop/settings_dialog.cc
 #: apps/terminal/devices_panel.cc
 msgid "Devices"
 msgstr "Dispositivos"
@@ -1991,6 +1996,10 @@ msgstr "NAVEGAR"
 #: apps/terminal/editor.cc
 msgid "NORMAL"
 msgstr "NORMAL"
+
+#: core/src/table_form.cc
+msgid "Name of column {0}"
+msgstr "Nombre de la columna {0}"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Name of the device"
@@ -3721,7 +3730,6 @@ msgstr "Mañana"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/main_frame.cc
-#: apps/desktop/settings_dialog.cc
 #: apps/desktop/trash.cc
 #: apps/terminal/tui.cc
 #: core/include/mandua/commands.h
@@ -4529,6 +4537,14 @@ msgstr "Hay {0} cambio por enviar."
 msgid "{0} changes wait to be sent."
 msgstr "Hay {0} cambios por enviar."
 
+#: core/src/table_form.cc
+msgid "{0} column"
+msgstr "{0} columna"
+
+#: core/src/table_form.cc
+msgid "{0} columns"
+msgstr "{0} columnas"
+
 #: core/src/copy.cc
 #: core/src/workspace.cc
 msgid "{0} copy"
@@ -4762,6 +4778,14 @@ msgstr "{0} reemplazo"
 msgid "{0} replacements"
 msgstr "{0} reemplazos"
 
+#: core/src/table_form.cc
+msgid "{0} row"
+msgstr "{0} fila"
+
+#: core/src/table_form.cc
+msgid "{0} rows"
+msgstr "{0} filas"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
 #: apps/desktop/trash.cc
 #: apps/terminal/trash_panel.cc
@@ -4833,6 +4857,10 @@ msgstr "{0} palabras"
 #: core/src/repeat.cc
 msgid "{0} years after it is done"
 msgstr "{0} años después de completarla"
+
+#: core/src/table_form.cc
+msgid "{0}, row {1}"
+msgstr "{0}, fila {1}"
 
 #: core/src/sync/setup.cc
 msgid "{0}. Is it running, and is this device on its network?"
