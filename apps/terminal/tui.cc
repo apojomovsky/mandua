@@ -506,7 +506,8 @@ class WithCursor : public ftxui::Node {
 
   void Render(ftxui::Screen& screen) override {
     Node::Render(screen);
-    if (spot_->y_min >= 0) {
+    if (spot_->y_min >= 0 && spot_->y_min <= spot_->y_max &&
+        spot_->x_min <= spot_->x_max) {
       screen.SetCursor({spot_->x_min, spot_->y_min,
                         ftxui::Screen::Cursor::Shape::BlockBlinking});
     }
@@ -903,10 +904,15 @@ class Tui : public ftxui::ComponentBase {
                 devices_->Draw(screen_box_.x_max - screen_box_.x_min + 1,
                                screen_box_.y_max - screen_box_.y_min + 1)});
     }
-    return std::make_shared<WithCursor>(
+    auto canvas =
         std::make_shared<Canvas>(std::move(screen) | reflect(screen_box_),
-                                 landing_ ? landing_->box : Box{0, -1, 0, -1}),
-        &cursor_box_);
+                                 landing_ ? landing_->box : Box{0, -1, 0, -1});
+    // What is open over a list, and what is typed below it, have their own.
+    if (mode_ != Mode::kList && mode_ != Mode::kLinks &&
+        mode_ != Mode::kBoard) {
+      return canvas;
+    }
+    return std::make_shared<WithCursor>(std::move(canvas), &cursor_box_);
   }
 
   bool OnEvent(Event event) override {
@@ -1053,7 +1059,7 @@ class Tui : public ftxui::ComponentBase {
         // list's own when the keys go to it, not beside the editor.
         row = Editing() ? row | bold | Picked()
                         : row | bold | color(Colours().accent) | inverted;
-        if (!Editing() && mode_ == Mode::kList) {
+        if (!Editing()) {
           row = row | reflect(cursor_box_);
         }
       } else if (!entry.folder && entry.path == tab_->session.Id()) {
@@ -4726,8 +4732,8 @@ class Tui : public ftxui::ComponentBase {
           const auto last = std::min(offers.size(), offers_top_ + height);
           for (std::size_t i = offers_top_; i < last; ++i) {
             auto row = OfferRow(offers[i], box.x_max - box.x_min + 1);
-            if (i == selected)
-              row = row | Picked() | bold | reflect(cursor_box_);
+            // The cursor stays in the text, where one is typing.
+            if (i == selected) row = row | Picked() | bold;
             rows.push_back(std::move(row));
           }
           return vbox(std::move(rows));

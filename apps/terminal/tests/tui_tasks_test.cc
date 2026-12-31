@@ -432,7 +432,15 @@ TEST_CASE("places: the cursor is on the selected row of the board") {
   CHECK(at().shape == ftxui::Screen::Cursor::Shape::BlockBlinking);
   CHECK(at().y == Where(bench, "☐ Rent").y);
   bench.Press(Event::ArrowDown);
-  CHECK(at().y == Where(bench, "☐ Soap").y);
+  const int row = Where(bench, "☐ Soap").y;
+  CHECK(at().y == row);
+  // What is open over it has the keys, and so the cursor.
+  bench.Press(Event::Special("\x1bm"));
+  CHECK(at().y != row);
+  bench.Press(Event::Escape);
+  CHECK(at().y == row);
+  bench.Press(Event::CtrlP);
+  CHECK(at().y != row);
 }
 
 TEST_CASE("places: from Home and Tasks, no command takes a note out of sight") {
