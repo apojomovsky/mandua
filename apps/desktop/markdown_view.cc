@@ -15,6 +15,7 @@
 #include "mandua/scroll_motion.h"
 
 #include "desktop/diagram_view.h"
+#include "desktop/language.h"
 #include "desktop/strike.h"
 #include "desktop/theme.h"
 
@@ -193,7 +194,9 @@ void MarkdownView::Refill(int above) {
                   std::to_string(picture.GetWidth()) + "\"></a></div>";
     return figure;
   };
-  const auto html = markdown::ToHtml(markdown::Parse(source_), style);
+  auto blocks = markdown::Parse(source_);
+  markdown::MarkMissing(blocks, missing_);
+  const auto html = markdown::ToHtml(blocks, style);
   const auto key = settings_.editor_font + "\n" + std::to_string(sizes[2]) +
                    "\n" + std::to_string(row.Height()) + "\n" + html;
   if (key == shown_) return;
@@ -219,6 +222,17 @@ void MarkdownView::Refill(int above) {
     scroller_->MoveTo(same ? position : 0);
   }
   Thaw();
+}
+
+void MarkdownView::OnCellMouseHover(wxHtmlCell* cell, wxCoord x, wxCoord y) {
+  const auto* link = cell->GetLink(x, y);
+  const std::string target =
+      link != nullptr ? link->GetHref().utf8_string() : std::string();
+  wxString hint;
+  if (target.starts_with("wiki:") && missing_.contains(target.substr(5))) {
+    hint = Tr("There is no such note yet. Following the link creates it");
+  }
+  if (hint != GetToolTipText()) SetToolTip(hint);
 }
 
 void MarkdownView::OnLinkClicked(const wxHtmlLinkInfo& link) {

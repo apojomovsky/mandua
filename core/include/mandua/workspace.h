@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -82,6 +83,8 @@ struct LinkedNote {
   std::string id;
   /** @brief Byte where the heading that the link names begins, if it does. */
   std::optional<std::size_t> at;
+  /** @brief Whether the note was made by following the link. */
+  bool created = false;
 };
 
 /** @brief A wiki link written in a note. */
@@ -346,6 +349,21 @@ class Workspace {
    * @throws std::runtime_error if the note cannot be created.
    */
   LinkedNote OpenLink(std::string_view from, std::string_view target);
+
+  /** @brief Takes back a note made by following a link, to the trash.
+   * @param id The note.
+   * @return False if somebody wrote in it since, or it is gone; then it stays.
+   * @throws std::runtime_error if the note cannot be moved.
+   */
+  bool TakeBackLinked(std::string_view id);
+
+  /** @brief Finds the wiki links of a text that lead to no note.
+   * @param from Note holding it.
+   * @param source Its contents, which may not be saved yet.
+   * @return Their targets as written. Following one creates its note.
+   */
+  [[nodiscard]] std::set<std::string> MissingLinks(
+      std::string_view from, std::string_view source) const;
 
   /** @brief Follows a relative Markdown link, or one to a heading.
    * @param from Note holding the link.

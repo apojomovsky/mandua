@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -145,6 +146,11 @@ class Editor : public wxStyledTextCtrl {
     names_ = std::move(names);
   }
 
+  /** @brief Tells which wiki links lead to no note.
+   * @param targets Their targets, as Workspace::MissingLinks gives them.
+   */
+  void SetMissing(std::set<std::string> targets);
+
   /** @brief Gets the wiki link around a position.
    * @param position Byte offset.
    * @return Its target, or an empty optional.
@@ -242,6 +248,7 @@ class Editor : public wxStyledTextCtrl {
   void ApplyStyles(const Settings& settings);
   void ShowLive();
   void MarkLinks();
+  std::set<std::string> missing_;
   void Change(const markdown::TextEdit& edit);
   // What is typed next is undone apart from what was typed before.
   void EndUndoStep();

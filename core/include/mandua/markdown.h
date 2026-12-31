@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,8 @@ struct Span {
   std::string link;
   /** @brief Whether `link` is the target of a `[[wiki link]]`. */
   bool wiki = false;
+  /** @brief Whether that leads to no note. See MarkMissing. */
+  bool missing = false;
   /** @brief Image source, when an image. */
   std::string image;
   /** @brief A line break, without text. */
@@ -97,6 +100,13 @@ inline constexpr int kMaxDepth = 32;
  * @return Top-level blocks.
  */
 [[nodiscard]] std::vector<Block> Parse(std::string_view source);
+
+/** @brief Marks the wiki links that lead to no note.
+ * @param blocks Parsed note.
+ * @param targets Their targets, as Workspace::MissingLinks gives them.
+ */
+void MarkMissing(std::vector<Block>& blocks,
+                 const std::set<std::string>& targets);
 
 /** @brief Tells whether an element is a diagram.
  * @param block Element of a note.
