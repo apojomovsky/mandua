@@ -315,6 +315,10 @@ TEST_CASE("an agent can create, find, edit and trash notes") {
   const auto found = Data(Call(server, "search_notes", {{"query", "Yerba"}}));
   REQUIRE(found["results"][0]["id"] == "work/Plan");
   REQUIRE(found["results"][0]["excerpt"] == "buy yerba");
+  const auto words =
+      Data(Call(server, "search_notes", {{"query", "yérba WORK buy"}}));
+  REQUIRE(words["total"] == 1);
+  REQUIRE(words["results"][0]["excerpt"] == "buy yerba");
 
   const auto read = Data(Call(server, "read_note", {{"id", "work/Plan"}}));
   REQUIRE(read["content"] == "# Plan\nbuy yerba\n");

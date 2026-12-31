@@ -4,6 +4,7 @@
 #include <iterator>
 #include <set>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 
 #include "mandua/files.h"
@@ -17,16 +18,6 @@
 
 namespace mandua {
 namespace {
-
-char Lower(char c) {
-  return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
-}
-
-std::string Lowercase(std::string_view text) {
-  std::string result(text);
-  std::transform(result.begin(), result.end(), result.begin(), Lower);
-  return result;
-}
 
 std::string_view Trim(std::string_view text) {
   const auto first = text.find_first_not_of(" \t\r\n");
@@ -83,21 +74,30 @@ Workspace::Workspace(const std::filesystem::path& root)
 Workspace::~Workspace() = default;
 
 std::vector<std::string> Workspace::Notes(std::string_view query) {
-  const auto needle = Lowercase(Trim(query));
-  if (needle.empty()) {
+  if (Trim(query).empty()) {
     auto result = store_.List();
     std::sort(result.begin(), result.end(), TreeOrder);
     return result;
   }
   RefreshIndex();
-  std::set<std::string> matches;
-  for (auto& id : index_->Search(needle)) matches.insert(std::move(id));
-  std::vector<std::string> result;
-  std::copy_if(ids_.begin(), ids_.end(), std::back_inserter(result),
-               [&](const std::string& id) {
-                 return matches.count(id) != 0 ||
-                        Lowercase(id).find(needle) != std::string::npos;
-               });
+  auto result = ids_;
+  bool looked = false;
+  for (std::size_t at = 0; at < query.size();) {
+    const auto end = std::min(query.find_first_of(" \t\r\n", at), query.size());
+    const auto word = query.substr(at, end - at);
+    at = end + 1;
+    // Punctuation alone is not in the index.
+    if (CountWords(word) == 0) continue;
+    looked = true;
+    std::unordered_set<std::string> matches;
+    for (auto& id : index_->Search(word)) matches.insert(std::move(id));
+    const auto letters = FoldLetters(word).letters;
+    std::erase_if(result, [&](const std::string& id) {
+      return !matches.contains(id) &&
+             FoldLetters(id).letters.find(letters) == std::u32string::npos;
+    });
+  }
+  if (!looked) result.clear();
   return result;
 }
 

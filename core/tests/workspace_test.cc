@@ -1,5 +1,7 @@
 #include "mandua/workspace.h"
 
+#include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -138,6 +140,51 @@ TEST_CASE("queries match identifiers and word prefixes in text") {
           std::vector<std::string>{"work"});
   REQUIRE(workspace.Notes("!!! \"").empty());
   REQUIRE(workspace.Notes().size() == 2);
+}
+
+TEST_CASE("queries find words in any order, whatever their accents") {
+  using Ids = std::vector<std::string>;
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("Árbol genealógico");
+  workspace.Save("Árbol genealógico", "# Árbol genealógico\n\n", "Familia");
+  workspace.Create("Old map of the road");
+  workspace.Create("trips/Salta");
+  workspace.Save("trips/Salta", "# Salta\n\n", "Un PEQUEÑO camión en la ruta");
+  for (const char* query : {"arbol", "árbol", "ÁRBOL", "GENEALOGICO arb",
+                            "familia árbol", " árbol  - "}) {
+    CAPTURE(query);
+    CHECK(workspace.Notes(query) == Ids{"Árbol genealógico"});
+  }
+  CHECK(workspace.Notes("map road") == Ids{"Old map of the road"});
+  CHECK(workspace.Notes("road ma") == Ids{"Old map of the road"});
+  // One word in the name, others in the text or in the folder.
+  CHECK(workspace.Notes("camion salta") == Ids{"trips/Salta"});
+  CHECK(workspace.Notes("pequeno trips") == Ids{"trips/Salta"});
+  CHECK(workspace.Notes("ruta road").empty());
+  // In the text, only from the start of a word.
+  CHECK(workspace.Notes("amion").empty());
+}
+
+TEST_CASE("a query among five thousand notes comes at once") {
+  TemporaryDirectory temporary;
+  for (int i = 0; i < 5000; ++i) {
+    std::ofstream(temporary.Path() / ("Note " + std::to_string(i) + ".md"))
+        << "Some words about árboles and roads, number " << i << '\n';
+  }
+  mandua::Workspace workspace(temporary.Path());
+  static_cast<void>(workspace.Notes("a"));
+  for (const char* query : {"a", "arbol road", "note so"}) {
+    std::chrono::duration<double, std::milli> best{1e9};
+    for (int i = 0; i < 5; ++i) {
+      const auto start = std::chrono::steady_clock::now();
+      CHECK(workspace.Notes(query).size() == 5000);
+      best = std::min<std::chrono::duration<double, std::milli>>(
+          best, std::chrono::steady_clock::now() - start);
+    }
+    CAPTURE(query);
+    CHECK(best.count() < 50);
+  }
 }
 
 TEST_CASE("empty folders are listed with the notes") {
