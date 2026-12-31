@@ -270,7 +270,22 @@ MarkedText ShortenName(MarkedText name, int columns) {
 
 // The row that Enter acts on, in what floats over the note.
 ftxui::Decorator Picked() {
+  if (UsedPalette() != Palette::kTheme) return ftxui::inverted;
   return ftxui::bgcolor(Colours().selection) | ftxui::color(Colours().bright);
+}
+
+// The row of the list while the keys go to the note.
+ftxui::Decorator Quiet() {
+  return UsedPalette() == Palette::kTheme ? Picked() : ftxui::underlined;
+}
+
+// The date of a task. Without colours a word says that it is late, unless it
+// is there already.
+std::string WhenOf(const TaskRow& row) {
+  const std::string when = Printable(row.when);
+  if (!row.overdue || UsedPalette() != Palette::kNone) return when;
+  const std::string word = Tr("Overdue {0}", "");
+  return when.starts_with(word) ? when : Tr("Overdue {0}", when);
 }
 
 // Appends a text cut to some columns, with what matches in the accent colour.
@@ -473,6 +488,7 @@ class Canvas : public ftxui::Node {
         }
         if (shade_.Contain(x, y)) {
           pixel.background_color = Colours().selection;
+          if (UsedPalette() != Palette::kTheme) pixel.inverted = true;
         }
         if (pixel.foreground_color == ftxui::Color::Default) {
           // Lines between areas start with these bytes in UTF-8.
@@ -1073,7 +1089,7 @@ class Tui : public ftxui::ComponentBase {
       if (i == selected_ && !BoardShown()) {
         // Quieter while the keys go to the note. The cursor is only the
         // list's own when the keys go to it, not beside the editor.
-        row = Editing() ? row | bold | Picked()
+        row = Editing() ? row | bold | Quiet()
                         : row | bold | color(Colours().accent) | inverted;
         if (!Editing()) {
           row = row | reflect(cursor_box_);
@@ -1084,7 +1100,7 @@ class Tui : public ftxui::ComponentBase {
       if (drop_ && i != selected_ &&
           (drop_->empty() || entry.path == *drop_ ||
            entry.path.starts_with(*drop_ + "/"))) {
-        row = row | bgcolor(Colours().raised);
+        row = row | Underlaid();
       }
       shown.push_back(std::move(row));
     }
@@ -3422,9 +3438,12 @@ class Tui : public ftxui::ComponentBase {
     return vbox(
         {text("Mandu'a " + build.version) | bold | color(Colours().accent),
          hbox({text(made.substr(0, at)),
-               text(kHeart) | color(ftxui::Color::RGB(kHeartColour >> 16,
-                                                      kHeartColour >> 8 & 0xFF,
-                                                      kHeartColour & 0xFF)),
+               text(kHeart) |
+                   color(UsedPalette() == Palette::kTheme
+                             ? ftxui::Color::RGB(kHeartColour >> 16,
+                                                 kHeartColour >> 8 & 0xFF,
+                                                 kHeartColour & 0xFF)
+                             : Colours().warning),
                text(made.substr(after))}) |
              ftxui::hyperlink(kProjectAddress),
          text(""), fact(Tr("Author"), kAuthor),
@@ -3911,8 +3930,10 @@ class Tui : public ftxui::ComponentBase {
   Element AddingView(bool here) {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const auto adding = *picker_->Adding();
-    auto count = text(" " + adding.count + " ") | size(WIDTH, GREATER_THAN, 4) |
-                 bgcolor(Colours().selection);
+    auto count =
+        text(" " + adding.count + " ") | size(WIDTH, GREATER_THAN, 4) |
+        (UsedPalette() == Palette::kTheme ? bgcolor(Colours().selection)
+                                          : underlined);
     if (here) count = count | bold | color(Colours().bright);
     Elements row = {
         hbox({text(" "), std::move(count) | reflect(count_box_), text(" ")})};
@@ -4366,7 +4387,7 @@ class Tui : public ftxui::ComponentBase {
     int when_width = 0;
     for (const auto& row : rows) {
       if (row.kind != Kind::kTask && row.kind != Kind::kNote) continue;
-      when_width = std::max(when_width, string_width(row.when));
+      when_width = std::max(when_width, string_width(WhenOf(row)));
     }
     // What to do matters more than where it is written.
     const bool named = board_.Scope().kind != TaskScope::Kind::kNote;
@@ -4419,14 +4440,15 @@ class Tui : public ftxui::ComponentBase {
         if (done) title = title | color(Colours().muted) | strikethrough;
         title = hbox({std::move(title), filler()}) |
                 size(WIDTH, EQUAL, title_width);
-        const int blanks = when_width - string_width(row.when);
+        const std::string when = WhenOf(row);
+        const int blanks = when_width - string_width(when);
         line =
             hbox({text(done ? " ☑ " : " ☐ ") | color(Colours().accent),
                   std::move(title),
                   text(std::string(static_cast<std::size_t>(2 + blanks), ' ')),
-                  text(row.when) | color(row.overdue ? Colours().overdue
-                                         : done      ? Colours().muted
-                                                     : Colours().date),
+                  text(when) | color(row.overdue ? Colours().overdue
+                                     : done      ? Colours().muted
+                                                 : Colours().date),
                   text("  " + Shorten(Printable(row.note), note_width)) |
                       color(row.linked ? Colours().link : Colours().muted),
                   filler()});
@@ -5300,7 +5322,7 @@ class Tui : public ftxui::ComponentBase {
       auto label = text(labels[i]) | size(WIDTH, EQUAL, end - x + 1);
       if (!tabs[i]->kept) label = label | italic;
       if (visible) {
-        label = label | bold | bgcolor(Colours().raised);
+        label = label | bold | Underlaid();
         pane.close_x = x + widths[i] - 2;
       }
       label = label | color(tabs[i].get() == tab_ ? Colours().accent
