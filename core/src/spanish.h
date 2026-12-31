@@ -93,6 +93,8 @@ inline constexpr Translation kSpanishTexts[] = {
      "Avanzado: usar una dirección y un token"},
     {"After a year", "Después de un año"},
     {"After how many days?", "¿Después de cuántos días?"},
+    {"After printing it, delete the file.",
+     "Después de imprimirla, borra el archivo."},
     {"After this update, your passphrase is needed once to go on synchronizing",
      "Después de esta actualización hace falta tu frase de contraseña una vez "
      "para seguir sincronizando"},
@@ -206,12 +208,17 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Choose", "Elegir"},
     {"Choose Another Folder...", "Elegir otra carpeta..."},
     {"Choose Another Place...", "Elegir otra ubicación..."},
+    {"Choose Connect an Always-On Device, and paste its connection code.",
+     "Elige Conectar un dispositivo siempre encendido y pega su código de "
+     "conexión."},
     {"Choose a note first", "Primero elige una nota"},
     {"Choose a passphrase", "Elige una frase de contraseña"},
     {"Choose a place outside your notes, or the copy would be one more of "
      "their files",
      "Elige una ubicación fuera de la carpeta de tus notas; si no, la copia "
      "quedaría entre ellas"},
+    {"Choose a place outside your notes, or the key would go wherever they do",
+     "Elige un lugar fuera de tus notas, o la clave iría a donde vayan ellas"},
     {"Choose a task first", "Primero elige una tarea"},
     {"Choose the folder of your notes", "Elige la carpeta de tus notas"},
     {"Clear", "Borrar"},
@@ -405,6 +412,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Hide the code", "Ocultar el código"},
     {"Home", "Inicio"},
     {"How many", "Cantidad"},
+    {"How to keep it", "Cómo guardarla"},
+    {"How to use it", "Cómo usarla"},
     {"I already have a folder of notes...", "Ya tengo una carpeta de notas..."},
     {"I already have notes", "Ya tengo notas"},
     {"I already use Mandu'a somewhere else",
@@ -420,6 +429,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Inbox", "Bandeja de entrada"},
     {"Insert File", "Insertar archivo"},
     {"Insert File...", "Insertar archivo..."},
+    {"Install Mandu'a on a computer or a phone.",
+     "Instala Mandu'a en una computadora o un teléfono."},
     {"Invalid hexadecimal field", "Campo hexadecimal no válido"},
     {"Invalid key", "Clave no válida"},
     {"Invalid note identifier", "Nombre de nota no válido"},
@@ -533,6 +544,7 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Ln {0}, Col {1}", "Lín {0}, Col {1}"},
     {"Look Again", "Volver a buscar"},
     {"Looking for changes…", "Buscando cambios…"},
+    {"Made on {0}.", "Hecha el {0}."},
     {"Made with", "Hecho con"},
     {"Made with {0} in Paraguay", "Hecho con {0} en Paraguay"},
     {"Making a code…", "Generando un código…"},
@@ -597,6 +609,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "conectado, o que la carpeta se haya movido o tenga otro nombre."},
     {"Mandu'a needs your passphrase",
      "Mandu'a necesita tu frase de contraseña"},
+    {"Mandu'a recovery sheet", "Hoja de recuperación de Mandu'a"},
     {"Margin (mm)", "Margen (mm)"},
     {"Maximize", "Maximizar"},
     {"Merged {0}", "Combinado: {0}"},
@@ -723,6 +736,10 @@ inline constexpr Translation kSpanishTexts[] = {
      "Ahora se llama {1}; se actualizaron los enlaces de {0} notas"},
     {"Numbered List", "Lista numerada"},
     {"Numbered list", "Lista numerada"},
+    {"On paper, with your important documents. Not beside your devices, nor "
+     "among your notes.",
+     "En papel, con tus documentos importantes. No junto a tus dispositivos ni "
+     "entre tus notas."},
     {"On the Minute", "Avisar a la hora exacta"},
     {"On the other device choose Connect an Always-On Device and paste this "
      "code. It will also ask for the passphrase, or the recovery key.\n\nThe "
@@ -798,6 +815,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Previous", "Anterior"},
     {"Previous Tab", "Pestaña anterior"},
     {"Previous month", "Mes anterior"},
+    {"Print it and keep it on paper. Then delete the file.",
+     "Imprímela y guárdala en papel. Después borra el archivo."},
     {"Quick Open", "Abrir rápidamente"},
     {"Quick open", "Abrir rápidamente"},
     {"Quit", "Salir"},
@@ -853,6 +872,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Reveal Note in Sidebar", "Mostrar nota en la barra lateral"},
     {"Reveal in Sidebar", "Mostrar en la barra lateral"},
     {"Save", "Guardar"},
+    {"Save Recovery Sheet", "Guardar hoja de recuperación"},
+    {"Save Recovery Sheet...", "Guardar hoja de recuperación..."},
     {"Save a Copy", "Guardar una copia"},
     {"Save a Copy...", "Guardar una copia..."},
     {"Save a copy to:", "Guardar una copia en:"},
@@ -864,6 +885,7 @@ inline constexpr Translation kSpanishTexts[] = {
      "Primero guarda la clave de recuperación y marca la casilla."},
     {"Save your recovery key", "Guarda tu clave de recuperación"},
     {"Saved", "Guardado"},
+    {"Saved to {0}", "Guardado en {0}"},
     {"Saved {0}", "Se guardó {0}"},
     {"Search All Notes", "Buscar en todas las notas"},
     {"Search notes", "Buscar notas"},
@@ -1092,6 +1114,10 @@ inline constexpr Translation kSpanishTexts[] = {
      "Esta papelera es solo de esta computadora."},
     {"This is the trash of this phone only.",
      "Esta papelera es solo de este teléfono."},
+    {"This key opens your notes if you forget the passphrase. Nobody can make "
+     "another one for you, and Mandu'a shows it only once.",
+     "Esta clave abre tus notas si olvidas la frase de contraseña. Nadie puede "
+     "hacerte otra, y Mandu'a la muestra una sola vez."},
     {"This note changed on disk. Your version is in \"{0}\" (Esc to dismiss)",
      "Esta nota cambió en el disco. Tu versión está en \"{0}\" (Esc para "
      "cerrar)"},
@@ -1141,6 +1167,8 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Type It", "Escribir"},
     {"Type a date, such as fri 9pm, in 3 days or 14 jan",
      "Escribe una fecha: vie 21:00, en 3 días o 14 ene"},
+    {"Type this key where it asks for the passphrase.",
+     "Escribe esta clave donde pide la frase de contraseña."},
     {"U restore    Space mark    Delete erase    Esc notes",
      "U restaurar    Espacio marcar    Supr borrar    Esc notas"},
     {"Undo", "Deshacer"},
@@ -1181,6 +1209,10 @@ inline constexpr Translation kSpanishTexts[] = {
     {"Where to export", "Dónde exportar"},
     {"While the app is open, and every now and then when it is not",
      "Con la aplicación abierta y, de vez en cuando, también cerrada"},
+    {"Whoever has it and one of your devices or connection codes can read all "
+     "your notes.",
+     "Quien la tenga, junto con uno de tus dispositivos o códigos de conexión, "
+     "puede leer todas tus notas."},
     {"Whoever opens this file can read your notes. Keep it somewhere other "
      "than this device.",
      "Cualquiera que abra este archivo podrá leer tus notas. Guárdalo fuera de "

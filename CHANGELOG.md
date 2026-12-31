@@ -35,6 +35,8 @@
 - Long names are cut in the middle, and the desktop shows the whole path under the pointer. Tabs and
   results in the text show the folder of notes with the same name.
 - On Windows, a note that stays out because of its name is told by that name.
+- *Save Recovery Sheet...*, where the recovery key is shown, makes a page to print, with the key and how
+  to use it.
 - Tasks can be deleted from their lists, and brought back. One that is added or moved out of sight says where it went.
 - On the phone, the question about notifications waits until you finish typing.
 

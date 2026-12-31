@@ -442,6 +442,8 @@ data class SetupState(
     val configured: Boolean = false,
 )
 
+@Serializable private data class Page(val id: String, val text: String)
+
 /** What a device looks like. */
 @Serializable
 enum class Form {
@@ -919,6 +921,20 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("passphrase", passphrase)
             put("repeated", repeated)
         }
+
+    /** Makes the page with the recovery key, to print or store, in a [folder]. */
+    fun recoverySheet(folder: File): File {
+        val page: Page = call("recoverySheet")
+        val file = File(folder, page.id + ".pdf")
+        Bridge.exportPdf(
+            root.path.encodeToByteArray(),
+            page.id.encodeToByteArray(),
+            page.text.encodeToByteArray(),
+            file.path.encodeToByteArray(),
+            "sheet".encodeToByteArray(),
+        )
+        return file
+    }
 
     fun confirmSaved(): SetupState = call("confirmSaved")
 

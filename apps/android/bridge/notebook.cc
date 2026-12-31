@@ -28,6 +28,7 @@
 #include "mandua/note_versions.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
+#include "mandua/recovery_sheet.h"
 #include "mandua/reminders.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
@@ -472,6 +473,7 @@ class Notebook::Impl {
         {"connect", &Impl::Connect},
         {"unlock", &Impl::Unlock},
         {"createVault", &Impl::CreateVault},
+        {"recoverySheet", &Impl::ReadRecoverySheet},
         {"confirmSaved", &Impl::ConfirmSaved},
         {"returnToCode", &Impl::ReturnToCode},
         {"endSetup", &Impl::EndSetup},
@@ -1514,6 +1516,11 @@ class Notebook::Impl {
   Json CreateVault(const Json& input) {
     Ongoing().Create(Text(input, "passphrase"), Text(input, "repeated"));
     return Told(Ongoing().State());
+  }
+
+  Json ReadRecoverySheet(const Json& /*input*/) {
+    const auto sheet = RecoverySheet(Ongoing().State().recovery_key);
+    return {{"id", sheet.id}, {"text", sheet.text}};
   }
 
   Json ConfirmSaved(const Json& /*input*/) {

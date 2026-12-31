@@ -10,6 +10,7 @@
 #include <ftxui/component/component_options.hpp>
 #include <ftxui/screen/string.hpp>
 
+#include "mandua/files.h"
 #include "mandua/language.h"
 
 #include "terminal/colours.h"
@@ -198,7 +199,11 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
               field(Tr("Repeat the passphrase"), repeated_input_, &repeated_),
               button(Tr("Encrypt and Connect"), submit)};
     case SetupStep::kRecovery:
-      return {button(Tr("Copy"),
+      return {button(Tr("Save Recovery Sheet"),
+                     [this] {
+                       SaveSheet();
+                     }),
+              button(Tr("Copy"),
                      [this] {
                        Copy(setup_.State().recovery_key);
                      }),
@@ -248,6 +253,18 @@ void SetupPanel::Copy(const std::string& text) {
                "show the code and select it holding Shift.")
           : Tr("Sent to the clipboard. If your terminal does not allow it, "
                "select it holding Shift.");
+}
+
+void SetupPanel::SaveSheet() {
+  if (!host_.sheet) return;
+  try {
+    message_ = Tr("Saved to {0}",
+                  ShortPath(host_.sheet(setup_.State().recovery_key))) +
+               ". " +
+               Tr("Print it and keep it on paper. Then delete the file.");
+  } catch (const std::exception& error) {
+    message_ = error.what();
+  }
 }
 
 void SetupPanel::Submit() {

@@ -91,6 +91,11 @@ class Actions(
 
     var exported by mutableStateOf<Exported?>(null)
 
+    /** The page with the recovery key, until it is told where to. */
+    var sheet by mutableStateOf<File?>(null)
+
+    fun saveSheet() = model.recoverySheet(outside.exports) { sheet = it }
+
     /** A copy of all notes, waiting for where to send it. */
     var copied by mutableStateOf<SavedCopy?>(null)
 
@@ -252,6 +257,8 @@ class Actions(
                 model.say(tr("Save the recovery key first, and say so."), warning = true)
             return
         }
+        // The key does not stay behind in a file of the app.
+        outside.exports.deleteRecursively()
         model.endSetup()
         places.back()
     }
