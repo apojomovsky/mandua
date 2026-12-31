@@ -23,6 +23,8 @@
 - Searching the list finds notes whatever the accents and the order of the words, some of which may be in
   the name and others in the text.
 - *Find in Note* on the desktop brings what it found into view.
+- Links to a heading, as `[[Note#Heading]]`, lead to it. Backlinks and what is found in the text open the
+  note at their line, in the formatted text too.
 
 ## 0.1.1
 

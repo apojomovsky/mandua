@@ -190,6 +190,21 @@ void Document::SetView(View view) {
   }
 }
 
+void Document::GoTo(std::size_t position) {
+  editor_->GoTo(position);
+  if (view_ == View::kSource) return;
+  // Once it has its size.
+  CallAfter([this, position] {
+    if (view_ == View::kSource) return;
+    std::vector<std::pair<int, int>> places;
+    for (const auto& [byte, pixel] : reader_->Places()) {
+      places.emplace_back(static_cast<int>(byte), pixel);
+    }
+    reader_view_->Reveal(Translate(static_cast<int>(position), places),
+                         Px(this, 28));
+  });
+}
+
 int Document::Above() const {
   if (view_ != View::kReading) return 0;
   // As much as the editor has, so that nothing moves when switching.

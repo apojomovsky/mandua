@@ -753,7 +753,7 @@ void MainFrame::OpenPalette(const wxString& initial) {
     CreateNote(choice->key.utf8_string());
   } else if (auto* document = OpenNote(choice->key.utf8_string());
              document != nullptr && choice->at) {
-    document->Text().Uncover(*choice->at);
+    document->GoTo(*choice->at);
   }
   // It was chosen, however soon it is left.
   if (!commands) visits_.Keep();

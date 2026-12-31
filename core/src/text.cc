@@ -152,6 +152,16 @@ std::string FoldCase(std::string_view text) {
   return folded;
 }
 
+std::size_t StartOfLine(std::string_view text, std::size_t line) {
+  std::size_t start = 0;
+  for (; line > 1; --line) {
+    const auto end = text.find('\n', start);
+    if (end == std::string_view::npos) break;
+    start = end + 1;
+  }
+  return start;
+}
+
 std::size_t CountCharacters(std::string_view text) {
   return static_cast<std::size_t>(
       std::count_if(text.begin(), text.end(), [](char c) {

@@ -42,6 +42,8 @@ struct ListItem {
   std::vector<Span> line_marks = {};
   /** @brief Byte of the note to open it at, if not at its beginning. */
   std::optional<std::size_t> at = {};
+  /** @brief Line of the note to open it at, from 1; 0 if not by line. */
+  std::size_t number = 0;
   /** @brief Drawing before the label. */
   std::optional<Icon> icon = {};
 };

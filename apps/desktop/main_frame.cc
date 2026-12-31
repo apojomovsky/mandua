@@ -724,7 +724,12 @@ wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
   backlink_list_ = new NoteList(backlinks_, &Theme::sidebar);
   NoteList::Handlers handlers;
   handlers.activate = [this](const ListItem& item) {
-    if (!item.key.empty()) OpenNote(item.key.utf8_string());
+    if (item.key.empty()) return;
+    // By value, as opening it changes the list.
+    const std::size_t line = item.number;
+    auto* document = OpenNote(item.key.utf8_string());
+    if (document == nullptr || line == 0) return;
+    document->GoTo(StartOfLine(document->Text().Bytes(), line));
   };
   backlink_list_->SetHandlers(std::move(handlers));
   auto* sizer = new wxBoxSizer(wxVERTICAL);
@@ -763,6 +768,7 @@ void MainFrame::RefreshBacklinks() {
     // Files that are not UTF-8 have no line to quote.
     line.label = Utf(link.text).Strip(wxString::both);
     line.depth = 1;
+    line.number = link.line;
     items.push_back(std::move(line));
   }
   if (items.empty()) {
@@ -1583,30 +1589,33 @@ void MainFrame::ReaderMenu(Document& document) {
 
 void MainFrame::Follow(Document& from, const std::string& target) {
   const View view = from.Showing();
+  const auto go = [&](const LinkedNote& to) {
+    Document* opened = OpenNote(to.id);
+    if (opened == nullptr) return;
+    ShowAs(*opened, view);
+    if (to.at) opened->GoTo(*to.at);
+  };
+  // A missing note is created, and headings are looked for on disk.
+  if (!documents_->SaveAll()) return;
   if (target.starts_with("wiki:")) {
-    // A missing note is created; its links must see what is on disk.
-    if (!documents_->SaveAll()) return;
-    const auto id = workspace_.OpenLink(from.Id(), target.substr(5));
-    if (Document* opened = OpenNote(id)) ShowAs(*opened, view);
+    go(workspace_.OpenLink(from.Id(), target.substr(5)));
     RefreshSidebar();
     return;
   }
+  if (const auto to = workspace_.FollowLink(from.Id(), target)) return go(*to);
   auto path = markdown::LinkedPath(from.Id(), target);
   if (!path) {
     return CopyText(wxString::FromUTF8(target.data(), target.size()),
                     Tr("Link copied"));
   }
   if (path->ends_with(".md")) path->resize(path->size() - 3);
-  if (!workspace_.Read(*path)) {
-    if (LinkedFile(root_, from.Id(), target)) {
-      return CopyText(wxString::FromUTF8(path->data(), path->size()),
-                      Tr("File path copied"));
-    }
-    return Report(
-        Tr("No such note: {0}", wxString::FromUTF8(path->data(), path->size())),
-        /*warning=*/true);
+  if (LinkedFile(root_, from.Id(), target)) {
+    return CopyText(wxString::FromUTF8(path->data(), path->size()),
+                    Tr("File path copied"));
   }
-  if (Document* opened = OpenNote(*path)) ShowAs(*opened, view);
+  Report(
+      Tr("No such note: {0}", wxString::FromUTF8(path->data(), path->size())),
+      /*warning=*/true);
 }
 
 void MainFrame::Find(bool forward) {

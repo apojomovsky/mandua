@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/text.h"
 #include "mandua/trash.h"
 
 #include "test_directory.h"
@@ -383,4 +384,12 @@ TEST_CASE("a damaged record of the trash moves nothing outside") {
          "a.md\tb.txt\na.md\tc/\na.md\tkept.md\n";
   CHECK(workspace.RestoreLast()->path == "kept");
   CHECK(workspace.Notes() == std::vector<std::string>{"kept"});
+}
+
+TEST_CASE("the beginning of a line is found by its number") {
+  CHECK(mandua::StartOfLine("a\nbc\nd", 1) == 0);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 2) == 2);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 3) == 5);
+  CHECK(mandua::StartOfLine("a\nbc\nd", 9) == 5);
+  CHECK(mandua::StartOfLine("", 3) == 0);
 }

@@ -659,6 +659,46 @@ bool IsDiagram(const Block& block) {
   return block.kind == Kind::kCode && FoldCase(block.language) == "mermaid";
 }
 
+std::optional<std::size_t> FindHeading(std::string_view source,
+                                       std::string_view heading) {
+  const auto letters = [](std::string_view text) {
+    std::u32string kept;
+    for (const char32_t c : FoldLetters(text).letters) {
+      if (c >= 0x80 || (c >= U'a' && c <= U'z') || (c >= U'0' && c <= U'9')) {
+        kept += c;
+      }
+    }
+    return kept;
+  };
+  const auto wanted = letters(heading);
+  if (wanted.empty()) return std::nullopt;
+  const std::function<std::optional<std::size_t>(const std::vector<Block>&)>
+      find =
+          [&](const std::vector<Block>& blocks) -> std::optional<std::size_t> {
+    for (const auto& block : blocks) {
+      if (block.kind == Kind::kHeading && block.begin) {
+        std::string text;
+        for (const auto& span : block.spans) text += span.text;
+        if (letters(text) == wanted) {
+          const auto before = *block.begin == 0
+                                  ? std::string_view::npos
+                                  : source.rfind('\n', *block.begin - 1);
+          return before == std::string_view::npos ? 0 : before + 1;
+        }
+      }
+      if (const auto nested = find(block.children)) return nested;
+    }
+    return std::nullopt;
+  };
+  return find(Parse(source));
+}
+
+std::string LinkedHeading(std::string_view target) {
+  const auto hash = target.find('#');
+  return hash == std::string_view::npos ? std::string()
+                                        : Unescape(target.substr(hash + 1));
+}
+
 std::optional<std::string> LinkedPath(std::string_view note_id,
                                       std::string_view target) {
   target = target.substr(0, target.find_first_of("#?"));

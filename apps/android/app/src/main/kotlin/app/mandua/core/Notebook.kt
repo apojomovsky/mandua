@@ -239,6 +239,8 @@ data class DateForm(
 @Serializable
 data class Destination(
     val note: String? = null,
+    /** Where the heading that the link names begins in the note. */
+    val at: Int? = null,
     val file: String? = null,
     val address: String? = null,
 )
@@ -621,7 +623,7 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun backlinks(id: String): List<Backlink> = call("backlinks") { put("id", id) }
 
     /** @return the note that a wiki link means, which may be new. */
-    fun openLink(from: String, target: String): String =
+    fun openLink(from: String, target: String): Destination =
         call("openLink") {
             put("from", from)
             put("target", target)

@@ -319,6 +319,13 @@ class ModelTest : RealCore() {
         assertEquals("https://example.org", address)
         model.openLine("b", 3).join()
         assertEquals("one\ntwo\n".length, model.note.value!!.at)
+        write("c", "# Á\n\n## Qué\n")
+        model.follow(Link("c#que", wiki = true)) { error("It is a note") }.join()
+        assertEquals("# Á\n\n".length, model.note.value!!.at)
+        model.follow(Link("#a", wiki = false)) { error("It is a note") }.join()
+        assertEquals(0, model.note.value!!.at)
+        model.follow(Link("c.md#qu%C3%A9", wiki = false)) { error("It is a note") }.join()
+        assertEquals("# Á\n\n".length, model.note.value!!.at)
     }
 
     @Test

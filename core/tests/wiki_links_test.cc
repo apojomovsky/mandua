@@ -78,9 +78,9 @@ TEST_CASE("following a link to a missing note creates it beside the source") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());
   workspace.Create("work/Plan");
-  REQUIRE(workspace.OpenLink("work/Plan", "Next#soon") == "work/Next");
-  REQUIRE(workspace.OpenLink("work/Plan", "next") == "work/Next");
-  REQUIRE(workspace.OpenLink("work/Plan", "home/List") == "home/List");
+  REQUIRE(workspace.OpenLink("work/Plan", "Next#soon").id == "work/Next");
+  REQUIRE(workspace.OpenLink("work/Plan", "next").id == "work/Next");
+  REQUIRE(workspace.OpenLink("work/Plan", "home/List").id == "home/List");
   REQUIRE_THROWS_AS(workspace.OpenLink("work/Plan", "../out"),
                     std::invalid_argument);
 }
@@ -106,4 +106,43 @@ TEST_CASE("renaming never lets a link drift to another note") {
   // "Log" already means the top-level note, so the path is needed.
   workspace.Rename("work/Old", "work/Log");
   REQUIRE(workspace.Read("work/a") == "[[Log]] [[work/Log]]");
+}
+
+TEST_CASE("links to a heading lead to it") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  const std::string plan =
+      "# Plan\n\ntext\n\n## Qué *hacer* hoy?\n\nmore\n\n> # Quoted\n\n"
+      "```\n# Not one\n```\n\nLast\n====\n";
+  Write(workspace, "work/Plan", plan);
+  Write(workspace, "C#", "# C#\n");
+  Write(workspace, "a", "");
+  const auto second = plan.find("## Qu");
+  const auto at = [&](const std::string& target) {
+    const auto found = workspace.OpenLink("a", target);
+    CHECK(found.id == "work/Plan");
+    return found.at;
+  };
+  CHECK(at("Plan#Qué hacer hoy?") == second);
+  CHECK(at("plan#que-hacer-hoy") == second);
+  CHECK(at("Plan#Plan") == 0);
+  CHECK(at("Plan#Quoted") == plan.find("> # Quoted"));
+  CHECK(at("Plan#last") == plan.find("Last"));
+  CHECK_FALSE(at("Plan"));
+  CHECK_FALSE(at("Plan#"));
+  CHECK_FALSE(at("Plan#Not one"));
+  // The same note, and a name that has a `#`.
+  CHECK(workspace.OpenLink("work/Plan", "#last").at == plan.find("Last"));
+  CHECK_FALSE(workspace.OpenLink("a", "C#").at);
+
+  // As other programs write them.
+  const auto relative =
+      workspace.FollowLink("a", "work/Plan.md#que%20hacer-hoy");
+  REQUIRE(relative);
+  CHECK(relative->id == "work/Plan");
+  CHECK(relative->at == second);
+  CHECK(workspace.FollowLink("work/Plan", "#last")->at == plan.find("Last"));
+  CHECK_FALSE(workspace.FollowLink("a", "work/Plan.md")->at);
+  CHECK_FALSE(workspace.FollowLink("a", "nothing.md"));
+  CHECK_FALSE(workspace.FollowLink("a", "https://example.org/#last"));
 }
