@@ -254,6 +254,8 @@ class MainFrame : public wxFrame {
   void ShowSync(const sync::AutoStatus& status);
   void ReadServer();
   void ShowConnection();
+  void TellTaken();
+  void RestoreTaken();
   // Synchronizes, or tells what is wrong if something is.
   void AskState();
   void SyncCommand();
@@ -433,6 +435,11 @@ class MainFrame : public wxFrame {
   // What is not saved, and why.
   wxString trouble_;
   wxString notice_;
+  // Deletions by other devices that the notice offers to restore.
+  std::vector<std::string> taken_;
+  // What other devices deleted, and the notes that closed since then.
+  std::vector<sync::Removal> removals_;
+  std::vector<std::string> closed_;
   std::set<std::string> collapsed_;
   bool chord_ = false;
   // After Ctrl+T, until the next key.
