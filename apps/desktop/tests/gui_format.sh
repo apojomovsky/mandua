@@ -154,27 +154,39 @@ key Return
 text "two"
 key Return Return
 text "end"
-expect "Enter continues and ends a list" "- one" "- two" "end"
-key Up Tab
-expect "Tab moves an item in" "- one" "  - two" "end"
+expect "Enter continues and ends a list" "- one" "- two" "" "end"
+key Up Up Tab
+expect "Tab moves an item in" "- one" "  - two" "" "end"
 key Tab
-expect "and no further" "- one" "  - two" "end"
+expect "and no further" "- one" "  - two" "" "end"
 key shift+Tab
-expect "Shift+Tab moves it out" "- one" "- two" "end"
+expect "Shift+Tab moves it out" "- one" "- two" "" "end"
 key Home BackSpace
-expect "Backspace takes the mark away" "- one" "two" "end"
+expect "Backspace takes the mark away" "- one" "two" "" "end"
 key ctrl+z
-expect "which is undone" "- one" "- two" "end"
+expect "which is undone" "- one" "- two" "" "end"
 key ctrl+a
 click $numbers $row
-expect "numbers replace bullets" "1. one" "2. two" "3. end"
+expect "numbers replace bullets" "1. one" "2. two" "" "3. end"
 click $quote $row
 click $tasks $row
-expect "quoted checklist" "> - [ ] one" "> - [ ] two" "> - [ ] end"
+expect "quoted checklist" "> - [ ] one" "> - [ ] two" "> - [ ] " "> - [ ] end"
 click $tasks $row
 click $quote $row
 click $code $row
-expect "several lines become a block" '```' one two end '```'
+expect "several lines become a block" '```' one two "" end '```'
+
+# What follows an ended quote is outside it, in this view and in the
+# formatted one; the shot is left to be looked at.
+clear
+text "one"
+click $quote $row
+key Return
+text "two"
+key Return Return
+text "mine"
+expect "what follows a quote is not part of it" "> one" "> two" "" "mine"
+shot after-quote
 
 # The same with the keys of the terminal app.
 clear
@@ -214,12 +226,12 @@ key Return
 text "- [ ] pack"
 key Return Return
 text "see **bold**"
-expect "a title is chosen from the list" "# Trip" "- [ ] pack" "see **bold**"
+expect "a title is chosen from the list" "# Trip" "- [ ] pack" "" "see **bold**"
 shot editing
 
 # Clicking the box only changes its letter.
 click 402 188
-expect "clicking a box ticks it" "# Trip" "- [x] pack" "see **bold**"
+expect "clicking a box ticks it" "# Trip" "- [x] pack" "" "see **bold**"
 # The text stays where it was; the line through it may begin a pixel before.
 shot ticked
 before=$(begins editing 200x26+411+175)
@@ -227,7 +239,7 @@ after=$(begins ticked 200x26+411+175)
 [ $((before - after)) -ge -1 ] && [ $((before - after)) -le 1 ] ||
   fail "ticking a task moves its text from $before to $after"
 click 402 188
-expect "clicking again unticks it" "# Trip" "- [ ] pack" "see **bold**"
+expect "clicking again unticks it" "# Trip" "- [ ] pack" "" "see **bold**"
 
 # The pointer tells what a click would do. What it is over a button is a hand.
 pointer() {
@@ -248,7 +260,7 @@ bar=$(over 700 400)
 [ "$hand" != "$bar" ] || fail "the pointer over a button is that over text: $hand"
 [ "$(over 402 188)" = "$hand" ] || fail "no hand over a checkbox"
 [ "$(over 446 188)" = "$bar" ] || fail "no bar over the text of a task"
-[ "$(over 486 216)" = "$bar" ] || fail "a link is followed only with Ctrl"
+[ "$(over 486 242)" = "$bar" ] || fail "a link is followed only with Ctrl"
 shot pointers
 xdotool keydown ctrl
 sleep 0.3
@@ -266,7 +278,7 @@ key ctrl+Home
 shot first-line
 [ "$(changed last-line first-line 300x26+386+145)" -gt 100 ] ||
   fail "the marks of the title did not appear"
-[ "$(changed last-line first-line 300x26+386+203)" -gt 100 ] ||
+[ "$(changed last-line first-line 300x26+386+229)" -gt 100 ] ||
   fail "the marks of the last line did not disappear"
 [ "$(changed last-line first-line 300x26+386+175)" -eq 0 ] ||
   fail "a line without the cursor changed"
@@ -292,15 +304,15 @@ key Return
 text "b"
 key Escape
 expect "Vim continues lists while inserting" \
-  "# Trip" "- [ ] pack" "see **bold**" "- a" "- b"
+  "# Trip" "- [ ] pack" "" "see **bold**" "- a" "- b"
 key u
 expect "Vim undoes the insertion at once" \
-  "# Trip" "- [ ] pack" "see **bold**"
+  "# Trip" "- [ ] pack" "" "see **bold**"
 key Return
-expect "Enter only moves in normal mode" "# Trip" "- [ ] pack" "see **bold**"
+expect "Enter only moves in normal mode" "# Trip" "- [ ] pack" "" "see **bold**"
 command "Checklist"
 expect "commands are in the palette" "# Trip" "- [ ] pack" \
-  "- [ ] see **bold**"
+  "" "- [ ] see **bold**"
 command "Toggle Light Theme"
 shot light
 

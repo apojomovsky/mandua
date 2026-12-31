@@ -80,7 +80,8 @@ A row above the note offers, for the focused pane only:
 
 `Enter` in a list item or quote starts the next one, with the following number
 or an unticked box, and renumbers the items below. In an empty one it ends the
-list instead. In Vim mode this applies while inserting.
+list instead, leaving a blank line, so that what is written next is not part
+of it in either view. A list inside a quote ends, and the quote goes on. In Vim mode this applies while inserting.
 
 `Tab` moves an item in, below the one before it, and `Shift+Tab` out, beside the one it
 was below. What is below an item goes with it, those after it stay where they are, and
