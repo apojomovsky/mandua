@@ -699,3 +699,39 @@ TEST_CASE("bridge: the form for a date goes step by step") {
   form = phone("dateForm", {{"query", "no date"}});
   CHECK(form["answer"]["day"] == "");
 }
+
+TEST_CASE("bridge: the form for a table goes step by step") {
+  Phone phone;
+  using Steps = std::vector<nlohmann::json>;
+  CHECK_THROWS(phone("tableForm", {{"steps", Steps{}}}));
+  // The places are those of Android, where the first letter is one.
+  const std::string text = "ñ\n\n| Day | Cost |\n| - | - |\n| Mon | **1** |\n";
+  auto form =
+      phone("tableForm",
+            {{"text", text}, {"at", text.find("Mon") - 1}, {"steps", Steps{}}});
+  CHECK(form["names"] == std::vector<std::string>{"Day", "Cost"});
+  CHECK(form["cell"] == "Mon");
+  CHECK(form["changed"] == false);
+  CHECK(form["rows"][1][1][0]["bold"] == true);
+  form =
+      phone("tableForm", {{"steps", Steps{{{"kind", "write"}, {"text", "Sun"}},
+                                          {{"kind", "next"}},
+                                          {{"kind", "side"}, {"by", 1}}}}});
+  CHECK(form["column"] == 1);
+  CHECK(form["sides"][1] == 2);
+  CHECK(form["changed"] == true);
+  const auto written =
+      phone("writeTable", {{"text", text}, {"cursor", text.size() - 1}});
+  CHECK(written["notice"] == "");
+  CHECK(written["edit"]["text"].get<std::string>().find("| Sun |") !=
+        std::string::npos);
+  // In a note that is not on the screen, and then in one that was deleted.
+  phone("save", {{"id", "n"}, {"base", ""}, {"text", text}});
+  phone("putTable", {{"id", "n"}});
+  CHECK(phone("read", {{"id", "n"}})["text"].get<std::string>().find("Sun") !=
+        std::string::npos);
+  phone("putTable", {{"id", "gone"}});
+  CHECK(phone("read", {{"id", "gone"}})["text"].get<std::string>().starts_with(
+      "| "));
+  CHECK_THROWS(phone("tableForm", {{"steps", Steps{{{"kind", "fly"}}}}}));
+}

@@ -51,7 +51,7 @@ line you are on, and long lines wrap.
 | Key | Action |
 | --- | --- |
 | `Ctrl+F` | Find in the note |
-| `Ctrl+T` | Format: titles, bold, lists, checklists, ticking a task and more |
+| `Ctrl+T` | Format: titles, bold, lists, checklists, tables, ticking a task and more |
 | `Ctrl+E` | Set or remove the date of a task |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
 | `Shift` with arrows, `Ctrl+A` | Select, unless Vim mode is on |

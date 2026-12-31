@@ -82,6 +82,12 @@ class EditorTest : EditorHost {
 
     private var asked = 0
 
+    private var cell = -1
+
+    override fun onTable(at: Int) {
+        cell = at
+    }
+
     override fun onDate() {
         ++asked
     }
@@ -280,7 +286,7 @@ class EditorTest : EditorHost {
     }
 
     @Test
-    fun aTapOnACellWritesInIt() {
+    fun aTapOnACellOpensIt() {
         load(TABLE)
         val first = TABLE.indexOf("| Day")
         assertTrue(lineHeight(first) > editor.textSize * 3)
@@ -289,11 +295,9 @@ class EditorTest : EditorHost {
         val line = editor.layout.getLineForOffset(first)
         val drawn = picture(app.mandua.core.Look.of(TABLE).insets.single(), editor.width).table!!
         tap(drawn.width - 20f, editor.layout.getLineBottom(line) - 30f)
-        assertTrue(editor.isFocused)
-        press(KeyEvent.KEYCODE_7)
-        assertEquals(TABLE.replace("| [[Ana]] |  |", "| [[Ana]] | 7 |"), editor.contents)
-        // The cursor is inside, so the lines show with the table below.
-        assertTrue(lineHeight(editor.contents.indexOf("| Day")) in 10..200)
+        val last = TABLE.indexOf("| [[Ana]] |")
+        assertTrue(cell in last + "| [[Ana]] |".length..last + "| [[Ana]] |  |".length)
+        assertEquals(TABLE, editor.contents)
     }
 
     @Test

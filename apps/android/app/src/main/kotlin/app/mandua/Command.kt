@@ -47,6 +47,7 @@ enum class Command(val english: String) {
     FileTask("Move Task to List..."),
     DeleteTask("Delete Task"),
     Quote("Quote"),
+    Table("Table..."),
     Preview("Toggle Preview"),
     Diagrams("Show Diagrams"),
     CollapseAll("Collapse All Folders"),

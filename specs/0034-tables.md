@@ -7,7 +7,7 @@ Status: accepted
 A Markdown table is shown as a table while a note is written, in every app, as diagrams are.
 Until now it was source in the code font, and the terminal app lost the formatting of its cells.
 
-Its text in the note is never changed: columns of the source are not aligned by the app.
+Drawing it never changes its text in the note. Only its [form](0044-table-form.md) does, when it is saved.
 
 ## While writing
 
@@ -22,8 +22,8 @@ follows the rules there:
 
 Also:
 
-- Clicking a cell puts the cursor at the beginning of its text, and an empty cell where its text
-  would go. Reaching the table with a key goes to its first or last line, as with diagrams.
+- Clicking a cell opens the [form that edits the table](0044-table-form.md) there. Reaching the table
+  with a key goes to its first or last line, as with diagrams, and shows its source.
 - `Ctrl`+click on a link to a note inside a cell follows it on the desktop. On Android links are
   followed in the formatted view only.
 
@@ -72,4 +72,4 @@ Nothing changes: they read and write the source.
 - Tests cover the shares of columns, sides, wrapping, wide letters, empty and missing cells,
   marks inside cells, tables in lists, and Windows line ends.
 - Typing in a note with a table of 200 rows is as fast as spec 0009 asks.
-- Window, terminal and phone tests draw a table, click a cell, type in it and see it change.
+- Window, terminal and phone tests draw a table, click a cell, change it and see it change.

@@ -605,11 +605,8 @@ void MainFrame::EditTable(Document& document, std::size_t at) {
       editor.Contents(), static_cast<std::size_t>(editor.GetCurrentPos()));
   if (!saved) return;
   editor.ChangeTable(saved->edit);
-  if (saved->place == TableForm::Place::kBelow) {
-    Report(Tr("The table changed meanwhile. Yours is below it"));
-  } else if (saved->place == TableForm::Place::kAtEnd) {
-    Report(Tr("The table is gone. Yours is at the end of the note"));
-  }
+  const std::string notice = TableForm::Notice(saved->place);
+  if (!notice.empty()) Report(Utf(notice));
 }
 
 void MainFrame::ToggleTaskCommand() {

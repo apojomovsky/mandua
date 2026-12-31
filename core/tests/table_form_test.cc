@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "mandua/markdown.h"
+#include "mandua/merge.h"
 #include "mandua/table.h"
 #include "mandua/text.h"
 
@@ -393,6 +394,22 @@ TEST_CASE("what is written in a table is read back") {
     }
     CHECK(different <= 1);
   }
+}
+
+TEST_CASE("two devices that change different rows of a table merge") {
+  const std::string note =
+      "| a | b |\n|--|--|\n| 1 | one |\n| 2 | two |\n| 3 | three |\n";
+  const auto changed = [&](std::string_view cell, std::string_view text) {
+    auto form = TableForm::Open(note, note.find(cell));
+    REQUIRE(form);
+    form->Write(text);
+    return Save(*form, note);
+  };
+  const auto merged = mandua::MergeLines(note, changed("one", "first"),
+                                         changed("three", "last"));
+  REQUIRE(merged);
+  CHECK(*merged ==
+        "| a | b |\n|--|--|\n| 1 | first |\n| 2 | two |\n| 3 | last |\n");
 }
 
 TEST_CASE("typing in a large table is fast", "[time]") {

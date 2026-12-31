@@ -678,6 +678,18 @@ TableForm::Written TableForm::Rewrite() const {
   return written;
 }
 
+std::string TableForm::Notice(Place place) {
+  switch (place) {
+    case Place::kThere:
+      return "";
+    case Place::kBelow:
+      return Tr("The table changed meanwhile. Yours is below it");
+    case Place::kAtEnd:
+      return Tr("The table is gone. Yours is at the end of the note");
+  }
+  return "";
+}
+
 std::string TableForm::Alone() const {
   return Align(now_, "", "", "\n").text + "\n";
 }

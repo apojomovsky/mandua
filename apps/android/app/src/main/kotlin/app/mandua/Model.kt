@@ -351,6 +351,32 @@ class Model(
             null
         }
 
+    /** Something of the form for a table, or null if it cannot be done. */
+    suspend fun <T> askTable(work: Notebook.() -> T): T? =
+        try {
+            core(work)
+        } catch (error: CoreException) {
+            say(error.message.orEmpty(), warning = true)
+            null
+        }
+
+    /** Writes what was typed. @return whether nothing is left. */
+    suspend fun saveAll(): Boolean {
+        saveNowInOrder()
+        return saved
+    }
+
+    /** Saves the table that is being edited in a note that is not on the screen. */
+    suspend fun putTable(id: String): Boolean {
+        val told = order.withLock { askTable { putTable(id) } } ?: return false
+        change {
+            reload()
+            loadTree()
+            say(told)
+        }
+        return true
+    }
+
     /** Looks whether another day has begun, which changes what is due. */
     fun passTime() {
         val today = LocalDate.now()

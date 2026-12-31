@@ -250,6 +250,41 @@ data class DateForm(
     )
 }
 
+/**
+ * Something done to a table; [kind] is as the core names it, and [by] is negative for up or left.
+ */
+@Serializable
+data class TableStep(
+    val kind: String,
+    val text: String = "",
+    val row: Int = 0,
+    val column: Int = 0,
+    val by: Int = 0,
+)
+
+/** The form that edits a table, as it is after each step. */
+@Serializable
+data class TableForm(
+    /** The names of the columns, or their numbers. */
+    val names: List<String>,
+    /** The side of each: 0 is the left, 1 the centre and 2 the right. */
+    val sides: List<Int>,
+    /** How each cell looks; the first row has the names. */
+    val rows: List<List<List<Span>>>,
+    val row: Int,
+    val column: Int,
+    /** The Markdown of the current cell, and what it is called. */
+    val cell: String,
+    val name: String,
+    val size: String,
+    /** Whether some rows had text that the note does not show. */
+    val hadMore: Boolean,
+    val changed: Boolean,
+)
+
+/** What saving a table does to a note, and what there is to tell about it. */
+@Serializable data class TableWritten(val edit: TextEdit?, val notice: String)
+
 @Serializable data class Link(val target: String, val wiki: Boolean)
 
 /** Where a link leads: one of them is there. */
@@ -852,6 +887,27 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun pickDay(day: String): DateForm = call("dateForm") { put("pick", day) }
 
     fun turnMonth(months: Int): DateForm = call("dateForm") { put("months", months) }
+
+    /** Begins to edit the table at a place of a note, or a new one, and does [steps]. */
+    fun openTable(text: String, at: Int, steps: List<TableStep>): TableForm =
+        call("tableForm") {
+            put("text", text)
+            put("at", at)
+            put("steps", every.encodeToJsonElement(steps))
+        }
+
+    fun stepTable(steps: List<TableStep>): TableForm =
+        call("tableForm") { put("steps", every.encodeToJsonElement(steps)) }
+
+    /** @return what saving the table does to a note, which may have changed meanwhile. */
+    fun writeTable(text: String, cursor: Int): TableWritten =
+        call("writeTable") {
+            put("text", text)
+            put("cursor", cursor)
+        }
+
+    /** Saves the table in a note that is not on the screen. @return what to tell. */
+    fun putTable(id: String): String = call("putTable") { put("id", id) }
 
     /** @param missing targets of its wiki links that lead to no note. */
     fun parse(text: String, missing: Set<String> = emptySet()): List<Block> =

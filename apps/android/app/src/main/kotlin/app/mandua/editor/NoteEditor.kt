@@ -62,6 +62,9 @@ interface EditorHost {
 
     /** The label of the task with the cursor was tapped. */
     fun onDate()
+
+    /** A cell of a drawn table was tapped; [at] is where its text is. */
+    fun onTable(at: Int)
 }
 
 /**
@@ -538,7 +541,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         val glyph = isEnabled && tick(x - paddingLeft, start, end)
         if (glyph) return true
         if (isEnabled && tapDate(x - paddingLeft, start, end)) return true
-        if (isEnabled && enterTable(x - paddingLeft, y - paddingTop, line)) return true
+        if (isEnabled && openCell(x - paddingLeft, y - paddingTop, line)) return true
         // The picture below what is being edited.
         for ((place, span) in placed) {
             val below = place.decoration as? PictureBelow ?: continue
@@ -552,8 +555,8 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         return false
     }
 
-    // Puts the cursor in the cell of a drawn table.
-    private fun enterTable(x: Float, y: Float, line: Int): Boolean {
+    // Opens the cell of a drawn table.
+    private fun openCell(x: Float, y: Float, line: Int): Boolean {
         for ((place, span) in placed) {
             val at = text.getSpanStart(span)
             if (at < 0) continue
@@ -577,8 +580,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
                 else -> continue
             }
             if (inset == null) continue
-            showKeyboard()
-            setSelection((inset.begin + table.placeAt(x, y - top)).coerceAtMost(length()))
+            host.onTable((inset.begin + table.placeAt(x, y - top)).coerceAtMost(length()))
             return true
         }
         return false

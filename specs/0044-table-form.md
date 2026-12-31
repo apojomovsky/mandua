@@ -39,8 +39,8 @@ It is one form and not steps, as nobody knows how many rows there will be before
 
 On the desktop it is a dialog, and `F6` goes to its buttons. In the terminal it is a box, which says
 how many columns do not fit. On the phone it is a screen of its own: a cell is too small to write in,
-so the field is above the keyboard, with *Row* and *Column* beside it. The state of the phone's form
-survives Android closing the app.
+so the field is above the keyboard, with *Row* and *Column* below it. Its marks are typed, as it has no
+buttons for bold and the like. The state of the phone's form survives Android closing the app.
 
 ## Opening it
 
@@ -74,7 +74,7 @@ The note is saved before the form opens, and may change under it. When the form 
 | are there, even if they moved | They are replaced |
 | changed | The new table goes below the other one, and it is said |
 | are gone | It goes at the end of the note, and it is said |
-| were in a note that is gone | It goes to a new note, and it is said |
+| were in a note that is gone | The note comes back with the table; the phone, which had closed the note, says it |
 
 ## Where
 

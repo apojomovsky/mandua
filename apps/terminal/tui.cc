@@ -736,7 +736,9 @@ class Tui : public ftxui::ComponentBase {
       // Two rows, so that all of it fits in 80 columns.
       Elements rows[2];
       for (const auto& choice : kFormats) {
-        auto& row = rows[&choice - kFormats < std::ssize(kFormats) / 2 ? 0 : 1];
+        // As wide as each other, with the two below in the second one.
+        auto& row =
+            rows[&choice - kFormats <= std::ssize(kFormats) / 2 ? 0 : 1];
         row.push_back(hbox({text(" " + std::string(1, choice.key)) | bold |
                                 color(Colours().accent),
                             text(" " + Tr(choice.name) + " ")}) |
@@ -3590,11 +3592,7 @@ class Tui : public ftxui::ComponentBase {
         table->Form().Save(tab_->editor->Text(), tab_->editor->Cursor());
     if (!saved) return;
     tab_->editor->ChangeTable(saved->edit);
-    if (saved->place == TableForm::Place::kBelow) {
-      status_ = Tr("The table changed meanwhile. Yours is below it");
-    } else if (saved->place == TableForm::Place::kAtEnd) {
-      status_ = Tr("The table is gone. Yours is at the end of the note");
-    }
+    status_ = TableForm::Notice(saved->place);
   }
 
   void SetDate() {

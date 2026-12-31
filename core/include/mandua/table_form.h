@@ -198,6 +198,12 @@ class TableForm {
   [[nodiscard]] std::optional<Saved> Save(std::string_view source,
                                           std::size_t cursor) const;
 
+  /** @brief Tells where a table went, if not where it was wanted.
+   * @param place Where it is.
+   * @return Text to show; empty if there is nothing to say.
+   */
+  [[nodiscard]] static std::string Notice(Place place);
+
   /** @brief Writes the table for a note of its own. @return Its Markdown. */
   [[nodiscard]] std::string Alone() const;
 

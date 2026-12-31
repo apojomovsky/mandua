@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -149,7 +150,8 @@ fun App(actions: Actions) {
         val under = if (places.here == Place.Notes) colours.sidebar else colours.surface
         // Room for the keyboard is worth more than the bar.
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        val bar = places.here in roots && !typing
+        val table = actions.tables.form
+        val bar = places.here in roots && !typing && table == null
         val sides = if (bar) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else null
         val insets = WindowInsets.safeDrawing
         CompositionLocalProvider(LocalContentColor provides colours.text.shown) {
@@ -165,6 +167,8 @@ fun App(actions: Actions) {
                 ) {
                     AnimatedContent(
                         places.here,
+                        // What is behind the form is not there for who hears the screen.
+                        if (table == null) Modifier else Modifier.clearAndSetSemantics {},
                         transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) },
                         contentKey = { it::class },
                         label = "screen",
@@ -186,7 +190,7 @@ fun App(actions: Actions) {
                             is Place.Diagram -> DiagramScreen(actions, place)
                         }
                     }
-                    AskToNotify(actions)
+                    if (table != null) TableScreen(actions, table) else AskToNotify(actions)
                     SnackbarHost(
                         snackbar,
                         Modifier.align(Alignment.BottomCenter)
