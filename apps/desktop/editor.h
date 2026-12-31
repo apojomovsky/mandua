@@ -59,6 +59,24 @@ class Editor : public wxStyledTextCtrl {
    */
   Place Matches(const wxString& needle);
 
+  /** @brief Marks every place holding a text, also as the note changes.
+   * @param needle Text to mark; empty to mark nothing.
+   */
+  void MarkMatches(const wxString& needle);
+
+  /** @brief Replaces the selected match, and does nothing without one.
+   * @param needle Text to find, ignoring case.
+   * @param with What to put there, as it is.
+   */
+  void ReplaceMatch(const wxString& needle, const wxString& with);
+
+  /** @brief Replaces all matches, as one step to undo.
+   * @param needle Text to find, ignoring case.
+   * @param with What to put there, as it is.
+   * @return How many there were.
+   */
+  int ReplaceMatches(const wxString& needle, const wxString& with);
+
   /** @brief Takes over the Vim register, search and change of another editor.
    * @param other Editor used before.
    */
@@ -248,6 +266,7 @@ class Editor : public wxStyledTextCtrl {
   void ApplyStyles(const Settings& settings);
   void ShowLive();
   void MarkLinks();
+  void ShowMatches();
   std::set<std::string> missing_;
   void Change(const markdown::TextEdit& edit);
   // What is typed next is undone apart from what was typed before.
@@ -300,6 +319,8 @@ class Editor : public wxStyledTextCtrl {
   int font_size_ = 0;
   wxFont table_font_;
   std::function<wxImage(const std::string&)> find_image_;
+  // What is marked wherever it is.
+  wxString marked_;
   // Width the column was centred in.
   int centred_ = -1;
   markdown::LiveView live_;

@@ -27,6 +27,7 @@ constexpr int kDateIndicator = kLinkIndicator + 1;
 // Of links that lead to no note: their colour, and the line under them.
 constexpr int kMissingIndicator = kDateIndicator + 1;
 constexpr int kMissingLineIndicator = kMissingIndicator + 1;
+constexpr int kMatchIndicator = kMissingLineIndicator + 1;
 
 // Styles below 32 are free when the application does the styling. Each look has
 // four: plain, bold, italic and both.
@@ -622,6 +623,7 @@ void Editor::ShowLive() {
     insets_.Set(live_preview_ ? live_.insets : std::vector<markdown::Inset>());
     stale_ = false;
     MarkLinks();
+    if (!marked_.empty()) ShowMatches();
   }
   // Matches found while typing in the find bar have to be readable too.
   const bool focused = HasFocus() || GetSelectionStart() != GetSelectionEnd();
@@ -1286,6 +1288,11 @@ void Editor::ApplyAppearance(const Settings& settings) {
   IndicatorSetForeground(kMissingLineIndicator, Colours().muted);
   IndicatorSetStyle(kDateIndicator, wxSTC_INDIC_DOTS);
   IndicatorSetForeground(kDateIndicator, Colours().date);
+  IndicatorSetStyle(kMatchIndicator, wxSTC_INDIC_ROUNDBOX);
+  IndicatorSetForeground(kMatchIndicator, Colours().accent);
+  IndicatorSetAlpha(kMatchIndicator, 70);
+  IndicatorSetOutlineAlpha(kMatchIndicator, 110);
+  IndicatorSetUnder(kMatchIndicator, true);
   ApplyStyles(settings);
   CentreColumn();
 }
@@ -1322,6 +1329,59 @@ Editor::Place Editor::Matches(const wxString& needle) {
     from = std::max(GetTargetEnd(), from + 1);
   }
   return place;
+}
+
+void Editor::MarkMatches(const wxString& needle) {
+  if (needle.empty() && marked_.empty()) return;
+  marked_ = needle;
+  ShowMatches();
+}
+
+void Editor::ShowMatches() {
+  const int length = GetTextLength();
+  SetIndicatorCurrent(kMatchIndicator);
+  IndicatorClearRange(0, length);
+  if (marked_.empty()) return;
+  SetSearchFlags(0);
+  for (int from = 0; from < length;) {
+    SetTargetStart(from);
+    SetTargetEnd(length);
+    if (SearchInTarget(marked_) < 0) break;
+    from = std::max(GetTargetEnd(), from + 1);
+    IndicatorFillRange(GetTargetStart(), GetTargetEnd() - GetTargetStart());
+  }
+}
+
+void Editor::ReplaceMatch(const wxString& needle, const wxString& with) {
+  if (needle.empty() || GetReadOnly()) return;
+  const int begin = GetSelectionStart();
+  const int end = GetSelectionEnd();
+  SetSearchFlags(0);
+  SetTargetStart(begin);
+  SetTargetEnd(end);
+  if (SearchInTarget(needle) != begin || GetTargetEnd() != end) return;
+  EndUndoStep();
+  ReplaceTarget(with);
+  EndUndoStep();
+  // The next one is looked for from here, past what was just written.
+  SetEmptySelection(GetTargetEnd());
+}
+
+int Editor::ReplaceMatches(const wxString& needle, const wxString& with) {
+  if (needle.empty() || GetReadOnly()) return 0;
+  int count = 0;
+  SetSearchFlags(0);
+  BeginUndoAction();
+  for (int from = 0; from < GetTextLength();) {
+    SetTargetStart(from);
+    SetTargetEnd(GetTextLength());
+    if (SearchInTarget(needle) < 0) break;
+    ReplaceTarget(with);
+    from = GetTargetEnd();
+    ++count;
+  }
+  EndUndoAction();
+  return count;
 }
 
 void Editor::ApplyStyles(const Settings& settings) {
