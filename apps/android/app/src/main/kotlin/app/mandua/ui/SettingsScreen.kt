@@ -48,6 +48,7 @@ import app.mandua.Model
 import app.mandua.R
 import app.mandua.core.About
 import app.mandua.core.CoreException
+import app.mandua.core.Language
 import app.mandua.core.PdfFormat
 import app.mandua.core.SavedCopy
 import app.mandua.core.Settings
@@ -259,7 +260,7 @@ private fun written(number: Double) = number.toString().removeSuffix(".0")
 private fun TrashSetting(model: Model) {
     var period by remember { mutableStateOf<TrashPeriod?>(null) }
     var asking by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { period = model.trashPeriod() }
+    LaunchedEffect(Language.changes) { period = model.trashPeriod() }
     val now = period ?: return
     val other = -1
     Choices(

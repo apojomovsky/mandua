@@ -30,6 +30,8 @@
   trash, until it is dismissed. *Restore* brings it back on all devices.
 - Folders stay folded after creating a note and after starting again. *Collapse All Folders* folds them
   all at once.
+- On the phone, changing the language changes every text at once. In Spanish, *Miércoles* and *Sábado*
+  have their accents.
 
 ## 0.1.1
 
