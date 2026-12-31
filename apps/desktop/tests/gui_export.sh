@@ -149,7 +149,8 @@ key Escape
 printf '{"margin": 30, "header": "{title}"}' >"$notes/.mandua/pdf.json"
 key ctrl+comma
 eventually xdotool search --onlyvisible --name "^Settings$"
-# The last ones, before the button that closes: paper, margin, size, numbers, contents.
+# The last section: paper, margin, size, numbers, contents, and the button that closes.
+key End
 key shift+Tab shift+Tab space
 shot settings
 key shift+Tab space

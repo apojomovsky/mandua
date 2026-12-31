@@ -87,8 +87,8 @@ printf '# Plan\n\n- [ ] uno\n\n```mermaid\nflowchart TD\nA-->B\n```\n' \
 start
 key ctrl+comma
 eventually xdotool search --onlyvisible --name "^Settings$"
-# After the theme, the accent and the zoom.
-key Tab Tab Tab
+# After the sections, the theme, the accent and the zoom.
+key Tab Tab Tab Tab
 key Down Down
 shot 01-choosing
 key Escape
@@ -98,7 +98,17 @@ grep -q "^language=es$" "$notes/.mandua/settings" || fail "the language was not 
 start
 shot 02-welcome
 key ctrl+comma
-dialog "^Configuración$" 03-settings
+eventually xdotool search --onlyvisible --name "^Configuración$"
+size() {
+  xdotool getwindowgeometry "$(xdotool search --onlyvisible --name "^Configuración$")"
+}
+first=$(size)
+for section in 1-appearance 2-editor 3-notes 4-devices 5-reminders 6-pdf; do
+  shot "03-settings-$section"
+  [ "$(size)" = "$first" ] || fail "the settings changed their size"
+  key Down
+done
+key Escape
 key ctrl+p
 shot 04-finder
 text "Plan"
