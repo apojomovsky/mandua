@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -51,7 +52,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -134,9 +134,6 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
         }
     }
 
-    // Below a long calendar nobody would find them. Only a phone on its side lacks the room.
-    val pinned = LocalWindowInfo.current.containerDpSize.height >= 480.dp
-
     ModalBottomSheet(
         onDismiss,
         sheetState = sheet,
@@ -144,11 +141,12 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
         contentColor = LocalColours.current.text.shown,
     ) {
         val now = form ?: return@ModalBottomSheet
+        val scroll = rememberScrollState()
         // A sheet is a window of its own.
         Column(
             Modifier.weight(1f, fill = false)
                 .semantics { testTagsAsResourceId = true }
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 20.dp)
         ) {
             OutlinedTextField(
@@ -186,7 +184,8 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
                     )
                 }
             }
-            if (!pinned) rest(now)
+            // With no room for all, they scroll with the days, which would be hidden otherwise.
+            rest(now)
         }
         if (clock) {
             Clock(time, { clock = false }) {
@@ -201,12 +200,9 @@ fun DateSheet(actions: Actions, before: Due, onDismiss: () -> Unit, onDue: (Due)
                 step { addReminder(count, unit) }
             }
         }
+        // Says that there is more above it.
+        if (scroll.canScrollForward) HorizontalDivider()
         // Always in sight.
-        if (pinned) {
-            Column(Modifier.semantics { testTagsAsResourceId = true }.padding(horizontal = 20.dp)) {
-                rest(now)
-            }
-        }
         Row(
             Modifier.semantics { testTagsAsResourceId = true }
                 .padding(horizontal = 20.dp, vertical = 12.dp),

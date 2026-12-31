@@ -55,6 +55,9 @@ and undo are those of the system.
 - With the cursor in a link, a button opens it. In the formatted view a tap does.
   Web addresses open in the browser, and attachments in the app that Android offers.
 - Sizes of text follow the ones chosen in Android.
+- When the keyboard leaves little room, as on its side, the bar of the note goes away while
+  typing, and then the formats, so that two lines show. In the form for dates only the
+  answer and *Set Date* stay in place. From 150 % on, dates are below their tasks.
 - What is seen is also said by a screen reader: boxes, days with their month, what is
   overdue and what is folded. While writing it reads the note, and offers to tick the
   task of the line with the cursor.
