@@ -132,7 +132,7 @@ TEST_CASE("correcting the links to a renamed note does not make a note new") {
   CHECK(workspace.Notes("see goal") == Ids{"Linking"});
 }
 
-TEST_CASE("ten thousand notes are put in order at once") {
+TEST_CASE("ten thousand notes are put in order at once", "[time]") {
   const TemporaryDirectory directory;
   for (int i = 0; i < 10000; ++i) {
     const auto folder = directory.Path() / ("Part " + std::to_string(i / 50));
