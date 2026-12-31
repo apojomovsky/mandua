@@ -43,6 +43,7 @@
 - Links to notes that do not exist yet look dimmed, and following one says that it created the note and
   offers *Undo*.
 - The foot of the desktop says whether the note is saved.
+- A saved copy no longer has, once in a while, the date of a note two seconds early.
 
 ## 0.1.1
 
