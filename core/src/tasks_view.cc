@@ -216,6 +216,7 @@ void TasksView::ListHome(const Agenda& agenda, const Moment& now) {
     --left;
     add_note(Kind::kNote, one.id).when = AgeLabel(one.modified, now);
   }
+  if (named) rows_.push_back({Kind::kFind, Tr("Open another note...")});
 }
 
 void TasksView::ListUpcoming(const Agenda& agenda, const Moment& now) {

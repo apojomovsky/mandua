@@ -60,6 +60,9 @@ struct Fixture {
         case TaskRow::Kind::kMore:
           text += "+ " + row.title;
           break;
+        case TaskRow::Kind::kFind:
+          text += "? " + row.title;
+          break;
         case TaskRow::Kind::kContinue:
         case TaskRow::Kind::kNote:
           text += (row.kind == TaskRow::Kind::kNote ? "* " : "= ") + row.title +
@@ -398,7 +401,11 @@ TEST_CASE("home: a glimpse of the tasks and the notes") {
   f.view.Show({TaskScope::Kind::kHome}, kNow);
   CHECK(f.Shown() ==
         "# Today, Tuesday 29 December\n(Nothing is due today)\n"
-        "# Recent notes\n* Home|Now|house\n");
+        "# Recent notes\n* Home|Now|house\n? Open another note...\n");
+  // With only the one to go on with, there is no other.
+  mandua::RememberNote(f.directory.Path(), "house/Home");
+  f.view.Refresh(kNow);
+  CHECK(f.Shown().ends_with("(Nothing is due today)\n"));
   std::string many;
   for (int i = 0; i < 5; ++i)
     many += "- [ ] Old due:2026-12-0" + std::to_string(i + 1) + "\n";

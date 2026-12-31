@@ -35,9 +35,6 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
       add_(new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
                           wxTE_PROCESS_ENTER)),
       note_(new wxButton(this, wxID_ANY, Tr("New Note"))),
-      open_note_(new wxButton(this, wxID_ANY, Tr("Open a Note"))),
-      commands_(new wxButton(this, wxID_ANY, Tr("Commands"))),
-      open_settings_(new wxButton(this, wxID_ANY, Tr("Settings"))),
       list_(new wxScrolledCanvas(this, wxID_ANY, wxDefaultPosition,
                                  wxDefaultSize, wxBORDER_NONE | wxWANTS_CHARS)),
       welcome_room_(new wxScrolledWindow(this, wxID_ANY)),
@@ -71,17 +68,6 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
   note_->SetToolTip("Ctrl+N");
   note_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     handlers_.new_note();
-  });
-  open_note_->SetToolTip("Ctrl+P");
-  open_note_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-    handlers_.open_note();
-  });
-  commands_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-    handlers_.commands();
-  });
-  open_settings_->SetToolTip("Ctrl+,");
-  open_settings_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-    handlers_.settings();
   });
   Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& event) {
     if (event.GetKeyCode() != WXK_ESCAPE) return event.Skip();
@@ -170,9 +156,6 @@ void BoardPanel::Restyle() {
   SetBackgroundColour(Colours().surface);
   add_->SetFont(UiFont(11));
   note_->SetFont(UiFont(10.5));
-  open_note_->SetFont(UiFont(10.5));
-  commands_->SetFont(UiFont(10.5));
-  open_settings_->SetFont(UiFont(10.5));
   list_->SetFont(UiFont(11));
   masthead_.Restyle();
   Arrange(/*choose=*/true);
@@ -200,25 +183,8 @@ void BoardPanel::Arrange(bool choose) {
   }
   add_->SetSize(column.x, top, std::max(0, width), height);
   const int below = top + height + gap;
-  // At the foot of the home, what else one may want to do.
-  const bool foot = content_.home && !content_.welcome;
-  open_note_->Show(foot);
-  commands_->Show(foot);
-  open_settings_->Show(foot);
-  int foot_room = 0;
-  if (foot) {
-    const int button = open_note_->GetBestSize().GetHeight();
-    foot_room = button + gap;
-    int x = column.x;
-    const int y = GetClientSize().GetHeight() - button - gap;
-    for (wxButton* shortcut : {open_note_, commands_, open_settings_}) {
-      const int wide = shortcut->GetBestSize().GetWidth();
-      shortcut->SetSize(x, y, wide, button);
-      x += wide + Px(this, 8);
-    }
-  }
   list_->SetSize(0, below, GetClientSize().GetWidth(),
-                 std::max(0, GetClientSize().GetHeight() - below - foot_room));
+                 std::max(0, GetClientSize().GetHeight() - below));
   list_->Show(!content_.welcome);
   welcome_room_->Show(content_.welcome);
   if (content_.welcome) {
@@ -448,6 +414,7 @@ void BoardPanel::HandleKey(wxKeyEvent& event) {
     case WXK_DELETE:
       return handlers_.remove();
     case WXK_TAB:
+      if (event.ShiftDown() && content_.home) return note_->SetFocus();
       return add_->SetFocus();
     default:
       break;
@@ -602,6 +569,13 @@ void BoardPanel::DrawRow(wxDC& dc, wxGraphicsContext& gc, int index,
   const wxRect mark(area.x, area.y, Px(this, 22), area.height);
   if (row.kind == Kind::kMore) {
     Write(dc, Utf(row.title), left, right, area, colours.link);
+    return;
+  }
+  if (row.kind == Kind::kFind) {
+    const wxString key = "Ctrl+P";
+    const int end = right - dc.GetTextExtent(key).x;
+    Write(dc, key, end, right + 1, area, muted);
+    Write(dc, Utf(row.title), left, end - gap, area, colours.link);
     return;
   }
   if (row.kind == Kind::kFold) {

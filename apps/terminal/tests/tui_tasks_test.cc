@@ -410,11 +410,20 @@ TEST_CASE("places: Home shows tasks and notes, and leads to them") {
   CHECK(Says(bench, "Tasks "));
   CHECK_FALSE(Says(bench, "Continue"));
 
-  bench.Press(kHome).Press(Event::ArrowDown, 9).Press(Event::Return);
+  bench.Press(kHome).Press(Event::ArrowDown, 9).Press(Event::ArrowUp);
+  bench.Press(Event::Return);
   CHECK(Says(bench, "Lisbon"));
   CHECK_FALSE(Says(bench, "Continue"));
   Click(bench, " Home ");
   CHECK(Says(bench, "Recent notes"));
+  // The last row finds any other note.
+  CHECK(Says(bench, "Ctrl+P"));
+  Click(bench, "Open another note");
+  CHECK_FALSE(Says(bench, "Recent notes"));
+  Type(bench.tui, "Lisbon");
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "Lisbon"));
+  Click(bench, " Home ");
   Click(bench, " Tasks ");
   CHECK(Says(bench, "Upcoming"));
   Click(bench, " Notes ");

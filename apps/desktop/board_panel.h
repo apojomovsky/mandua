@@ -44,12 +44,6 @@ class BoardPanel : public wxPanel {
     std::function<bool(char)> letter;
     /** @brief A new note was asked for. */
     std::function<void()> new_note;
-    /** @brief Opening a note was asked for, from the foot of the home. */
-    std::function<void()> open_note;
-    /** @brief The commands were asked for, from the foot of the home. */
-    std::function<void()> commands;
-    /** @brief The settings were asked for, from the foot of the home. */
-    std::function<void()> settings;
     /** @brief The last change is to be undone. */
     std::function<void()> undo;
     /** @brief The selected task is to be deleted. */
@@ -139,9 +133,6 @@ class BoardPanel : public wxPanel {
   Handlers handlers_;
   wxTextCtrl* add_;
   wxButton* note_;
-  wxButton* open_note_;
-  wxButton* commands_;
-  wxButton* open_settings_;
   wxScrolledCanvas* list_;
   // Scrolls it in a window that is too low.
   wxScrolledWindow* welcome_room_;
