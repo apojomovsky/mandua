@@ -42,6 +42,10 @@ class NotebookTest : RealCore() {
         notebook().use {
             assertEquals(3, it.tree(emptySet()).rows.size)
             assertEquals(setOf("work"), it.tree(setOf("work")).collapsed)
+            // It stays so, until something in it has to be seen.
+            assertEquals(setOf("work"), it.tree().collapsed)
+            assertEquals(emptySet<String>(), it.tree(reveal = "work/plan").collapsed)
+            assertEquals(setOf("work"), it.tree(foldAll = true).collapsed)
             assertEquals("work/plan", it.find("plan", true).notes.first().id)
             assertEquals("other", it.backlinks("work/plan").single().id)
             assertEquals("other", it.openLink("work/plan", "other").note)

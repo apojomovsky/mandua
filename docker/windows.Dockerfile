@@ -1,6 +1,7 @@
 # Compiles the desktop app for Windows, on Linux: a trial for now. Made from the
 # development image, which does not change, and with the same versions of everything.
-ARG BASE ENGINE
+# ENGINES is as in android.Dockerfile.
+ARG BASE ENGINE ENGINES=compiled
 FROM ${BASE} AS tools
 ADD --checksum=sha256:7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be \
     https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz /mingw.tar.xz
@@ -23,6 +24,11 @@ RUN PATH=/opt/mingw/bin:$PATH \
     && mkdir -p /opt/windows-merman/lib \
     && cp target/x86_64-pc-windows-gnullvm/release/merman_ffi.dll \
           target/x86_64-pc-windows-gnullvm/release/libmerman_ffi.dll.a /opt/windows-merman/lib/
+
+FROM scratch AS compiled
+COPY --from=diagrams /opt/windows-merman /opt/windows-merman
+
+FROM ${ENGINES} AS engines
 
 # The editor needs a header that another C++ library brings by itself.
 FROM tools AS widgets
@@ -81,7 +87,7 @@ RUN mkdir -p /wx/build && tar xf /wx.tar.bz2 -C /wx --strip-components=1 && pyth
     && make -j"$(nproc)" && make install
 
 FROM tools
-COPY --from=diagrams /opt/windows-merman /opt/windows-merman
+COPY --from=engines /opt/windows-merman /opt/windows-merman
 RUN cp -R /opt/merman/include /opt/merman/version /opt/windows-merman/
 COPY --from=widgets /opt/windows-wx /opt/windows-wx
 COPY <<'END' /opt/overlay/triplets/x64-mingw-mandua.cmake

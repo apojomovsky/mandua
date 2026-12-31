@@ -1009,6 +1009,7 @@ class Tui : public ftxui::ComponentBase {
 
   // Works out the rows, keeping the selection where it was if it still exists.
   void Arrange() {
+    KeepFoldedFolders(workspace_.Root(), collapsed_);
     rows_ = BuildTree(entries_,
                       query_.empty() ? collapsed_ : std::set<std::string>{});
     if (Editing()) chosen_ = {tab_->session.Id(), false};
@@ -1053,6 +1054,13 @@ class Tui : public ftxui::ComponentBase {
     return std::find_if(rows_.begin(), rows_.end(), [this](const auto& row) {
       return Chosen(row);
     });
+  }
+
+  void CollapseAll() {
+    query_.clear();
+    collapsed_ = AllFolders(entries_ = workspace_.Tree());
+    FocusList();
+    Arrange();
   }
 
   void Fold(const std::string& folder) {
@@ -3233,6 +3241,7 @@ class Tui : public ftxui::ComponentBase {
         {"F1", &Tui::CommandPalette, CommandId::kPalette, '>'},
         {"Alt+P", &Tui::TogglePreview, CommandId::kPreview, 'p'},
         {"Esc", &Tui::FocusList, CommandId::kFocusSidebar, 0},
+        {"", &Tui::CollapseAll, CommandId::kCollapseAll, 0},
         {"l", &Tui::Links, CommandId::kBacklinks, 'l'},
         {"", &Tui::ToggleLive, CommandId::kLivePreview, 0},
         {"", &Tui::ToggleVim, CommandId::kVim, 0},
@@ -5248,7 +5257,7 @@ class Tui : public ftxui::ComponentBase {
   std::map<std::string, std::size_t> versions_;
   // Whether what is asked is about keeping a version, not the trash.
   bool keeping_ = false;
-  std::set<std::string> collapsed_;
+  std::set<std::string> collapsed_ = FoldedFolders(workspace_.Root());
   Item chosen_;
   // What is being renamed or trashed.
   Item target_;

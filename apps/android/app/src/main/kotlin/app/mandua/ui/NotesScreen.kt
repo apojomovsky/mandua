@@ -349,6 +349,7 @@ private fun TreeRow(
                 item(tr("New Note Here")) { ask(Asking.NewNote("${row.path}/")) }
                 item(tr("New Folder Here")) { ask(Asking.NewFolder("${row.path}/")) }
                 item(tr("Rename Folder")) { ask(Asking.Rename(row)) }
+                item(Command.CollapseAll.title) { actions.run(Command.CollapseAll) }
             } else {
                 item(Command.Rename.title) { ask(Asking.Rename(row)) }
                 item(Command.Duplicate.title) {

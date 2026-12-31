@@ -73,6 +73,8 @@ enum class CommandId : std::uint8_t {
   kDiagrams,
   kToggleSidebar,
   kFocusSidebar,
+  /** @brief Folds every folder of the list. */
+  kCollapseAll,
   kBacklinks,
   kSplitRight,
   kSplitDown,
@@ -251,6 +253,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kFocusSidebar,
      "Focus Sidebar",
      {App::kPhone, "The list of notes is a screen of its own"}},
+    {CommandId::kCollapseAll, "Collapse All Folders"},
     {CommandId::kBacklinks, "Toggle Backlinks", {}, Mark("Backlinks")},
     {CommandId::kSplitRight, "Split Right", kOneNote},
     {CommandId::kSplitDown, "Split Down", kOneNote},

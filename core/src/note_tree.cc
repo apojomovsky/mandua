@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "mandua/files.h"
 #include "mandua/note_versions.h"
 
 namespace mandua {
@@ -54,6 +55,36 @@ void MoveCollapsed(std::set<std::string>& collapsed, std::string_view from,
                      : folder);
   }
   collapsed = std::move(moved);
+}
+
+std::set<std::string> AllFolders(const std::vector<std::string>& ids) {
+  std::set<std::string> folders;
+  for (const auto& id : ids) {
+    for (auto slash = id.find('/'); slash != std::string::npos;
+         slash = id.find('/', slash + 1)) {
+      folders.insert(id.substr(0, slash));
+    }
+  }
+  return folders;
+}
+
+std::set<std::string> FoldedFolders(const std::filesystem::path& root) {
+  try {
+    const auto lines = ReadLines(root / ".mandua/folded");
+    return {lines.begin(), lines.end()};
+  } catch (const std::exception&) {
+    return {};
+  }
+}
+
+void KeepFoldedFolders(const std::filesystem::path& root,
+                       const std::set<std::string>& collapsed) {
+  if (collapsed == FoldedFolders(root)) return;
+  std::vector<std::string> lines;
+  for (const auto& path : collapsed) {
+    if (path.find('\n') == std::string::npos) lines.push_back(path);
+  }
+  WriteLines(root / ".mandua/folded", lines);
 }
 
 }  // namespace mandua

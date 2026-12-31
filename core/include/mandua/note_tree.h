@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <set>
 #include <string>
 #include <string_view>
@@ -38,6 +39,27 @@ struct TreeRow {
  * @param path Note identifier or folder path to make visible.
  */
 void RevealPath(std::set<std::string>& collapsed, std::string_view path);
+
+/** @brief Lists every folder.
+ * @param ids Note identifiers, with empty folders or not, as for BuildTree.
+ * @return Their paths, also of those inside others.
+ */
+[[nodiscard]] std::set<std::string> AllFolders(
+    const std::vector<std::string>& ids);
+
+/** @brief Gets the folders that were left folded on this device.
+ * @param root Notes directory.
+ * @return Folder paths; some may no longer exist.
+ */
+[[nodiscard]] std::set<std::string> FoldedFolders(
+    const std::filesystem::path& root);
+
+/** @brief Remembers the folders that are folded; failing to is not an error.
+ * @param root Notes directory.
+ * @param collapsed Folder paths whose contents are hidden.
+ */
+void KeepFoldedFolders(const std::filesystem::path& root,
+                       const std::set<std::string>& collapsed);
 
 /** @brief Keeps folders folded after one was moved.
  * @param collapsed Folder paths whose contents are hidden.

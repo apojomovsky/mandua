@@ -28,6 +28,8 @@
   note at their line, in the formatted text too.
 - When another device deletes a note that is open, it says which device did, and that the note is in the
   trash, until it is dismissed. *Restore* brings it back on all devices.
+- Folders stay folded after creating a note and after starting again. *Collapse All Folders* folds them
+  all at once.
 - Long names are cut in the middle, and the desktop shows the whole path under the pointer. Tabs and
   results in the text show the folder of notes with the same name.
 

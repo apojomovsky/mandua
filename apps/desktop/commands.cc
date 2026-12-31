@@ -125,6 +125,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
        &MainFrame::ToggleSidebarCommand},
       {CommandId::kFocusSidebar, "Ctrl+Shift+E", "",
        &MainFrame::FocusSidebarCommand},
+      {CommandId::kCollapseAll, "", "", &MainFrame::CollapseAllCommand},
       {CommandId::kBacklinks, "Ctrl+Shift+B", "",
        &MainFrame::ToggleBacklinksCommand},
       {CommandId::kSplitRight, "Ctrl+\\", "", &MainFrame::SplitRightCommand},
@@ -617,6 +618,13 @@ void MainFrame::ToggleSidebarCommand() {
 void MainFrame::FocusSidebarCommand() {
   if (!splitter_->IsSplit()) ToggleSidebarCommand();
   (trash_open_ ? trash_list_ : board_open_ ? lists_ : tree_)->SetFocus();
+}
+
+void MainFrame::CollapseAllCommand() {
+  LeaveBoard();
+  search_->ChangeValue("");
+  collapsed_ = AllFolders(workspace_.Tree());
+  RefreshSidebar();
 }
 
 void MainFrame::SplitRightCommand() {
