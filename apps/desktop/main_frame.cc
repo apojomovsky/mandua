@@ -38,6 +38,7 @@
 #include "desktop/empty_panel.h"
 #include "desktop/language.h"
 #include "desktop/logo.h"
+#include "desktop/names.h"
 #include "desktop/notes_place.h"
 #include "desktop/palette.h"
 #include "desktop/popup.h"
@@ -629,6 +630,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   search_ = new wxTextCtrl(panel, wxID_ANY, "", wxDefaultPosition,
                            wxDefaultSize, wxTE_PROCESS_ENTER);
   search_->SetHint(Tr("Search notes"));
+  NameIt(search_, Tr("Search notes"));
   search_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     Guard([this] {
       // The one on top, by value as opening it lists them again.
@@ -653,6 +655,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   });
 
   tree_ = new NoteList(panel, &Theme::sidebar);
+  NameIt(tree_, Tr("Notes"));
   tree_->SetHandlers({[this](const ListItem& item) {
                         if (item.kind != ListItem::Kind::kNote) return;
                         OpenNote(item.key.utf8_string(), /*preview=*/true);
@@ -802,6 +805,7 @@ wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
   backlinks_title_ =
       new Bar(backlinks_, {&Theme::sidebar, 10.5, wxFONTWEIGHT_BOLD, 36});
   backlink_list_ = new NoteList(backlinks_, &Theme::sidebar);
+  NameIt(backlink_list_, Tr("Backlinks"));
   NoteList::Handlers handlers;
   handlers.activate = [this](const ListItem& item) {
     if (item.key.empty()) return;

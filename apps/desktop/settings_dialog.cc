@@ -28,6 +28,7 @@
 #include "desktop/controls_windows.h"
 #endif
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/system_look.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
@@ -202,8 +203,9 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
 #endif
   wxFlexGridSizer* grid = nullptr;
   const auto row = [&](const wxString& label, wxWindow* control) {
-    grid->Add(new wxStaticText(body_, wxID_ANY, label), 0,
-              wxALIGN_CENTER_VERTICAL);
+    auto* name = new wxStaticText(body_, wxID_ANY, label);
+    grid->Add(name, 0, wxALIGN_CENTER_VERTICAL);
+    NameIt(control, name);
     grid->Add(control, 0, wxEXPAND);
   };
   const auto toggle = [&](const wxString& label, bool Settings::* field) {
@@ -392,7 +394,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
   sizer->Add(columns, 1, wxEXPAND);
   // Not a panel, which the keyboard would stop at.
   auto* line = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
-  line->DisableFocusFromKeyboard();
+  line->SetCanFocus(false);
   line->SetBackgroundColour(Colours().border);
   sizer->Add(line, 0, wxEXPAND);
   auto* close = new wxButton(this, wxID_CANCEL, Tr("Close"));
@@ -420,6 +422,7 @@ void SettingsDialog::AddTrash(Section& section, Workspace& workspace) {
   const auto row = [&](const wxString& label, wxWindow* control) {
     auto* name = new wxStaticText(body_, wxID_ANY, label);
     grid->Add(name, 0, wxALIGN_CENTER_VERTICAL);
+    NameIt(control, name);
     grid->Add(control, 0, wxEXPAND);
     return name;
   };
@@ -519,8 +522,9 @@ void SettingsDialog::AddPdf(Section& section,
     Grow();
   };
   const auto row = [&](const wxString& label, wxWindow* control) {
-    grid->Add(new wxStaticText(body_, wxID_ANY, label), 0,
-              wxALIGN_CENTER_VERTICAL);
+    auto* name = new wxStaticText(body_, wxID_ANY, label);
+    grid->Add(name, 0, wxALIGN_CENTER_VERTICAL);
+    NameIt(control, name);
     grid->Add(control, 0, wxEXPAND);
   };
 

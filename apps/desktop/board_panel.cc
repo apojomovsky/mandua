@@ -12,6 +12,7 @@
 #include "desktop/icons.h"
 #include "desktop/language.h"
 #include "desktop/marks.h"
+#include "desktop/names.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -47,6 +48,7 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
                                      }))) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   list_->SetBackgroundStyle(wxBG_STYLE_PAINT);
+  NameIt(list_, Tr("Tasks"));
   list_->SetScrollRate(0, 1);
   welcome_room_->SetScrollRate(0, 10);
   welcome_room_->Bind(wxEVT_CHILD_FOCUS, [this](wxChildFocusEvent& event) {
@@ -55,6 +57,7 @@ BoardPanel::BoardPanel(wxWindow* parent, const Settings& settings,
   });
   welcome_room_->Hide();
   add_->SetHint(Tr("Add a task, such as Pay rent friday 9pm"));
+  NameIt(add_, Tr("Add a task, such as Pay rent friday 9pm"));
   add_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     if (handlers_.add(add_->GetValue().utf8_string())) add_->Clear();
   });

@@ -25,6 +25,7 @@ TrashPanel::TrashPanel(wxWindow* parent, const Settings& settings,
                          wxBORDER_NONE)),
       view_(new SmoothView(this)),
       text_(new MarkdownView(view_, {}, settings)) {
+  line_->SetCanFocus(false);
   erase_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     handlers_.erase();
   });
