@@ -479,7 +479,11 @@ void Documents::Watch(Document& document) {
   for (const auto& type :
        {wxEVT_STC_SAVEPOINTLEFT, wxEVT_STC_SAVEPOINTREACHED}) {
     editor.Bind(type, [this](wxStyledTextEvent&) {
-      RepaintTabs();
+      // It comes in the middle of a change of the text, and naming a tab may
+      // paint the window at once.
+      CallAfter([this] {
+        RepaintTabs();
+      });
     });
   }
   editor.Bind(wxEVT_CONTEXT_MENU, [this, page](wxContextMenuEvent&) {
