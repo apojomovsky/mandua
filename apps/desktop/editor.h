@@ -230,6 +230,8 @@ class Editor : public wxStyledTextCtrl {
   void ShowLive();
   void MarkLinks();
   void Change(const markdown::TextEdit& edit);
+  // What is typed next is undone apart from what was typed before.
+  void EndUndoStep();
   [[nodiscard]] std::string_view Contents();
   void DrawGlyphs();
   void DrawCode(wxGraphicsContext& gc);

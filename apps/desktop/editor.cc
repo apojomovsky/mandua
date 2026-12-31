@@ -257,6 +257,10 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
   AutoCompSetMaxHeight(10);
   Bind(wxEVT_STC_CHARADDED, [this](wxStyledTextEvent& event) {
     if (event.GetKey() == '[') OfferNames();
+    if (event.GetKey() == ' ' || event.GetKey() == '\t' ||
+        event.GetKey() == '\n') {
+      EndUndoStep();
+    }
     if (event.GetKey() >= ' ') {
       typing_.Type(static_cast<std::size_t>(GetCurrentPos()));
     }
@@ -348,6 +352,13 @@ std::optional<std::string> Editor::NoteAt(const wxPoint& point) {
   }
   const int position = PositionFromPointClose(point.x, point.y);
   return position < 0 ? std::nullopt : LinkAt(position);
+}
+
+void Editor::EndUndoStep() {
+  // An empty group keeps what comes next from joining what was typed before.
+  // Inside a longer one, as that of Vim's insert mode, it does nothing.
+  BeginUndoAction();
+  EndUndoAction();
 }
 
 std::string_view Editor::Contents() {
@@ -1089,6 +1100,8 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
       EnsureCaretVisible();
       return;
     }
+    // Apart from the word before it.
+    EndUndoStep();
   }
   if (types && event.GetModifiers() == wxMOD_NONE && !AutoCompActive() &&
       EnterPicture(code)) {
