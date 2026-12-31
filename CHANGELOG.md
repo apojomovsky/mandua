@@ -74,6 +74,8 @@
   and to add, move or delete rows and columns. The arrows still go into its Markdown.
 - A power cut while a note is saved leaves its old text or the new one, and never an empty note. Copies of your
   notes wait for the disk too.
+- On the phone, a reminder is no longer lost, nor left on the screen after ticking its task, when something else
+  changes at that very moment.
 
 ## 0.1.1
 
