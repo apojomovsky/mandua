@@ -415,6 +415,8 @@ class Documents : public wxPanel {
   void Restyle();
 
  private:
+  // Shows the folders of notes whose names are the same.
+  void NameTabs();
   // A pane, or two parts and the divider between them.
   struct Node;
   // Where a drop goes; an index of -1 is after the last tab.

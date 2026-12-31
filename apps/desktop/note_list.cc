@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "mandua/note_names.h"
+
 #include "desktop/language.h"
 #include "desktop/theme.h"
 
@@ -17,14 +19,25 @@ namespace {
 
 // Draws a text cut to a width, with some of it in the accent colour. Returns
 // the width drawn.
-int DrawMarked(wxDC& dc, const wxString& text, const std::vector<Span>& marks,
-               wxPoint at, int width, const wxColour& colour) {
+int DrawMarked(wxDC& dc, const wxString& text, std::vector<Span> marks,
+               wxPoint at, int width, const wxColour& colour,
+               wxEllipsizeMode where) {
   const wxString shown =
-      wxControl::Ellipsize(text, dc, wxELLIPSIZE_END, std::max(width, 0));
+      wxControl::Ellipsize(text, dc, where, std::max(width, 0));
   dc.SetTextForeground(colour);
   const int whole = dc.GetTextExtent(shown).GetWidth();
-  // The last character stands for what was cut off.
-  const std::size_t end = shown == text ? shown.size() : shown.size() - 1;
+  const std::size_t end = shown.size();
+  if (shown != text && !shown.empty()) {
+    // Some dots stand for what was cut, before the end that both have.
+    std::size_t begin = 0;
+    while (begin < end && shown[begin] == text[begin]) ++begin;
+    std::size_t tail = 0;
+    while (tail < end - begin &&
+           shown[end - 1 - tail] == text[text.size() - 1 - tail]) {
+      ++tail;
+    }
+    marks = CutMarks(marks, {begin, text.size() - tail}, end - begin - tail);
+  }
   if (shown.empty() || marks.empty()) {
     dc.DrawText(shown, at);
     return whole;
@@ -140,6 +153,9 @@ void NoteList::Point(const wxMouseEvent& event) {
   const int row = RowAt(event);
   if (row != hover_) {
     hover_ = row;
+    const auto over = static_cast<std::size_t>(row);
+    const bool cut = row >= 0 && cut_.contains(over);
+    SetToolTip(cut ? items_[over].key : wxString());
     Refresh();
   }
 }
@@ -189,6 +205,7 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
   items_ = std::move(items);
   selected_ = -1;
   hover_ = -1;
+  cut_.clear();
   Measure();
   if (!Select(selected)) Refresh();
 }
@@ -394,6 +411,7 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
     dc.SetBrush(wxBrush(Colours().selection));
     dc.DrawRectangle(area);
   }
+  cut_.erase(row);
   wxRect pill = area;
   pill.Deflate(Px(this, 8), Px(this, 1));
   if (selected || static_cast<int>(row) == hover_) {
@@ -432,6 +450,7 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
                          : selected ? Colours().text
                                     : Colours().muted);
     dc.DrawText(detail, right - detail_width + Px(this, 8), text_top);
+    if (detail != item.detail) cut_.insert(row);
   }
   const wxColour muted = selected ? Colours().text : Colours().muted;
   wxColour colour = selected ? Colours().bright : Colours().text;
@@ -448,16 +467,22 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
     }
   }
   const int room = right - left - detail_width;
+  // The end of a name often tells it from others; that of a line does not.
+  const auto where =
+      item.depth > 0 && !InSidebar() ? wxELLIPSIZE_END : wxELLIPSIZE_MIDDLE;
+  const int whole = dc.GetTextExtent(item.label).GetWidth();
+  if (whole > (item.line.empty() ? room : room / 2)) cut_.insert(row);
   if (item.line.empty()) {
-    DrawMarked(dc, item.label, item.marks, {left, text_top}, room, colour);
+    DrawMarked(dc, item.label, item.marks, {left, text_top}, room, colour,
+               where);
     return;
   }
   // A long name leaves half of the row to the line.
   const int name = DrawMarked(dc, item.label, item.marks, {left, text_top},
-                              room / 2, colour) +
+                              room / 2, colour, where) +
                    Px(this, 12);
   DrawMarked(dc, item.line, item.line_marks, {left + name, text_top},
-             room - name, muted);
+             room - name, muted, wxELLIPSIZE_END);
 }
 
 }  // namespace mandua::gui

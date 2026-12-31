@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "mandua/text.h"
@@ -159,6 +160,8 @@ class NoteList : public wxScrolledCanvas {
   Handlers handlers_;
   int selected_ = -1;
   int hover_ = -1;
+  // Rows whose name or folder did not fit when they were drawn.
+  mutable std::set<std::size_t> cut_;
   // The row a click or drag started on; rows may be replaced meanwhile.
   std::optional<ListItem> pressed_;
   wxPoint pressed_at_;
