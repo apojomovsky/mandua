@@ -91,6 +91,7 @@
 - On the phone, the gesture for going back shows where it leads.
 - On Linux, reminders with Mandu'a closed wait for a notes folder that is not there yet, as on a
   disk connected later.
+- On the desktop, the buttons for reading and for both views light up at once.
 - The terminal app, with `Alt+H`, and the phone replace text in a note, one match or all of them.
 - On the phone, what is found in a note is marked.
 
