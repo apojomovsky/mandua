@@ -328,7 +328,8 @@ TEST_CASE("terminal: Esc first stops editing and then leaves the note") {
   CHECK(bench.Saved() == "Xone\ntwYZo\n");
 
   bench.Press(Event::Escape, 2);
-  CHECK(bench.Frame().cursor().shape == Shape::Hidden);
+  // Back in the list, on its selected row.
+  CHECK(bench.Frame().cursor().shape == Shape::BlockBlinking);
   // The next time starts editing.
   bench.Press(Event::Return);
   CHECK(bench.Frame().cursor().shape == Shape::BarBlinking);
@@ -349,7 +350,9 @@ TEST_CASE("terminal: a read-only note is left with one Esc") {
   Type(bench.tui, "i");
   CHECK(Draw(bench.tui).find("not a text note") != std::string::npos);
   bench.Press(Event::Escape);
-  CHECK(bench.Frame().cursor().shape == ftxui::Screen::Cursor::Shape::Hidden);
+  // Back in the list, on its selected row.
+  CHECK(bench.Frame().cursor().shape ==
+        ftxui::Screen::Cursor::Shape::BlockBlinking);
 }
 
 TEST_CASE("the top row tells the folder and how it is") {

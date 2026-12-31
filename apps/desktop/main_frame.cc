@@ -269,11 +269,10 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          recount_.StartOnce(150);
          message_.clear();
        },
-       [this](const std::string& copy) {
-         notice_ =
-             Tr("This note changed on disk. Your version is in \"{0}\" (Esc to "
-                "dismiss)",
-                Utf(copy));
+       [this](const std::string& id, const std::string& copy) {
+         notice_ = Tr("Another program changed {0}. What you wrote is in {1}",
+                      Utf(id), Utf(copy)) +
+                   " " + Tr("(Esc to dismiss)");
          taken_.clear();
          Report("");
          RefreshSidebar();

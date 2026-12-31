@@ -39,7 +39,8 @@ class TemporaryDirectory {
                       std::to_string(random()));
       if (std::filesystem::create_directory(path_)) return;
     }
-    throw std::runtime_error(Tr("Could not create temporary note directory"));
+    throw std::runtime_error(
+        Tr("Could not create a temporary folder for the note"));
   }
   ~TemporaryDirectory() {
     std::error_code error;

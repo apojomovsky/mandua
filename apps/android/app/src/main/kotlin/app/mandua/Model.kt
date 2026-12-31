@@ -711,7 +711,11 @@ class Model(
             core { show(saved.id) }
             loadTree(saved.id)
             say(
-                tr("{0} changed somewhere else. What you wrote is in {1}", open.name, saved.id),
+                tr(
+                    "Another program changed {0}. What you wrote is in {1}",
+                    open.name,
+                    saved.id,
+                ),
                 warning = true,
                 lasting = true,
             )

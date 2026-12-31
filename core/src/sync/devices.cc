@@ -329,7 +329,8 @@ VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
     Remember(root, next);
     return next;
   }
-  throw std::runtime_error(Tr("The server is busy; try again"));
+  throw std::runtime_error(
+      Tr("Your always-on device is busy; try again in a while"));
 }
 
 std::optional<std::vector<Device>> ListDevices(
@@ -405,7 +406,8 @@ void RenameDevice(const std::filesystem::path& root, Remote& remote,
       return;
     }
   }
-  throw std::runtime_error(Tr("The server is busy; try again"));
+  throw std::runtime_error(
+      Tr("Your always-on device is busy; try again in a while"));
 }
 
 std::string SeenLabel(const Device& device, Clock::time_point now) {

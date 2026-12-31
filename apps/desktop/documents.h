@@ -204,7 +204,8 @@ class Documents : public wxPanel {
     /** @brief A note was typed in. */
     std::function<void()> edited;
     /** @brief Saving found changes made elsewhere and wrote a copy. */
-    std::function<void(const std::string& copy)> conflict;
+    std::function<void(const std::string& id, const std::string& copy)>
+        conflict;
     /** @brief A note was saved; not told for what had not changed. */
     std::function<void(const std::string& id)> saved;
     /** @brief A note could not be saved, or could at last; see Trouble(). */

@@ -13,6 +13,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::MessageMatches;
 
 #include "mandua/files.h"
 #include "mandua/notes_folder.h"
@@ -321,8 +326,10 @@ TEST_CASE("another vault, altered content and unsafe paths are refused") {
   auto wrong = pair.b.key;
   wrong.vault_id = "another";
   const auto remote = pair.server.Connect();
-  REQUIRE_THROWS(
-      mandua::sync::Synchronize(pair.b.directory.Path(), *remote, wrong));
+  REQUIRE_THROWS_MATCHES(
+      mandua::sync::Synchronize(pair.b.directory.Path(), *remote, wrong),
+      std::runtime_error,
+      MessageMatches(ContainsSubstring("has other notes now")));
 
   const auto id = mandua::sync::ObjectId(pair.a.key, "note.md");
   const auto current = pair.server.store.Get(id);

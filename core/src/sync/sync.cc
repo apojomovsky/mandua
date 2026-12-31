@@ -221,7 +221,8 @@ std::string_view TakePart(std::string_view& payload) {
     length = (length << 8U) | static_cast<unsigned char>(payload[i]);
   }
   if (payload.size() < 4 || length > payload.size() - 4) {
-    throw std::runtime_error(Tr("The server returned malformed content"));
+    throw std::runtime_error(
+        Tr("Your always-on device sent something that cannot be read"));
   }
   const auto part = payload.substr(4, length);
   payload.remove_prefix(4 + part.size());
@@ -312,7 +313,7 @@ class Run {
     const auto vault = remote_.Vault();
     if (!vault || vault->id != key_.vault_id) {
       throw std::runtime_error(
-          Tr("The server holds another vault; run sync setup again"));
+          Tr("Your always-on device has other notes now. Connect again"));
     }
     RefuseEmptied();
     if (!IsGone(root_)) GuardFolder(root_);
@@ -371,7 +372,8 @@ class Run {
 
   [[noreturn]] static void TellEmptied() {
     throw std::runtime_error(
-        Tr("Every synchronized file is gone; is this the right directory?"));
+        Tr("None of your notes are in this folder, so nothing was synchronized "
+           "or deleted. Is it the right one?"));
   }
 
   // A disk that is not connected deleted nothing.
@@ -540,11 +542,11 @@ class Run {
       throw Damaged(TellDamaged());
     }
     if (ObjectId(key_, version.path) != id) {
-      throw Damaged(Tr("The server returned an unsafe file name"));
+      throw Damaged(Tr("Your always-on device sent an unsafe file name"));
     }
     if (!IsSafeRelativePath(version.path)) {
       if (AllowedOnWindows(version.path)) {
-        throw LeftAlone(Tr("The server returned an unsafe file name"));
+        throw LeftAlone(Tr("Your always-on device sent an unsafe file name"));
       }
       throw LeftAlone(Tr("Windows does not allow this name."), version.path);
     }
