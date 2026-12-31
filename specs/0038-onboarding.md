@@ -88,8 +88,30 @@ A disk may not be connected, or the folder may have been moved. That is not a fi
 - *Quit* ends it all, and so do `Ctrl+Q` and the end of the session. Without a tray, as on some
   desktops, opening the app again shows the window. There is only one window for the same notes.
 - The icon is there only while the window is closed. It uses StatusNotifierItem over D-Bus, without
-  a library: GNOME shows it with an extension that Ubuntu includes. It is only for Linux so far.
+  a library: GNOME shows it with an extension that Ubuntu includes. Windows shows it beside the
+  clock, see [0042](0042-windows.md).
 - A computer that sleeps is out of reach, and the app says so.
+
+### Starting with the session
+
+- *Start when I log in*, in the settings, is off until somebody turns it on. The question of the
+  first time that the window closes offers it too.
+- Then the app starts with the session as `mandua-gui --hidden`: no window, only the icon. The icon
+  or starting the app show the window. While it is on, closing the window always leaves the app
+  running, also with no device connected.
+- There is one app for the same notes. Before reading them it claims them, with a lock that the
+  system gives back when a program ends in any way. Whoever comes second shows the window of the
+  first, waiting up to ten seconds if that one is still starting, and ends. A hidden one that comes
+  second only ends.
+- If the notes are on a disk that is not there yet, the hidden one waits for them and asks nothing.
+  Starting the app by hand asks, as always.
+- It is for the user alone: `~/.config/autostart/mandua.desktop` on Linux, and the value `Mandua` in
+  the `Run` key of the user on Windows. The switch says what is really there, also if it was turned
+  off in the Task Manager or in the settings of the desktop. Removing the app removes it.
+- Where nothing shows such icons the settings say so.
+- `mandua-remind` stays, for reminders without the whole app. When both run, one reminds.
+
+`gui_login.sh` checks it on Linux, with several apps started at once. Windows is tried in Wine.
 
 ## The recovery sheet
 

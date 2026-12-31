@@ -40,6 +40,12 @@ Question::Question(wxWindow* parent, const wxString& title, const Words& words,
     column->Add(gap, 0, wxLEFT | wxRIGHT, Px(this, 20));
     gap->PrependSpacer(Px(this, 8));
   }
+  if (!words.also.empty()) {
+    also_ = new wxCheckBox(panel, wxID_ANY, words.also);
+    also_->SetFont(UiFont(10.5));
+    also_->SetForegroundColour(Colours().text);
+    column->Add(also_, 0, wxLEFT | wxRIGHT | wxTOP, Px(this, 20));
+  }
   no_ = new wxButton(panel, wxID_NO, words.no);
   yes_ = new wxButton(panel, wxID_OK, words.yes);
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
@@ -82,6 +88,10 @@ std::optional<bool> Question::Choose() {
   const int answer = ShowModal();
   if (answer == wxID_CANCEL) return std::nullopt;
   return answer == wxID_OK;
+}
+
+bool Question::Also() const {
+  return also_ != nullptr && also_->GetValue();
 }
 
 void Question::HandleKey(wxKeyEvent& event) {

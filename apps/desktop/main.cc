@@ -3,12 +3,19 @@
 #include <wx/image.h>
 #include <wx/msgdlg.h>
 #include <wx/stdpaths.h>
+#include <wx/utils.h>
 
+#include <chrono>
 #include <csignal>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <memory>
+#include <stdexcept>
+#include <string>
 #include <system_error>
+#include <thread>
+#include <utility>
 
 #ifdef __WXGTK__
 #include <fontconfig/fontconfig.h>
@@ -23,6 +30,7 @@
 #include "mandua/settings.h"
 
 #include "desktop/diagram_view.h"
+#include "desktop/login.h"
 #include "desktop/main_frame.h"
 #include "desktop/menus.h"
 #include "desktop/notes_place.h"
@@ -131,6 +139,8 @@ class Application : public wxApp {
   bool OnInit() override {
     // As the program that reminds starts it.
     wxString reminder;
+    // As the session starts it.
+    const bool hidden = argc == 2 && wxString(argv[1]) == "--hidden";
     const bool reminded =
         argc == 2 && wxString(argv[1]).StartsWith("--reminder=", &reminder);
     if (argc > 2) {
@@ -148,18 +158,21 @@ class Application : public wxApp {
     SkipTextsOfQuestions();
 #endif
     try {
-      const auto root = argc == 2 && !reminded
+      const auto root = argc == 2 && !reminded && !hidden
                             ? mandua::PathFromUtf8(argv[1].utf8_string())
                             : mandua::NotesFolder();
       // It may be running with its window closed.
-      handed_over = mandua::gui::ShowOpenApp(root, reminder.utf8_string());
+      handed_over =
+          !(hidden ? WaitForNotes() : Only(root, reminder.utf8_string()));
       if (handed_over) return false;
-      const auto found = mandua::gui::FindFolder(root);
-      if (!found) {
+      const auto found =
+          mandua::gui::FindFolder(hidden ? mandua::NotesFolder() : root);
+      // Another one may have been chosen.
+      if (!found || (*found != root && !Only(*found, ""))) {
         handed_over = true;
         return false;
       }
-      auto* frame = Show(*found);
+      auto* frame = Show(*found, hidden);
       // The fonts of the system are read apart, before a diagram needs them.
       mandua::gui::WarmDiagrams();
       frame->CallAfter([frame, reminder, reminded] {
@@ -215,7 +228,46 @@ class Application : public wxApp {
 #endif
 
  private:
-  mandua::gui::MainFrame* Show(const std::filesystem::path& root) {
+  // Claims the notes, or shows the app that has them, once it is there.
+  bool Only(const std::filesystem::path& root, const std::string& reminder) {
+    using std::chrono::steady_clock;
+    const auto end = steady_clock::now() + std::chrono::seconds(10);
+    while (true) {
+      if (auto claim = mandua::gui::Claim::Take(root)) {
+        claim_ = std::move(claim);
+        return true;
+      }
+      if (mandua::gui::ShowOpenApp(root, reminder)) return false;
+      if (steady_clock::now() > end) {
+        throw std::runtime_error(
+            mandua::Tr("Mandu'a is already open with these notes, but it does "
+                       "not answer. Wait a moment and try again."));
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+  }
+
+  // Claims the notes once they are there, unless another app does.
+  bool WaitForNotes() {
+    while (true) {
+      const auto root = mandua::NotesFolder();
+      auto claim = mandua::gui::Claim::Take(root);
+      if (!claim) return false;
+      if (!mandua::IsMissing(root)) {
+        claim_ = std::move(claim);
+        return true;
+      }
+      // Whoever opens the app meanwhile is asked about them.
+      claim.reset();
+      std::this_thread::sleep_for(std::chrono::seconds(3));
+      // Asks the desktop something, which ends this if the session did.
+      wxGetMousePosition();
+      if (!mandua::gui::StartsAtLogin()) return false;
+    }
+  }
+
+  mandua::gui::MainFrame* Show(const std::filesystem::path& root,
+                               bool hidden = false) {
     mandua::AdoptSettings(root);
     mandua::Speak(mandua::LoadSettings(root).language);
     mandua::KeepNotesFolder(root);
@@ -223,6 +275,17 @@ class Application : public wxApp {
         root, [this](const std::filesystem::path& other) {
           // The app ends when it has no window, so the new one comes first.
           auto* before = frame_;
+          std::error_code ignored;
+          if (!std::filesystem::equivalent(other, root_, ignored)) {
+            auto claim = mandua::gui::Claim::Take(other);
+            if (!claim) {
+              // Another app has those.
+              static_cast<void>(mandua::gui::ShowOpenApp(other, ""));
+              before->Close(/*force=*/true);
+              return;
+            }
+            claim_ = std::move(claim);
+          }
           auto* next = Show(other);
           before->Close(/*force=*/true);
           next->CallAfter([next] {
@@ -231,11 +294,14 @@ class Application : public wxApp {
         });
     frame_ = frame;
     SetTopWindow(frame);
-    frame->Show();
+    root_ = root;
+    hidden ? frame->StayHidden() : static_cast<void>(frame->Show());
     return frame;
   }
 
   wxFrame* frame_ = nullptr;
+  std::filesystem::path root_;
+  std::unique_ptr<mandua::gui::Claim> claim_;
 };
 
 }  // namespace

@@ -55,6 +55,7 @@ folder just once, add it to the command: `mandua gui ~/other`.
 | `<notes>/.mandua/` | Settings, open tabs, search index, record of the synchronization |
 | `~/.local/state/mandua/` | The token and key of the server, readable only by you |
 | `~/.config/mandua/config` | Which folder is the main one |
+| `~/.config/autostart/mandua.desktop` | Only with [*Start when I log in*](sync.md#while-you-work) |
 | `~/.config/autostart/mandua-remind.desktop` | Only with [reminders](writing.md#reminders) also when Mandu'a is closed |
 
 Notes are **not encrypted** on your own devices, and neither is the search index. Use disk

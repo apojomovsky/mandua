@@ -37,7 +37,7 @@ cat >"$app/AppRun" <<'END'
 # Opened from a desktop or a reminder it is the desktop app; with arguments, `mandua`.
 program=$(dirname "$(readlink -f "$0")")/usr/lib/mandua
 case "${1:-}" in
-  "" | --reminder=*) exec "$program/mandua-gui" "$@" ;;
+  "" | --hidden | --reminder=*) exec "$program/mandua-gui" "$@" ;;
 esac
 exec "$program/mandua" "$@"
 END

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <wx/button.h>
+#include <wx/checkbox.h>
 
 #include <optional>
 
@@ -27,6 +28,8 @@ class Question : public Popup {
     wxString no;
     /** @brief Name of a button to leave everything as it is, if any. */
     wxString back = {};
+    /** @brief What can be marked as well, if anything. */
+    wxString also = {};
   };
 
   /** @brief Creates a question, not shown yet.
@@ -49,12 +52,18 @@ class Question : public Popup {
    */
   std::optional<bool> Choose();
 
+  /** @brief Tells whether what can be marked is.
+   * @return False too if there is nothing to mark.
+   */
+  [[nodiscard]] bool Also() const;
+
  private:
   void HandleKey(wxKeyEvent& event);
 
   wxButton* yes_;
   wxButton* no_;
   wxButton* back_ = nullptr;
+  wxCheckBox* also_ = nullptr;
 };
 
 }  // namespace mandua::gui

@@ -81,7 +81,7 @@ through the lists, and the other letters are [those of the terminal app](termina
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
 your main one. They cover the language, opening on *Home*, Vim mode, the theme (that of your system, light or dark), accent colour, zoom, title bar, editor font
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
-autosave delay, automatic sync, [running with the window closed](sync.md#while-you-work) and [reminders](writing.md#reminders). *Sync Now* is in the Devices menu and the command palette.
+autosave delay, automatic sync, [running with the window closed and starting when you log in](sync.md#while-you-work), and [reminders](writing.md#reminders). *Sync Now* is in the Devices menu and the command palette.
 
 Not available yet: custom shortcuts, and opening one note in two panes.
 See the [workbench specification](../specs/0009-desktop-workbench.md).

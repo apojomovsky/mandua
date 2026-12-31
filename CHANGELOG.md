@@ -95,6 +95,8 @@
 - On the phone, a setting chosen right after another one no longer undoes it.
 - The terminal app, with `Alt+H`, and the phone replace text in a note, one match or all of them.
 - On the phone, what is found in a note is marked.
+- *Start when I log in*, in the settings of the desktop app, on Linux and Windows: it starts with only
+  its icon and no window. Starting the app twice at once no longer opens it twice.
 
 ## 0.1.1
 

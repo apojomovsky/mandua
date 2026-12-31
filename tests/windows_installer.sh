@@ -14,6 +14,8 @@ folder_of() {
   case $path in *%*) path=$($wine cmd.exe /c "echo %$1%" 2>/dev/null | tr -d '\r') ;; esac
   if [ -n "$wine" ]; then winepath -u "$path"; else cygpath -u "$path"; fi
 }
+runs='HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
+starts() { MSYS_NO_PATHCONV=1 $wine reg query "$runs" /v Mandua >/dev/null 2>&1; }
 registered() { MSYS_NO_PATHCONV=1 $wine reg query "$key" >/dev/null 2>&1; }
 run() { MSYS_NO_PATHCONV=1 $wine "$@"; }
 # The uninstaller goes on after it returns, from a copy of itself.
@@ -52,10 +54,14 @@ if run "$installer" /S; then fail "it installed over the open app"; fi
 if [ -n "$wine" ]; then wineserver -k; else MSYS_NO_PATHCONV=1 taskkill /F /IM mandua-gui.exe >/dev/null; fi
 sleep 2
 
+# As the app does when it is to start with the session.
+MSYS_NO_PATHCONV=1 $wine reg add "$runs" /v Mandua /d "$app/mandua-gui.exe" /f >/dev/null
+starts || fail "it does not start with the session"
 run "$app/uninstall.exe" /S || fail "it cannot be removed"
 eventually absent "$app/mandua-gui.exe"
 eventually absent "$app/uninstall.exe"
 eventually absent "$menu"
+if starts; then fail "it still starts with the session"; fi
 if registered; then fail "it is still among the installed apps"; fi
 [ -f "$app/mine.txt" ] || fail "removing it erased another file"
 [ -f "$app/notes/Kept.md" ] || fail "removing it erased notes"
