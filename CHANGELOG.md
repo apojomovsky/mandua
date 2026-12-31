@@ -72,6 +72,8 @@
 - On the desktop, the form of dates keeps its button on the screen with very large text, and the rest scrolls.
 - *Table...* creates a table in a grid, and a click or a tap on a cell of a table opens it there, to write in it
   and to add, move or delete rows and columns. The arrows still go into its Markdown.
+- On the phone, a reminder is no longer lost, nor left on the screen after ticking its task, when something else
+  changes at that very moment.
 
 ## 0.1.1
 
