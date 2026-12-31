@@ -32,6 +32,8 @@
   all at once.
 - On the phone, changing the language changes every text at once. In Spanish, *Miércoles* and *Sábado*
   have their accents.
+- Long names are cut in the middle, and the desktop shows the whole path under the pointer. Tabs and
+  results in the text show the folder of notes with the same name.
 - *Sort Notes...* lists notes and folders by name or by last change, in both directions, on each
   device as you like. *Chapter 2* now comes before *Chapter 10*, and ñ after n.
 - Renaming a note no longer makes those that link to it look newly changed.

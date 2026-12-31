@@ -17,6 +17,7 @@
 #include "mandua/finder.h"
 #include "mandua/fuzzy.h"
 #include "mandua/markdown.h"
+#include "mandua/note_names.h"
 #include "mandua/note_order.h"
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
@@ -739,7 +740,13 @@ void MainFrame::OpenPalette(const wxString& initial) {
       found = finder->Find(query.utf8_string());
     });
     bool by_text = false;
-    for (const auto& note : found) {
+    std::vector<std::string> ids;
+    ids.reserve(found.size());
+    for (const auto& note : found) ids.push_back(note.id);
+    // Those found by name have their folder beside them.
+    const auto names = NamesApart(ids);
+    for (std::size_t i = 0; i < found.size(); ++i) {
+      const FoundNote& note = found[i];
       if (note.by_text && !std::exchange(by_text, true)) {
         items.push_back({ListItem::Kind::kHeading, "", Tr("In the text"), ""});
       }
@@ -748,6 +755,7 @@ void MainFrame::OpenPalette(const wxString& initial) {
       item.label = Utf(note.name.text);
       item.marks = Characters(note.name);
       if (note.by_text) {
+        item.label = Utf(names[i]);
         item.line = Utf(note.line.text);
         item.line.Replace("\t", " ");
         item.line_marks = Characters(note.line);

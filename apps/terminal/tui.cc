@@ -41,6 +41,7 @@
 #include "mandua/fuzzy.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/note_names.h"
 #include "mandua/note_order.h"
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
@@ -244,6 +245,24 @@ std::string Shorten(const std::string& text, int columns) {
   return text.substr(0, Fitting(text, columns - 1)) + "…";
 }
 
+// Cuts the middle of a name to some columns, as its end often tells it from
+// others.
+MarkedText ShortenName(MarkedText name, int columns) {
+  auto& text = name.text;
+  if (ftxui::string_width(text) <= columns) return name;
+  const std::size_t begin = Fitting(text, columns / 2);
+  const int left = columns - 1 - ftxui::string_width(text.substr(0, begin));
+  std::size_t end = begin;
+  while (end < text.size() && ftxui::string_width(text.substr(end)) > left) {
+    end += std::max<std::size_t>(Fitting(std::string_view(text).substr(end), 1),
+                                 1);
+  }
+  const std::string_view cut = "…";
+  name.marks = CutMarks(name.marks, {begin, end}, cut.size());
+  text.replace(begin, end - begin, cut);
+  return name;
+}
+
 // The row that Enter acts on, in what floats over the note.
 ftxui::Decorator Picked() {
   return ftxui::bgcolor(Colours().selection) | ftxui::color(Colours().bright);
@@ -274,6 +293,8 @@ int AddMarked(ftxui::Elements& row, const MarkedText& marked, int columns,
 }
 
 constexpr int kPaletteWidth = 56;
+// The longest name of a note in a tab.
+constexpr int kTabColumns = 30;
 constexpr int kPaletteRows = 12;
 // The form for a date alone, and what a terminal needs to add the calendar.
 constexpr int kDateWidth = 44;
@@ -973,7 +994,10 @@ class Tui : public ftxui::ComponentBase {
         }
       }
       const int used = string_width(beside);
-      auto row = text(Shorten(label + entry.name, width - used));
+      const int indent = string_width(label);
+      auto row = text(
+          label +
+          ShortenName({Printable(entry.name), {}}, width - used - indent).text);
       if (used > 0) {
         row =
             hbox({std::move(row), filler(),
@@ -2483,9 +2507,10 @@ class Tui : public ftxui::ComponentBase {
     const bool on[] = {home, !BoardShown(), BoardShown() && !home};
     for (const auto& place : places) room -= string_width(place) + 2;
     // The place says it already.
-    const std::string name = home || open.empty() || room < 8
-                                 ? ""
-                                 : Shorten(Printable(open), room - 2);
+    const std::string name =
+        home || open.empty() || room < 8
+            ? ""
+            : ShortenName({Printable(open), {}}, room - 2).text;
     if (!name.empty()) room -= string_width(name) + 2;
     const auto fits = [&room](const std::string& part) {
       const int width = string_width(part) + 2;
@@ -4286,13 +4311,21 @@ class Tui : public ftxui::ComponentBase {
       return;
     }
     bool by_text = false;
-    for (auto& note : finder_->Find(wanted_)) {
+    auto found = finder_->Find(wanted_);
+    std::vector<std::string> ids;
+    ids.reserve(found.size());
+    for (const auto& note : found) ids.push_back(note.id);
+    // Those found by name have their folder beside them.
+    const auto names = NamesApart(ids);
+    for (std::size_t i = 0; i < found.size(); ++i) {
+      auto& note = found[i];
       if (note.by_text && !std::exchange(by_text, true)) {
         offers_.push_back({Offer::Kind::kHeading, "", Tr("In the text"), ""});
       }
       Offer offer{Offer::Kind::kNote, std::move(note.id),
                   std::move(note.name.text), ""};
       if (note.by_text) {
+        offer.label = names[i];
         offer.line = std::move(note.line);
         offer.at = note.at;
       } else {
@@ -4458,14 +4491,16 @@ class Tui : public ftxui::ComponentBase {
     Elements row{text(" ")};
     int left = columns - 2;
     if (offer.at) {
-      left = AddMarked(row, {offer.label, {}}, left / 2, Colours().text) +
+      left = AddMarked(row, ShortenName({offer.label, {}}, left / 2), left / 2,
+                       Colours().text) +
              left - left / 2;
       row.push_back(text("  "));
       AddMarked(row, offer.line, left - 2, Colours().muted);
       return hbox(std::move(row));
     }
     // The name matters more than the folder.
-    left = AddMarked(row, {offer.label, offer.marks}, left, Colours().text);
+    left = AddMarked(row, ShortenName({offer.label, offer.marks}, left), left,
+                     Colours().text);
     const std::string detail = Printable(offer.detail);
     row.push_back(filler());
     if (left > 4) {
@@ -4922,10 +4957,22 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
-  std::string TabLabel(const Tab& tab, bool shown) const {
-    const std::string& id = tab.session.Id();
+  // The names of the open notes, by their identifiers.
+  std::map<std::string, std::string> TabNames() const {
+    std::vector<std::string> ids;
+    for (const auto* pane : Leaves(*root_)) {
+      for (const auto& tab : pane->tabs) ids.push_back(tab->session.Id());
+    }
+    const auto names = NamesApart(ids);
+    std::map<std::string, std::string> named;
+    for (std::size_t i = 0; i < ids.size(); ++i) named[ids[i]] = names[i];
+    return named;
+  }
+
+  std::string TabLabel(const Tab& tab, const std::string& name,
+                       bool shown) const {
     const bool dirty = &tab == tab_ && Dirty();
-    return " " + Printable(id.substr(id.find_last_of('/') + 1)) +
+    return " " + ShortenName({Printable(name), {}}, kTabColumns).text +
            (dirty ? " ●" : "") + (shown ? " × " : " ");
   }
 
@@ -4938,8 +4985,12 @@ class Tui : public ftxui::ComponentBase {
     std::size_t shown = 0;
     while (tabs[shown].get() != pane.shown) ++shown;
     std::vector<int> widths;
+    std::vector<std::string> labels;
+    const auto names = TabNames();
     for (const auto& tab : tabs) {
-      widths.push_back(string_width(TabLabel(*tab, tab.get() == pane.shown)));
+      labels.push_back(
+          TabLabel(*tab, names.at(tab->session.Id()), tab.get() == pane.shown));
+      widths.push_back(string_width(labels.back()));
     }
     std::size_t& first = pane.first_tab;
     first = std::min(first, shown);
@@ -4956,8 +5007,7 @@ class Tui : public ftxui::ComponentBase {
       const int end = std::min(x + widths[i] - 1, box.x_max - 1);
       if (end - x < std::min(widths[i] - 1, 3)) break;
       const bool visible = i == shown;
-      auto label =
-          text(TabLabel(*tabs[i], visible)) | size(WIDTH, EQUAL, end - x + 1);
+      auto label = text(labels[i]) | size(WIDTH, EQUAL, end - x + 1);
       if (!tabs[i]->kept) label = label | italic;
       if (visible) {
         label = label | bold | bgcolor(Colours().raised);
