@@ -3314,6 +3314,7 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+T c", &Tui::Format<Format::kTasks>, CommandId::kTasks, 0},
         {"Ctrl+E", &Tui::SetDate, CommandId::kSetDate, 0},
         {"", &Tui::AskList, CommandId::kFileTask, 0},
+        {"Del", &Tui::DeleteTask, CommandId::kDeleteTask, 0},
         {"Ctrl+T q", &Tui::Format<Format::kQuote>, CommandId::kQuote, 0},
         {"Ctrl+T x", &Tui::ToggleTask, CommandId::kToggleTask, 0},
         {"F1", &Tui::CommandPalette, CommandId::kPalette, '>'},
@@ -3355,11 +3356,11 @@ class Tui : public ftxui::ComponentBase {
   // Runs a command chosen by name. Most are about notes, not what is due.
   void RunAction(const Action& action) {
     constexpr CommandId here[] = {
-        CommandId::kUndo,     CommandId::kSetDate,   CommandId::kFileTask,
-        CommandId::kHome,     CommandId::kTaskLists, CommandId::kNewTask,
-        CommandId::kNewList,  CommandId::kSettings,  CommandId::kNotes,
-        CommandId::kRename,   CommandId::kDuplicate, CommandId::kTrash,
-        CommandId::kExportPdf};
+        CommandId::kUndo,       CommandId::kSetDate,  CommandId::kFileTask,
+        CommandId::kDeleteTask, CommandId::kHome,     CommandId::kTaskLists,
+        CommandId::kNewTask,    CommandId::kNewList,  CommandId::kSettings,
+        CommandId::kNotes,      CommandId::kRename,   CommandId::kDuplicate,
+        CommandId::kTrash,      CommandId::kExportPdf};
     if (mode_ == Mode::kBoard && std::find(std::begin(here), std::end(here),
                                            action.id) == std::end(here)) {
       mode_ = Mode::kList;
@@ -3507,6 +3508,9 @@ class Tui : public ftxui::ComponentBase {
     EditBoard([&] {
       return board_.Move(board_at_, answer.due, Now());
     });
+    if (!status_.empty()) return;
+    const auto where = board_.Whereabouts(Now());
+    if (!where.empty()) status_ = Tr("Moved to {0}", where);
   }
 
   // Whether a click is the second one at the same place.
@@ -3851,7 +3855,8 @@ class Tui : public ftxui::ComponentBase {
       return true;
     });
     if (!id.empty() && status_.empty()) {
-      status_ = Tr("Added to {0}", TaskListName(id));
+      const auto where = board_.Whereabouts(Now());
+      status_ = Tr("Added to {0}", where.empty() ? TaskListName(id) : where);
     }
   }
 
@@ -3859,6 +3864,29 @@ class Tui : public ftxui::ComponentBase {
     Relocate(target_, std::string(kInbox) + "/" + name_text_);
     const std::string now = std::string(kInbox) + "/" + name_text_;
     if (workspace_.Read(now)) ShowTasks({TaskScope::Kind::kNote, now});
+  }
+
+  void DeleteTask() {
+    if (mode_ != Mode::kBoard || CurrentTask() == nullptr) {
+      status_ = Tr("Choose a task first");
+      return;
+    }
+    const std::size_t at = board_at_;
+    const std::string title = board_.Rows()[at].title;
+    EditBoard([&] {
+      return board_.Delete(at, Now());
+    });
+    SettleBoard(at);
+    if (status_.empty()) {
+      status_ = Tr("Deleted {0}. Ctrl+Z brings it back", Printable(title));
+    }
+  }
+
+  // Selects what took the place of a row that went away.
+  void SettleBoard(std::size_t at) {
+    board_at_ = std::min(at, board_.Rows().size() - 1);
+    if (!Actionable(board_at_)) StepBoard(-1);
+    if (!Actionable(board_at_)) StepBoard(1);
   }
 
   // Asks which list the selected task goes to.
@@ -3906,9 +3934,7 @@ class Tui : public ftxui::ComponentBase {
     EditBoard([&] {
       return board_.File(at, id, Now());
     });
-    board_at_ = std::min(at, board_.Rows().size() - 1);
-    if (!Actionable(board_at_)) StepBoard(-1);
-    if (!Actionable(board_at_)) StepBoard(1);
+    SettleBoard(at);
     if (status_.empty()) status_ = Tr("Moved to {0}", TaskListName(id));
   }
 
@@ -4045,6 +4071,8 @@ class Tui : public ftxui::ComponentBase {
       StepEntry(1);
     } else if (key == "m") {
       AskList();
+    } else if (event == Event::Delete) {
+      DeleteTask();
     } else if (key == "f" && !HomeShown()) {
       NewList();
     } else if (event == Event::F2 || key == "r") {

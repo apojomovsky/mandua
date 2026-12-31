@@ -38,6 +38,8 @@
 - *Save Recovery Sheet...*, where the recovery key is shown, makes a page to print, with the key and how
   to use it.
 - On the phone, *Find* or the settings opened right after leaving a note no longer close by themselves.
+- Tasks can be deleted from their lists, and brought back. One that is added or moved out of sight says where it went.
+- On the phone, the question about notifications waits until you finish typing.
 - *Sort Notes...* lists notes and folders by name or by last change, in both directions, on each
   device as you like. *Chapter 2* now comes before *Chapter 10*, and ñ after n.
 - Renaming a note no longer makes those that link to it look newly changed.

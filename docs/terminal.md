@@ -68,6 +68,7 @@ In *Home* and *Tasks*:
 | `Enter` | Open its note there, or show the next days |
 | `Ctrl+E` | Change its date |
 | `m` | Move it to another list |
+| `Delete` | Delete it, with what is below it |
 | `a` | Add a task |
 | `f` | New list |
 | `r`, `d`, `o` | Rename the list, move it to the trash, or open it as a note |

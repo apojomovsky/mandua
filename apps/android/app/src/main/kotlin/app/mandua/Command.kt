@@ -42,6 +42,7 @@ enum class Command(val english: String) {
     Tasks("Checklist"),
     SetDate("Set Date..."),
     FileTask("Move Task to List..."),
+    DeleteTask("Delete Task"),
     Quote("Quote"),
     Preview("Toggle Preview"),
     Diagrams("Show Diagrams"),

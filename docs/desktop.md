@@ -70,7 +70,7 @@ the search or `o` in the list, puts notes and folders by name or by last change.
 the Help menu shows the build and the library versions.
 
 In *Home* and *Tasks*, the arrows move, `Space` ticks, `Enter` opens the note, `Ctrl+E` changes the
-date, `M` moves a task to a list, `Ctrl+Z` undoes and `Esc` goes back to the notes. `←` and `→` go
+date, `M` moves a task to a list, `Delete` deletes it, `Ctrl+Z` undoes and `Esc` goes back to the notes. `←` and `→` go
 through the lists, and the other letters are [those of the terminal app](terminal.md).
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
