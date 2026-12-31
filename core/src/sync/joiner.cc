@@ -40,6 +40,8 @@ struct Joiner::Impl {
   // Cancelling comes from another thread, and may come first.
   std::mutex mutex;
   bool cancelled = false;
+  // Whether it asked to be let in, which uses the invitation up.
+  bool asked = false;
 };
 
 Joiner::Joiner(std::filesystem::path root, ServerAccess server)
@@ -65,6 +67,7 @@ bool Joiner::HasVault() {
 // Presents a membership. False if that device was removed.
 bool Joiner::Present(const std::string& membership,
                      const std::string& credential) {
+  impl_->asked = true;
   if (!impl_->invited->Join(membership, credential)) return false;
   impl_->key.membership = membership;
   impl_->server.token = credential;
@@ -74,6 +77,27 @@ bool Joiner::Present(const std::string& membership,
   if (impl_->cancelled) joined->Cancel();
   impl_->joined = std::move(joined);
   return true;
+}
+
+// After it was let in, also if the answer was lost, the invitation opens
+// nothing, and what this device was given does.
+void Joiner::KeepAccess() {
+  if (!impl_->asked) return;
+  auto remote = impl_->joined;
+  if (!remote) {
+    try {
+      static_cast<void>(impl_->invited->Vault());
+      return;
+    } catch (const Refused&) {
+      auto server = impl_->server;
+      server.token = impl_->credential;
+      remote = Connect(server);
+      static_cast<void>(remote->Vault());
+    }
+  }
+  const std::lock_guard lock(impl_->mutex);
+  if (impl_->cancelled) remote->Cancel();
+  impl_->invited = std::move(remote);
 }
 
 // Lets this device in, as somebody who gave the passphrase.
@@ -167,6 +191,7 @@ bool Joiner::Combines() {
 }
 
 void Joiner::Unlock(std::string_view secret) {
+  KeepAccess();
   auto key = UnlockVault(*impl_->invited, secret, impl_->server.last_change,
                          &impl_->lock_secret);
   key.membership = impl_->key.membership;
@@ -186,14 +211,16 @@ std::string Joiner::Create(std::string_view passphrase, KdfCost cost) {
         Tr("Your always-on device has the passphrase that you gave before. "
            "Enter that one"));
   }
+  KeepAccess();
   LetIn();
   return impl_->created->recovery_key;
 }
 
 void Joiner::Save() {
   SaveConfig(impl_->root, {impl_->server, impl_->key});
+  State state(impl_->root);
+  if (state.Setting(kRemovedSetting)) state.Set(kRemovedSetting, "");
   if (!impl_->seed.empty()) {
-    State state(impl_->root);
     KeepSelf(state, impl_->key.vault_id, impl_->seed);
     impl_->seed.clear();
   }
@@ -235,6 +262,22 @@ std::optional<ServerAccess> NeedsPassphrase(const std::filesystem::path& root) {
     access.last_change = ChangeHash(LastChange(config->key));
   }
   return access;
+}
+
+bool WasRemoved(const std::filesystem::path& root) {
+  try {
+    return LoadConfig(root) && State(root).Setting(kRemovedSetting) == "1";
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
+bool MustConnect(const std::filesystem::path& root) {
+  try {
+    return !LoadConfig(root) || NeedsPassphrase(root) || WasRemoved(root);
+  } catch (const std::exception&) {
+    return false;
+  }
 }
 
 }  // namespace mandua::sync

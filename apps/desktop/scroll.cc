@@ -256,6 +256,12 @@ void SmoothView::MoveTo(int position) {
   Place(position);
 }
 
+void SmoothView::Reveal(int top, int height) {
+  const int room = GetClientSize().GetHeight();
+  const int above = top - position_;
+  if (above < 0 || above + height > room) MoveTo(top - room / 3);
+}
+
 void SmoothView::Shift(int pixels) {
   // The window inside may have scrolled by itself too.
   glide_.Shift(pixels + (steps_.position() - step_) * size_);

@@ -17,24 +17,6 @@ std::filesystem::path File(const std::filesystem::path& root) {
   return root / ".mandua/recent";
 }
 
-// Without waiting for the disk, as losing it does no harm.
-void Write(const std::filesystem::path& root,
-           const std::vector<std::string>& ids) {
-  std::error_code ignored;
-  try {
-    CreateFolders(root / ".mandua");
-  } catch (const WriteError&) {
-    return;
-  }
-  const auto draft = root / ".mandua/recent.new";
-  {
-    std::ofstream output(draft, std::ios::binary | std::ios::trunc);
-    for (const auto& id : ids) output << id << '\n';
-    if (!output.flush()) return;
-  }
-  std::filesystem::rename(draft, File(root), ignored);
-}
-
 }  // namespace
 
 std::vector<std::string> RecentNotes(const std::filesystem::path& root) {
@@ -52,7 +34,7 @@ void RememberNote(const std::filesystem::path& root, std::string_view id) {
   std::erase(ids, id);
   ids.insert(ids.begin(), std::string(id));
   ids.resize(std::min(ids.size(), kKept));
-  Write(root, ids);
+  WriteLines(File(root), ids);
 }
 
 void RenameRecentNotes(
@@ -61,7 +43,7 @@ void RenameRecentNotes(
   const auto before = RecentNotes(root);
   auto ids = before;
   for (auto& id : ids) id = renames(id);
-  if (ids != before) Write(root, ids);
+  if (ids != before) WriteLines(File(root), ids);
 }
 
 NoteVisits::~NoteVisits() {

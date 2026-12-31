@@ -8,6 +8,7 @@ import app.mandua.core.Look
 import app.mandua.core.Notebook
 import app.mandua.core.PdfProfile
 import app.mandua.core.Scope
+import app.mandua.core.Tree
 import app.mandua.core.What
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -34,6 +35,23 @@ class NotebookTest : RealCore() {
     }
 
     @Test
+    fun `notes are listed in the order that was chosen`() {
+        write("Chapter 10", "x")
+        write("Chapter 2", "x")
+        File(root, "Chapter 2.md").setLastModified(1_000_000_000_000)
+        val names = { tree: Tree -> tree.rows.map { it.name } }
+        notebook().use {
+            assertEquals(listOf("Chapter 2", "Chapter 10"), names(it.tree()))
+            assertEquals("", it.tree().rows.first().age)
+            assertEquals(4, it.tree().orders.size)
+            it.changeSettings(it.settings().copy(sort = "newest"))
+            assertEquals(listOf("Chapter 10", "Chapter 2"), names(it.tree()))
+            assertTrue("2001" in it.tree().rows.last().age)
+        }
+        notebook().use { assertEquals("newest", it.tree().sort) }
+    }
+
+    @Test
     fun `every answer can be read`() {
         write("work/plan", "# Plan\n[[other]] and [web](https://example.org)\n![p](assets/a.png)")
         write("other", "Hello [[plan]]")
@@ -42,9 +60,13 @@ class NotebookTest : RealCore() {
         notebook().use {
             assertEquals(3, it.tree(emptySet()).rows.size)
             assertEquals(setOf("work"), it.tree(setOf("work")).collapsed)
+            // It stays so, until something in it has to be seen.
+            assertEquals(setOf("work"), it.tree().collapsed)
+            assertEquals(emptySet<String>(), it.tree(reveal = "work/plan").collapsed)
+            assertEquals(setOf("work"), it.tree(foldAll = true).collapsed)
             assertEquals("work/plan", it.find("plan", true).notes.first().id)
             assertEquals("other", it.backlinks("work/plan").single().id)
-            assertEquals("other", it.openLink("work/plan", "other"))
+            assertEquals("other", it.openLink("work/plan", "other").note)
             assertTrue("other" in it.linkNames("work/plan", "oth"))
             assertEquals("https://example.org", it.follow("other", "https://example.org").address)
             assertEquals("other", it.follow("work/plan", "../other.md").note)

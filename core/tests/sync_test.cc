@@ -329,8 +329,7 @@ TEST_CASE("another vault, altered content and unsafe paths are refused") {
   REQUIRE_THROWS_MATCHES(
       mandua::sync::Synchronize(pair.b.directory.Path(), *remote, wrong),
       std::runtime_error,
-      MessageMatches(
-          ContainsSubstring("already holds the notes of another folder")));
+      MessageMatches(ContainsSubstring("has other notes now")));
 
   const auto id = mandua::sync::ObjectId(pair.a.key, "note.md");
   const auto current = pair.server.store.Get(id);
@@ -354,7 +353,7 @@ TEST_CASE("another vault, altered content and unsafe paths are refused") {
   const Device fresh{{}, pair.server, pair.a.key};
   const auto report = fresh.Sync();
   REQUIRE(report.pending.size() == 1);
-  CHECK(report.pending[0].find("damaged") != std::string::npos);
+  CHECK(report.pending[0].reason.find("damaged") != std::string::npos);
 
   // One that has it sends it again, and then everybody has it.
   pair.b.Sync();
@@ -363,6 +362,46 @@ TEST_CASE("another vault, altered content and unsafe paths are refused") {
   CHECK(fresh.Read("note.md") == "text");
   pair.a.Sync();
   CHECK(pair.a.Read("note.md") == "text");
+}
+
+TEST_CASE("what is left out is named with its reason, and the rest arrives") {
+  Pair pair;
+  std::filesystem::create_directory(pair.b.directory.Path() / "Trip.md");
+  std::ofstream(pair.a.directory.Path() / "video.mp4") << "x";
+  std::filesystem::resize_file(pair.a.directory.Path() / "video.mp4",
+                               33U << 20U);
+  pair.a.Write("Trip.md", "bus");
+  pair.a.Write("other.md", "other");
+  for (int i = 0; i < 2; ++i) {
+    const auto sent = pair.a.Sync();
+    REQUIRE(sent.pending.size() == 1);
+    CHECK(sent.pending[0].path == "video.mp4");
+    CHECK(sent.pending[0].reason.find("32 MB") != std::string::npos);
+    CHECK_FALSE(sent.pending[0].passing);
+    const auto received = pair.b.Sync();
+    REQUIRE(received.pending.size() == 1);
+    CHECK(received.pending[0].path == "Trip.md");
+    CHECK(received.pending[0].reason.find("folder") != std::string::npos);
+    CHECK(pair.b.Read("other.md") == "other");
+  }
+  std::filesystem::rename(pair.b.directory.Path() / "Trip.md",
+                          pair.b.directory.Path() / "Trips");
+  CHECK(pair.b.Sync().pending.empty());
+  CHECK(pair.b.Read("Trip.md") == "bus");
+}
+
+TEST_CASE("changes that wait are counted") {
+  Pair pair;
+  pair.a.Write("one.md", "1");
+  pair.a.Write("two.md", "2");
+  const auto& root = pair.a.directory.Path();
+  CHECK(mandua::sync::CountUnsent(root) == 2);
+  pair.a.Sync();
+  CHECK(mandua::sync::CountUnsent(root) == 0);
+  pair.a.Write("one.md", "other");
+  std::filesystem::remove(root / "two.md");
+  pair.a.Write("three.md", "3");
+  CHECK(mandua::sync::CountUnsent(root) == 3);
 }
 
 TEST_CASE("a damaged version never brings an old one back") {
@@ -415,7 +454,7 @@ TEST_CASE(
     CHECK(pair.b.Read("good.md") == "better");
 #ifdef _WIN32
     REQUIRE(report.pending.size() == 1);
-    CHECK(report.pending[0].find(path) != std::string::npos);
+    CHECK(report.pending[0].path == path);
     CHECK_FALSE(pair.b.Has("Meeting"));
 #else
     CHECK(report.pending.empty());

@@ -30,7 +30,7 @@ Not included: synchronizing over the internet, a phone with a phone, a tutorial,
 | Connect to Server | *Connect an Always-On Device* for one; *Connect a Device* for the others; on the first run, *Connect My Phone* or *Connect My Computer* |
 | Start Fresh | *Start Here* |
 | Synced | *Up to date* |
-| Offline | *Not reachable now* |
+| Offline | *Not connected* |
 | Recovery key | *Recovery sheet* |
 
 ## First run
@@ -90,6 +90,21 @@ A disk may not be connected, or the folder may have been moved. That is not a fi
 - The icon is there only while the window is closed. It uses StatusNotifierItem over D-Bus, without
   a library: GNOME shows it with an extension that Ubuntu includes. It is only for Linux so far.
 - A computer that sleeps is out of reach, and the app says so.
+
+## The recovery sheet
+
+The recovery key is shown once, when the notes are first encrypted. *Save Recovery Sheet...*, beside
+it, makes a PDF page to print or store: the key on one line, how to use it, and how to keep it.
+
+- It says to keep it on paper, away from the devices and the notes, and to delete the file after
+  printing it.
+- It is refused inside the folder of notes, from where it would go to the always-on device. Only
+  the user of the computer can read the file.
+- The terminal writes it where PDF files go, never over another, which may be of other notes. The
+  phone hands it to another app or stores it, and keeps none.
+- It has no code to scan: whoever photographs the paper would have the key either way, but a
+  camera also sends pictures to other places by itself.
+- The command line only shows the key.
 
 ## Removing a device
 

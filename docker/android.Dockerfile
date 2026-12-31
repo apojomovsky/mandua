@@ -4,8 +4,8 @@
 # `make android-image`, which means accepting the licences of the Android SDK.
 #
 # ENGINES names where the engine for phones comes from: the stage that compiles it, which
-# takes long, or an image with what that stage left another time. ENGINE is then not used.
-ARG BASE ENGINE ENGINES=diagrams
+# takes long, or the image of scripts/engine_image.sh, which has it. ENGINE is then not used.
+ARG BASE ENGINE ENGINES=compiled
 FROM ${BASE} AS tools
 # What the emulator and its window need, and Java.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -57,12 +57,15 @@ RUN for abi in aarch64 x86_64; do \
       cp target/$abi-linux-android/release/libmerman_ffi.so /opt/android-merman/$abi/lib/ || exit 1; \
     done
 
+FROM scratch AS compiled
+COPY --from=diagrams /opt/android-merman /opt/android-merman
+
 FROM ${ENGINES} AS engines
 
 FROM tools
 # Formats Kotlin: java -jar /opt/ktfmt.jar --kotlinlang-style <files>
 ADD --chmod=644 --checksum=sha256:5b3d5286fd2defcc7dc8e28c21ddf156cc6b2d8682bdcd929ce4333e7a6201f2 \
-    https://repo1.maven.org/maven2/com/facebook/ktfmt/0.64/ktfmt-0.64-with-dependencies.jar /opt/ktfmt.jar
+    https://maven-central.storage-download.googleapis.com/maven2/com/facebook/ktfmt/0.64/ktfmt-0.64-with-dependencies.jar /opt/ktfmt.jar
 # The description that the manager of the SDK would leave. The build of the app does not
 # understand the one in the archive, which has a version with a point.
 COPY <<'END' /opt/android/platforms/android-37.1/package.xml

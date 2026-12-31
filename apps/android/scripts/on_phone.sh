@@ -140,6 +140,15 @@ serve() {
 on_computer() {
   "$host/mandua" "$work/computer" "$@"
 }
+# Waits until a journey says so, by leaving a file.
+phone_says() {
+  tries=300
+  until adb shell "[ -f $there/$1 ]"; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || return 1
+    sleep 0.1
+  done
+}
 test_app_connected() {
   install_app
   echo "In Spanish:"
@@ -174,18 +183,24 @@ test_app_connected() {
   journey -e class app.mandua.journeys.SyncTest#isBlocked
 
   (
-    tries=300
-    until adb shell "[ -f $there/listening ]"; do
-      tries=$((tries - 1))
-      [ "$tries" -gt 0 ] || exit 1
-      sleep 0.1
-    done
+    phone_says listening || exit 1
     printf '# From the phone\n\nHello again\n' | on_computer put "From the phone"
     on_computer sync >/dev/null
   ) &
   computer=$!
   journey -e class app.mandua.journeys.SyncTest#b_hears
   wait "$computer" || fail "the computer could not send its change"
+  (
+    phone_says reading || exit 1
+    on_computer delete "From the phone"
+    on_computer sync >/dev/null
+  ) &
+  computer=$!
+  journey -e class app.mandua.journeys.SyncTest#b_restores
+  wait "$computer" || fail "the computer could not delete the note"
+  on_computer sync >/dev/null
+  on_computer show "From the phone" | grep -q "Hello again" ||
+    fail "what the phone restored did not come back"
   journey -e class app.mandua.journeys.SyncTest#b_namesDevices
   journey -e class app.mandua.journeys.SyncTest#b_removesADevice
   if on_computer sync >/dev/null 2>&1; then fail "a removed device synchronizes"; fi

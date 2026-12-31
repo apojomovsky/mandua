@@ -74,6 +74,16 @@ std::int64_t Versions::Last(const std::string& name) const {
   return at == last_.end() ? 0 : at->second;
 }
 
+std::string Versions::Since(const Versions& before) const {
+  std::string who;
+  for (const auto& [device, count] : last_) {
+    if (count <= before.Last(device)) continue;
+    if (!who.empty()) return {};
+    who = device;
+  }
+  return who;
+}
+
 std::string Versions::Text() const {
   std::string text;
   for (const auto& [device, count] : last_) {

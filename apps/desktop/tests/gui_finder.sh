@@ -139,9 +139,95 @@ text "new idea"
 key Up Return
 eventually test -f "$notes/new idea.md"
 
+# Notes that only the end of a long name, or their folder, tells apart.
+long="A long name that three notes share except for how it ends"
+for folder in work home trips/2026 trips/2027 .; do
+  mkdir -p "$notes/$folder"
+  printf 'about quinces\n\n[[Trip]]\n' >"$notes/$folder/Notes.md"
+done
+for end in one two three; do echo "about pears" >"$notes/$long $end.md"; done
+for note in work/Notes home/Notes trips/2026/Notes "$long two" "$long three"; do
+  key ctrl+p
+  text "$note"
+  key Return
+  key ctrl+Return
+done
+shot 7-tabs
+key ctrl+p
+text "quinces"
+sleep 0.5
+shot 8-text-results
+key Escape
+key ctrl+p
+text "a long name"
+shot 9-long
+key Escape
+key ctrl+p
+text "trip"
+key Return ctrl+shift+b
+xdotool mousemove 120 200
+sleep 1.5
+shot 10-backlinks
+key ctrl+p
+text "new idea"
+key Return
+
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 [ "$(head -n 1 "$notes/.mandua/recent")" = "new idea" ] ||
   fail "recent notes were not kept"
+# Finding in a note marks every match, and replaces them all as one step.
+printf 'Uno Río\r\nel río y el RÍO\n\n\ttab río' >"$notes/Rivers.md"
+cp "$notes/Rivers.md" "$notes/before"
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+sleep 1
+key ctrl+p
+text "Rivers"
+key Return
+key ctrl+f
+text "el"
+shot 20-find
+key ctrl+h
+key ctrl+a
+text "r"
+key Tab
+text "Rrr"
+shot 21-replace
+key Return
+key Escape ctrl+s
+# The one that was selected, and no other.
+eventually grep -q 'el Rrrío y el RÍO' "$notes/Rivers.md"
+[ "$(grep -o 'Rrr' "$notes/Rivers.md" | wc -l)" = 1 ] || fail "more than one was replaced"
+key ctrl+z ctrl+s
+eventually cmp "$notes/Rivers.md" "$notes/before"
+key ctrl+h
+key Tab
+key ctrl+Return
+shot 22-replaced
+key Escape ctrl+s
+eventually grep -q 'el Rrrío y el RrrÍO' "$notes/Rivers.md"
+[ "$(grep -o 'Rrr' "$notes/Rivers.md" | wc -l)" = 4 ] || fail "not all were replaced"
+key ctrl+z ctrl+s
+eventually cmp "$notes/Rivers.md" "$notes/before"
+# From reading, and back to it.
+key alt+p
+sleep 1
+shot 23-reading
+key ctrl+f
+shot 24-from-reading
+key Escape
+sleep 0.5
+shot 25-reading-again
+page() {
+  convert "$shots/$1.png" -crop 640x600+280+105 +repage rgb:- | cksum
+}
+[ "$(page 23-reading)" = "$(page 25-reading-again)" ] || fail "it did not go back to reading"
+[ "$(page 23-reading)" != "$(page 24-from-reading)" ] || fail "finding did not show the source"
+
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
 echo "gui finder test passed"

@@ -95,14 +95,9 @@ struct Entry {
 
 // The hour and the day on the clock, as the format has them.
 std::uint32_t Changed(const fs::path& file) {
-  std::error_code error;
-  const auto written = fs::last_write_time(file, error);
-  std::time_t seconds = std::time(nullptr);
-  if (!error) {
-    seconds += std::chrono::duration_cast<std::chrono::seconds>(
-                   written - fs::file_time_type::clock::now())
-                   .count();
-  }
+  const auto written = ChangedAt(file);
+  const std::time_t seconds =
+      written ? static_cast<std::time_t>(*written / 1000) : std::time(nullptr);
   std::tm local{};
 #ifdef _WIN32
   localtime_s(&local, &seconds);

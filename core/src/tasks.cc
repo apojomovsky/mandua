@@ -614,8 +614,8 @@ std::optional<std::string> AddTask(std::string_view source,
   return Append(source, line);
 }
 
-std::optional<TaskMove> MoveTask(std::string_view from, std::size_t line,
-                                 std::string_view text, std::string_view to) {
+std::optional<TaskTaken> TakeTask(std::string_view from, std::size_t line,
+                                  std::string_view text) {
   const auto task = FindTask(from, line, text);
   if (!task) return std::nullopt;
   const auto indent = Indent(task->source);
@@ -643,7 +643,14 @@ std::optional<TaskMove> MoveTask(std::string_view from, std::size_t line,
   if (end < from.size() && from[end] == '\n') ++end;
   std::string left(from.substr(0, task->begin));
   left += from.substr(end);
-  return TaskMove{std::move(left), Append(to, lines)};
+  return TaskTaken{std::move(left), std::move(lines)};
+}
+
+std::optional<TaskMove> MoveTask(std::string_view from, std::size_t line,
+                                 std::string_view text, std::string_view to) {
+  auto taken = TakeTask(from, line, text);
+  if (!taken) return std::nullopt;
+  return TaskMove{std::move(taken->left), Append(to, taken->lines)};
 }
 
 Agenda MakeAgenda(std::vector<DueTask> tasks, Day today, int ahead) {

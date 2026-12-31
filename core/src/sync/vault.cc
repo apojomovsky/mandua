@@ -235,11 +235,10 @@ VaultKey UnlockVault(Remote& remote, std::string_view secret,
         associated, record->passphrase_wrap);
   }
   if (!opened) {
-    throw std::runtime_error(Tr("That is not the passphrase of your notes"));
+    throw WrongSecret(Tr("That is not the passphrase of your notes"));
   }
   if (opened->size() != crypto_box_SECRETKEYBYTES + kKeyBytes) {
-    throw std::runtime_error(
-        Tr("What your always-on device sent was changed on the way"));
+    throw std::runtime_error(Tr("What arrived is damaged, and was not used"));
   }
   const auto half = opened->substr(0, crypto_box_SECRETKEYBYTES);
   VaultKey key{record->id, opened->substr(crypto_box_SECRETKEYBYTES),
@@ -328,8 +327,7 @@ std::string Unseal(const VaultKey& key, std::string_view object_id,
     throw KeysChanged(Tr("A device was removed; synchronize again"));
   }
   if (!plaintext) {
-    throw std::runtime_error(
-        Tr("What your always-on device sent was changed on the way"));
+    throw std::runtime_error(Tr("What arrived is damaged, and was not used"));
   }
   return *std::move(plaintext);
 }

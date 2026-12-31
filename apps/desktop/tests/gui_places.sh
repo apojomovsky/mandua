@@ -122,6 +122,13 @@ if grep -q Wash "$notes/Tasks/House.md"; then fail "it is in two lists"; fi
 key u
 has Tasks/House "- [ ] Wash the car"
 if grep -q Wash "$notes/Tasks/Work.md"; then fail "it is still there"; fi
+# Deleted, and brought back where it was.
+cp "$notes/Tasks/House.md" "$work/house"
+key Delete
+eventually sh -c "! grep -q 'Pay rent' '$notes/Tasks/House.md'"
+shot deleted
+key u
+eventually cmp -s "$work/house" "$notes/Tasks/House.md"
 
 # Another name, and the trash.
 key r

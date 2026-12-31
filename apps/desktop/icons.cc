@@ -102,6 +102,8 @@ const char* Shapes(Icon icon) {
       return R"(<line x1="19" x2="10" y1="4" y2="4"/>)"
              R"(<line x1="14" x2="5" y1="20" y2="20"/>)"
              R"(<line x1="15" x2="9" y1="4" y2="20"/>)";
+    case Icon::kUp:
+      return R"(<path d="m18 15-6-6-6 6"/>)";
     case Icon::kDown:
       return R"(<path d="m6 9 6 6 6-6"/>)";
     case Icon::kRight:
@@ -149,6 +151,12 @@ const char* Shapes(Icon icon) {
       return R"(<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>)"
              R"(<path d="M3 6h18"/>)"
              R"(<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>)";
+    case Icon::kSort:
+      return R"(<path d="m3 16 4 4 4-4"/>)"
+             R"(<path d="M7 20V4"/>)"
+             R"(<path d="M11 4h10"/>)"
+             R"(<path d="M11 8h7"/>)"
+             R"(<path d="M11 12h4"/>)";
     case Icon::kPicture:
       return R"(<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>)"
              R"(<circle cx="9" cy="9" r="2"/>)"
@@ -241,6 +249,10 @@ void IconButton::Restyle() {
   Refresh();
 }
 
+void IconButton::SetHint(const wxString& hint) {
+  if (GetToolTipText() != hint) SetToolTip(hint);
+}
+
 void IconButton::SetIcon(Icon icon) {
   if (icon_ == icon) return;
   icon_ = icon;
@@ -257,7 +269,7 @@ void IconButton::Paint() {
   wxAutoBufferedPaintDC buffer(this);
   UseScaleOf(buffer, this);
   const Theme& colours = Colours();
-  buffer.SetBackground(wxBrush(colours.sidebar));
+  buffer.SetBackground(wxBrush(colours.*ground_));
   buffer.Clear();
   wxGCDC dc(buffer);
   const wxRect area = GetClientRect();

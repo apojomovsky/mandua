@@ -85,7 +85,8 @@ Element Styled(const std::string& text, const Span& span,
   if (span.done) element = element | ftxui::color(Colours().muted);
   if (span.code) element = element | ftxui::color(Colours().code);
   if (!span.link.empty()) {
-    element = element | ftxui::underlined | ftxui::color(Colours().link);
+    element = element | ftxui::underlined |
+              ftxui::color(span.missing ? Colours().muted : Colours().link);
     if (span.link.starts_with("https://") || span.link.starts_with("http://")) {
       element = ftxui::hyperlink(PrintableLine(span.link), element);
     }

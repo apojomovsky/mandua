@@ -112,7 +112,7 @@ TEST_CASE("setup: a first device creates the vault and another joins it") {
   Setup late(fourth.Path());
   late.Join(code);
   if (Wait(late).step == SetupStep::kUnlock) late.Unlock(kPassphrase);
-  CHECK_THAT(Wait(late).error, ContainsSubstring("lasts a day"));
+  CHECK_THAT(Wait(late).error, ContainsSubstring("was used already"));
   CHECK_FALSE(mandua::sync::LoadConfig(fourth.Path()));
 }
 
@@ -303,4 +303,77 @@ TEST_CASE("setup: whoever was taken out before updating can give a code") {
   setup.Unlock(kPassphrase);
   CHECK(Wait(setup).step == SetupStep::kDone);
   Synchronize(folder.Path());
+}
+
+TEST_CASE("setup: a code that was used never leads to the passphrase") {
+  TestServer server;
+  const TemporaryDirectory first;
+  Found(server, first.Path());
+  const auto code = mandua::sync::InviteDevice(first.Path());
+  const TemporaryDirectory second;
+  {
+    Setup setup(second.Path(), {}, kCheap);
+    setup.Join(code);
+    REQUIRE(Wait(setup).step == SetupStep::kUnlock);
+    setup.Unlock(kPassphrase);
+    REQUIRE(Wait(setup).step == SetupStep::kDone);
+  }
+  const TemporaryDirectory third;
+  Setup setup(third.Path(), {}, kCheap);
+  setup.Join(code);
+  const auto refused = Wait(setup);
+  CHECK(refused.step == SetupStep::kServer);
+  CHECK_THAT(refused.error, ContainsSubstring("was used already") &&
+                                ContainsSubstring("Add Another Device"));
+  setup.Join(mandua::sync::InviteDevice(first.Path()));
+  CHECK(Wait(setup).step == SetupStep::kUnlock);
+}
+
+TEST_CASE("setup: a code used by another meanwhile leads back to the code") {
+  TestServer server;
+  const TemporaryDirectory first;
+  Found(server, first.Path());
+  const auto code = mandua::sync::InviteDevice(first.Path());
+  const TemporaryDirectory second;
+  const TemporaryDirectory third;
+  Setup slow(second.Path(), {}, kCheap);
+  slow.Join(code);
+  REQUIRE(Wait(slow).step == SetupStep::kUnlock);
+  Setup quick(third.Path(), {}, kCheap);
+  quick.Join(code);
+  REQUIRE(Wait(quick).step == SetupStep::kUnlock);
+  quick.Unlock(kPassphrase);
+  REQUIRE(Wait(quick).step == SetupStep::kDone);
+
+  slow.Unlock(kPassphrase);
+  CHECK(Wait(slow).step == SetupStep::kServer);
+  CHECK_THAT(slow.State().error, ContainsSubstring("was used already"));
+}
+
+TEST_CASE("setup: from the passphrase one can go back to the code") {
+  TestServer server;
+  const TemporaryDirectory first;
+  Found(server, first.Path());
+  const TemporaryDirectory second;
+  Setup setup(second.Path(), {}, kCheap);
+  CHECK_FALSE(setup.State().may_return);
+  setup.Join(mandua::sync::InviteDevice(first.Path()));
+  REQUIRE(Wait(setup).step == SetupStep::kUnlock);
+  CHECK(setup.State().may_return);
+  setup.Unlock("not this one");
+  CHECK_THAT(Wait(setup).error, ContainsSubstring("not the passphrase") &&
+                                    !ContainsSubstring("capital"));
+  setup.Unlock("nor this one");
+  CHECK_THAT(Wait(setup).error,
+             ContainsSubstring("capital") && ContainsSubstring("recovery key"));
+
+  setup.Return();
+  CHECK(setup.State().step == SetupStep::kServer);
+  CHECK(setup.State().error.empty());
+  CHECK_FALSE(setup.State().may_return);
+  setup.Join(mandua::sync::InviteDevice(first.Path()));
+  REQUIRE(Wait(setup).step == SetupStep::kUnlock);
+  setup.Unlock(kPassphrase);
+  CHECK(Wait(setup).step == SetupStep::kDone);
+  CHECK_FALSE(setup.State().may_return);
 }

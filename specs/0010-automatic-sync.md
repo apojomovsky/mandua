@@ -49,18 +49,32 @@ in its top row:
 
 | Shown | Meaning |
 | --- | --- |
-| Synced just now, Synced 20 s ago | Everything was the same on both sides then |
+| Up to date, Up to date 20 min ago | Everything was the same on both sides then |
 | Changes to send | A saved change has not reached the server yet |
 | Syncing | One is running |
-| Offline | The server could not be reached |
+| 2 files need a look | The rest is up to date, but these cannot be sent or received |
+| Not connected | The server does not answer |
+| Enter your passphrase, Connect again | It does not let this device in |
 | Sync error | The server was reached, or could be, but it failed |
 | Auto sync off | Contact happens only on request |
 
+- The words are few, so that they are never cut: 26 letters fit in the sidebar.
+- **When all is well, choosing the state synchronizes at once.** That is a click on the desktop, a
+  tap on the phone, and `s` or a click in the terminal.
+- **When something is wrong, it tells what**, in a small window, a sheet or a page: whether the notes
+  are safe, how many changes wait, when it last went well, and one button that does something about
+  it. The core writes it, so that all say the same.
+- Files that were left out are listed there with their reasons, also those that are too large.
+  Those that the next run settles are not told. `mandua sync` lists them all, and ends with 1.
+- The command *Sync Now* tries at once in any case, except in the terminal, which has one key for both.
 - What arrives is named, as in *Received Groceries*, and so is what was removed.
+- If another device deletes a note that is open, its tab closes and a message stays until dismissed:
+  *Plan was deleted on Pixel 8. It is in the trash*, with *Restore*, which brings it back on all
+  devices. A note that only changed its name says nothing. Without knowing who, it says *on another
+  device*.
 - When both versions of a note were kept, both apps say where the other one is until
   `Esc` is pressed.
 - On the desktop, pointing at it shows the server, the time of the last success and the error.
-  Clicking it synchronizes now.
 - The folder is shown beside it. One that was never set up says *On this computer only*.
 
 ## Acceptance criteria
@@ -70,5 +84,6 @@ in its top row:
 - A device is not woken by its own changes.
 - Bursts of changes cause one synchronization.
 - A pending change is sent when the interface exits.
-- An unresponsive server cannot keep an interface from closing.
+- An unresponsive server cannot keep an interface from closing. The window of the desktop goes away at
+  once and the app finishes sending without it; meanwhile it can be opened again.
 - Agents can synchronize and learn what changed.

@@ -291,6 +291,24 @@ std::vector<std::string> ReadLines(const std::filesystem::path& path) {
   return lines;
 }
 
+void WriteLines(const std::filesystem::path& path,
+                const std::vector<std::string>& lines) {
+  std::error_code ignored;
+  try {
+    CreateFolders(path.parent_path());
+  } catch (const WriteError&) {
+    return;
+  }
+  auto draft = path;
+  draft += ".new";
+  {
+    std::ofstream output(draft, std::ios::binary | std::ios::trunc);
+    for (const auto& line : lines) output << line << '\n';
+    if (!output.flush()) return;
+  }
+  std::filesystem::rename(draft, path, ignored);
+}
+
 std::optional<std::int64_t> ChangedAt(const std::filesystem::path& file) {
   std::error_code error;
   const auto written = std::filesystem::last_write_time(file, error);

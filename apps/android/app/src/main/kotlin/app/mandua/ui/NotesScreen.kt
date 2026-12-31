@@ -3,6 +3,7 @@ package app.mandua.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,35 +16,50 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
+import app.mandua.Model
 import app.mandua.R
 import app.mandua.core.Row as NoteRow
 import app.mandua.core.SyncState
+import app.mandua.core.Tree
+import app.mandua.core.Trouble
 import app.mandua.core.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What a dialog of the list of notes is about. */
 private sealed interface Asking {
@@ -72,10 +88,17 @@ fun NotesScreen(actions: Actions) {
         delay(1500)
         actions.revealed = null
     }
+    val sort = remember { mutableStateOf(tree.sort) }
+    LaunchedEffect(tree.sort) {
+        // Otherwise it would follow the note that was on top.
+        if (tree.sort != sort.value) list.scrollToItem(0)
+        sort.value = tree.sort
+    }
     Box(Modifier.fillMaxSize().background(LocalColours.current.sidebar.shown)) {
         Column {
             Bar(Command.Notes.title, onBack = null) {
                 SignButton(R.drawable.icon_search, tr("Find")) { actions.run(Command.QuickOpen) }
+                SortButton(tree) { model.sort(it) }
                 SignButton(R.drawable.icon_add_folder, Command.NewFolder.title) {
                     asking = Asking.NewFolder("")
                 }
@@ -86,7 +109,7 @@ fun NotesScreen(actions: Actions) {
                     actions.run(Command.Settings)
                 }
             }
-            SyncRow(sync) { actions.run(Command.Sync) }
+            SyncPlace(actions, sync)
             if (sync.state == "failed" && !actions.reachesHome) {
                 HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
             }
@@ -127,6 +150,7 @@ fun NotesScreen(actions: Actions) {
             Text(Command.NewNote.title, Modifier.padding(start = 8.dp))
         }
     }
+    FolderDialog(model)
     when (val now = asking) {
         null -> Unit
         is Asking.NewNote ->
@@ -169,13 +193,150 @@ fun NotesScreen(actions: Actions) {
     }
 }
 
-/** How the synchronization is; a tap does it now. */
+/** Asks for the folder where a note goes, once [Model.askFolder] looked for them. */
+@Composable
+fun FolderDialog(model: Model) {
+    val (id, folders) = model.folders.collectAsState().value ?: return
+    var naming by rememberSaveable(id) { mutableStateOf(false) }
+    if (naming) {
+        return NameDialog(
+            Command.NewFolder.title,
+            tr("Move"),
+            onDismiss = model::leaveFolders,
+        ) {
+            model.moveNote(id, it)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = model::leaveFolders,
+        title = {
+            Text(
+                Command.MoveToFolder.title.removeSuffix("..."),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            LazyColumn {
+                items(folders) { folder ->
+                    Text(
+                        folder.label,
+                        Modifier.fillMaxWidth()
+                            .clickable {
+                                model.leaveFolders()
+                                model.moveNote(id, folder.path)
+                            }
+                            .padding(vertical = 14.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton({ naming = true }) { Text(Command.NewFolder.title) } },
+        dismissButton = { TextButton(model::leaveFolders) { Text(tr("Cancel")) } },
+    )
+}
+
+/** Shows the orders, with the present one marked. */
+@Composable
+private fun SortButton(tree: Tree, onChoose: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SignButton(R.drawable.icon_sort, Command.SortNotes.title.removeSuffix("...")) {
+            open = true
+        }
+        DropdownMenu(open, { open = false }) {
+            for (order in tree.orders) {
+                val chosen = order.key == tree.sort
+                DropdownMenuItem(
+                    { Text(order.title) },
+                    {
+                        open = false
+                        onChoose(order.key)
+                    },
+                    Modifier.semantics { selected = chosen },
+                    trailingIcon = { if (chosen) Sign(R.drawable.icon_check) },
+                )
+            }
+        }
+    }
+}
+
+/** How the synchronization is. A tap does it now, or tells what is wrong. */
+@Composable
+fun SyncPlace(actions: Actions, sync: SyncState) {
+    val shown = remember { mutableStateOf<Trouble?>(null) }
+    val scope = rememberCoroutineScope()
+    SyncRow(sync) {
+        scope.launch {
+            val trouble = if (sync.trouble) actions.model.syncTrouble() else null
+            // Also if it was settled meanwhile.
+            if (trouble == null) actions.run(Command.Sync)
+            shown.value = trouble
+        }
+    }
+    shown.value?.let { TroubleSheet(actions, it) { shown.value = null } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TroubleSheet(actions: Actions, trouble: Trouble, onDismiss: () -> Unit) {
+    val colours = LocalColours.current
+    ModalBottomSheet(
+        onDismiss,
+        sheetState =
+            rememberBottomSheetState(
+                SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        containerColor = colours.raised.shown,
+        contentColor = colours.text.shown,
+    ) {
+        Column(
+            // A sheet is a window of its own.
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                trouble.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = colours.warning.shown,
+            )
+            for (file in trouble.files) {
+                Column {
+                    if (file.name.isNotEmpty()) {
+                        Text(file.name, style = MaterialTheme.typography.titleSmall)
+                    }
+                    Text(file.reason, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            for (part in trouble.text) Text(part, style = MaterialTheme.typography.bodyMedium)
+            if (trouble.last.isNotEmpty()) {
+                Text(
+                    trouble.last,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colours.muted.shown,
+                )
+            }
+            Button({
+                onDismiss()
+                actions.run(if (trouble.connect) Command.SetUpSync else Command.Sync)
+            }) {
+                Text(trouble.button)
+            }
+        }
+    }
+}
+
+/** The line that says it. */
 @Composable
 fun SyncRow(sync: SyncState, onClick: () -> Unit) {
     val colours = LocalColours.current
     val dot =
         when {
-            sync.state == "failed" -> colours.warning
+            sync.trouble -> colours.warning
             sync.good -> colours.good
             else -> colours.muted
         }
@@ -196,14 +357,6 @@ fun SyncRow(sync: SyncState, onClick: () -> Unit) {
             color = colours.muted.shown,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-    if (sync.state == "failed" && sync.error.isNotEmpty()) {
-        Text(
-            sync.error,
-            Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = colours.warning.shown,
         )
     }
 }
@@ -248,12 +401,27 @@ private fun TreeRow(
             }
             Text(
                 row.name,
-                Modifier.padding(start = 10.dp),
+                Modifier.weight(1f).padding(start = 10.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colours.text.shown,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = TextOverflow.MiddleEllipsis,
             )
+            if (row.versions.isNotEmpty()) {
+                Text(
+                    row.versions,
+                    Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colours.warning.shown,
+                )
+            } else if (row.age.isNotEmpty()) {
+                Text(
+                    row.age,
+                    Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colours.muted.shown,
+                )
+            }
         }
         DropdownMenu(menu, { menu = false }) {
             @Composable
@@ -269,8 +437,10 @@ private fun TreeRow(
                 item(tr("New Note Here")) { ask(Asking.NewNote("${row.path}/")) }
                 item(tr("New Folder Here")) { ask(Asking.NewFolder("${row.path}/")) }
                 item(tr("Rename Folder")) { ask(Asking.Rename(row)) }
+                item(Command.CollapseAll.title) { actions.run(Command.CollapseAll) }
             } else {
                 item(Command.Rename.title) { ask(Asking.Rename(row)) }
+                item(Command.MoveToFolder.title) { model.askFolder(row.path) }
                 item(Command.Duplicate.title) {
                     actions.showNote(model.duplicate(row.path))
                 }

@@ -413,7 +413,9 @@ ServerStore::Known ServerStore::Recognize(std::string_view secret) {
     return {Guest::kRemoved, std::move(change)};
   }
   const auto invited = sql::Prepare(
-      database, "SELECT 1 FROM invitations WHERE secret = ? AND expires > ?");
+      database,
+      "SELECT 1 FROM invitations WHERE secret = ? AND expires > ? AND "
+      "used_by = ''");
   sql::BindBlob(database, invited.get(), 1, hash);
   sql::Bind(database, invited.get(), 2, Now());
   return {sql::Step(database, invited.get()) ? Guest::kInvited

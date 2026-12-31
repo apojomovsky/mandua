@@ -144,7 +144,28 @@ private class Editing(private val actions: Actions) : EditorHost {
 }
 
 private enum class Asked {
-    Rename
+    Rename,
+    Keep,
+}
+
+/** Tells that the note has other versions, and what to do about it. */
+@Composable
+private fun VersionBar(actions: Actions) {
+    val versions by actions.model.versions.collectAsState()
+    if (versions.others.isEmpty()) return
+    val colours = LocalColours.current
+    Column(Modifier.fillMaxWidth().background(colours.raised.shown).padding(top = 10.dp)) {
+        Text(
+            versions.about,
+            Modifier.padding(horizontal = 20.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colours.warning.shown,
+        )
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            TextButton({ actions.run(Command.OtherVersion) }) { Text(tr("See the Other One")) }
+            TextButton({ actions.run(Command.KeepVersion) }) { Text(tr("Keep This One...")) }
+        }
+    }
 }
 
 /** The open note. */
@@ -172,8 +193,16 @@ fun NoteScreen(actions: Actions) {
                 Command.Rename -> asked = Asked.Rename
                 // The one on the screen now: this lives on when another one is shown.
                 Command.Trash -> model.note.value?.let { model.trash(it.id, folder = false) }
+                Command.MoveToFolder -> model.note.value?.let { model.askFolder(it.id) }
                 Command.Duplicate ->
                     model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
+                Command.OtherVersion -> model.otherVersion()
+                Command.KeepVersion ->
+                    if (model.versions.value.others.isEmpty()) {
+                        model.say(tr("This note has only one version"))
+                    } else {
+                        asked = Asked.Keep
+                    }
                 Command.Diagrams -> {
                     val (sources, at) = view?.diagrams() ?: (emptyList<String>() to 0)
                     if (sources.isEmpty()) model.say(tr("There are no diagrams in this note"))
@@ -198,6 +227,7 @@ fun NoteScreen(actions: Actions) {
 
     Column(Modifier.fillMaxSize()) {
         NoteBar(note.name, actions, note.readOnly)
+        VersionBar(actions)
         if (finding && !actions.reading) FindBar(editing) { finding = false }
         Box(Modifier.weight(1f)) {
             if (actions.reading) {
@@ -254,12 +284,30 @@ fun NoteScreen(actions: Actions) {
             ) {
                 model.rename(note.id, false, it)
             }
+        Asked.Keep -> {
+            val versions by model.versions.collectAsState()
+            AlertDialog(
+                { asked = null },
+                {
+                    TextButton({
+                        asked = null
+                        model.keepVersion()
+                    }) {
+                        Text(tr("Keep This Version"))
+                    }
+                },
+                dismissButton = { TextButton({ asked = null }) { Text(tr("Cancel")) } },
+                title = { Text(versions.question) },
+                text = { Text(versions.details) },
+            )
+        }
         null -> Unit
     }
     editing.dating?.let { before ->
         DateSheet(actions, before, { editing.dating = null }, editing::setDate)
     }
     actions.exported?.let { ExportedDialog(it, actions) }
+    FolderDialog(model)
 }
 
 /** The file is ready: asks where to. */
@@ -342,6 +390,7 @@ private fun NoteBar(name: String, actions: Actions, readOnly: Boolean) {
                 item(Command.Backlinks, if (shown) tr("Hide Backlinks") else tr("Show Backlinks"))
                 HorizontalDivider()
                 item(Command.Rename)
+                item(Command.MoveToFolder)
                 item(Command.Duplicate)
                 item(Command.ExportPdf)
                 item(Command.Reveal, tr("Show in List"))
@@ -385,6 +434,7 @@ private fun Editor(actions: Actions, editing: Editing) {
         }
     editing.scale = density.density * density.fontScale
     editing.style = style
+    val missing by model.missing.collectAsState()
     AndroidView(
         { context ->
             val editor = NoteEditor(context, editing)
@@ -417,7 +467,7 @@ private fun Editor(actions: Actions, editing: Editing) {
         // Read here, so that a new one gets here.
         version
         val editor = scroller.getChildAt(0) as NoteEditor
-        editor.apply(style, settings.livePreview)
+        editor.apply(style, settings.livePreview, missing)
         if (editing.loaded != note.loaded) {
             val first = editing.loaded == -1
             val again = first && actions.place > 0

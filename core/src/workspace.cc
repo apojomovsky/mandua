@@ -2,12 +2,17 @@
 
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <set>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/markdown.h"
+#include "mandua/note_order.h"
+#include "mandua/note_versions.h"
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
 #include "mandua/text.h"
@@ -17,43 +22,10 @@
 namespace mandua {
 namespace {
 
-char Lower(char c) {
-  return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
-}
-
-std::string Lowercase(std::string_view text) {
-  std::string result(text);
-  std::transform(result.begin(), result.end(), result.begin(), Lower);
-  return result;
-}
-
 std::string_view Trim(std::string_view text) {
   const auto first = text.find_first_not_of(" \t\r\n");
   if (first == std::string_view::npos) return {};
   return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
-}
-
-// Orders identifiers as a file tree: at each level folders precede notes.
-bool TreeOrder(std::string_view left, std::string_view right) {
-  while (true) {
-    const auto left_end = left.find('/');
-    const auto right_end = right.find('/');
-    const bool left_folder = left_end != std::string_view::npos;
-    const bool right_folder = right_end != std::string_view::npos;
-    if (left_folder != right_folder) return left_folder;
-    const auto left_part = left.substr(0, left_end);
-    const auto right_part = right.substr(0, right_end);
-    if (left_part != right_part) {
-      // As people read them; the bytes decide between names that read the same.
-      const auto left_letters = FoldLetters(left_part).letters;
-      const auto right_letters = FoldLetters(right_part).letters;
-      if (left_letters != right_letters) return left_letters < right_letters;
-      return left_part < right_part;
-    }
-    if (!left_folder) return false;
-    left.remove_prefix(left_end + 1);
-    right.remove_prefix(right_end + 1);
-  }
 }
 
 std::string TrimParts(std::string_view name) {
@@ -69,9 +41,28 @@ std::string TrimParts(std::string_view name) {
   }
 }
 
+std::string_view BareName(std::string_view id) {
+  return id.substr(id.find_last_of('/') + 1);
+}
+
 // How a new note begins.
 std::string Heading(std::string_view id) {
-  return "# " + std::string(id.substr(id.find_last_of('/') + 1)) + "\n\n";
+  return "# " + std::string(BareName(id)) + "\n\n";
+}
+
+// Changes a title at the beginning that is the name that the note had.
+std::string Retitle(std::string text, std::string_view from,
+                    std::string_view to) {
+  const auto start = text.find_first_not_of(" \t\r\n");
+  if (start == std::string::npos) return text;
+  const auto line =
+      std::string_view(text).substr(start, text.find('\n', start) - start);
+  if (!line.starts_with("# ") || Trim(line.substr(2)) != BareName(from)) {
+    return text;
+  }
+  text.replace(text.find(BareName(from), start), BareName(from).size(),
+               BareName(to));
+  return text;
 }
 
 }  // namespace
@@ -82,21 +73,30 @@ Workspace::Workspace(const std::filesystem::path& root)
 Workspace::~Workspace() = default;
 
 std::vector<std::string> Workspace::Notes(std::string_view query) {
-  const auto needle = Lowercase(Trim(query));
-  if (needle.empty()) {
+  if (Trim(query).empty()) {
     auto result = store_.List();
-    std::sort(result.begin(), result.end(), TreeOrder);
+    SortNotes(result, NoteOrder::kName);
     return result;
   }
   RefreshIndex();
-  std::set<std::string> matches;
-  for (auto& id : index_->Search(needle)) matches.insert(std::move(id));
-  std::vector<std::string> result;
-  std::copy_if(ids_.begin(), ids_.end(), std::back_inserter(result),
-               [&](const std::string& id) {
-                 return matches.count(id) != 0 ||
-                        Lowercase(id).find(needle) != std::string::npos;
-               });
+  auto result = ids_;
+  bool looked = false;
+  for (std::size_t at = 0; at < query.size();) {
+    const auto end = std::min(query.find_first_of(" \t\r\n", at), query.size());
+    const auto word = query.substr(at, end - at);
+    at = end + 1;
+    // Punctuation alone is not in the index.
+    if (CountWords(word) == 0) continue;
+    looked = true;
+    std::unordered_set<std::string> matches;
+    for (auto& id : index_->Search(word)) matches.insert(std::move(id));
+    const auto letters = FoldLetters(word).letters;
+    std::erase_if(result, [&](const std::string& id) {
+      return !matches.contains(id) &&
+             FoldLetters(id).letters.find(letters) == std::u32string::npos;
+    });
+  }
+  if (!looked) result.clear();
   return result;
 }
 
@@ -114,8 +114,31 @@ std::vector<std::string> Workspace::Tree() const {
   }
   // Those have a place of their own.
   std::erase_if(result, IsTaskList);
-  std::sort(result.begin(), result.end(), TreeOrder);
+  SortNotes(result, NoteOrder::kName);
   return result;
+}
+
+ListedNotes Workspace::Listed(std::string_view query, NoteOrder order) {
+  ListedNotes listed;
+  const bool all = query.empty();
+  const bool dated = order == NoteOrder::kNewest || order == NoteOrder::kOldest;
+  if (!all || !dated) listed.ids = all ? Tree() : Notes(query);
+  if (dated) {
+    // One look at the disk gives the notes and their dates.
+    for (auto& stamp : store_.Stamps()) {
+      if (all && IsTaskList(stamp.id)) continue;
+      if (all) listed.ids.push_back(stamp.id);
+      listed.dates.emplace(std::move(stamp.id), stamp.modified);
+    }
+    if (all) {
+      for (const auto& folder : store_.EmptyFolders()) {
+        listed.ids.push_back(folder + "/");
+      }
+    }
+    DateFolders(listed.dates);
+  }
+  if (order != NoteOrder::kName) SortNotes(listed.ids, order, listed.dates);
+  return listed;
 }
 
 // Folders are not indexed or synchronized, so nothing is announced.
@@ -148,18 +171,58 @@ void Workspace::RefreshIndex() {
     if (!same) {
       ids_.clear();
       for (const auto& stamp : stamps_) ids_.push_back(stamp.id);
-      std::sort(ids_.begin(), ids_.end(), TreeOrder);
+      SortNotes(ids_, NoteOrder::kName);
     }
     index_stale_ = false;
   }
 }
 
-std::string Workspace::OpenLink(std::string_view from,
-                                std::string_view target) {
-  if (auto found = LinkResolver(store_.List()).Resolve(from, target)) {
-    return *found;
+LinkedNote Workspace::OpenLink(std::string_view from, std::string_view target) {
+  const LinkResolver notes(store_.List());
+  if (const auto found = notes.Resolve(from, target)) {
+    const auto heading = notes.Heading(from, target);
+    if (heading.empty()) return {*found, {}};
+    return {*found, markdown::FindHeading(Read(*found).value_or(""), heading)};
   }
-  return Create(NewLinkedNote(from, target));
+  return {Create(NewLinkedNote(from, target)), {}, /*created=*/true};
+}
+
+bool Workspace::TakeBackLinked(std::string_view id) {
+  {
+    const std::lock_guard lock(FilesMutex());
+    if (store_.Read(id) != Heading(id)) return false;
+    MoveToTrash(root_, std::string(id) + ".md");
+  }
+  Announce();
+  return true;
+}
+
+std::set<std::string> Workspace::MissingLinks(std::string_view from,
+                                              std::string_view source) const {
+  const auto links = FindWikiLinks(source);
+  // Most notes have none, and listing all of them takes a while.
+  if (links.empty()) return {};
+  const LinkResolver notes(store_.List());
+  std::set<std::string> missing;
+  for (const auto& link : links) {
+    if (!notes.Resolve(from, link.target)) missing.insert(link.target);
+  }
+  return missing;
+}
+
+std::optional<LinkedNote> Workspace::FollowLink(std::string_view from,
+                                                std::string_view target) const {
+  std::string id(from);
+  if (!target.starts_with('#')) {
+    const auto path = markdown::LinkedPath(from, target);
+    if (!path) return std::nullopt;
+    id = *path;
+    if (id.ends_with(".md")) id.resize(id.size() - 3);
+  }
+  const auto contents = Read(id);
+  if (!contents) return std::nullopt;
+  return LinkedNote{
+      id, markdown::FindHeading(*contents, markdown::LinkedHeading(target))};
 }
 
 std::vector<Backlink> Workspace::Backlinks(std::string_view id) {
@@ -260,6 +323,38 @@ std::optional<std::vector<Rewrite>> Workspace::MoveTask(std::string_view id,
   }
   Announce();
   return written;
+}
+
+std::optional<DeletedTask> Workspace::DeleteTask(std::string_view id,
+                                                 std::size_t line,
+                                                 std::string_view text) {
+  std::optional<DeletedTask> deleted;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto from = store_.Read(id);
+    if (!from) return std::nullopt;
+    auto taken = TakeTask(*from, line, text);
+    if (!taken) return std::nullopt;
+    deleted = {{std::string(id), *from, std::move(taken->left)},
+               std::move(taken->lines)};
+    store_.Save(id, deleted->note.after);
+  }
+  Announce();
+  return deleted;
+}
+
+void Workspace::RestoreTask(const DeletedTask& task) {
+  if (TakeBack({task.note})) return;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto& id = task.note.id;
+    const auto there = store_.Read(id).value_or(Heading(id));
+    const std::string first = task.lines.substr(0, task.lines.find('\n'));
+    const auto moved = mandua::MoveTask(task.lines, 1, first, there);
+    if (!moved) return;
+    store_.Save(id, moved->to);
+  }
+  Announce();
 }
 
 bool Workspace::TakeBack(const std::vector<Rewrite>& rewrites) {
@@ -379,7 +474,7 @@ std::vector<std::string> Workspace::Relink(const std::vector<std::string>& ids,
     const auto edited = Retarget(RelinkAttachments(*contents, id, now), id,
                                  before, after, renames);
     if (edited == *contents) continue;
-    store_.Save(now, edited);
+    store_.Correct(now, edited);
     if (now == id) relinked.push_back(id);
   }
   return relinked;
@@ -400,12 +495,76 @@ std::string Workspace::Rename(std::string_view id, std::string_view name,
         return note == id ? renamed : note;
       };
       auto changed = Relink(before, renames);
+      const auto text = store_.Read(renamed).value_or("");
+      if (auto titled = Retitle(text, id, renamed); titled != text) {
+        store_.Save(renamed, titled);
+      }
       RenameRecentNotes(root_, renames);
       if (relinked != nullptr) *relinked = std::move(changed);
     }
     Announce();
   }
   return renamed;
+}
+
+std::vector<std::string> Workspace::Relocate(const Moves& moves) {
+  if (moves.empty()) return {};
+  std::vector<std::string> relinked;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto before = store_.List();
+    std::set<std::string> taken;
+    for (const auto& [from, to] : moves) {
+      if (!store_.Read(from)) {
+        throw std::invalid_argument(Tr("Note not found: {0}", from));
+      }
+      if (store_.Read(to) || !taken.insert(to).second) {
+        throw std::invalid_argument(Tr("A note named {0} already exists", to));
+      }
+    }
+    std::size_t done = 0;
+    try {
+      for (; done < moves.size(); ++done) {
+        store_.Rename(moves[done].first, moves[done].second);
+      }
+    } catch (const std::exception&) {
+      // All of them or none.
+      while (done > 0) {
+        --done;
+        store_.Rename(moves[done].second, moves[done].first);
+      }
+      throw;
+    }
+    const std::map<std::string, std::string> places(moves.begin(), moves.end());
+    const auto renames = [&](const std::string& note) {
+      const auto at = places.find(note);
+      return at == places.end() ? note : at->second;
+    };
+    relinked = Relink(before, renames);
+    RenameRecentNotes(root_, renames);
+  }
+  Announce();
+  return relinked;
+}
+
+FolderMove Workspace::MoveNotes(const std::vector<std::string>& ids,
+                                std::string_view folder) {
+  FolderMove move;
+  if (!folder.empty()) move.path = TrimParts(folder);
+  for (const auto& id : ids) {
+    const std::string name(BareName(id));
+    auto to = move.path.empty() ? name : move.path + "/" + name;
+    if (to != id) move.notes.emplace_back(id, std::move(to));
+  }
+  move.relinked = Relocate(move.notes);
+  return move;
+}
+
+FolderMove Workspace::MoveBack(const FolderMove& move) {
+  FolderMove back;
+  for (const auto& [from, to] : move.notes) back.notes.emplace_back(to, from);
+  back.relinked = Relocate(back.notes);
+  return back;
 }
 
 std::filesystem::path Workspace::MovableFolder(std::string_view path) const {
@@ -537,6 +696,32 @@ BroughtBack Workspace::BringBackCopy(const std::filesystem::path& file) {
   InvalidateIndex();
   if (brought.notes + brought.others > 0) Announce();
   return brought;
+}
+
+std::vector<std::string> Workspace::OtherVersions(std::string_view id) const {
+  return mandua::OtherVersions(store_.List(), id);
+}
+
+std::string Workspace::KeepVersion(std::string_view id) {
+  if (!store_.Read(id)) {
+    throw std::invalid_argument(Tr("Note not found: {0}", id));
+  }
+  auto name = SharedName(id);
+  {
+    const std::lock_guard lock(FilesMutex());
+    // First the others: if it stops halfway, no name was taken from any.
+    for (const auto& other : OtherVersions(id)) {
+      static_cast<void>(MoveToTrash(root_, other + ".md"));
+    }
+    if (name != id) {
+      store_.Rename(id, name);
+      RenameRecentNotes(root_, [&](const std::string& note) {
+        return note == id ? name : note;
+      });
+    }
+  }
+  Announce();
+  return name;
 }
 
 std::optional<std::string> Workspace::Trash(std::string_view id) {
