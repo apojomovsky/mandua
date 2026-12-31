@@ -42,6 +42,7 @@
 - On the phone, the question about notifications waits until you finish typing.
 - Links to notes that do not exist yet look dimmed, and following one says that it created the note and
   offers *Undo*.
+- The foot of the desktop says whether the note is saved.
 
 ## 0.1.1
 
