@@ -217,7 +217,10 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   app.Press(Event::Return);
   CHECK(app.Shows("Wrong passphrase"));
   CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
-  app.Press(Event::Backspace, 11);
+  app.Click("Back");
+  CHECK(app.Says("Connect your always-on device"));
+  app.Press(Event::Return);
+  REQUIRE(app.Shows("Unlock your notes"));
   app.Type(kPassphrase);
   app.Press(Event::Return);
   CHECK(app.Shows("First synchronization"));

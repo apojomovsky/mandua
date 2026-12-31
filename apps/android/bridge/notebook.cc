@@ -471,6 +471,7 @@ class Notebook::Impl {
         {"unlock", &Impl::Unlock},
         {"createVault", &Impl::CreateVault},
         {"confirmSaved", &Impl::ConfirmSaved},
+        {"returnToCode", &Impl::ReturnToCode},
         {"endSetup", &Impl::EndSetup},
     };
     return actions;
@@ -1395,11 +1396,15 @@ class Notebook::Impl {
 
   static Json Told(const sync::SetupState& state) {
     const auto text = sync::TextOf(state);
-    return {
-        {"step", NameOf(state.step)},        {"title", text.title},
-        {"explanation", text.explanation},   {"busy", state.busy},
-        {"mayLeave", state.may_leave},       {"error", state.error},
-        {"recoveryKey", state.recovery_key}, {"configured", state.configured}};
+    return {{"step", NameOf(state.step)},
+            {"title", text.title},
+            {"explanation", text.explanation},
+            {"busy", state.busy},
+            {"mayLeave", state.may_leave},
+            {"mayReturn", state.may_return},
+            {"error", state.error},
+            {"recoveryKey", state.recovery_key},
+            {"configured", state.configured}};
   }
 
   // Overloads above are of the file, which this one would hide.
@@ -1446,6 +1451,11 @@ class Notebook::Impl {
 
   Json ConfirmSaved(const Json& /*input*/) {
     Ongoing().ConfirmSaved();
+    return Told(Ongoing().State());
+  }
+
+  Json ReturnToCode(const Json& /*input*/) {
+    Ongoing().Return();
     return Told(Ongoing().State());
   }
 

@@ -24,8 +24,10 @@ and erasing anything from afar.
 ## What a person sees
 
 - **A connection code connects one device, and lasts a day.** *Add Another Device* and
-  `mandua server code` make a new one each time. A code that was used or is old says so, and how to
-  get another. The passphrase is asked for as before.
+  `mandua server code` make a new one each time. A code that was used or is old opens nothing: it is
+  refused before asking for the passphrase, saying how to get another. The passphrase is asked for as
+  before, with *Back* to the code. A second wrong one mentions the capital letters and the recovery
+  key.
 - In *Devices*, *Remove...* beside each of the others. It asks first: *Remove Pixel 8? It stops
   receiving your notes. Those already on it stay there, and whoever gets past its screen lock can
   read them.* The phone asks for its screen lock before.

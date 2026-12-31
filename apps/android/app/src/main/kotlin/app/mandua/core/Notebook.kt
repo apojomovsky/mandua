@@ -407,6 +407,8 @@ data class SetupState(
     val explanation: String,
     val busy: Boolean = false,
     val mayLeave: Boolean = true,
+    /** Whether one can go back to the code. */
+    val mayReturn: Boolean = false,
     val error: String = "",
     val recoveryKey: String = "",
     val configured: Boolean = false,
@@ -879,6 +881,8 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
         }
 
     fun confirmSaved(): SetupState = call("confirmSaved")
+
+    fun returnToCode(): SetupState = call("returnToCode")
 
     fun endSetup(): Boolean = call("endSetup")
 

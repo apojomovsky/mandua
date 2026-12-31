@@ -181,9 +181,18 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
       return {field(Tr("Connection code"), code_input_, &code_),
               button(Tr("Continue"), submit),
               button(Tr("Advanced: use an address and token"), swap)};
-    case SetupStep::kUnlock:
-      return {field(Tr("Passphrase or recovery key"), secret_input_, &secret_),
-              button(Tr("Connect"), submit)};
+    case SetupStep::kUnlock: {
+      std::vector<Control> controls{
+          field(Tr("Passphrase or recovery key"), secret_input_, &secret_),
+          button(Tr("Connect"), submit)};
+      if (state.may_return) {
+        controls.push_back(button(Tr("Back"), [this] {
+          setup_.Return();
+          secret_.clear();
+        }));
+      }
+      return controls;
+    }
     case SetupStep::kCreate:
       return {field(Tr("Passphrase"), passphrase_input_, &passphrase_),
               field(Tr("Repeat the passphrase"), repeated_input_, &repeated_),
