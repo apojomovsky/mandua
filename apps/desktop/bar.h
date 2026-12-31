@@ -93,6 +93,15 @@ class Bar : public wxPanel {
   /** @brief Adopts the current theme and zoom. */
   void Restyle();
 
+  /** @brief A click does not take the keyboard from elsewhere. @return No. */
+  [[nodiscard]] bool AcceptsFocus() const override { return false; }
+
+  /** @brief Tells whether `Tab` stops here. @return If the item does something.
+   */
+  [[nodiscard]] bool AcceptsFocusFromKeyboard() const override {
+    return item_ && item_action_;
+  }
+
  private:
   void Paint();
   /** @brief The texts that fit. */

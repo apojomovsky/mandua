@@ -65,6 +65,7 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
     ActOnRow(row);
   };
   handlers.menu = [this](std::size_t row) {
+    menu_place_ = board_panel_->MenuPlace();
     TaskMenu(row);
   };
   handlers.add = [this](const std::string& text) {
@@ -134,6 +135,7 @@ wxWindow* MainFrame::BuildLists(wxWindow* parent) {
     TrashList();
   };
   handlers.menu = [this, show](const ListItem* item) {
+    menu_place_ = lists_->MenuPlace();
     if (item != nullptr) show(*item);
     ListMenu(item != nullptr);
   };

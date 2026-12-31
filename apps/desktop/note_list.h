@@ -171,6 +171,11 @@ class NoteList : public wxScrolledCanvas {
   /** @brief Activates the selected row, if any. */
   void Activate();
 
+  /** @brief Tells where the menu that was requested goes.
+   * @return Place on the screen, below the row; none if it goes at the pointer.
+   */
+  [[nodiscard]] wxPoint MenuPlace() const { return menu_place_; }
+
  private:
   bool InSidebar() const { return background_ == &Theme::sidebar; }
   int RowHeight() const;
@@ -198,6 +203,7 @@ class NoteList : public wxScrolledCanvas {
   std::vector<ListItem> items_;
   Handlers handlers_;
   int selected_ = -1;
+  wxPoint menu_place_ = wxDefaultPosition;
   int hover_ = -1;
   // Rows whose name or folder did not fit when they were drawn.
   mutable std::set<std::size_t> cut_;

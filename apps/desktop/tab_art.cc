@@ -69,7 +69,10 @@ void TabArt::DrawTab(wxDC& dc, wxWindow* window, const wxAuiNotebookPage& page,
     wxRect pill = tab;
     pill.Deflate(Px(window, 2), Px(window, 4));
     dc.SetBrush(wxBrush(colours.raised));
+    // The arrows change of tab.
+    if (window->HasFocus()) dc.SetPen(wxPen(colours.accent));
     dc.DrawRoundedRectangle(pill, Px(window, 8));
+    dc.SetPen(*wxTRANSPARENT_PEN);
     if (state.focused) {
       Fill(dc,
            wxRect(tab.x + Px(window, 14), pill.GetBottom() - Px(window, 2) + 1,
