@@ -61,9 +61,28 @@ std::string TrimParts(std::string_view name) {
   }
 }
 
+std::string_view BareName(std::string_view id) {
+  return id.substr(id.find_last_of('/') + 1);
+}
+
 // How a new note begins.
 std::string Heading(std::string_view id) {
-  return "# " + std::string(id.substr(id.find_last_of('/') + 1)) + "\n\n";
+  return "# " + std::string(BareName(id)) + "\n\n";
+}
+
+// Changes a title at the beginning that is the name that the note had.
+std::string Retitle(std::string text, std::string_view from,
+                    std::string_view to) {
+  const auto start = text.find_first_not_of(" \t\r\n");
+  if (start == std::string::npos) return text;
+  const auto line =
+      std::string_view(text).substr(start, text.find('\n', start) - start);
+  if (!line.starts_with("# ") || Trim(line.substr(2)) != BareName(from)) {
+    return text;
+  }
+  text.replace(text.find(BareName(from), start), BareName(from).size(),
+               BareName(to));
+  return text;
 }
 
 }  // namespace
@@ -401,6 +420,10 @@ std::string Workspace::Rename(std::string_view id, std::string_view name,
         return note == id ? renamed : note;
       };
       auto changed = Relink(before, renames);
+      const auto text = store_.Read(renamed).value_or("");
+      if (auto titled = Retitle(text, id, renamed); titled != text) {
+        store_.Save(renamed, titled);
+      }
       RenameRecentNotes(root_, renames);
       if (relinked != nullptr) *relinked = std::move(changed);
     }
