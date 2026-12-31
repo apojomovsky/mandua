@@ -45,6 +45,8 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `:` | A command as in [Vim](writing.md#vim-mode), such as `:e name`, `:vs`, `:preview` or `:q` |
 | `q`, `Ctrl+Q` | Save and quit; `Ctrl+C` too, from the list |
 
+It follows the 16 colours of terminals that have no more, and uses none if `NO_COLOR` is set.
+
 While editing, notes look formatted as on the desktop: symbols show only on the
 line you are on, and long lines wrap.
 

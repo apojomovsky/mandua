@@ -25,6 +25,9 @@ differ.
 9. Wherever text can be typed, the terminal cursor is visible at its place, and
    the view scrolls to keep it on screen. It is a bar while typing and a block in
    the other Vim modes.
+10. With 16 colours the app uses those that the terminal names, over its own background,
+    and with `NO_COLOR` none. What is selected is then inverted, a field and the open note
+    underlined, and a word says that a task is overdue.
 
 ## Folders and managing notes
 

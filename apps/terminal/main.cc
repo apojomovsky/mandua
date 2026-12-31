@@ -26,6 +26,7 @@
 #include "mandua/sync/status.h"
 #include "mandua/trash_period.h"
 
+#include "terminal/colours.h"
 #include "terminal/tui.h"
 
 namespace {
@@ -208,6 +209,7 @@ class NoFlowControl {
 std::optional<std::filesystem::path> Run(const std::filesystem::path& root) {
   mandua::Workspace workspace(root);
   const NoFlowControl no_flow_control;
+  mandua::UsePalette(mandua::FindPalette());
   auto screen = ftxui::ScreenInteractive::Fullscreen();
   screen.TrackMouse(false);
   screen.ForceHandleCtrlC(false);
