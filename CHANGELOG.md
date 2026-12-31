@@ -34,6 +34,7 @@
   have their accents.
 - Long names are cut in the middle, and the desktop shows the whole path under the pointer. Tabs and
   results in the text show the folder of notes with the same name.
+- On the phone, *Find* or the settings opened right after leaving a note no longer close by themselves.
 
 ## 0.1.1
 
