@@ -287,6 +287,39 @@ TEST_CASE("what cannot be saved stays, is told, and is tried again") {
   CHECK(Bytes(temporary.Path() / "a.md").find('x') != std::string::npos);
 }
 
+TEST_CASE("a note with two versions is marked until one is kept") {
+  TemporaryDirectory temporary;
+  std::ofstream(temporary.Path() / "Plan.md") << "theirs\n";
+  std::ofstream(temporary.Path() / "Plan-conflict.md") << "mine\n";
+  std::ofstream(temporary.Path() / "Quiet.md") << "alone\n";
+  mandua::Workspace workspace(temporary.Path());
+  auto tui = mandua::MakeTui(workspace, [] {});
+  const auto shows = [&](const std::string& what) {
+    return Draw(tui).find(what) != std::string::npos;
+  };
+  CHECK(shows("2 versions"));
+  CHECK(shows("This note has two versions"));
+  // Neither Esc nor time takes it away.
+  tui->OnEvent(Event::Escape);
+  CHECK(shows("This note has two versions"));
+  CHECK(shows("theirs"));
+  Type(tui, "x");
+  CHECK(shows("mine"));
+  CHECK(shows("This note has two versions"));
+  Type(tui, "X");
+  CHECK(shows("Keep this version of Plan"));
+  Type(tui, "n");
+  CHECK(workspace.Read("Plan") == "theirs\n");
+  Type(tui, "X");
+  Type(tui, "y");
+  CHECK(workspace.Read("Plan") == "mine\n");
+  CHECK_FALSE(workspace.Read("Plan-conflict"));
+  CHECK(workspace.InTrash().size() == 1);
+  CHECK_FALSE(shows("versions"));
+  Type(tui, "x");
+  CHECK(shows("only one version"));
+}
+
 TEST_CASE("F12 follows a link, as on the desktop") {
   TemporaryDirectory temporary;
   mandua::Workspace workspace(temporary.Path());

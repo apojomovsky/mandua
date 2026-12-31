@@ -25,6 +25,7 @@
 #include "mandua/files.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
@@ -314,6 +315,11 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
        [this](bool side) {
          Guard([&] {
            side ? SidePreviewCommand() : PreviewCommand();
+         });
+       },
+       [this](Document&, bool keep) {
+         Guard([this, keep] {
+           keep ? KeepVersionCommand() : OtherVersionCommand();
          });
        },
        [this] {
@@ -886,15 +892,29 @@ void MainFrame::RefreshSidebar() {
     item.depth = row.depth;
     item.expanded = !query.empty() || !collapsed_.count(row.path);
     item.icon = Icon::kFile;
+    if (row.versions > 0) {
+      item.detail = Utf(VersionsLabel(row.versions));
+      item.warns = true;
+    }
     items.push_back(std::move(item));
   }
+  versions_ = CountVersions(query.empty() ? ids : workspace_.Tree());
+  ShowVersions();
   tree_->SetItems(std::move(items),
                   Current() ? Utf(Current()->Id()) : wxString());
   RefreshBacklinks();
   RefreshBoard();
 }
 
+void MainFrame::ShowVersions() {
+  for (auto* document : documents_->All()) {
+    const auto at = versions_.find(document->Id());
+    document->SetVersions(at == versions_.end() ? 0 : at->second);
+  }
+}
+
 void MainFrame::ShowCurrent() {
+  ShowVersions();
   auto* document = Current();
   documents_->Show(document != nullptr);
   empty_->Show(document == nullptr && !board_open_ && !trash_open_);

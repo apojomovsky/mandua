@@ -174,6 +174,24 @@ class Workspace {
   SaveResult Save(std::string_view id, std::string_view original,
                   std::string_view edited);
 
+  /** @brief Finds the other versions of a note; see mandua::OtherVersions().
+   * @param id Note identifier.
+   * @return Identifiers.
+   * @throws std::runtime_error if the directory cannot be read.
+   */
+  [[nodiscard]] std::vector<std::string> OtherVersions(
+      std::string_view id) const;
+
+  /** @brief Keeps one version of a note and moves the others to the trash.
+   *
+   * Links to the note mean that version from then on.
+   * @param id The one to keep.
+   * @return Its identifier now, which is the name that they shared.
+   * @throws std::invalid_argument if it is absent.
+   * @throws std::runtime_error if a note cannot be moved.
+   */
+  std::string KeepVersion(std::string_view id);
+
   /** @brief Moves a note to the trash directory.
    * @param id Note identifier.
    * @return Identifier of the deletion, or an empty optional if the note was

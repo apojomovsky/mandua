@@ -72,6 +72,8 @@ A row above the note offers, for the focused pane only:
 
 - Repeating an action removes the format.
 - Every action is one undo step, and is in the `Format` menu and the palette.
+- Typing undoes word by word, and a new line is a step too, as in the terminal app. In Vim mode, all that
+  was typed in one stay in insert mode is one step.
 - `Toggle Formatting Bar` hides the row. Shown by default. It is also hidden
   in the formatted view.
 - `Ctrl+B` stays with the sidebar, so formatting has no shortcuts.

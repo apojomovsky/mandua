@@ -10,6 +10,7 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -200,6 +201,8 @@ class MainFrame : public wxFrame {
   void ChangeSettings();
   void RefreshSidebar();
   void ShowCurrent();
+  // Marks the open notes that have several versions.
+  void ShowVersions();
   void UpdateState();
   void Recount();
   void Report(const wxString& message, bool warning = false);
@@ -294,6 +297,8 @@ class MainFrame : public wxFrame {
   void SaveCommand();
   void RenameCommand();
   void DuplicateCommand();
+  void OtherVersionCommand();
+  void KeepVersionCommand();
   void TrashCommand();
   void RestoreCommand();
   void CloseTabCommand();
@@ -423,6 +428,8 @@ class MainFrame : public wxFrame {
   std::size_t words_ = 0;
   wxString message_;
   bool warning_ = false;
+  // How many each note has, if several.
+  std::map<std::string, std::size_t> versions_;
   // What is not saved, and why.
   wxString trouble_;
   wxString notice_;

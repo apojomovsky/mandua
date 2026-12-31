@@ -13,6 +13,8 @@ enum class Command(val english: String) {
     NewList("New List..."),
     Rename("Rename Note"),
     Duplicate("Duplicate Note"),
+    OtherVersion("See the Other Version"),
+    KeepVersion("Keep This Version..."),
     ExportPdf("Export to PDF..."),
     SaveCopy("Save a Copy..."),
     BringBackCopy("Bring Back a Copy..."),

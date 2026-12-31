@@ -4,6 +4,8 @@
 
 - When a note cannot be saved, the apps say which one and why, as in "the disk is full", for as long
   as it is so. They try again every few seconds, without having to type.
+- A note that changed in two places at once says *2 versions* in the list, on all your devices, and
+  above its text, until you keep one. The other goes to the trash.
 - If your notes folder is not there, as when its disk is not connected, Mandu'a says so and offers to
   look again or to choose another one. It used to begin with a new, empty one.
 - Synchronizing with a disk that is disconnected meanwhile never deletes notes from your other
@@ -12,6 +14,7 @@
   used to say that everything was up to date.
 - When the synchronization has trouble, choosing its state says what is wrong, that your notes are safe
   and what to do. Its words are no longer cut.
+- On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
 
 ## 0.1.1
 

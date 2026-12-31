@@ -42,6 +42,7 @@
 #include "mandua/language.h"
 #include "mandua/markdown.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
 #include "mandua/pane_layout.h"
 #include "mandua/pdf.h"
@@ -775,7 +776,10 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kDelete) {
       prompt =
           text(" " +
-               (target_.folder
+               (keeping_ ? Tr("Keep this version of {0}, and move the others "
+                              "to the trash?",
+                              Printable(SharedName(target_.path)))
+                : target_.folder
                     ? Tr("Move \"{0}\" with {1} to trash?",
                          Printable(target_.path), Notes(target_notes_))
                     : Tr("Move \"{0}\" to trash?", Printable(target_.path))) +
@@ -944,7 +948,15 @@ class Tui : public ftxui::ComponentBase {
         const bool folded = query_.empty() && collapsed_.contains(entry.path);
         label += folded ? "▸ " : "▾ ";
       }
-      auto row = text(Shorten(label + entry.name, box.x_max - box.x_min + 1));
+      const int width = box.x_max - box.x_min + 1;
+      const std::string versions =
+          entry.versions > 0 ? VersionsLabel(entry.versions) + ' ' : "";
+      const int used = static_cast<int>(CountCharacters(versions));
+      auto row = text(Shorten(label + entry.name, width - used));
+      if (used > 0) {
+        row = hbox({std::move(row), filler(),
+                    text(versions) | color(Colours().warning)});
+      }
       if (i == selected_ && !BoardShown()) {
         // Quieter while the keys go to the note.
         row = Editing() ? row | bold | Picked()
@@ -1499,9 +1511,10 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kDelete) {
       mode_ = back_;
+      const bool keeping = std::exchange(keeping_, false);
       if (event == Event::Character('y') ||
           (Spoken() == Language::kSpanish && event == Event::Character('s'))) {
-        Trash();
+        keeping ? Keep() : Trash();
       }
       return;
     }
@@ -2105,6 +2118,51 @@ class Tui : public ftxui::ComponentBase {
     if (Editing() || !rows_.empty()) return true;
     status_ = Tr("Nothing is selected");
     return false;
+  }
+
+  // The versions besides the chosen one, or none after telling why.
+  std::vector<std::string> Others() {
+    if (!Target()) return {};
+    auto others = target_.folder ? std::vector<std::string>()
+                                 : workspace_.OtherVersions(target_.path);
+    if (others.empty()) status_ = Tr("This note has only one version");
+    return others;
+  }
+
+  void OtherVersion() {
+    const auto others = Others();
+    if (others.empty() || !Save()) return;
+    // With several, each time the next one.
+    const auto next =
+        std::upper_bound(others.begin(), others.end(), target_.path);
+    mode_ = Mode::kList;
+    query_.clear();
+    Show(next == others.end() ? others.front() : *next);
+  }
+
+  void AskKeep() {
+    if (Others().empty()) return;
+    back_ = Here();
+    keeping_ = true;
+    mode_ = Mode::kDelete;
+  }
+
+  void Keep() {
+    const auto others = Others();
+    if (others.empty() || !Save()) return;
+    const std::string id = target_.path;
+    mode_ = Mode::kList;
+    tab_->editor->SetEditing(false);
+    const auto kept = workspace_.KeepVersion(id);
+    for (const auto& gone : others) {
+      if (auto* tab = TabOf(gone)) Drop(*tab);
+    }
+    if (kept != id) {
+      if (auto* tab = TabOf(id)) Drop(*tab);
+    }
+    query_.clear();
+    Show(kept);
+    status_ = Tr("Only one version of {0} is left", kept);
   }
 
   void AskTrash() {
@@ -3004,6 +3062,8 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+S", &Tui::SaveNote, CommandId::kSave, 0},
         {"F2", &Tui::Rename, CommandId::kRename, 'r'},
         {"c", &Tui::Duplicate, CommandId::kDuplicate, 'c'},
+        {"x", &Tui::OtherVersion, CommandId::kOtherVersion, 'x'},
+        {"X", &Tui::AskKeep, CommandId::kKeepVersion, 'X'},
         {"d", &Tui::AskTrash, CommandId::kTrash, 'd'},
         {"u", &Tui::RestoreTrashed, CommandId::kRestore, 'u'},
         {"Alt+Del", &Tui::ShowTrash, CommandId::kTrashView, 'D'},
@@ -4831,6 +4891,25 @@ class Tui : public ftxui::ComponentBase {
         return DiagramView(box);
       });
     }
+    const auto count = OtherVersions(tab.session.Id()) + 1;
+    if (count == 1) return NoteView(tab);
+    return vbox({text(" " + TellVersions(count)) | color(Colours().warning),
+                 text(" " + (Editing() && focused
+                                 ? Tr("F1 has what to do with them")
+                                 : Tr("x see the other one  X keep this "
+                                      "one"))) |
+                     color(Colours().muted),
+                 NoteView(tab) | flex});
+  }
+
+  // How many others there are, as last listed.
+  std::size_t OtherVersions(const std::string& id) const {
+    const auto at = versions_.find(id);
+    return at == versions_.end() ? 0 : at->second - 1;
+  }
+
+  Element NoteView(Tab& tab) {
+    using ftxui::Box;
     if (Reading(tab)) {
       return std::make_shared<Placed>([this, &tab](const Box& box) {
         return PreviewView(tab, box.x_max - box.x_min + 1);
@@ -4869,6 +4948,7 @@ class Tui : public ftxui::ComponentBase {
 
   void Relist() {
     entries_ = query_.empty() ? workspace_.Tree() : workspace_.Notes(query_);
+    versions_ = CountVersions(query_.empty() ? entries_ : workspace_.Tree());
     Arrange();
     RefreshBoard();
   }
@@ -5026,6 +5106,10 @@ class Tui : public ftxui::ComponentBase {
   // Notes and empty folders, and the rows made of them.
   std::vector<std::string> entries_;
   std::vector<TreeRow> rows_;
+  // How many each note has, if several.
+  std::map<std::string, std::size_t> versions_;
+  // Whether what is asked is about keeping a version, not the trash.
+  bool keeping_ = false;
   std::set<std::string> collapsed_;
   Item chosen_;
   // What is being renamed or trashed.

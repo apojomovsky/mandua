@@ -18,7 +18,23 @@ import kotlinx.serialization.json.putJsonArray
 
 /** A line of the tree of notes. */
 @Serializable
-data class Row(val path: String, val name: String, val depth: Int, val folder: Boolean)
+data class Row(
+    val path: String,
+    val name: String,
+    val depth: Int,
+    val folder: Boolean,
+    /** How many versions the note has, as in "2 versions", or nothing. */
+    val versions: String = "",
+)
+
+/** The [others] of a note that changed in several places at once, and how to tell it. */
+@Serializable
+data class Versions(
+    val others: List<String> = emptyList(),
+    val about: String = "",
+    val question: String = "",
+    val details: String = "",
+)
 
 @Serializable data class Tree(val rows: List<Row>, val collapsed: Set<String>)
 
@@ -519,6 +535,11 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun createFolder(name: String): String = call("createFolder") { put("name", name) }
 
     fun duplicate(id: String): String = call("duplicate") { put("id", id) }
+
+    fun versions(id: String): Versions = call("versions") { put("id", id) }
+
+    /** Keeps one version and trashes the others. @return its name now. */
+    fun keepVersion(id: String): String = call("keepVersion") { put("id", id) }
 
     fun rename(id: String, name: String): Moved =
         call("rename") {

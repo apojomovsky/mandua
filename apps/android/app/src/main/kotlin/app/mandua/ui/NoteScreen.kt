@@ -144,7 +144,28 @@ private class Editing(private val actions: Actions) : EditorHost {
 }
 
 private enum class Asked {
-    Rename
+    Rename,
+    Keep,
+}
+
+/** Tells that the note has other versions, and what to do about it. */
+@Composable
+private fun VersionBar(actions: Actions) {
+    val versions by actions.model.versions.collectAsState()
+    if (versions.others.isEmpty()) return
+    val colours = LocalColours.current
+    Column(Modifier.fillMaxWidth().background(colours.raised.shown).padding(top = 10.dp)) {
+        Text(
+            versions.about,
+            Modifier.padding(horizontal = 20.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colours.warning.shown,
+        )
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            TextButton({ actions.run(Command.OtherVersion) }) { Text(tr("See the Other One")) }
+            TextButton({ actions.run(Command.KeepVersion) }) { Text(tr("Keep This One...")) }
+        }
+    }
 }
 
 /** The open note. */
@@ -174,6 +195,13 @@ fun NoteScreen(actions: Actions) {
                 Command.Trash -> model.note.value?.let { model.trash(it.id, folder = false) }
                 Command.Duplicate ->
                     model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
+                Command.OtherVersion -> model.otherVersion()
+                Command.KeepVersion ->
+                    if (model.versions.value.others.isEmpty()) {
+                        model.say(tr("This note has only one version"))
+                    } else {
+                        asked = Asked.Keep
+                    }
                 Command.Diagrams -> {
                     val (sources, at) = view?.diagrams() ?: (emptyList<String>() to 0)
                     if (sources.isEmpty()) model.say(tr("There are no diagrams in this note"))
@@ -198,6 +226,7 @@ fun NoteScreen(actions: Actions) {
 
     Column(Modifier.fillMaxSize()) {
         NoteBar(note.name, actions, note.readOnly)
+        VersionBar(actions)
         if (finding && !actions.reading) FindBar(editing) { finding = false }
         Box(Modifier.weight(1f)) {
             if (actions.reading) {
@@ -254,6 +283,23 @@ fun NoteScreen(actions: Actions) {
             ) {
                 model.rename(note.id, false, it)
             }
+        Asked.Keep -> {
+            val versions by model.versions.collectAsState()
+            AlertDialog(
+                { asked = null },
+                {
+                    TextButton({
+                        asked = null
+                        model.keepVersion()
+                    }) {
+                        Text(tr("Keep This Version"))
+                    }
+                },
+                dismissButton = { TextButton({ asked = null }) { Text(tr("Cancel")) } },
+                title = { Text(versions.question) },
+                text = { Text(versions.details) },
+            )
+        }
         null -> Unit
     }
     editing.dating?.let { before ->

@@ -505,8 +505,7 @@ TEST_CASE("status: what arrived is named, and failures are told once") {
   status.report = {};
   status.report.conflicts = {"home/Groceries-conflict.md"};
   CHECK(news.Read(status).notice ==
-        "Edited on two devices: your version is in Groceries-conflict (Esc to "
-        "dismiss)");
+        "Edited on two devices: your version is in Groceries-conflict");
 
   status.report = {};
   news.Ask();
