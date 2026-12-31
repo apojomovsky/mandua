@@ -79,6 +79,8 @@
 - On the phone, a screen reader reads the text of the note that is edited, ticks the task at the cursor, and says
   which tasks are done or overdue and the whole date of each day. Diagrams have buttons to zoom.
 - The terminal app is readable in terminals with 16 colours, and uses none when `NO_COLOR` is set.
+- The terminal app sends only what changes, which makes it quicker through a slow connection: about a hundred
+  bytes for a letter in place of twenty thousand. `Ctrl+L` draws the screen again.
 
 ## 0.1.1
 
