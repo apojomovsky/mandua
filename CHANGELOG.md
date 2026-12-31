@@ -78,6 +78,8 @@
   changes at that very moment.
 - On the phone, a screen reader reads the text of the note that is edited, ticks the task at the cursor, and says
   which tasks are done or overdue and the whole date of each day. Diagrams have buttons to zoom.
+- On small phones, on their side and with large text, one sees what one writes, the days to choose and the
+  titles of tasks.
 
 ## 0.1.1
 

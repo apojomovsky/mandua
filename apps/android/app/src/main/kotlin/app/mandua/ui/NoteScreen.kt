@@ -9,10 +9,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,9 +47,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.mandua.Command
@@ -75,9 +80,26 @@ private class Scroller(context: Context) : ScrollView(context) {
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
         val editor = getChildAt(0) as? NoteEditor ?: return
-        if (height < oldHeight && editor.isFocused) {
-            post { editor.bringPointIntoView(editor.selectionEnd.coerceAtLeast(0)) }
-        }
+        if (editor.isFocused) post { showCursor(editor, height < oldHeight) }
+    }
+
+    /**
+     * With the lines before it, if there is room: they say what one is writing. With more room than
+     * before, who had scrolled away from it stays there.
+     */
+    private fun showCursor(editor: NoteEditor, always: Boolean) {
+        val layout = editor.layout ?: return
+        val at = editor.selectionEnd.coerceAtLeast(0)
+        val line = layout.getLineForOffset(at)
+        val top = editor.totalPaddingTop
+        val below = top + layout.getLineBottom(line)
+        val seen = below > scrollY && top + layout.getLineTop(line) < scrollY + height
+        if (!always && !seen) return
+        val before = top + layout.getLineTop((line - 2).coerceAtLeast(0))
+        val above = if (below - before <= height) before else top + layout.getLineTop(line)
+        // At once: one of Android moves slowly, and ends in another place if the room changes.
+        if (above < scrollY) scrollTo(0, above)
+        else if (below > scrollY + height) scrollTo(0, below - height)
     }
 }
 
@@ -177,6 +199,24 @@ private fun VersionBar(actions: Actions) {
     }
 }
 
+// With the bar of the note and the formats, less than this leaves under 200 for the text.
+private val ROOM_FOR_BAR = 304.dp
+
+// Two lines of text, what helps with a link or a date, and the formats.
+private val ROOM_FOR_FORMATS = 150.dp
+
+/** The height that the keyboard leaves, or no limit without it. */
+@Composable
+private fun roomToType(): Dp {
+    val density = LocalDensity.current
+    if (WindowInsets.ime.getBottom(density) == 0) return Dp.Infinity
+    val insets = WindowInsets.safeDrawing
+    val taken = with(density) { (insets.getTop(this) + insets.getBottom(this)).toDp() }
+    // Large text needs more.
+    return (LocalWindowInfo.current.containerDpSize.height - taken) /
+        density.fontScale.coerceAtLeast(1f)
+}
+
 /** The open note. */
 @Composable
 fun NoteScreen(actions: Actions) {
@@ -237,8 +277,9 @@ fun NoteScreen(actions: Actions) {
         }
     }
 
+    val room = roomToType()
     Column(Modifier.fillMaxSize()) {
-        NoteBar(note.name, actions, note.readOnly)
+        if (room >= ROOM_FOR_BAR) NoteBar(note.name, actions, note.readOnly)
         VersionBar(actions)
         if (finding && !actions.reading) FindBar(editing) { finding = false }
         Box(Modifier.weight(1f)) {
@@ -282,7 +323,8 @@ fun NoteScreen(actions: Actions) {
         }
         if (!actions.reading && !note.readOnly) {
             Helpers(actions, editing)
-            if (settings.formatBar && !finding) Formats(actions, editing)
+            if (settings.formatBar && !finding && room >= ROOM_FOR_FORMATS)
+                Formats(actions, editing)
         }
     }
     when (asked) {
