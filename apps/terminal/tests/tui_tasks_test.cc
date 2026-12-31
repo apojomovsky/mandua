@@ -325,11 +325,11 @@ TEST_CASE("tasks: Today lists, ticks, moves, adds and undoes") {
   CHECK(Disk(bench, "Tasks.md").ends_with("- [ ] Call Ana " + DueIn(0) + "\n"));
   CHECK(Says(bench, "Call Ana"));
 
-  // Enter opens the note at the task, and the next days unfold.
+  // Its letter opens the note at the task, and the next days unfold.
   bench.Press(Event::ArrowDown, 9).Press(Event::Return);
   CHECK(Says(bench, "Soon"));
-  bench.Press(Event::ArrowDown, 9).Press(Event::Return);
-  Type(bench.tui, "!");
+  bench.Press(Event::ArrowDown, 9);
+  Type(bench.tui, "o!");
   CHECK(bench.Saved() == late + rent + "- [ ] Soon " + DueIn(3) + "!\n");
 }
 
@@ -371,7 +371,8 @@ TEST_CASE("tasks: Today works with the mouse") {
   Type(bench.tui, "u");
   Click(bench, "Rent");
   Type(bench.tui, "!");
-  CHECK(bench.Saved() == "- [ ] Rent " + DueIn(0) + " at:21:00!\n");
+  Click(bench, "Close");
+  CHECK(Disk(bench) == "- [ ] Rent! " + DueIn(0) + " at:21:00\n");
 }
 
 TEST_CASE("tasks: a change made elsewhere is not overwritten") {
@@ -561,7 +562,7 @@ TEST_CASE("places: tasks have lists, with no need of a date") {
   Type(bench.tui, "o");
   CHECK(Says(bench, "Buy a shelf"));
   CHECK(Sidebar(bench) == Rows{" n"});
-  bench.Press(Event::Return);
+  bench.Press(kCtrlHome);
   Type(bench.tui, "!");
   bench.Press(Event::CtrlS);
   CHECK(Disk(bench, "Tasks/Garden.md").starts_with("!# Garden"));
@@ -575,6 +576,78 @@ TEST_CASE("places: a task of a note stays in it") {
   Type(bench.tui, "m");
   CHECK(Says(bench, "stays there"));
   CHECK(Says(bench, "In notes"));
+}
+
+TEST_CASE("tasks: one opens in its place, and is changed there") {
+  Bench bench("");
+  const auto path = bench.temporary.Path() / "Tasks.md";
+  const auto write = [&](const std::string& text) {
+    std::ofstream(path, std::ios::binary) << text;
+    bench.Press(NotesChangedEvent());
+  };
+  const auto read = [&] {
+    return Bytes(path);
+  };
+  write("- [ ] Paint " + DueIn(0) +
+        "\n  Blue\n  - [x] Buy\n  - [ ] Sand\n- [ ] Rest " + DueIn(0) + "\n");
+  bench.Press(Event::CtrlG);
+  CHECK(Says(bench, "Paint  1/2"));
+  CHECK_FALSE(Says(bench, "Sand"));
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "Sand"));
+  CHECK(Says(bench, "Rest"));
+  Type(bench.tui, " it");
+  bench.Press(Event::Tab);
+  CHECK(read().starts_with("- [ ] Paint it " + DueIn(0) + "\n  Blue\n"));
+  bench.Press(Event::Return);
+  Type(bench.tui, "Red");
+  bench.Press(Event::Tab);
+  CHECK(read().find("  Blue\n  Red\n  - [x] Buy\n") != std::string::npos);
+  bench.Press(Event::Tab, 2).Press(Event::Character(' '));
+  CHECK(Says(bench, "Paint it  2/2"));
+  bench.Press(Event::Tab, 2);
+  Type(bench.tui, "Dry");
+  bench.Press(Event::Return);
+  CHECK(read().find("  - [x] Sand\n  - [ ] Dry\n") != std::string::npos);
+  bench.Press(Event::CtrlZ);
+  CHECK(read().find("Dry") == std::string::npos);
+  bench.Press(Event::Escape);
+  CHECK_FALSE(Says(bench, "Sand"));
+  // From its row, its note is one letter away.
+  bench.Press(Event::Character('o'));
+  CHECK_FALSE(Says(bench, "Paint it  2/2"));
+}
+
+TEST_CASE("tasks: what changed meanwhile in an open one is chosen") {
+  Bench bench("");
+  const auto path = bench.temporary.Path() / "Tasks.md";
+  const auto write = [&](const std::string& text) {
+    std::ofstream(path, std::ios::binary) << text;
+    bench.Press(NotesChangedEvent());
+  };
+  const auto read = [&] {
+    return Bytes(path);
+  };
+  const std::string task = "- [ ] Paint " + DueIn(0) + "\n";
+  write(task + "  Blue\n");
+  bench.Press(Event::CtrlG).Press(Event::Return).Press(Event::Tab);
+  Type(bench.tui, "berry");
+  write(task + "  Green\n");
+  bench.Press(Event::Tab);
+  CHECK(Says(bench, "Green"));
+  CHECK(read() == task + "  Green\n");
+  // It does not close without an answer.
+  bench.Press(Event::Escape);
+  CHECK(Says(bench, "Keep Mine"));
+  bench.Press(Event::Return);
+  CHECK(read() == task + "  Blueberry\n");
+  bench.Press(Event::Tab);
+  Type(bench.tui, "!");
+  write("- [ ] Rest " + DueIn(0) + "\n");
+  CHECK(Says(bench, "That task is not there any more"));
+  CHECK(bench.copied == "Blueberry!");
+  CHECK_FALSE(Says(bench, "Open Note"));
+  CHECK(read() == "- [ ] Rest " + DueIn(0) + "\n");
 }
 
 }  // namespace mandua::testing

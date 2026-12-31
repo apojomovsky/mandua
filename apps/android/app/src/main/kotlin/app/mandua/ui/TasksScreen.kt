@@ -69,6 +69,8 @@ import app.mandua.core.tr
 private sealed interface Wanted {
     data class Date(val at: Int, val task: DueRow) : Wanted
 
+    data class Open(val at: Int, val task: DueRow) : Wanted
+
     data class List(val at: Int, val task: DueRow) : Wanted
 
     data object NewList : Wanted
@@ -275,6 +277,7 @@ private fun Dialogs(actions: Actions, wanted: Wanted?, onDone: () -> Unit) {
         null -> Unit
         is Wanted.Date ->
             DateSheet(actions, wanted.task.date, onDone) { model.move(wanted.at, wanted.task, it) }
+        is Wanted.Open -> TaskSheet(actions, wanted.at, wanted.task, onDone)
         is Wanted.List ->
             ListDialog(
                 board.entries.filter { it.list && it.scope.id != wanted.task.id }.map { it.name },
@@ -357,7 +360,8 @@ private fun BoardRow(actions: Actions, at: Int, row: DueRow, ask: (Wanted) -> Un
                 onMove = { ask(Wanted.Date(at, row)) },
                 onFile = { ask(Wanted.List(at, row)) },
                 onDelete = { model.deleteTask(at, row) },
-                onOpen = { actions.showNote(model.openTask(row)) },
+                onOpen = { ask(Wanted.Open(at, row)) },
+                onNote = { actions.showNote(model.openTask(row)) },
             )
         "fold" -> Fold(row) { model.foldTasks() }
         "continue" -> Continue(row) { actions.showNote(model.open(row.id)) }
@@ -482,6 +486,7 @@ private fun TaskRow(
     onFile: () -> Unit,
     onDelete: () -> Unit,
     onOpen: () -> Unit,
+    onNote: () -> Unit,
 ) {
     val colours = LocalColours.current
     var menu by remember { mutableStateOf(false) }
@@ -526,14 +531,23 @@ private fun TaskRow(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (row.note.isNotEmpty()) {
-                Text(
-                    row.note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (row.linked) colours.link.shown else colours.muted.shown,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (row.note.isNotEmpty() || row.steps.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (row.steps.isNotEmpty()) {
+                        Text(
+                            row.steps,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colours.muted.shown,
+                        )
+                    }
+                    Text(
+                        row.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (row.linked) colours.link.shown else colours.muted.shown,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             if (below && row.`when`.isNotEmpty()) date()
             DropdownMenu(menu, { menu = false }) {
@@ -546,7 +560,7 @@ private fun TaskRow(
                             onClick()
                         },
                     )
-                item(tr("Open in Its Note"), onOpen)
+                item(tr("Open in Its Note"), onNote)
                 item(Command.SetDate.title, onMove)
                 if (row.files) item(Command.FileTask.title, onFile)
                 item(Command.DeleteTask.title, onDelete)

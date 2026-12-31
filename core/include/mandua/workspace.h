@@ -14,6 +14,7 @@
 #include "mandua/copy.h"
 #include "mandua/markdown_store.h"
 #include "mandua/note_order.h"
+#include "mandua/task_details.h"
 #include "mandua/tasks.h"
 #include "mandua/trash.h"
 
@@ -426,6 +427,20 @@ class Workspace {
   std::optional<std::pair<std::string, std::string>> EditTask(
       std::string_view id, std::size_t line, std::string_view text,
       const TaskChange& change, Day today);
+
+  /** @brief Changes one part of a task that is open.
+   * @param id Its note.
+   * @param seen The task as it was shown.
+   * @param change What to change.
+   * @param today The day of the device.
+   * @return What came of it, and what was written, which is nothing unless its
+   * kind is `kWritten`. A change of another part meanwhile is kept.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  std::pair<DetailOutcome, Rewrite> ChangeDetails(std::string_view id,
+                                                  const TaskDetails& seen,
+                                                  const DetailChange& change,
+                                                  Day today);
 
   /** @brief Writes a task at the end of a note, which is made if needed.
    * @param id Note for tasks.

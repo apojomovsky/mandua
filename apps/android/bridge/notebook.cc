@@ -38,6 +38,7 @@
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/table_form.h"
+#include "mandua/task_form.h"
 #include "mandua/tasks.h"
 #include "mandua/tasks_view.h"
 #include "mandua/text.h"
@@ -459,6 +460,7 @@ class Notebook::Impl {
         {"deleteTask", &Impl::DeleteTask},
         {"foldTasks", &Impl::FoldTasks},
         {"dateForm", &Impl::DateForm},
+        {"taskForm", &Impl::OpenTask},
         {"tableForm", &Impl::EditTable},
         {"writeTable", &Impl::WriteTable},
         {"putTable", &Impl::PutTable},
@@ -1040,6 +1042,7 @@ class Notebook::Impl {
                       {"title", row.title},
                       {"when", row.when},
                       {"note", row.note},
+                      {"steps", row.steps},
                       {"linked", row.linked},
                       {"overdue", row.overdue},
                       {"open", row.open},
@@ -1136,6 +1139,104 @@ class Notebook::Impl {
   Json FoldTasks(const Json& /*input*/) {
     board_.Fold(Now());
     return ToldTasks(true);
+  }
+
+  // One step of the task that is open, which begins with `open`. It has what is
+  // typed in `fields`, and `commit` writes it.
+  Json OpenTask(const Json& input) {
+    if (input.contains("open")) {
+      const auto row = RowOf(input.at("open"));
+      auto task = row ? board_.Open(*row) : std::nullopt;
+      form_.reset();
+      if (!task) return ToldForm("");
+      open_in_ = board_.Rows()[*row].task.id;
+      form_.emplace(std::move(*task));
+    }
+    if (!form_) return ToldForm("");
+    if (input.contains("fields")) {
+      const auto& typed = input.at("fields");
+      auto& fields = form_->fields;
+      fields.text = Text(typed, "text");
+      fields.note = Text(typed, "note");
+      fields.add = Text(typed, "add");
+      const auto steps = typed.at("steps").get<std::vector<std::string>>();
+      // As many as were told, unless it was written meanwhile.
+      if (steps.size() == fields.steps.size()) fields.steps = steps;
+    }
+    std::string lost;
+    if (input.contains("choose")) {
+      const auto change = form_->Choose(input.at("choose").get<bool>());
+      if (change && !WriteOpen(*change)) lost = change->text;
+    }
+    if (form_ && input.value("commit", false)) lost = Commit();
+    if (form_ && input.contains("tick")) {
+      WriteOpen({DetailChange::Kind::kTick, "", Number(input, "tick")});
+    }
+    if (form_ && input.contains("due")) {
+      const auto now = board_.Again(open_in_, form_->Seen());
+      const auto row = now ? board_.RowOf(open_in_, *now) : std::nullopt;
+      if (row) board_.Move(*row, DueOf(input.at("due")), Now());
+    }
+    if (form_ && !form_->Question()) {
+      auto now = board_.Again(open_in_, form_->Seen());
+      if (now) {
+        // What is still typed finds out by itself what changed.
+        if (!form_->Pending()) form_->Adopt(std::move(*now));
+      } else {
+        if (const auto change = form_->Pending()) lost = change->text;
+        form_.reset();
+      }
+    }
+    return ToldForm(lost);
+  }
+
+  // Writes all that is typed. Returns what could not be, as the task is gone.
+  std::string Commit() {
+    while (form_ && !form_->Question()) {
+      const auto change = form_->Pending();
+      if (!change) break;
+      if (!WriteOpen(*change)) return change->text;
+    }
+    return "";
+  }
+
+  // False, and closed, if the task is not there any more.
+  bool WriteOpen(const DetailChange& change) {
+    const auto outcome = board_.Change(open_in_, form_->Seen(), change, Now());
+    if (outcome.kind == DetailOutcome::Kind::kGone) {
+      form_.reset();
+      return false;
+    }
+    form_->Take(change, outcome);
+    return true;
+  }
+
+  Json ToldForm(const std::string& lost) {
+    Json told = {{"board", ToldTasks(true)}, {"lost", lost}};
+    if (!form_) return told;
+    const auto& seen = form_->Seen();
+    const auto now = Now();
+    Json steps = Json::array();
+    for (std::size_t i = 0; i < seen.steps.size(); ++i) {
+      const auto& step = seen.steps[i];
+      steps.push_back({{"text", form_->fields.steps[i]},
+                       {"done", step.done},
+                       {"date", step.due ? DateLabel(*step.due, now) : ""}});
+    }
+    const auto due = DueAt(seen.source, 0);
+    told["task"] = {
+        {"text", form_->fields.text},
+        {"note", form_->fields.note},
+        {"add", form_->fields.add},
+        {"steps", steps},
+        {"more", seen.more},
+        {"question", form_->Question().value_or("")},
+        {"when", due ? DateLabel(*due, now) : ""},
+        {"date", Told(due)},
+        {"id", open_in_},
+        {"source", seen.source.substr(0, seen.source.find_first_of("\r\n"))},
+        {"line", seen.line}};
+    return told;
   }
 
   // One step of the form that asks for a date, which begins with `open`.
@@ -1754,6 +1855,9 @@ class Notebook::Impl {
   TasksView board_;
   Reminders reminders_;
   std::optional<DatePicker> picker_;
+  // The task that is open in its place, and its note.
+  std::optional<TaskForm> form_;
+  std::string open_in_;
   std::optional<TableForm> table_;
   // Held for what the thread that synchronizes also uses.
   std::mutex status_mutex_;

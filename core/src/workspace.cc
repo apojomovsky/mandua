@@ -65,6 +65,31 @@ std::string Retitle(std::string text, std::string_view from,
   return text;
 }
 
+// Tells what a part says now, for somebody to choose.
+void Conflict(const DetailChange& change, DetailOutcome& outcome) {
+  using Part = DetailChange::Kind;
+  outcome.kind = DetailOutcome::Kind::kConflict;
+  outcome.change = change;
+  const TaskDetails& task = outcome.task;
+  switch (change.kind) {
+    case Part::kText:
+      outcome.other = task.text;
+      break;
+    case Part::kNote:
+      outcome.other = task.note;
+      break;
+    case Part::kStep:
+      if (change.step < task.steps.size()) {
+        outcome.other = task.steps[change.step].text;
+      }
+      break;
+    case Part::kTick:
+      // It is enough to see how it is now.
+      outcome.kind = DetailOutcome::Kind::kWritten;
+      break;
+  }
+}
+
 }  // namespace
 
 Workspace::Workspace(const std::filesystem::path& root)
@@ -264,6 +289,41 @@ std::optional<std::pair<std::string, std::string>> Workspace::EditTask(
   }
   Announce();
   return changed;
+}
+
+std::pair<DetailOutcome, Rewrite> Workspace::ChangeDetails(
+    std::string_view id, const TaskDetails& seen, const DetailChange& change,
+    Day today) {
+  using Kind = DetailOutcome::Kind;
+  std::pair<DetailOutcome, Rewrite> result;
+  auto& [outcome, written] = result;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const auto contents = store_.Read(id);
+    if (!contents) return result;
+    auto now = FindAgain(*contents, seen);
+    if (!now) return result;
+    outcome.task = std::move(*now);
+    const auto again = Reapply(seen, outcome.task, change);
+    const auto found =
+        again ? mandua::ChangeDetails(*contents, outcome.task, *again, today)
+              : std::nullopt;
+    if (!found) {
+      Conflict(change, outcome);
+      return result;
+    }
+    const auto& edit = found->edit;
+    written = {std::string(id), *contents, *contents};
+    written.after.replace(edit.begin, edit.end - edit.begin, edit.text);
+    now = FindDetails(written.after, found->task);
+    if (!now) return result;
+    outcome.task = std::move(*now);
+    outcome.kind = Kind::kWritten;
+    if (written.after == written.before) return result;
+    store_.Save(id, written.after);
+  }
+  Announce();
+  return result;
 }
 
 std::string Workspace::AddTask(std::string_view id, std::string_view text,

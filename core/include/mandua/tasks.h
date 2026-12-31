@@ -76,6 +76,10 @@ struct Task {
   std::string title;
   /** @brief Whether it is a step of the one it is indented under. */
   bool step = false;
+  /** @brief How many steps it has, without those of them. */
+  std::size_t steps = 0;
+  /** @brief How many of them are done. */
+  std::size_t steps_done = 0;
 };
 
 /** @brief Lists the tasks of a note.

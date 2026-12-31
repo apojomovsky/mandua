@@ -2188,6 +2188,10 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
 }
 
 void MainFrame::HandleClose(wxCloseEvent& event) {
+  if (!CloseTask() && event.CanVeto()) {
+    event.Veto();
+    return;
+  }
   if (!documents_->SaveAll() && event.CanVeto() && !Discards(this)) {
     event.Veto();
     return;

@@ -270,7 +270,7 @@ key Escape Escape
 eventually shown Plan
 key ctrl+g
 eventually shown Today
-key Down Return
+key Down ctrl+Return
 eventually shown Tasks
 # The cursor is at the task.
 text " and bread"

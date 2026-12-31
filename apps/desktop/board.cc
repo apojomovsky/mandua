@@ -1,5 +1,7 @@
 // The home and the tasks in the window: what their rows do to the notes.
 
+#include <wx/clipbrd.h>
+
 #include <algorithm>
 #include <functional>
 #include <map>
@@ -90,6 +92,7 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
   handlers.leave = [this] {
     LeaveBoard();
   };
+  handlers.card = CardHandlers();
   handlers.welcome = {[this] {
                         StartHere();
                       },
@@ -151,6 +154,7 @@ wxWindow* MainFrame::BuildLists(wxWindow* parent) {
 }
 
 void MainFrame::ShowBoard(const TaskScope& scope, bool focus) {
+  if (!CloseTask()) return;
   if (!board_open_) {
     if (auto* document = Current()) document->Text().FinishDate();
     if (!documents_->SaveAll()) return;
@@ -186,7 +190,7 @@ void MainFrame::TasksCommand() {
 
 void MainFrame::LeaveBoard() {
   if (trash_open_) return LeaveTrash();
-  if (!board_open_) return;
+  if (!board_open_ || !CloseTask()) return;
   board_open_ = false;
   // Only how many there are for today matters now.
   Guard([this] {
@@ -218,6 +222,17 @@ void MainFrame::FillBoard(bool stay) {
   content.title = Utf(board_.Title());
   if (board_.Scope().kind == Scope::kToday) content.more = Utf(LongDay(day_));
   content.rows = board_.Rows();
+  content.open = FindOpen();
+  TaskCard& card = board_panel_->Card();
+  if (!open_in_.empty() && !content.open && !card.Busy()) {
+    // It is gone, or belongs to another list now.
+    const wxString typed = card.Unsaved();
+    const bool focused = card.IsDescendant(wxWindow::FindFocus());
+    card.Forget();
+    open_in_.clear();
+    if (focused) board_panel_->Focus();
+    if (!typed.empty()) KeepTyped(typed);
+  }
   board_panel_->Show(std::move(content), stay);
 
   std::vector<ListItem> items;
@@ -277,7 +292,7 @@ void MainFrame::ActOnRow(std::size_t row) {
     case TaskRow::Kind::kFind:
       return QuickOpenCommand();
     case TaskRow::Kind::kTask:
-      return GoToTask(chosen.task);
+      return ToggleTask(row);
     default:
       if (auto* document = OpenNote(chosen.task.id)) document->Focus();
   }
@@ -294,6 +309,120 @@ bool MainFrame::AddTask(const std::string& text, bool to_inbox) {
     Report(Tr("Added to {0}", Utf(where.empty() ? TaskListName(id) : where)));
   }
   return added;
+}
+
+void MainFrame::ToggleTask(std::size_t row) {
+  const DueTask task = board_.Rows().at(row).task;
+  const bool same = !open_in_.empty() && FindOpen() == row;
+  if (!CloseTask() || same) return;
+  // What was written on closing the other one may have moved it.
+  const auto& rows = board_.Rows();
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].kind != TaskRow::Kind::kTask || rows[i].task.id != task.id ||
+        rows[i].task.task.source != task.task.source) {
+      continue;
+    }
+    row = i;
+    if (rows[i].task.task.line >= task.task.line) break;
+  }
+  Guard([&] {
+    auto details = board_.Open(row);
+    if (!details) {
+      return Report(Tr("That task is not there any more"), /*warning=*/true);
+    }
+    open_in_ = task.id;
+    const auto& due = task.task.due;
+    board_panel_->Card().Open(std::move(*details),
+                              due ? Utf(DateLabel(*due, Now())) : wxString());
+    FillBoard(/*stay=*/true);
+    board_panel_->Card().Focus();
+  });
+}
+
+bool MainFrame::CloseTask() {
+  if (open_in_.empty()) return true;
+  TaskCard& card = board_panel_->Card();
+  if (!card.Commit()) return false;
+  const bool focused = card.IsDescendant(wxWindow::FindFocus());
+  open_in_.clear();
+  card.Forget();
+  FillBoard(/*stay=*/true);
+  if (focused) board_panel_->Focus();
+  return true;
+}
+
+std::optional<std::size_t> MainFrame::FindOpen() {
+  if (open_in_.empty()) return std::nullopt;
+  TaskCard& card = board_panel_->Card();
+  const auto task = board_.Again(open_in_, card.Seen());
+  const auto row = task ? board_.RowOf(open_in_, *task) : std::nullopt;
+  if (!row) return std::nullopt;
+  const auto& due = board_.Rows()[*row].task.task.due;
+  card.Update(*task, due ? Utf(DateLabel(*due, Now())) : wxString());
+  return row;
+}
+
+std::optional<DetailOutcome> MainFrame::ChangeOpen(const TaskDetails& seen,
+                                                   const DetailChange& change) {
+  if (!documents_->SaveAll()) return std::nullopt;
+  std::optional<DetailOutcome> outcome;
+  Guard([&] {
+    outcome = board_.Change(open_in_, seen, change, Now());
+    Report("");
+  });
+  adopting_ = true;
+  Guard([this] {
+    documents_->Adopt();
+  });
+  adopting_ = false;
+  return outcome;
+}
+
+void MainFrame::LoseTask(const wxString& typed) {
+  open_in_.clear();
+  RefreshSidebar();
+  board_panel_->Focus();
+  KeepTyped(typed);
+}
+
+void MainFrame::KeepTyped(const wxString& typed) {
+  if (typed.empty() || !wxTheClipboard->Open()) {
+    return Report(Tr("That task is not there any more"), /*warning=*/true);
+  }
+  wxTheClipboard->SetData(new wxTextDataObject(typed));
+  wxTheClipboard->Close();
+  Report(Tr("That task is not there any more. What you wrote can be pasted"),
+         /*warning=*/true);
+}
+
+TaskCard::Handlers MainFrame::CardHandlers() {
+  TaskCard::Handlers handlers;
+  handlers.change = [this](const TaskDetails& seen,
+                           const DetailChange& change) {
+    return ChangeOpen(seen, change);
+  };
+  handlers.gone = [this](const wxString& typed) {
+    LoseTask(typed);
+  };
+  handlers.date = [this] {
+    if (const auto row = FindOpen()) MoveTask(*row);
+  };
+  handlers.note = [this] {
+    const auto row = FindOpen();
+    if (!row) return;
+    const DueTask task = board_.Rows()[*row].task;
+    if (CloseTask()) GoToTask(task);
+  };
+  handlers.undo = [this] {
+    UndoTask();
+  };
+  handlers.close = [this] {
+    CloseTask();
+  };
+  handlers.resized = [this] {
+    if (board_open_ && !open_in_.empty()) FillBoard(/*stay=*/true);
+  };
+  return handlers;
 }
 
 void MainFrame::MoveTask(std::size_t row) {
@@ -470,7 +599,12 @@ bool MainFrame::BoardLetter(char letter) {
       TrashList();
       return true;
     case 'O':
-      OpenList();
+      if (const auto row = board_panel_->Current()) {
+        const DueTask task = board_.Rows()[*row].task;
+        if (CloseTask()) GoToTask(task);
+      } else {
+        OpenList();
+      }
       return true;
     default:
       return false;
@@ -479,9 +613,14 @@ bool MainFrame::BoardLetter(char letter) {
 
 void MainFrame::TaskMenu(std::size_t row) {
   if (board_.Rows().at(row).kind != TaskRow::Kind::kTask) return;
-  std::vector<Choice> choices = {{Tr("Open in Its Note"),
+  const DueTask task = board_.Rows()[row].task;
+  std::vector<Choice> choices = {{Tr("Open"),
                                   [this, row] {
-                                    ActOnRow(row);
+                                    ToggleTask(row);
+                                  }},
+                                 {Tr("Open in Its Note"),
+                                  [this, task] {
+                                    if (CloseTask()) GoToTask(task);
                                   }},
                                  {"", nullptr},
                                  {Tr("Set Date..."), [this, row] {
