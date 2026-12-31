@@ -11,6 +11,8 @@
 - Synchronizing with a disk that is disconnected meanwhile never deletes notes from your other
   devices.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
+- Searching the list finds notes whatever the accents and the order of the words, some of which may be in
+  the name and others in the text.
 
 ## 0.1.1
 

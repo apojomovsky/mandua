@@ -27,5 +27,9 @@ Status: accepted. The finder looks for words in another way, see
 7. A program that replaces a note while preserving both its size and an older
    modification time goes unnoticed until the cache is removed.
 8. An index with an older layout is discarded and rebuilt.
-9. With 10,000 notes already indexed, starting a search takes under 100 ms. The
+9. The list of the apps, and `search_notes` for agents, look for each word on its own: a note is found if
+   all are in its text or its path, in any order, without case or accents. In the text they match from the
+   start of a word, and in the path anywhere, so that *list* finds *shoppinglist*. A key takes under 50 ms
+   with 5,000 notes.
+10. With 10,000 notes already indexed, starting a search takes under 100 ms. The
    first build is not covered by this budget.
