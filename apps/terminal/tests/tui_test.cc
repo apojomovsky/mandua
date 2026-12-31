@@ -115,6 +115,10 @@ TEST_CASE("changes arriving from elsewhere are shown without losing edits") {
   tui->OnEvent(Event::CtrlS);
   REQUIRE(workspace.Read("a") == "theirs");
   REQUIRE(workspace.Read("a-conflict") == "mine changed again");
+  // It names the note that changed, though the copy is the open one.
+  tui->OnEvent(Event::ArrowRight);
+  CHECK(Draw(tui).find("Another program changed a. What you wrote") !=
+        std::string::npos);
 }
 
 TEST_CASE("quitting saves, and unmodified notes are left untouched") {

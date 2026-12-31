@@ -4777,13 +4777,15 @@ class Tui : public ftxui::ComponentBase {
   bool Save() {
     if (!Dirty()) return true;
     try {
+      const std::string before = tab_->session.Id();
       const auto result = tab_->session.Save(tab_->editor->Text());
       unsaved_.clear();
       if (result && result->conflict) {
         if (!chosen_.folder) chosen_.path = result->id;
         Relist();
-        notice_ = Tr("Changed on disk! Your version is in {0} (Esc to dismiss)",
-                     result->id);
+        notice_ = Tr("Another program changed {0}. What you wrote is in {1}",
+                     before, result->id) +
+                  " " + Tr("(Esc to dismiss)");
       }
       if (result && !dates_.empty() && saved_ != tab_->session.Id()) {
         // By date it goes to its place, once.

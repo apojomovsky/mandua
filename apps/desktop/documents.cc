@@ -550,11 +550,13 @@ bool Documents::Save(Document& document) {
   Editor& editor = document.Text();
   if (!editor.GetModify()) return true;
   try {
+    // Saving goes on in the copy, if there is one.
+    const std::string before = document.Id();
     const auto result = document.Session().Save(editor.Bytes());
     editor.SetSavePoint();
     if (result && result->conflict) {
       Retitle(document);
-      if (handlers_.conflict) handlers_.conflict(result->id);
+      if (handlers_.conflict) handlers_.conflict(before, result->id);
     }
     const bool mended = !std::exchange(document.trouble, {}).empty();
     if (handlers_.changed) handlers_.changed();
