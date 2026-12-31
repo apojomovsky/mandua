@@ -97,6 +97,8 @@
 - On the phone, what is found in a note is marked.
 - *Start when I log in*, in the settings of the desktop app, on Linux and Windows: it starts with only
   its icon and no window. Starting the app twice at once no longer opens it twice.
+- *Home* has no buttons at its foot: *Open another note...* follows the recent notes, also in the
+  terminal app, and the settings are a gear beside the connection.
 
 ## 0.1.1
 

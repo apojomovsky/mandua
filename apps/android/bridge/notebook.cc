@@ -263,6 +263,8 @@ const char* NameOf(TaskRow::Kind kind) {
       return "continue";
     case TaskRow::Kind::kNote:
       return "note";
+    case TaskRow::Kind::kFind:
+      break;
   }
   return "remark";
 }
@@ -1021,6 +1023,8 @@ class Notebook::Impl {
     for (std::size_t i = 0; i < board_.Rows().size(); ++i) {
       const auto& row = board_.Rows()[i];
       const auto& task = row.task.task;
+      // The magnifying glass does that, and it is the last one.
+      if (row.kind == TaskRow::Kind::kFind) continue;
       rows.push_back({{"kind", NameOf(row.kind)},
                       {"title", row.title},
                       {"when", row.when},

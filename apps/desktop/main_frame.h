@@ -430,6 +430,7 @@ class MainFrame : public wxFrame {
   NoteList* trash_list_ = nullptr;
   wxStaticText* trash_about_ = nullptr;
   IconButton* trash_button_ = nullptr;
+  IconButton* corner_settings_ = nullptr;
   IconButton* sort_button_ = nullptr;
   // What the message that is shown offers.
   wxString offered_;

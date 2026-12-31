@@ -68,6 +68,8 @@ struct TaskRow {
     kContinue,
     /** @brief A note that changed lately. */
     kNote,
+    /** @brief Finds any other note. */
+    kFind,
   };
 
   /** @brief Kind of row. */

@@ -467,6 +467,11 @@ void MainFrame::ShowConnection() {
     status_->SetItem(splitter_->IsSplit() ? std::nullopt
                                           : std::optional(shown));
     foot_->SetItem(std::move(shown));
+    // The two go together.
+    if (corner_settings_->IsShown() == splitter_->IsSplit()) {
+      corner_settings_->Show(!splitter_->IsSplit());
+      sheet_->Layout();
+    }
   };
   const wxString path = Utf(ShortPath(HostPath(root_, {})));
   // The usual folder needs no mention, except for who asks.
@@ -758,7 +763,7 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   empty_ = BuildEmptyState(panel);
   auto* board = BuildBoard(panel);
   auto* trash = BuildTrash(panel);
-  status_ = new Bar(panel, {&Theme::surface, 9.5, wxFONTWEIGHT_NORMAL, 26});
+  status_ = new Bar(panel, {&Theme::surface, 9.5, wxFONTWEIGHT_NORMAL, 28});
 
   status_->OnItemClick([this] {
     Guard([this] {
@@ -789,7 +794,16 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
   body->Add(board, 1, wxEXPAND);
   body->Add(trash, 1, wxEXPAND);
   body->Add(find_bar_, 0, wxEXPAND);
-  body->Add(status_, 0, wxEXPAND);
+  auto* foot = new wxBoxSizer(wxHORIZONTAL);
+  foot->Add(status_, 1);
+  corner_settings_ = new IconButton(panel, Icon::kSettings,
+                                    Hint(CommandId::kSettings), [this] {
+                                      Run(CommandOf(CommandId::kSettings));
+                                    });
+  corner_settings_->SetGround(&Theme::surface);
+  tools_.push_back(corner_settings_);
+  foot->Add(corner_settings_, 0, wxRIGHT, FromDIP(12));
+  body->Add(foot, 0, wxEXPAND);
   sheet_->SetContent(body);
   auto* row = new wxBoxSizer(wxHORIZONTAL);
   margin_ = row->AddSpacer(FromDIP(8));

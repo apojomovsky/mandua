@@ -812,10 +812,6 @@ msgstr "Próximas"
 msgid "Command Palette"
 msgstr "Paleta de comandos"
 
-#: apps/desktop/board_panel.cc
-msgid "Commands"
-msgstr "Comandos"
-
 #: apps/desktop/about_dialog.cc
 #: apps/terminal/tui.cc
 msgid "Commit"
@@ -2568,7 +2564,6 @@ msgstr "Abrir carpeta de notas"
 msgid "Open a Folder..."
 msgstr "Abrir una carpeta..."
 
-#: apps/desktop/board_panel.cc
 #: apps/desktop/main_frame.cc
 msgid "Open a Note"
 msgstr "Abrir una nota"
@@ -2576,6 +2571,10 @@ msgstr "Abrir una nota"
 #: apps/terminal/tui.cc
 msgid "Open another note first: splitting moves the tab shown"
 msgstr "Primero abre otra nota: al dividir, se mueve la pestaña actual"
+
+#: core/src/tasks_view.cc
+msgid "Open another note..."
+msgstr "Abrir otra nota..."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 #: apps/desktop/board.cc
@@ -3214,7 +3213,6 @@ msgid "Setting up asks for the connection code of the server, or for its token i
 msgstr "Para configurar la sincronización se pide el código de conexión del servidor, o su token si se indica una URL."
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
-#: apps/desktop/board_panel.cc
 #: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc
 #: core/include/mandua/commands.h

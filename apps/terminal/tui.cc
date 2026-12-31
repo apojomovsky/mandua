@@ -4316,6 +4316,7 @@ class Tui : public ftxui::ComponentBase {
     const auto& row = board_.Rows()[board_at_];
     if (row.kind == TaskRow::Kind::kFold) return board_.Fold(Now());
     if (row.kind == TaskRow::Kind::kMore) return ShowTasks({});
+    if (row.kind == TaskRow::Kind::kFind) return QuickOpen();
     const std::string id = row.task.id;
     LeaveBoard();
     query_.clear();
@@ -4480,6 +4481,9 @@ class Tui : public ftxui::ComponentBase {
       } else if (row.kind == Kind::kMore) {
         line =
             hbox({text("   " + row.title) | color(Colours().link), filler()});
+      } else if (row.kind == Kind::kFind) {
+        line = hbox({text("   " + row.title) | color(Colours().link), filler(),
+                     text("Ctrl+P ") | color(Colours().muted)});
       } else if (row.kind == Kind::kFold) {
         line = hbox({text(row.open ? " ▾ " : " ▸ "), text(row.title),
                      text("  " + row.when) | color(Colours().muted), filler()});

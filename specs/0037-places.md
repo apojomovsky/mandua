@@ -68,8 +68,10 @@ From top to bottom, on the desktop in two columns:
 
 - Without recent notes the home is one column over the whole width; two columns need
   notes to fill the second.
-- At the foot of the home on the desktop are three shortcuts that can be clicked:
-  *Open a Note*, *Commands* and *Settings*.
+- After the recent notes, *Open another note...* finds any other one, with its key beside it. It is
+  not there without recent notes. The phone has its magnifying glass instead.
+- The home has no buttons at its foot. On the desktop, *Settings* is a gear beside the connection,
+  in the corner of the sheet, as whenever the sidebar is hidden.
 - The phone has the logo in the bar of the home, and its large form in the greeting of
   the first day. The terminal greets on the first day with the name and *your second
   brain*.

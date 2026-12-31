@@ -83,7 +83,21 @@ shown() { xdotool getactivewindow getwindowname | grep -q "^$1"; }
 # It opens on the home, where Enter goes on with the last note.
 eventually shown Home
 shot home
+# The last row finds any other note, and the gear is in the corner.
+key End Return
+text "Boil"
 key Return
+eventually shown Boiler
+key alt+Home
+eventually shown Home
+click 1150 750
+eventually xdotool search --onlyvisible --name '^Settings$'
+key Escape
+eventually shown Home
+printf 'Garden/Balcony\n' >"$notes/.mandua/recent"
+key ctrl+g
+key alt+Home
+key Home Return
 eventually shown Garden/Balcony
 shot note
 key alt+Home

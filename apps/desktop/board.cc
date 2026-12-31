@@ -81,15 +81,6 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
   handlers.new_note = [this] {
     NewNote();
   };
-  handlers.open_note = [this] {
-    QuickOpenCommand();
-  };
-  handlers.commands = [this] {
-    OpenPalette(">");
-  };
-  handlers.settings = [this] {
-    SettingsCommand();
-  };
   handlers.undo = [this] {
     UndoTask();
   };
@@ -283,6 +274,8 @@ void MainFrame::ActOnRow(std::size_t row) {
       return FillBoard(/*stay=*/true);
     case TaskRow::Kind::kMore:
       return ShowTasks({});
+    case TaskRow::Kind::kFind:
+      return QuickOpenCommand();
     case TaskRow::Kind::kTask:
       return GoToTask(chosen.task);
     default:
