@@ -53,7 +53,16 @@ void MainFrame::CheckReminders() {
 
 #else
 
-void MainFrame::StartReminding() {}
+void MainFrame::StartReminding() {
+  // Nothing reminds yet, but the app can be started again.
+  listener_ = std::make_unique<Listener>(root_, [this](const std::string& tag) {
+    // Later, as the one that was started waits for the answer.
+    CallAfter([this, tag] {
+      ComeBack("");
+      if (!tag.empty()) OpenReminder(tag);
+    });
+  });
+}
 
 void MainFrame::CheckReminders() {}
 
