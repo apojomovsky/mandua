@@ -68,6 +68,10 @@ in its top row:
   Those that the next run settles are not told. `mandua sync` lists them all, and ends with 1.
 - The command *Sync Now* tries at once in any case, except in the terminal, which has one key for both.
 - What arrives is named, as in *Received Groceries*, and so is what was removed.
+- If another device deletes a note that is open, its tab closes and a message stays until dismissed:
+  *Plan was deleted on Pixel 8. It is in the trash*, with *Restore*, which brings it back on all
+  devices. A note that only changed its name says nothing. Without knowing who, it says *on another
+  device*.
 - When both versions of a note were kept, both apps say where the other one is until
   `Esc` is pressed.
 - On the desktop, pointing at it shows the server, the time of the last success and the error.

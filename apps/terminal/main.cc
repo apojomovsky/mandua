@@ -40,6 +40,8 @@ class SyncLabel {
     auto message = news_.Read(status);
     if (!message.text.empty()) message_.text = std::move(message.text);
     if (!message.notice.empty()) message_.notice = std::move(message.notice);
+    std::move(message.removals.begin(), message.removals.end(),
+              std::back_inserter(message_.removals));
     status_ = status;
   }
 

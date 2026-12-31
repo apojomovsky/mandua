@@ -43,6 +43,12 @@ class Versions {
    */
   Versions Changed(const std::string& device) const;
 
+  /** @brief Tells who made what another version does not include.
+   * @param before The other version.
+   * @return Identifier of the device; empty if there are several or none.
+   */
+  std::string Since(const Versions& before) const;
+
   /** @brief Writes them down.
    * @return Text.
    */

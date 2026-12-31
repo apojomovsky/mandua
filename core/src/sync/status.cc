@@ -152,9 +152,39 @@ std::string StatusLabel(const AutoStatus& status, bool automatic,
   return status.synced_at ? Ago(now - *status.synced_at) : Tr("Up to date");
 }
 
+std::optional<Taken> TakenAway(const std::vector<Removal>& removals,
+                               const std::vector<std::string>& closed) {
+  Taken taken;
+  const Removal* last = nullptr;
+  for (const auto& removal : removals) {
+    if (std::none_of(closed.begin(), closed.end(), [&](const auto& id) {
+          return removal.path == id + ".md";
+        })) {
+      continue;
+    }
+    last = &removal;
+    taken.deletions.push_back(removal.deletion);
+  }
+  if (last == nullptr) return std::nullopt;
+  if (taken.deletions.size() > 1) {
+    taken.text =
+        Tr("{0} open notes were deleted on another device. They are "
+           "in the trash",
+           taken.deletions.size());
+  } else if (last->by.empty()) {
+    taken.text = Tr("{0} was deleted on another device. It is in the trash",
+                    Name(last->path));
+  } else {
+    taken.text = Tr("{0} was deleted on {1}. It is in the trash",
+                    Name(last->path), last->by);
+  }
+  return taken;
+}
+
 SyncMessage SyncNews::Read(const AutoStatus& status) {
   SyncMessage message;
   if (!status.finished) return message;
+  message.removals = status.report.removals;
   const Report& report = status.report;
   if (status.state == AutoState::kFailed) {
     // Retries stay quiet unless somebody is waiting for the answer.

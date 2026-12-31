@@ -384,6 +384,8 @@ void MainFrame::TrashCommand() {
 }
 
 void MainFrame::RestoreCommand() {
+  // It is what the notice offers.
+  if (!taken_.empty()) return RestoreTaken();
   const auto restored = workspace_.RestoreLast();
   if (!restored) return Report(Tr("There is nothing to restore"));
   const wxString path = Utf(restored->path);

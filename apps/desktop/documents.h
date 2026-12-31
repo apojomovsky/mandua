@@ -266,6 +266,11 @@ class Documents : public wxPanel {
    */
   [[nodiscard]] std::vector<Document*> All() const;
 
+  /** @brief Gets which notes are open.
+   * @return Their ids.
+   */
+  [[nodiscard]] std::vector<std::string> Ids() const;
+
   /** @brief Gets the tabs sharing a pane, from left to right.
    * @param document Any tab of the pane.
    * @return Tabs of the pane.

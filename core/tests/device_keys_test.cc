@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -20,7 +21,9 @@
 #include "mandua/sync/http.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
+#include "mandua/trash.h"
 
 #include "known_server.h"
 #include "passing_remote.h"
@@ -723,6 +726,48 @@ TEST_CASE("what version 0.1.0 left goes on once the passphrase is given") {
   next.Join(sync::InviteDevice(all.laptop.Path()));
   next.Sync();
   CHECK(next.Read("a.md") == "a");
+}
+
+TEST_CASE("a note deleted elsewhere tells who did it, and can come back") {
+  Three all;
+  all.laptop.Write("Plan.md", "the plan");
+  all.laptop.Write("Old name.md", "the same text");
+  all.laptop.Write("Stays.md", "another");
+  all.laptop.Sync();
+  all.phone.Sync();
+  all.tablet.Sync();
+  fs::remove(all.phone.Path() / "Plan.md");
+  fs::rename(all.phone.Path() / "Old name.md",
+             all.phone.Path() / "New name.md");
+  all.phone.Sync();
+
+  const auto report = all.laptop.Sync();
+  CHECK(report.trashed.size() == 2);
+  // The other one only changed its name.
+  REQUIRE(report.removals.size() == 1);
+  const auto& removal = report.removals[0];
+  CHECK(removal.path == "Plan.md");
+  const auto devices = all.laptop.List();
+  const auto phone =
+      std::find_if(devices.begin(), devices.end(), [&](const auto& device) {
+        return device.id == all.phone.Id();
+      });
+  REQUIRE(phone != devices.end());
+  CHECK(removal.by == phone->name);
+
+  CHECK_FALSE(sync::TakenAway(report.removals, {"Another", "Old name"}));
+  const auto taken = sync::TakenAway(report.removals, {"Another", "Plan"});
+  REQUIRE(taken);
+  CHECK(taken->text ==
+        "Plan was deleted on " + phone->name + ". It is in the trash");
+  REQUIRE(taken->deletions.size() == 1);
+  REQUIRE(mandua::RestoreFromTrash(all.laptop.Path(), taken->deletions[0]));
+  all.laptop.Sync();
+  all.phone.Sync();
+  all.tablet.Sync();
+  for (const auto* each : {&all.laptop, &all.phone, &all.tablet}) {
+    CHECK(each->Read("Plan.md") == "the plan");
+  }
 }
 
 TEST_CASE("a code that was used opens nothing of the vault") {

@@ -675,6 +675,14 @@ void Documents::Retitle(Document& document) {
   RepaintTabs();
 }
 
+std::vector<std::string> Documents::Ids() const {
+  std::vector<std::string> ids;
+  for (const auto* document : All()) {
+    if (!document->Id().empty()) ids.push_back(document->Id());
+  }
+  return ids;
+}
+
 void Documents::Reload() {
   for (auto* document : All()) {
     Editor& editor = document->Text();

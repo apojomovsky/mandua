@@ -272,6 +272,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
              Tr("This note changed on disk. Your version is in \"{0}\" (Esc to "
                 "dismiss)",
                 Utf(copy));
+         taken_.clear();
          Report("");
          RefreshSidebar();
        },
@@ -382,9 +383,13 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
   if (status.progress) return;
   connection_ = status;
   ReadServer();
-  if (sync::ChangedLocalFiles(status.report)) ReloadExternalChanges();
   const auto news = news_.Read(status);
-  if (!news.notice.empty()) notice_ = Utf(news.notice);
+  removals_.insert(removals_.end(), news.removals.begin(), news.removals.end());
+  if (sync::ChangedLocalFiles(status.report)) ReloadExternalChanges();
+  if (!news.notice.empty()) {
+    notice_ = Utf(news.notice);
+    taken_.clear();
+  }
   if (!news.text.empty() || !news.notice.empty()) {
     Report(Utf(news.text), news.warning);
     passing_ = news.warning ? wxString() : message_;
@@ -393,6 +398,35 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
   clock_.Start(kClockPause);
   ShowConnection();
   UpdateState();
+}
+
+// Once the notes that another device deleted closed.
+void MainFrame::TellTaken() {
+  const auto closed = std::exchange(closed_, {});
+  const auto taken = sync::TakenAway(std::exchange(removals_, {}), closed);
+  if (!taken) return;
+  notice_ = Utf(taken->text) + " " + Tr("(Esc to dismiss)");
+  taken_ = taken->deletions;
+  status_->OnLinkClick([this] {
+    Guard([this] {
+      RestoreTaken();
+    });
+  });
+  Report("");
+}
+
+void MainFrame::RestoreTaken() {
+  notice_.clear();
+  std::optional<Restored> last;
+  for (const auto& deletion : std::exchange(taken_, {})) {
+    if (auto restored = workspace_.RestoreTrashed(deletion)) {
+      last = std::move(restored);
+      documents_->Open(last->path, /*preview=*/false);
+    }
+  }
+  RefreshSidebar();
+  Report(last ? Tr("Restored {0}", Utf(last->path))
+              : Tr("It is no longer in the trash"));
 }
 
 // Setting up may have changed it, so it is read again after every run.
@@ -1015,7 +1049,10 @@ void MainFrame::Report(const wxString& message, bool warning) {
   const bool offers =
       notice_.empty() && !message.empty() && message == offered_;
   if (!offers) offered_.clear();
-  status_->SetLink(offers ? offer_word_ : wxString());
+  const bool restores = trouble_.empty() && !notice_.empty() && !taken_.empty();
+  status_->SetLink(restores ? Tr("Restore")
+                   : offers ? offer_word_
+                            : wxString());
   // What is not saved is told until it is. A conflict notice stays until
   // dismissed, whatever else happens.
   if (!trouble_.empty()) {
@@ -1048,6 +1085,8 @@ void MainFrame::Report(const wxString& message, bool warning) {
 
 void MainFrame::Offer(const wxString& message, const wxString& word,
                       std::function<void()> action) {
+  // The notice stays, with what it offers.
+  if (!notice_.empty()) return Report(message);
   offered_ = message;
   offer_word_ = word;
   status_->OnLinkClick([this, action = std::move(action)] {
@@ -1644,7 +1683,14 @@ void MainFrame::ReloadExternalChanges() {
   if (reload_later_ || IsMissing(root_)) return;
   Guard([this] {
     workspace_.InvalidateIndex();
+    const auto before = documents_->Ids();
     documents_->Reload();
+    const auto open = documents_->Ids();
+    std::copy_if(before.begin(), before.end(), std::back_inserter(closed_),
+                 [&](const auto& id) {
+                   return std::find(open.begin(), open.end(), id) == open.end();
+                 });
+    TellTaken();
     const ListItem* selected = tree_->Current();
     const wxString folder =
         selected != nullptr && selected->kind == ListItem::Kind::kFolder
@@ -1718,6 +1764,7 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       if (document) document->Focus();
     } else if (!notice_.empty()) {
       notice_.clear();
+      taken_.clear();
       Report("");
     } else {
       event.Skip();

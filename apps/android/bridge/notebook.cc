@@ -1294,6 +1294,8 @@ class Notebook::Impl {
         changed_ = changed_ || sync::ChangedLocalFiles(status.report);
         const auto news = news_.Read(status);
         if (!news.text.empty() || !news.notice.empty()) message_ = news;
+        removals_.insert(removals_.end(), news.removals.begin(),
+                         news.removals.end());
       }
     }
     listener_("sync");
@@ -1303,6 +1305,18 @@ class Notebook::Impl {
     const bool connected = sync::DeviceJob(root_).ready();
     const std::lock_guard lock(status_mutex_);
     const bool idle = status_.state == sync::AutoState::kIdle;
+    constexpr std::string_view ending = ".md";
+    Json removals = Json::array();
+    for (const auto& removal : std::exchange(removals_, {})) {
+      if (!removal.path.ends_with(ending)) continue;
+      const auto id =
+          removal.path.substr(0, removal.path.size() - ending.size());
+      if (const auto taken = sync::TakenAway({removal}, {id})) {
+        removals.push_back({{"id", id},
+                            {"text", taken->text},
+                            {"deletion", removal.deletion}});
+      }
+    }
     Json state = {{"connected", connected},
                   {"mustConnect", sync::MustConnect(root_)},
                   {"state", NameOf(status_.state)},
@@ -1320,6 +1334,7 @@ class Notebook::Impl {
                   {"warning", message_.warning},
                   {"notice", message_.notice},
                   {"changedFiles", changed_},
+                  {"removals", removals},
                   {"told", sync::Describe(status_)}};
     // These are told once.
     message_ = {};
@@ -1517,6 +1532,7 @@ class Notebook::Impl {
   std::mutex status_mutex_;
   sync::AutoStatus status_;
   sync::SyncNews news_;
+  std::vector<sync::Removal> removals_;
   sync::SyncMessage message_;
   std::string progress_;
   bool changed_ = false;

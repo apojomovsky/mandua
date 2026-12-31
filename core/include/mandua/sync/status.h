@@ -71,7 +71,26 @@ struct SyncMessage {
   bool warning = false;
   /** @brief What to keep on screen until the user has seen it; may be empty. */
   std::string notice;
+  /** @brief What other devices deleted, for TakenAway(). */
+  std::vector<Removal> removals;
 };
+
+/** @brief Notes that were open and another device deleted. */
+struct Taken {
+  /** @brief What to keep on screen until the user has seen it. */
+  std::string text;
+  /** @brief Their deletions, to restore them. */
+  std::vector<std::string> deletions;
+};
+
+/** @brief Tells about notes that closed because another device deleted them.
+ * @param removals What was deleted.
+ * @param closed Ids of the notes that closed.
+ * @return Nothing if none of them was deleted.
+ */
+[[nodiscard]] std::optional<Taken> TakenAway(
+    const std::vector<Removal>& removals,
+    const std::vector<std::string>& closed);
 
 /** @brief Decides what is worth telling, so that every interface says the same.
  */
