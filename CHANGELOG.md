@@ -72,6 +72,8 @@
 - On the desktop, the form of dates keeps its button on the screen with very large text, and the rest scrolls.
 - *Table...* creates a table in a grid, and a click or a tap on a cell of a table opens it there, to write in it
   and to add, move or delete rows and columns. The arrows still go into its Markdown.
+- On the phone, a screen reader reads the text of the note that is edited, ticks the task at the cursor, and says
+  which tasks are done or overdue and the whole date of each day. Diagrams have buttons to zoom.
 
 ## 0.1.1
 

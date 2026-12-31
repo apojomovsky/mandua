@@ -1,12 +1,15 @@
 package app.mandua.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
@@ -97,6 +101,22 @@ fun DiagramScreen(actions: Actions, place: Place.Diagram) {
                     .padding(12.dp),
                 contentScale = ContentScale.Fit,
             )
+            // For who has one finger, or none, to touch with.
+            Row(
+                Modifier.align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(LocalColours.current.raised.shown)
+            ) {
+                fun by(change: Float) {
+                    val scale = (zoom * change).coerceIn(1f, 8f)
+                    go(move * (scale / zoom), scale)
+                }
+                SignButton(R.drawable.icon_less, tr("Zoom Out"), enabled = zoom > 1f) {
+                    by(1 / 1.5f)
+                }
+                SignButton(R.drawable.icon_add, tr("Zoom In"), enabled = zoom < 8f) { by(1.5f) }
+            }
         }
     }
 }
