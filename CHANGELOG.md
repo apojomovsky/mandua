@@ -62,6 +62,7 @@
 - On the desktop, the settings are in sections, so that nothing is out of sight.
 - `Enter` in an empty item or quote leaves a blank line, so that what you write next is not part of it in
   other programs either.
+- On the phone, the text below a diagram is no longer drawn over its lines while you edit it.
 
 ## 0.1.1
 

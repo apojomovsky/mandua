@@ -14,6 +14,7 @@ import android.text.InputType
 import android.text.Spannable
 import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.LineHeightSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -276,7 +277,9 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         ) {
             ++end
         }
-        for (i in begin until placed.size - end) text.removeSpan(placed[i].second)
+        val height = layout?.height
+        val gone = placed.subList(begin, placed.size - end)
+        gone.forEach { text.removeSpan(it.second) }
         val added =
             wanted.subList(begin, wanted.size - end).map {
                 text.setSpan(
@@ -289,7 +292,17 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
                 it to it.decoration
             }
         placed = placed.subList(0, begin) + added + placed.subList(placed.size - end, placed.size)
+        if ((gone + added).any { it.second is LineHeightSpan } || layout?.height != height) {
+            drawAgain()
+        }
     }
+
+    /**
+     * Android keeps what it drew of a long text in blocks, and does not move those that follow a
+     * change if there are as many lines as before, though some may be higher now. There is no
+     * shadow, but this is the way to have all blocks drawn again.
+     */
+    private fun drawAgain() = setShadowLayer(0f, 0f, 0f, 0)
 
     // The row with the cursor, or else the first one on the screen, stays where it is.
     private fun keepingPlace(work: () -> Unit) {
