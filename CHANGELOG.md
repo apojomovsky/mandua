@@ -22,6 +22,7 @@
 - The window of the desktop closes at once, also if the always-on device does not answer.
 - Searching the list finds notes whatever the accents and the order of the words, some of which may be in
   the name and others in the text.
+- *Find in Note* on the desktop brings what it found into view.
 
 ## 0.1.1
 

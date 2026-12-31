@@ -39,6 +39,10 @@ mkdir -p "$notes/.mandua" "$shots"
 {
   echo "# Long"
   for i in $(seq 1 200); do printf '\nLine %s with **bold** text\n' "$i"; done
+  # One paragraph taller than the window.
+  printf '\n'
+  for i in $(seq 1 900); do printf 'word%s ' "$i"; done
+  echo
 } >"$notes/a.md"
 for i in $(seq 10 70); do echo "x" >"$notes/n$i.md"; done
 printf 'a\na\n' >"$notes/.mandua/session"
@@ -86,7 +90,7 @@ sleep 0.5
 wanted=$(grep -c "" "$notes/a.md")
 line=$(grep -n '!$' "$notes/a.md" | cut -d: -f1)
 [ "$line" = 13 ] || fail "typed on line ${line:-none}, not where the click was"
-[ "$wanted" = 401 ] || fail "lines were lost"
+[ "$wanted" = 403 ] || fail "lines were lost"
 shot 4-typed
 
 xdotool mousemove 100 400
@@ -114,6 +118,34 @@ xdotool key Home
 sleep 0.6
 shot 9-home
 cmp -s "$shots/8-end.png" "$shots/9-home.png" && fail "End and Home do nothing"
+
+# What is found shows, from the formatted text too, and a third from the top.
+selection="#553028"
+found() {
+  sleep 0.6
+  shot "$1"
+  # Rows of the note, without the tabs above and the bar to search below.
+  place=$(convert "$shots/$1.png" -crop 800x560+300+130 +repage \
+    -fill black +opaque "$selection" -fill white -opaque "$selection" \
+    -format '%@' info: | cut -d+ -f3)
+  { [ "$place" -gt "$2" ] && [ "$place" -lt "$3" ]; } ||
+    fail "$1: what was found is at ${place:-nowhere}"
+}
+xdotool key ctrl+f
+sleep 0.5
+xdotool type --delay 30 "Line 150 with"
+found 10-found 90 270
+xdotool key ctrl+a
+xdotool type --delay 30 "word700 "
+found 11-wrapped 90 270
+# Backward, and around the beginning.
+xdotool key ctrl+a
+xdotool type --delay 30 "Line 60 with"
+found 12-around 90 270
+xdotool key ctrl+a
+xdotool type --delay 30 "with"
+for _ in $(seq 1 30); do xdotool key --delay 20 shift+Return; done
+found 14-backward 0 540
 
 kill "$pid"
 wait "$pid" || fail "the app did not close cleanly"

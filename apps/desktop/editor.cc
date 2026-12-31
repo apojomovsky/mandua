@@ -1191,6 +1191,18 @@ void Editor::Uncover(std::size_t position) {
   });
 }
 
+void Editor::Reveal(std::size_t begin, std::size_t end) {
+  SetSelection(static_cast<int>(begin), static_cast<int>(end));
+  // A picture may give way to its source, which moves the rest.
+  ShowLive();
+  const int row = PixelOf(begin);
+  const int height = scroller_->GetClientSize().GetHeight();
+  const int above = row - scroller_->Position();
+  if (above < 0 || above + TextHeight(0) > height) {
+    scroller_->MoveTo(row - height / 3);
+  }
+}
+
 std::string Editor::Bytes() {
   const auto raw = GetTextRaw();
   return std::string(raw.data(), static_cast<std::size_t>(GetTextLength()));
@@ -1228,7 +1240,8 @@ bool Editor::Find(const wxString& needle, bool forward) {
       forward ? search(GetSelectionEnd(), length) || search(0, length)
               : search(GetSelectionStart(), 0) || search(length, 0);
   if (!found) return false;
-  SetSelection(GetTargetStart(), GetTargetEnd());
+  Reveal(static_cast<std::size_t>(GetTargetStart()),
+         static_cast<std::size_t>(GetTargetEnd()));
   return true;
 }
 

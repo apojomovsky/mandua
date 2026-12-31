@@ -74,6 +74,14 @@ class Editor : public wxStyledTextCtrl {
    */
   void Uncover(std::size_t position);
 
+  /** @brief Selects a part and brings it into view.
+   *
+   * What shows already stays where it is.
+   * @param begin First byte of the note.
+   * @param end Byte after the last one.
+   */
+  void Reveal(std::size_t begin, std::size_t end);
+
   /** @brief Gets where something is.
    * @param position Byte of the note.
    * @return Pixels from the start of the note to its row.
