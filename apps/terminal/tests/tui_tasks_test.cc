@@ -488,6 +488,11 @@ TEST_CASE("places: tasks have lists, with no need of a date") {
   CHECK(Says(bench, "Moved to House"));
   Type(bench.tui, "u");
   CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
+  bench.Press(Event::Delete);
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n");
+  CHECK(Says(bench, "Deleted Buy a shelf"));
+  bench.Press(Event::CtrlZ);
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
   Type(bench.tui, "m");
   Type(bench.tui, "Garden");
   bench.Press(Event::Return);

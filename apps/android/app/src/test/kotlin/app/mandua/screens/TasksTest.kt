@@ -139,6 +139,10 @@ class TasksTest : Screen() {
         send(tagged("newTask"))
         text("Paint the door")
         picture("aList")
+        menuOf("Paint the door", "Delete Task")
+        gone(hasText("Paint the door"))
+        tap("Undo")
+        text("Paint the door")
         // Its file is not among the notes.
         place("Notes")
         text("Trip")

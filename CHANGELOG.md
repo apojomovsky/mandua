@@ -37,6 +37,9 @@
 - On Windows, a note that stays out because of its name is told by that name.
 - *Save Recovery Sheet...*, where the recovery key is shown, makes a page to print, with the key and how
   to use it.
+- On the phone, *Find* or the settings opened right after leaving a note no longer close by themselves.
+- Tasks can be deleted from their lists, and brought back. One that is added or moved out of sight says where it went.
+- On the phone, the question about notifications waits until you finish typing.
 - Links to notes that do not exist yet look dimmed, and following one says that it created the note and
   offers *Undo*.
 

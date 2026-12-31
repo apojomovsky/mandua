@@ -72,6 +72,7 @@ data class OpenNote(
  *
  * @property lasting whether it stays until it was seen.
  * @property undo the deletion that it is about, which can be restored.
+ * @property task whether it is about a deleted task, which can be brought back.
  */
 data class Message(
     val text: String,
@@ -80,6 +81,7 @@ data class Message(
     val undo: String = "",
     /** A note that a link has just made, and where the link is, to take it back. */
     val made: Pair<String, String>? = null,
+    val task: Boolean = false,
 )
 
 // Milliseconds that typing without a pause puts off saving, at most.
@@ -270,8 +272,11 @@ class Model(
     private fun changeTasks(work: Notebook.() -> Board) = change {
         val now = core { work() }
         _tasks.value = now
+        // Another change would be the one undone.
+        _message.value?.let { if (it.task) told(it) }
         remindSoon()
         if (!now.found) say(tr("That task is not there any more"))
+        else if (now.where.isNotEmpty()) say(tr("Moved to {0}", now.where))
     }
 
     fun tick(row: Int, task: DueRow) = changeTasks { tickTask(row, task) }
@@ -292,9 +297,8 @@ class Model(
     fun addTask(text: String) = change {
         val now = core { addTask(text) }
         _tasks.value = now
-        // It may be out of sight.
-        if (now.scope.kind == "home" || now.scope.kind == "upcoming")
-            say(tr("Added to {0}", now.added))
+        _message.value?.let { if (it.task) told(it) }
+        if (now.where.isNotEmpty()) say(tr("Added to {0}", now.where))
         loadTree()
     }
 
@@ -307,6 +311,15 @@ class Model(
     }
 
     fun undoTask() = changeTasks { undoTask() }
+
+    /** Deletes a task, and offers to bring it back. */
+    fun deleteTask(row: Int, task: DueRow) = change {
+        val now = core { deleteTask(row, task) }
+        _tasks.value = now
+        remindSoon()
+        if (now.found) _message.value = Message(tr("Deleted {0}", task.title), task = true)
+        else say(tr("That task is not there any more"))
+    }
 
     fun foldTasks() = changeTasks { foldTasks() }
 

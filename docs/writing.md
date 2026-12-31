@@ -41,6 +41,7 @@ written in the list that you see. It needs neither a note nor a date.
 
 - *New Task...* (`Alt+N`) adds one from anywhere. Without a date it has none, except in *Today*.
 - *Move Task to List...* takes a task to another list, with what is indented below it.
+- *Delete Task* deletes it, also with what is below. *Undo* brings it back.
 - A line of a checklist in an ordinary note is a task once it has a date. It stays in its note,
   whose name is beside it. Without a date, it is only a line of that note.
 

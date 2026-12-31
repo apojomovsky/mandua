@@ -12,6 +12,7 @@ import app.mandua.editor.NoteEditor
 import app.mandua.editor.TextLook
 import java.io.File
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
@@ -138,6 +139,22 @@ class NotesTest : Screen() {
         until("the keyboard was asked to go") {
             !shadowOf(rule.activity.getSystemService(InputMethodManager::class.java))
                 .isSoftInputVisible
+        }
+    }
+
+    @Test
+    fun `what is opened after leaving a note stays open`() {
+        newNote("Many")
+        // So that reading the list again takes long.
+        for (i in 1..4000) File(rule.activity.filesDir, "notes/n$i.md").writeText("x")
+        press("Back")
+        press("Find")
+        write(tagged("query"), "Fish")
+        text("Create \"Fish\"")
+        val end = System.currentTimeMillis() + 3_000
+        until("enough time passes") {
+            assertTrue("It was closed", there(tagged("query")))
+            System.currentTimeMillis() > end
         }
     }
 

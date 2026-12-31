@@ -246,6 +246,8 @@ class Actions(
             // What could not be saved stays on the screen.
             model.leave().join()
             if (model.note.value != null) return@launch
+            // The list was already in sight, and the user may have gone on from there.
+            if (places.here != Place.Note && places.here !in roots) return@launch
             if (toList) places.go(Place.Notes) else places.leaveNote()
         }
     }
@@ -311,6 +313,7 @@ class Actions(
             Command.NewTask,
             Command.NewList,
             Command.FileTask,
+            Command.DeleteTask,
             Command.Rename,
             Command.Trash,
             Command.Duplicate,

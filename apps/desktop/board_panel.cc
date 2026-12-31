@@ -428,6 +428,8 @@ void BoardPanel::HandleKey(wxKeyEvent& event) {
     case WXK_RETURN:
     case WXK_NUMPAD_ENTER:
       return open();
+    case WXK_DELETE:
+      return handlers_.remove();
     case WXK_TAB:
       return add_->SetFocus();
     default:

@@ -65,7 +65,9 @@ private fun AskToNotify(actions: Actions) {
     val settings by actions.model.settings.collectAsState()
     var asked by remember { mutableStateOf(actions.askedToNotify) }
     val calm = actions.places.here in roots
-    if (!reminds || !settings.reminders || actions.notifies || asked || !calm) return
+    // Not over what somebody is writing.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    if (!reminds || !settings.reminders || actions.notifies || asked || !calm || typing) return
     ConfirmDialog(
         tr("You have tasks with an hour. Let Mandu'a remind you of them?"),
         tr("Allow Notifications"),
@@ -99,14 +101,16 @@ fun App(actions: Actions) {
     LaunchedEffect(message) {
         val now = message ?: return@LaunchedEffect
         val long =
-            if (now.warning || now.undo.isNotEmpty() || now.made != null) SnackbarDuration.Long
+            if (now.warning || now.undo.isNotEmpty() || now.task || now.made != null)
+                SnackbarDuration.Long
             else SnackbarDuration.Short
         val answer =
             snackbar.showSnackbar(
                 now.text,
                 actionLabel =
                     when {
-                        now.undo.isEmpty() && now.made == null -> null
+                        now.task || now.made != null -> Command.Undo.title
+                        now.undo.isEmpty() -> null
                         now.lasting -> tr("Restore")
                         else -> Command.Undo.title
                     },
@@ -116,6 +120,7 @@ fun App(actions: Actions) {
         model.told(now)
         if (answer == SnackbarResult.ActionPerformed) {
             if (now.made != null) model.unmake(now.made.first, now.made.second)
+            else if (now.task) model.undoTask()
             else model.restore(listOf(now.undo)) { actions.revealed = it }
         }
     }

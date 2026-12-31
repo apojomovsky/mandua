@@ -64,6 +64,8 @@ enum class CommandId : std::uint8_t {
   kSetDate,
   /** @brief Asks which list the selected task goes to. */
   kFileTask,
+  /** @brief Deletes the selected task. */
+  kDeleteTask,
   kQuote,
   kToggleTask,
   kPalette,
@@ -235,6 +237,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kTasks, "Checklist"},
     {CommandId::kSetDate, "Set Date..."},
     {CommandId::kFileTask, "Move Task to List..."},
+    {CommandId::kDeleteTask, "Delete Task"},
     {CommandId::kQuote, "Quote"},
     {CommandId::kToggleTask,
      "Tick or Untick Task",
