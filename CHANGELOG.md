@@ -58,6 +58,7 @@
 - In the terminal, the cursor is on the selected row of each list, for screen readers and magnifiers.
 - Errors speak of your notes and your always-on device, not of vaults, servers and directories. A note
   that another program changed is told in the same words in every app.
+- A PDF read aloud says which tasks are done, and which language it is in.
 
 ## 0.1.1
 
