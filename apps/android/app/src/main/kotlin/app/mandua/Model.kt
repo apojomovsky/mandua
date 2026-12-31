@@ -870,6 +870,17 @@ class Model(
         readSetup()
     }
 
+    /** Makes the page with the recovery key in an own [folder], emptied before. */
+    fun recoverySheet(folder: File, done: (File) -> Unit) = change {
+        done(
+            core {
+                folder.deleteRecursively()
+                folder.mkdirs()
+                recoverySheet(folder)
+            }
+        )
+    }
+
     fun endSetup() = change {
         _setup.value = null
         core { endSetup() }

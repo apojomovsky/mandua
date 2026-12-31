@@ -86,7 +86,7 @@ if(WIN32)
   set_target_properties(merman PROPERTIES IMPORTED_IMPLIB "${MERMAN}"
                         IMPORTED_LOCATION "${MANDUA_ENGINE}/lib/merman_ffi.dll")
 endif()
-add_library(mandua_diagram ${kind} src/diagram.cc src/pdf.cc src/pdf_format.cc)
+add_library(mandua_diagram ${kind} src/diagram.cc src/pdf.cc src/pdf_format.cc src/recovery_sheet.cc)
 set_target_properties(mandua_diagram PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(mandua_diagram SYSTEM PRIVATE "${MERMAN_INCLUDE}")
 target_link_libraries(mandua_diagram PUBLIC mandua_shared PRIVATE merman nlohmann_json::nlohmann_json)

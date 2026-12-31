@@ -49,6 +49,7 @@
 #include "mandua/pane_layout.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
+#include "mandua/recovery_sheet.h"
 #include "mandua/saving_pause.h"
 #include "mandua/settings.h"
 #include "mandua/sync/joiner.h"
@@ -2200,6 +2201,23 @@ class Tui : public ftxui::ComponentBase {
     profile_ = pdf::LastProfile(workspace_.Root());
   }
 
+  pdf::Exporter& SharedExporter() {
+    std::error_code ignored;
+    if (!exporter_) {
+      exporter_ = std::make_unique<pdf::Exporter>(
+          pdf::FontsOf(std::filesystem::read_symlink("/proc/self/exe", ignored)
+                           .parent_path()));
+    }
+    return *exporter_;
+  }
+
+  // Never over another one, which may be of other notes.
+  std::filesystem::path SaveSheet(const std::string& key) {
+    const auto path = RecoverySheetPath();
+    SaveRecoverySheet(SharedExporter(), key, workspace_.Root(), path);
+    return path;
+  }
+
   void ExportPdf() {
     const auto path = pdf::PathOf(name_text_, target_.path);
     std::error_code ignored;
@@ -2210,14 +2228,9 @@ class Tui : public ftxui::ComponentBase {
     }
     const auto text = workspace_.Read(target_.path);
     if (!text) throw std::runtime_error(Tr("This note is no longer there"));
-    if (!exporter_) {
-      exporter_ = std::make_unique<pdf::Exporter>(
-          pdf::FontsOf(std::filesystem::read_symlink("/proc/self/exe", ignored)
-                           .parent_path()));
-    }
     const auto document =
-        exporter_->Export({workspace_.Root(), target_.path, *text},
-                          pdf::FormatOf(profile_, workspace_.Root()));
+        SharedExporter().Export({workspace_.Root(), target_.path, *text},
+                                pdf::FormatOf(profile_, workspace_.Root()));
     pdf::Save(path, document);
     RememberExportFolder(path.parent_path());
     RememberExportProfile(pdf::NameOf(profile_).key);
@@ -2601,7 +2614,10 @@ class Tui : public ftxui::ComponentBase {
     status_.clear();
     panel_ = std::make_shared<SetupPanel>(
         workspace_.Root(), purpose,
-        SetupPanel::Host{host_.wake, host_.request, host_.copy, host_.sync});
+        SetupPanel::Host{host_.wake, host_.request, host_.copy, host_.sync,
+                         [this](const std::string& key) {
+                           return SaveSheet(key);
+                         }});
     Add(panel_);
     back_ = Editing() ? Mode::kEditor : Mode::kList;
     mode_ = Mode::kSetup;
