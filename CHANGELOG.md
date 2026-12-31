@@ -87,6 +87,7 @@
   starting it again shows the window that is open.
 - On the desktop, a screen reader says what each field, list, tab and setting is, and `Tab` no longer stops at
   lines and buttons that do nothing with the keyboard.
+- On the phone, pulling a list down synchronizes.
 
 ## 0.1.1
 

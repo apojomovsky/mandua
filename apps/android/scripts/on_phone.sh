@@ -201,6 +201,7 @@ test_app_connected() {
   on_computer sync >/dev/null
   on_computer show "From the phone" | grep -q "Hello again" ||
     fail "what the phone restored did not come back"
+  journey -e class app.mandua.journeys.SyncTest#b_pulls
   journey -e class app.mandua.journeys.SyncTest#b_namesDevices
   journey -e class app.mandua.journeys.SyncTest#b_removesADevice
   if on_computer sync >/dev/null 2>&1; then fail "a removed device synchronizes"; fi

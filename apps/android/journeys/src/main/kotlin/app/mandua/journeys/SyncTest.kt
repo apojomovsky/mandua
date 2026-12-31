@@ -85,6 +85,23 @@ class SyncTest : Phone() {
         see(By.textStartsWith("Up to date"), 30)
     }
 
+    /** Pulling a list down synchronizes. */
+    @Test
+    fun b_pulls() {
+        for ((name, list) in listOf("Home" to "home", "Notes" to "notes", "TaskLists" to "tasks")) {
+            place(name)
+            see(By.res(list))
+            // Slowly, as a quick one is over before it is seen.
+            val area = see(By.res(list)).visibleBounds
+            device.swipe(area.centerX(), area.top + 20, area.centerX(), area.bottom - 20, 60)
+            see(By.res("pulling"))
+            if (name == "Home") picture("pulling")
+            gone(By.res("pulling"))
+        }
+        place("Home")
+        see(By.textStartsWith("Up to date"))
+    }
+
     /** The phone and the computer are there, and the phone gets another name. */
     @Test
     fun b_namesDevices() {

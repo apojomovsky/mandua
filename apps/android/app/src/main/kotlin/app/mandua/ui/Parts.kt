@@ -1,6 +1,8 @@
 package app.mandua.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -13,12 +15,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +45,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.mandua.Command
 import app.mandua.R
 import app.mandua.core.tr
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /** What goes at the top of a screen; the home shows the logo before its name. */
 @Composable
@@ -71,6 +81,41 @@ fun Bar(
             overflow = TextOverflow.MiddleEllipsis,
         )
         actions()
+    }
+}
+
+/** Pulling [content], a list, synchronizes; without another device it does nothing. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ColumnScope.Pulled(actions: Actions, content: @Composable () -> Unit) {
+    val sync by actions.model.sync.collectAsState()
+    var pulled by remember { mutableStateOf(false) }
+    // The synchronizations that nobody asked for are not told here.
+    LaunchedEffect(pulled) {
+        if (!pulled) return@LaunchedEffect
+        // It may begin a little later, and be over before anybody saw it.
+        delay(700)
+        actions.model.sync.first { it.state != "syncing" }
+        pulled = false
+    }
+    val state = rememberPullToRefreshState()
+    val colours = LocalColours.current
+    Box(
+        Modifier.weight(1f).fillMaxWidth().pullToRefresh(pulled, state, enabled = sync.connected) {
+            pulled = true
+            actions.run(Command.Sync)
+        }
+    ) {
+        content()
+        if (sync.connected) {
+            PullToRefreshDefaults.Indicator(
+                state,
+                pulled,
+                Modifier.align(Alignment.TopCenter).testTag(if (pulled) "pulling" else "pull"),
+                containerColor = colours.raised.shown,
+                color = colours.accent.shown,
+            )
+        }
     }
 }
 

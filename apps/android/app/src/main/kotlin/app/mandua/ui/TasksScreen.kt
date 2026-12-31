@@ -95,8 +95,10 @@ fun TasksScreen(actions: Actions) {
             ListMenu(actions, board.entries.find { it.scope == board.scope }) { wanted = it }
         }
         Lists(board) { model.showTasks(it) }
-        LazyColumn(Modifier.weight(1f).testTag("tasks")) {
-            itemsIndexed(board.rows) { i, row -> BoardRow(actions, i, row) { wanted = it } }
+        Pulled(actions) {
+            LazyColumn(Modifier.fillMaxSize().testTag("tasks")) {
+                itemsIndexed(board.rows) { i, row -> BoardRow(actions, i, row) { wanted = it } }
+            }
         }
         OutlinedTextField(
             text,
@@ -146,15 +148,19 @@ fun HomeScreen(actions: Actions) {
             if (sync.state == "failed" && !actions.reachesHome) {
                 HomeBlocked(actions, Modifier.padding(horizontal = 20.dp))
             }
-            LazyColumn(
-                Modifier.weight(1f).testTag("home"),
-                // The button does not cover the last ones.
-                contentPadding = PaddingValues(bottom = 96.dp),
-            ) {
-                if (board.welcome) {
-                    item { Welcome(actions) }
-                } else {
-                    itemsIndexed(board.rows) { i, row -> BoardRow(actions, i, row) { wanted = it } }
+            Pulled(actions) {
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("home"),
+                    // The button does not cover the last ones.
+                    contentPadding = PaddingValues(bottom = 96.dp),
+                ) {
+                    if (board.welcome) {
+                        item { Welcome(actions) }
+                    } else {
+                        itemsIndexed(board.rows) { i, row ->
+                            BoardRow(actions, i, row) { wanted = it }
+                        }
+                    }
                 }
             }
         }

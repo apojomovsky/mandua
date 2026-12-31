@@ -9,6 +9,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import app.mandua.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -238,6 +240,21 @@ class TasksTest : Screen() {
         val date = see(named("21:00")).fetchSemanticsNode().boundsInRoot
         picture("largeTasks")
         assertTrue("$title $date", date.top >= title.bottom)
+    }
+
+    /** Alone, there is nobody to synchronize with, and nothing is offered. */
+    @Test
+    fun `pulling a list of a phone that is alone does nothing`() {
+        newNote("Alone")
+        press("Back")
+        val lists = listOf("Home" to "home", "Notes" to "notes", "TaskLists" to "tasks")
+        for ((name, list) in lists) {
+            place(name)
+            see(tagged(list)).performTouchInput { swipeDown() }
+            rule.waitForIdle()
+            assertFalse(there(tagged("pull") or tagged("pulling")))
+            see(tagged(list))
+        }
     }
 
     /** With the keyboard open there is still text to see. */
