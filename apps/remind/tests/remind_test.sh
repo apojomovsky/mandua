@@ -141,6 +141,36 @@ eventually test -s "$work/other/.mandua/reminders"
 echo "- [ ] Elsewhere $(at now)" >"$work/other/There.md"
 eventually grep -q Elsewhere "$said"
 
+# The notes are on a disk that is not there yet when the session begins.
+"$build/mandua-remind" off >/dev/null
+eventually stopped
+mv "$work/other" "$work/unplugged"
+"$build/mandua-remind" on >/dev/null
+sleep 1
+one || fail "it did not wait for its folder"
+[ ! -e "$work/other" ] || fail "it made the folder"
+echo "- [ ] Plugged $(at now)" >"$work/unplugged/Disk.md"
+mv "$work/unplugged" "$work/other"
+tries=0
+until grep -q Plugged "$said"; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 100 ] || fail "it did not see its folder come back"
+  sleep 0.1
+done
+# Turned off while it waits, it does not stay.
+"$build/mandua-remind" off >/dev/null
+eventually stopped
+mv "$work/other" "$work/unplugged"
+"$build/mandua-remind" on >/dev/null
+sleep 1
+one || fail "it did not wait again"
+"$build/mandua-remind" off >/dev/null
+sleep 6
+stopped || fail "it waits although it is off"
+mv "$work/unplugged" "$work/other"
+"$build/mandua-remind" on >/dev/null
+eventually one
+
 "$build/mandua" remind off | grep -q "only while" || fail "it did not turn off"
 eventually stopped
 [ ! -e "$entry" ] || fail "its entry is still there"
