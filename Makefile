@@ -105,7 +105,7 @@ help:
 	  'sync-test  Drive the server and two devices end to end' \
 	  'lint       Check C++ formatting, texts and personal details in Docker' \
 	  'format     Reformat C++ and Kotlin sources; the Git hook does it by itself' \
-	  'tidy       Run clang-tidy and naming checks in Docker (FILES=regex for some)' \
+	  'tidy       Run clang-tidy and naming checks in Docker (FILES="regex..." for some)' \
 	  'docs       Check public API documentation in Docker' \
 	  'check      Run formatting, documentation, tests, tidy and the smoke tests' \
 	  'clean      Remove project build output (retains dependency cache)' \
@@ -307,9 +307,16 @@ docs: image
 
 # FILES counts only if somebody gives it: what it has by itself is for the desktop app.
 tidy: TIDY_FILES = $(if $(filter file,$(origin FILES)),,$(FILES))
+# Several with spaces between them are a choice.
+tidy: SPACE := $(subst ,, )
+tidy: TIDY_PATTERN = $(if $(TIDY_FILES),($(subst $(SPACE),|,$(strip $(TIDY_FILES)))),(core|apps)/)
 # Of what the build makes it only reads one header.
 tidy: configure
-	$(DOCKER_RUN) sh -c 'cmake --build .build --target mandua_build_info && run-clang-tidy -p .build -quiet "/workspace/$(or $(TIDY_FILES),(core|apps)/)"'
+	@if grep -Eq '"file": "/workspace/$(TIDY_PATTERN)' .build/compile_commands.json; then \
+	  $(DOCKER_RUN) sh -c 'cmake --build .build --target mandua_build_info && run-clang-tidy -p .build -quiet "/workspace/$(TIDY_PATTERN)"'; \
+	elif git ls-files '*.cc' | grep -Eq '^$(TIDY_PATTERN)'; then \
+	  echo 'Not analysed, as Linux does not compile it: $(TIDY_PATTERN)'; \
+	else echo 'No source matches $(TIDY_PATTERN)' >&2; exit 1; fi
 
 # Each part has its own container and display, so they run side by side.
 gui-test: build
