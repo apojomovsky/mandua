@@ -348,7 +348,9 @@ class EditorTest : EditorHost {
         assertEquals("- a\n- ", editor.contents)
         assertEquals(6, editor.selectionStart)
         press(KeyEvent.KEYCODE_ENTER)
-        assertEquals("- a\n", editor.contents)
+        // After a blank line, so what comes next is not part of the list.
+        assertEquals("- a\n\n", editor.contents)
+        assertEquals(5, editor.selectionStart)
     }
 
     @Test
