@@ -2505,6 +2505,10 @@ msgstr "En este teléfono, cuando venzan"
 msgid "Only notes can be copied"
 msgstr "Solo se pueden duplicar notas"
 
+#: apps/terminal/tui.cc
+msgid "Only notes can be marked"
+msgstr "Solo se pueden marcar notas"
+
 #: apps/desktop/main_frame.cc
 #: core/src/sync/status.cc
 msgid "Only on this computer"
@@ -3283,6 +3287,10 @@ msgstr "Ordenar por:"
 #: apps/terminal/tui.cc
 msgid "Sorted: {0}"
 msgstr "Orden: {0}"
+
+#: apps/terminal/tui.cc
+msgid "Space mark  M move to folder  d trash  Esc unmark"
+msgstr "Espacio marcar  M mover a carpeta  d papelera  Esc desmarcar"
 
 #: apps/desktop/main_frame.cc
 msgid "Space tick    Enter open    Ctrl+E date    M move to a list"
@@ -4899,6 +4907,7 @@ msgid "{0} note"
 msgstr "{0} nota"
 
 #: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
 #: core/src/copy.cc
 msgid "{0} note is back"
 msgstr "{0} nota restaurada"
@@ -4920,6 +4929,7 @@ msgid "{0} note is now also in {1}"
 msgstr "Se copió {0} nota a {1}"
 
 #: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
 msgid "{0} note moved to the trash"
 msgstr "{0} nota movida a la papelera"
 
@@ -4931,6 +4941,7 @@ msgid "{0} notes"
 msgstr "{0} notas"
 
 #: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
 #: core/src/copy.cc
 msgid "{0} notes are back"
 msgstr "{0} notas restauradas"
@@ -4952,6 +4963,7 @@ msgid "{0} notes are now also in {1}"
 msgstr "Se copiaron {0} notas a {1}"
 
 #: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
 msgid "{0} notes moved to the trash"
 msgstr "{0} notas movidas a la papelera"
 
@@ -5011,6 +5023,7 @@ msgstr "{0} filas"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
 #: apps/desktop/trash.cc
 #: apps/terminal/trash_panel.cc
+#: apps/terminal/tui.cc
 msgid "{0} selected"
 msgstr "{0} seleccionados"
 

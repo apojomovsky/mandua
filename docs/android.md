@@ -25,6 +25,7 @@ notes. It does not update by itself.
   change.
 - Touch and hold a note or folder to rename it or put it in the trash. *Move to Folder...*
   moves a note; a `/` in the name of a folder moves the folder. *Undo* brings it back.
+- *Select*, in that same menu, marks the note. Tap others, and move or delete them all together.
 - The trash can at the top has [what was deleted](files.md#the-trash), to read, restore or erase.
   Touch and hold to mark several.
 - The magnifying glass finds notes by name and text.

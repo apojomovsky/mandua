@@ -81,7 +81,7 @@ data class Message(
     val text: String,
     val warning: Boolean = false,
     val lasting: Boolean = false,
-    val undo: String = "",
+    val undo: List<String> = emptyList(),
     /** A note that a link has just made, and where the link is, to take it back. */
     val made: Pair<String, String>? = null,
     val task: Boolean = false,
@@ -432,19 +432,21 @@ class Model(
         load(copy)
     }
 
-    private val _folders = MutableStateFlow<Pair<String, List<FolderChoice>>?>(null)
-    /** The note that is to be moved, and the folders where it can go. */
+    private val _folders = MutableStateFlow<Pair<List<String>, List<FolderChoice>>?>(null)
+    /** The notes that are to be moved, and the folders where they can go. */
     val folders = _folders.asStateFlow()
 
-    fun askFolder(id: String) = change { _folders.value = id to core { foldersFor(id) } }
+    fun askFolder(ids: List<String>) = change {
+        _folders.value = ids to core { foldersFor(ids) }
+    }
 
     fun leaveFolders() {
         _folders.value = null
     }
 
-    fun moveNote(id: String, folder: String) = change {
+    fun moveNotes(ids: List<String>, folder: String) = change {
         if (!saveNow()) return@change
-        val moved = core { moveNote(id, folder) }
+        val moved = core { moveNotes(ids, folder) }
         showMove(moved)
         _message.value = Message(moved.about, moved = true)
     }
@@ -453,7 +455,11 @@ class Model(
         if (!saveNow()) return@change
         val moved = core { moveBack() }
         showMove(moved)
-        say(tr("Now it is {0}", moved.id))
+        val count = moved.moved.size
+        say(
+            if (count == 1) tr("Now it is {0}", moved.id)
+            else trn(count, "{0} note is back", "{0} notes are back")
+        )
     }
 
     private suspend fun showMove(moved: Moved) {
@@ -499,7 +505,17 @@ class Model(
         val deletion = core { if (folder) trashFolder(path) else trash(path) }
         if (within) forget()
         loadTree()
-        _message.value = Message(tr("Moved to the trash: {0}", path), undo = deletion)
+        _message.value = Message(tr("Moved to the trash: {0}", path), undo = listOf(deletion))
+    }
+
+    /** Moves notes to the trash together, with one way back. */
+    fun trashNotes(ids: List<String>) = change {
+        val within = _note.value?.id in ids
+        if (within && !saveNow()) return@change
+        val gone = core { trashNotes(ids) }
+        if (within) forget()
+        loadTree()
+        _message.value = Message(gone.about, undo = gone.deletions)
     }
 
     /** Puts things of the trash back. @param shown called with the path of the last one. */
@@ -926,7 +942,7 @@ class Model(
                 readTrash()
                 now.removals
                     .find { it.id == open && _note.value == null }
-                    ?.let { _message.value = Message(it.text, true, true, it.deletion) }
+                    ?.let { _message.value = Message(it.text, true, true, listOf(it.deletion)) }
             }
         }
     }

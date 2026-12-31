@@ -138,7 +138,7 @@ fun App(actions: Actions) {
             if (now.made != null) model.unmake(now.made.first, now.made.second)
             else if (now.task) model.undoTask()
             else if (now.moved) model.moveBack()
-            else model.restore(listOf(now.undo)) { actions.revealed = it }
+            else model.restore(now.undo) { actions.revealed = it }
         }
     }
     LaunchedEffect(Unit) {

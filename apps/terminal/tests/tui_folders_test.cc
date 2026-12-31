@@ -120,6 +120,70 @@ TEST_CASE("folders: a note goes to one that is chosen, and back") {
   CHECK(Disk(bench, "new/place/n.md") == "Xn\n");
 }
 
+TEST_CASE("folders: several notes are marked and go together, and back") {
+  Bench bench("n\n");
+  for (const char* name : {"a", "b", "c"}) {
+    Write(bench, std::string(name) + ".md", "x\n");
+  }
+  Write(bench, "deep/x.md", "x\n");
+  bench.Press(Event::Escape, 2);
+  Type(bench.tui, "/");
+  bench.Press(Event::Escape);
+  bench.Press(Event::ArrowUp, 9);
+  // Folders come first, and are not marked.
+  Type(bench.tui, " ");
+  CHECK(Says(bench, "Only notes can be marked"));
+  bench.Press(Event::ArrowDown, 2);
+  Type(bench.tui, "   ");
+  CHECK(Says(bench, "3 selected"));
+  CHECK(Says(bench, "✓a"));
+  CHECK(Says(bench, "✓c"));
+  Type(bench.tui, "M");
+  Type(bench.tui, "deep");
+  bench.Press(Event::Return);
+  CHECK(Says(bench, "3 notes are in deep now"));
+  CHECK_FALSE(Says(bench, "✓"));
+  for (const char* name : {"deep/a.md", "deep/b.md", "deep/c.md", "n.md"}) {
+    CHECK(Disk(bench, name) == (name[0] == 'n' ? "n\n" : "x\n"));
+  }
+  Type(bench.tui, "u");
+  CHECK(Says(bench, "3 notes are back"));
+  CHECK(Disk(bench, "a.md") == "x\n");
+  CHECK(Disk(bench, "c.md") == "x\n");
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "deep/a.md"));
+
+  bench.Press(Event::ArrowUp, 9).Press(Event::ArrowDown, 2);
+  Type(bench.tui, "  ");
+  bench.Press(Event::Escape);
+  CHECK_FALSE(Says(bench, "✓"));
+  bench.Press(Event::ArrowUp, 9).Press(Event::ArrowDown, 2);
+  Type(bench.tui, "  ");
+  bench.Press(Event::Delete);
+  CHECK(Says(bench, "2 notes moved to the trash"));
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "a.md"));
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "b.md"));
+  CHECK(Disk(bench, "c.md") == "x\n");
+  Type(bench.tui, "u");
+  CHECK(Says(bench, "2 notes are back"));
+  CHECK(Disk(bench, "a.md") == "x\n");
+  CHECK(Disk(bench, "b.md") == "x\n");
+}
+
+TEST_CASE("folders: one that goes out of sight is no longer marked") {
+  Bench bench("n\n");
+  Write(bench, "deep/x.md", "x\n");
+  bench.Press(Event::Escape, 2);
+  Type(bench.tui, "/");
+  bench.Press(Event::Escape);
+  bench.Press(Event::ArrowUp, 9).Press(Event::ArrowDown);
+  Type(bench.tui, " ");
+  CHECK(Says(bench, "1 selected"));
+  bench.Press(Event::ArrowUp, 9).Press(Event::ArrowLeft);
+  CHECK_FALSE(Says(bench, "selected"));
+  bench.Press(Event::ArrowRight);
+  CHECK_FALSE(Says(bench, "✓"));
+}
+
 TEST_CASE("folders: notes and folders are renamed and links follow") {
   Bench bench("see [[other]]\n");
   Write(bench, "f/other.md", "back to [[n]]\n");

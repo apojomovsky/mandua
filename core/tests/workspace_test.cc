@@ -352,6 +352,23 @@ TEST_CASE("what was trashed comes back where it was, the latest first") {
   CHECK(changes == 1);
 }
 
+TEST_CASE("notes go to the trash together or not at all") {
+  TemporaryDirectory temporary;
+  const auto& root = temporary.Path();
+  mandua::Workspace workspace(root);
+  for (const auto* name : {"a", "locked/b", "c"}) workspace.Create(name);
+  std::filesystem::permissions(
+      root / "locked",
+      std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+  CHECK_THROWS(workspace.TrashNotes({"a", "locked/b", "c"}));
+  std::filesystem::permissions(root / "locked",
+                               std::filesystem::perms::owner_all);
+  CHECK(workspace.Notes().size() == 3);
+  const auto gone = workspace.TrashNotes({"a", "absent", "locked/b"});
+  CHECK(gone.size() == 2);
+  CHECK(workspace.Notes() == std::vector<std::string>{"c"});
+}
+
 TEST_CASE("restoring replaces nothing and skips what is gone") {
   TemporaryDirectory temporary;
   const auto& root = temporary.Path();

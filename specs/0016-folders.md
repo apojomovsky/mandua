@@ -33,6 +33,14 @@ file manager.
 - On the desktop several notes can be chosen in the sidebar: `Ctrl` and a click adds or takes out
   one, and `Shift` with a click or an arrow takes all up to it. Moving, dragging and `Delete` act on
   all of them. Either all move or, if one cannot, none does.
+- In the terminal `Space` marks the note under the cursor and goes down one. The foot says how many
+  are marked, `M` and `Delete` act on them, and `Esc` leaves none marked.
+- On the phone *Select*, first in the menu of a note, marks it. From then on a tap marks or unmarks,
+  the bar says how many, and below are *Move to Folder...* and *Move to Trash*. Going back leaves
+  none marked.
+- Only notes are marked, not folders. One that goes out of sight, as in a folder that is folded, is
+  no longer marked: nothing moves without being seen.
+- Several notes go to the trash together, all or none, and one *Undo* brings all back.
 - What moved that way can go back, links included, with one *Undo*, until something else is told.
 - `F2` selects only the name, not the folders before it.
 - While dragging, the list scrolls near its edges, and a folded folder unfolds after a moment.

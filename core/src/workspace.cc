@@ -735,6 +735,22 @@ std::optional<std::string> Workspace::Trash(std::string_view id) {
   return deletion;
 }
 
+std::vector<std::string> Workspace::TrashNotes(
+    const std::vector<std::string>& ids) {
+  std::vector<std::string> deletions;
+  try {
+    for (const auto& id : ids) {
+      if (auto deletion = Trash(id)) deletions.push_back(std::move(*deletion));
+    }
+  } catch (const std::exception&) {
+    for (const auto& deletion : deletions) {
+      static_cast<void>(RestoreTrashed(deletion));
+    }
+    throw;
+  }
+  return deletions;
+}
+
 std::string Workspace::TrashFolder(std::string_view path) {
   // Says what is wrong with it.
   static_cast<void>(MovableFolder(path));

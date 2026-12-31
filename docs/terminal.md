@@ -16,6 +16,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `o` | Choose the order: by name or by last change |
 | `r`, `F2` | Rename; `/` in the name moves it to another folder |
 | `M` | Move the note to a folder, found by some letters or new; `u` right after moves it back |
+| `Space` | Mark the note, or not; `M` and `d` then act on all the marked ones, and `Esc` leaves none |
 | `c` | Copy the note |
 | `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
 | `d` | Move a note or folder to the trash; only a folder asks first |

@@ -416,13 +416,14 @@ class Notebook::Impl {
         {"createFolder", &Impl::CreateFolder},
         {"duplicate", &Impl::Duplicate},
         {"foldersFor", &Impl::Folders},
-        {"moveNote", &Impl::MoveNote},
+        {"moveNotes", &Impl::MoveNotes},
         {"moveBack", &Impl::MoveBack},
         {"versions", &Impl::Versions},
         {"keepVersion", &Impl::KeepVersion},
         {"rename", &Impl::Rename},
         {"renameFolder", &Impl::RenameFolder},
         {"trash", &Impl::Trash},
+        {"trashNotes", &Impl::TrashNotes},
         {"trashFolder", &Impl::TrashFolder},
         {"trashRows", &Impl::TrashRows},
         {"trashPeriod", &Impl::TrashPeriod},
@@ -553,15 +554,18 @@ class Notebook::Impl {
 
   Json Folders(const Json& input) {
     Json folders = Json::array();
-    for (const auto& choice :
-         FoldersFor(workspace_.Tree(), {Text(input, "id")}, "")) {
+    for (const auto& choice : FoldersFor(workspace_.Tree(), Ids(input), "")) {
       folders.push_back({{"path", choice.path}, {"label", choice.label}});
     }
     return folders;
   }
 
-  Json MoveNote(const Json& input) {
-    moved_ = workspace_.MoveNotes({Text(input, "id")}, Text(input, "folder"));
+  static std::vector<std::string> Ids(const Json& input) {
+    return input.at("ids").get<std::vector<std::string>>();
+  }
+
+  Json MoveNotes(const Json& input) {
+    moved_ = workspace_.MoveNotes(Ids(input), Text(input, "folder"));
     return TellMove(moved_);
   }
 
@@ -614,6 +618,13 @@ class Notebook::Impl {
     const auto deletion = workspace_.Trash(id);
     if (!deletion) throw std::runtime_error(Tr("{0} does not exist", id));
     return *deletion;
+  }
+
+  Json TrashNotes(const Json& input) {
+    const auto deletions = workspace_.TrashNotes(Ids(input));
+    return {{"deletions", deletions},
+            {"about", Trn(deletions.size(), "{0} note moved to the trash",
+                          "{0} notes moved to the trash")}};
   }
 
   Json TrashFolder(const Json& input) {

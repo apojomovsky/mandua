@@ -100,6 +100,45 @@ class NotesTest : Screen() {
     }
 
     @Test
+    fun `several notes are chosen and go together`() {
+        val root = File(rule.activity.filesDir, "notes")
+        for (name in listOf("Apple", "Banana", "Cherry", "work/2026/Plan")) {
+            newNote(name)
+            press("Back")
+        }
+        fun choose() {
+            menuOf("Apple", "Select")
+            tap("Banana")
+            tap("Cherry")
+            text("3 selected")
+        }
+        choose()
+        picture("severalNotes")
+        // One is taken out, and back leaves none.
+        tap("Banana")
+        text("2 selected")
+        press("Back")
+        gone(hasText("2 selected"))
+        choose()
+        tap("Move to Folder...")
+        tap("work/2026")
+        text("3 notes are in work/2026 now")
+        gone(hasText("3 selected"))
+        assertTrue(File(root, "work/2026/Banana.md").exists())
+        tap("Undo")
+        until("they are back") { File(root, "Banana.md").exists() }
+        assertFalse(File(root, "work/2026/Apple.md").exists())
+        choose()
+        tap("Move to Trash")
+        text("3 notes moved to the trash")
+        assertFalse(File(root, "Cherry.md").exists())
+        tap("Undo")
+        until("they are back") {
+            listOf("Apple", "Banana", "Cherry").all { File(root, "$it.md").exists() }
+        }
+    }
+
+    @Test
     fun `a link is completed`() {
         newNote("Completed")
         press("Back")

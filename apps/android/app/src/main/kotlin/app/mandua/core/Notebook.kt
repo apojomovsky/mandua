@@ -64,6 +64,9 @@ data class Moved(
     val about: String = "",
 )
 
+/** What went to the trash together, and how to tell it. */
+@Serializable data class Trashing(val deletions: List<String>, val about: String)
+
 /** A folder where a note can go; [path] is empty for none. */
 @Serializable data class FolderChoice(val path: String, val label: String)
 
@@ -619,17 +622,18 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun duplicate(id: String): String = call("duplicate") { put("id", id) }
 
-    /** The folders where a note can go. */
-    fun foldersFor(id: String): List<FolderChoice> = call("foldersFor") { put("id", id) }
+    /** The folders where notes can go. */
+    fun foldersFor(ids: Collection<String>): List<FolderChoice> =
+        call("foldersFor") { putJsonArray("ids") { ids.forEach { add(it) } } }
 
     /** @param folder created if there is none; empty for none. */
-    fun moveNote(id: String, folder: String): Moved =
-        call("moveNote") {
-            put("id", id)
+    fun moveNotes(ids: Collection<String>, folder: String): Moved =
+        call("moveNotes") {
+            putJsonArray("ids") { ids.forEach { add(it) } }
             put("folder", folder)
         }
 
-    /** Undoes the last [moveNote]. */
+    /** Undoes the last [moveNotes]. */
     fun moveBack(): Moved = call("moveBack") {}
 
     fun versions(id: String): Versions = call("versions") { put("id", id) }
@@ -651,6 +655,10 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     /** @return the deletion, which restores it; empty if there is no such note. */
     fun trash(id: String): String = call("trash") { put("id", id) }
+
+    /** All of them or none. */
+    fun trashNotes(ids: Collection<String>): Trashing =
+        call("trashNotes") { putJsonArray("ids") { ids.forEach { add(it) } } }
 
     fun trashFolder(path: String): String = call("trashFolder") { put("path", path) }
 
