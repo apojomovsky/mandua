@@ -78,6 +78,8 @@
   changes at that very moment.
 - On the phone, a screen reader reads the text of the note that is edited, ticks the task at the cursor, and says
   which tasks are done or overdue and the whole date of each day. Diagrams have buttons to zoom.
+- The terminal app sends only what changes, which makes it quicker through a slow connection: about a hundred
+  bytes for a letter in place of twenty thousand. `Ctrl+L` draws the screen again.
 - On the desktop, a screen reader says what each field, list, tab and setting is, and `Tab` no longer stops at
   lines and buttons that do nothing with the keyboard.
 

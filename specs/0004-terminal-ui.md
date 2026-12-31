@@ -26,6 +26,15 @@ differ.
    the view scrolls to keep it on screen. It is a bar while typing and a block in
    the other Vim modes.
 
+## What is sent
+
+- Only the cells that changed since the last frame are sent, and nothing if none did. FTXUI
+  writes whole frames, which `frames.h` compares before they leave.
+- Terminals do not agree on how wide some characters are, so a row with wide or joined ones is
+  sent whole when anything in it changes.
+- Everything is sent again when the terminal changes its size, and with `Ctrl+L`, as another
+  program may have written over it.
+
 ## Folders and managing notes
 
 The list follows [spec 0016](0016-folders.md), over the same operations.
