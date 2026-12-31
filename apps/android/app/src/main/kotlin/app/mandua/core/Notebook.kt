@@ -172,6 +172,7 @@ data class Board(
     val found: Boolean = true,
     /** Where a new one went. */
     val added: String = "",
+    val where: String = "",
 )
 
 /** A notification to show. */
@@ -765,6 +766,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun addTask(text: String): Board = call("addTask") { put("text", text) }
 
     fun undoTask(): Board = call("undoTask")
+
+    /** Deletes a task with what is below it; [undoTask] brings it back. */
+    fun deleteTask(row: Int, task: DueRow): Board = call("deleteTask") { which(row, task) }
 
     fun foldTasks(): Board = call("foldTasks")
 

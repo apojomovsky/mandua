@@ -34,6 +34,8 @@
   have their accents.
 - Long names are cut in the middle, and the desktop shows the whole path under the pointer. Tabs and
   results in the text show the folder of notes with the same name.
+- Tasks can be deleted from their lists, and brought back. One that is added or moved out of sight says where it went.
+- On the phone, the question about notifications waits until you finish typing.
 
 ## 0.1.1
 

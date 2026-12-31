@@ -189,6 +189,7 @@ class MainFrame : public wxFrame {
   void NewTaskCommand();
   void NewListCommand();
   void FileTaskCommand();
+  void DeleteTaskCommand();
   void GoToTask(const DueTask& due);
   void CheckReminders();
   void SetDateCommand();

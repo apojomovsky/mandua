@@ -361,6 +361,43 @@ bool TasksView::File(std::size_t row, std::string_view list,
   return false;
 }
 
+bool TasksView::Delete(std::size_t row, const Moment& now) {
+  if (row >= rows_.size() || rows_[row].kind != TaskRow::Kind::kTask) {
+    return false;
+  }
+  const DueTask task = rows_[row].task;
+  std::string source = task.task.source;
+  if (const auto* done = Repeated(task)) source = done->change.after;
+  auto deleted = workspace_.DeleteTask(task.id, task.task.line, source);
+  if (deleted) {
+    Change change;
+    change.deleted = std::move(*deleted);
+    changes_.push_back(std::move(change));
+    // Those below it have other numbers now.
+    std::erase_if(ticked_, [&](const Ticked& one) {
+      return one.task.id == task.id;
+    });
+  }
+  Refresh(now);
+  return deleted.has_value();
+}
+
+std::string TasksView::Whereabouts(const Moment& now) const {
+  if (changes_.empty() || changes_.back().id.empty()) return "";
+  const Change& last = changes_.back();
+  for (const auto& row : rows_) {
+    if (row.kind == TaskRow::Kind::kTask && row.task.id == last.id &&
+        row.task.task.source == last.after) {
+      return "";
+    }
+  }
+  std::string where = TaskListName(last.id);
+  if (const auto due = DueAt(last.after, 0)) {
+    where += " · " + DateLabel(*due, now);
+  }
+  return where;
+}
+
 std::string TasksView::Add(std::string_view text, const Moment& now) {
   const bool here = scope_.kind == TaskScope::Kind::kNote;
   const std::string id = here ? scope_.id : std::string(kInbox);
@@ -407,6 +444,10 @@ const TasksView::Ticked* TasksView::Repeated(const DueTask& task) const {
 
 bool TasksView::Revert(const Change& change) {
   if (!change.moved.empty()) return workspace_.TakeBack(change.moved);
+  if (change.deleted) {
+    workspace_.RestoreTask(*change.deleted);
+    return true;
+  }
   const auto contents = workspace_.Read(change.id);
   bool done = false;
   if (contents) {

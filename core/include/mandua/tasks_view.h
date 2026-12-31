@@ -191,6 +191,22 @@ class TasksView {
    */
   bool File(std::size_t row, std::string_view list, const Moment& now);
 
+  /** @brief Deletes a task, with what is indented below it.
+   * @param row Index of its row.
+   * @param now The time of the device.
+   * @return False if its line is not there any more; nothing was written.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  bool Delete(std::size_t row, const Moment& now);
+
+  /** @brief Tells where the task that was just added or moved is, if it is out
+   * of sight.
+   * @param now The time of the device.
+   * @return Its list and its date, such as `Inbox · Fri 1 Jan`; empty if it is
+   * in sight.
+   */
+  [[nodiscard]] std::string Whereabouts(const Moment& now) const;
+
   /** @brief Writes a new task in the list that is shown, or else the Inbox.
    *
    * In *Today*, and in an ordinary note, it is due today unless it says
@@ -229,6 +245,8 @@ class TasksView {
     std::string after;
     // All that was written instead, if the task went to another note.
     std::vector<Rewrite> moved = {};
+    // The task, if it was deleted.
+    std::optional<DeletedTask> deleted = std::nullopt;
   };
 
   // A task that was just done.

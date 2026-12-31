@@ -607,6 +607,10 @@ TEST_CASE("bridge: what is due is ticked, moved, added and undone") {
   const auto added = phone("addTask", {{"text", "Sweep"}});
   CHECK(added["count"] == 1);
   CHECK(added["added"] == "Inbox");
+  CHECK(added["where"] == "");
+  CHECK(phone("addTask", {{"text", "Rent 2099-03-05"}})["where"] ==
+        "Inbox · Thu 5 Mar 2099");
+  CHECK(phone("undoTask")["found"] == true);
   CHECK(Disk(phone, "Tasks.md").ends_with("- [ ] Sweep due:" + day(0) + "\n"));
   CHECK(phone("showTasks", {{"kind", "today"}})["count"] == 1);
 }
@@ -641,6 +645,10 @@ TEST_CASE("bridge: the home, and lists of tasks") {
   CHECK(phone("fileTask", row)["found"] == true);
   CHECK(Disk(phone, "Tasks/House.md").ends_with("- [ ] Shelf\n"));
   CHECK(phone("fileTask", row)["found"] == false);
+  CHECK(phone("undoTask")["found"] == true);
+  CHECK(phone("deleteTask", row)["found"] == true);
+  CHECK(Disk(phone, "Tasks.md").find("Shelf") == std::string::npos);
+  CHECK(phone("deleteTask", row)["found"] == false);
   CHECK(phone("undoTask")["found"] == true);
   row["list"] = "Garden";
   CHECK(phone("fileTask", row)["found"] == true);
