@@ -254,9 +254,9 @@ MarkedText ShortenName(MarkedText name, int columns) {
     end += std::max<std::size_t>(Fitting(std::string_view(text).substr(end), 1),
                                  1);
   }
-  constexpr std::string_view kCut = "…";
-  name.marks = CutMarks(name.marks, {begin, end}, kCut.size());
-  text.replace(begin, end - begin, kCut);
+  const std::string_view cut = "…";
+  name.marks = CutMarks(name.marks, {begin, end}, cut.size());
+  text.replace(begin, end - begin, cut);
   return name;
 }
 
