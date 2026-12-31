@@ -129,8 +129,11 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         restyle()
     }
 
-    fun apply(style: Style, live: Boolean) {
-        if (style == this.style && live == this.live) return
+    /** @param missing targets of its wiki links that lead to no note. */
+    fun apply(style: Style, live: Boolean, missing: Set<String> = emptySet()) {
+        if (style == this.style && live == this.live && missing == this.missing) return
+        if (missing != this.missing) looked = null
+        this.missing = missing
         this.style = style
         this.live = live
         typeface = style.body
@@ -186,6 +189,8 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         if (hasWindowFocus()) onWindowFocusChanged(true)
     }
 
+    private var missing = emptySet<String>()
+
     override fun onWindowFocusChanged(focused: Boolean) {
         super.onWindowFocusChanged(focused)
         // It may be another day since.
@@ -236,7 +241,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         val today = LocalDate.now()
         if (contents != looked || today != day) {
             day = today
-            look = Look.of(contents)
+            look = Look.of(contents, missing)
             looked = contents
         }
         val wanted = plan().place(style, room) { host.picture(it, room) }

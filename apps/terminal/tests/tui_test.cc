@@ -352,6 +352,30 @@ TEST_CASE("wiki links are followed and listed") {
   REQUIRE(workspace.Read("a") == "seen [[b]]\n");
 }
 
+TEST_CASE("a note that a link made is taken back with one key") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  std::ofstream(temporary.Path() / "a.md") << "[[b]]\n";
+  auto tui = mandua::MakeTui(workspace, [] {});
+  const Event follow = Event::Special("\x1d");
+
+  tui->OnEvent(Event::Return);
+  tui->OnEvent(follow);
+  REQUIRE(workspace.Read("b"));
+  CHECK(Draw(tui).find("Created b") != std::string::npos);
+  tui->OnEvent(Event::CtrlZ);
+  CHECK_FALSE(workspace.Read("b"));
+  CHECK(workspace.InTrash().size() == 1);
+  CHECK(Draw(tui).find("[[b]]") != std::string::npos);
+  // Undoing what was typed in it does not take it away.
+  tui->OnEvent(follow);
+  Type(tui, "x");
+  tui->OnEvent(Event::CtrlZ);
+  tui->OnEvent(Event::CtrlZ);
+  CHECK(workspace.Read("b"));
+}
+
 TEST_CASE("the cursor is always visible while text is edited") {
   using Shape = ftxui::Screen::Cursor::Shape;
   TemporaryDirectory temporary;

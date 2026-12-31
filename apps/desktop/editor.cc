@@ -24,6 +24,9 @@ namespace {
 // The first indicator not used by lexers.
 constexpr int kLinkIndicator = wxSTC_INDIC_CONTAINER;
 constexpr int kDateIndicator = kLinkIndicator + 1;
+// Of links that lead to no note: their colour, and the line under them.
+constexpr int kMissingIndicator = kDateIndicator + 1;
+constexpr int kMissingLineIndicator = kMissingIndicator + 1;
 
 // Styles below 32 are free when the application does the styling. Each look has
 // four: plain, bold, italic and both.
@@ -550,17 +553,42 @@ int Editor::Indent() const {
   return std::max(Px(this, 40), (width - Px(this, line_width_)) / 2);
 }
 
+void Editor::SetMissing(std::set<std::string> targets) {
+  if (missing_ == targets) return;
+  missing_ = std::move(targets);
+  // Tables are drawn from what is read then.
+  stale_ = true;
+  ShowLive();
+  Refresh();
+}
+
 void Editor::MarkLinks() {
-  SetIndicatorCurrent(kLinkIndicator);
-  IndicatorClearRange(0, GetTextLength());
+  for (const int indicator :
+       {kLinkIndicator, kMissingIndicator, kMissingLineIndicator}) {
+    SetIndicatorCurrent(indicator);
+    IndicatorClearRange(0, GetTextLength());
+  }
   const auto& bytes = live_.bytes;
   for (std::size_t i = 0; i < bytes.size();) {
     std::size_t stop = i;
-    while (stop < bytes.size() && bytes[stop].link) ++stop;
-    if (stop > i) {
-      IndicatorFillRange(static_cast<int>(i), static_cast<int>(stop - i));
+    const bool missing = bytes[i].missing;
+    while (stop < bytes.size() && bytes[stop].link &&
+           bytes[stop].missing == missing) {
+      ++stop;
     }
-    i = stop + 1;
+    if (stop == i) {
+      ++i;
+      continue;
+    }
+    const int at = static_cast<int>(i);
+    const int size = static_cast<int>(stop - i);
+    SetIndicatorCurrent(missing ? kMissingIndicator : kLinkIndicator);
+    IndicatorFillRange(at, size);
+    if (missing) {
+      SetIndicatorCurrent(kMissingLineIndicator);
+      IndicatorFillRange(at, size);
+    }
+    i = stop;
   }
 }
 
@@ -588,6 +616,9 @@ void Editor::ShowLive() {
   const auto length = static_cast<std::size_t>(GetTextLength());
   if (stale_) {
     live_ = markdown::ViewLive({GetCharacterPointer(), length});
+    if (!missing_.empty()) {
+      markdown::MarkMissing(live_, {GetCharacterPointer(), length}, missing_);
+    }
     insets_.Set(live_preview_ ? live_.insets : std::vector<markdown::Inset>());
     stale_ = false;
     MarkLinks();
@@ -948,6 +979,13 @@ void Editor::ShowPointer(const wxPoint& point, bool control) {
     pointer = 8;
   }
   if (pointer != GetSTCCursor()) SetSTCCursor(pointer);
+  const auto note =
+      missing_.empty() ? std::optional<std::string>() : NoteAt(point);
+  wxString hint;
+  if (note && missing_.contains(*note)) {
+    hint = Tr("There is no such note yet. Following the link creates it");
+  }
+  if (hint != GetToolTipText()) SetToolTip(hint);
 }
 
 wxString Editor::VimPrompt() const {
@@ -1220,6 +1258,10 @@ void Editor::ApplyAppearance(const Settings& settings) {
   SetSelBackground(true, Colours().selection);
   IndicatorSetStyle(kLinkIndicator, wxSTC_INDIC_TEXTFORE);
   IndicatorSetForeground(kLinkIndicator, Colours().link);
+  IndicatorSetStyle(kMissingIndicator, wxSTC_INDIC_TEXTFORE);
+  IndicatorSetForeground(kMissingIndicator, Colours().muted);
+  IndicatorSetStyle(kMissingLineIndicator, wxSTC_INDIC_DASH);
+  IndicatorSetForeground(kMissingLineIndicator, Colours().muted);
   IndicatorSetStyle(kDateIndicator, wxSTC_INDIC_DOTS);
   IndicatorSetForeground(kDateIndicator, Colours().date);
   ApplyStyles(settings);

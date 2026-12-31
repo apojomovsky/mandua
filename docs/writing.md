@@ -122,7 +122,8 @@ See the [reminders specification](../specs/0036-reminders.md).
 
 Write `[[Name]]` to link to a note in any folder, or `[[Name|label]]` to show other text.
 The apps offer names as you type `[[`, links work in the formatted note, and following a
-link to a note that does not exist creates it. Renaming a note updates the links to it, and
+link to a note that does not exist creates it, with *Undo* at hand. Such links are dimmed until
+then. Renaming a note updates the links to it, and
 backlinks show which lines point at the note you are reading. See the [wiki links
 specification](../specs/0014-wiki-links.md).
 
