@@ -190,8 +190,9 @@ std::string Joiner::Create(std::string_view passphrase, KdfCost cost) {
 
 void Joiner::Save() {
   SaveConfig(impl_->root, {impl_->server, impl_->key});
+  State state(impl_->root);
+  if (state.Setting(kRemovedSetting)) state.Set(kRemovedSetting, "");
   if (!impl_->seed.empty()) {
-    State state(impl_->root);
     KeepSelf(state, impl_->key.vault_id, impl_->seed);
     impl_->seed.clear();
   }
@@ -233,6 +234,22 @@ std::optional<ServerAccess> NeedsPassphrase(const std::filesystem::path& root) {
     access.last_change = ChangeHash(LastChange(config->key));
   }
   return access;
+}
+
+bool WasRemoved(const std::filesystem::path& root) {
+  try {
+    return LoadConfig(root) && State(root).Setting(kRemovedSetting) == "1";
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
+bool MustConnect(const std::filesystem::path& root) {
+  try {
+    return !LoadConfig(root) || NeedsPassphrase(root) || WasRemoved(root);
+  } catch (const std::exception&) {
+    return false;
+  }
 }
 
 }  // namespace mandua::sync

@@ -6,6 +6,7 @@
 
 #include "mandua/language.h"
 #include "mandua/settings.h"
+#include "mandua/sync/joiner.h"
 
 namespace mandua::sync {
 
@@ -18,6 +19,7 @@ Setup::Setup(std::filesystem::path root, std::function<void()> changed,
       state_.step = SetupStep::kUnlock;
       state_.again = true;
     }
+    state_.removed = WasRemoved(root_);
   } catch (const std::exception&) {
     // Whoever shows it reads the same, and tells it.
     state_ = {};
@@ -178,6 +180,13 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
 StepText TextOf(const SetupState& state) {
   switch (state.step) {
     case SetupStep::kServer:
+      if (state.removed) {
+        return {Tr("Connect this device again"),
+                Tr("It was removed from your devices, so nothing is sent or "
+                   "received. Its notes are still here. To synchronize again, "
+                   "open Add Another Device on one of the others, and paste "
+                   "here the code that it shows.")};
+      }
       return {
           Tr("Connect your always-on device"),
           Tr("An always-on device, such as a small computer at home, keeps an "

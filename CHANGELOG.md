@@ -11,6 +11,8 @@
 - Synchronizing with a disk that is disconnected meanwhile never deletes notes from your other
   devices.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
+- *Devices* and *Add Another Device* ask for your passphrase when an update needs it, and a device that
+  was removed says so when it is connected again.
 
 ## 0.1.1
 

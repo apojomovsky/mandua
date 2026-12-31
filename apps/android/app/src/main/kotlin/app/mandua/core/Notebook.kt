@@ -386,6 +386,8 @@ data class About(
 @Serializable
 data class SyncState(
     val connected: Boolean = false,
+    /** Whether a code or the passphrase is missing to show or add devices. */
+    val mustConnect: Boolean = false,
     val state: String = "off",
     val label: String = "",
     val progress: String = "",
