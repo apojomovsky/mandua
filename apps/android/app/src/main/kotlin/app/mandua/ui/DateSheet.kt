@@ -284,7 +284,7 @@ private fun Silent(actions: Actions) {
         TextButton(
             {
                 if (settings.reminders) actions.allowNotifications()
-                else actions.model.change(settings.copy(reminders = true))
+                else actions.model.set { copy(reminders = true) }
             },
             Modifier.testTag("allow"),
         ) {

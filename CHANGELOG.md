@@ -91,6 +91,7 @@
 - On the phone, the gesture for going back shows where it leads.
 - On Linux, reminders with Mandu'a closed wait for a notes folder that is not there yet, as on a
   disk connected later.
+- On the phone, a setting chosen right after another one no longer undoes it.
 
 ## 0.1.1
 

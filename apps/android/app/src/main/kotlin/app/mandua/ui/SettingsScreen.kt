@@ -65,7 +65,6 @@ fun SettingsScreen(actions: Actions) {
     val model = actions.model
     val settings by model.settings.collectAsState()
     val sync by model.sync.collectAsState()
-    fun change(now: Settings) = model.change(now)
     Column(Modifier.fillMaxSize()) {
         Bar(Command.Settings.title, actions::back)
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -84,7 +83,7 @@ fun SettingsScreen(actions: Actions) {
                     )) {
                     FilterChip(
                         settings.theme == theme,
-                        { change(settings.copy(theme = theme)) },
+                        { model.set { copy(theme = theme) } },
                         { Text(name) },
                         // Both rows have one called the same.
                         Modifier.padding(end = 8.dp).testTag("theme-$theme"),
@@ -100,7 +99,7 @@ fun SettingsScreen(actions: Actions) {
                 for (accent in Accents) {
                     FilterChip(
                         settings.accent == accent,
-                        { change(settings.copy(accent = accent)) },
+                        { model.set { copy(accent = accent) } },
                         { Text(tr(accent).replaceFirstChar(Char::uppercase)) },
                         Modifier.padding(end = 8.dp),
                     )
@@ -135,8 +134,8 @@ fun SettingsScreen(actions: Actions) {
             Switched(tr("Backlinks"), tr("Notes that link to the open one"), settings.backlinks) {
                 actions.run(Command.Backlinks)
             }
-            Switched(tr("Open on Home"), "", settings.startHome) {
-                change(settings.copy(startHome = it))
+            Switched(tr("Open on Home"), "", settings.startHome) { on ->
+                model.set { copy(startHome = on) }
             }
             Chosen(Command.TrashView.title, tr("What was deleted, to restore or erase it")) {
                 actions.run(Command.TrashView)
@@ -156,8 +155,8 @@ fun SettingsScreen(actions: Actions) {
                 tr("Remind of tasks"),
                 tr("On this phone, when they are due"),
                 settings.reminders,
-            ) {
-                change(settings.copy(reminders = it))
+            ) { on ->
+                model.set { copy(reminders = on) }
             }
             if (settings.reminders && !actions.notifies) {
                 Chosen(
@@ -180,8 +179,8 @@ fun SettingsScreen(actions: Actions) {
                 tr("Automatic"),
                 tr("While the app is open, and every now and then when it is not"),
                 settings.autoSync,
-            ) {
-                change(settings.copy(autoSync = it))
+            ) { on ->
+                model.set { copy(autoSync = on) }
             }
             Chosen(
                 if (sync.connected) tr("Change Always-On Device")
@@ -305,19 +304,23 @@ private fun PdfSettings(model: Model) {
         Text(problem, Modifier.padding(horizontal = 20.dp), MaterialTheme.colorScheme.error)
     }
     val now = format ?: return
-    fun change(to: PdfFormat) = model.change(to) { format = it }
-    Choices(tr("Paper"), papers(), now.paper) { change(now.copy(paper = it)) }
+    fun change(what: PdfFormat.() -> PdfFormat) = model.setPdf(what) { format = it }
+    Choices(tr("Paper"), papers(), now.paper) { chosen -> change { copy(paper = chosen) } }
     // One that was written by hand is there too.
     fun numbers(usual: List<Double>, one: Double) =
         (usual + one).distinct().sorted().map { it to written(it) }
-    Choices(tr("Margin (mm)"), numbers(Margins, now.margin), now.margin) {
-        change(now.copy(margin = it))
+    Choices(tr("Margin (mm)"), numbers(Margins, now.margin), now.margin) { chosen ->
+        change { copy(margin = chosen) }
     }
-    Choices(tr("Text size"), numbers(TextSizes, now.textSize), now.textSize) {
-        change(now.copy(textSize = it))
+    Choices(tr("Text size"), numbers(TextSizes, now.textSize), now.textSize) { chosen ->
+        change { copy(textSize = chosen) }
     }
-    Switched(tr("Page numbers"), "", now.pageNumbers) { change(now.copy(pageNumbers = it)) }
-    Switched(tr("Table of contents"), "", now.contents) { change(now.copy(contents = it)) }
+    Switched(tr("Page numbers"), "", now.pageNumbers) { chosen ->
+        change { copy(pageNumbers = chosen) }
+    }
+    Switched(tr("Table of contents"), "", now.contents) { chosen ->
+        change { copy(contents = chosen) }
+    }
 }
 
 @Composable

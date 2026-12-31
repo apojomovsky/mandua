@@ -3,6 +3,7 @@ package app.mandua.screens
 import android.text.style.CharacterStyle
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
@@ -351,6 +352,21 @@ class NotesTest : Screen() {
         picture("everythingRead")
         press("Edit")
         says("| Header")
+    }
+
+    /** One that is chosen while the one before is still being kept does not undo it. */
+    @Test
+    fun `settings chosen at once all stay`() {
+        press("Settings")
+        val taps =
+            listOf("Light", "Green").map {
+                see(hasText(it)).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            }
+        rule.runOnUiThread { taps.forEach { it() } }
+        val kept = File(rule.activity.filesDir, "notes/.mandua/settings")
+        until("both are kept") {
+            kept.exists() && "accent=green" in kept.readText() && "theme=light" in kept.readText()
+        }
     }
 
     @Test
