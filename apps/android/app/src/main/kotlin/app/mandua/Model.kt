@@ -42,6 +42,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -161,6 +162,7 @@ class Model(
     var onRemind: (ReminderCheck) -> Unit = {}
 
     private var checking: Job? = null
+    private val telling = Mutex()
 
     // What was typed and is not on disk yet.
     private var edited: String? = null
@@ -230,18 +232,24 @@ class Model(
 
     // Reminders.
 
-    /** Tells what is due now. */
-    suspend fun remind() {
-        val check =
-            try {
-                core { remind() }
-            } catch (_: CoreException) {
-                // The notes cannot be read, which other things tell.
-                return
+    /**
+     * Tells what is due now. What the core answers it does not say again, so once it begins it goes
+     * on to the end.
+     */
+    suspend fun remind() =
+        withContext(NonCancellable) {
+            telling.withLock {
+                val check =
+                    try {
+                        core { remind() }
+                    } catch (_: CoreException) {
+                        // The notes cannot be read, which other things tell.
+                        return@withContext
+                    }
+                _reminds.value = check.next != 0L || check.show.isNotEmpty()
+                onRemind(check)
             }
-        _reminds.value = check.next != 0L || check.show.isNotEmpty()
-        onRemind(check)
-    }
+        }
 
     // Many changes may come together.
     private fun remindSoon() {

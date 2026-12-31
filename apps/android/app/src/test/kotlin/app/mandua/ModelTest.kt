@@ -3,6 +3,9 @@ package app.mandua
 import app.mandua.core.Link
 import app.mandua.core.Scope
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -55,6 +58,29 @@ class ModelTest : RealCore() {
         assertFalse(model.tree.value.rows.any { it.path == "Tasks" })
         assertEquals(2, model.tasks.value.count)
     }
+
+    @Test
+    fun `a reminder is told although another check takes the place of its own`() =
+        withModel { model ->
+            val now = java.time.LocalDateTime.now()
+            // From here on it reminds.
+            model.remind()
+            val told = mutableListOf<String>()
+            model.onRemind = { check -> told += check.show.map { it.title } }
+            write(
+                "a",
+                "- [ ] Rent due:${now.toLocalDate()} at:%02d:%02d".format(now.hour, now.minute),
+            )
+            coroutineScope {
+                val check = launch(start = CoroutineStart.UNDISPATCHED) { model.remind() }
+                // The core has answered, and this thread did not hear it yet.
+                val state = File(root, ".mandua/reminders")
+                while ("Rent" !in state.readText()) Thread.sleep(1)
+                check.cancel()
+            }
+            model.remind()
+            assertEquals(listOf("Rent"), told)
+        }
 
     @Test
     fun `the welcome goes away when told, for good`() = withModel { model ->
