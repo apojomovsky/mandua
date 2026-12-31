@@ -1,0 +1,130 @@
+(* Adding and removing devices, as in 0040-device-keys.md. `make protocol-test`
+   checks it with ProVerif, and that it notices two mistakes made on purpose.
+
+   The always-on device belongs to the attacker: everything goes through the
+   public channel, and the attacker makes up what it answers. So does whoever
+   finds a connection code.
+
+   A thief has one device, unlocked, with all its keys, until it is removed.
+   What the thief does not have is the passphrase. *)
+
+free net: channel.
+
+type key.
+type signing.
+type verifying.
+
+(* Encryption with a shared key. *)
+fun enc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; dec(enc(m, k), k) = m.
+
+(* Sealing to a public half (crypto_box_seal). *)
+type secret_half.
+type public_half.
+fun pub(secret_half): public_half.
+fun seal(key, public_half): bitstring.
+reduc forall k: key, s: secret_half; unseal(seal(k, pub(s)), s) = k.
+
+(* Signatures. *)
+fun vk(signing): verifying.
+fun sign(bitstring, signing): bitstring.
+reduc forall m: bitstring, s: signing; check(sign(m, s), vk(s)) = m.
+
+(* The receiving half of a device comes from the one that signs. *)
+fun receiving(signing): secret_half.
+fun receiving_pub(verifying): public_half.
+equation forall s: signing; receiving_pub(vk(s)) = pub(receiving(s)).
+
+(* The joining key comes from the secret half of the lock. *)
+fun joining(secret_half): signing.
+fun commit(key): bitstring.
+fun wrapkey(bitstring): key.
+
+const membership: bitstring.
+const change: bitstring.
+fun pair_lock(secret_half): bitstring [data].
+
+free passphrase: bitstring [private].
+free note_after: bitstring [private].
+
+event Admitted(verifying).     (* somebody with the passphrase connected it *)
+event Accepted(verifying).     (* a device seals keys to it *)
+event Removes(verifying, key). (* an honest device removes one, with a new key *)
+event Takes(verifying, key).   (* an honest device takes a new key *)
+event Writes(key).
+
+(* 1. What is written after removing the thief stays secret.
+   2. Keys are only sealed to devices that the passphrase admitted.
+   3. A key that a device takes was made by an honest one. *)
+query attacker(note_after).
+query v: verifying; event(Accepted(v)) ==> event(Admitted(v)).
+query a: verifying, r: verifying, k: key;
+  event(Takes(a, k)) ==> event(Removes(r, k)).
+(* It does something: these two have to be false. *)
+query v: verifying, k: key; event(Takes(v, k)).
+query k: key; event(Writes(k)).
+
+(* Whoever has the passphrase connects a device: opens the vault that the
+   server gives, and signs the membership. *)
+let Connect(me: signing) =
+  in(net, wrapped: bitstring);
+  let pair_lock(lock) = dec(wrapped, wrapkey(passphrase)) in
+  event Admitted(vk(me));
+  out(net, sign((membership, vk(me)), joining(lock)));
+  0.
+
+(* An honest device removes the thief. The server says who the others are. *)
+let Remove(me: signing, thief: verifying, lock_pub: public_half,
+           j: verifying, before: bitstring) =
+  in(net, (mine: bitstring, theirs: bitstring));
+  let (=membership, =vk(me)) = check(mine, j) in
+  let (=membership, other: verifying) = check(theirs, j) in
+  if other <> thief then
+  if other <> vk(me) then
+  event Accepted(other);
+  new k: key;
+  event Removes(vk(me), k);
+  let body = (change, before, thief, vk(me), mine, theirs, commit(k),
+              seal(k, lock_pub), seal(k, receiving_pub(vk(me))),
+              seal(k, receiving_pub(other))) in
+  out(net, (body, sign(body, me)));
+  event Writes(k);
+  out(net, enc(note_after, k)).
+
+(* An honest device, away meanwhile, takes a change and writes. *)
+let Take(me: signing, thief: verifying, j: verifying, before: bitstring) =
+  in(net, (body: bitstring, signature: bitstring));
+  let (=change, =before, removed: verifying, by: verifying, m1: bitstring,
+       m2: bitstring, c: bitstring, for_lock: bitstring, for_by: bitstring,
+       for_me: bitstring) = body in
+  if check(signature, by) = body then
+  let (=membership, =by) = check(m1, j) in
+  let (=membership, =vk(me)) = check(m2, j) in
+  if removed <> by then
+  if removed <> vk(me) then
+  let k = unseal(for_me, receiving(me)) in
+  if commit(k) = c then
+  (* A thief that is still in may remove others, and knows the key that it
+     makes: that is accepted. This is about changes of the honest ones. *)
+  if by <> thief then
+  event Takes(vk(me), k);
+  event Writes(k);
+  out(net, enc(note_after, k)).
+
+process
+  new lock: secret_half;
+  new thief: signing;
+  new before: bitstring;
+  let j = vk(joining(lock)) in
+  out(net, pub(lock));
+  out(net, j);
+  out(net, before);
+  out(net, enc(pair_lock(lock), wrapkey(passphrase)));
+  (* The stolen device: all that it has. *)
+  out(net, thief);
+  event Admitted(vk(thief));
+  out(net, sign((membership, vk(thief)), joining(lock)));
+  ( (!(new me: signing; out(net, vk(me));
+       ( Connect(me)
+       | Remove(me, vk(thief), pub(lock), j, before)
+       | Take(me, vk(thief), j, before) ))) )
