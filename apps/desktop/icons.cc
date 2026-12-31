@@ -10,6 +10,7 @@
 #include <tuple>
 #include <utility>
 
+#include "desktop/names.h"
 #include "desktop/theme.h"
 
 namespace mandua::gui {
@@ -231,6 +232,9 @@ IconButton::IconButton(wxWindow* parent, Icon icon, const wxString& hint,
       action_(std::move(action)) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   SetToolTip(hint);
+  NameIt(this, hint);
+  // GTK would stop at it.
+  SetCanFocus(false);
   SetCursor(wxCursor(wxCURSOR_HAND));
   Restyle();
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
@@ -255,7 +259,9 @@ void IconButton::Restyle() {
 }
 
 void IconButton::SetHint(const wxString& hint) {
-  if (GetToolTipText() != hint) SetToolTip(hint);
+  if (GetToolTipText() == hint) return;
+  SetToolTip(hint);
+  NameIt(this, hint);
 }
 
 void IconButton::SetIcon(Icon icon) {

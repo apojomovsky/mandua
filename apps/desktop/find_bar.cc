@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "desktop/language.h"
+#include "desktop/names.h"
 #include "desktop/theme.h"
 
 #ifdef __WXMSW__
@@ -20,6 +21,7 @@ FindBar::FindBar(wxWindow* parent, Handlers handlers)
     auto* text = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
                                 wxDefaultSize, wxTE_PROCESS_ENTER);
     text->SetHint(hint);
+    NameIt(text, hint);
     return text;
   };
   const auto tool = [&](wxSizer* row, Icon icon, const wxString& hint,
@@ -38,9 +40,6 @@ FindBar::FindBar(wxWindow* parent, Handlers handlers)
   };
 
   auto* first = new wxBoxSizer(wxHORIZONTAL);
-  count_ = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition,
-                            wxDefaultSize, wxALIGN_RIGHT);
-  first->Add(count_, 1, wxALIGN_CENTRE_VERTICAL | wxLEFT, gap);
   wanted_ = field(Tr("Find in note"));
   first->Add(wanted_, 1, wxALL, gap);
   tool(first, Icon::kUp, Tr("Previous (Shift+Enter)"), [this] {
@@ -61,6 +60,10 @@ FindBar::FindBar(wxWindow* parent, Handlers handlers)
   buttons->Add(one_, 0, wxEXPAND | wxRIGHT, gap);
   buttons->Add(all_, 0, wxEXPAND);
   with_ = field(Tr("Replace with"));
+  // After them, as GTK takes it as the name of what comes next.
+  count_ = new wxStaticText(this, wxID_ANY, "", wxDefaultPosition,
+                            wxDefaultSize, wxALIGN_RIGHT);
+  first->Insert(0, count_, 1, wxALIGN_CENTRE_VERTICAL | wxLEFT, gap);
   second_->Add(buttons, 1, wxLEFT | wxBOTTOM, gap);
   second_->Add(with_, 1, wxLEFT | wxRIGHT | wxBOTTOM, gap);
   // Under the field above, whatever its buttons take.

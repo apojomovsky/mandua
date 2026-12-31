@@ -24,3 +24,6 @@ writing column and keyboard access to everything. Linux first, using wxWidgets.
 8. If saving fails, the text is kept and closing the window asks before
    discarding it.
 9. `Ctrl+Shift+F` focuses search, `Ctrl+B` toggles the sidebar, `Ctrl+Q` quits.
+10. Whatever the keyboard can reach has a name for a screen reader: that of its label or hint,
+    and for a choice also its value. What the keyboard cannot use is not a stop of `Tab`.
+    `make gui-names` checks it.

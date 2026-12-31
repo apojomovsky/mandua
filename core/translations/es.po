@@ -541,6 +541,10 @@ msgstr "Lista con viñetas"
 msgid "Bulleted list"
 msgstr "Lista con viñetas"
 
+#: apps/desktop/date_dialog.cc
+msgid "Calendar"
+msgstr "Calendario"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
@@ -2328,6 +2332,7 @@ msgid "Not seen yet"
 msgstr "Aún no se ha visto"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/desktop/documents.cc
 msgid "Note"
 msgstr "Nota"
 
@@ -2343,6 +2348,7 @@ msgstr "No se encontró la nota: {0}"
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/cli/status_command.cc
+#: apps/desktop/main_frame.cc
 #: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc
 #: core/include/mandua/commands.h
@@ -2964,6 +2970,11 @@ msgstr "Se restauró como {0}, porque ya hay otro elemento con su nombre"
 msgid "Restored {0}"
 msgstr "Se restauró {0}"
 
+#: apps/desktop/date_dialog.cc
+#: apps/desktop/palette.cc
+msgid "Results"
+msgstr "Resultados"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
 msgid "Reveal Note in Sidebar"
@@ -3371,11 +3382,16 @@ msgstr "Tabla {0} de {1}"
 msgid "Table..."
 msgstr "Tabla..."
 
+#: apps/desktop/tab_pane.cc
+msgid "Tabs"
+msgstr "Pestañas"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Tap a device to rename it."
 msgstr "Toca un dispositivo para cambiarle el nombre."
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/board.cc
 #: apps/desktop/main_frame.cc
 #: apps/terminal/tui.cc
 #: core/include/mandua/commands.h
