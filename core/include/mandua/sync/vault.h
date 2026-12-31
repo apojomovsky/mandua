@@ -65,6 +65,12 @@ struct VaultKey {
  */
 [[nodiscard]] std::string ChangeHash(std::string_view change);
 
+/** @brief The passphrase or recovery key does not open the vault. */
+class WrongSecret : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 /** @brief The device needs a key that it does not have yet. */
 class KeysChanged : public std::runtime_error {
  public:

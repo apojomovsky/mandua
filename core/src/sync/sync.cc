@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <charconv>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -40,7 +41,7 @@ using Content = std::optional<std::string>;
 
 // What decides which objects a device leaves out, besides the keys that it has.
 // It changes when a later version of this program can have more of them.
-constexpr const char* kLeavesOut = "1";
+constexpr const char* kLeavesOut = "2";
 // The setting that says that every note was looked at for its date.
 constexpr const char* kDated = "dated";
 // Some file systems keep only every second one.
@@ -51,13 +52,20 @@ constexpr std::size_t kLongestName = 240;
 // Something on the server that has to stay as it is.
 class LeftAlone : public std::runtime_error {
  public:
-  using std::runtime_error::runtime_error;
+  explicit LeftAlone(const std::string& reason, std::string path = "")
+      : std::runtime_error(reason), path_(std::move(path)) {}
+
+  // Of the file, if it can be told.
+  const std::string& Path() const { return path_; }
+
+ private:
+  std::string path_;
 };
 
 std::string TellDamaged() {
   return Tr(
       "A file on your always-on device is damaged. A device that has it will "
-      "send it again");
+      "send it again.");
 }
 
 // Something on the server that nobody can read.
@@ -167,7 +175,7 @@ Content ReadFile(const fs::path& root, std::string_view path) {
   std::string bytes((std::istreambuf_iterator<char>(input)),
                     std::istreambuf_iterator<char>());
   if (!input || input.bad()) {
-    throw Unusable(Tr("Cannot read {0}", path));
+    throw Unusable(Tr("It cannot be read on this device."));
   }
   return bytes;
 }
@@ -175,7 +183,8 @@ Content ReadFile(const fs::path& root, std::string_view path) {
 // The first ones, up to a number.
 std::vector<std::string> LocalFiles(
     const fs::path& root,
-    std::size_t most = std::numeric_limits<std::size_t>::max()) {
+    std::size_t most = std::numeric_limits<std::size_t>::max(),
+    const std::function<void(const std::string&)>& too_large = {}) {
   std::vector<std::string> paths;
   fs::recursive_directory_iterator entries(root);
   for (auto at = begin(entries); at != end(entries); ++at) {
@@ -186,9 +195,13 @@ std::vector<std::string> LocalFiles(
     if (!fs::is_regular_file(at->symlink_status())) continue;
     const auto utf8 = at->path().lexically_relative(root).generic_u8string();
     std::string path(utf8.begin(), utf8.end());
-    if (IsSafeRelativePath(path) && Inspect(root, path) == Kind::kFile) {
+    if (!IsSafeRelativePath(path)) continue;
+    if (Inspect(root, path) == Kind::kFile) {
       paths.push_back(std::move(path));
       if (paths.size() == most) break;
+    } else if (std::error_code error;
+               too_large && at->file_size(error) > kMaxFileBytes && !error) {
+      too_large(path);
     }
   }
   return paths;
@@ -311,15 +324,47 @@ class Run {
     ReceiveChanges();
     SendChanges();
     state_.Set(kDated, "1");
+    TellRemovals();
     for (auto* paths :
          {&report_.uploaded, &report_.downloaded, &report_.trashed,
-          &report_.merged, &report_.conflicts, &report_.pending}) {
+          &report_.merged, &report_.conflicts}) {
       std::sort(paths->begin(), paths->end());
     }
+    std::sort(report_.pending.begin(), report_.pending.end());
     return std::move(report_);
   }
 
  private:
+  // A file that was removed, by an identifier, and the hash of its content.
+  struct Gone {
+    Removal removal;
+    std::string hash;
+  };
+
+  // One whose content came under another name was renamed.
+  void TellRemovals() {
+    if (removals_.empty()) return;
+    std::set<std::string> came;
+    for (const auto& path : report_.downloaded) {
+      if (const auto entry = state_.Find(path)) came.insert(entry->hash);
+    }
+    std::map<std::string, std::string> names;
+    try {
+      const auto devices = ListDevices(root_, remote_, key_);
+      for (const auto& device : devices.value_or(std::vector<Device>())) {
+        names[device.id] = device.name;
+      }
+    } catch (const std::exception&) {
+      // Who did it is the least of it.
+    }
+    for (auto& gone : removals_) {
+      if (came.contains(gone.hash)) continue;
+      const auto name = names.find(gone.removal.by);
+      gone.removal.by = name == names.end() ? std::string() : name->second;
+      report_.removals.push_back(std::move(gone.removal));
+    }
+  }
+
   void Tell(const Progress& progress) const {
     if (progress_) progress_(progress);
   }
@@ -365,7 +410,10 @@ class Run {
       if (const auto left = left_out_.find(id);
           left != left_out_.end() && left->second.revision == revision &&
           left->second.with == Decided()) {
-        report_.pending.push_back(left->second.reason);
+        // The path, which only this device knows, is before the reason.
+        const auto& told = left->second.reason;
+        const auto line = told.find('\n');
+        Leave(told.substr(0, line), told.substr(line + 1));
         continue;
       }
       changed.push_back(id);
@@ -393,15 +441,16 @@ class Run {
       Reconcile(blob->revision, version);
       if (left_out_.contains(id)) state_.TakeIn(id);
     } catch (const LeftAlone& error) {
-      LeaveOut(id, {blob->revision, {}, {}, error.what()});
+      if (name.empty()) name = error.Path();
+      LeaveOut(id, {blob->revision, {}, {}, error.what()}, name);
     } catch (const fs::filesystem_error& error) {
       if (error.code() == std::errc::filename_too_long) {
-        LeaveOut(id, {blob->revision, {}, {}, TellLong(name)});
+        LeaveOut(id, {blob->revision, {}, {}, TellLong()}, name);
       } else {
-        report_.pending.push_back(name + ": " + error.code().message());
+        Leave(name, error.code().message());
       }
     } catch (const Unusable& error) {
-      report_.pending.emplace_back(error.what());
+      Leave(name, error.what());
     } catch (const Damaged& error) {
       if (path.empty()) {
         AskAgain(id, *blob, error.what());
@@ -423,18 +472,26 @@ class Run {
     if (before == left_out_.end() || before->second.damaged != damaged) {
       const auto shown = remote_.ShowAgain(id, revision);
       if (!shown) {
-        report_.pending.push_back(reason);
+        Leave({}, reason);
         return;
       }
       revision = *shown;
       if (revision == report_.cursor + 1) report_.cursor = revision;
     }
-    LeaveOut(id, {revision, {}, damaged, reason});
+    LeaveOut(id, {revision, {}, damaged, reason}, {});
   }
 
-  void LeaveOut(const std::string& id, LeftOut left) {
+  // Tells that a file stays as it is, once.
+  void Leave(const std::string& path, std::string reason,
+             bool passing = false) {
+    if (!path.empty() && !left_.insert(path).second) return;
+    report_.pending.push_back({path, std::move(reason), passing});
+  }
+
+  void LeaveOut(const std::string& id, LeftOut left, const std::string& path) {
     left.with = Decided();
-    report_.pending.push_back(left.reason);
+    Leave(path, left.reason);
+    left.reason = path + '\n' + left.reason;
     state_.LeaveOut(id, left);
   }
 
@@ -449,11 +506,8 @@ class Run {
            std::to_string(root_.native().size());
   }
 
-  static std::string TellLong(const std::string& path) {
-    auto end = std::min<std::size_t>(path.size(), 40);
-    while (end < path.size() && end > 0 && IsInside(path[end])) --end;
-    return Tr("{0}: the name is too long for this device",
-              path.substr(0, end) + (end < path.size() ? "..." : ""));
+  static std::string TellLong() {
+    return Tr("Its name is too long for this device.");
   }
 
   // Whether a byte goes on with a character of UTF-8.
@@ -489,10 +543,10 @@ class Run {
       throw Damaged(Tr("The server returned an unsafe file name"));
     }
     if (!IsSafeRelativePath(version.path)) {
-      throw LeftAlone(
-          AllowedOnWindows(version.path)
-              ? Tr("The server returned an unsafe file name")
-              : Tr("{0}: Windows does not allow this name", version.path));
+      if (AllowedOnWindows(version.path)) {
+        throw LeftAlone(Tr("The server returned an unsafe file name"));
+      }
+      throw LeftAlone(Tr("Windows does not allow this name."), version.path);
     }
     return version;
   }
@@ -500,7 +554,15 @@ class Run {
   // Sends what changed here while the server's copy stayed put.
   void SendChanges() {
     std::set<std::string> paths;
-    for (auto& path : LocalFiles(root_)) paths.insert(std::move(path));
+    const auto too_large = [this](const std::string& path) {
+      Leave(path, Tr("It is larger than {0} MB, so it stays only on this "
+                     "device.",
+                     kMaxFileBytes >> 20U));
+    };
+    for (auto& path : LocalFiles(root_, std::numeric_limits<std::size_t>::max(),
+                                 too_large)) {
+      paths.insert(std::move(path));
+    }
     for (auto& path : state_.Paths()) paths.insert(std::move(path));
     for (const auto& path : handled_) paths.erase(path);
     const auto marks = state_.Marks();
@@ -510,9 +572,9 @@ class Run {
       try {
         Send(path, marks);
       } catch (const fs::filesystem_error& error) {
-        report_.pending.push_back(path + ": " + error.code().message());
+        Leave(path, error.code().message());
       } catch (const Unusable& error) {
-        report_.pending.emplace_back(error.what());
+        Leave(path, error.what());
       }
     }
   }
@@ -552,17 +614,30 @@ class Run {
     return !local || Hash(*local, {}) != base->hash;
   }
 
+  // Tells why nothing can be written where a file goes.
+  void LeaveInPlace(const std::string& path) {
+    std::error_code error;
+    const auto at = root_ / PathFromUtf8(path);
+    if (fs::is_directory(fs::symlink_status(at, error))) {
+      return Leave(path, Tr("A folder here has the same name. Rename the "
+                            "folder, and this will arrive."));
+    }
+    // One that is too large is told when it is not sent.
+    if (fs::is_regular_file(fs::symlink_status(at, error))) return;
+    Leave(path, Tr("Something else here has the same name. Rename it, and this "
+                   "will arrive."));
+  }
+
   void Reconcile(std::int64_t revision, const Version& remote) {
     const auto& path = remote.path;
-    if (!Fits(root_ / PathFromUtf8(path))) throw LeftAlone(TellLong(path));
+    if (!Fits(root_ / PathFromUtf8(path))) throw LeftAlone(TellLong());
     if (Inspect(root_, path) == Kind::kSkipped) {
-      report_.pending.push_back(
-          Tr("{0}: something else is in its place", path));
+      LeaveInPlace(path);
       return;
     }
     if (remote.content && IsTaken(root_, path)) {
-      report_.pending.push_back(
-          Tr("{0}: another one here differs only in capitals", path));
+      Leave(path, Tr("Another one here has the same name with other capitals. "
+                     "Rename that one, and this will arrive."));
       return;
     }
     const Content local = ReadFile(root_, path);
@@ -622,6 +697,12 @@ class Run {
     if (!Changed(local, base) || !local) {
       // Either only the server changed, or a change beats our deletion.
       if (!Replace(path, local, remote.content, remote.date)) return;
+      if (local && !remote.content) {
+        removals_.push_back(
+            {{path, std::exchange(deletion_, {}),
+              base ? remote.versions.Since(base->versions) : std::string()},
+             Hash(*local, {})});
+      }
       state_.Record(path, revision, remote.content, remote.versions);
       (remote.content ? report_.downloaded : report_.trashed).push_back(path);
     } else if (!remote.content) {
@@ -695,18 +776,18 @@ class Run {
     try {
       const std::lock_guard lock(FilesMutex());
       if (ReadFile(root_, path) != expected) {
-        report_.pending.push_back(Tr("{0}: changed while synchronizing", path));
+        Leave(path, Tr("It changed meanwhile, and goes next time."), true);
         return false;
       }
       const auto file = root_ / PathFromUtf8(path);
       if (content) {
         WriteFileAtomically(file, *content, date);
       } else if (expected) {
-        MoveToTrash(root_, path, true);
+        deletion_ = MoveToTrash(root_, path, true);
       }
       return true;
     } catch (const std::runtime_error& error) {
-      report_.pending.push_back(path + ": " + error.what());
+      Leave(path, error.what());
       return false;
     }
   }
@@ -721,8 +802,10 @@ class Run {
     const auto revision = remote_.Put(
         id, base, Seal(key_, id, Pack(path, content, versions, date)));
     if (!revision) {
-      report_.pending.push_back(
-          Tr("{0}: changed on the server meanwhile", path));
+      Leave(path,
+            Tr("It changed on another device meanwhile, and goes next "
+               "time."),
+            true);
       return;
     }
     // Otherwise somebody else sent something in between.
@@ -742,9 +825,40 @@ class Run {
   std::set<std::string> handled_;
   std::map<std::string, LeftOut> left_out_;
   Report report_;
+  std::vector<Gone> removals_;
+  // Of the last file that went to the trash.
+  std::string deletion_;
+  std::set<std::string> left_;
 };
 
 }  // namespace
+
+std::string InALine(const LeftFile& file) {
+  return file.path.empty() ? file.reason : file.path + ": " + file.reason;
+}
+
+std::size_t CountUnsent(const fs::path& root) {
+  const State state(root);
+  const auto marks = state.Marks();
+  std::size_t count = 0;
+  std::set<std::string> here;
+  for (auto& path : LocalFiles(root)) {
+    const auto stamp = Stamp(root / PathFromUtf8(path));
+    const auto mark = marks.find(path);
+    if (mark == marks.end() || stamp.empty() || mark->second.stamp != stamp) {
+      const auto entry = state.Find(path);
+      const auto bytes =
+          entry && !entry->deleted ? ReadFile(root, path) : std::nullopt;
+      if (!bytes || Hash(*bytes, {}) != entry->hash) ++count;
+    }
+    here.insert(std::move(path));
+  }
+  for (const auto& path : state.Paths()) {
+    if (here.contains(path) || state.Find(path)->deleted) continue;
+    if (Inspect(root, path) == Kind::kMissing) ++count;
+  }
+  return count;
+}
 
 bool HoldsFiles(const fs::path& root) {
   return !LocalFiles(root, 1).empty();
@@ -771,7 +885,11 @@ Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& given,
     report = again();
   } catch (const Removed& removed) {
     const auto self = FindSelf(State(root), key.vault_id);
-    if (self && TellsRemoval(key, removed.Change(), self->id)) throw;
+    if (self && TellsRemoval(key, removed.Change(), self->id)) {
+      // Connecting it again says so.
+      State(root).Set(kRemovedSetting, "1");
+      throw;
+    }
     throw std::runtime_error(
         Tr("Your always-on device refuses this one, and does not prove that "
            "another of your devices removed it"));

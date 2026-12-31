@@ -41,6 +41,84 @@ TEST_CASE("tabs: browsing reuses one tab, and working on notes keeps them") {
   CHECK(Disk(bench, "b.md") == "b\n");
 }
 
+TEST_CASE("folders stay folded after creating a note and starting again") {
+  Bench bench("n\n");
+  Write(bench, "a/x.md", "x\n");
+  Write(bench, "b/c/y.md", "y\n");
+  Write(bench, "d/z.md", "z\n");
+  bench.Restart();
+  Click(bench, "▾ a");
+  Click(bench, "▾ d");
+  bench.Press(Event::CtrlN);
+  Type(bench.tui, "d/new");
+  bench.Press(Event::Return);
+  bench.Press(Event::Escape, 2);
+  Where(bench, "▸ a");
+  Where(bench, "▾ d");
+  Where(bench, "▾ c");
+  bench.Restart();
+  Where(bench, "▸ a");
+  Where(bench, "▾ d");
+  Command(bench, "Collapse All Folders");
+  Where(bench, "▸ a");
+  Where(bench, "▸ b");
+  Where(bench, "▸ d");
+}
+
+TEST_CASE("list: the order is chosen, tells ages and lasts") {
+  Bench bench("n\n");
+  const auto days_ago = [&](const char* file, int days) {
+    Write(bench, file, "x\n");
+    std::filesystem::last_write_time(
+        bench.temporary.Path() / file,
+        std::filesystem::file_time_type::clock::now() -
+            std::chrono::hours(24 * days));
+  };
+  days_ago("Chapter 10.md", 0);
+  days_ago("Chapter 2.md", 400);
+  days_ago("work/Plan.md", 1);
+  bench.Restart();
+  // In the list, as tabs have the same names above it.
+  const auto row_of = [&](const std::string& name) {
+    const auto screen = bench.Frame();
+    for (int y = 0; y < screen.dimy(); ++y) {
+      std::string row;
+      for (int x = 0; x < 28; ++x) {
+        const auto& glyph = screen.PixelAt(x, y).character;
+        row += glyph.empty() ? " " : glyph;
+      }
+      if (row.find(name + ' ') != std::string::npos) return y;
+    }
+    FAIL("Not in the list: " + name);
+    return 0;
+  };
+  const auto above = [&](const char* one, const char* other) {
+    return row_of(one) < row_of(other);
+  };
+  CHECK(above("Chapter 2", "Chapter 10"));
+  bench.Press(Event::Character('o'));
+  Where(bench, "Name, A to Z");
+  bench.Press(Event::ArrowDown).Press(Event::ArrowDown).Press(Event::Return);
+  Where(bench, "Sorted: Last changed, newest first");
+  CHECK(above("Plan", "Chapter 10"));
+  CHECK(above("Chapter 10", "Chapter 2"));
+  Where(bench, "Yesterday");
+  Where(bench, "Now");
+  bench.Restart();
+  CHECK(above("Chapter 10", "Chapter 2"));
+  // Writing in a note takes it to the top.
+  OpenNote(bench, "Chapter 2");
+  Type(bench.tui, "Z");
+  bench.Press(mandua::AutosaveEvent());
+  CHECK(above("Chapter 2", "Chapter 10"));
+  bench.Press(Event::Escape, 2);
+  Command(bench, "Sort Notes...");
+  Type(bench.tui, "Z to A");
+  bench.Press(Event::Return);
+  Where(bench, "Sorted: Name, Z to A");
+  CHECK(above("Chapter 10", "Chapter 2"));
+}
+
 TEST_CASE("tabs: keys and clicks switch, close and reopen them") {
   Bench bench("n\n");
   Write(bench, "f/b.md", "b\n");

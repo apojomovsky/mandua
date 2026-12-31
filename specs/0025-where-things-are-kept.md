@@ -8,7 +8,7 @@ the notes on the server and its token too, wherever it was copied, uploaded or s
 | Place | What | In a backup of the notes |
 | --- | --- | --- |
 | `<notes>/` | Notes, attachments, trash | Yes |
-| `<notes>/.mandua/` | Preferences, open tabs, recent notes, search index, record of the synchronization | Yes |
+| `<notes>/.mandua/` | Preferences, open tabs, recent notes, folded folders, search index, record of the synchronization | Yes |
 | `~/.local/state/mandua/connections/` | Address, token and key of each connection | No |
 | `~/.config/mandua/config` | Which folder of notes is the main one | No |
 

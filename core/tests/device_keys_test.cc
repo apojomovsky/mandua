@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -19,7 +20,10 @@
 #include "mandua/sync/devices.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/joiner.h"
+#include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
+#include "mandua/trash.h"
 
 #include "known_server.h"
 #include "passing_remote.h"
@@ -260,9 +264,21 @@ TEST_CASE("a removed device can be authorized again, and nothing is lost") {
   all.phone.Write("only there.md", "written while it was out");
   all.laptop.Write("note.md", "one on the laptop\ntwo\nthree\n");
   all.laptop.Sync();
+  CHECK_FALSE(sync::MustConnect(all.phone.Path()));
   CHECK_THROWS(all.phone.Sync());
+  // From then on it says so, wherever it is connected from.
+  CHECK(sync::MustConnect(all.phone.Path()));
+  {
+    const sync::Setup setup(all.phone.Path());
+    CHECK(setup.State().step == sync::SetupStep::kServer);
+    const auto text = sync::TextOf(setup.State());
+    CHECK(text.title == "Connect this device again");
+    CHECK(text.explanation.find("Its notes are still here") !=
+          std::string::npos);
+  }
 
   all.phone.Join(sync::InviteDevice(all.tablet.Path()));
+  CHECK_FALSE(sync::MustConnect(all.phone.Path()));
   all.phone.Sync();
   all.laptop.Sync();
   CHECK(all.laptop.Read("note.md") ==
@@ -710,4 +726,63 @@ TEST_CASE("what version 0.1.0 left goes on once the passphrase is given") {
   next.Join(sync::InviteDevice(all.laptop.Path()));
   next.Sync();
   CHECK(next.Read("a.md") == "a");
+}
+
+TEST_CASE("a note deleted elsewhere tells who did it, and can come back") {
+  Three all;
+  all.laptop.Write("Plan.md", "the plan");
+  all.laptop.Write("Old name.md", "the same text");
+  all.laptop.Write("Stays.md", "another");
+  all.laptop.Sync();
+  all.phone.Sync();
+  all.tablet.Sync();
+  fs::remove(all.phone.Path() / "Plan.md");
+  fs::rename(all.phone.Path() / "Old name.md",
+             all.phone.Path() / "New name.md");
+  all.phone.Sync();
+
+  const auto report = all.laptop.Sync();
+  CHECK(report.trashed.size() == 2);
+  // The other one only changed its name.
+  REQUIRE(report.removals.size() == 1);
+  const auto& removal = report.removals[0];
+  CHECK(removal.path == "Plan.md");
+  const auto devices = all.laptop.List();
+  const auto phone =
+      std::find_if(devices.begin(), devices.end(), [&](const auto& device) {
+        return device.id == all.phone.Id();
+      });
+  REQUIRE(phone != devices.end());
+  CHECK(removal.by == phone->name);
+
+  CHECK_FALSE(sync::TakenAway(report.removals, {"Another", "Old name"}));
+  const auto taken = sync::TakenAway(report.removals, {"Another", "Plan"});
+  REQUIRE(taken);
+  CHECK(taken->text ==
+        "Plan was deleted on " + phone->name + ". It is in the trash");
+  REQUIRE(taken->deletions.size() == 1);
+  REQUIRE(mandua::RestoreFromTrash(all.laptop.Path(), taken->deletions[0]));
+  all.laptop.Sync();
+  all.phone.Sync();
+  all.tablet.Sync();
+  for (const auto* each : {&all.laptop, &all.phone, &all.tablet}) {
+    CHECK(each->Read("Plan.md") == "the plan");
+  }
+}
+
+TEST_CASE("a code that was used opens nothing of the vault") {
+  Three all;
+  const auto access =
+      sync::ParseConnectionCode(sync::InviteDevice(all.laptop.Path()));
+  Folder other;
+  sync::Joiner joiner(other.Path(), access);
+  REQUIRE(joiner.HasVault());
+  joiner.Unlock(kPassphrase);
+  const auto late = sync::Connect(access);
+  CHECK_THROWS_AS(late->Vault(), sync::Refused);
+  CHECK_THROWS_AS(late->Changes(), sync::Refused);
+  // Whoever used it can go on, as when keeping it failed.
+  joiner.Unlock(kPassphrase);
+  joiner.Save();
+  other.Sync();
 }

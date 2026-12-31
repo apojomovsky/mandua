@@ -24,6 +24,10 @@ namespace {
 // The first indicator not used by lexers.
 constexpr int kLinkIndicator = wxSTC_INDIC_CONTAINER;
 constexpr int kDateIndicator = kLinkIndicator + 1;
+// Of links that lead to no note: their colour, and the line under them.
+constexpr int kMissingIndicator = kDateIndicator + 1;
+constexpr int kMissingLineIndicator = kMissingIndicator + 1;
+constexpr int kMatchIndicator = kMissingLineIndicator + 1;
 
 // Styles below 32 are free when the application does the styling. Each look has
 // four: plain, bold, italic and both.
@@ -257,6 +261,10 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
   AutoCompSetMaxHeight(10);
   Bind(wxEVT_STC_CHARADDED, [this](wxStyledTextEvent& event) {
     if (event.GetKey() == '[') OfferNames();
+    if (event.GetKey() == ' ' || event.GetKey() == '\t' ||
+        event.GetKey() == '\n') {
+      EndUndoStep();
+    }
     if (event.GetKey() >= ' ') {
       typing_.Type(static_cast<std::size_t>(GetCurrentPos()));
     }
@@ -348,6 +356,13 @@ std::optional<std::string> Editor::NoteAt(const wxPoint& point) {
   }
   const int position = PositionFromPointClose(point.x, point.y);
   return position < 0 ? std::nullopt : LinkAt(position);
+}
+
+void Editor::EndUndoStep() {
+  // An empty group keeps what comes next from joining what was typed before.
+  // Inside a longer one, as that of Vim's insert mode, it does nothing.
+  BeginUndoAction();
+  EndUndoAction();
 }
 
 std::string_view Editor::Contents() {
@@ -539,17 +554,42 @@ int Editor::Indent() const {
   return std::max(Px(this, 40), (width - Px(this, line_width_)) / 2);
 }
 
+void Editor::SetMissing(std::set<std::string> targets) {
+  if (missing_ == targets) return;
+  missing_ = std::move(targets);
+  // Tables are drawn from what is read then.
+  stale_ = true;
+  ShowLive();
+  Refresh();
+}
+
 void Editor::MarkLinks() {
-  SetIndicatorCurrent(kLinkIndicator);
-  IndicatorClearRange(0, GetTextLength());
+  for (const int indicator :
+       {kLinkIndicator, kMissingIndicator, kMissingLineIndicator}) {
+    SetIndicatorCurrent(indicator);
+    IndicatorClearRange(0, GetTextLength());
+  }
   const auto& bytes = live_.bytes;
   for (std::size_t i = 0; i < bytes.size();) {
     std::size_t stop = i;
-    while (stop < bytes.size() && bytes[stop].link) ++stop;
-    if (stop > i) {
-      IndicatorFillRange(static_cast<int>(i), static_cast<int>(stop - i));
+    const bool missing = bytes[i].missing;
+    while (stop < bytes.size() && bytes[stop].link &&
+           bytes[stop].missing == missing) {
+      ++stop;
     }
-    i = stop + 1;
+    if (stop == i) {
+      ++i;
+      continue;
+    }
+    const int at = static_cast<int>(i);
+    const int size = static_cast<int>(stop - i);
+    SetIndicatorCurrent(missing ? kMissingIndicator : kLinkIndicator);
+    IndicatorFillRange(at, size);
+    if (missing) {
+      SetIndicatorCurrent(kMissingLineIndicator);
+      IndicatorFillRange(at, size);
+    }
+    i = stop;
   }
 }
 
@@ -577,9 +617,13 @@ void Editor::ShowLive() {
   const auto length = static_cast<std::size_t>(GetTextLength());
   if (stale_) {
     live_ = markdown::ViewLive({GetCharacterPointer(), length});
+    if (!missing_.empty()) {
+      markdown::MarkMissing(live_, {GetCharacterPointer(), length}, missing_);
+    }
     insets_.Set(live_preview_ ? live_.insets : std::vector<markdown::Inset>());
     stale_ = false;
     MarkLinks();
+    if (!marked_.empty()) ShowMatches();
   }
   // Matches found while typing in the find bar have to be readable too.
   const bool focused = HasFocus() || GetSelectionStart() != GetSelectionEnd();
@@ -937,6 +981,13 @@ void Editor::ShowPointer(const wxPoint& point, bool control) {
     pointer = 8;
   }
   if (pointer != GetSTCCursor()) SetSTCCursor(pointer);
+  const auto note =
+      missing_.empty() ? std::optional<std::string>() : NoteAt(point);
+  wxString hint;
+  if (note && missing_.contains(*note)) {
+    hint = Tr("There is no such note yet. Following the link creates it");
+  }
+  if (hint != GetToolTipText()) SetToolTip(hint);
 }
 
 wxString Editor::VimPrompt() const {
@@ -1089,6 +1140,11 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
       EnsureCaretVisible();
       return;
     }
+    // Apart from the word before it.
+    EndUndoStep();
+  }
+  if (types && !AutoCompActive() && !GetReadOnly() && HandleItem(event)) {
+    return;
   }
   if (types && event.GetModifiers() == wxMOD_NONE && !AutoCompActive() &&
       EnterPicture(code)) {
@@ -1143,6 +1199,25 @@ void Editor::HandleKeyDown(wxKeyEvent& event) {
   if (key.empty() || (!Feed(key) && key != "<Tab>")) event.Skip();
 }
 
+// Tab moves the items of a list, and erasing takes a mark away as a whole.
+bool Editor::HandleItem(const wxKeyEvent& event) {
+  const int code = event.GetKeyCode();
+  const auto begin = static_cast<std::size_t>(GetSelectionStart());
+  const auto end = static_cast<std::size_t>(GetSelectionEnd());
+  if (code == WXK_TAB && (event.GetModifiers() & ~wxMOD_SHIFT) == 0 &&
+      markdown::HasItems(Contents(), begin, end)) {
+    ApplyFormat(event.ShiftDown() ? markdown::Format::kOutdent
+                                  : markdown::Format::kIndent);
+    return true;
+  }
+  if (code != WXK_BACK || event.GetModifiers() != wxMOD_NONE || begin != end) {
+    return false;
+  }
+  const auto edit = markdown::EraseMark(Contents(), begin);
+  if (edit) Change(*edit);
+  return edit.has_value();
+}
+
 void Editor::HandleChar(wxKeyEvent& event) {
   const wxChar typed = event.GetUnicodeKey();
   if (!vim_enabled_ || typed < ' ' || typed == WXK_DELETE) return event.Skip();
@@ -1169,13 +1244,25 @@ void Editor::Load(const std::string& contents, bool read_only) {
   ShowMode();
 }
 
-void Editor::Uncover(std::size_t position) {
-  GotoPos(static_cast<int>(
+void Editor::GoTo(std::size_t position) {
+  // Without scrolling, which would leave it at the edge.
+  SetEmptySelection(static_cast<int>(
       std::min(position, static_cast<std::size_t>(GetTextLength()))));
   // Once a note just opened has its size.
   CallAfter([this] {
-    VerticalCentreCaret();
+    Uncover(static_cast<std::size_t>(GetCurrentPos()));
   });
+}
+
+void Editor::Reveal(std::size_t begin, std::size_t end) {
+  SetSelection(static_cast<int>(begin), static_cast<int>(end));
+  // A picture may give way to its source, which moves the rest.
+  ShowLive();
+  Uncover(begin);
+}
+
+void Editor::Uncover(std::size_t position) {
+  scroller_->Reveal(PixelOf(position), TextHeight(0));
 }
 
 std::string Editor::Bytes() {
@@ -1195,8 +1282,17 @@ void Editor::ApplyAppearance(const Settings& settings) {
   SetSelBackground(true, Colours().selection);
   IndicatorSetStyle(kLinkIndicator, wxSTC_INDIC_TEXTFORE);
   IndicatorSetForeground(kLinkIndicator, Colours().link);
+  IndicatorSetStyle(kMissingIndicator, wxSTC_INDIC_TEXTFORE);
+  IndicatorSetForeground(kMissingIndicator, Colours().muted);
+  IndicatorSetStyle(kMissingLineIndicator, wxSTC_INDIC_DASH);
+  IndicatorSetForeground(kMissingLineIndicator, Colours().muted);
   IndicatorSetStyle(kDateIndicator, wxSTC_INDIC_DOTS);
   IndicatorSetForeground(kDateIndicator, Colours().date);
+  IndicatorSetStyle(kMatchIndicator, wxSTC_INDIC_ROUNDBOX);
+  IndicatorSetForeground(kMatchIndicator, Colours().accent);
+  IndicatorSetAlpha(kMatchIndicator, 70);
+  IndicatorSetOutlineAlpha(kMatchIndicator, 110);
+  IndicatorSetUnder(kMatchIndicator, true);
   ApplyStyles(settings);
   CentreColumn();
 }
@@ -1215,7 +1311,8 @@ bool Editor::Find(const wxString& needle, bool forward) {
       forward ? search(GetSelectionEnd(), length) || search(0, length)
               : search(GetSelectionStart(), 0) || search(length, 0);
   if (!found) return false;
-  SetSelection(GetTargetStart(), GetTargetEnd());
+  Reveal(static_cast<std::size_t>(GetTargetStart()),
+         static_cast<std::size_t>(GetTargetEnd()));
   return true;
 }
 
@@ -1232,6 +1329,59 @@ Editor::Place Editor::Matches(const wxString& needle) {
     from = std::max(GetTargetEnd(), from + 1);
   }
   return place;
+}
+
+void Editor::MarkMatches(const wxString& needle) {
+  if (needle.empty() && marked_.empty()) return;
+  marked_ = needle;
+  ShowMatches();
+}
+
+void Editor::ShowMatches() {
+  const int length = GetTextLength();
+  SetIndicatorCurrent(kMatchIndicator);
+  IndicatorClearRange(0, length);
+  if (marked_.empty()) return;
+  SetSearchFlags(0);
+  for (int from = 0; from < length;) {
+    SetTargetStart(from);
+    SetTargetEnd(length);
+    if (SearchInTarget(marked_) < 0) break;
+    from = std::max(GetTargetEnd(), from + 1);
+    IndicatorFillRange(GetTargetStart(), GetTargetEnd() - GetTargetStart());
+  }
+}
+
+void Editor::ReplaceMatch(const wxString& needle, const wxString& with) {
+  if (needle.empty() || GetReadOnly()) return;
+  const int begin = GetSelectionStart();
+  const int end = GetSelectionEnd();
+  SetSearchFlags(0);
+  SetTargetStart(begin);
+  SetTargetEnd(end);
+  if (SearchInTarget(needle) != begin || GetTargetEnd() != end) return;
+  EndUndoStep();
+  ReplaceTarget(with);
+  EndUndoStep();
+  // The next one is looked for from here, past what was just written.
+  SetEmptySelection(GetTargetEnd());
+}
+
+int Editor::ReplaceMatches(const wxString& needle, const wxString& with) {
+  if (needle.empty() || GetReadOnly()) return 0;
+  int count = 0;
+  SetSearchFlags(0);
+  BeginUndoAction();
+  for (int from = 0; from < GetTextLength();) {
+    SetTargetStart(from);
+    SetTargetEnd(GetTextLength());
+    if (SearchInTarget(needle) < 0) break;
+    ReplaceTarget(with);
+    from = GetTargetEnd();
+    ++count;
+  }
+  EndUndoAction();
+  return count;
 }
 
 void Editor::ApplyStyles(const Settings& settings) {

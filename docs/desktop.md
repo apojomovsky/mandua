@@ -27,6 +27,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `F2` | Rename the note; `/` moves it to a folder |
 | `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
 | `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, ticking a task and more. The letters are shown below |
+| `Tab`, `Shift+Tab` | In a list, move an item in or out, with what is below it |
 | `Ctrl+E` | Set or remove the [date of a task](writing.md#tasks-with-a-date) |
 | `Alt+Home` | *Home* |
 | `Ctrl+G` | [*Tasks*](writing.md#tasks-and-lists); again, back to the notes |
@@ -35,6 +36,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Alt+P` | Switch between the source and the formatted note |
 | `Alt+V`, `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
+| `Ctrl+H` | Replace in the note: one match, or all of them at once, which one `Ctrl+Z` undoes |
 | `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
 | `Ctrl+W`, `Ctrl+Shift+W` | Close this tab; `Ctrl+K Ctrl+W` closes all |
 | `Ctrl+Shift+T` | Reopen a closed tab |
@@ -63,13 +65,16 @@ the trash are beside it.
 *New Folder* and *New Note* are the buttons beside the search, and are also in the sidebar menus. An empty folder can
 be removed from its menu; it is not synchronized until it holds a note. Drag notes and
 folders onto a folder to move them, or below the last row to take them out; `F2` renames the
-selected folder. Links to the moved notes are updated. *Move to Trash* moves a folder with
-everything in it to [the trash](files.md#the-trash), after asking.
-*Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
+selected folder. `Ctrl` or `Shift` with a click chooses several notes, to drag, move or delete them
+together. *Move to Folder...*, in their menu, finds the folder by its name or makes a new one, and
+*Undo* takes them back. Links to the moved notes are updated. Folders stay folded as you left them, and
+*Collapse All Folders*, in the menu of any folder, folds them all. *Move to Trash* moves a folder with
+everything in it to [the trash](files.md#the-trash), after asking. *Sort Notes...*, the button beside
+the search or `o` in the list, puts notes and folders by name or by last change. *Open Containing Folder* (`Alt+Shift+R`) shows a note in your file manager. See the [folders specification](../specs/0016-folders.md). *About Mandu'a* in
 the Help menu shows the build and the library versions.
 
 In *Home* and *Tasks*, the arrows move, `Space` ticks, `Enter` opens the note, `Ctrl+E` changes the
-date, `M` moves a task to a list, `Ctrl+Z` undoes and `Esc` goes back to the notes. `←` and `→` go
+date, `M` moves a task to a list, `Delete` deletes it, `Ctrl+Z` undoes and `Esc` goes back to the notes. `←` and `→` go
 through the lists, and the other letters are [those of the terminal app](terminal.md).
 
 Settings are kept with the notes, in `.mandua/settings`; a new folder starts with those of
@@ -77,5 +82,5 @@ your main one. They cover the language, opening on *Home*, Vim mode, the theme (
 and size, column width, live preview, formatting bar, line numbers, word wrap, tab width,
 autosave delay, automatic sync, [running with the window closed](sync.md#while-you-work) and [reminders](writing.md#reminders). *Sync Now* is in the Devices menu and the command palette.
 
-Not available yet: find and replace, custom shortcuts, and opening one note in two panes.
+Not available yet: custom shortcuts, and opening one note in two panes.
 See the [workbench specification](../specs/0009-desktop-workbench.md).

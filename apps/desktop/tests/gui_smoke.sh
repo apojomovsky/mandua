@@ -567,6 +567,21 @@ key Return
 # No existing name matches, so the list closes while typing.
 text "[[Brand New]]"
 key Left Left Left
+sleep 1
+shot 31-missing-link
+key alt+p
+sleep 1
+shot 31-missing-link-read
+key alt+p
+sleep 1
+key F12
+eventually test -f "$notes/Brand New.md"
+shot 31-made-by-link
+# What it says offers to take it back.
+xdotool mousemove 444 749 click 1
+eventually test ! -e "$notes/Brand New.md"
+eventually grep -q 'Brand New' "$notes/links.md"
+sleep 1
 key F12
 eventually test -f "$notes/Brand New.md"
 printf '[[Source]] is where the story starts.\n' >"$notes/wiki/Jump.md"

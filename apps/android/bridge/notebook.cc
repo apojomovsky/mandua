@@ -24,13 +24,17 @@
 #include "mandua/language.h"
 #include "mandua/live_view.h"
 #include "mandua/markdown.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
+#include "mandua/recovery_sheet.h"
 #include "mandua/reminders.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/devices.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/tasks.h"
@@ -59,6 +63,8 @@ constexpr std::pair<CommandId, markdown::Format> kFormats[] = {
     {CommandId::kBullets, markdown::Format::kBullets},
     {CommandId::kNumbers, markdown::Format::kNumbers},
     {CommandId::kTasks, markdown::Format::kTasks},
+    {CommandId::kIndent, markdown::Format::kIndent},
+    {CommandId::kOutdent, markdown::Format::kOutdent},
     {CommandId::kQuote, markdown::Format::kQuote},
 };
 
@@ -151,6 +157,7 @@ Json Told(const markdown::Span& span) {
   if (span.ink != markdown::Ink::kPlain) told["ink"] = NameOf(span.ink);
   if (!span.link.empty()) told["link"] = span.link;
   if (span.wiki) told["wiki"] = true;
+  if (span.missing) told["missing"] = true;
   if (!span.image.empty()) told["image"] = span.image;
   if (span.line_break) told["lineBreak"] = true;
   return told;
@@ -219,6 +226,7 @@ Json Told(const Settings& settings) {
           {"autoSync", settings.auto_sync},
           {"reminders", settings.reminders},
           {"language", settings.language},
+          {"sort", settings.sort},
           {"startHome", settings.start_home},
           {"autosaveMs", settings.autosave_ms}};
 }
@@ -284,8 +292,9 @@ Json Told(const pdf::Format& format) {
 
 }  // namespace
 
-Appearance LookOf(std::string_view text) {
-  const auto view = markdown::ViewLive(text);
+Appearance LookOf(std::string_view text, const std::set<std::string>& missing) {
+  auto view = markdown::ViewLive(text);
+  if (!missing.empty()) markdown::MarkMissing(view, text, missing);
   const Units units(text);
   const auto at = [&units](std::size_t byte) {
     return static_cast<std::int32_t>(units.FromByte(byte));
@@ -293,7 +302,9 @@ Appearance LookOf(std::string_view text) {
   const auto code = [](const markdown::ByteStyle& style) {
     return static_cast<std::int32_t>(style.look) | (style.bold ? 16 : 0) |
            (style.italic ? 32 : 0) | (style.strike ? 64 : 0) |
-           (style.link ? 128 : 0) | (static_cast<std::int32_t>(style.ink) << 8);
+           (style.link ? 128 : 0) |
+           (static_cast<std::int32_t>(style.ink) << 8) |
+           (style.missing ? 1 << 16 : 0);
   };
   Appearance look;
   for (std::size_t begin = 0; begin < view.bytes.size();) {
@@ -386,9 +397,10 @@ class Notebook::Impl {
   // About a text alone. They do not wait for others, as they answer to keys.
   static const std::map<std::string_view, Json (*)(const Json&)>& OfText() {
     static const std::map<std::string_view, Json (*)(const Json&)> actions = {
-        {"format", &Format},   {"newLine", &NewLine},     {"styleAt", &StyleAt},
-        {"linkAt", &LinkAt},   {"parse", &Parse},         {"taskAt", &TaskAt},
-        {"setDate", &SetDate}, {"typedDate", &TypedDate}, {"tickAt", &TickAt},
+        {"format", &Format},   {"newLine", &NewLine}, {"eraseMark", &EraseMark},
+        {"styleAt", &StyleAt}, {"linkAt", &LinkAt},   {"parse", &Parse},
+        {"taskAt", &TaskAt},   {"setDate", &SetDate}, {"typedDate", &TypedDate},
+        {"tickAt", &TickAt},
     };
     return actions;
   }
@@ -400,6 +412,11 @@ class Notebook::Impl {
         {"create", &Impl::Create},
         {"createFolder", &Impl::CreateFolder},
         {"duplicate", &Impl::Duplicate},
+        {"foldersFor", &Impl::Folders},
+        {"moveNote", &Impl::MoveNote},
+        {"moveBack", &Impl::MoveBack},
+        {"versions", &Impl::Versions},
+        {"keepVersion", &Impl::KeepVersion},
         {"rename", &Impl::Rename},
         {"renameFolder", &Impl::RenameFolder},
         {"trash", &Impl::Trash},
@@ -422,6 +439,8 @@ class Notebook::Impl {
         {"backlinks", &Impl::Backlinks},
         {"openLink", &Impl::OpenLink},
         {"follow", &Impl::Follow},
+        {"missingLinks", &Impl::MissingLinks},
+        {"takeBackLinked", &Impl::TakeBackLinked},
         {"linkNames", &Impl::LinkNames},
         {"linkedFile", &Impl::FileOf},
         // Tasks, and the home.
@@ -433,6 +452,7 @@ class Notebook::Impl {
         {"moveTask", &Impl::MoveTask},
         {"addTask", &Impl::AddTask},
         {"undoTask", &Impl::UndoTask},
+        {"deleteTask", &Impl::DeleteTask},
         {"foldTasks", &Impl::FoldTasks},
         {"dateForm", &Impl::DateForm},
         {"remind", &Impl::Remind},
@@ -452,6 +472,7 @@ class Notebook::Impl {
         {"startSync", &Impl::StartSync},
         {"requestSync", &Impl::RequestSync},
         {"syncState", &Impl::SyncState},
+        {"syncTrouble", &Impl::SyncTrouble},
         {"beginInvitation", &Impl::BeginInvitation},
         {"invitation", &Impl::Invitation},
         {"beginDevices", &Impl::BeginDevices},
@@ -466,29 +487,50 @@ class Notebook::Impl {
         {"connect", &Impl::Connect},
         {"unlock", &Impl::Unlock},
         {"createVault", &Impl::CreateVault},
+        {"recoverySheet", &Impl::ReadRecoverySheet},
         {"confirmSaved", &Impl::ConfirmSaved},
+        {"returnToCode", &Impl::ReturnToCode},
         {"endSetup", &Impl::EndSetup},
     };
     return actions;
   }
 
   Json Tree(const Json& input) {
-    std::set<std::string> collapsed;
-    for (const auto& path : input.value("collapsed", Json::array())) {
-      collapsed.insert(path.get<std::string>());
+    auto collapsed = FoldedFolders(root_);
+    if (input.contains("collapsed")) {
+      collapsed.clear();
+      for (const auto& path : input["collapsed"]) {
+        collapsed.insert(path.get<std::string>());
+      }
     }
+    const auto& order = NoteOrderOf(settings_.sort);
+    const auto [ids, dates] = workspace_.Listed("", order.order);
+    if (input.value("foldAll", false)) collapsed = AllFolders(ids);
     if (const auto reveal = input.value("reveal", std::string());
         !reveal.empty()) {
       RevealPath(collapsed, reveal);
     }
+    KeepFoldedFolders(root_, collapsed);
     Json rows = Json::array();
-    for (const auto& row : BuildTree(workspace_.Tree(), collapsed)) {
-      rows.push_back({{"path", row.path},
-                      {"name", row.name},
-                      {"depth", row.depth},
-                      {"folder", row.folder}});
+    const auto now = Now();
+    for (const auto& row : BuildTree(ids, collapsed, dates)) {
+      rows.push_back(
+          {{"path", row.path},
+           {"name", row.name},
+           {"depth", row.depth},
+           {"folder", row.folder},
+           {"versions",
+            row.versions > 0 ? VersionsLabel(row.versions) : std::string()},
+           {"age", row.changed ? AgeLabel(*row.changed, now) : std::string()}});
     }
-    return {{"rows", rows}, {"collapsed", collapsed}};
+    Json orders = Json::array();
+    for (const auto& each : kNoteOrders) {
+      orders.push_back({{"key", each.key}, {"title", Tr(each.title)}});
+    }
+    return {{"rows", rows},
+            {"collapsed", collapsed},
+            {"sort", order.key},
+            {"orders", orders}};
   }
 
   Json Create(const Json& input) {
@@ -501,6 +543,48 @@ class Notebook::Impl {
 
   Json Duplicate(const Json& input) {
     return workspace_.Duplicate(Text(input, "id"));
+  }
+
+  Json Folders(const Json& input) {
+    Json folders = Json::array();
+    for (const auto& choice :
+         FoldersFor(workspace_.Tree(), {Text(input, "id")}, "")) {
+      folders.push_back({{"path", choice.path}, {"label", choice.label}});
+    }
+    return folders;
+  }
+
+  Json MoveNote(const Json& input) {
+    moved_ = workspace_.MoveNotes({Text(input, "id")}, Text(input, "folder"));
+    return TellMove(moved_);
+  }
+
+  // Only the last move.
+  Json MoveBack(const Json&) {
+    return TellMove(workspace_.MoveBack(std::exchange(moved_, {})));
+  }
+
+  static Json TellMove(const FolderMove& move) {
+    return {{"id", move.notes.empty() ? "" : move.notes.front().second},
+            {"relinked", move.relinked.size()},
+            {"about", AboutMove(move.notes.size(), move.path)},
+            {"moved", std::map<std::string, std::string>(move.notes.begin(),
+                                                         move.notes.end())}};
+  }
+
+  Json Versions(const Json& input) {
+    const auto id = Text(input, "id");
+    const auto others = workspace_.OtherVersions(id);
+    if (others.empty()) return Json::object();
+    const auto [question, details] = AskToKeep(id, others);
+    return {{"others", others},
+            {"about", TellVersions(others.size() + 1)},
+            {"question", question},
+            {"details", details}};
+  }
+
+  Json KeepVersion(const Json& input) {
+    return workspace_.KeepVersion(Text(input, "id"));
   }
 
   Json Rename(const Json& input) {
@@ -728,18 +812,38 @@ class Notebook::Impl {
     return all;
   }
 
+  Json ToldPlace(const LinkedNote& to) {
+    Json told = {{"note", to.id}};
+    if (to.at) {
+      told["at"] = Units(workspace_.Read(to.id).value_or("")).FromByte(*to.at);
+    }
+    if (to.created) told["created"] = true;
+    return told;
+  }
+
+  Json MissingLinks(const Json& input) {
+    return workspace_.MissingLinks(Text(input, "from"), Text(input, "text"));
+  }
+
+  Json TakeBackLinked(const Json& input) {
+    return workspace_.TakeBackLinked(Text(input, "id"));
+  }
+
   Json OpenLink(const Json& input) {
-    return workspace_.OpenLink(Text(input, "from"), Text(input, "target"));
+    return ToldPlace(
+        workspace_.OpenLink(Text(input, "from"), Text(input, "target")));
   }
 
   // What a link that is not between brackets leads to.
   Json Follow(const Json& input) {
     const auto from = Text(input, "from");
     const auto target = Text(input, "target");
+    if (const auto to = workspace_.FollowLink(from, target)) {
+      return ToldPlace(*to);
+    }
     auto path = markdown::LinkedPath(from, target);
     if (!path) return {{"address", target}};
     if (path->ends_with(".md")) path->resize(path->size() - 3);
-    if (workspace_.Read(*path)) return {{"note", *path}};
     if (const auto file = LinkedFile(root_, from, target)) {
       return {{"file", file->string()}};
     }
@@ -788,6 +892,14 @@ class Notebook::Impl {
         text, units);
   }
 
+  static Json EraseMark(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    return Told(
+        markdown::EraseMark(text, units.ToByte(Number(input, "cursor"))), text,
+        units);
+  }
+
   static Json StyleAt(const Json& input) {
     const auto text = Text(input, "text");
     switch (
@@ -829,7 +941,12 @@ class Notebook::Impl {
 
   static Json Parse(const Json& input) {
     const auto text = Text(input, "text");
-    return Told(markdown::Parse(text), Units(text));
+    auto blocks = markdown::Parse(text);
+    if (input.contains("missing")) {
+      markdown::MarkMissing(blocks,
+                            input["missing"].get<std::set<std::string>>());
+    }
+    return Told(blocks, Units(text));
   }
 
   // The date of the task on a line, or null if it is not a task.
@@ -953,7 +1070,10 @@ class Notebook::Impl {
 
   Json MoveTask(const Json& input) {
     const auto row = RowOf(input);
-    return ToldTasks(row && board_.Move(*row, DueOf(input), Now()));
+    const bool found = row && board_.Move(*row, DueOf(input), Now());
+    Json told = ToldTasks(found);
+    if (found) told["where"] = board_.Whereabouts(Now());
+    return told;
   }
 
   // To the list with that name, which is made if needed.
@@ -983,7 +1103,13 @@ class Notebook::Impl {
     const auto id = board_.Add(Text(input, "text"), Now());
     Json told = ToldTasks(true);
     told["added"] = TaskListName(id);
+    told["where"] = board_.Whereabouts(Now());
     return told;
+  }
+
+  Json DeleteTask(const Json& input) {
+    const auto row = RowOf(input);
+    return ToldTasks(row && board_.Delete(*row, Now()));
   }
 
   Json UndoTask(const Json& /*input*/) { return ToldTasks(board_.Undo(Now())); }
@@ -1150,6 +1276,7 @@ class Notebook::Impl {
     change("autoSync", settings_.auto_sync);
     change("reminders", settings_.reminders);
     change("language", settings_.language);
+    change("sort", settings_.sort);
     change("startHome", settings_.start_home);
     ResolveTheme(settings_, system_light_);
     SaveSettings(root_, settings_);
@@ -1259,6 +1386,8 @@ class Notebook::Impl {
         changed_ = changed_ || sync::ChangedLocalFiles(status.report);
         const auto news = news_.Read(status);
         if (!news.text.empty() || !news.notice.empty()) message_ = news;
+        removals_.insert(removals_.end(), news.removals.begin(),
+                         news.removals.end());
       }
     }
     listener_("sync");
@@ -1268,7 +1397,20 @@ class Notebook::Impl {
     const bool connected = sync::DeviceJob(root_).ready();
     const std::lock_guard lock(status_mutex_);
     const bool idle = status_.state == sync::AutoState::kIdle;
+    constexpr std::string_view ending = ".md";
+    Json removals = Json::array();
+    for (const auto& removal : std::exchange(removals_, {})) {
+      if (!removal.path.ends_with(ending)) continue;
+      const auto id =
+          removal.path.substr(0, removal.path.size() - ending.size());
+      if (const auto taken = sync::TakenAway({removal}, {id})) {
+        removals.push_back({{"id", id},
+                            {"text", taken->text},
+                            {"deletion", removal.deletion}});
+      }
+    }
     Json state = {{"connected", connected},
+                  {"mustConnect", sync::MustConnect(root_)},
                   {"state", NameOf(status_.state)},
                   {"label", connected ? sync::StatusLabel(
                                             status_, settings_.auto_sync,
@@ -1276,16 +1418,41 @@ class Notebook::Impl {
                                       : Tr("Only on this phone")},
                   {"progress", progress_},
                   {"error", status_.error},
-                  {"good", idle && !status_.unsent && settings_.auto_sync},
+                  {"trouble", CountTrouble(status_.report) > 0 ||
+                                  status_.state == sync::AutoState::kFailed},
+                  {"good", idle && !status_.unsent && settings_.auto_sync &&
+                               CountTrouble(status_.report) == 0},
                   {"message", message_.text},
                   {"warning", message_.warning},
                   {"notice", message_.notice},
                   {"changedFiles", changed_},
+                  {"removals", removals},
                   {"told", sync::Describe(status_)}};
     // These are told once.
     message_ = {};
     changed_ = false;
     return state;
+  }
+
+  Json SyncTrouble(const Json& /*input*/) {
+    sync::AutoStatus status;
+    {
+      const std::lock_guard lock(status_mutex_);
+      status = status_;
+    }
+    const auto trouble =
+        sync::Explain(root_, status, std::chrono::system_clock::now());
+    if (!trouble) return nullptr;
+    Json files = Json::array();
+    for (const auto& file : trouble->files) {
+      files.push_back({{"name", file.path}, {"reason", file.reason}});
+    }
+    return {{"title", trouble->title},
+            {"text", trouble->text},
+            {"files", files},
+            {"last", trouble->last},
+            {"button", trouble->button},
+            {"connect", trouble->action == sync::Trouble::Action::kConnect}};
   }
 
   Json BeginInvitation(const Json& input) {
@@ -1372,11 +1539,15 @@ class Notebook::Impl {
 
   static Json Told(const sync::SetupState& state) {
     const auto text = sync::TextOf(state);
-    return {
-        {"step", NameOf(state.step)},        {"title", text.title},
-        {"explanation", text.explanation},   {"busy", state.busy},
-        {"mayLeave", state.may_leave},       {"error", state.error},
-        {"recoveryKey", state.recovery_key}, {"configured", state.configured}};
+    return {{"step", NameOf(state.step)},
+            {"title", text.title},
+            {"explanation", text.explanation},
+            {"busy", state.busy},
+            {"mayLeave", state.may_leave},
+            {"mayReturn", state.may_return},
+            {"error", state.error},
+            {"recoveryKey", state.recovery_key},
+            {"configured", state.configured}};
   }
 
   // Overloads above are of the file, which this one would hide.
@@ -1421,8 +1592,18 @@ class Notebook::Impl {
     return Told(Ongoing().State());
   }
 
+  Json ReadRecoverySheet(const Json& /*input*/) {
+    const auto sheet = RecoverySheet(Ongoing().State().recovery_key);
+    return {{"id", sheet.id}, {"text", sheet.text}};
+  }
+
   Json ConfirmSaved(const Json& /*input*/) {
     Ongoing().ConfirmSaved();
+    return Told(Ongoing().State());
+  }
+
+  Json ReturnToCode(const Json& /*input*/) {
+    Ongoing().Return();
     return Told(Ongoing().State());
   }
 
@@ -1436,6 +1617,7 @@ class Notebook::Impl {
   // Held while something is done.
   std::mutex mutex_;
   Workspace workspace_;
+  FolderMove moved_;
   NoteVisits visits_;
   std::string shown_;
   Settings settings_;
@@ -1448,6 +1630,7 @@ class Notebook::Impl {
   std::mutex status_mutex_;
   sync::AutoStatus status_;
   sync::SyncNews news_;
+  std::vector<sync::Removal> removals_;
   sync::SyncMessage message_;
   std::string progress_;
   bool changed_ = false;

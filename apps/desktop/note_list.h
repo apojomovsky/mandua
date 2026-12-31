@@ -1,10 +1,12 @@
 #pragma once
 
 #include <wx/scrolwin.h>
+#include <wx/timer.h>
 
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "mandua/text.h"
@@ -28,6 +30,10 @@ struct ListItem {
   wxString label;
   /** @brief Secondary text drawn on the right. */
   wxString detail;
+  /** @brief Whether that text is a warning. */
+  bool warns = false;
+  /** @brief Whether the detail goes when the name has no room. */
+  bool yields = false;
   /** @brief Indentation level. */
   int depth = 0;
   /** @brief For folders, whether the contents are shown. */
@@ -40,6 +46,8 @@ struct ListItem {
   std::vector<Span> line_marks = {};
   /** @brief Byte of the note to open it at, if not at its beginning. */
   std::optional<std::size_t> at = {};
+  /** @brief Line of the note to open it at, from 1; 0 if not by line. */
+  std::size_t number = 0;
   /** @brief Drawing before the label. */
   std::optional<Icon> icon = {};
 };
@@ -69,6 +77,8 @@ class NoteList : public wxScrolledCanvas {
     std::function<void(const ListItem&, bool)> pick = nullptr;
     /** @brief Another key was pressed; false if it does nothing. */
     std::function<bool(const wxKeyEvent&)> key = nullptr;
+    /** @brief A dragged row stays over a folded folder. */
+    std::function<void(const ListItem&)> unfold = nullptr;
   };
 
   /** @brief Creates an empty list.
@@ -89,6 +99,37 @@ class NoteList : public wxScrolledCanvas {
    * @param handlers New handlers.
    */
   void SetHandlers(Handlers handlers);
+
+  /** @brief Lets several notes be chosen, with Ctrl or Shift. */
+  void AllowSeveral() { several_ = true; }
+
+  /** @brief Gets the notes chosen together.
+   * @return Their keys in order; none unless there are two at least.
+   */
+  [[nodiscard]] std::vector<wxString> Chosen() const;
+
+  /** @brief Finds what is left to select once some rows go away.
+   * @param gone Keys of notes that go.
+   * @return The row after the selected one, or else the one before; nothing if
+   * no other is left.
+   */
+  [[nodiscard]] std::optional<ListItem> Neighbour(
+      const std::vector<wxString>& gone) const;
+
+  /** @brief Replaces the rows and stays where it was scrolled, unless another
+   * note is highlighted now.
+   * @param items New rows.
+   * @param selected Key of the note to highlight; may be absent.
+   */
+  void Replace(std::vector<ListItem> items, const wxString& selected);
+
+  /** @brief Tells whether the highlighted row can be seen.
+   * @return False also without any.
+   */
+  [[nodiscard]] bool InSight() const;
+
+  /** @brief Scrolls to the highlighted row, if there is one. */
+  void RevealSelected();
 
   /** @brief Replaces the rows.
    * @param items New rows.
@@ -148,6 +189,9 @@ class NoteList : public wxScrolledCanvas {
   bool IsHeading(int row) const;
   static bool IsRemark(const ListItem& item);
   void Turn(bool right);
+  void Choose(const wxString& key, bool through);
+  void Forget();
+  void DragOn();
   bool Marked(const ListItem& item) const;
 
   wxColour Theme::* background_;
@@ -155,10 +199,21 @@ class NoteList : public wxScrolledCanvas {
   Handlers handlers_;
   int selected_ = -1;
   int hover_ = -1;
+  // Rows whose name or folder did not fit when they were drawn.
+  mutable std::set<std::size_t> cut_;
   // The row a click or drag started on; rows may be replaced meanwhile.
   std::optional<ListItem> pressed_;
   wxPoint pressed_at_;
   bool dragging_ = false;
+  // Scrolls and unfolds while something is dragged.
+  wxTimer drag_clock_;
+  int over_ = -1;
+  int over_ticks_ = 0;
+  bool several_ = false;
+  std::set<wxString> chosen_;
+  // Where a choice with Shift begins, and what was selected before a press.
+  wxString anchor_;
+  wxString before_;
   std::optional<wxString> marked_;
   Glide glide_;
 };

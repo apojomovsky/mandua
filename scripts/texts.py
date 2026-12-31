@@ -29,6 +29,7 @@ NOT_SHOWN = [
 # Names of commands, which Tr() gets from here.
 NAMES = {
     "core/include/mandua/commands.h": r'\{CommandId::\w+,\s*"([^"]+)"',
+    "core/include/mandua/note_order.h": r'\{NoteOrder::\w+, "[^"]+", "([^"]+)"',
     KOTLIN + "/kotlin/app/mandua/Command.kt": r'\w+\("([^"]+)"\)',
 }
 # Only what is marked is shown there: the rest are words of protocols.
@@ -39,7 +40,7 @@ EXCUSED = [
     r"^Alexis Pojomovsky$",
     r"^(Inter|JetBrains Mono|JetBrainsMono|Regular|Italic|Bold|BoldItalic|GTK|wxWidgets)-?$",
     r"^(English|Español|Success|GET|PUT|Bearer |Authorization|Content-Type|Connection|Retry-After)$",
-    r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Tab$|PgUp|PgDn)",
+    r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Del$|Tab$|PgUp|PgDn)",
     r"\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE|PRAGMA|ALTER|FROM|WHERE|VALUES)\b",
     r"^\nCommit \$",
     r"^(There is no (action|format) |Nothing is being set up$|No date is being asked for$|There are no (fonts|colours)$)",

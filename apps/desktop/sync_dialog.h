@@ -42,7 +42,9 @@ class SyncDialog : public wxDialog {
   void Swap();
   void Leave();
   void Say(const wxString& text, bool warning);
+  void SaveSheet();
 
+  const std::filesystem::path root_;
   const std::function<void()> configured_;
   sync::SetupStep step_ = sync::SetupStep::kServer;
   bool advanced_ = false;

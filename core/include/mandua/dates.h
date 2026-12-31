@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <ctime>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -50,6 +51,12 @@ struct Due {
  * @return This minute.
  */
 [[nodiscard]] Moment Now();
+
+/** @brief Tells what the clock of the device said at a time.
+ * @param at The time.
+ * @return That minute, in the zone of the device.
+ */
+[[nodiscard]] Moment MomentOf(std::time_t at);
 
 /** @brief Counts days from a day.
  * @param day The day.

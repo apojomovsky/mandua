@@ -149,7 +149,16 @@ internal class Plan(
             for (part in outside(run.begin until run.end, symbols)) {
                 placed +=
                     Placed(
-                        TextLook(style, what, run.bold, run.italic, run.strike, run.link, run.ink),
+                        TextLook(
+                            style,
+                            what,
+                            run.bold,
+                            run.italic,
+                            run.strike,
+                            run.link,
+                            run.missing,
+                            run.ink,
+                        ),
                         part.first,
                         part.last + 1,
                     )

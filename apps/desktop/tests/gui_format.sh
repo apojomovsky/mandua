@@ -131,6 +131,22 @@ click $italic $row
 key ctrl+z ctrl+z ctrl+z
 expect "each action is one undo step" "a **words**"
 
+# However fast it was typed, a word goes at a time, and so does a line.
+clear
+text "one two"
+key Return
+text "three"
+key Return
+text "four five"
+key ctrl+z
+expect "undo takes away one word" "one two" "three" "four "
+key ctrl+z ctrl+z
+expect "undo takes away a new line" "one two" "three"
+key ctrl+z ctrl+z ctrl+z
+expect "undo goes on by words" "one "
+key ctrl+y ctrl+y
+expect "redo brings back the same steps" "one two" ""
+
 clear
 text "one"
 click $bullets $row
@@ -139,6 +155,16 @@ text "two"
 key Return Return
 text "end"
 expect "Enter continues and ends a list" "- one" "- two" "end"
+key Up Tab
+expect "Tab moves an item in" "- one" "  - two" "end"
+key Tab
+expect "and no further" "- one" "  - two" "end"
+key shift+Tab
+expect "Shift+Tab moves it out" "- one" "- two" "end"
+key Home BackSpace
+expect "Backspace takes the mark away" "- one" "two" "end"
+key ctrl+z
+expect "which is undone" "- one" "- two" "end"
 key ctrl+a
 click $numbers $row
 expect "numbers replace bullets" "1. one" "2. two" "3. end"
@@ -252,12 +278,10 @@ shot source-end
 # The caret itself is a few pixels wide.
 [ "$(changed source source-end 300x26+396+145)" -lt 100 ] ||
   fail "plain source changes with the cursor"
-grep -qx 'live_preview=off' "$notes/.mandua/settings" ||
-  fail "the choice is not kept"
+eventually grep -qx 'live_preview=off' "$notes/.mandua/settings"
 command "Toggle Live Preview"
 command "Toggle Formatting Bar"
-grep -qx 'format_bar=off' "$notes/.mandua/settings" ||
-  fail "the row stays"
+eventually grep -qx 'format_bar=off' "$notes/.mandua/settings"
 shot no-row
 command "Toggle Formatting Bar"
 

@@ -24,8 +24,11 @@
 
 #include "mandua/files.h"
 #include "mandua/markdown.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
 
@@ -43,6 +46,10 @@
 #include "desktop/system_look.h"
 #include "desktop/theme.h"
 #include "desktop/trash_panel.h"
+
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
 
 namespace mandua::gui {
 namespace {
@@ -129,6 +136,7 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
       workspace_(root),
       settings_(LoadSettings(root)),
       board_(workspace_),
+      collapsed_(FoldedFolders(root)),
       day_(Now().day),
       autosave_(this),
       recount_(this),
@@ -266,17 +274,30 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
              Tr("This note changed on disk. Your version is in \"{0}\" (Esc to "
                 "dismiss)",
                 Utf(copy));
+         taken_.clear();
          Report("");
          RefreshSidebar();
+       },
+       [this](const std::string& id) {
+         // By date it goes to its place, once.
+         if (listed_.dated && listed_.saved != id) {
+           CallAfter([this, id] {
+             Guard([&] {
+               RefreshSidebar();
+             });
+             listed_.saved = id;
+           });
+         }
        },
        [this] {
          trouble_ = Utf(documents_->Trouble());
          if (trouble_.empty()) {
            // Whatever else failed meanwhile failed for the same.
-           return Report("");
+           message_.clear();
+           return UpdateState();
          }
          autosave_.StartOnce(kSaveAgainMilliseconds);
-         Report(message_, warning_);
+         UpdateState();
        },
        [this](const Due& next) {
          // Typing it cleared the last message.
@@ -314,6 +335,11 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
        [this](bool side) {
          Guard([&] {
            side ? SidePreviewCommand() : PreviewCommand();
+         });
+       },
+       [this](Document&, bool keep) {
+         Guard([this, keep] {
+           keep ? KeepVersionCommand() : OtherVersionCommand();
          });
        },
        [this] {
@@ -371,9 +397,13 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
   if (status.progress) return;
   connection_ = status;
   ReadServer();
-  if (sync::ChangedLocalFiles(status.report)) ReloadExternalChanges();
   const auto news = news_.Read(status);
-  if (!news.notice.empty()) notice_ = Utf(news.notice);
+  removals_.insert(removals_.end(), news.removals.begin(), news.removals.end());
+  if (sync::ChangedLocalFiles(status.report)) ReloadExternalChanges();
+  if (!news.notice.empty()) {
+    notice_ = Utf(news.notice);
+    taken_.clear();
+  }
   if (!news.text.empty() || !news.notice.empty()) {
     Report(Utf(news.text), news.warning);
     passing_ = news.warning ? wxString() : message_;
@@ -382,6 +412,35 @@ void MainFrame::ShowSync(const sync::AutoStatus& status) {
   clock_.Start(kClockPause);
   ShowConnection();
   UpdateState();
+}
+
+// Once the notes that another device deleted closed.
+void MainFrame::TellTaken() {
+  const auto closed = std::exchange(closed_, {});
+  const auto taken = sync::TakenAway(std::exchange(removals_, {}), closed);
+  if (!taken) return;
+  notice_ = Utf(taken->text) + " " + Tr("(Esc to dismiss)");
+  taken_ = taken->deletions;
+  status_->OnLinkClick([this] {
+    Guard([this] {
+      RestoreTaken();
+    });
+  });
+  Report("");
+}
+
+void MainFrame::RestoreTaken() {
+  notice_.clear();
+  std::optional<Restored> last;
+  for (const auto& deletion : std::exchange(taken_, {})) {
+    if (auto restored = workspace_.RestoreTrashed(deletion)) {
+      last = std::move(restored);
+      documents_->Open(last->path, /*preview=*/false);
+    }
+  }
+  RefreshSidebar();
+  Report(last ? Tr("Restored {0}", Utf(last->path))
+              : Tr("It is no longer in the trash"));
 }
 
 // Setting up may have changed it, so it is read again after every run.
@@ -430,7 +489,9 @@ void MainFrame::ShowConnection() {
       item.colour = colours.warning;
       break;
     case sync::AutoState::kIdle:
-      if (connection_.unsent) {
+      if (CountTrouble(connection_.report) > 0) {
+        item.colour = colours.warning;
+      } else if (connection_.unsent) {
         item.colour = colours.accent;
       } else if (settings_.auto_sync) {
         item.hint = Tr("Connected to {0}", server_);
@@ -447,12 +508,52 @@ void MainFrame::ShowConnection() {
     item.hint += "\n" + Tr("Last synchronized at {0}", at.FormatISOTime());
   }
   if (connection_.state != sync::AutoState::kSyncing) {
-    item.hint += "\n" + (connection_.refused ? Tr("Click to go on")
-                                             : Tr("Click to synchronize now"));
+    const bool wrong = connection_.state == sync::AutoState::kFailed ||
+                       CountTrouble(connection_.report) > 0;
+    item.hint += "\n" + (wrong ? Tr("Click to see what to do")
+                               : Tr("Click to synchronize now"));
   }
   item.hint += "\n" + Tr("Notes in {0}", path);
   item.more = folder;
   show(std::move(item));
+}
+
+void MainFrame::AskState() {
+  documents_->SaveAll();
+  const auto trouble =
+      server_.empty()
+          ? std::nullopt
+          : sync::Explain(root_, connection_, std::chrono::system_clock::now());
+  if (!trouble) return SyncCommand();
+  std::string details;
+  const auto add = [&details](const std::string& paragraph) {
+    if (paragraph.empty()) return;
+    if (!details.empty()) details += "\n\n";
+    details += paragraph;
+  };
+  // As many as a small window has room for.
+  constexpr std::size_t most = 5;
+  for (std::size_t i = 0; i < std::min(most, trouble->files.size()); ++i) {
+    const auto& file = trouble->files[i];
+    add(file.path + (file.path.empty() ? "" : "\n") + file.reason);
+  }
+  if (trouble->files.size() > most) {
+    add(mandua::Tr("And {0} more.", trouble->files.size() - most));
+  }
+  for (const auto& paragraph : trouble->text) add(paragraph);
+  add(trouble->last);
+  const bool mend = Question(this, Utf(trouble->title),
+                             {Utf(trouble->title), Utf(details),
+                              Utf(trouble->button), Tr("Close")},
+                             /*harmless=*/true)
+                        .Ask();
+  // What is typed next goes to the note.
+  if (auto* document = Current()) document->Focus();
+  if (!mend) return;
+  if (trouble->action == sync::Trouble::Action::kConnect) {
+    return SetUpSync(this);
+  }
+  RequestSync();
 }
 
 void MainFrame::SyncCommand() {
@@ -485,11 +586,12 @@ void MainFrame::SetUpSync(wxWindow* parent) {
 }
 
 void MainFrame::AddDeviceCommand() {
+  if (sync::MustConnect(root_)) return SetUpSync(this);
   DeviceDialog(this, root_).ShowModal();
 }
 
 void MainFrame::DevicesCommand() {
-  if (!sync::DeviceJob(root_).ready()) return SetUpSync(this);
+  if (sync::MustConnect(root_)) return SetUpSync(this);
   // Adding one was asked for there, so it goes back there.
   while (DevicesDialog(this, root_).ShowThem()) AddDeviceCommand();
 }
@@ -525,8 +627,11 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   search_->SetHint(Tr("Search notes"));
   search_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     Guard([this] {
-      const auto ids = workspace_.Notes(search_->GetValue().utf8_string());
-      if (!ids.empty()) OpenNote(ids.front());
+      // The one on top, by value as opening it lists them again.
+      if (!listed_.ids.empty() && !search_->IsEmpty()) {
+        const std::string first = listed_.ids.front();
+        OpenNote(first);
+      }
     });
   });
   search_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
@@ -552,11 +657,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                         Activate(item);
                       },
                       [this](const ListItem& item) {
-                        if (item.kind == ListItem::Kind::kNote) {
-                          TrashNote(item.key.utf8_string());
-                        } else {
-                          DeleteFolder(item.key.utf8_string());
-                        }
+                        RemoveRow(item);
                       },
                       [this](const ListItem* item) {
                         SidebarMenu(item);
@@ -570,13 +671,41 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
                       [this] {
                         tree_->Mark(std::nullopt);
                         documents_->EndDrag();
+                      },
+                      nullptr,
+                      [this](const wxKeyEvent& event) {
+                        if (event.GetKeyCode() != 'O' || event.HasModifiers()) {
+                          return false;
+                        }
+                        Run(CommandOf(CommandId::kSortNotes));
+                        return true;
+                      },
+                      [this](const ListItem& item) {
+                        Guard([&] {
+                          collapsed_.erase(item.key.utf8_string());
+                          RefreshSidebar();
+                        });
                       }});
+  tree_->AllowSeveral();
+  // What waited not to move under the hand.
+  const auto settle = [this](wxEvent& event) {
+    event.Skip();
+    if (!listed_.waits) return;
+    CallAfter([this] {
+      if (!listed_.waits || HandInTree()) return;
+      Guard([this] {
+        RefreshSidebar();
+      });
+    });
+  };
+  tree_->Bind(wxEVT_LEAVE_WINDOW, settle);
+  tree_->Bind(wxEVT_KILL_FOCUS, settle);
 
   foot_ = new Bar(whole, {&Theme::sidebar, 9.5, wxFONTWEIGHT_NORMAL, 36,
                           /*leading=*/true});
   foot_->OnItemClick([this] {
     Guard([this] {
-      SyncCommand();
+      AskState();
     });
   });
 
@@ -591,6 +720,8 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   const int gap = FromDIP(8);
   auto* first = new wxBoxSizer(wxHORIZONTAL);
   first->Add(search_, 1, wxRIGHT, FromDIP(4));
+  tool(panel, first, Icon::kSort, CommandId::kSortNotes);
+  sort_button_ = tools_.back();
   tool(panel, first, Icon::kFolderPlus, CommandId::kNewFolder);
   tool(panel, first, Icon::kFilePlus, CommandId::kNewNote);
   auto* last = new wxBoxSizer(wxHORIZONTAL);
@@ -623,28 +754,26 @@ wxWindow* MainFrame::BuildContent(wxWindow* parent) {
 
   status_->OnItemClick([this] {
     Guard([this] {
-      SyncCommand();
+      AskState();
     });
   });
 
-  find_bar_ = new wxPanel(panel);
-  find_ = new wxTextCtrl(find_bar_, wxID_ANY, "", wxDefaultPosition,
-                         wxDefaultSize, wxTE_PROCESS_ENTER);
-  find_->SetHint(Tr("Find in note"));
-  find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
-    // Typing refines the current match instead of jumping to the next one.
-    if (auto* document = Current()) {
-      document->Text().SetEmptySelection(document->Text().GetSelectionStart());
-    }
-    Find(/*forward=*/true);
-  });
-  auto* find_sizer = new wxBoxSizer(wxHORIZONTAL);
-  find_sizer->AddStretchSpacer(1);
-  found_ = new wxStaticText(find_bar_, wxID_ANY, "");
-  find_sizer->Add(found_, 0, wxALIGN_CENTER_VERTICAL);
-  find_sizer->Add(find_, 1, wxALL, FromDIP(8));
-  find_bar_->SetSizer(find_sizer);
-  find_bar_->Hide();
+  find_bar_ = new FindBar(panel, {[this](bool forward, bool typed) {
+                                    // Typing refines the match instead of going
+                                    // to the next one.
+                                    if (auto* document = Current();
+                                        typed && document != nullptr) {
+                                      document->Text().SetEmptySelection(
+                                          document->Text().GetSelectionStart());
+                                    }
+                                    Find(forward);
+                                  },
+                                  [this](bool all) {
+                                    Replace(all);
+                                  },
+                                  [this] {
+                                    CloseFind();
+                                  }});
 
   auto* body = new wxBoxSizer(wxVERTICAL);
   body->Add(documents_, 1, wxEXPAND);
@@ -670,7 +799,12 @@ wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
   backlink_list_ = new NoteList(backlinks_, &Theme::sidebar);
   NoteList::Handlers handlers;
   handlers.activate = [this](const ListItem& item) {
-    if (!item.key.empty()) OpenNote(item.key.utf8_string());
+    if (item.key.empty()) return;
+    // By value, as opening it changes the list.
+    const std::size_t line = item.number;
+    auto* document = OpenNote(item.key.utf8_string());
+    if (document == nullptr || line == 0) return;
+    document->GoTo(StartOfLine(document->Text().Bytes(), line));
   };
   backlink_list_->SetHandlers(std::move(handlers));
   auto* sizer = new wxBoxSizer(wxVERTICAL);
@@ -709,6 +843,7 @@ void MainFrame::RefreshBacklinks() {
     // Files that are not UTF-8 have no line to quote.
     line.label = Utf(link.text).Strip(wxString::both);
     line.depth = 1;
+    line.number = link.line;
     items.push_back(std::move(line));
   }
   if (items.empty()) {
@@ -757,11 +892,8 @@ void MainFrame::ApplyAppearance() {
   lists_side_->SetBackgroundColour(colours.sidebar);
   for (auto* button : tools_) button->Restyle();
   foot_->Restyle();
-  find_bar_->SetBackgroundColour(colours.surface);
+  find_bar_->Restyle();
   search_->SetFont(UiFont(10.5));
-  find_->SetFont(UiFont(10.5));
-  found_->SetFont(UiFont(9.5));
-  found_->SetForegroundColour(colours.muted);
   status_->Restyle();
   ShowConnection();
   tree_->Restyle();
@@ -829,12 +961,42 @@ void MainFrame::SetZoom(int zoom) {
   Report(Tr("Zoom {0}", Percentage(settings_.zoom)));
 }
 
+bool MainFrame::HandInTree() const {
+  return tree_->IsShownOnScreen() &&
+         (tree_->HasFocus() ||
+          tree_->GetScreenRect().Contains(wxGetMousePosition()));
+}
+
+ListedNotes MainFrame::ListNotes(const std::string& query) {
+  const auto& chosen = NoteOrderOf(settings_.sort);
+  auto now = workspace_.Listed(query, chosen.order);
+  const std::set<std::string> notes(now.ids.begin(), now.ids.end());
+  // Those by date change place by themselves. A click has to find the note that
+  // was there.
+  listed_.dated = !now.dates.empty();
+  listed_.saved.clear();
+  listed_.waits =
+      !now.dates.empty() && now.ids != listed_.ids && HandInTree() &&
+      notes == std::set<std::string>(listed_.ids.begin(), listed_.ids.end());
+  if (listed_.waits) {
+    now.ids = listed_.ids;
+  } else {
+    listed_.ids = now.ids;
+  }
+  return now;
+}
+
 void MainFrame::RefreshSidebar() {
   const auto query = search_->GetValue().utf8_string();
-  const auto ids = query.empty() ? workspace_.Tree() : workspace_.Notes(query);
+  const auto [ids, dates] = ListNotes(query);
+  sort_button_->SetHint(
+      Hint(CommandId::kSortNotes) + "\n" +
+      Tr("Sorted: {0}", Tr(NoteOrderOf(settings_.sort).title)));
+  const auto now = Now();
+  KeepFoldedFolders(root_, collapsed_);
   // Search results are always shown, even inside collapsed folders.
-  const auto rows =
-      BuildTree(ids, query.empty() ? collapsed_ : std::set<std::string>{});
+  const auto rows = BuildTree(
+      ids, query.empty() ? collapsed_ : std::set<std::string>{}, dates);
   std::vector<ListItem> items;
   for (const auto& row : rows) {
     ListItem item;
@@ -844,15 +1006,33 @@ void MainFrame::RefreshSidebar() {
     item.depth = row.depth;
     item.expanded = !query.empty() || !collapsed_.count(row.path);
     item.icon = Icon::kFile;
+    if (row.versions > 0) {
+      item.detail = Utf(VersionsLabel(row.versions));
+      item.warns = true;
+    } else if (row.changed) {
+      item.detail = Utf(AgeLabel(*row.changed, now));
+      item.yields = true;
+    }
     items.push_back(std::move(item));
   }
-  tree_->SetItems(std::move(items),
-                  Current() ? Utf(Current()->Id()) : wxString());
+  versions_ = CountVersions(query.empty() ? ids : workspace_.Tree());
+  ShowVersions();
+  documents_->MarkMissing();
+  tree_->Replace(std::move(items),
+                 Current() ? Utf(Current()->Id()) : wxString());
   RefreshBacklinks();
   RefreshBoard();
 }
 
+void MainFrame::ShowVersions() {
+  for (auto* document : documents_->All()) {
+    const auto at = versions_.find(document->Id());
+    document->SetVersions(at == versions_.end() ? 0 : at->second);
+  }
+}
+
 void MainFrame::ShowCurrent() {
+  ShowVersions();
   auto* document = Current();
   documents_->Show(document != nullptr);
   empty_->Show(document == nullptr && !board_open_ && !trash_open_);
@@ -861,6 +1041,7 @@ void MainFrame::ShowCurrent() {
   ShowTrashIcon();
   ArrangeSidebar();
   if (document == nullptr) find_bar_->Hide();
+  MarkFound();
   LayoutContent();
   message_.clear();
   visits_.Show(document != nullptr ? document->Id() : std::string());
@@ -888,6 +1069,9 @@ void MainFrame::Recount() {
   if (auto* document = Current()) {
     document->Render();
   }
+  Guard([this] {
+    documents_->MarkMissing();
+  });
   UpdateState();
 }
 
@@ -903,6 +1087,7 @@ void MainFrame::UpdateState() {
                                 : kTasksPlace);
   if (document == nullptr) {
     status_->SetRight("", Colours().muted);
+    status_->SetState("", Colours().muted, {});
     SetTitle(trash_open_
                  ? Tr("Trash") + wxString::FromUTF8(" \xe2\x80\x94 Mandu'a")
              : board_open_ ? Utf(board_.Title()) +
@@ -927,7 +1112,14 @@ void MainFrame::UpdateState() {
     mode.clear();
     place = Tr("Reading");
   }
-  // The dot of the tab tells whether it is saved.
+  const wxString states[] = {Tr("Saved"), Tr("Saving…"), Tr("Not saved")};
+  const bool failed = !document->trouble.empty();
+  status_->SetState(document->Session().ReadOnly() ? wxString()
+                    : failed                       ? states[2]
+                    : editor.GetModify()           ? states[1]
+                                                   : states[0],
+                    failed ? Colours().warning : Colours().muted,
+                    {std::begin(states), std::end(states)});
   if (document->Session().ReadOnly()) mode += Tr("Read-only") + gap;
   if (settings_.zoom != 0) mode += Percentage(settings_.zoom) + gap;
   status_->SetRight(mode + Trn(words_, "{0} word", "{0} words") + gap + place,
@@ -941,7 +1133,10 @@ void MainFrame::Report(const wxString& message, bool warning) {
   const bool offers =
       notice_.empty() && !message.empty() && message == offered_;
   if (!offers) offered_.clear();
-  status_->SetLink(offers ? offer_word_ : wxString());
+  const bool restores = trouble_.empty() && !notice_.empty() && !taken_.empty();
+  status_->SetLink(restores ? Tr("Restore")
+                   : offers ? offer_word_
+                            : wxString());
   // What is not saved is told until it is. A conflict notice stays until
   // dismissed, whatever else happens.
   if (!trouble_.empty()) {
@@ -974,6 +1169,8 @@ void MainFrame::Report(const wxString& message, bool warning) {
 
 void MainFrame::Offer(const wxString& message, const wxString& word,
                       std::function<void()> action) {
+  // The notice stays, with what it offers.
+  if (!notice_.empty()) return Report(message);
   offered_ = message;
   offer_word_ = word;
   status_->OnLinkClick([this, action = std::move(action)] {
@@ -1041,6 +1238,17 @@ std::optional<std::string> MainFrame::DropFolder(const ListItem& item,
                                                  const wxPoint& point) const {
   const auto folder = tree_->FolderAt(point);
   if (!folder) return std::nullopt;
+  const auto chosen = tree_->Chosen();
+  if (item.kind == ListItem::Kind::kNote &&
+      std::find(chosen.begin(), chosen.end(), item.key) != chosen.end()) {
+    const bool changes =
+        std::any_of(chosen.begin(), chosen.end(), [&](const wxString& key) {
+          return *folder !=
+                 (key.Contains("/") ? key.BeforeLast('/') : wxString());
+        });
+    if (!changes) return std::nullopt;
+    return folder->utf8_string();
+  }
   const wxString parent =
       item.key.Contains("/") ? item.key.BeforeLast('/') : wxString();
   if (*folder == parent) return std::nullopt;
@@ -1075,7 +1283,10 @@ void MainFrame::DropRow(const ListItem& item, const wxPoint& point) {
     if (item.kind == ListItem::Kind::kFolder) {
       MoveFolder(key, name);
     } else {
-      MoveNote(key, name);
+      const auto chosen = ChosenNotes();
+      const bool together =
+          std::find(chosen.begin(), chosen.end(), key) != chosen.end();
+      MoveNotes(together ? chosen : std::vector{key}, *folder);
     }
     return;
   }
@@ -1094,7 +1305,7 @@ void MainFrame::CreateNote(const std::string& name) {
   Guard([&] {
     const auto id = workspace_.Create(name);
     search_->ChangeValue("");
-    collapsed_.clear();
+    RevealPath(collapsed_, id);
     auto* document = documents_->Open(id, /*preview=*/false);
     LeaveBoard();
     RefreshSidebar();
@@ -1180,9 +1391,116 @@ std::optional<std::string> MainFrame::AskName(wxWindow* parent,
       },
       Utf(current));
   palette.Shrink(1);
+  // Only the name: the folder is seldom what changes.
+  const wxString shown = Utf(current);
+  palette.SelectFrom(shown.Find('/', /*fromEnd=*/true) + 1);
   const auto choice = palette.Choose();
   if (!choice) return std::nullopt;
   return choice->key.utf8_string();
+}
+
+std::vector<std::string> MainFrame::ChosenNotes() const {
+  std::vector<std::string> ids;
+  if (!notes_side_->IsShownOnScreen()) return ids;
+  for (const auto& key : tree_->Chosen()) ids.push_back(key.utf8_string());
+  return ids;
+}
+
+void MainFrame::MoveToFolder(const std::vector<std::string>& ids) {
+  std::vector<std::string> tree;
+  Guard([&] {
+    tree = workspace_.Tree();
+  });
+  Palette palette(
+      this, Tr("Move to a folder, or name a new one"),
+      [&](const wxString& query) {
+        std::vector<ListItem> items;
+        for (const auto& choice : FoldersFor(tree, ids, query.utf8_string())) {
+          ListItem item;
+          // Nothing without a key can be chosen.
+          item.key = "/" + Utf(choice.path);
+          item.label = Utf(choice.label);
+          item.icon = Icon::kFolder;
+          if (choice.created) {
+            item.kind = ListItem::Kind::kCreate;
+            item.icon = Icon::kFolderPlus;
+          }
+          items.push_back(std::move(item));
+        }
+        return items;
+      });
+  const auto choice = palette.Choose();
+  if (choice) MoveNotes(ids, choice->key.Mid(1).utf8_string());
+}
+
+void MainFrame::MoveNotes(const std::vector<std::string>& ids,
+                          const std::string& folder) {
+  Guard([&] {
+    // Links are rewritten on disk, so every edit has to be there first.
+    if (!documents_->SaveAll()) return;
+    const FolderMove move = workspace_.MoveNotes(ids, folder);
+    if (move.notes.empty()) return;
+    ShowMove(move);
+    Offer(Utf(AboutMove(move.notes.size(), move.path)) +
+              Relinked(move.relinked.size()),
+          Tr("Undo"), [this, move] {
+            if (!documents_->SaveAll()) return;
+            const FolderMove back = workspace_.MoveBack(move);
+            ShowMove(back);
+            Report(Trn(back.notes.size(), "{0} note is back in its place",
+                       "{0} notes are back in their places"));
+          });
+  });
+}
+
+// The open notes and the list follow what moved.
+void MainFrame::ShowMove(const FolderMove& move) {
+  documents_->Follow(move);
+  documents_->Reload();
+  for (const auto& [from, to] : move.notes) RevealPath(collapsed_, to);
+  RefreshSidebar();
+  if (!move.notes.empty()) tree_->Select(Utf(move.notes.front().second));
+  UpdateState();
+}
+
+void MainFrame::TrashNotes(const std::vector<std::string>& ids) {
+  Guard([&] {
+    if (!documents_->SaveAll()) return;
+    std::vector<std::string> deletions;
+    for (const auto& id : ids) {
+      const auto deletion = workspace_.Trash(id);
+      if (!deletion) continue;
+      deletions.push_back(*deletion);
+      if (auto* document = documents_->FindNote(id)) {
+        documents_->Discard(*document);
+      }
+    }
+    RefreshSidebar();
+    Offer(Trn(deletions.size(), "{0} note moved to the trash",
+              "{0} notes moved to the trash"),
+          Tr("Undo"), [this, deletions] {
+            std::size_t back = 0;
+            for (const auto& deletion : deletions) {
+              if (workspace_.RestoreTrashed(deletion)) ++back;
+            }
+            RefreshSidebar();
+            Report(Trn(back, "{0} note is back", "{0} notes are back"));
+          });
+  });
+}
+
+// What Delete does in the list, which keeps the keyboard with the next row.
+void MainFrame::RemoveRow(const ListItem& item) {
+  const std::string key = item.key.utf8_string();
+  if (item.kind == ListItem::Kind::kFolder) return DeleteFolder(key);
+  auto ids = ChosenNotes();
+  if (ids.empty()) ids.push_back(key);
+  std::vector<wxString> gone;
+  for (const auto& id : ids) gone.push_back(Utf(id));
+  const auto next = tree_->Neighbour(gone);
+  ids.size() > 1 ? TrashNotes(ids) : TrashNote(key);
+  tree_->SetFocus();
+  if (next) tree_->Select(next->key, next->kind);
 }
 
 void MainFrame::RenameNote(const std::string& id) {
@@ -1248,8 +1566,15 @@ std::optional<std::string> MainFrame::MoveNote(const std::string& id,
     if (auto* document = documents_->FindNote(id)) {
       const std::string before = document->Session().Contents();
       renamed = document->Session().Rename(name, &relinked);
-      // Moving a note can rewrite its links.
-      if (document->Session().Contents() != before) document->Load();
+      // Moving a note can rewrite its links and its title.
+      const std::string& after = document->Session().Contents();
+      if (after != before) {
+        const auto at =
+            static_cast<std::size_t>(document->Text().GetCurrentPos());
+        document->Load();
+        document->Text().GotoPos(
+            static_cast<int>(KeepPlace(before, after, at)));
+      }
       documents_->Retitle(*document);
     } else {
       renamed = workspace_.Rename(id, name, &relinked);
@@ -1301,7 +1626,7 @@ void MainFrame::Activate(const ListItem& item) {
   }
 }
 
-void MainFrame::Popup(const std::vector<Choice>& choices) {
+void MainFrame::Popup(const std::vector<Choice>& choices, int marked) {
   wxMenu menu;
   int id = 0;
   for (const auto& [label, action] : choices) {
@@ -1309,7 +1634,8 @@ void MainFrame::Popup(const std::vector<Choice>& choices) {
     if (label.empty()) {
       menu.AppendSeparator();
     } else {
-      menu.Append(id, label);
+      menu.Append(id, label, "", marked < 0 ? wxITEM_NORMAL : wxITEM_RADIO);
+      if (id == marked + 1) menu.Check(id, true);
     }
   }
   const int chosen = [&] {
@@ -1332,6 +1658,12 @@ void MainFrame::SidebarMenu(const ListItem* item) {
                      NewFolder();
                    }},
                   {"", nullptr},
+                  {Title(CommandOf(CommandId::kSortNotes)),
+                   [this] {
+                     CallAfter([this] {
+                       SortNotesCommand();
+                     });
+                   }},
                   {Tr("Open Notes Folder"), [this] {
                      Reveal("", gui::Reveal::kFolder);
                    }}});
@@ -1353,6 +1685,10 @@ void MainFrame::SidebarMenu(const ListItem* item) {
          [this, folder] {
            Activate(folder);
          }},
+        {Title(CommandOf(CommandId::kCollapseAll)),
+         [this] {
+           CollapseAllCommand();
+         }},
         {Tr("Open Folder"), [this, key] {
            Reveal(key, gui::Reveal::kFolder);
          }}};
@@ -1371,6 +1707,18 @@ void MainFrame::SidebarMenu(const ListItem* item) {
           }}});
     return Popup(choices);
   }
+  if (const auto ids = ChosenNotes(); !ids.empty()) {
+    return Popup({{Title(CommandOf(CommandId::kMoveToFolder)),
+                   [this, ids] {
+                     CallAfter([this, ids] {
+                       MoveToFolder(ids);
+                     });
+                   }},
+                  {"", nullptr},
+                  {Tr("Move to Trash"), [this, ids] {
+                     TrashNotes(ids);
+                   }}});
+  }
   Popup({{Tr("Open"),
           [this, key] {
             OpenNote(key);
@@ -1383,6 +1731,12 @@ void MainFrame::SidebarMenu(const ListItem* item) {
          {Tr("Rename..."),
           [this, key] {
             RenameNote(key);
+          }},
+         {Title(CommandOf(CommandId::kMoveToFolder)),
+          [this, key] {
+            CallAfter([this, key] {
+              MoveToFolder({key});
+            });
           }},
          {Tr("Duplicate"),
           [this, key] {
@@ -1513,51 +1867,117 @@ void MainFrame::ReaderMenu(Document& document) {
           }}});
 }
 
+void MainFrame::OfferUnmake(const std::string& id, const std::string& origin) {
+  Offer(Tr("Created {0}", Utf(id)), Tr("Undo"), [this, id, origin] {
+    if (!documents_->SaveAll()) return;
+    if (!workspace_.TakeBackLinked(id)) {
+      return Report(Tr("{0} has changed since, and stays", Utf(id)));
+    }
+    OpenNote(origin);
+    if (auto* made = documents_->FindNote(id)) documents_->Discard(*made);
+    RefreshSidebar();
+    Report(Tr("Moved to the trash: {0}", Utf(id)));
+  });
+}
+
 void MainFrame::Follow(Document& from, const std::string& target) {
   const View view = from.Showing();
+  const auto go = [&](const LinkedNote& to) {
+    Document* opened = OpenNote(to.id);
+    if (opened == nullptr) return;
+    ShowAs(*opened, view);
+    if (to.at) opened->GoTo(*to.at);
+  };
+  // A missing note is created, and headings are looked for on disk.
+  if (!documents_->SaveAll()) return;
   if (target.starts_with("wiki:")) {
-    // A missing note is created; its links must see what is on disk.
-    if (!documents_->SaveAll()) return;
-    const auto id = workspace_.OpenLink(from.Id(), target.substr(5));
-    if (Document* opened = OpenNote(id)) ShowAs(*opened, view);
+    const std::string origin = from.Id();
+    const auto to = workspace_.OpenLink(origin, target.substr(5));
+    go(to);
     RefreshSidebar();
+    if (to.created) OfferUnmake(to.id, origin);
     return;
   }
+  if (const auto to = workspace_.FollowLink(from.Id(), target)) return go(*to);
   auto path = markdown::LinkedPath(from.Id(), target);
   if (!path) {
     return CopyText(wxString::FromUTF8(target.data(), target.size()),
                     Tr("Link copied"));
   }
   if (path->ends_with(".md")) path->resize(path->size() - 3);
-  if (!workspace_.Read(*path)) {
-    if (LinkedFile(root_, from.Id(), target)) {
-      return CopyText(wxString::FromUTF8(path->data(), path->size()),
-                      Tr("File path copied"));
-    }
-    return Report(
-        Tr("No such note: {0}", wxString::FromUTF8(path->data(), path->size())),
-        /*warning=*/true);
+  if (LinkedFile(root_, from.Id(), target)) {
+    return CopyText(wxString::FromUTF8(path->data(), path->size()),
+                    Tr("File path copied"));
   }
-  if (Document* opened = OpenNote(*path)) ShowAs(*opened, view);
+  Report(
+      Tr("No such note: {0}", wxString::FromUTF8(path->data(), path->size())),
+      /*warning=*/true);
 }
 
 void MainFrame::Find(bool forward) {
   auto* document = Current();
   if (document == nullptr) return;
-  const wxString needle = find_->GetValue();
-  wxString count;
-  if (document->Text().Find(needle, forward)) {
-    const auto place = document->Text().Matches(needle);
-    count = Tr("{0} of {1}", place.at, place.all);
-  } else if (!needle.empty()) {
-    count = Tr("No matches");
+  const wxString wanted = find_bar_->Wanted();
+  MarkFound();
+  find_bar_->Tell(document->Text().Find(wanted, forward)
+                      ? document->Text().Matches(wanted)
+                      : Editor::Place());
+}
+
+void MainFrame::OpenFind(bool replacing) {
+  auto* document = Current();
+  if (document == nullptr) return;
+  // Matches are found and marked in the source.
+  if (document->Showing() == View::kReading) {
+    ShowAs(*document, View::kSource);
+    read_ = document->Id();
   }
-  found_->SetForegroundColour(needle.empty() ||
-                                      !count.StartsWith(Tr("No matches"))
-                                  ? Colours().muted
-                                  : Colours().warning);
-  found_->SetLabel(count);
-  find_bar_->Layout();
+  wxString selected = document->Text().GetSelectedText();
+  if (selected.Contains("\n")) selected.clear();
+  find_bar_->Open(selected, replacing);
+  LayoutContent();
+  MarkFound();
+  find_bar_->Tell(document->Text().Matches(find_bar_->Wanted()));
+}
+
+void MainFrame::CloseFind() {
+  find_bar_->Hide();
+  MarkFound();
+  LayoutContent();
+  auto* document = Current();
+  const std::string read = std::exchange(read_, {});
+  if (document == nullptr) return;
+  if (document->Id() == read && document->Showing() == View::kSource) {
+    ShowAs(*document, View::kReading);
+  }
+  document->Focus();
+}
+
+// Only in the note in use, while the bar is there.
+void MainFrame::MarkFound() {
+  const auto* current = find_bar_->IsShown() ? Current() : nullptr;
+  for (const auto& id : documents_->Ids()) {
+    auto* document = documents_->FindNote(id);
+    if (document == nullptr) continue;
+    document->Text().MarkMatches(document == current ? find_bar_->Wanted()
+                                                     : wxString());
+  }
+}
+
+void MainFrame::Replace(bool all) {
+  auto* document = Current();
+  if (document == nullptr) return;
+  const wxString wanted = find_bar_->Wanted();
+  if (!all) {
+    document->Text().ReplaceMatch(wanted, find_bar_->Replacement());
+    return Find(/*forward=*/true);
+  }
+  const int count =
+      document->Text().ReplaceMatches(wanted, find_bar_->Replacement());
+  find_bar_->Tell(document->Text().Matches(wanted));
+  Report(Trn(static_cast<std::size_t>(count),
+             "Replaced {0} match. Ctrl+Z in the note undoes it",
+             "Replaced {0} matches. Ctrl+Z in the note undoes it"));
 }
 
 void MainFrame::ReloadExternalChanges() {
@@ -1567,7 +1987,14 @@ void MainFrame::ReloadExternalChanges() {
   if (reload_later_ || IsMissing(root_)) return;
   Guard([this] {
     workspace_.InvalidateIndex();
+    const auto before = documents_->Ids();
     documents_->Reload();
+    const auto open = documents_->Ids();
+    std::copy_if(before.begin(), before.end(), std::back_inserter(closed_),
+                 [&](const auto& id) {
+                   return std::find(open.begin(), open.end(), id) == open.end();
+                 });
+    TellTaken();
     const ListItem* selected = tree_->Current();
     const wxString folder =
         selected != nullptr && selected->kind == ListItem::Kind::kFolder
@@ -1623,17 +2050,14 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       return RunFormat(key);
     }
   }
+  if (key == WXK_ESCAPE && documents_->CancelDrag()) return;
+  if (find_bar_->HandleKey(event)) return;
   if (key == WXK_ESCAPE) {
-    if (documents_->CancelDrag()) return;
     if (document && document->Text().HasFocus() &&
         (document->Text().Modal() || document->Text().AutoCompActive())) {
       return event.Skip();
     }
-    if (find_->HasFocus()) {
-      find_bar_->Hide();
-      LayoutContent();
-      if (document) document->Focus();
-    } else if (trash_search_->HasFocus()) {
+    if (trash_search_->HasFocus()) {
       trash_search_->Clear();
       trash_list_->SetFocus();
     } else if (search_->HasFocus()) {
@@ -1641,14 +2065,12 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       if (document) document->Focus();
     } else if (!notice_.empty()) {
       notice_.clear();
+      taken_.clear();
       Report("");
     } else {
       event.Skip();
     }
     return;
-  }
-  if ((key == WXK_RETURN || key == WXK_NUMPAD_ENTER) && find_->HasFocus()) {
-    return Find(!event.ShiftDown());
   }
   if (AsksForCommands(event)) return PaletteCommand();
   // Dispatched here because a focused control may bind the same keys and
@@ -1741,15 +2163,17 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   }
   autosave_.Stop();
   recount_.Stop();
-  // Sending the last edits may take a few seconds.
   Hide();
-  workspace_.OnChange({});
-  sync_.reset();
 #ifdef __WXGTK__
   tray_.reset();
-  // Another window may take its place.
+  // Another window may take its place, also while this one finishes.
   notifier_.reset();
+  // Otherwise the window would go away only after the wait below.
+  gdk_display_flush(gdk_display_get_default());
 #endif
+  workspace_.OnChange({});
+  // Sending the last edits may take a few seconds.
+  sync_.reset();
   // Tearing down the tabs must not call back into a half-destroyed window.
   documents_->SetHandlers({});
   wheel_.reset();

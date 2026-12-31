@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "mandua/files.h"
+#include "mandua/note_names.h"
 
 #include "desktop/language.h"
 #include "desktop/tab_pane.h"
@@ -62,6 +63,14 @@ Document::Document(wxWindow* parent, EditSession session,
       session_(std::move(session)),
       settings_(settings),
       root_(std::move(root)),
+      versions_(new VersionBar(
+          this,
+          [this] {
+            if (choose_) choose_(false);
+          },
+          [this] {
+            if (choose_) choose_(true);
+          })),
       formats_(new FormatBar(
           this,
           [this](markdown::Format format) {
@@ -76,6 +85,7 @@ Document::Document(wxWindow* parent, EditSession session,
   views_ = new wxBoxSizer(wxHORIZONTAL);
   views_->Add(editor_view_, 1, wxEXPAND);
   auto* sizer = new wxBoxSizer(wxVERTICAL);
+  sizer->Add(versions_, 0, wxEXPAND);
   sizer->Add(formats_, 0, wxEXPAND | wxTOP, Px(this, 4));
   gap_ = sizer->AddSpacer(Px(this, 18));
   sizer->Add(views_, 1, wxEXPAND);
@@ -101,12 +111,17 @@ void Document::Restyle() {
   }
   editor_->ApplyAppearance(settings_);
   editor_->SetVim(settings_.vim_mode);
+  versions_->Restyle();
   formats_->Restyle();
   formats_->SetIndent(editor_->Indent());
   PlaceFormats();
   if (divider_ != nullptr) divider_->SetBackgroundColour(Colours().border);
   Render();
   Refresh();
+}
+
+void Document::SetVersions(std::size_t count) {
+  if (versions_->SetCount(count)) Layout();
 }
 
 void Document::PlaceFormats() {
@@ -176,6 +191,21 @@ void Document::SetView(View view) {
   }
 }
 
+void Document::GoTo(std::size_t position) {
+  editor_->GoTo(position);
+  if (view_ == View::kSource) return;
+  // Once it has its size.
+  CallAfter([this, position] {
+    if (view_ == View::kSource) return;
+    std::vector<std::pair<int, int>> places;
+    for (const auto& [byte, pixel] : reader_->Places()) {
+      places.emplace_back(static_cast<int>(byte), pixel);
+    }
+    reader_view_->Reveal(Translate(static_cast<int>(position), places),
+                         Px(this, 28));
+  });
+}
+
 int Document::Above() const {
   if (view_ != View::kReading) return 0;
   // As much as the editor has, so that nothing moves when switching.
@@ -184,9 +214,17 @@ int Document::Above() const {
              : Px(this, 18);
 }
 
+void Document::SetMissing(const std::set<std::string>& targets) {
+  if (missing_ == targets) return;
+  missing_ = targets;
+  editor_->SetMissing(missing_);
+  Render();
+}
+
 void Document::Render() {
   if (view_ == View::kSource) return;
   // Only files that are not UTF-8 are opened read-only.
+  reader_->SetMissing(missing_);
   reader_->Render(Id(),
                   session_.ReadOnly()
                       ? mandua::Tr("*This file is not UTF-8 text.*")
@@ -450,6 +488,14 @@ void Documents::Watch(Document& document) {
   editor.OnAgain([this](const Due& next) {
     if (handlers_.again) handlers_.again(next);
   });
+  page->OnVersions([this, page](bool keep) {
+    // It may close the page, which has to be out of its button by then.
+    CallAfter([this, page, keep] {
+      if (!Contains(page) || !handlers_.version) return;
+      ShowTab(*page);
+      handlers_.version(*page, keep);
+    });
+  });
   page->OnSetDate([this, page] {
     // Not while the click is being handled.
     CallAfter([this, page] {
@@ -513,6 +559,7 @@ bool Documents::Save(Document& document) {
     const bool mended = !std::exchange(document.trouble, {}).empty();
     if (handlers_.changed) handlers_.changed();
     if (mended && handlers_.trouble) handlers_.trouble();
+    if (handlers_.saved) handlers_.saved(document.Id());
     return true;
   } catch (const std::exception& error) {
     document.trouble = NotSaved(document.Id(), error.what());
@@ -532,6 +579,14 @@ bool Documents::SaveAll() {
   bool saved = true;
   for (auto* document : All()) saved = Save(*document) && saved;
   return saved;
+}
+
+void Documents::MarkMissing() {
+  for (auto* document : All()) {
+    if (!document->IsShown() || document->Session().ReadOnly()) continue;
+    document->SetMissing(
+        workspace_.MissingLinks(document->Id(), document->Text().Bytes()));
+  }
 }
 
 bool Documents::Close(Document& document) {
@@ -631,11 +686,16 @@ void Documents::Retitle(Document& document) {
   TabPane* pane = PaneOf(document);
   if (pane == nullptr) return;
   const auto page = static_cast<std::size_t>(pane->GetPageIndex(&document));
-  const std::string& id = document.Id();
-  const auto slash = id.find_last_of('/');
-  pane->SetPageText(page, Utf(id.substr(slash + 1)));
-  pane->SetPageToolTip(page, Utf(id));
+  pane->SetPageToolTip(page, Utf(document.Id()));
   RepaintTabs();
+}
+
+std::vector<std::string> Documents::Ids() const {
+  std::vector<std::string> ids;
+  for (const auto* document : All()) {
+    if (!document->Id().empty()) ids.push_back(document->Id());
+  }
+  return ids;
 }
 
 void Documents::Reload() {
@@ -684,7 +744,19 @@ void Documents::Restyle() {
   RepaintTabs();
 }
 
+void Documents::NameTabs() {
+  const auto names = NamesApart(Ids());
+  auto name = names.begin();
+  for (auto* document : All()) {
+    TabPane* pane = PaneOf(*document);
+    const auto page = static_cast<std::size_t>(pane->GetPageIndex(document));
+    const wxString text = Utf(*name++);
+    if (pane->GetPageText(page) != text) pane->SetPageText(page, text);
+  }
+}
+
 void Documents::RepaintTabs() {
+  NameTabs();
   for (auto* pane : Panes()) {
     for (auto* child : pane->GetChildren()) child->Refresh();
   }

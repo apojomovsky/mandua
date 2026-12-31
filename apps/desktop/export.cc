@@ -26,19 +26,19 @@ namespace {
 
 namespace fs = std::filesystem;
 
-pdf::Exporter& SharedExporter() {
-  static pdf::Exporter exporter(pdf::FontsOf(
-      PathFromUtf8(wxStandardPaths::Get().GetExecutablePath().utf8_string())
-          .parent_path()));
-  return exporter;
-}
-
 bool Exists(const fs::path& path) {
   std::error_code ignored;
   return fs::exists(path, ignored);
 }
 
 }  // namespace
+
+pdf::Exporter& SharedExporter() {
+  static pdf::Exporter exporter(pdf::FontsOf(
+      PathFromUtf8(wxStandardPaths::Get().GetExecutablePath().utf8_string())
+          .parent_path()));
+  return exporter;
+}
 
 std::optional<std::pair<fs::path, pdf::Profile>> MainFrame::AskExport(
     const std::string& id) {

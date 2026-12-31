@@ -165,6 +165,15 @@ std::optional<std::string> LinkResolver::Resolve(
   return Match(from, WithoutExtension(target.substr(0, hash)));
 }
 
+std::string LinkResolver::Heading(std::string_view from,
+                                  std::string_view target) const {
+  const auto hash = target.find('#');
+  if (hash == std::string_view::npos || Match(from, WithoutExtension(target))) {
+    return {};
+  }
+  return std::string(Trim(target.substr(hash + 1)));
+}
+
 std::string LinkResolver::NameFor(std::string_view id,
                                   std::string_view from) const {
   const auto name = Name(id);

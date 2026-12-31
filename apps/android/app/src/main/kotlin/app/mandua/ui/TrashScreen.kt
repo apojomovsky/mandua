@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
 import app.mandua.R
+import app.mandua.core.Language
 import app.mandua.core.TrashPeriod
 import app.mandua.core.TrashedRow
 import app.mandua.core.TrashedText
@@ -54,7 +55,7 @@ fun TrashScreen(actions: Actions) {
     var marked by remember { mutableStateOf(emptySet<String>()) }
     // What erasing is asked about.
     var erasing by remember { mutableStateOf<List<String>?>(null) }
-    val period by produceState<TrashPeriod?>(null) { value = model.trashPeriod() }
+    val period by produceState<TrashPeriod?>(null, Language.changes) { value = model.trashPeriod() }
     LaunchedEffect(query) { model.beginTrash(query) }
     DisposableEffect(model) { onDispose { model.endTrash() } }
     val shown = rows.orEmpty()
@@ -193,7 +194,8 @@ private fun ThingRow(row: TrashedRow, marked: Boolean, onMark: () -> Unit, onCli
 @Composable
 fun TrashedScreen(actions: Actions, id: String) {
     val model = actions.model
-    val thing by produceState<TrashedText?>(null, id) { value = model.trashed(id) }
+    val thing by
+        produceState<TrashedText?>(null, id, Language.changes) { value = model.trashed(id) }
     var erasing by remember { mutableStateOf(false) }
     val read = thing
     Column(Modifier.fillMaxSize()) {

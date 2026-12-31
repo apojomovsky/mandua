@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "test_directory.h"
+
 namespace {
 
 std::vector<std::string> Draw(const std::vector<mandua::TreeRow>& rows) {
@@ -44,4 +46,16 @@ TEST_CASE("folded folders are unfolded around a path and follow moves") {
   REQUIRE(collapsed == std::set<std::string>{"ab", "c"});
   mandua::RevealPath(collapsed, "c");
   REQUIRE(collapsed == std::set<std::string>{"ab", "c"});
+}
+
+TEST_CASE("folded folders are remembered") {
+  TemporaryDirectory temporary;
+  CHECK(mandua::FoldedFolders(temporary.Path()).empty());
+  const std::set<std::string> folded = {"a", "a/b c", "\xc3\xb1"};
+  mandua::KeepFoldedFolders(temporary.Path(), folded);
+  CHECK(mandua::FoldedFolders(temporary.Path()) == folded);
+  mandua::KeepFoldedFolders(temporary.Path(), {});
+  CHECK(mandua::FoldedFolders(temporary.Path()).empty());
+  CHECK(mandua::AllFolders({"a/b/c", "a/d", "e", "f/"}) ==
+        std::set<std::string>{"a", "a/b", "f"});
 }

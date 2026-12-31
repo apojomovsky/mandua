@@ -155,10 +155,18 @@ bool Editor::Inserting() const {
 
 // Text and lines ------------------------------------------------------------
 
+void Editor::SetMissing(std::set<std::string> targets) {
+  if (missing_ == targets) return;
+  missing_ = std::move(targets);
+  stale_ = true;
+  Sync();
+}
+
 void Editor::Sync() {
   if (!stale_) return;
   stale_ = false;
   live_ = markdown::ViewLive(text_);
+  if (!missing_.empty()) markdown::MarkMissing(live_, text_, missing_);
   figures_.clear();
   lines_.assign(1, 0);
   for (auto at = text_.find('\n'); at != std::string::npos;
@@ -264,7 +272,7 @@ Editor::Paint Editor::PaintOf(std::size_t position, bool revealed) const {
       break;
   }
   if (style.link && style.look != Look::kHidden) {
-    paint.colour = Colours().link;
+    paint.colour = style.missing ? Colours().muted : Colours().link;
     paint.underline = true;
   }
   return paint;
@@ -502,7 +510,7 @@ std::shared_ptr<const Editor::Figure> Editor::TableOf(const Inset& inset,
         paint.italic = look.italic;
         paint.strike = look.strike;
         if (!look.link.empty()) {
-          paint.colour = Colours().link;
+          paint.colour = look.missing ? Colours().muted : Colours().link;
           paint.underline = true;
         }
       }
@@ -1012,6 +1020,11 @@ void Editor::Insert(std::string_view text) {
 
 void Editor::Erase(bool forward) {
   if (Selected()) return Insert("");
+  if (const auto edit =
+          forward ? std::nullopt : markdown::EraseMark(text_, cursor_)) {
+    return Replace(edit->begin, edit->end, edit->text, edit->selection_end,
+                   Kind::kOther);
+  }
   const auto begin = forward ? cursor_ : Previous(cursor_);
   const auto end = forward ? Next(cursor_) : cursor_;
   // Text would join the first or last line of a drawing, unseen.
@@ -1062,6 +1075,14 @@ void Editor::Paste(std::string_view text) {
 
 void Editor::Indent(bool more) {
   Sync();
+  const auto from = Selected() ? select_begin_ : cursor_;
+  const auto to = Selected() ? select_end_ : cursor_;
+  if (markdown::HasItems(text_, from, to)) {
+    const auto format =
+        more ? markdown::Format::kIndent : markdown::Format::kOutdent;
+    if (markdown::ApplyFormat(format, text_, from, to)) Apply(format);
+    return;
+  }
   const auto unit = static_cast<std::size_t>(settings_.tab_width);
   const auto first = LineOf(Selected() ? select_begin_ : cursor_);
   // A selection ending where a line starts does not include that line.

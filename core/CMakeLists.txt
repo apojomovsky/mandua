@@ -29,8 +29,8 @@ add_custom_target(mandua_build_info
           -DLIBRARIES=${libraries} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_info.cmake
   BYPRODUCTS ${build_info} VERBATIM)
 
-add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/code.cc src/copy.cc src/edit_session.cc src/files.cc src/format.cc src/language.cc src/live_view.cc src/markdown.cc src/markdown_store.cc src/table.cc src/dates.cc src/remind.cc src/reminders.cc src/repeat.cc src/tasks.cc src/date_picker.cc src/tasks_view.cc
-            src/merge.cc src/note_tree.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/places.cc src/text.cc src/theme.cc src/trash.cc src/trash_period.cc src/trash_view.cc src/vim.cc
+add_library(mandua_core OBJECT src/about.cc src/attachments.cc src/code.cc src/copy.cc src/edit_session.cc src/files.cc src/format.cc src/items.cc src/language.cc src/live_view.cc src/markdown.cc src/markdown_store.cc src/table.cc src/dates.cc src/remind.cc src/reminders.cc src/repeat.cc src/tasks.cc src/date_picker.cc src/tasks_view.cc
+            src/merge.cc src/note_names.cc src/note_order.cc src/note_tree.cc src/note_versions.cc src/finder.cc src/fuzzy.cc src/recent_notes.cc src/pane_layout.cc src/scroll_motion.cc src/search_index.cc src/settings.cc src/notes_folder.cc src/places.cc src/text.cc src/theme.cc src/trash.cc src/trash_period.cc src/trash_view.cc src/vim.cc
             src/wiki_links.cc src/workspace.cc)
 add_dependencies(mandua_core mandua_build_info)
 target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -86,7 +86,7 @@ if(WIN32)
   set_target_properties(merman PROPERTIES IMPORTED_IMPLIB "${MERMAN}"
                         IMPORTED_LOCATION "${MANDUA_ENGINE}/lib/merman_ffi.dll")
 endif()
-add_library(mandua_diagram ${kind} src/diagram.cc src/pdf.cc src/pdf_format.cc)
+add_library(mandua_diagram ${kind} src/diagram.cc src/pdf.cc src/pdf_format.cc src/recovery_sheet.cc)
 set_target_properties(mandua_diagram PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(mandua_diagram SYSTEM PRIVATE "${MERMAN_INCLUDE}")
 target_link_libraries(mandua_diagram PUBLIC mandua_shared PRIVATE merman nlohmann_json::nlohmann_json)
