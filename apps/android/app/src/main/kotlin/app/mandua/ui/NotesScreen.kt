@@ -121,21 +121,23 @@ fun NotesScreen(actions: Actions) {
                     textAlign = TextAlign.Center,
                 )
             }
-            LazyColumn(
-                Modifier.weight(1f).testTag("notes"),
-                list,
-                // The button does not cover the last ones.
-                contentPadding = PaddingValues(bottom = 96.dp),
-            ) {
-                items(tree.rows, { (if (it.folder) "/" else "") + it.path }) { row ->
-                    TreeRow(
-                        row,
-                        open = row.path !in tree.collapsed,
-                        marked = row.path == revealed,
-                        actions,
-                        Modifier.animateItem(),
-                    ) {
-                        asking = it
+            Pulled(actions) {
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("notes"),
+                    list,
+                    // The button does not cover the last ones.
+                    contentPadding = PaddingValues(bottom = 96.dp),
+                ) {
+                    items(tree.rows, { (if (it.folder) "/" else "") + it.path }) { row ->
+                        TreeRow(
+                            row,
+                            open = row.path !in tree.collapsed,
+                            marked = row.path == revealed,
+                            actions,
+                            Modifier.animateItem(),
+                        ) {
+                            asking = it
+                        }
                     }
                 }
             }

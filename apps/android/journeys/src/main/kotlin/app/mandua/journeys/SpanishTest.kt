@@ -32,7 +32,7 @@ class SpanishTest : Phone() {
         tap("Nueva nota")
         see(FIELD).text = "trabajo/Lista"
         tap("Crear")
-        see(By.desc("Nota"))
+        see(By.hint("Nota"))
         press("Más")
         text("Mover a la papelera")
         picture("spanish-menu")

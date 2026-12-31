@@ -65,7 +65,8 @@ and undo are those of the system.
 
 ## Synchronization
 
-- While the app is open it is the same as on the desktop.
+- While the app is open it is the same as on the desktop. Pulling down Home, the notes or the
+  tasks synchronizes at once, if a device is connected.
 - When leaving, what is left goes out in the background as soon as there is a network.
   Otherwise about every 15 minutes, which is the most often that Android allows and
   may take longer to save battery.

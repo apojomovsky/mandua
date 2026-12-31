@@ -83,6 +83,7 @@
   bytes for a letter in place of twenty thousand. `Ctrl+L` draws the screen again.
 - On small phones, on their side and with large text, one sees what one writes, the days to choose and the
   titles of tasks.
+- On the phone, pulling a list down synchronizes.
 
 ## 0.1.1
 
