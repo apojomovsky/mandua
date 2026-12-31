@@ -21,10 +21,22 @@ A Markdown table is drawn as a table while you write, in every app:
     | ------- | ----- | ---: |
     | Monday  | Beach |   40 |
 
-Click a cell to write in it: its Markdown shows, with the table below. Long text is wrapped so
-that the table fits in the note, and colons in the line of dashes choose the side of a column.
-The columns of the Markdown need not be aligned. In the terminal app, `z` shows whole a table
-that is wider than the window. See the [tables specification](../specs/0034-tables.md).
+You do not need to write that yourself. *Table...* in the *Format* menu (`Ctrl+T`, then `T`), or its
+button above the keyboard of the phone, opens a grid for a new table. A click or a tap on a cell of a
+table opens the same grid there:
+
+- `Tab` goes to the next cell, and after the last one adds a row. `Enter` goes to the cell below.
+- *Row...* and *Column...* add, move and delete, and choose the side of the text. With the keyboard,
+  `Ctrl+T` and then `R` or `C` adds a row or a column, `D` or `X` deletes it, and `Alt` with an arrow
+  moves it.
+- *Save Table* (`Ctrl+S`) writes it in the note, and one *Undo* takes it back. `Esc` closes the grid, and
+  asks first if something changed.
+
+To change the Markdown itself, go into the table with the arrows, or choose *Edit Source* in its menu on
+the desktop. Its columns need not be aligned, and colons in the line of dashes choose the side of each.
+Long text is wrapped so that the table fits in the note. In the terminal app, `z` shows whole a table
+that is wider than the window. See the specifications of [tables](../specs/0034-tables.md) and of [their
+form](../specs/0044-table-form.md).
 
 ## Tasks and lists
 

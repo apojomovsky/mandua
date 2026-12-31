@@ -79,6 +79,11 @@ Document::Document(wxWindow* parent, EditSession session,
           },
           [this] {
             if (set_date_) set_date_();
+          },
+          [this] {
+            if (edit_table_) {
+              edit_table_(static_cast<std::size_t>(editor_->GetCurrentPos()));
+            }
           })),
       editor_view_(new SmoothView(this)),
       editor_(new Editor(editor_view_, settings)) {
@@ -95,6 +100,9 @@ Document::Document(wxWindow* parent, EditSession session,
   });
   editor_->OnDate([this] {
     if (set_date_) set_date_();
+  });
+  editor_->OnTable([this](std::size_t at) {
+    if (edit_table_) edit_table_(at);
   });
   editor_->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
     formats_->SetIndent(editor_->Indent());
@@ -506,6 +514,13 @@ void Documents::Watch(Document& document) {
       if (!Contains(page) || !handlers_.set_date) return;
       ShowTab(*page);
       handlers_.set_date();
+    });
+  });
+  page->OnTable([this, page](std::size_t at) {
+    CallAfter([this, page, at] {
+      if (!Contains(page) || !handlers_.table) return;
+      ShowTab(*page);
+      handlers_.table(*page, at);
     });
   });
   editor.OnModeChange([this, page] {

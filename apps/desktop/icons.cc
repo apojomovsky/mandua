@@ -57,6 +57,11 @@ const char* Shapes(Icon icon) {
              R"(<path d="M16 2v3"/>)"
              R"(<rect x="3" y="3" width="18" height="18" rx="2"/>)"
              R"(<path d="M3 9h18"/>)";
+    case Icon::kTable:
+      return R"(<rect x="3" y="3" width="18" height="18" rx="2"/>)"
+             R"(<path d="M3 9h18"/>)"
+             R"(<path d="M3 15h18"/>)"
+             R"(<path d="M12 9v12"/>)";
     case Icon::kCalendarCheck:
       return R"(<path d="M8 2v3"/>)"
              R"(<path d="M16 2v3"/>)"

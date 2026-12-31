@@ -26,7 +26,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
 | `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
-| `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, ticking a task and more. The letters are shown below |
+| `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, tables, ticking a task and more. The letters are shown below |
 | `Tab`, `Shift+Tab` | In a list, move an item in or out, with what is below it; outside the text, go to the next or previous part of the window |
 | `Shift+F10` or the menu key | Menu of the selected note, folder or task |
 | `Ctrl+E` | Set or remove the [date of a task](writing.md#tasks-with-a-date) |

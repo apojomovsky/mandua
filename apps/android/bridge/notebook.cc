@@ -37,6 +37,7 @@
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
+#include "mandua/table_form.h"
 #include "mandua/tasks.h"
 #include "mandua/tasks_view.h"
 #include "mandua/text.h"
@@ -455,6 +456,9 @@ class Notebook::Impl {
         {"deleteTask", &Impl::DeleteTask},
         {"foldTasks", &Impl::FoldTasks},
         {"dateForm", &Impl::DateForm},
+        {"tableForm", &Impl::EditTable},
+        {"writeTable", &Impl::WriteTable},
+        {"putTable", &Impl::PutTable},
         {"remind", &Impl::Remind},
         {"remindDone", &Impl::RemindDone},
         {"remindLater", &Impl::RemindLater},
@@ -1198,6 +1202,114 @@ class Notebook::Impl {
             {"answer", answer ? Told(answer->due) : Json(nullptr)}};
   }
 
+  TableForm& Table() {
+    if (!table_) throw std::logic_error("No table is being edited");
+    return *table_;
+  }
+
+  void StepTable(const Json& step) {
+    TableForm& form = Table();
+    const auto kind = Text(step, "kind");
+    const int by = step.value("by", 0);
+    if (kind == "write") {
+      form.Write(Text(step, "text"));
+    } else if (kind == "go") {
+      form.GoTo({Number(step, "row"), Number(step, "column")});
+    } else if (kind == "next") {
+      form.Next();
+    } else if (kind == "addRow") {
+      form.AddRow(/*above=*/by < 0);
+    } else if (kind == "moveRow") {
+      form.MoveRow(by);
+    } else if (kind == "deleteRow") {
+      form.DeleteRow();
+    } else if (kind == "addColumn") {
+      form.AddColumn(/*left=*/by < 0);
+    } else if (kind == "moveColumn") {
+      form.MoveColumn(by);
+    } else if (kind == "deleteColumn") {
+      form.DeleteColumn();
+    } else if (kind == "side") {
+      form.SetSide(by < 0   ? markdown::Side::kLeft
+                   : by > 0 ? markdown::Side::kRight
+                            : markdown::Side::kCentre);
+    } else if (kind == "undo") {
+      form.Undo();
+    } else {
+      throw std::invalid_argument("There is no step " + kind);
+    }
+  }
+
+  // Some steps of the form that edits a table, which begins with the `text` of
+  // a note and the place `at` in it.
+  Json EditTable(const Json& input) {
+    if (input.contains("text")) {
+      const auto text = Text(input, "text");
+      table_ = TableForm::Open(text, Units(text).ToByte(Number(input, "at")))
+                   .value_or(TableForm());
+    }
+    for (const auto& step : input.at("steps")) StepTable(step);
+    const TableForm& form = Table();
+    Json names = Json::array();
+    Json sides = Json::array();
+    for (std::size_t i = 0; i < form.Columns(); ++i) {
+      names.push_back(form.NameOf(i));
+      sides.push_back(static_cast<int>(form.SideOf(i)));
+    }
+    Json rows = Json::array();
+    for (std::size_t row = 0; row < form.Rows(); ++row) {
+      Json cells = Json::array();
+      for (std::size_t column = 0; column < form.Columns(); ++column) {
+        Json spans = Json::array();
+        for (const auto& span : form.Looks({row, column})) {
+          spans.push_back(android::Told(span));
+        }
+        cells.push_back(std::move(spans));
+      }
+      rows.push_back(std::move(cells));
+    }
+    const TableForm::Spot at = form.Current();
+    return {{"names", names},
+            {"sides", sides},
+            {"rows", rows},
+            {"row", at.row},
+            {"column", at.column},
+            {"cell", form.Cell(at)},
+            {"name", form.NameOf(at)},
+            {"size", form.Size()},
+            {"hadMore", form.HadMore()},
+            {"changed", form.Changed()}};
+  }
+
+  // What saving the table does to the text of the open note.
+  Json WriteTable(const Json& input) {
+    const auto text = Text(input, "text");
+    const Units units(text);
+    const auto saved =
+        Table().Save(text, units.ToByte(Number(input, "cursor")));
+    if (!saved) return {{"edit", nullptr}, {"notice", ""}};
+    return {{"edit", Told(saved->edit, text, units)},
+            {"notice", TableForm::Notice(saved->place)}};
+  }
+
+  // Saves it in a note that is not open any more, which may be gone.
+  Json PutTable(const Json& input) {
+    const auto id = Text(input, "id");
+    const auto text = workspace_.Read(id);
+    if (!text) {
+      workspace_.Save(id, "", Table().Alone());
+      return Tr("{0} was deleted. It is back, with your table", id);
+    }
+    const auto saved = Table().Save(*text, text->size());
+    if (saved) {
+      std::string changed = *text;
+      changed.replace(saved->edit.begin, saved->edit.end - saved->edit.begin,
+                      saved->edit.text);
+      workspace_.Save(id, *text, changed);
+    }
+    return Tr("Saved in {0}", id);
+  }
+
   static Instant ThisMinute() {
     return std::chrono::floor<std::chrono::minutes>(
         std::chrono::system_clock::now());
@@ -1626,6 +1738,7 @@ class Notebook::Impl {
   TasksView board_;
   Reminders reminders_;
   std::optional<DatePicker> picker_;
+  std::optional<TableForm> table_;
   // Held for what the thread that synchronizes also uses.
   std::mutex status_mutex_;
   sync::AutoStatus status_;

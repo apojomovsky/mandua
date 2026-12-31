@@ -183,6 +183,18 @@ class Editor : public ftxui::ComponentBase {
    */
   void Apply(markdown::Format format);
 
+  /** @brief Writes a table, as one step to undo.
+   * @param edit What TableForm says.
+   */
+  void ChangeTable(const markdown::TextEdit& edit);
+
+  /** @brief Tells which cell of a drawn table was clicked.
+   * @return Its place in the text; nothing if something was selected instead.
+   */
+  [[nodiscard]] std::optional<std::size_t> ClickedCell() const {
+    return Selected() || read_only_ ? std::nullopt : pressed_.cell;
+  }
+
   /** @brief Ticks or unticks the task on the line of the cursor. */
   void ToggleTask();
 

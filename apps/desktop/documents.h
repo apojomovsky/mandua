@@ -130,6 +130,13 @@ class Document : public wxPanel {
    */
   void OnSetDate(std::function<void()> ask) { set_date_ = std::move(ask); }
 
+  /** @brief Sets what opens the form of a table.
+   * @param edit Receives a place in the note, from a button or a click.
+   */
+  void OnTable(std::function<void(std::size_t)> edit) {
+    edit_table_ = std::move(edit);
+  }
+
   /** @brief Gets the note's identifier.
    * @return Identifier.
    */
@@ -183,6 +190,7 @@ class Document : public wxPanel {
   std::function<void(const std::string&)> follow_;
   std::function<void()> menu_;
   std::function<void()> set_date_;
+  std::function<void(std::size_t)> edit_table_;
   std::function<void(bool keep)> choose_;
   View view_ = View::kSource;
   bool preview_ = false;
@@ -236,6 +244,8 @@ class Documents : public wxPanel {
     std::function<void(Document&, bool keep)> version;
     /** @brief The date of a task of the current note was asked for. */
     std::function<void()> set_date;
+    /** @brief The form of a table was asked for, at a place of a note. */
+    std::function<void(Document&, std::size_t at)> table;
   };
 
   /** @brief Creates an area with no tabs.

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "mandua/markdown.h"
+#include "mandua/text.h"
 
 namespace mandua::markdown {
 
@@ -80,6 +81,22 @@ struct TableRoom {
  */
 [[nodiscard]] TableLayout LayOutTable(const Block& table, const TableRoom& room,
                                       const MeasureText& measure);
+
+/** @brief Finds where the first cell of the names of a table can begin, as
+ * they may be on the line where an item of a list does.
+ * @param line A line.
+ * @param at Where it begins.
+ * @return Place after blanks and marks of lists.
+ */
+[[nodiscard]] std::size_t SkipMarkers(std::string_view line, std::size_t at);
+
+/** @brief Finds the cells of a row.
+ * @param line Text up to the end of the row.
+ * @param at Where the row begins in it.
+ * @return Where each cell is, with its blanks and without the bars.
+ */
+[[nodiscard]] std::vector<mandua::Span> CellsIn(std::string_view line,
+                                                std::size_t at);
 
 /** @brief Finds the text of the cells of a table.
  * @param table Table as Parse() gives it; receives the places in the `begin` of

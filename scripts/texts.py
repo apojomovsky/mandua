@@ -45,7 +45,7 @@ EXCUSED = [
     r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Del$|Tab$|PgUp|PgDn)",
     r"\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE|PRAGMA|ALTER|FROM|WHERE|VALUES)\b",
     r"^\nCommit \$",
-    r"^(There is no (action|format) |Nothing is being set up$|No date is being asked for$|There are no (fonts|colours)$)",
+    r"^(There is no (action|format|step) |Nothing is being set up$|No date is being asked for$|No table is being edited$|There are no (fonts|colours)$)",
     r"^(Something failed|It has no contents|Unsafe|Android asks for it)$",
     r"^mandua ",
     r"^(Note not found: | does not exist; see mandua status$)",

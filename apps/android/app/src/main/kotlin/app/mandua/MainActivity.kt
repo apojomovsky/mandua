@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity(), Outside {
             )
         actions = Actions(model, places, Pictures(model, lifecycleScope), lifecycleScope, this)
         restore(places, savedInstanceState?.getString(NOTE))
+        savedInstanceState?.getString(TABLE)?.let { actions.tables.restore(it) }
         lifecycleScope.launch {
             model.settings.collect {
                 val style =
@@ -230,6 +231,7 @@ class MainActivity : ComponentActivity(), Outside {
         super.onSaveInstanceState(outState)
         outState.putString(PLACES, actions.places.save())
         outState.putString(NOTE, model.note.value?.id)
+        outState.putString(TABLE, actions.tables.save())
     }
 
     override fun open(address: String): Boolean {
@@ -242,6 +244,10 @@ class MainActivity : ComponentActivity(), Outside {
 
     private fun addressOf(file: File): Uri =
         FileProvider.getUriForFile(this, "$packageName.files", file)
+
+    // Not in the cache, which Android may empty.
+    override val draft
+        get() = File(noBackupFilesDir, "table.md")
 
     override val exports
         get() = File(cacheDir, "exports")
@@ -373,6 +379,7 @@ class MainActivity : ComponentActivity(), Outside {
     private companion object {
         const val PLACES = "places"
         const val NOTE = "note"
+        const val TABLE = "table"
         const val NOTIFY = "notify"
         const val PDF = "application/pdf"
         const val ZIP = "application/zip"

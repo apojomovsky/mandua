@@ -130,6 +130,12 @@ private class Editing(private val actions: Actions) : EditorHost {
         dating = actions.model.taskAt(view.contents, view.selectionEnd.coerceAtLeast(0)) ?: Due()
     }
 
+    override fun onTable(at: Int) {
+        val view = view ?: return
+        view.finishDate()
+        actions.tables.open(view.contents, at)
+    }
+
     fun setDate(due: Due) {
         val view = view ?: return
         view.finishDate()
@@ -214,16 +220,19 @@ fun NoteScreen(actions: Actions) {
                 Command.FollowLink ->
                     view?.let { model.linkAt(it.contents, it.selectionEnd) }?.let(actions::follow)
                 Command.SetDate -> editing.onDate()
+                Command.Table -> view?.let { editing.onTable(it.selectionEnd.coerceAtLeast(0)) }
                 Command.NewNote,
                 Command.NewFolder -> Unit
                 else -> editing.format(command)
             }
         }
         actions.insert = { editing.view?.insert(it) }
+        actions.tables.editor = { editing.view }
         actions.finish = { editing.view?.finishDate() }
         onDispose {
             actions.editing = null
             actions.insert = null
+            actions.tables.editor = null
             actions.finish = null
         }
     }
@@ -644,6 +653,7 @@ private fun Formats(actions: Actions, editing: Editing) {
                 Command.Outdent to R.drawable.icon_outdent,
                 Command.SetDate to R.drawable.icon_calendar,
                 Command.Quote to R.drawable.icon_quote,
+                Command.Table to R.drawable.icon_table,
                 Command.InsertFile to R.drawable.icon_attach,
             )) {
             SignButton(icon, command.title.removeSuffix("...")) { actions.run(command) }

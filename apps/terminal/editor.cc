@@ -1140,6 +1140,16 @@ void Editor::Apply(markdown::Format format) {
   select_end_ = edit->selection_end;
 }
 
+void Editor::ChangeTable(const markdown::TextEdit& edit) {
+  if (read_only_) return;
+  typing_.Forget();
+  pending_.reset();
+  const bool typing = Inserting();
+  if (!typing) vim_.Reset();
+  Replace(edit.begin, edit.end, edit.text, edit.selection_end, Kind::kOther);
+  if (!typing) Select(Vim::Rest(text_, edit.selection_begin), false);
+}
+
 std::optional<Due> Editor::DueHere() const {
   return DueAt(text_, cursor_);
 }
@@ -1467,6 +1477,8 @@ void Editor::Press(int x, int y, bool word) {
     return Drag(x, y);
   }
   if (!Inserting()) vim_.Reset();
+  // The form opens over the table, which stays drawn.
+  if (pressed_.cell && !read_only_) return Select(cursor_, false);
   const auto at = pressed_.cell.value_or(pressed_.begin);
   Select(Inserting() ? at : Vim::Rest(text_, at), false);
   NoticeDate();

@@ -314,6 +314,7 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
         event.ShiftDown() ? std::nullopt : TableAt(event.GetPosition());
     if (cell) {
       SetFocus();
+      if (edit_table_ && !GetReadOnly()) return edit_table_(cell->begin);
       return GotoPos(static_cast<int>(cell->begin));
     }
     event.Skip();
@@ -378,6 +379,31 @@ void Editor::Change(const markdown::TextEdit& edit) {
   SetSelection(static_cast<int>(edit.selection_begin),
                static_cast<int>(edit.selection_end));
   ChooseCaretX();
+}
+
+void Editor::EnterTable(std::size_t at) {
+  SetFocus();
+  GotoPos(static_cast<int>(at));
+}
+
+std::optional<std::size_t> Editor::TableUnder() const {
+  const auto spot = TableAt(ScreenToClient(wxGetMousePosition()));
+  if (!spot) return std::nullopt;
+  return spot->begin;
+}
+
+void Editor::ChangeTable(const markdown::TextEdit& edit) {
+  if (GetReadOnly()) return;
+  if (vim_.Mode() != VimMode::kNormal) LeaveModes();
+  // The table is taken away and drawn again, which would move what is below.
+  const int position = scroller_->Position();
+  EndUndoStep();
+  Change(edit);
+  EndUndoStep();
+  ShowLive();
+  scroller_->MoveTo(position);
+  Uncover(static_cast<std::size_t>(GetCurrentPos()));
+  ShowMode();
 }
 
 void Editor::ApplyFormat(markdown::Format format) {

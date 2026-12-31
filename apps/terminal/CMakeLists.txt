@@ -1,5 +1,5 @@
 find_package(ftxui CONFIG REQUIRED)
-add_library(mandua_tui_lib colours.cc devices_panel.cc editor.cc folder.cc panes.cc preview.cc setup_panel.cc table_text.cc trash_panel.cc tui.cc)
+add_library(mandua_tui_lib colours.cc devices_panel.cc editor.cc folder.cc panes.cc preview.cc setup_panel.cc table_panel.cc table_text.cc trash_panel.cc tui.cc)
 target_include_directories(mandua_tui_lib PUBLIC ..)
 target_link_libraries(mandua_tui_lib PUBLIC mandua_shared mandua_diagram ftxui::component ftxui::dom ftxui::screen)
 add_executable(mandua-tui main.cc)

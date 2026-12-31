@@ -228,6 +228,11 @@ msgstr "Agregar"
 msgid "Add \"{0}\""
 msgstr "Agregar \"{0}\""
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Add Above"
+msgstr "Agregar arriba"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/device_dialog.cc
@@ -240,6 +245,11 @@ msgstr "Agregar otro dispositivo"
 #: core/include/mandua/commands.h
 msgid "Add Another Device..."
 msgstr "Agregar otro dispositivo..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Add Below"
+msgstr "Agregar abajo"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "Add a reminder"
@@ -257,6 +267,16 @@ msgstr "Agrega una tarea, p. ej. Pagar el alquiler el viernes 9pm"
 #: apps/terminal/setup_panel.cc
 msgid "Add another device"
 msgstr "Agregar otro dispositivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Add to the Left"
+msgstr "Agregar a la izquierda"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Add to the Right"
+msgstr "Agregar a la derecha"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 #: apps/desktop/date_dialog.cc
@@ -529,6 +549,8 @@ msgstr "Lista con viñetas"
 #: apps/desktop/commands.cc
 #: apps/desktop/notes_place.cc
 #: apps/desktop/sync_dialog.cc
+#: apps/desktop/table_dialog.cc
+#: apps/terminal/table_panel.cc
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -763,6 +785,16 @@ msgstr "Contraída"
 msgid "Column width"
 msgstr "Ancho de columna"
 
+#: apps/desktop/table_dialog.cc
+#: core/src/table_form.cc
+msgid "Column {0}"
+msgstr "Columna {0}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Column..."
+msgstr "Columna..."
+
 #: core/src/tasks_view.cc
 msgid "Coming up"
 msgstr "Próximas"
@@ -984,6 +1016,16 @@ msgstr "Días"
 msgid "Del"
 msgstr "Supr"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Delete Column"
+msgstr "Eliminar columna"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Delete Row"
+msgstr "Eliminar fila"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/board.cc
 #: core/include/mandua/commands.h
@@ -1010,6 +1052,7 @@ msgstr "Se eliminó {0}. Ctrl+Z la recupera"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/devices_dialog.cc
+#: apps/desktop/settings_dialog.cc
 #: apps/terminal/devices_panel.cc
 msgid "Devices"
 msgstr "Dispositivos"
@@ -1035,6 +1078,11 @@ msgstr "Diagrama {0} de {1}"
 #: core/src/diagram.cc
 msgid "Diagrams are not available"
 msgstr "Los diagramas no están disponibles"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Discard"
+msgstr "Descartar"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/remind/notifier.cc
@@ -1366,6 +1414,11 @@ msgstr "Entre {0} y {1} días"
 #: core/src/sync/devices.cc
 msgid "Give it a name"
 msgstr "Ponle un nombre"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Go Back"
+msgstr "Volver"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/device_dialog.cc
@@ -1923,6 +1976,21 @@ msgstr "¿Mover \"{0}\" a la papelera?"
 msgid "Move \"{0}\" with {1} to trash?"
 msgstr "¿Mover \"{0}\" con {1} a la papelera?"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Move Down"
+msgstr "Mover abajo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Move Left"
+msgstr "Mover a la izquierda"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Move Right"
+msgstr "Mover a la derecha"
+
 #: core/include/mandua/commands.h
 msgid "Move Tab Left"
 msgstr "Mover pestaña a la izquierda"
@@ -1936,6 +2004,11 @@ msgstr "Mover pestaña a la derecha"
 #: core/include/mandua/commands.h
 msgid "Move Task to List..."
 msgstr "Mover tarea a una lista..."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Move Up"
+msgstr "Mover arriba"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
 #: apps/desktop/main_frame.cc
@@ -1991,6 +2064,11 @@ msgstr "NAVEGAR"
 #: apps/terminal/editor.cc
 msgid "NORMAL"
 msgstr "NORMAL"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: core/src/table_form.cc
+msgid "Name of column {0}"
+msgstr "Nombre de la columna {0}"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Name of the device"
@@ -2895,6 +2973,11 @@ msgstr "Mostrar nota en la barra lateral"
 msgid "Reveal in Sidebar"
 msgstr "Mostrar en la barra lateral"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Row..."
+msgstr "Fila..."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
@@ -2912,6 +2995,12 @@ msgstr "Guardar hoja de recuperación"
 msgid "Save Recovery Sheet..."
 msgstr "Guardar hoja de recuperación..."
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+#: apps/terminal/table_panel.cc
+msgid "Save Table"
+msgstr "Guardar tabla"
+
 #: apps/desktop/export.cc
 msgid "Save a Copy"
 msgstr "Guardar una copia"
@@ -2924,6 +3013,12 @@ msgstr "Guardar una copia..."
 #: apps/terminal/tui.cc
 msgid "Save a copy to:"
 msgstr "Guardar una copia en:"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+#: apps/terminal/table_panel.cc
+msgid "Save the changes to the table?"
+msgstr "¿Guardar los cambios de la tabla?"
 
 #: apps/desktop/sync_dialog.cc
 msgid "Save the recovery key first, and say so above."
@@ -2946,6 +3041,10 @@ msgstr "Guarda tu clave de recuperación"
 #: apps/terminal/tui.cc
 msgid "Saved"
 msgstr "Guardado"
+
+#: apps/android/bridge/notebook.cc
+msgid "Saved in {0}"
+msgstr "Guardado en {0}"
 
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -3114,6 +3213,12 @@ msgstr "Muestra el código para conectarlo"
 msgid "Sidebar"
 msgstr "Barra lateral"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+#: apps/terminal/table_panel.cc
+msgid "Some rows had text beyond the last column. It is in new columns."
+msgstr "Algunas filas tenían texto más allá de la última columna. Ahora está en columnas nuevas."
+
 #: core/src/sync/sync.cc
 msgid "Something else here has the same name. Rename it, and this will arrive."
 msgstr "Aquí hay otra cosa con el mismo nombre. Cámbiale el nombre y esto llegará."
@@ -3228,6 +3333,10 @@ msgstr "Sistema"
 msgid "System title bar (after reopening)"
 msgstr "Barra de título del sistema (se aplica al reabrir)"
 
+#: apps/terminal/table_panel.cc
+msgid "Tab next  ⏎ below  Alt+arrows move  Ctrl+T more  Ctrl+S save  Esc close"
+msgstr "Tab siguiente  ⏎ abajo  Alt+flechas mover  Ctrl+T más  Ctrl+S guardar  Esc cerrar"
+
 #: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc
 msgid "Tab width"
@@ -3237,6 +3346,16 @@ msgstr "Ancho de tabulación"
 msgid "Tab ↑↓ move  ⏎ accept  Esc close"
 msgstr "Tab ↑↓ mover  ⏎ aceptar  Esc cerrar"
 
+#: apps/desktop/table_dialog.cc
+msgid "Tab: next cell. Ctrl+T: rows, columns and formats."
+msgstr "Tab: celda siguiente. Ctrl+T: filas, columnas y formatos."
+
+#: apps/desktop/format_bar.cc
+#: apps/desktop/table_dialog.cc
+#: apps/terminal/table_panel.cc
+msgid "Table"
+msgstr "Tabla"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/desktop/settings_dialog.cc
 msgid "Table of contents"
@@ -3245,6 +3364,12 @@ msgstr "Índice"
 #: apps/terminal/tui.cc
 msgid "Table {0} of {1}"
 msgstr "Tabla {0} de {1}"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/main_frame.cc
+#: core/include/mandua/commands.h
+msgid "Table..."
+msgstr "Tabla..."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Tap a device to rename it."
@@ -3271,6 +3396,11 @@ msgstr "Recibirás recordatorios de tus tareas solo mientras la aplicación de e
 msgid "Text"
 msgstr "Texto"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Text in the Centre"
+msgstr "Texto al centro"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/desktop/settings_dialog.cc
 msgid "Text size"
@@ -3279,6 +3409,16 @@ msgstr "Tamaño del texto"
 #: apps/desktop/format_bar.cc
 msgid "Text style"
 msgstr "Estilo de texto"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Text to the Left"
+msgstr "Texto a la izquierda"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: apps/desktop/table_dialog.cc
+msgid "Text to the Right"
+msgstr "Texto a la derecha"
 
 #: core/src/sync/devices.cc
 msgid "That device is not known any more"
@@ -3398,6 +3538,14 @@ msgstr "El lugar de las notas no es una carpeta"
 #: core/src/sync/setup.cc
 msgid "The passphrases differ"
 msgstr "Las frases de contraseña no coinciden"
+
+#: core/src/table_form.cc
+msgid "The table changed meanwhile. Yours is below it"
+msgstr "La tabla cambió mientras tanto. La tuya está debajo"
+
+#: core/src/table_form.cc
+msgid "The table is gone. Yours is at the end of the note"
+msgstr "La tabla ya no está. La tuya está al final de la nota"
 
 #: core/src/workspace.cc
 msgid "The task has no text"
@@ -3721,7 +3869,6 @@ msgstr "Mañana"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/main_frame.cc
-#: apps/desktop/settings_dialog.cc
 #: apps/desktop/trash.cc
 #: apps/terminal/tui.cc
 #: core/include/mandua/commands.h
@@ -4336,6 +4483,10 @@ msgstr "cita"
 msgid "r rename  d trash"
 msgstr "r renombrar  d papelera"
 
+#: apps/terminal/table_panel.cc
+msgid "r row  c column  d delete row  x delete column  a side  b bold  i italic  k code  w link"
+msgstr "r fila  c columna  d quitar fila  x quitar columna  a lado  b negrita  i cursiva  k código  w enlace"
+
 #: apps/cli/sync_command.cc
 msgid "received"
 msgstr "recibido"
@@ -4383,6 +4534,10 @@ msgstr "subtítulo"
 #: apps/terminal/tui.cc
 msgid "system"
 msgstr "sistema"
+
+#: apps/terminal/tui.cc
+msgid "table"
+msgstr "tabla"
 
 #: apps/terminal/tui.cc
 msgid "text"
@@ -4529,6 +4684,14 @@ msgstr "Hay {0} cambio por enviar."
 msgid "{0} changes wait to be sent."
 msgstr "Hay {0} cambios por enviar."
 
+#: core/src/table_form.cc
+msgid "{0} column"
+msgstr "{0} columna"
+
+#: core/src/table_form.cc
+msgid "{0} columns"
+msgstr "{0} columnas"
+
 #: core/src/copy.cc
 #: core/src/workspace.cc
 msgid "{0} copy"
@@ -4652,6 +4815,10 @@ msgstr "{0} más"
 msgid "{0} more below"
 msgstr "{0} más abajo"
 
+#: apps/terminal/table_panel.cc
+msgid "{0} more →"
+msgstr "{0} más →"
+
 #: apps/cli/main.cc
 #: apps/pdf/pdf_command.cc
 msgid "{0} needs a value"
@@ -4762,6 +4929,14 @@ msgstr "{0} reemplazo"
 msgid "{0} replacements"
 msgstr "{0} reemplazos"
 
+#: core/src/table_form.cc
+msgid "{0} row"
+msgstr "{0} fila"
+
+#: core/src/table_form.cc
+msgid "{0} rows"
+msgstr "{0} filas"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TrashScreen.kt
 #: apps/desktop/trash.cc
 #: apps/terminal/trash_panel.cc
@@ -4812,6 +4987,10 @@ msgstr "{0} se eliminó en {1}. Está en la papelera"
 msgid "{0} was deleted or renamed somewhere else"
 msgstr "{0} se eliminó o renombró en otro lugar"
 
+#: apps/android/bridge/notebook.cc
+msgid "{0} was deleted. It is back, with your table"
+msgstr "{0} se había eliminado. Está de vuelta, con tu tabla"
+
 #: core/src/remind.cc
 msgid "{0} weeks"
 msgstr "{0} semanas"
@@ -4833,6 +5012,11 @@ msgstr "{0} palabras"
 #: core/src/repeat.cc
 msgid "{0} years after it is done"
 msgstr "{0} años después de completarla"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
+#: core/src/table_form.cc
+msgid "{0}, row {1}"
+msgstr "{0}, fila {1}"
 
 #: core/src/sync/setup.cc
 msgid "{0}. Is it running, and is this device on its network?"
@@ -4937,6 +5121,10 @@ msgstr "⏎ renombrar  / mueve a una carpeta  Esc cancelar"
 #: apps/terminal/tui.cc
 msgid "⏎ run  e name  vs split  preview  qa quit  Esc cancel"
 msgstr "⏎ ejecutar  e nombre  vs dividir  preview  qa salir  Esc cancelar"
+
+#: apps/terminal/table_panel.cc
+msgid "⏎ save  d discard  any other key goes back"
+msgstr "⏎ guardar  d descartar  otra tecla vuelve"
 
 #: apps/terminal/tui.cc
 msgid "⏎ ←→ fold  n new note here  f new folder  r rename or move  d trash  / search"

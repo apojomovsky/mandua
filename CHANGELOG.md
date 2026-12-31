@@ -70,6 +70,8 @@
 - Tables show what the note says: an empty cell written as `||` no longer moves the ones after it under
   another column, code shows `|` without its backslash, and `[[Ana\|she]]` leads to *Ana*.
 - On the desktop, the form of dates keeps its button on the screen with very large text, and the rest scrolls.
+- *Table...* creates a table in a grid, and a click or a tap on a cell of a table opens it there, to write in it
+  and to add, move or delete rows and columns. The arrows still go into its Markdown.
 
 ## 0.1.1
 

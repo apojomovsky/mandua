@@ -5,6 +5,7 @@
 #include <wx/stattext.h>
 
 #include <algorithm>
+#include <vector>
 
 #include "desktop/theme.h"
 #ifdef __WXMSW__
@@ -43,7 +44,13 @@ Question::Question(wxWindow* parent, const wxString& title, const Words& words,
   yes_ = new wxButton(panel, wxID_OK, words.yes);
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
   buttons->AddStretchSpacer();
-  for (auto* button : {no_, yes_}) {
+  if (!words.back.empty()) {
+    back_ = new wxButton(panel, wxID_CANCEL, words.back);
+    // First with `Tab` as it is on the screen.
+    back_->MoveBeforeInTabOrder(no_);
+  }
+  for (auto* button : {back_, no_, yes_}) {
+    if (button == nullptr) continue;
     button->SetFont(UiFont(10.5));
     const int text = button->GetTextExtent(button->GetLabelText()).x;
     button->SetMinSize(
@@ -83,13 +90,24 @@ void Question::HandleKey(wxKeyEvent& event) {
       return EndModal(wxID_CANCEL);
     case WXK_RETURN:
     case WXK_NUMPAD_ENTER:
-      return EndModal(yes_->HasFocus() ? wxID_OK : wxID_NO);
+      return EndModal(yes_->HasFocus()                        ? wxID_OK
+                      : back_ != nullptr && back_->HasFocus() ? wxID_CANCEL
+                                                              : wxID_NO);
     case WXK_LEFT:
-      return no_->SetFocus();
+      return (back_ != nullptr && !yes_->HasFocus() ? back_ : no_)->SetFocus();
     case WXK_RIGHT:
-      return yes_->SetFocus();
-    case WXK_TAB:
-      return (yes_->HasFocus() ? no_ : yes_)->SetFocus();
+      return (back_ != nullptr && back_->HasFocus() ? no_ : yes_)->SetFocus();
+    case WXK_TAB: {
+      std::vector<wxButton*> buttons = {no_, yes_};
+      if (back_ != nullptr) buttons.insert(buttons.begin(), back_);
+      const std::size_t step = event.ShiftDown() ? buttons.size() - 1 : 1;
+      for (std::size_t i = 0; i < buttons.size(); ++i) {
+        if (buttons[i]->HasFocus()) {
+          return buttons[(i + step) % buttons.size()]->SetFocus();
+        }
+      }
+      return;
+    }
     default:
       event.Skip();
   }

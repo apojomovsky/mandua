@@ -35,6 +35,9 @@ interface Outside {
     /** Private folder for the file that is shared or stored next. */
     val exports: File
 
+    /** Private file for the note as it was when the form of a table opened. */
+    val draft: File
+
     /** Lets the user choose an app that gets the file. */
     fun share(file: File)
 
@@ -119,6 +122,9 @@ class Actions(
 
     /** Set with the window; the keyboard goes away, as nobody is writing any more. */
     var rest: (() -> Unit)? = null
+
+    /** The form that edits a table of a note. */
+    val tables = Tables(model, scope, outside.draft)
 
     /** Set with [editing]; puts text where the cursor is. */
     var insert: ((String) -> Unit)? = null
@@ -341,6 +347,7 @@ class Actions(
             Command.Outdent,
             Command.SetDate,
             Command.Quote,
+            Command.Table,
             Command.FollowLink -> editing?.invoke(command)
         }
     }

@@ -71,6 +71,8 @@ enum class CommandId : std::uint8_t {
   /** @brief Deletes the selected task. */
   kDeleteTask,
   kQuote,
+  /** @brief Opens the form of the table at the cursor, or of a new one. */
+  kTable,
   kToggleTask,
   kPalette,
   kPreview,
@@ -252,6 +254,7 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kFileTask, "Move Task to List..."},
     {CommandId::kDeleteTask, "Delete Task"},
     {CommandId::kQuote, "Quote"},
+    {CommandId::kTable, "Table..."},
     {CommandId::kToggleTask,
      "Tick or Untick Task",
      {App::kPhone, "Checkboxes are tapped there"}},
