@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -240,7 +241,8 @@ private fun ItemView(item: Block, style: TextStyle, actions: Actions) {
 private fun Tick(done: Boolean) {
     val colours = LocalColours.current
     val shape = MaterialTheme.shapes.extraSmall
-    Box(Modifier.width(28.dp).padding(top = 7.dp)) {
+    val said = if (done) tr("Done") else tr("To do")
+    Box(Modifier.width(28.dp).padding(top = 7.dp).semantics { contentDescription = said }) {
         val box = Modifier.size(17.dp).clip(shape)
         Box(
             if (done) box.background(colours.accent.shown)

@@ -1,11 +1,19 @@
 package app.mandua.screens
 
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import app.mandua.R
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -78,6 +86,40 @@ class TasksTest : Screen() {
         until("it is to be done again") { !there(box("Sow") and chosen) }
         place("Notes")
         text("Garden")
+    }
+
+    /** What a screen reader says, as nobody sees the colours and boxes. */
+    @Test
+    fun `what is seen is also said`() {
+        val late = today.minusDays(3)
+        newNote("Garden")
+        rule.runOnUiThread {
+            editor.append("- [x] Sow\n- [ ] Water due:$late\n- [ ] Prune due:$today")
+        }
+        // The note itself is read, and its boxes are ticked without touching a place.
+        fun told() = AccessibilityNodeInfo().also(editor::onInitializeAccessibilityNodeInfo)
+        fun name() = told().actionList.firstOrNull { it.id == R.id.tick }?.label
+        rule.runOnUiThread {
+            assertNull(told().contentDescription)
+            assertEquals("Note", told().hintText)
+            editor.setSelection(editor.text.indexOf("Prune"))
+            assertEquals("Tick", name())
+            assertTrue(editor.performAccessibilityAction(R.id.tick, null))
+            assertTrue("- [x] Prune" in editor.text.toString())
+            assertEquals("Untick", name())
+            assertTrue(editor.performAccessibilityAction(R.id.tick, null))
+            editor.setSelection(0)
+            assertNull(name())
+        }
+        press("Preview")
+        see(named("Done"))
+        see(named("To do"))
+        press("Edit")
+        press("Back")
+        place("TaskLists")
+        tap(hasContentDescription("Overdue", substring = true))
+        val name = late.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH))
+        see(named(name))
     }
 
     /** Also what the core wrote for a screen that is open. */

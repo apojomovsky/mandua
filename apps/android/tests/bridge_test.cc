@@ -680,6 +680,9 @@ TEST_CASE("bridge: the form for a date goes step by step") {
   CHECK(form["selected"] == -1);
   CHECK(form["answer"]["day"] == next);
   CHECK(form["days"].size() == 42);
+  // For who hears it, a number alone says little.
+  CHECK(form["days"][0]["name"].get<std::string>().find(' ') !=
+        std::string::npos);
   CHECK(form["weekdays"].size() == 7);
   // A time alone keeps the day.
   form = phone("dateForm", {{"time", "9pm"}});

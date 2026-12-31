@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.os.Bundle
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -19,15 +20,18 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ScrollView
+import app.mandua.R
 import app.mandua.core.Glyph
 import app.mandua.core.Inset
 import app.mandua.core.Look
 import app.mandua.core.TextEdit
 import app.mandua.core.TypedDate
+import app.mandua.core.tr
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -533,6 +537,32 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
 
     override fun performClick(): Boolean = super.performClick()
 
+    // For who hears the screen. A description would be read instead of the text.
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.hintText = tr("Note")
+        val task = taskHere() ?: return
+        val name = if (task.done) tr("Untick") else tr("Tick")
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.tick, name))
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (action != R.id.tick) return super.performAccessibilityAction(action, arguments)
+        val task = taskHere() ?: return false
+        tick(task)
+        return true
+    }
+
+    // The box of the line with the cursor.
+    private fun taskHere(): Glyph? {
+        if (!isEnabled) return null
+        val at = selectionStart.coerceAtLeast(0)
+        val begin = contents.lastIndexOf('\n', at - 1) + 1
+        val end = contents.indexOf('\n', at).let { if (it < 0) length() else it }
+        return look.glyphs.firstOrNull { it.kind == Glyph.Kind.Task && it.begin in begin..end }
+    }
+
     private fun tap(x: Float, y: Float): Boolean {
         val layout = layout ?: return false
         val line = layout.getLineForVertical((y - paddingTop).toInt())
@@ -610,15 +640,19 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             val finger = 14 * resources.displayMetrics.density
             val size = textSize * 1.05f
             if (x < left - finger || x > left + size + finger) continue
-            host.tick(contents, glyph.begin)?.let {
-                still = true
-                ticking = true
-                text.replace(it.begin, it.end, it.text)
-                ticking = false
-            }
+            tick(glyph)
             return true
         }
         return false
+    }
+
+    private fun tick(task: Glyph) {
+        host.tick(contents, task.begin)?.let {
+            still = true
+            ticking = true
+            text.replace(it.begin, it.end, it.text)
+            ticking = false
+        }
     }
 
     /** A cursor as tall as text, also on lines that have a picture below. */

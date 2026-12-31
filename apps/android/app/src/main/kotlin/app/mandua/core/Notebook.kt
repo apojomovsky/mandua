@@ -243,6 +243,8 @@ data class DateForm(
     @Serializable
     data class Cell(
         val day: String,
+        /** With its weekday and month. */
+        val name: String,
         val number: Int,
         val within: Boolean,
         val today: Boolean,
