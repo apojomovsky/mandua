@@ -430,7 +430,7 @@ TEST_CASE("notebook: two phones share notes through a server") {
                         {"repeated", "correct horse battery"}});
   const auto created = first.Until("setupState", step("recovery"));
   CHECK_FALSE(created["recoveryKey"].get<std::string>().empty());
-  const auto sheet = first.Ask("recoverySheet");
+  const auto sheet = first("recoverySheet");
   CHECK(sheet["text"].get<std::string>().find(
             created["recoveryKey"].get<std::string>()) != std::string::npos);
   first("confirmSaved");
