@@ -126,6 +126,6 @@ if(BUILD_TESTING)
   mandua_discover_tests(mandua_core_tests TEST_SPEC "~[time]")
   # What they measure would depend on the tests beside them.
   if(NOT CMAKE_CROSSCOMPILING)
-    catch_discover_tests(mandua_core_tests TEST_SPEC "[time]" PROPERTIES RUN_SERIAL ON)
+    catch_discover_tests(mandua_core_tests TEST_SPEC "[time]" PROPERTIES RUN_SERIAL ON LABELS time)
   endif()
 endif()
