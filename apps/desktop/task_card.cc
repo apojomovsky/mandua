@@ -22,24 +22,23 @@ constexpr int kTick = 26;
 constexpr int kLowestNote = 2;
 constexpr int kHighestNote = 10;
 
-// Places controls one after another, and goes to the next line.
-class Lines {
- public:
-  Lines(const wxWindow* window, int width)
-      : left_(Px(window, kMargin)),
-        width_(std::max(1, width - 2 * left_)),
-        gap_(Px(window, kGap)),
-        top_(Px(window, kMargin)) {}
+// Where the next control goes, one below another.
+struct Lines {
+  Lines(const wxWindow* window, int all)
+      : left(Px(window, kMargin)),
+        width(std::max(1, all - 2 * left)),
+        gap(Px(window, kGap)),
+        top(left) {}
 
   void Whole(wxWindow* control, int height) {
-    control->SetSize(left_, top_, width_, height);
-    top_ += height + gap_;
+    control->SetSize(left, top, width, height);
+    top += height + gap;
   }
 
-  int left_;
-  int width_;
-  int gap_;
-  int top_;
+  int left;
+  int width;
+  int gap;
+  int top;
 };
 
 }  // namespace
@@ -335,15 +334,15 @@ int TaskCard::Fit(int width) {
   other_->Show(asks);
   if (asks) {
     question_->SetLabel(Utf(*question));
-    question_->Wrap(lines.width_);
+    question_->Wrap(lines.width);
     lines.Whole(question_, question_->GetBestSize().GetHeight());
-    int left = lines.left_;
+    int left = lines.left;
     for (wxButton* button : {mine_, other_}) {
       const int wide = button->GetBestSize().GetWidth();
-      button->SetSize(left, lines.top_, wide, line);
-      left += wide + lines.gap_;
+      button->SetSize(left, lines.top, wide, line);
+      left += wide + lines.gap;
     }
-    lines.top_ += line + lines.gap_;
+    lines.top += line + lines.gap;
   }
   // Until somebody chooses, there is nothing else to do.
   for (wxWindow* one : std::initializer_list<wxWindow*>{
@@ -354,52 +353,50 @@ int TaskCard::Fit(int width) {
   const int rows =
       std::clamp(note_->GetNumberOfLines(), kLowestNote, kHighestNote);
   lines.Whole(note_label_, note_label_->GetBestSize().GetHeight());
-  lines.top_ -= lines.gap_ / 2;
-  note_place_ = {lines.left_, lines.top_, lines.width_,
+  lines.top -= lines.gap / 2;
+  note_place_ = {lines.left, lines.top, lines.width,
                  rows * note_->GetCharHeight() + Px(this, 18)};
   // The frame around it is painted here, as round as the others.
   wxRect inside = note_place_;
   inside.Deflate(Px(this, 3), Px(this, 3));
   note_->SetSize(inside);
-  lines.top_ += note_place_.height + lines.gap_;
+  lines.top += note_place_.height + lines.gap;
   const int tick = Px(this, kTick);
   for (const auto& step : steps_) {
     step.tick->Enable(!asks);
     step.text->Enable(!asks);
     const int date = step.date->GetLabel().empty()
                          ? 0
-                         : step.date->GetBestSize().GetWidth() + lines.gap_;
+                         : step.date->GetBestSize().GetWidth() + lines.gap;
     step.date->Show(date > 0);
     const int box = step.tick->GetBestSize().GetHeight();
-    step.tick->SetSize(lines.left_, lines.top_ + (line - box) / 2, tick, box);
-    step.text->SetSize(lines.left_ + tick, lines.top_,
-                       std::max(1, lines.width_ - tick - date), line);
+    step.tick->SetSize(lines.left, lines.top + (line - box) / 2, tick, box);
+    step.text->SetSize(lines.left + tick, lines.top,
+                       std::max(1, lines.width - tick - date), line);
     if (date > 0) {
       const int high = step.date->GetBestSize().GetHeight();
-      step.date->SetSize(lines.left_ + lines.width_ - date + lines.gap_,
-                         lines.top_ + (line - high) / 2, date - lines.gap_,
-                         high);
+      step.date->SetSize(lines.left + lines.width - date + lines.gap,
+                         lines.top + (line - high) / 2, date - lines.gap, high);
     }
-    lines.top_ += line + lines.gap_;
+    lines.top += line + lines.gap;
   }
-  add_->SetSize(lines.left_ + tick, lines.top_,
-                std::max(1, lines.width_ - tick), line);
-  lines.top_ += line + lines.gap_;
+  add_->SetSize(lines.left + tick, lines.top, std::max(1, lines.width - tick),
+                line);
+  lines.top += line + lines.gap;
   more_->Show(form_.Seen().more);
   if (form_.Seen().more) lines.Whole(more_, more_->GetBestSize().GetHeight());
   // The date at the left and the others at the right, or below it.
   const int date = date_->GetBestSize().GetWidth();
   const int note = open_note_->GetBestSize().GetWidth();
   const int close = close_->GetBestSize().GetWidth();
-  date_->SetSize(lines.left_, lines.top_, std::min(date, lines.width_), line);
-  if (date + note + close + 2 * lines.gap_ > lines.width_) {
-    lines.top_ += line + lines.gap_;
+  date_->SetSize(lines.left, lines.top, std::min(date, lines.width), line);
+  if (date + note + close + 2 * lines.gap > lines.width) {
+    lines.top += line + lines.gap;
   }
-  const int right = lines.left_ + lines.width_;
-  close_->SetSize(right - close, lines.top_, close, line);
-  open_note_->SetSize(right - close - lines.gap_ - note, lines.top_, note,
-                      line);
-  return lines.top_ + line + Px(this, kMargin);
+  const int right = lines.left + lines.width;
+  close_->SetSize(right - close, lines.top, close, line);
+  open_note_->SetSize(right - close - lines.gap - note, lines.top, note, line);
+  return lines.top + line + Px(this, kMargin);
 }
 
 void TaskCard::Paint() {

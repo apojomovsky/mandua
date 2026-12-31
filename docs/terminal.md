@@ -71,13 +71,14 @@ In *Home* and *Tasks*:
 | `↑` `↓` or `k` `j` | Select a row |
 | `←` `→` or `h` `l` | In *Tasks*, the list before or after |
 | `Space` | Tick a task, or untick it |
-| `Enter` | Open its note there, or show the next days |
+| `Enter` | [Open the task](writing.md#a-task-open), or show the next days |
+| `o` | Open the note of the task |
 | `Ctrl+E` | Change its date |
 | `m` | Move it to another list |
 | `Delete` | Delete it, with what is below it |
 | `a` | Add a task |
 | `f` | New list |
-| `r`, `d`, `o` | Rename the list, move it to the trash, or open it as a note |
+| `r`, `d` | Rename the list, or move it to the trash |
 | `u`, `Ctrl+Z` | Undo the last change made there, or bring back the list just deleted |
 | `Esc` | To the notes |
 

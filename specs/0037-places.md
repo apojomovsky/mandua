@@ -151,6 +151,8 @@ the phone it comes from below.
   lists, or one of them by its name.
 - `list_tasks` also gives the lists, and with `list` the tasks of one. `add_task` takes `list`, and
   gives no date by itself. Moving a task is `change_task` with `list`.
+- `list_tasks` gives the note and the steps of each task. `change_task` changes one part at a time:
+  `title`, `note`, or a `step`.
 
 ## Steps
 

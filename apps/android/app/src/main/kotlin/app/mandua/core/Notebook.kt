@@ -162,6 +162,8 @@ data class DueRow(
     val title: String,
     val `when`: String = "",
     val note: String = "",
+    /** How many of its steps are done, such as `1/3`. */
+    val steps: String = "",
     /** Whether it is in an ordinary note, and not in a list. */
     val linked: Boolean = false,
     val overdue: Boolean = false,
@@ -213,6 +215,46 @@ data class ReminderCheck(
     /** When to look again, in milliseconds since 1970, or 0. */
     val next: Long = 0,
 )
+
+/** What is typed in an open task. */
+@Serializable
+data class TaskFields(
+    val text: String,
+    val note: String,
+    val add: String,
+    val steps: List<String>,
+)
+
+/** The task that is open, after each step. [task] is null once it is not there any more. */
+@Serializable
+data class TaskForm(
+    val board: Board,
+    val task: Task? = null,
+    /** What was typed and could not be written, as the task is gone. */
+    val lost: String = "",
+) {
+    @Serializable data class Step(val text: String, val done: Boolean, val date: String)
+
+    @Serializable
+    data class Task(
+        val text: String,
+        val note: String,
+        val add: String,
+        val steps: List<Step>,
+        /** Whether there is something below it that only its note shows. */
+        val more: Boolean,
+        /** What has to be chosen before anything else is written; may be empty. */
+        val question: String,
+        val `when`: String,
+        val date: Due,
+        val id: String,
+        val source: String,
+        val line: Int,
+    ) {
+        val fields
+            get() = TaskFields(text, note, add, steps.map { it.text })
+    }
+}
 
 /** The form that asks for a date, as it is after each step. */
 @Serializable
@@ -870,6 +912,30 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun deleteTask(row: Int, task: DueRow): Board = call("deleteTask") { which(row, task) }
 
     fun foldTasks(): Board = call("foldTasks")
+
+    /** Opens a task of [showTasks], to change what is written in it. */
+    fun openForm(row: Int, task: DueRow): TaskForm =
+        call("taskForm") { put("open", buildJsonObject { which(row, task) }) }
+
+    /** Writes what is typed, part by part. */
+    fun writeForm(typed: TaskFields): TaskForm =
+        call("taskForm") {
+            put("fields", json.encodeToJsonElement(typed))
+            put("commit", true)
+        }
+
+    fun tickStep(typed: TaskFields, step: Int): TaskForm =
+        call("taskForm") {
+            put("fields", json.encodeToJsonElement(typed))
+            put("commit", true)
+            put("tick", step)
+        }
+
+    /** Answers [TaskForm.Task.question]. */
+    fun chooseText(mine: Boolean): TaskForm = call("taskForm") { put("choose", mine) }
+
+    fun moveForm(due: Due): TaskForm =
+        call("taskForm") { put("due", json.encodeToJsonElement(due)) }
 
     /** Begins to ask for a date. @param before the one that there is. */
     fun openDateForm(before: Due): DateForm =
