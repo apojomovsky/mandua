@@ -66,6 +66,11 @@ class EditorTest : EditorHost {
         return (context as MainApplication).model.newLine(text, cursor)
     }
 
+    override fun eraseMark(text: String, cursor: Int) =
+        (instrumentation.targetContext.applicationContext as MainApplication)
+            .model
+            .eraseMark(text, cursor)
+
     override fun typedDate(text: String, at: Int) =
         (instrumentation.targetContext.applicationContext as MainApplication)
             .model
@@ -344,6 +349,21 @@ class EditorTest : EditorHost {
         assertEquals(6, editor.selectionStart)
         press(KeyEvent.KEYCODE_ENTER)
         assertEquals("- a\n", editor.contents)
+    }
+
+    @Test
+    fun erasingWhereAnItemBeginsTakesItsMarkAway() {
+        for (cursor in listOf(6, 4)) {
+            load("- a\n- b", cursor)
+            press(KeyEvent.KEYCODE_DEL)
+            assertEquals("- a\nb", editor.contents)
+            assertEquals(4, editor.selectionStart)
+            on { repeat(2) { editor.undo() } }
+            assertEquals("- a\n- b", editor.contents)
+        }
+        load("- a\n- b", cursor = 7)
+        press(KeyEvent.KEYCODE_DEL)
+        assertEquals("- a\n- ", editor.contents)
     }
 
     @Test

@@ -41,6 +41,8 @@ enum class Command(val english: String) {
     Bullets("Bulleted List"),
     Numbers("Numbered List"),
     Tasks("Checklist"),
+    Indent("Indent"),
+    Outdent("Outdent"),
     SetDate("Set Date..."),
     FileTask("Move Task to List..."),
     DeleteTask("Delete Task"),

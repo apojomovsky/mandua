@@ -56,7 +56,7 @@ line you are on, and long lines wrap.
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
 | `Shift` with arrows, `Ctrl+A` | Select, unless Vim mode is on |
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste what the app copied |
-| `Tab`, `Shift+Tab` | Indent, unindent |
+| `Tab`, `Shift+Tab` | Move an item of a list in or out; elsewhere, indent or unindent |
 | `[[` | Pick a note to link to |
 
 In *Home* and *Tasks*:

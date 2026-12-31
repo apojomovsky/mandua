@@ -50,6 +50,9 @@ interface EditorHost {
     /** @return what a new line at [cursor] does, if not only that. */
     fun newLine(text: String, cursor: Int): TextEdit?
 
+    /** @return what erasing before [cursor] does, if not only that. */
+    fun eraseMark(text: String, cursor: Int): TextEdit?
+
     /** @return the date that the words at the end of the task at [at] say. */
     fun typedDate(text: String, at: Int): TypedDate?
 
@@ -383,6 +386,8 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
     private inner class Watcher : TextWatcher {
         // What is about to be replaced.
         private var gone: CharSequence = ""
+        // Where a blank or a line break was erased.
+        private var erased = -1
 
         override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) {
             if (ready && !ticking) still = false
@@ -391,6 +396,7 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
 
         override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) {
             broken = if (before == 0 && count == 1 && text[start] == '\n') start else -1
+            erased = if (count == 0 && gone.length == 1 && gone.isBlank()) start else -1
             if (!ready || own) return
             // Keyboards replace the whole word that they are writing. What is only a letter
             // more is typed; what is pasted comes at once.
@@ -405,6 +411,8 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
             val at = broken
             broken = -1
             if (at >= 0 && selectionStart == at + 1) continueList(text, at)
+            if (erased >= 0 && selectionStart == erased) eraseMark(text, erased, gone)
+            erased = -1
             noticeDate()
             restyle()
             host.onEdit(contents)
@@ -420,6 +428,16 @@ class NoteEditor(context: Context, private val host: EditorHost) : EditText(cont
         // The line break that is already there is replaced too.
         text.replace(edit.begin, edit.end + 1, edit.text)
         setSelection(edit.selectionBegin, edit.selectionEnd)
+        own = false
+    }
+
+    private fun eraseMark(text: Editable, at: Int, gone: CharSequence) {
+        val before = StringBuilder(text).insert(at, gone).toString()
+        val edit = host.eraseMark(before, at + 1) ?: return
+        own = true
+        text.insert(at, gone)
+        text.replace(edit.begin, edit.end, edit.text)
+        setSelection(edit.selectionBegin)
         own = false
     }
 
