@@ -1,6 +1,8 @@
 #include "mandua/sync/sync.h"
 
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -344,7 +346,7 @@ TEST_CASE("another vault, altered content and unsafe paths are refused") {
   const Device fresh{{}, pair.server, pair.a.key};
   const auto report = fresh.Sync();
   REQUIRE(report.pending.size() == 1);
-  CHECK(report.pending[0].find("damaged") != std::string::npos);
+  CHECK(report.pending[0].reason.find("damaged") != std::string::npos);
 
   // One that has it sends it again, and then everybody has it.
   pair.b.Sync();
@@ -353,6 +355,46 @@ TEST_CASE("another vault, altered content and unsafe paths are refused") {
   CHECK(fresh.Read("note.md") == "text");
   pair.a.Sync();
   CHECK(pair.a.Read("note.md") == "text");
+}
+
+TEST_CASE("what is left out is named with its reason, and the rest arrives") {
+  Pair pair;
+  std::filesystem::create_directory(pair.b.directory.Path() / "Trip.md");
+  std::ofstream(pair.a.directory.Path() / "video.mp4") << "x";
+  std::filesystem::resize_file(pair.a.directory.Path() / "video.mp4",
+                               33U << 20U);
+  pair.a.Write("Trip.md", "bus");
+  pair.a.Write("other.md", "other");
+  for (int i = 0; i < 2; ++i) {
+    const auto sent = pair.a.Sync();
+    REQUIRE(sent.pending.size() == 1);
+    CHECK(sent.pending[0].path == "video.mp4");
+    CHECK(sent.pending[0].reason.find("32 MB") != std::string::npos);
+    CHECK_FALSE(sent.pending[0].passing);
+    const auto received = pair.b.Sync();
+    REQUIRE(received.pending.size() == 1);
+    CHECK(received.pending[0].path == "Trip.md");
+    CHECK(received.pending[0].reason.find("folder") != std::string::npos);
+    CHECK(pair.b.Read("other.md") == "other");
+  }
+  std::filesystem::rename(pair.b.directory.Path() / "Trip.md",
+                          pair.b.directory.Path() / "Trips");
+  CHECK(pair.b.Sync().pending.empty());
+  CHECK(pair.b.Read("Trip.md") == "bus");
+}
+
+TEST_CASE("changes that wait are counted") {
+  Pair pair;
+  pair.a.Write("one.md", "1");
+  pair.a.Write("two.md", "2");
+  const auto& root = pair.a.directory.Path();
+  CHECK(mandua::sync::CountUnsent(root) == 2);
+  pair.a.Sync();
+  CHECK(mandua::sync::CountUnsent(root) == 0);
+  pair.a.Write("one.md", "other");
+  std::filesystem::remove(root / "two.md");
+  pair.a.Write("three.md", "3");
+  CHECK(mandua::sync::CountUnsent(root) == 3);
 }
 
 TEST_CASE("a damaged version never brings an old one back") {
@@ -405,7 +447,7 @@ TEST_CASE(
     CHECK(pair.b.Read("good.md") == "better");
 #ifdef _WIN32
     REQUIRE(report.pending.size() == 1);
-    CHECK(report.pending[0].find(path) != std::string::npos);
+    CHECK(report.pending[0].path == path);
     CHECK_FALSE(pair.b.Has("Meeting"));
 #else
     CHECK(report.pending.empty());
@@ -610,4 +652,108 @@ TEST_CASE("a folder does not choose which secrets are used") {
     }
   }
   REQUIRE_FALSE(mandua::sync::LoadConfig(root));
+}
+
+namespace {
+
+constexpr std::int64_t kMarch = 1772366400000;  // In 2026.
+constexpr std::int64_t kMay = 1777636800000;
+
+std::int64_t DateOf(const Device& device, const std::string& path) {
+  return mandua::ChangedAt(device.File(path)).value();
+}
+
+void Date(const Device& device, const std::string& path, std::int64_t date) {
+  mandua::SetChangedAt(device.File(path), date);
+}
+
+}  // namespace
+
+TEST_CASE("a note has the date of its last change on every device") {
+  Pair pair;
+  pair.a.Write("a.md", "one\n");
+  pair.a.Write("photo.png", "bytes");
+  Date(pair.a, "a.md", kMarch);
+  Date(pair.a, "photo.png", kMarch);
+  pair.a.Sync();
+  pair.b.Sync();
+  CHECK(DateOf(pair.b, "a.md") == kMarch);
+  CHECK(DateOf(pair.b, "photo.png") == kMarch);
+
+  pair.b.Write("a.md", "two\n");
+  Date(pair.b, "a.md", kMay);
+  pair.b.Sync();
+  pair.a.Sync();
+  CHECK(pair.a.Read("a.md") == "two\n");
+  CHECK(DateOf(pair.a, "a.md") == kMay);
+  CHECK(pair.a.Sync().uploaded.empty());
+  CHECK(pair.b.Sync().uploaded.empty());
+
+  // Both versions of a conflict keep theirs.
+  pair.a.Write("a.md", "ours\n");
+  Date(pair.a, "a.md", kMay + 60000);
+  pair.b.Write("a.md", "theirs\n");
+  Date(pair.b, "a.md", kMay + 120000);
+  pair.a.Sync();
+  REQUIRE(pair.b.Sync().conflicts == Paths{"a-conflict.md"});
+  CHECK(DateOf(pair.b, "a.md") == kMay + 60000);
+  CHECK(DateOf(pair.b, "a-conflict.md") == kMay + 120000);
+}
+
+TEST_CASE("notes that were sent without a date get the first one, once") {
+  Pair pair;
+  // As version 0.1.0 sent it.
+  std::string payload{'\1', '\0', '\0', '\0', '\0', '\4'};
+  payload += "a.mdone\n";
+  const auto remote = pair.server.Connect();
+  const auto id = mandua::sync::ObjectId(pair.a.key, "a.md");
+  REQUIRE(remote->Put(id, 0, mandua::sync::Seal(pair.a.key, id, payload)));
+  pair.a.Sync();
+  pair.b.Sync();
+  // It is from March in one, and arrived in May in the other.
+  Date(pair.a, "a.md", kMarch);
+  Date(pair.b, "a.md", kMay);
+  for (const auto* device : {&pair.a, &pair.b}) {
+    mandua::sync::State(device->directory.Path()).Drop("dated");
+  }
+  SECTION("the first one is seen first") {
+    pair.a.Sync();
+    pair.b.Sync();
+  }
+  SECTION("the first one is seen last") {
+    pair.b.Sync();
+    pair.a.Sync();
+    pair.b.Sync();
+  }
+  CHECK(DateOf(pair.a, "a.md") == kMarch);
+  CHECK(DateOf(pair.b, "a.md") == kMarch);
+  CHECK(pair.a.Read("a.md") == "one\n");
+  // And then there is nothing more to say.
+  for (const auto* device : {&pair.a, &pair.b, &pair.a, &pair.b}) {
+    const auto report = device->Sync();
+    CHECK(report.uploaded.empty());
+    CHECK(report.downloaded.empty());
+  }
+}
+
+TEST_CASE("a wrong date does not keep a note away") {
+  const std::string date = GENERATE("", "x", "-5", "0", "99999999999999999999",
+                                    "9000000000000000000", "4102444800000");
+  Pair pair;
+  const auto part = [](const std::string& text) {
+    return std::string(3, '\0') + static_cast<char>(text.size()) + text;
+  };
+  const std::string payload = std::string{'\3', '\0'} + part("a.md") +
+                              part("d:1\n") + part(date) + "one\n";
+  const auto remote = pair.server.Connect();
+  const auto id = mandua::sync::ObjectId(pair.a.key, "a.md");
+  REQUIRE(remote->Put(id, 0, mandua::sync::Seal(pair.a.key, id, payload)));
+  CHECK(pair.a.Sync().downloaded == Paths{"a.md"});
+  CHECK(pair.a.Read("a.md") == "one\n");
+  // It is the one on which it arrived.
+  const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                       std::chrono::system_clock::now().time_since_epoch())
+                       .count();
+  CHECK(DateOf(pair.a, "a.md") > now - 60000);
+  CHECK(DateOf(pair.a, "a.md") <= now);
 }

@@ -95,14 +95,9 @@ struct Entry {
 
 // The hour and the day on the clock, as the format has them.
 std::uint32_t Changed(const fs::path& file) {
-  std::error_code error;
-  const auto written = fs::last_write_time(file, error);
-  std::time_t seconds = std::time(nullptr);
-  if (!error) {
-    seconds += std::chrono::duration_cast<std::chrono::seconds>(
-                   written - fs::file_time_type::clock::now())
-                   .count();
-  }
+  const auto written = ChangedAt(file);
+  const std::time_t seconds =
+      written ? static_cast<std::time_t>(*written / 1000) : std::time(nullptr);
   std::tm local{};
 #ifdef _WIN32
   localtime_s(&local, &seconds);
@@ -116,6 +111,22 @@ std::uint32_t Changed(const fs::path& file) {
   return (of(local.tm_year - 80) << 25U) | (of(local.tm_mon + 1) << 21U) |
          (of(local.tm_mday) << 16U) | (of(local.tm_hour) << 11U) |
          (of(local.tm_min) << 5U) | (of(local.tm_sec) / 2);
+}
+
+// The same the other way round, in milliseconds. It is ignored if it is wrong.
+std::int64_t DateOf(std::uint32_t changed) {
+  const auto part = [changed](unsigned from, unsigned bits) {
+    return static_cast<int>((changed >> from) & ((1U << bits) - 1U));
+  };
+  std::tm local{};
+  local.tm_year = part(25, 7) + 80;
+  local.tm_mon = part(21, 4) - 1;
+  local.tm_mday = part(16, 5);
+  local.tm_hour = part(11, 5);
+  local.tm_min = part(5, 6);
+  local.tm_sec = part(0, 5) * 2;
+  local.tm_isdst = -1;
+  return static_cast<std::int64_t>(std::mktime(&local)) * 1000;
 }
 
 // What both heads of a file have in common.
@@ -365,6 +376,7 @@ class Reader {
     if (next > list.size()) Damaged();
     Entry entry;
     entry.path = list.substr(at + kEntryHead, name);
+    entry.changed = Get<std::uint32_t>(list, at + 12);
     entry.check = Get<std::uint32_t>(list, at + 16);
     entry.size = Get<std::uint32_t>(list, at + 24);
     entry.place = Get<std::uint32_t>(list, at + 42);
@@ -445,6 +457,7 @@ void Extract(Reader& reader, const Entry& entry, const fs::path& to) {
     Append(out, block);
   });
   out.close();
+  SetChangedAt(part, DateOf(entry.changed));
   std::error_code error;
   if (out) fs::rename(part, to, error);
   if (!out || error) {

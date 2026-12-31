@@ -44,6 +44,10 @@ struct SetupState {
   /** @brief Whether the folder was connected already, with a version that did
    * not keep all that this one needs. */
   bool again = false;
+  /** @brief Whether another device removed this one. */
+  bool removed = false;
+  /** @brief Whether Return() leads back to the code. */
+  bool may_return = false;
   /** @brief Recovery key to show; only in kRecovery. */
   std::string recovery_key;
   /** @brief Whether the folder was configured. */
@@ -113,6 +117,10 @@ class Setup {
    */
   void Unlock(std::string secret);
 
+  /** @brief Goes back from the passphrase to the server, as to give another
+   * code. */
+  void Return();
+
   /** @brief Creates the vault of the server.
    * @param passphrase Passphrase.
    * @param repeated The same, to catch mistakes.
@@ -132,8 +140,10 @@ class Setup {
   const std::filesystem::path root_;
   const std::function<void()> changed_;
   const KdfCost cost_;
-  // These two belong to the worker while busy.
+  // These belong to the worker while busy.
   std::unique_ptr<Joiner> joiner_;
+  bool by_code_ = false;
+  int wrong_ = 0;
   mutable std::mutex mutex_;
   SetupState state_;
   std::thread worker_;

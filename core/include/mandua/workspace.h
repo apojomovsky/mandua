@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "mandua/attachments.h"
 #include "mandua/copy.h"
 #include "mandua/markdown_store.h"
+#include "mandua/note_order.h"
 #include "mandua/tasks.h"
 #include "mandua/trash.h"
 
@@ -28,6 +30,14 @@ struct Rewrite {
   std::string before;
   /** @brief Its contents after. */
   std::string after;
+};
+
+/** @brief A task that was deleted. */
+struct DeletedTask {
+  /** @brief What was written in its note. */
+  Rewrite note;
+  /** @brief Its lines. */
+  std::string lines;
 };
 
 /** @brief Outcome of saving an edited note. */
@@ -68,12 +78,30 @@ struct Backlink {
   std::string text;
 };
 
+/** @brief Where a link leads. */
+struct LinkedNote {
+  /** @brief Note identifier. */
+  std::string id;
+  /** @brief Byte where the heading that the link names begins, if it does. */
+  std::optional<std::size_t> at;
+  /** @brief Whether the note was made by following the link. */
+  bool created = false;
+};
+
 /** @brief A wiki link written in a note. */
 struct OutgoingLink {
   /** @brief Target as written. */
   std::string target;
   /** @brief Note it means; empty if there is none yet. */
   std::optional<std::string> id;
+};
+
+/** @brief Notes in the order that was chosen for the list of them. */
+struct ListedNotes {
+  /** @brief Entries for BuildTree. */
+  std::vector<std::string> ids;
+  /** @brief When they changed, if that is the order; otherwise none. */
+  NoteDates dates;
 };
 
 /** @brief Application operations on a notes directory, shared by interfaces. */
@@ -94,7 +122,9 @@ class Workspace {
   [[nodiscard]] const std::filesystem::path& Root() const { return root_; }
 
   /** @brief Lists notes, optionally filtered.
-   * @param query Identifier substring or full-text phrase; empty lists all.
+   * @param query Words that are all in the path or at the start of words of
+   *   the text, in any order, whatever their case and accents; empty lists
+   *   all.
    * @return Matching identifiers, folders before notes at every level.
    * @throws std::runtime_error if notes or the index cannot be read.
    */
@@ -116,6 +146,15 @@ class Workspace {
    * @throws std::runtime_error if the directory cannot be read.
    */
   [[nodiscard]] std::vector<std::string> Tree() const;
+
+  /** @brief Lists what the sidebar shows, in the order that was chosen.
+   * @param query What was searched there, as for Notes(); empty lists all, as
+   *   Tree() does.
+   * @param order Order to follow.
+   * @return The notes and folders, and their dates if they are needed.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  [[nodiscard]] ListedNotes Listed(std::string_view query, NoteOrder order);
 
   /** @brief Lists the folders holding nothing but hidden files.
    * @return Sorted paths; folders that only hold such folders are left out.
@@ -174,6 +213,24 @@ class Workspace {
   SaveResult Save(std::string_view id, std::string_view original,
                   std::string_view edited);
 
+  /** @brief Finds the other versions of a note; see mandua::OtherVersions().
+   * @param id Note identifier.
+   * @return Identifiers.
+   * @throws std::runtime_error if the directory cannot be read.
+   */
+  [[nodiscard]] std::vector<std::string> OtherVersions(
+      std::string_view id) const;
+
+  /** @brief Keeps one version of a note and moves the others to the trash.
+   *
+   * Links to the note mean that version from then on.
+   * @param id The one to keep.
+   * @return Its identifier now, which is the name that they shared.
+   * @throws std::invalid_argument if it is absent.
+   * @throws std::runtime_error if a note cannot be moved.
+   */
+  std::string KeepVersion(std::string_view id);
+
   /** @brief Moves a note to the trash directory.
    * @param id Note identifier.
    * @return Identifier of the deletion, or an empty optional if the note was
@@ -184,7 +241,8 @@ class Workspace {
 
   /** @brief Gives a note a new name, possibly in another folder.
    *
-   * Wiki links are rewritten so that they keep meaning the same notes.
+   * Wiki links are rewritten so that they keep meaning the same notes. A title
+   * at its beginning that is its old name becomes the new one.
    * @param id Existing note identifier.
    * @param name New name, as accepted by Create.
    * @param relinked If not null, receives the other notes rewritten.
@@ -195,6 +253,27 @@ class Workspace {
    */
   std::string Rename(std::string_view id, std::string_view name,
                      std::vector<std::string>* relinked = nullptr);
+
+  /** @brief Moves notes to a folder, which is created if it is not there.
+   *
+   * Either all of them move or none does, and links are rewritten once.
+   * @param ids Existing notes.
+   * @param folder Its path; empty for the top level.
+   * @return The folder, where each note that was elsewhere went, and what
+   * changed. MoveBack undoes it.
+   * @throws std::invalid_argument if a note is missing, or the folder has or
+   * would get two with the same name.
+   */
+  FolderMove MoveNotes(const std::vector<std::string>& ids,
+                       std::string_view folder);
+
+  /** @brief Takes back what MoveNotes did.
+   * @param move What it returned.
+   * @return Where each note went, and what changed.
+   * @throws std::invalid_argument if a note is no longer there, or its old
+   * place was taken.
+   */
+  FolderMove MoveBack(const FolderMove& move);
 
   /** @brief Gives a folder a new name, possibly inside another folder.
    *
@@ -283,11 +362,34 @@ class Workspace {
   /** @brief Follows a wiki link, creating the note if there is none.
    * @param from Note holding the link.
    * @param target Target as written.
-   * @return Identifier of the linked note.
+   * @return The linked note.
    * @throws std::invalid_argument if the target cannot name a note.
    * @throws std::runtime_error if the note cannot be created.
    */
-  std::string OpenLink(std::string_view from, std::string_view target);
+  LinkedNote OpenLink(std::string_view from, std::string_view target);
+
+  /** @brief Takes back a note made by following a link, to the trash.
+   * @param id The note.
+   * @return False if somebody wrote in it since, or it is gone; then it stays.
+   * @throws std::runtime_error if the note cannot be moved.
+   */
+  bool TakeBackLinked(std::string_view id);
+
+  /** @brief Finds the wiki links of a text that lead to no note.
+   * @param from Note holding it.
+   * @param source Its contents, which may not be saved yet.
+   * @return Their targets as written. Following one creates its note.
+   */
+  [[nodiscard]] std::set<std::string> MissingLinks(
+      std::string_view from, std::string_view source) const;
+
+  /** @brief Follows a relative Markdown link, or one to a heading.
+   * @param from Note holding the link.
+   * @param target Target as written.
+   * @return The linked note, or an empty optional if there is none.
+   */
+  [[nodiscard]] std::optional<LinkedNote> FollowLink(
+      std::string_view from, std::string_view target) const;
 
   /** @brief Finds the lines of other notes that link to a note.
    * @param id Note identifier.
@@ -368,6 +470,24 @@ class Workspace {
                                                std::string_view text,
                                                std::string_view to);
 
+  /** @brief Deletes a task from its note, with what is below it.
+   * @param id Its note.
+   * @param line Line number where it was.
+   * @param text The whole line as it was.
+   * @return What it was, or an empty optional if the line is not there any
+   * more, and then nothing is written.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  std::optional<DeletedTask> DeleteTask(std::string_view id, std::size_t line,
+                                        std::string_view text);
+
+  /** @brief Brings a deleted task back to its place, or to the end of its note
+   * if that changed since.
+   * @param task What was deleted.
+   * @throws std::runtime_error if the note cannot be read or written.
+   */
+  void RestoreTask(const DeletedTask& task);
+
   /** @brief Takes back what was written in some notes, the last one first.
    * @param rewrites What was written.
    * @return False if any of them changed since; then nothing is written.
@@ -419,6 +539,8 @@ class Workspace {
   }
 
  private:
+  using Moves = std::vector<std::pair<std::string, std::string>>;
+  std::vector<std::string> Relocate(const Moves& moves);
   void Announce();
   [[nodiscard]] std::filesystem::path MovableFolder(
       std::string_view path) const;

@@ -144,7 +144,8 @@ TEST_CASE("tasks: the calendar works with keys and with the mouse") {
   const auto saved = bench.Saved();
   const auto due = ReadDay(saved.substr(saved.find("due:") + 4, 10));
   REQUIRE(due);
-  CHECK(due->month() == AddMonths(AddDays(Now().day, 1), 1).month());
+  // It opens on today, whatever the date was.
+  CHECK(due->month() == AddMonths(Now().day, 1).month());
   CHECK(WeekdayOf(*due) == 0);
   CHECK(saved.find(" at:13:00\n") != std::string::npos);
   // A second click on a day sets it.
@@ -500,6 +501,11 @@ TEST_CASE("places: tasks have lists, with no need of a date") {
   CHECK(Disk(bench, "Tasks/House.md").ends_with("- [ ] Buy a shelf\n"));
   CHECK(Says(bench, "Moved to House"));
   Type(bench.tui, "u");
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
+  bench.Press(Event::Delete);
+  CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n");
+  CHECK(Says(bench, "Deleted Buy a shelf"));
+  bench.Press(Event::CtrlZ);
   CHECK(Disk(bench, "Tasks.md") == "# Tasks\n\n- [ ] Buy a shelf\n");
   Type(bench.tui, "m");
   Type(bench.tui, "Garden");

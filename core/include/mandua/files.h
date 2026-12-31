@@ -1,9 +1,12 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace mandua {
@@ -69,12 +72,94 @@ namespace mandua {
 [[nodiscard]] std::vector<std::string> ReadLines(
     const std::filesystem::path& path);
 
+/** @brief Replaces a small text file that is only a convenience.
+ *
+ * It does not wait for the disk, and failing to write is not an error, as
+ * losing it does no harm. Never for what somebody wrote.
+ * @param path File, whose folder is made if needed.
+ * @param lines Lines without their endings.
+ */
+void WriteLines(const std::filesystem::path& path,
+                const std::vector<std::string>& lines);
+
+/** @brief Tells when the contents of a file last changed.
+ * @param file File.
+ * @return Milliseconds since 1970, or empty if that cannot be known.
+ */
+[[nodiscard]] std::optional<std::int64_t> ChangedAt(
+    const std::filesystem::path& file);
+
+/** @brief Gives a file the date on which it was changed elsewhere. One that
+ * cannot be, as in the future, is ignored, and so is a file that does not let.
+ * @param file File.
+ * @param changed Milliseconds since 1970.
+ */
+void SetChangedAt(const std::filesystem::path& file, std::int64_t changed);
+
+/** @brief Something could not be written, told in words for people. */
+class WriteError : public std::filesystem::filesystem_error {
+ public:
+  /** @brief Creates the error.
+   * @param file What was being written.
+   * @param code What the system says.
+   */
+  WriteError(const std::filesystem::path& file, std::error_code code);
+
+  /** @brief Tells why, to go on a sentence.
+   * @return Such as "the disk is full".
+   */
+  [[nodiscard]] const char* what() const noexcept override {
+    return why_.c_str();
+  }
+
+ private:
+  std::string why_;
+};
+
+/** @brief Tells that a note is not saved, and that it is tried again.
+ * @param id Note.
+ * @param why What went wrong, as WriteError says it.
+ * @return Sentence.
+ */
+[[nodiscard]] std::string NotSaved(std::string_view id, std::string_view why);
+
+/** @brief Pause before trying again to save what could not be saved. */
+inline constexpr int kSaveAgainMilliseconds = 4000;
+
+/** @brief Keeps a folder that has notes from being made again if it goes, as
+ * when its disk is not connected; see CreateFolders(). It lasts until the
+ * program ends.
+ * @param root Folder.
+ */
+void GuardFolder(const std::filesystem::path& root);
+
+/** @brief Lets a folder be made again, as somebody chose it as it is.
+ * @param root Folder.
+ */
+void ReleaseFolder(const std::filesystem::path& root);
+
+/** @brief Tells whether a folder that had something is gone. An empty one
+ * counts, as systems leave one where a disk is not connected.
+ * @param root Folder.
+ * @return True if there is nothing there.
+ */
+[[nodiscard]] bool IsGone(const std::filesystem::path& root);
+
+/** @brief Creates a folder and those above it.
+ * @param folder Folder.
+ * @throws WriteError if it cannot be, or it is in one that GuardFolder() keeps
+ * and is gone.
+ */
+void CreateFolders(const std::filesystem::path& folder);
+
 /** @brief Replaces a file so readers see the old or new bytes, never a mix.
  * @param destination File to write; missing folders are created.
  * @param bytes Exact contents.
- * @throws std::runtime_error if the file cannot be written.
+ * @param changed When they were last changed, for SetChangedAt(); now if empty.
+ * @throws WriteError if the file cannot be written.
  */
 void WriteFileAtomically(const std::filesystem::path& destination,
-                         std::string_view bytes);
+                         std::string_view bytes,
+                         std::optional<std::int64_t> changed = std::nullopt);
 
 }  // namespace mandua

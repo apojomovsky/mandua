@@ -6,6 +6,7 @@
 
 #include "mandua/language.h"
 #include "mandua/settings.h"
+#include "mandua/sync/joiner.h"
 
 namespace mandua::sync {
 
@@ -18,6 +19,7 @@ Setup::Setup(std::filesystem::path root, std::function<void()> changed,
       state_.step = SetupStep::kUnlock;
       state_.again = true;
     }
+    state_.removed = WasRemoved(root_);
   } catch (const std::exception&) {
     // Whoever shows it reads the same, and tells it.
     state_ = {};
@@ -48,7 +50,9 @@ void Setup::Fail(std::string reason) {
 void Setup::Join(std::string_view code) {
   if (!At(SetupStep::kServer)) return;
   try {
-    Start(ParseConnectionCode(code));
+    const auto server = ParseConnectionCode(code);
+    by_code_ = true;
+    Start(server);
   } catch (const std::exception& error) {
     Fail(error.what());
   }
@@ -57,6 +61,7 @@ void Setup::Join(std::string_view code) {
 void Setup::Connect(const ServerAccess& server) {
   if (!At(SetupStep::kServer)) return;
   try {
+    by_code_ = false;
     Start(server);
   } catch (const std::exception& error) {
     Fail(error.what());
@@ -64,6 +69,7 @@ void Setup::Connect(const ServerAccess& server) {
 }
 
 void Setup::Start(const ServerAccess& server) {
+  wrong_ = 0;
   joiner_ = std::make_unique<Joiner>(root_, server);
   Run([this](SetupState& next) {
     if (!joiner_->HasVault()) {
@@ -78,10 +84,12 @@ void Setup::Start(const ServerAccess& server) {
     }
     next.combines = HoldsFiles(root_);
     next.step = SetupStep::kUnlock;
+    next.may_return = true;
   });
 }
 
 void Setup::Keep(SetupState& next, std::string recovery) {
+  next.may_return = false;
   if (recovery.empty()) {
     joiner_->Save();
     next.step = SetupStep::kDone;
@@ -108,6 +116,14 @@ void Setup::Unlock(std::string secret) {
         Keep(next, {});
       },
       /*may_leave=*/false);
+}
+
+void Setup::Return() {
+  const std::lock_guard lock(mutex_);
+  if (state_.busy || !state_.may_return) return;
+  const bool removed = state_.removed;
+  state_ = {};
+  state_.removed = removed;
 }
 
 void Setup::Create(std::string passphrase, std::string_view repeated) {
@@ -155,14 +171,25 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
       next = before;
       next.error = Tr("{0}. Is it running, and is this device on its network?",
                       error.what());
-    } catch (const Refused& error) {
+    } catch (const WrongSecret& error) {
       next = before;
       next.error = error.what();
-      // It was removed, or forgotten, before the update: that takes a code.
-      if (next.again) {
-        next.step = SetupStep::kServer;
-        next.again = false;
+      if (++wrong_ > 1) {
+        next.error += ". " + Tr("Check the capital letters. The recovery key "
+                                "that you saved works here too");
       }
+    } catch (const Refused& error) {
+      next = before;
+      next.error = by_code_
+                       ? Tr("This code was used already, or is more than a day "
+                            "old. Open Add Another Device on a device that is "
+                            "connected, to get a new one")
+                       : error.what();
+      // Only a new code helps, also if this device was removed or forgotten
+      // before the update.
+      next.step = SetupStep::kServer;
+      next.again = false;
+      next.may_return = false;
     } catch (const std::exception& error) {
       next = before;
       next.error = error.what();
@@ -178,6 +205,13 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
 StepText TextOf(const SetupState& state) {
   switch (state.step) {
     case SetupStep::kServer:
+      if (state.removed) {
+        return {Tr("Connect this device again"),
+                Tr("It was removed from your devices, so nothing is sent or "
+                   "received. Its notes are still here. To synchronize again, "
+                   "open Add Another Device on one of the others, and paste "
+                   "here the code that it shows.")};
+      }
       return {
           Tr("Connect your always-on device"),
           Tr("An always-on device, such as a small computer at home, keeps an "

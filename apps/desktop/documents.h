@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "desktop/format_bar.h"
 #include "desktop/frames.h"
 #include "desktop/markdown_view.h"
+#include "desktop/version_bar.h"
 
 namespace mandua::gui {
 
@@ -60,6 +62,12 @@ class Document : public wxPanel {
    */
   void SetView(View view);
 
+  /** @brief Shows a place of the note, however it is shown, with the cursor
+   * there.
+   * @param position Byte of the note.
+   */
+  void GoTo(std::size_t position);
+
   /** @brief Gets how the note is shown.
    * @return Current view.
    */
@@ -69,6 +77,24 @@ class Document : public wxPanel {
    * @param current Whether this is the note that commands act on.
    */
   void UpdateFormats(bool current);
+
+  /** @brief Tells how many versions the note has; see CountVersions().
+   * @param count How many, or 0.
+   */
+  void SetVersions(std::size_t count);
+
+  /** @brief Sets what the line about versions does.
+   * @param choose Called with whether to keep this one, instead of seeing
+   * another.
+   */
+  void OnVersions(std::function<void(bool keep)> choose) {
+    choose_ = std::move(choose);
+  }
+
+  /** @brief Tells which wiki links lead to no note.
+   * @param targets Their targets, as Workspace::MissingLinks gives them.
+   */
+  void SetMissing(const std::set<std::string>& targets);
 
   /** @brief Brings the formatted text up to date, if shown. */
   void Render();
@@ -80,6 +106,9 @@ class Document : public wxPanel {
 
   /** @brief Focuses the editor, or the formatted text when reading. */
   void Focus();
+
+  /** @brief Why it could not be saved the last time; empty if it could. */
+  std::string trouble;
 
   /** @brief Tells whether the keyboard is in this page.
    * @return True if the editor or formatted text has the focus.
@@ -141,17 +170,20 @@ class Document : public wxPanel {
   std::filesystem::path root_;
   wxSizer* views_ = nullptr;
   wxSizerItem* gap_ = nullptr;
+  VersionBar* versions_;
   FormatBar* formats_;
   SmoothView* editor_view_;
   Editor* editor_;
   wxWindow* divider_ = nullptr;
   SmoothView* reader_view_ = nullptr;
   MarkdownView* reader_ = nullptr;
+  std::set<std::string> missing_;
   // Where the formatted text was when it was shown.
   int reader_start_ = 0;
   std::function<void(const std::string&)> follow_;
   std::function<void()> menu_;
   std::function<void()> set_date_;
+  std::function<void(bool keep)> choose_;
   View view_ = View::kSource;
   bool preview_ = false;
   bool loading_ = false;
@@ -173,8 +205,10 @@ class Documents : public wxPanel {
     std::function<void()> edited;
     /** @brief Saving found changes made elsewhere and wrote a copy. */
     std::function<void(const std::string& copy)> conflict;
-    /** @brief A note could not be saved. */
-    std::function<void(const std::string& reason)> failed;
+    /** @brief A note was saved; not told for what had not changed. */
+    std::function<void(const std::string& id)> saved;
+    /** @brief A note could not be saved, or could at last; see Trouble(). */
+    std::function<void()> trouble;
     /** @brief A task that repeats was done, and comes again on that date. */
     std::function<void(const Due& next)> again;
     /** @brief The user asked to close a tab. */
@@ -197,6 +231,8 @@ class Documents : public wxPanel {
     std::function<void()> drag_cancelled;
     /** @brief The current note was asked for formatted, or beside its text. */
     std::function<void(bool side)> preview;
+    /** @brief Another version of the note was asked for, or to keep it. */
+    std::function<void(Document&, bool keep)> version;
     /** @brief The date of a task of the current note was asked for. */
     std::function<void()> set_date;
   };
@@ -239,6 +275,11 @@ class Documents : public wxPanel {
    */
   [[nodiscard]] std::vector<Document*> All() const;
 
+  /** @brief Gets which notes are open.
+   * @return Their ids.
+   */
+  [[nodiscard]] std::vector<std::string> Ids() const;
+
   /** @brief Gets the tabs sharing a pane, from left to right.
    * @param document Any tab of the pane.
    * @return Tabs of the pane.
@@ -256,10 +297,20 @@ class Documents : public wxPanel {
    */
   bool Save(Document& document);
 
+  /** @brief Tells which note could not be saved the last time, and why.
+   * @return Sentence, or nothing if all could.
+   */
+  [[nodiscard]] std::string Trouble() const;
+
   /** @brief Writes every unsaved note.
    * @return False if any write failed.
    */
   bool SaveAll();
+
+  /** @brief Finds the links of the notes in sight that lead to no note, to show
+   * them so.
+   */
+  void MarkMissing();
 
   /** @brief Saves and closes a tab.
    * @param document Tab to close.
@@ -378,6 +429,8 @@ class Documents : public wxPanel {
   void Restyle();
 
  private:
+  // Shows the folders of notes whose names are the same.
+  void NameTabs();
   // A pane, or two parts and the divider between them.
   struct Node;
   // Where a drop goes; an index of -1 is after the last tab.

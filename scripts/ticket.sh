@@ -16,11 +16,18 @@ label=in-progress
 
 claimed() { gh api "repos/$repo/git/matching-refs/claims/" --jq '.[].ref | sub("refs/claims/"; "")'; }
 
-# Those open: number, blockers still open, labels between commas, title.
+# Moves the tickets on the board, which is only to look at: without permission for it, the rest works.
+board() {
+  ${TICKET_BOARD:-python3 "$(dirname "$0")/board.py"} >/dev/null 2>&1 ||
+    echo "The board was not changed. It needs: gh auth refresh -h github.com -s project" >&2
+}
+
+# Those open: number, blockers still open, labels between commas, milestone, title.
 open_tickets() {
   gh api --paginate "repos/$repo/issues?state=open&per_page=100" --jq '.[]
     | select(.pull_request == null)
-    | [.number, (.issue_dependencies_summary.blocked_by // 0), ([.labels[].name] | join(",")), .title]
+    | [.number, (.issue_dependencies_summary.blocked_by // 0), ([.labels[].name] | join(",")),
+      (.milestone.title // "-"), .title]
     | @tsv'
 }
 
@@ -33,12 +40,17 @@ case ${1:-} in
   next)
     taken=" $(claimed | tr '\n' ' ') "
     tickets=$(open_tickets)
-    for priority in high normal low; do
-      printf '%s\n' "$tickets" | while IFS="$(printf '\t')" read -r id blockers labels title; do
-        case ",$labels," in *,needs-decision,*) continue ;; *",priority:$priority,"*) ;; *) continue ;; esac
-        case $taken in *" $id "*) continue ;; esac
-        [ "$blockers" = 0 ] || continue
-        echo "#$id $priority: $title"
+    # By release, those without one at the end.
+    releases=$(printf '%s\n' "$tickets" | cut -f4 | cut -d' ' -f1 | grep '^[0-9]' | sort -uV || true)
+    for release in $releases -; do
+      for priority in high normal low; do
+        printf '%s\n' "$tickets" | while IFS="$(printf '\t')" read -r id blockers labels milestone title; do
+          [ "${milestone%% *}" = "$release" ] || continue
+          case ",$labels," in *,needs-decision,*) continue ;; *",priority:$priority,"*) ;; *) continue ;; esac
+          case $taken in *" $id "*) continue ;; esac
+          [ "$blockers" = 0 ] || continue
+          echo "#$id $release $priority: $title"
+        done
       done
     done
     ;;
@@ -74,12 +86,14 @@ END
     fi
     gh api -X POST "repos/$repo/issues/$id/labels" -f "labels[]=$label" --silent
     gh api -X POST "repos/$repo/issues/$id/comments" -f "body=Claimed for the branch \`$branch\`." --silent
+    board
     echo "#$id is yours, for $branch."
     ;;
   release)
     id=$(number "${2:-}")
     gh api -X DELETE "repos/$repo/git/refs/claims/$id" --silent
     gh api -X DELETE "repos/$repo/issues/$id/labels/$label" --silent 2>/dev/null || true
+    board
     echo "#$id can be taken by anybody."
     ;;
   *) fail "Usage: ticket.sh next | claims | claim <number> | release <number>" ;;

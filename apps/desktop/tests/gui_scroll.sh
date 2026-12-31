@@ -39,7 +39,19 @@ mkdir -p "$notes/.mandua" "$shots"
 {
   echo "# Long"
   for i in $(seq 1 200); do printf '\nLine %s with **bold** text\n' "$i"; done
+  # One paragraph taller than the window.
+  printf '\n'
+  for i in $(seq 1 900); do printf 'word%s ' "$i"; done
+  echo
 } >"$notes/a.md"
+{
+  printf '# Far\n\n[[#The place]]\n'
+  for i in $(seq 1 80); do printf '\nFiller %s\n' "$i"; done
+  printf '\nHere is the needle, see [[a]]\n'
+  for i in $(seq 1 80); do printf '\nMore %s\n' "$i"; done
+  printf '\n## The [place](n10.md)\n'
+  for i in $(seq 1 80); do printf '\nLast %s\n' "$i"; done
+} >"$notes/z.md"
 for i in $(seq 10 70); do echo "x" >"$notes/n$i.md"; done
 printf 'a\na\n' >"$notes/.mandua/session"
 
@@ -86,7 +98,7 @@ sleep 0.5
 wanted=$(grep -c "" "$notes/a.md")
 line=$(grep -n '!$' "$notes/a.md" | cut -d: -f1)
 [ "$line" = 13 ] || fail "typed on line ${line:-none}, not where the click was"
-[ "$wanted" = 401 ] || fail "lines were lost"
+[ "$wanted" = 403 ] || fail "lines were lost"
 shot 4-typed
 
 xdotool mousemove 100 400
@@ -114,6 +126,76 @@ xdotool key Home
 sleep 0.6
 shot 9-home
 cmp -s "$shots/8-end.png" "$shots/9-home.png" && fail "End and Home do nothing"
+
+# A place shows if a colour does, which nothing else around has.
+# What is found shows, from the formatted text too, and a third from the top.
+selection="#553028"
+link="#a3c0f2"
+found() {
+  colour=${4:-$selection}
+  sleep 0.6
+  shot "$1"
+  # Rows of the note, without the tabs above and the bar to search below.
+  place=$(convert "$shots/$1.png" -crop 800x560+300+130 +repage \
+    -fill black +opaque "$colour" -fill white -opaque "$colour" \
+    -format '%@' info: | cut -d+ -f3)
+  { [ "$place" -gt "$2" ] && [ "$place" -lt "$3" ]; } ||
+    fail "$1: what was found is at ${place:-nowhere}"
+}
+xdotool key ctrl+f
+sleep 0.5
+xdotool type --delay 30 "Line 150 with"
+found 10-found 90 270
+xdotool key ctrl+a
+xdotool type --delay 30 "word700 "
+found 11-wrapped 90 270
+# Backward, and around the beginning.
+xdotool key ctrl+a
+xdotool type --delay 30 "Line 60 with"
+found 12-around 90 270
+xdotool key ctrl+a
+xdotool type --delay 30 "with"
+for _ in $(seq 1 30); do xdotool key --delay 20 shift+Return; done
+found 14-backward 0 540
+
+# A result of the text, a link to a heading and a backlink open at their place,
+# in the source and in the formatted text.
+open_far() {
+  xdotool key ctrl+p
+  sleep 0.4
+  xdotool type --delay 30 "$1"
+  sleep 0.8
+  xdotool key Return
+}
+xdotool key Escape
+for view in source reading; do
+  open_far "needle"
+  found "20-$view-result" 90 270 "$link"
+  # The beginning, where the link is.
+  xdotool mousemove 700 400 click 1 key ctrl+Home
+  if [ "$view" = source ]; then
+    xdotool key Down Down Right Right Right F12
+  else
+    xdotool key Home
+    sleep 0.6
+    shot 21-link
+    xdotool mousemove 390 "$(($(convert "$shots/21-link.png" -crop 800x560+300+130 \
+      +repage -fill black +opaque "$link" -fill white -opaque "$link" \
+      -format '%@' info: | cut -d+ -f3) + 135))" click 1
+  fi
+  found "22-$view-heading" 90 270 "$link"
+  open_far "a"
+  sleep 0.3
+  xdotool key ctrl+shift+b
+  sleep 0.6
+  shot "23-$view-backlinks"
+  xdotool mousemove 1100 143 click 1
+  sleep 0.2
+  xdotool key ctrl+shift+b
+  found "24-$view-backlink" 90 400 "$link"
+  xdotool key alt+p
+  sleep 0.6
+done
 
 kill "$pid"
 wait "$pid" || fail "the app did not close cleanly"

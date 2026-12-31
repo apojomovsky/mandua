@@ -250,9 +250,74 @@ TEST_CASE("a failed save keeps the buffer until quit is repeated") {
   std::filesystem::create_directory(temporary.Path() / "a.md");
   tui->OnEvent(Event::CtrlQ);
   REQUIRE(quits == 0);
-  REQUIRE(Draw(tui).find("Save failed") != std::string::npos);
+  REQUIRE(Draw(tui).find("Not saved. Ctrl+Q again discards your edits") !=
+          std::string::npos);
   tui->OnEvent(Event::CtrlQ);
   REQUIRE(quits == 1);
+}
+
+TEST_CASE("what cannot be saved stays, is told, and is tried again") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  workspace.Create("b");
+  int pause = 0;
+  mandua::TuiHost host;
+  host.schedule = [&](int milliseconds) {
+    pause = milliseconds;
+  };
+  auto tui = mandua::MakeTui(workspace, [] {}, host);
+  tui->OnEvent(Event::Return);
+  Type(tui, "x");
+  using std::filesystem::perms;
+  std::filesystem::permissions(temporary.Path(),
+                               perms::owner_read | perms::owner_exec);
+  tui->OnEvent(mandua::AutosaveEvent());
+  CHECK(pause > 0);
+  CHECK(pause <= 5000);
+  const std::string told = "a is not saved: its folder cannot be written to";
+  CHECK(Draw(tui).find(told) != std::string::npos);
+  // Neither moving nor leaving hides it.
+  tui->OnEvent(Event::ArrowRight);
+  tui->OnEvent(Event::Escape);
+  CHECK(Draw(tui).find(told) != std::string::npos);
+  std::filesystem::permissions(temporary.Path(), perms::owner_all);
+  tui->OnEvent(mandua::AutosaveEvent());
+  CHECK(Draw(tui).find("is not saved") == std::string::npos);
+  CHECK(Bytes(temporary.Path() / "a.md").find('x') != std::string::npos);
+}
+
+TEST_CASE("a note with two versions is marked until one is kept") {
+  TemporaryDirectory temporary;
+  std::ofstream(temporary.Path() / "Plan.md") << "theirs\n";
+  std::ofstream(temporary.Path() / "Plan-conflict.md") << "mine\n";
+  std::ofstream(temporary.Path() / "Quiet.md") << "alone\n";
+  mandua::Workspace workspace(temporary.Path());
+  auto tui = mandua::MakeTui(workspace, [] {});
+  const auto shows = [&](const std::string& what) {
+    return Draw(tui).find(what) != std::string::npos;
+  };
+  CHECK(shows("2 versions"));
+  CHECK(shows("This note has two versions"));
+  // Neither Esc nor time takes it away.
+  tui->OnEvent(Event::Escape);
+  CHECK(shows("This note has two versions"));
+  CHECK(shows("theirs"));
+  Type(tui, "x");
+  CHECK(shows("mine"));
+  CHECK(shows("This note has two versions"));
+  Type(tui, "X");
+  CHECK(shows("Keep this version of Plan"));
+  Type(tui, "n");
+  CHECK(workspace.Read("Plan") == "theirs\n");
+  Type(tui, "X");
+  Type(tui, "y");
+  CHECK(workspace.Read("Plan") == "mine\n");
+  CHECK_FALSE(workspace.Read("Plan-conflict"));
+  CHECK(workspace.InTrash().size() == 1);
+  CHECK_FALSE(shows("versions"));
+  Type(tui, "x");
+  CHECK(shows("only one version"));
 }
 
 TEST_CASE("F12 follows a link, as on the desktop") {
@@ -285,6 +350,30 @@ TEST_CASE("wiki links are followed and listed") {
   Type(tui, "seen ");
   tui->OnEvent(Event::CtrlS);
   REQUIRE(workspace.Read("a") == "seen [[b]]\n");
+}
+
+TEST_CASE("a note that a link made is taken back with one key") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("a");
+  std::ofstream(temporary.Path() / "a.md") << "[[b]]\n";
+  auto tui = mandua::MakeTui(workspace, [] {});
+  const Event follow = Event::Special("\x1d");
+
+  tui->OnEvent(Event::Return);
+  tui->OnEvent(follow);
+  REQUIRE(workspace.Read("b"));
+  CHECK(Draw(tui).find("Created b") != std::string::npos);
+  tui->OnEvent(Event::CtrlZ);
+  CHECK_FALSE(workspace.Read("b"));
+  CHECK(workspace.InTrash().size() == 1);
+  CHECK(Draw(tui).find("[[b]]") != std::string::npos);
+  // Undoing what was typed in it does not take it away.
+  tui->OnEvent(follow);
+  Type(tui, "x");
+  tui->OnEvent(Event::CtrlZ);
+  tui->OnEvent(Event::CtrlZ);
+  CHECK(workspace.Read("b"));
 }
 
 TEST_CASE("the cursor is always visible while text is edited") {

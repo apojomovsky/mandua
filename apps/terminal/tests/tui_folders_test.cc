@@ -90,6 +90,36 @@ TEST_CASE("folders: they are created, filled and removed") {
   CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "empty"));
 }
 
+TEST_CASE("folders: a note goes to one that is chosen, and back") {
+  Bench bench("n\n");
+  Write(bench, "deep/er/x.md", "x\n");
+  Write(bench, "other.md", "see [[n]]\n");
+  // While editing too, with the text not yet saved.
+  Type(bench.tui, "X");
+  bench.Press(Event::Escape, 2);
+  Type(bench.tui, "M");
+  CHECK(Says(bench, "Move to:"));
+  // It is in no folder already.
+  CHECK_FALSE(Says(bench, "No folder"));
+  Type(bench.tui, "er");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "deep/er/n.md") == "Xn\n");
+  CHECK(Says(bench, "1 note is in deep/er now"));
+  CHECK(bench.Screen()[0] == "Xn");
+  Type(bench.tui, "u");
+  CHECK(Disk(bench, "n.md") == "Xn\n");
+  CHECK_FALSE(std::filesystem::exists(bench.temporary.Path() / "deep/er/n.md"));
+  // To a new one.
+  Type(bench.tui, "M");
+  Type(bench.tui, "new/place");
+  bench.Press(Event::Return);
+  CHECK(Disk(bench, "new/place/n.md") == "Xn\n");
+  Type(bench.tui, "M");
+  CHECK(Says(bench, "No folder"));
+  bench.Press(Event::Escape);
+  CHECK(Disk(bench, "new/place/n.md") == "Xn\n");
+}
+
 TEST_CASE("folders: notes and folders are renamed and links follow") {
   Bench bench("see [[other]]\n");
   Write(bench, "f/other.md", "back to [[n]]\n");

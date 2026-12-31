@@ -1,6 +1,8 @@
 #include "mandua/files.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <fstream>
 #include <random>
 #include <stdexcept>
@@ -76,7 +78,121 @@ bool IsShortName(std::string_view part) {
              std::string_view::npos;
 }
 
+std::string WhyNotWritten(const std::error_code& code) {
+  if (code == std::errc::no_space_on_device) return Tr("the disk is full");
+#ifndef _WIN32
+  if (code == std::error_code(EDQUOT, std::generic_category())) {
+    return Tr("the disk is full");
+  }
+#endif
+  if (code == std::errc::permission_denied ||
+      code == std::errc::operation_not_permitted ||
+      code == std::errc::read_only_file_system) {
+    return Tr("its folder cannot be written to");
+  }
+  if (code == std::errc::no_such_file_or_directory) {
+    return Tr("its folder is not there");
+  }
+  if (code == std::errc::is_a_directory) {
+    return Tr("a folder has its name");
+  }
+  return code.message();
+}
+
+// What a stream says of its last failure.
+std::error_code LastError() {
+  return {errno != 0 ? errno : EIO, std::generic_category()};
+}
+
+// Those that GuardFolder() keeps.
+struct Guarded {
+  std::mutex mutex;
+  std::vector<std::filesystem::path> folders;
+};
+
+Guarded& GuardedFolders() {
+  static Guarded guarded;
+  return guarded;
+}
+
+std::filesystem::path Whole(const std::filesystem::path& path) {
+  auto whole = std::filesystem::absolute(path).lexically_normal();
+  // `notes/` would have an empty last part.
+  if (!whole.has_filename()) whole = whole.parent_path();
+  return whole;
+}
+
+bool IsWithin(const std::filesystem::path& path,
+              const std::filesystem::path& root) {
+  const auto [end, ignored] =
+      std::mismatch(root.begin(), root.end(), path.begin(), path.end());
+  return end == root.end();
+}
+
+void Write(const std::filesystem::path& destination, std::string_view bytes,
+           std::optional<std::int64_t> changed) {
+  CreateFolders(destination.parent_path());
+  const TemporaryDirectory temporary(destination.parent_path());
+  const auto source = temporary.Path() / "note";
+  errno = 0;
+  std::ofstream output(source, std::ios::binary | std::ios::trunc);
+  if (!output) throw WriteError(destination, LastError());
+  output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+  output.close();
+  if (!output) throw WriteError(destination, LastError());
+  if (changed) SetChangedAt(source, *changed);
+  ReplaceFile(source, destination);
+}
+
 }  // namespace
+
+WriteError::WriteError(const std::filesystem::path& file, std::error_code code)
+    : filesystem_error("", file, code), why_(WhyNotWritten(code)) {}
+
+void GuardFolder(const std::filesystem::path& root) {
+  auto whole = Whole(root);
+  auto& guarded = GuardedFolders();
+  const std::lock_guard lock(guarded.mutex);
+  if (std::find(guarded.folders.begin(), guarded.folders.end(), whole) ==
+      guarded.folders.end()) {
+    guarded.folders.push_back(std::move(whole));
+  }
+}
+
+void ReleaseFolder(const std::filesystem::path& root) {
+  auto& guarded = GuardedFolders();
+  const std::lock_guard lock(guarded.mutex);
+  std::erase(guarded.folders, Whole(root));
+}
+
+bool IsGone(const std::filesystem::path& root) {
+  std::error_code error;
+  if (!std::filesystem::is_directory(root, error)) return true;
+  // One that cannot be read is there.
+  return std::filesystem::is_empty(root, error) && !error;
+}
+
+void CreateFolders(const std::filesystem::path& folder) {
+  const auto whole = Whole(folder);
+  {
+    auto& guarded = GuardedFolders();
+    const std::lock_guard lock(guarded.mutex);
+    for (const auto& root : guarded.folders) {
+      if (IsWithin(whole, root) && IsGone(root)) {
+        throw WriteError(
+            root, std::make_error_code(std::errc::no_such_file_or_directory));
+      }
+    }
+  }
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  if (error) throw WriteError(folder, error);
+}
+
+std::string NotSaved(std::string_view id, std::string_view why) {
+  return Tr("{0} is not saved: {1}. Trying again…",
+            id.substr(id.find_last_of('/') + 1), why);
+}
 
 bool AllowedOnWindows(std::string_view path) {
   while (true) {
@@ -174,17 +290,60 @@ std::vector<std::string> ReadLines(const std::filesystem::path& path) {
   return lines;
 }
 
+void WriteLines(const std::filesystem::path& path,
+                const std::vector<std::string>& lines) {
+  std::error_code ignored;
+  try {
+    CreateFolders(path.parent_path());
+  } catch (const WriteError&) {
+    return;
+  }
+  auto draft = path;
+  draft += ".new";
+  {
+    std::ofstream output(draft, std::ios::binary | std::ios::trunc);
+    for (const auto& line : lines) output << line << '\n';
+    if (!output.flush()) return;
+  }
+  std::filesystem::rename(draft, path, ignored);
+}
+
+std::optional<std::int64_t> ChangedAt(const std::filesystem::path& file) {
+  std::error_code error;
+  const auto written = std::filesystem::last_write_time(file, error);
+  if (error) return std::nullopt;
+  return std::chrono::floor<std::chrono::milliseconds>(
+             std::chrono::file_clock::to_sys(written))
+      .time_since_epoch()
+      .count();
+}
+
+void SetChangedAt(const std::filesystem::path& file, std::int64_t changed) {
+  using std::chrono::milliseconds;
+  const auto now =
+      std::chrono::floor<milliseconds>(std::chrono::system_clock::now())
+          .time_since_epoch()
+          .count();
+  if (changed <= 0 || changed > now) return;
+  std::error_code ignored;
+  std::filesystem::last_write_time(
+      file,
+      std::chrono::time_point_cast<std::filesystem::file_time_type::duration>(
+          std::chrono::file_clock::from_sys(
+              std::chrono::sys_time<milliseconds>(milliseconds(changed)))),
+      ignored);
+}
+
 void WriteFileAtomically(const std::filesystem::path& destination,
-                         std::string_view bytes) {
-  std::filesystem::create_directories(destination.parent_path());
-  const TemporaryDirectory temporary(destination.parent_path());
-  const auto source = temporary.Path() / "note";
-  std::ofstream output(source, std::ios::binary | std::ios::trunc);
-  if (!output) throw std::runtime_error(Tr("Cannot create temporary note"));
-  output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-  output.close();
-  if (!output) throw std::runtime_error(Tr("Cannot write temporary note"));
-  ReplaceFile(source, destination);
+                         std::string_view bytes,
+                         std::optional<std::int64_t> changed) {
+  try {
+    Write(destination, bytes, changed);
+  } catch (const WriteError&) {
+    throw;
+  } catch (const std::filesystem::filesystem_error& error) {
+    throw WriteError(destination, error.code());
+  }
 }
 
 }  // namespace mandua

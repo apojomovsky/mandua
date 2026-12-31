@@ -198,6 +198,9 @@ TEST_CASE("dates: Spanish is understood when it is spoken") {
       {"viernes 9pm", "2027-01-01 21:00"},
       {"el viernes a las 9 de la noche", "2027-01-01 21:00"},
       {"miércoles", "2026-12-30"},
+      {"miercoles", "2026-12-30"},
+      {"sabado", "2027-01-02"},
+      {"sábado", "2027-01-02"},
       {"mié", "2026-12-30"},
       {"sabado", "2027-01-02"},
       {"en 3 días", "2027-01-01"},
@@ -365,6 +368,8 @@ TEST_CASE("dates: labels are seen from today") {
   CHECK(mandua::LongDay(*ReadDay("2026-12-28")) == "Monday 28 December");
   const InSpanish spanish;
   CHECK(mandua::LongDay(*ReadDay("2026-12-28")) == "Lunes 28 de diciembre");
+  CHECK(mandua::LongDay(*ReadDay("2026-12-30")) == "Miércoles 30 de diciembre");
+  CHECK(mandua::LongDay(*ReadDay("2027-01-02")) == "Sábado 2 de enero");
   CHECK(label("2026-12-30") == "Mañana");
   CHECK(label("2027-01-02") == "sáb 2 ene");
   CHECK(mandua::MonthName(kNow.day) == "diciembre 2026");

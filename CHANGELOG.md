@@ -1,5 +1,59 @@
 # Changes
 
+## 0.2.0
+
+- When a note cannot be saved, the apps say which one and why, as in "the disk is full", for as long
+  as it is so. They try again every few seconds, without having to type.
+- A note that changed in two places at once says *2 versions* in the list, on all your devices, and
+  above its text, until you keep one. The other goes to the trash.
+- If your notes folder is not there, as when its disk is not connected, Mandu'a says so and offers to
+  look again or to choose another one. It used to begin with a new, empty one.
+- Synchronizing with a disk that is disconnected meanwhile never deletes notes from your other
+  devices.
+- Files that cannot be sent or received, such as those over 32 MB, are named with the reason. The apps
+  used to say that everything was up to date.
+- When the synchronization has trouble, choosing its state says what is wrong, that your notes are safe
+  and what to do. Its words are no longer cut.
+- On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
+- *Devices* and *Add Another Device* ask for your passphrase when an update needs it, and a device that
+  was removed says so when it is connected again.
+- A connection code that was used or is old says so at once, before asking for the passphrase, and one
+  can go back from there to give another code.
+- The window of the desktop closes at once, also if the always-on device does not answer.
+- Searching the list finds notes whatever the accents and the order of the words, some of which may be in
+  the name and others in the text.
+- Renaming a note also changes the title at its top, if that was its old name.
+- *Find in Note* on the desktop brings what it found into view.
+- Links to a heading, as `[[Note#Heading]]`, lead to it. Backlinks and what is found in the text open the
+  note at their line, in the formatted text too.
+- When another device deletes a note that is open, it says which device did, and that the note is in the
+  trash, until it is dismissed. *Restore* brings it back on all devices.
+- Folders stay folded after creating a note and after starting again. *Collapse All Folders* folds them
+  all at once.
+- On the phone, changing the language changes every text at once. In Spanish, *Miércoles* and *Sábado*
+  have their accents.
+- Long names are cut in the middle, and the desktop shows the whole path under the pointer. Tabs and
+  results in the text show the folder of notes with the same name.
+- On Windows, a note that stays out because of its name is told by that name.
+- *Save Recovery Sheet...*, where the recovery key is shown, makes a page to print, with the key and how
+  to use it.
+- On the phone, *Find* or the settings opened right after leaving a note no longer close by themselves.
+- Tasks can be deleted from their lists, and brought back. One that is added or moved out of sight says where it went.
+- On the phone, the question about notifications waits until you finish typing.
+- Links to notes that do not exist yet look dimmed, and following one says that it created the note and
+  offers *Undo*.
+- The foot of the desktop says whether the note is saved.
+- A saved copy no longer has, once in a while, the date of a note two seconds early.
+- *Sort Notes...* lists notes and folders by name or by last change, in both directions, on each
+  device as you like. *Chapter 2* now comes before *Chapter 10*, and ñ after n.
+- Renaming a note no longer makes those that link to it look newly changed.
+- *Move to Folder...* moves a note to a folder that you find by some letters, or to a new one, and
+  *Undo* takes it back. On the desktop, `Ctrl` or `Shift` with a click chooses several notes to move or
+  delete together, dragging reaches folders out of sight, and `Delete` goes on to the next note.
+- *Reopen Closed Tab* is in the *Go* menu, with the other commands of tabs.
+- On the desktop, *Replace in Note...* (`Ctrl+H`) replaces one match or all of them, and one `Ctrl+Z` undoes it.
+  Finding marks every match, has buttons, and goes back to reading if you were.
+
 ## 0.1.1
 
 - An older version of a note that comes back, as after restoring the always-on device, no longer
@@ -18,6 +72,10 @@
 - On the phone, the keyboard goes away on leaving a note.
 - In the terminal, the menus no longer rename, copy or delete a note that is not in sight while
   *Home* or *Tasks* is shown.
+- Notes have the date of their last change on every device, and also when they come back from a copy.
+  Before, it was the day on which they arrived.
+- When only your passphrase is missing after an update, or a device was removed, the apps say so
+  instead of telling a failure. Touching it opens what is needed.
 - Asking a command for help, as in `mandua folder --help`, only shows it. Before, that made a folder
   with that name for your notes, saved a copy or added a task.
 - What you write without a pause is saved every few seconds, and not only when you stop.

@@ -1,15 +1,19 @@
 package app.mandua.screens
 
+import android.text.style.CharacterStyle
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import app.mandua.editor.NoteEditor
+import app.mandua.editor.TextLook
 import java.io.File
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
@@ -53,6 +57,12 @@ class NotesTest : Screen() {
         newNote("Origin")
         type("[[Destination]]")
         says("[[Destination]]")
+        until("the link is told apart") {
+            editor.text!!.getSpans(0, editor.length(), CharacterStyle::class.java).any {
+                it is TextLook && it.missing
+            }
+        }
+        picture("aLinkToNoNote")
         // It did not exist.
         tap("Open Destination")
         text("Destination")
@@ -62,6 +72,25 @@ class NotesTest : Screen() {
         press("Preview")
         tap("Destination")
         gone(hasText("Origin"))
+    }
+
+    @Test
+    fun `the list is put in another order`() {
+        newNote("Apple")
+        press("Back")
+        newNote("Banana")
+        press("Back")
+        fun top(name: String) =
+            rule.onAllNodes(hasText(name)).onFirst().fetchSemanticsNode().positionInRoot.y
+        until("they are listed") { there(hasText("Apple")) && there(hasText("Banana")) }
+        assertTrue(top("Apple") < top("Banana"))
+        press("Sort Notes")
+        until("the present one is marked") { there(hasText("Name, A to Z") and chosen) }
+        tap("Name, Z to A")
+        until("they are the other way") { top("Banana") < top("Apple") }
+        press("Sort Notes")
+        tap("Last changed, newest first")
+        text("Now")
     }
 
     @Test
@@ -134,6 +163,22 @@ class NotesTest : Screen() {
     }
 
     @Test
+    fun `what is opened after leaving a note stays open`() {
+        newNote("Many")
+        // So that reading the list again takes long.
+        for (i in 1..4000) File(rule.activity.filesDir, "notes/n$i.md").writeText("x")
+        press("Back")
+        press("Find")
+        write(tagged("query"), "Fish")
+        text("Create \"Fish\"")
+        val end = System.currentTimeMillis() + 3_000
+        until("enough time passes") {
+            assertTrue("It was closed", there(tagged("query")))
+            System.currentTimeMillis() > end
+        }
+    }
+
+    @Test
     fun `notes are found by what they say`() {
         newNote("Birds")
         type("The toucan eats fruit")
@@ -165,6 +210,26 @@ class NotesTest : Screen() {
     }
 
     @Test
+    fun `a note goes to a folder and back`() {
+        newNote("archive/2026/Old")
+        press("Back")
+        newNote("Draft")
+        type("kept")
+        press("Back")
+        menuOf("Draft", "Move to Folder...")
+        tap("archive/2026")
+        text("1 note is in archive/2026 now")
+        tap("Undo")
+        text("Now it is Draft")
+        menuOf("Draft", "Move to Folder...")
+        tap("New Folder")
+        write(field, "far/away")
+        tap("Move")
+        text("1 note is in far/away now")
+        text("away")
+    }
+
+    @Test
     fun `notes are renamed, duplicated and trashed`() {
         newNote("Draft")
         type("kept")
@@ -184,6 +249,33 @@ class NotesTest : Screen() {
         tap("Undo")
         text("final")
         text("Report")
+    }
+
+    @Test
+    fun `a note with two versions says so until one is kept`() {
+        newNote("Plan")
+        type("theirs")
+        press("Back")
+        newNote("Plan-conflict")
+        type("mine")
+        press("Back")
+        until("both are marked") {
+            rule.onAllNodes(hasText("2 versions")).fetchSemanticsNodes().size == 2
+        }
+        tap("Plan")
+        text("This note has two versions. It was changed in two places at once.")
+        says("theirs")
+        tap("See the Other One")
+        says("mine")
+        tap("Keep This One...")
+        text("Keep this version?")
+        tap("Keep This Version")
+        gone(startingWith("two versions"))
+        says("mine")
+        press("Back")
+        gone(hasText("Plan-conflict"))
+        gone(hasText("2 versions"))
+        text("Plan")
     }
 
     @Test

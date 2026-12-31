@@ -7,6 +7,8 @@ Markdown folder can be opened directly. Name a new note `projects/Roadmap` to pu
 it in a folder. Hidden files, symbolic links and names containing backslashes or
 control characters are ignored. If a file changed on disk while you were editing
 it, your version is saved as `<name>-conflict` and the other is kept.
+Both say *2 versions* in the list until you choose one with *Keep This One*; the other goes to the
+trash.
 
 ## The trash
 

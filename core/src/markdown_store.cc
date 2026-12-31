@@ -15,6 +15,7 @@
 
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/notes_folder.h"
 
 namespace mandua {
 namespace {
@@ -71,7 +72,11 @@ StampOf(const std::filesystem::directory_entry& entry) {
 
 MarkdownStore::MarkdownStore(std::filesystem::path root)
     : root_(std::move(root)) {
-  std::filesystem::create_directories(root_);
+  if (IsMissing(root_)) {
+    throw std::runtime_error(Tr("Your notes folder is not here") + ". " +
+                             TellMissing(root_));
+  }
+  CreateFolders(root_);
   if (!std::filesystem::is_directory(root_)) {
     throw std::filesystem::filesystem_error(
         Tr("Note root is not a directory"), root_,
@@ -115,6 +120,19 @@ std::optional<std::string> MarkdownStore::Read(std::string_view id) const {
 
 void MarkdownStore::Save(std::string_view id, std::string_view markdown) const {
   WriteFileAtomically(NotePath(id), markdown);
+}
+
+void MarkdownStore::Correct(std::string_view id,
+                            std::string_view markdown) const {
+  const auto path = NotePath(id);
+  std::error_code unknown;
+  const auto before = std::filesystem::last_write_time(path, unknown);
+  Save(id, markdown);
+  if (unknown) return;
+  std::error_code ignored;
+  // A bit later, as the index sees by the date that a file is another.
+  std::filesystem::last_write_time(path, before + std::chrono::milliseconds(1),
+                                   ignored);
 }
 
 std::vector<std::string> MarkdownStore::List() const {
@@ -184,7 +202,7 @@ void MarkdownStore::CreateFolder(std::string_view path) const {
   if (std::filesystem::exists(folder)) {
     throw std::invalid_argument(Tr("A folder named {0} already exists", path));
   }
-  std::filesystem::create_directories(folder);
+  CreateFolders(folder);
 }
 
 void MarkdownStore::RemoveFolder(std::string_view path) const {
@@ -215,7 +233,7 @@ void MarkdownStore::Rename(std::string_view from, std::string_view to) const {
   if (std::filesystem::exists(std::filesystem::symlink_status(destination))) {
     throw std::invalid_argument(Tr("A note named {0} already exists", to));
   }
-  std::filesystem::create_directories(destination.parent_path());
+  CreateFolders(destination.parent_path());
   std::filesystem::rename(source, destination);
 }
 

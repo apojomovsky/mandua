@@ -60,6 +60,23 @@ struct FoldedText {
  */
 [[nodiscard]] bool StartsWord(const std::u32string& letters, std::size_t at);
 
+/** @brief Finds where a line begins.
+ * @param text Any text.
+ * @param line Number of the line, from 1.
+ * @return Its first byte; that of the last line if there are fewer.
+ */
+[[nodiscard]] std::size_t StartOfLine(std::string_view text, std::size_t line);
+
+/** @brief Finds where a cursor goes when something else changes the text.
+ * @param before Text that it was in.
+ * @param after Text that replaces it.
+ * @param cursor Bytes before the cursor.
+ * @return Bytes before it in the new text, beside the same letters if they are
+ * still there.
+ */
+[[nodiscard]] std::size_t KeepPlace(std::string_view before,
+                                    std::string_view after, std::size_t cursor);
+
 /** @brief Counts characters, as a column of text does.
  * @param text UTF-8 text without anything wide or combined.
  * @return Number of characters.

@@ -44,6 +44,14 @@ class LinkResolver {
   [[nodiscard]] std::optional<std::string> Resolve(
       std::string_view from, std::string_view target) const;
 
+  /** @brief Gets the heading that a target names.
+   * @param from Note holding the link.
+   * @param target Target, possibly with a `#heading`.
+   * @return What follows the `#`; empty if it is part of the name of a note.
+   */
+  [[nodiscard]] std::string Heading(std::string_view from,
+                                    std::string_view target) const;
+
   /** @brief Gets the shortest target meaning a note.
    * @param id Existing note.
    * @param from Note that will hold the link.

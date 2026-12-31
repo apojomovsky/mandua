@@ -41,14 +41,20 @@
 #include "mandua/fuzzy.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/note_names.h"
+#include "mandua/note_order.h"
 #include "mandua/note_tree.h"
+#include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
 #include "mandua/pane_layout.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
+#include "mandua/recovery_sheet.h"
 #include "mandua/saving_pause.h"
 #include "mandua/settings.h"
+#include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
 #include "mandua/tasks_view.h"
 #include "mandua/text.h"
 #include "mandua/theme.h"
@@ -91,6 +97,8 @@ enum class Mode {
   kLinks,
   kPalette,
   kAbout,
+  // What is wrong with the synchronization.
+  kTrouble,
   kDiagram,
   kSettings,
   kSetup,
@@ -102,7 +110,11 @@ enum class Mode {
   // The home, or the tasks.
   kBoard,
   // Which list a task goes to.
-  kLists
+  kLists,
+  // In which order notes are.
+  kOrders,
+  // Where a note goes.
+  kFolders
 };
 
 // What `Ctrl+T` offers, by the key that picks it.
@@ -151,7 +163,8 @@ const Event kPasteEnd = Event::Special("\x1b[201~");
 struct LinkRow {
   std::string label;
   std::string target;
-  bool backlink = false;
+  // Line of the note that has the link, from 1, if it is to the open one.
+  std::size_t line = 0;
 };
 
 // A note or folder of the sidebar.
@@ -235,6 +248,24 @@ std::string Shorten(const std::string& text, int columns) {
   return text.substr(0, Fitting(text, columns - 1)) + "…";
 }
 
+// Cuts the middle of a name to some columns, as its end often tells it from
+// others.
+MarkedText ShortenName(MarkedText name, int columns) {
+  auto& text = name.text;
+  if (ftxui::string_width(text) <= columns) return name;
+  const std::size_t begin = Fitting(text, columns / 2);
+  const int left = columns - 1 - ftxui::string_width(text.substr(0, begin));
+  std::size_t end = begin;
+  while (end < text.size() && ftxui::string_width(text.substr(end)) > left) {
+    end += std::max<std::size_t>(Fitting(std::string_view(text).substr(end), 1),
+                                 1);
+  }
+  const std::string_view cut = "…";
+  name.marks = CutMarks(name.marks, {begin, end}, cut.size());
+  text.replace(begin, end - begin, cut);
+  return name;
+}
+
 // The row that Enter acts on, in what floats over the note.
 ftxui::Decorator Picked() {
   return ftxui::bgcolor(Colours().selection) | ftxui::color(Colours().bright);
@@ -265,6 +296,8 @@ int AddMarked(ftxui::Elements& row, const MarkedText& marked, int columns,
 }
 
 constexpr int kPaletteWidth = 56;
+// The longest name of a note in a tab.
+constexpr int kTabColumns = 30;
 constexpr int kPaletteRows = 12;
 // The form for a date alone, and what a terminal needs to add the calendar.
 constexpr int kDateWidth = 44;
@@ -575,7 +608,8 @@ class Tui : public ftxui::ComponentBase {
     if (mode_ == Mode::kName) return name_text_.empty() ? empty_ : name_;
     if (mode_ == Mode::kFind) return needle_.empty() ? empty_ : find_;
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders) {
       return wanted_.empty() ? empty_ : palette_;
     }
     if (mode_ == Mode::kSetup) return panel_;
@@ -715,6 +749,10 @@ class Tui : public ftxui::ComponentBase {
           Tr("type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kLists) {
       keys = Tr("type to find a list or name a new one  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kFolders) {
+      keys = Tr("type to find a folder or name a new one  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kOrders) {
+      keys = Tr("↑↓ select  ⏎ accept  Esc close");
     } else if (mode_ == Mode::kFiles) {
       keys = Tr("type to filter  ↑↓ select  ⏎ open or insert  ⌫ up  Esc close");
     } else if (mode_ == Mode::kSettings) {
@@ -751,6 +789,9 @@ class Tui : public ftxui::ComponentBase {
       keys = Tr("↑↓ move  ⏎ rename  a add  Esc close");
     } else if (mode_ == Mode::kSetup) {
       keys = Tr("Tab ↑↓ move  ⏎ accept  Esc close");
+    } else if (mode_ == Mode::kTrouble) {
+      keys =
+          Printable(trouble_.button) + ": ⏎  " + Tr("any other key goes back");
     } else if (mode_ == Mode::kAbout) {
       keys = Tr("any key goes back");
     } else if (mode_ == Mode::kDiagram) {
@@ -800,7 +841,10 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kDelete) {
       prompt =
           text(" " +
-               (target_.folder
+               (keeping_ ? Tr("Keep this version of {0}, and move the others "
+                              "to the trash?",
+                              Printable(SharedName(target_.path)))
+                : target_.folder
                     ? Tr("Move \"{0}\" with {1} to trash?",
                          Printable(target_.path), Notes(target_notes_))
                     : Tr("Move \"{0}\" to trash?", Printable(target_.path))) +
@@ -810,6 +854,15 @@ class Tui : public ftxui::ComponentBase {
     }
     if (ShowsNotice()) {
       prompt = text(" " + Printable(notice_)) | color(Colours().warning) | bold;
+      if (!taken_.empty() && mode_ == Mode::kList) {
+        keys = Tr("u restore  Esc dismiss");
+      }
+    }
+    if (!unsaved_.empty()) {
+      prompt = text(" " + (quit_armed_ ? Tr("Not saved. Ctrl+Q again discards "
+                                            "your edits")
+                                       : Printable(unsaved_))) |
+               color(Colours().warning) | bold;
     }
     shorten();
     if (!hints) hints = text(" " + keys) | color(Colours().muted);
@@ -829,7 +882,8 @@ class Tui : public ftxui::ComponentBase {
                   flex,
               separator(), hbox({prompt | flex, StateView()}), hints}) |
         border;
-    if (mode_ == Mode::kPalette || mode_ == Mode::kLists) {
+    if (mode_ == Mode::kPalette || mode_ == Mode::kLists ||
+        mode_ == Mode::kOrders || mode_ == Mode::kFolders) {
       screen = dbox({std::move(screen), PaletteView()});
     } else if (mode_ == Mode::kSettings) {
       screen = dbox({std::move(screen), SettingsView()});
@@ -869,6 +923,12 @@ class Tui : public ftxui::ComponentBase {
       event = Event::Home;
     } else if (code == "\x1b[4~" || code == "\x1b[8~" || code == "\x1bOF") {
       event = Event::End;
+    }
+    // Only the next key takes back a note that a link made.
+    if (event != Event::CtrlZ && event != Event::Character('u') &&
+        event != Event::Custom && event != AutosaveEvent()) {
+      made_.clear();
+      last_move_.reset();
     }
     Guard([&] {
       Handle(std::move(event));
@@ -956,6 +1016,7 @@ class Tui : public ftxui::ComponentBase {
     list_top_ =
         std::min(list_top_, rows_.size() - std::min(height, rows_.size()));
     Elements shown;
+    const auto now = Now();
     const std::size_t last = std::min(rows_.size(), list_top_ + height);
     for (std::size_t i = list_top_; i < last; ++i) {
       const TreeRow& entry = rows_[i];
@@ -964,7 +1025,29 @@ class Tui : public ftxui::ComponentBase {
         const bool folded = query_.empty() && collapsed_.contains(entry.path);
         label += folded ? "▸ " : "▾ ";
       }
-      auto row = text(Shorten(label + entry.name, box.x_max - box.x_min + 1));
+      const int width = box.x_max - box.x_min + 1;
+      std::string beside;
+      if (entry.versions > 0) {
+        beside = VersionsLabel(entry.versions) + ' ';
+      } else if (entry.changed) {
+        beside = AgeLabel(*entry.changed, now) + ' ';
+        // The name matters more.
+        if (string_width(label + entry.name) + string_width(beside) + 1 >
+            width) {
+          beside.clear();
+        }
+      }
+      const int used = string_width(beside);
+      const int indent = string_width(label);
+      auto row = text(
+          label +
+          ShortenName({Printable(entry.name), {}}, width - used - indent).text);
+      if (used > 0) {
+        row =
+            hbox({std::move(row), filler(),
+                  text(beside) | color(entry.versions > 0 ? Colours().warning
+                                                          : Colours().muted)});
+      }
       if (i == selected_ && !BoardShown()) {
         // Quieter while the keys go to the note. The cursor is only the
         // list's own when the keys go to it, not beside the editor.
@@ -992,8 +1075,10 @@ class Tui : public ftxui::ComponentBase {
 
   // Works out the rows, keeping the selection where it was if it still exists.
   void Arrange() {
+    KeepFoldedFolders(workspace_.Root(), collapsed_);
     rows_ = BuildTree(entries_,
-                      query_.empty() ? collapsed_ : std::set<std::string>{});
+                      query_.empty() ? collapsed_ : std::set<std::string>{},
+                      dates_);
     if (Editing()) chosen_ = {tab_->session.Id(), false};
     auto found = Find();
     if (found == rows_.end() && query_.empty()) {
@@ -1038,6 +1123,55 @@ class Tui : public ftxui::ComponentBase {
     });
   }
 
+  void CollapseAll() {
+    query_.clear();
+    Relist();
+    collapsed_ = AllFolders(entries_);
+    FocusList();
+    Arrange();
+  }
+
+  // Asks in which order the list is.
+  void SortNotes() {
+    FocusList();
+    back_ = mode_;
+    mode_ = Mode::kOrders;
+    status_.clear();
+    wanted_.clear();
+    line_cursor_ = 0;
+    FillPalette();
+    offered_ = static_cast<std::size_t>(NoteOrderOf(settings_.sort).order);
+  }
+
+  void FillOrders() {
+    offers_.clear();
+    offered_ = 0;
+    std::vector<std::string> titles;
+    for (const auto& each : kNoteOrders) titles.push_back(Tr(each.title));
+    for (const auto& title : FuzzyFilter(titles, wanted_)) {
+      const auto at = static_cast<std::size_t>(
+          std::find(titles.begin(), titles.end(), title) - titles.begin());
+      const auto& each = kNoteOrders[at];
+      offers_.push_back({Offer::Kind::kList, each.key, title,
+                         settings_.sort == each.key ? "✓" : ""});
+    }
+  }
+
+  void SortBy(const NoteOrderChoice& chosen) {
+    mode_ = back_;
+    // As the list shows it now, before it follows the selection again.
+    const bool in_sight =
+        selected_ >= list_top_ &&
+        selected_ < list_top_ + static_cast<std::size_t>(std::max(
+                                    list_box_.y_max - list_box_.y_min + 1, 1));
+    settings_.sort = chosen.key;
+    SaveSettings(workspace_.Root(), settings_);
+    Relist();
+    list_follow_ = in_sight;
+    if (!in_sight) list_top_ = 0;
+    status_ = Tr("Sorted: {0}", Tr(chosen.title));
+  }
+
   void Fold(const std::string& folder) {
     if (!query_.empty()) return;
     if (!collapsed_.erase(folder)) collapsed_.insert(folder);
@@ -1066,7 +1200,8 @@ class Tui : public ftxui::ComponentBase {
   void HandleMouse(const ftxui::Mouse& mouse) {
     using ftxui::Mouse;
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders) {
       return PointPalette(mouse);
     }
     if (mode_ == Mode::kSettings) return PointSettings(mouse);
@@ -1120,6 +1255,8 @@ class Tui : public ftxui::ComponentBase {
     quit_armed_ = false;
     grabbed_.reset();
     if (mode_ == Mode::kAbout) mode_ = Mode::kList;
+    if (state_box_.Contain(mouse.x, mouse.y)) return SyncNow();
+    if (mode_ == Mode::kTrouble) mode_ = back_;
     if (mode_ == Mode::kFormat) {
       for (std::size_t i = 0; i < std::size(format_boxes_); ++i) {
         if (format_boxes_[i].Contain(mouse.x, mouse.y)) {
@@ -1331,6 +1468,72 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // Renames or moves a note or folder, which stays selected.
+  // The open notes, and the closed ones, go by their new names.
+  void FollowMove(const FolderMove& move) {
+    for (const auto& [before, after] : move.notes) {
+      std::replace(closed_.begin(), closed_.end(), before, after);
+      if (auto* tab = TabOf(before)) {
+        if (tab->session.Follow(after)) LoadAgain(*tab);
+      }
+    }
+  }
+
+  void ShowMove(const FolderMove& move) {
+    FollowMove(move);
+    const std::string& now = move.notes.front().second;
+    RevealPath(collapsed_, now);
+    if (!Editing()) chosen_ = {now, false};
+    list_follow_ = true;
+    if (Editing()) {
+      if (tab_->session.Refresh()) LoadAgain(*tab_);
+      Relist();
+    } else {
+      Reload();
+    }
+    RefreshOthers();
+  }
+
+  // Asks which folder the note goes to.
+  void AskFolder() {
+    if (BoardShown() || !Target()) {
+      status_ = Tr("Choose a note first");
+      return;
+    }
+    if (target_.folder) {
+      status_ = Tr("Rename the folder to move it: / separates folders");
+      return;
+    }
+    if (!Save()) return;
+    back_ = Here();
+    mode_ = Mode::kFolders;
+    status_.clear();
+    wanted_.clear();
+    line_cursor_ = 0;
+    FillPalette();
+  }
+
+  void FillFolders() {
+    offers_.clear();
+    offered_ = 0;
+    for (auto& choice :
+         FoldersFor(workspace_.Tree(), {target_.path}, wanted_)) {
+      offers_.push_back({Offer::Kind::kList, std::move(choice.path),
+                         std::move(choice.label), ""});
+    }
+  }
+
+  void AcceptFolder(const std::string& folder) {
+    mode_ = back_;
+    if (!Save()) return;
+    const auto move = workspace_.MoveNotes({target_.path}, folder);
+    if (move.notes.empty()) return;
+    ShowMove(move);
+    last_move_ = move;
+    status_ = AboutMove(move.notes.size(), move.path) +
+              Relinked(move.relinked.size()) + "  " +
+              (Editing() ? Tr("Ctrl+Z undo") : Tr("u undo"));
+  }
+
   void Relocate(const Item& item, const std::string& name) {
     // Links are rewritten on disk, so every edit has to be there first.
     if (!Save()) return;
@@ -1341,18 +1544,17 @@ class Tui : public ftxui::ComponentBase {
       path = move.path;
       relinked = move.relinked.size();
       MoveCollapsed(collapsed_, item.path, path);
-      for (const auto& [before, after] : move.notes) {
-        std::replace(closed_.begin(), closed_.end(), before, after);
-        if (auto* tab = TabOf(before)) {
-          if (tab->session.Follow(after)) LoadAgain(*tab);
-        }
-      }
+      FollowMove(move);
     } else {
       std::vector<std::string> changed;
       if (auto* tab = TabOf(item.path)) {
         const std::string before = tab->session.Contents();
         path = tab->session.Rename(name, &changed);
-        if (tab->session.Contents() != before) LoadAgain(*tab);
+        const std::string& after = tab->session.Contents();
+        if (after != before) {
+          tab->editor->Load(after, tab->session.ReadOnly(),
+                            KeepPlace(before, after, tab->editor->Cursor()));
+        }
       } else {
         path = workspace_.Rename(item.path, name, &changed);
       }
@@ -1374,14 +1576,15 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // Shows the note as it now is on disk, without losing the place.
-  static void LoadAgain(Tab& tab) {
+  void LoadAgain(Tab& tab) {
     tab.editor->Load(tab.session.Contents(), tab.session.ReadOnly(),
                      tab.editor->Cursor());
+    MarkMissing(tab);
   }
 
   void ClickLinks(int x, int y) {
     for (std::size_t i = 0; i < link_boxes_.size(); ++i) {
-      if (link_boxes_[i].Contain(x, y)) return Follow(links_[i].target);
+      if (link_boxes_[i].Contain(x, y)) return FollowRow(i);
     }
   }
 
@@ -1494,8 +1697,10 @@ class Tui : public ftxui::ComponentBase {
     }
     if (event == Event::Custom) return ShowNews();
     if (event == NotesChangedEvent()) {
+      const auto open = OpenIds();
       ShowChanges();
-      return ShowNews();
+      ShowNews();
+      return TellTaken(open);
     }
     const std::string code = event.input();
     quit_armed_ = false;
@@ -1508,23 +1713,31 @@ class Tui : public ftxui::ComponentBase {
     if (event == Event::Escape && ShowsNotice() &&
         (mode_ == Mode::kList || !tab_->editor->Typing())) {
       notice_.clear();
+      taken_.clear();
       return;
     }
     if (mode_ == Mode::kAbout) {
       mode_ = Mode::kList;
       return;
     }
+    if (mode_ == Mode::kTrouble) {
+      mode_ = back_;
+      if (event == Event::Return || event == Event::Character('s')) Mend();
+      return;
+    }
     if (mode_ == Mode::kDelete) {
       mode_ = back_;
+      const bool keeping = std::exchange(keeping_, false);
       if (event == Event::Character('y') ||
           (Spoken() == Language::kSpanish && event == Event::Character('s'))) {
-        Trash();
+        keeping ? Keep() : Trash();
       }
       return;
     }
     if (mode_ == Mode::kName) return HandleName(std::move(event));
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists) {
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders) {
       return HandlePalette(std::move(event));
     }
     if (mode_ == Mode::kSettings) return HandleSettings(event);
@@ -1586,7 +1799,7 @@ class Tui : public ftxui::ComponentBase {
     links_.clear();
     link_ = 0;
     for (const auto& link : workspace_.Backlinks(tab_->session.Id())) {
-      links_.push_back({link.id + ": " + link.text, link.id, true});
+      links_.push_back({link.id + ": " + link.text, link.id, link.line});
     }
     for (const auto& link : workspace_.Links(tab_->session.Id())) {
       links_.push_back({link.target + (link.id ? "" : "  (new)"), link.target});
@@ -1603,7 +1816,16 @@ class Tui : public ftxui::ComponentBase {
     } else if (event == Event::ArrowDown || event == Event::Character('j')) {
       if (link_ + 1 < count) ++link_;
     } else if (event == Event::Return && link_ < count) {
-      Follow(links_[link_].target);
+      FollowRow(link_);
+    }
+  }
+
+  void FollowRow(std::size_t index) {
+    // By value, as opening the note changes them.
+    const LinkRow row = links_[index];
+    Follow(row.target);
+    if (row.line > 0) {
+      tab_->editor->SetCursor(StartOfLine(tab_->editor->Text(), row.line));
     }
   }
 
@@ -1612,14 +1834,48 @@ class Tui : public ftxui::ComponentBase {
   void Follow(const std::string& target) {
     if (!Save()) return;
     const bool edit = mode_ != Mode::kList;
-    const auto id = workspace_.OpenLink(tab_->session.Id(), target);
+    const std::string from = tab_->session.Id();
+    const auto [id, at, created] = workspace_.OpenLink(from, target);
     query_.clear();
+    const auto box = tab_->view_box;
     Show(id);
+    // Another tab has no size until it is drawn.
+    tab_->view_box = box;
     if (edit) {
       tab_->kept = true;
       Edit();
     }
+    if (at) {
+      tab_->editor->SetCursor(*at);
+      ScrollPreview(*tab_, *at);
+    }
+    if (created) {
+      made_ = id;
+      made_from_ = from;
+      status_ = Tr("Created {0}", id) + "  " +
+                (edit ? Tr("Ctrl+Z undo") : Tr("u undo"));
+    }
     if (status_.empty()) status_ = Tr("Opened {0}", id);
+  }
+
+  // Takes back the note that following a link has just made, or a move.
+  bool Unmake() {
+    if (const auto moved = std::exchange(last_move_, std::nullopt)) {
+      if (!Save()) return true;
+      ShowMove(workspace_.MoveBack(*moved));
+      status_ = Tr("Moved to {0}", moved->notes.front().first);
+      return true;
+    }
+    const std::string id = std::exchange(made_, {});
+    if (id.empty() || tab_->session.Id() != id || Dirty()) return false;
+    if (!workspace_.TakeBackLinked(id)) return false;
+    const bool edit = Editing();
+    Show(made_from_);
+    if (auto* tab = TabOf(id)) Drop(*tab);
+    Relist();
+    if (edit) Edit();
+    status_ = Tr("Moved to the trash: {0}", id);
+    return true;
   }
 
   bool FollowAt(std::size_t position) {
@@ -1668,7 +1924,7 @@ class Tui : public ftxui::ComponentBase {
           text(" " + (backlinks ? Tr("Linked from") : Tr("Links to"))) | bold);
       const auto before = rows.size();
       for (std::size_t i = 0; i < links_.size(); ++i) {
-        if (links_[i].backlink != backlinks) continue;
+        if ((links_[i].line > 0) != backlinks) continue;
         auto row = text("   " + Printable(links_[i].label));
         if (i == link_)
           row = row | color(Colours().accent) | inverted | focus |
@@ -1737,8 +1993,11 @@ class Tui : public ftxui::ComponentBase {
   void ShowNews() {
     if (!host_.news) return;
     auto news = host_.news();
+    std::move(news.removals.begin(), news.removals.end(),
+              std::back_inserter(removals_));
     if (!news.notice.empty()) {
       notice_ = std::move(news.notice);
+      taken_.clear();
       status_.clear();
     }
     // Elsewhere it would get in the way of what is being asked.
@@ -1748,14 +2007,41 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
+  std::vector<std::string> OpenIds() {
+    std::vector<std::string> open;
+    for (const auto* tab : AllTabs()) {
+      if (!tab->session.Id().empty()) open.push_back(tab->session.Id());
+    }
+    return open;
+  }
+
+  // Of the notes that were open, those that another device deleted.
+  void TellTaken(std::vector<std::string> before) {
+    const auto open = OpenIds();
+    std::erase_if(before, [&](const auto& id) {
+      return std::find(open.begin(), open.end(), id) != open.end();
+    });
+    auto taken = sync::TakenAway(std::exchange(removals_, {}), before);
+    if (!taken) return;
+    notice_ = std::move(taken->text);
+    taken_ = std::move(taken->deletions);
+    status_.clear();
+  }
+
   // Unsaved edits are left alone; saving them makes a conflict copy if needed.
   void ShowChanges() {
+    // A disk that is not connected closes nothing.
+    if (IsMissing(workspace_.Root())) return;
     workspace_.InvalidateIndex();
     if (Dirty()) return;
     RefreshOthers();
     // The listed links may no longer be right.
     if (mode_ == Mode::kLinks) mode_ = Mode::kList;
-    if (mode_ == Mode::kList || mode_ == Mode::kSearch) return Reload();
+    if (mode_ == Mode::kList || mode_ == Mode::kSearch) {
+      Reload();
+      // The list may have gone on to the neighbour of one that is gone.
+      return RefreshOthers();
+    }
     const std::string id = tab_->session.Id();
     const bool changed = tab_->session.Refresh();
     Relist();
@@ -1773,6 +2059,7 @@ class Tui : public ftxui::ComponentBase {
 
   void HandleEditor(const Event& event) {
     status_.clear();
+    if (event == Event::CtrlZ && Unmake()) return;
     if (event == kFollow || event == Event::F12) {
       FollowLink();
     } else if (event == Event::CtrlS) {
@@ -1842,6 +2129,8 @@ class Tui : public ftxui::ComponentBase {
                        : mode_ == Mode::kPalette ? palette_
                        : mode_ == Mode::kFiles   ? palette_
                        : mode_ == Mode::kLists   ? palette_
+                       : mode_ == Mode::kOrders  ? palette_
+                       : mode_ == Mode::kFolders ? palette_
                                                  : nullptr;
     // In the list the text would be taken for commands.
     if (field == nullptr && mode_ != Mode::kDate) return;
@@ -1852,14 +2141,16 @@ class Tui : public ftxui::ComponentBase {
     field->OnEvent(Event::Character(std::move(text)));
     if (mode_ == Mode::kSearch) Reload();
     if (mode_ == Mode::kPalette || mode_ == Mode::kFiles ||
-        mode_ == Mode::kLists)
+        mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+        mode_ == Mode::kFolders)
       FillPalette();
   }
 
   void Autosave() {
     if (Dirty()) Save();
     if (Now().day != day_) RefreshBoard();
-    WaitForMidnight();
+    // It would take the place of trying again.
+    if (unsaved_.empty()) WaitForMidnight();
   }
 
   // What is due changes then. Whatever is scheduled before it asks again.
@@ -1885,8 +2176,27 @@ class Tui : public ftxui::ComponentBase {
     if (tab.parsed != tab.editor->Text()) {
       tab.parsed = tab.editor->Text();
       tab.blocks = markdown::Parse(tab.parsed);
+      markdown::MarkMissing(tab.blocks, tab.missing);
     }
     return RenderMarkdown(tab.blocks, tab.targets, diagrams_, columns);
+  }
+
+  // Shows a place of the formatted note a few rows from the top.
+  void ScrollPreview(Tab& tab, std::size_t at) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    const int columns = tab.view_box.x_max - tab.view_box.x_min + 1;
+    if (columns <= 0) return;
+    auto above = markdown::Parse(tab.editor->Text());
+    above.erase(std::find_if(above.begin(), above.end(),
+                             [&](const markdown::Block& block) {
+                               return block.begin && *block.begin >= at;
+                             }),
+                above.end());
+    PreviewTargets targets;
+    auto drawn = RenderMarkdown(above, targets, diagrams_, columns) |
+                 size(WIDTH, EQUAL, columns);
+    const int rows = Dimension::Fit(drawn, /*extend_beyond_screen=*/true).dimy;
+    tab.scroll = above.empty() ? 0 : std::max(rows - 2, 0);
   }
 
   Element PreviewView(Tab& tab, int columns) {
@@ -2035,6 +2345,23 @@ class Tui : public ftxui::ComponentBase {
     profile_ = pdf::LastProfile(workspace_.Root());
   }
 
+  pdf::Exporter& SharedExporter() {
+    std::error_code ignored;
+    if (!exporter_) {
+      exporter_ = std::make_unique<pdf::Exporter>(
+          pdf::FontsOf(std::filesystem::read_symlink("/proc/self/exe", ignored)
+                           .parent_path()));
+    }
+    return *exporter_;
+  }
+
+  // Never over another one, which may be of other notes.
+  std::filesystem::path SaveSheet(const std::string& key) {
+    const auto path = RecoverySheetPath();
+    SaveRecoverySheet(SharedExporter(), key, workspace_.Root(), path);
+    return path;
+  }
+
   void ExportPdf() {
     const auto path = pdf::PathOf(name_text_, target_.path);
     std::error_code ignored;
@@ -2045,14 +2372,9 @@ class Tui : public ftxui::ComponentBase {
     }
     const auto text = workspace_.Read(target_.path);
     if (!text) throw std::runtime_error(Tr("This note is no longer there"));
-    if (!exporter_) {
-      exporter_ = std::make_unique<pdf::Exporter>(
-          pdf::FontsOf(std::filesystem::read_symlink("/proc/self/exe", ignored)
-                           .parent_path()));
-    }
     const auto document =
-        exporter_->Export({workspace_.Root(), target_.path, *text},
-                          pdf::FormatOf(profile_, workspace_.Root()));
+        SharedExporter().Export({workspace_.Root(), target_.path, *text},
+                                pdf::FormatOf(profile_, workspace_.Root()));
     pdf::Save(path, document);
     RememberExportFolder(path.parent_path());
     RememberExportProfile(pdf::NameOf(profile_).key);
@@ -2121,6 +2443,51 @@ class Tui : public ftxui::ComponentBase {
     if (Editing() || !rows_.empty()) return true;
     status_ = Tr("Nothing is selected");
     return false;
+  }
+
+  // The versions besides the chosen one, or none after telling why.
+  std::vector<std::string> Others() {
+    if (!Target()) return {};
+    auto others = target_.folder ? std::vector<std::string>()
+                                 : workspace_.OtherVersions(target_.path);
+    if (others.empty()) status_ = Tr("This note has only one version");
+    return others;
+  }
+
+  void OtherVersion() {
+    const auto others = Others();
+    if (others.empty() || !Save()) return;
+    // With several, each time the next one.
+    const auto next =
+        std::upper_bound(others.begin(), others.end(), target_.path);
+    mode_ = Mode::kList;
+    query_.clear();
+    Show(next == others.end() ? others.front() : *next);
+  }
+
+  void AskKeep() {
+    if (Others().empty()) return;
+    back_ = Here();
+    keeping_ = true;
+    mode_ = Mode::kDelete;
+  }
+
+  void Keep() {
+    const auto others = Others();
+    if (others.empty() || !Save()) return;
+    const std::string id = target_.path;
+    mode_ = Mode::kList;
+    tab_->editor->SetEditing(false);
+    const auto kept = workspace_.KeepVersion(id);
+    for (const auto& gone : others) {
+      if (auto* tab = TabOf(gone)) Drop(*tab);
+    }
+    if (kept != id) {
+      if (auto* tab = TabOf(id)) Drop(*tab);
+    }
+    query_.clear();
+    Show(kept);
+    status_ = Tr("Only one version of {0} is left", kept);
   }
 
   void AskTrash() {
@@ -2198,9 +2565,20 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void RestoreTrashed() {
-    if (!Save()) return;
+    if (!Save() || Unmake()) return;
     const bool edit = Editing();
-    const auto restored = workspace_.RestoreLast();
+    std::optional<Restored> restored;
+    if (taken_.empty()) {
+      restored = workspace_.RestoreLast();
+    } else {
+      // It is what the notice offers.
+      for (const auto& deletion : std::exchange(taken_, {})) {
+        if (auto back = workspace_.RestoreTrashed(deletion)) {
+          restored = std::move(back);
+        }
+      }
+      notice_.clear();
+    }
     if (!restored) {
       status_ = Tr("There is nothing to restore");
       return;
@@ -2286,9 +2664,10 @@ class Tui : public ftxui::ComponentBase {
     const bool on[] = {home, !BoardShown(), BoardShown() && !home};
     for (const auto& place : places) room -= string_width(place) + 2;
     // The place says it already.
-    const std::string name = home || open.empty() || room < 8
-                                 ? ""
-                                 : Shorten(Printable(open), room - 2);
+    const std::string name =
+        home || open.empty() || room < 8
+            ? ""
+            : ShortenName({Printable(open), {}}, room - 2).text;
     if (!name.empty()) room -= string_width(name) + 2;
     const auto fits = [&room](const std::string& part) {
       const int width = string_width(part) + 2;
@@ -2297,6 +2676,7 @@ class Tui : public ftxui::ComponentBase {
       return true;
     };
     menu_word_ = {0, -1, 0, -1};
+    state_box_ = {0, -1, 0, -1};
     Elements parts{text(" Mandu'a ") | bold | color(Colours().accent)};
     for (std::size_t i = 0; i < std::size(places); ++i) {
       auto place = text(" " + places[i] + " ") | reflect(places_[i]);
@@ -2314,31 +2694,74 @@ class Tui : public ftxui::ComponentBase {
     if (fits(folder)) parts.push_back(text(" " + folder + " "));
     if (!status.empty()) {
       const bool failed =
-          host_.sync && host_.sync().state == sync::AutoState::kFailed;
+          host_.sync && (host_.sync().state == sync::AutoState::kFailed ||
+                         CountTrouble(host_.sync().report) > 0);
       parts.push_back(text(" " + status + " ") |
-                      color(failed ? Colours().warning : Colours().muted));
+                      color(failed ? Colours().warning : Colours().muted) |
+                      reflect(state_box_));
     }
     return hbox(std::move(parts)) | color(Colours().muted);
   }
 
+  // Synchronizes, or tells what is wrong if something is.
   void SyncNow() {
-    const bool refused = host_.sync && host_.sync().refused;
-    if (refused ||
-        (!Connected() && !sync::DeviceJob(workspace_.Root()).ready())) {
+    if (!Connected() && !sync::DeviceJob(workspace_.Root()).ready()) {
       return SetUpSync();
+    }
+    if (host_.sync) {
+      auto trouble = sync::Explain(workspace_.Root(), host_.sync(),
+                                   std::chrono::system_clock::now());
+      if (trouble && mode_ != Mode::kTrouble) {
+        if (!Save()) return;
+        trouble_ = std::move(*trouble);
+        back_ = Here();
+        status_.clear();
+        mode_ = Mode::kTrouble;
+        return;
+      }
     }
     if (host_.request) host_.request();
   }
 
+  // Does what the page about it offers.
+  void Mend() {
+    if (trouble_.action == sync::Trouble::Action::kConnect) return SetUpSync();
+    if (host_.request) host_.request();
+  }
+
+  Element TroubleView() const {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    Elements lines{text(trouble_.title) | bold | color(Colours().warning),
+                   text("")};
+    for (const auto& file : trouble_.files) {
+      if (!file.path.empty())
+        lines.push_back(text(Printable(file.path)) | bold);
+      lines.push_back(paragraph(Printable(file.reason)));
+      lines.push_back(text(""));
+    }
+    for (const auto& part : trouble_.text) {
+      lines.push_back(paragraph(Printable(part)));
+      lines.push_back(text(""));
+    }
+    lines.push_back(text(trouble_.last) | color(Colours().muted));
+    return vbox(std::move(lines)) | yframe;
+  }
+
   void SetUpSync() { OpenPanel(SetupPanel::Purpose::kConnect); }
-  void AddDevice() { OpenPanel(SetupPanel::Purpose::kShare); }
+  void AddDevice() {
+    if (sync::MustConnect(workspace_.Root())) return SetUpSync();
+    OpenPanel(SetupPanel::Purpose::kShare);
+  }
 
   void OpenPanel(SetupPanel::Purpose purpose) {
     if (!Save()) return;
     status_.clear();
     panel_ = std::make_shared<SetupPanel>(
         workspace_.Root(), purpose,
-        SetupPanel::Host{host_.wake, host_.request, host_.copy, host_.sync});
+        SetupPanel::Host{host_.wake, host_.request, host_.copy, host_.sync,
+                         [this](const std::string& key) {
+                           return SaveSheet(key);
+                         }});
     Add(panel_);
     back_ = Editing() ? Mode::kEditor : Mode::kList;
     mode_ = Mode::kSetup;
@@ -2354,7 +2777,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Devices() {
-    if (!sync::DeviceJob(workspace_.Root()).ready()) return SetUpSync();
+    if (sync::MustConnect(workspace_.Root())) return SetUpSync();
     if (!Save()) return;
     status_.clear();
     devices_ = std::make_shared<DevicesPanel>(workspace_.Root(), host_.wake);
@@ -2982,7 +3405,10 @@ class Tui : public ftxui::ComponentBase {
         {"", &Tui::NewList, CommandId::kNewList, 0},
         {"Ctrl+S", &Tui::SaveNote, CommandId::kSave, 0},
         {"F2", &Tui::Rename, CommandId::kRename, 'r'},
+        {"M", &Tui::AskFolder, CommandId::kMoveToFolder, 'M'},
         {"c", &Tui::Duplicate, CommandId::kDuplicate, 'c'},
+        {"x", &Tui::OtherVersion, CommandId::kOtherVersion, 'x'},
+        {"X", &Tui::AskKeep, CommandId::kKeepVersion, 'X'},
         {"d", &Tui::AskTrash, CommandId::kTrash, 'd'},
         {"u", &Tui::RestoreTrashed, CommandId::kRestore, 'u'},
         {"Alt+Del", &Tui::ShowTrash, CommandId::kTrashView, 'D'},
@@ -3034,11 +3460,14 @@ class Tui : public ftxui::ComponentBase {
         {"Ctrl+T c", &Tui::Format<Format::kTasks>, CommandId::kTasks, 0},
         {"Ctrl+E", &Tui::SetDate, CommandId::kSetDate, 0},
         {"", &Tui::AskList, CommandId::kFileTask, 0},
+        {"Del", &Tui::DeleteTask, CommandId::kDeleteTask, 0},
         {"Ctrl+T q", &Tui::Format<Format::kQuote>, CommandId::kQuote, 0},
         {"Ctrl+T x", &Tui::ToggleTask, CommandId::kToggleTask, 0},
         {"F1", &Tui::CommandPalette, CommandId::kPalette, '>'},
         {"Alt+P", &Tui::TogglePreview, CommandId::kPreview, 'p'},
         {"Esc", &Tui::FocusList, CommandId::kFocusSidebar, 0},
+        {"", &Tui::CollapseAll, CommandId::kCollapseAll, 0},
+        {"o", &Tui::SortNotes, CommandId::kSortNotes, 'o'},
         {"l", &Tui::Links, CommandId::kBacklinks, 'l'},
         {"", &Tui::ToggleLive, CommandId::kLivePreview, 0},
         {"", &Tui::ToggleVim, CommandId::kVim, 0},
@@ -3073,11 +3502,11 @@ class Tui : public ftxui::ComponentBase {
   // Runs a command chosen by name. Most are about notes, not what is due.
   void RunAction(const Action& action) {
     constexpr CommandId here[] = {
-        CommandId::kUndo,     CommandId::kSetDate,   CommandId::kFileTask,
-        CommandId::kHome,     CommandId::kTaskLists, CommandId::kNewTask,
-        CommandId::kNewList,  CommandId::kSettings,  CommandId::kNotes,
-        CommandId::kRename,   CommandId::kDuplicate, CommandId::kTrash,
-        CommandId::kExportPdf};
+        CommandId::kUndo,       CommandId::kSetDate,  CommandId::kFileTask,
+        CommandId::kDeleteTask, CommandId::kHome,     CommandId::kTaskLists,
+        CommandId::kNewTask,    CommandId::kNewList,  CommandId::kSettings,
+        CommandId::kNotes,      CommandId::kRename,   CommandId::kDuplicate,
+        CommandId::kTrash,      CommandId::kExportPdf};
     if (mode_ == Mode::kBoard && std::find(std::begin(here), std::end(here),
                                            action.id) == std::end(here)) {
       mode_ = Mode::kList;
@@ -3225,6 +3654,9 @@ class Tui : public ftxui::ComponentBase {
     EditBoard([&] {
       return board_.Move(board_at_, answer.due, Now());
     });
+    if (!status_.empty()) return;
+    const auto where = board_.Whereabouts(Now());
+    if (!where.empty()) status_ = Tr("Moved to {0}", where);
   }
 
   // Whether a click is the second one at the same place.
@@ -3569,7 +4001,8 @@ class Tui : public ftxui::ComponentBase {
       return true;
     });
     if (!id.empty() && status_.empty()) {
-      status_ = Tr("Added to {0}", TaskListName(id));
+      const auto where = board_.Whereabouts(Now());
+      status_ = Tr("Added to {0}", where.empty() ? TaskListName(id) : where);
     }
   }
 
@@ -3577,6 +4010,29 @@ class Tui : public ftxui::ComponentBase {
     Relocate(target_, std::string(kInbox) + "/" + name_text_);
     const std::string now = std::string(kInbox) + "/" + name_text_;
     if (workspace_.Read(now)) ShowTasks({TaskScope::Kind::kNote, now});
+  }
+
+  void DeleteTask() {
+    if (mode_ != Mode::kBoard || CurrentTask() == nullptr) {
+      status_ = Tr("Choose a task first");
+      return;
+    }
+    const std::size_t at = board_at_;
+    const std::string title = board_.Rows()[at].title;
+    EditBoard([&] {
+      return board_.Delete(at, Now());
+    });
+    SettleBoard(at);
+    if (status_.empty()) {
+      status_ = Tr("Deleted {0}. Ctrl+Z brings it back", Printable(title));
+    }
+  }
+
+  // Selects what took the place of a row that went away.
+  void SettleBoard(std::size_t at) {
+    board_at_ = std::min(at, board_.Rows().size() - 1);
+    if (!Actionable(board_at_)) StepBoard(-1);
+    if (!Actionable(board_at_)) StepBoard(1);
   }
 
   // Asks which list the selected task goes to.
@@ -3624,9 +4080,7 @@ class Tui : public ftxui::ComponentBase {
     EditBoard([&] {
       return board_.File(at, id, Now());
     });
-    board_at_ = std::min(at, board_.Rows().size() - 1);
-    if (!Actionable(board_at_)) StepBoard(-1);
-    if (!Actionable(board_at_)) StepBoard(1);
+    SettleBoard(at);
     if (status_.empty()) status_ = Tr("Moved to {0}", TaskListName(id));
   }
 
@@ -3763,6 +4217,8 @@ class Tui : public ftxui::ComponentBase {
       StepEntry(1);
     } else if (key == "m") {
       AskList();
+    } else if (event == Event::Delete) {
+      DeleteTask();
     } else if (key == "f" && !HomeShown()) {
       NewList();
     } else if (event == Event::F2 || key == "r") {
@@ -4027,6 +4483,8 @@ class Tui : public ftxui::ComponentBase {
   void FillPalette() {
     if (mode_ == Mode::kFiles) return FillFiles();
     if (mode_ == Mode::kLists) return FillLists();
+    if (mode_ == Mode::kOrders) return FillOrders();
+    if (mode_ == Mode::kFolders) return FillFolders();
     offers_.clear();
     offered_ = 0;
     if (wanted_.starts_with('>')) {
@@ -4044,13 +4502,21 @@ class Tui : public ftxui::ComponentBase {
       return;
     }
     bool by_text = false;
-    for (auto& note : finder_->Find(wanted_)) {
+    auto found = finder_->Find(wanted_);
+    std::vector<std::string> ids;
+    ids.reserve(found.size());
+    for (const auto& note : found) ids.push_back(note.id);
+    // Those found by name have their folder beside them.
+    const auto names = NamesApart(ids);
+    for (std::size_t i = 0; i < found.size(); ++i) {
+      auto& note = found[i];
       if (note.by_text && !std::exchange(by_text, true)) {
         offers_.push_back({Offer::Kind::kHeading, "", Tr("In the text"), ""});
       }
       Offer offer{Offer::Kind::kNote, std::move(note.id),
                   std::move(note.name.text), ""};
       if (note.by_text) {
+        offer.label = names[i];
         offer.line = std::move(note.line);
         offer.at = note.at;
       } else {
@@ -4092,7 +4558,9 @@ class Tui : public ftxui::ComponentBase {
 
   void HandlePalette(Event event) {
     const bool to_commands = AsksForCommands(event);
-    if (mode_ == Mode::kLists && (to_commands || event == Event::CtrlP)) {
+    if ((mode_ == Mode::kLists || mode_ == Mode::kOrders ||
+         mode_ == Mode::kFolders) &&
+        (to_commands || event == Event::CtrlP)) {
       mode_ = back_;
     } else if (to_commands || event == Event::CtrlP) {
       // The key of what is shown closes it, and the other one goes there.
@@ -4141,6 +4609,8 @@ class Tui : public ftxui::ComponentBase {
     const Offer offer = offers_[index];
     if (mode_ == Mode::kFiles) return AcceptFile(offer);
     if (mode_ == Mode::kLists) return AcceptList(offer.key);
+    if (mode_ == Mode::kFolders) return AcceptFolder(offer.key);
+    if (mode_ == Mode::kOrders) return SortBy(NoteOrderOf(offer.key));
     mode_ = back_;
     if (offer.kind == Offer::Kind::kCommand) {
       RunAction(*Named(offer.key));
@@ -4169,7 +4639,12 @@ class Tui : public ftxui::ComponentBase {
   Element PaletteView() {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const int room = PeekRoom();
-    if (mode_ == Mode::kLists) {
+    if (mode_ == Mode::kOrders) {
+      return Overlay(hbox({text(Tr("Sort by:") + " ") | color(Colours().muted),
+                           Field(palette_) | flex}),
+                     offers_, offered_);
+    }
+    if (mode_ == Mode::kLists || mode_ == Mode::kFolders) {
       return Overlay(hbox({text(Tr("Move to:") + " ") | color(Colours().muted),
                            Field(palette_) | flex}),
                      offers_, offered_);
@@ -4209,14 +4684,16 @@ class Tui : public ftxui::ComponentBase {
     Elements row{text(" ")};
     int left = columns - 2;
     if (offer.at) {
-      left = AddMarked(row, {offer.label, {}}, left / 2, Colours().text) +
+      left = AddMarked(row, ShortenName({offer.label, {}}, left / 2), left / 2,
+                       Colours().text) +
              left - left / 2;
       row.push_back(text("  "));
       AddMarked(row, offer.line, left - 2, Colours().muted);
       return hbox(std::move(row));
     }
     // The name matters more than the folder.
-    left = AddMarked(row, {offer.label, offer.marks}, left, Colours().text);
+    left = AddMarked(row, ShortenName({offer.label, offer.marks}, left), left,
+                     Colours().text);
     const std::string detail = Printable(offer.detail);
     row.push_back(filler());
     if (left > 4) {
@@ -4282,7 +4759,6 @@ class Tui : public ftxui::ComponentBase {
       return quit_();
     }
     quit_armed_ = true;
-    status_ += " - " + Tr("Ctrl+Q again discards your edits");
   }
 
   bool Dirty() const {
@@ -4294,16 +4770,25 @@ class Tui : public ftxui::ComponentBase {
     if (!Dirty()) return true;
     try {
       const auto result = tab_->session.Save(tab_->editor->Text());
+      unsaved_.clear();
       if (result && result->conflict) {
         if (!chosen_.folder) chosen_.path = result->id;
         Relist();
         notice_ = Tr("Changed on disk! Your version is in {0} (Esc to dismiss)",
                      result->id);
       }
-      if (result) RefreshBoard();
+      if (result && !dates_.empty() && saved_ != tab_->session.Id()) {
+        // By date it goes to its place, once.
+        Relist();
+        saved_ = tab_->session.Id();
+      } else if (result) {
+        RefreshBoard();
+        MarkMissing(*tab_);
+      }
       return true;
     } catch (const std::exception& error) {
-      status_ = failure_ = Tr("Save failed: {0}", error.what());
+      unsaved_ = NotSaved(tab_->session.Id(), error.what());
+      if (host_.schedule) host_.schedule(kSaveAgainMilliseconds);
       return false;
     }
   }
@@ -4667,10 +5152,22 @@ class Tui : public ftxui::ComponentBase {
     }
   }
 
-  std::string TabLabel(const Tab& tab, bool shown) const {
-    const std::string& id = tab.session.Id();
+  // The names of the open notes, by their identifiers.
+  std::map<std::string, std::string> TabNames() const {
+    std::vector<std::string> ids;
+    for (const auto* pane : Leaves(*root_)) {
+      for (const auto& tab : pane->tabs) ids.push_back(tab->session.Id());
+    }
+    const auto names = NamesApart(ids);
+    std::map<std::string, std::string> named;
+    for (std::size_t i = 0; i < ids.size(); ++i) named[ids[i]] = names[i];
+    return named;
+  }
+
+  std::string TabLabel(const Tab& tab, const std::string& name,
+                       bool shown) const {
     const bool dirty = &tab == tab_ && Dirty();
-    return " " + Printable(id.substr(id.find_last_of('/') + 1)) +
+    return " " + ShortenName({Printable(name), {}}, kTabColumns).text +
            (dirty ? " ●" : "") + (shown ? " × " : " ");
   }
 
@@ -4683,8 +5180,12 @@ class Tui : public ftxui::ComponentBase {
     std::size_t shown = 0;
     while (tabs[shown].get() != pane.shown) ++shown;
     std::vector<int> widths;
+    std::vector<std::string> labels;
+    const auto names = TabNames();
     for (const auto& tab : tabs) {
-      widths.push_back(string_width(TabLabel(*tab, tab.get() == pane.shown)));
+      labels.push_back(
+          TabLabel(*tab, names.at(tab->session.Id()), tab.get() == pane.shown));
+      widths.push_back(string_width(labels.back()));
     }
     std::size_t& first = pane.first_tab;
     first = std::min(first, shown);
@@ -4701,8 +5202,7 @@ class Tui : public ftxui::ComponentBase {
       const int end = std::min(x + widths[i] - 1, box.x_max - 1);
       if (end - x < std::min(widths[i] - 1, 3)) break;
       const bool visible = i == shown;
-      auto label =
-          text(TabLabel(*tabs[i], visible)) | size(WIDTH, EQUAL, end - x + 1);
+      auto label = text(labels[i]) | size(WIDTH, EQUAL, end - x + 1);
       if (!tabs[i]->kept) label = label | italic;
       if (visible) {
         label = label | bold | bgcolor(Colours().raised);
@@ -4794,6 +5294,7 @@ class Tui : public ftxui::ComponentBase {
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const bool focused = &pane == pane_;
     if (focused && mode_ == Mode::kAbout) return AboutView();
+    if (focused && mode_ == Mode::kTrouble) return TroubleView();
     if (pane.shown == nullptr) {
       if (offers_setup_) {
         return mode_ == Mode::kSetup ? text("") : WelcomeView();
@@ -4809,6 +5310,25 @@ class Tui : public ftxui::ComponentBase {
         return DiagramView(box);
       });
     }
+    const auto count = OtherVersions(tab.session.Id()) + 1;
+    if (count == 1) return NoteView(tab);
+    return vbox({text(" " + TellVersions(count)) | color(Colours().warning),
+                 text(" " + (Editing() && focused
+                                 ? Tr("F1 has what to do with them")
+                                 : Tr("x see the other one  X keep this "
+                                      "one"))) |
+                     color(Colours().muted),
+                 NoteView(tab) | flex});
+  }
+
+  // How many others there are, as last listed.
+  std::size_t OtherVersions(const std::string& id) const {
+    const auto at = versions_.find(id);
+    return at == versions_.end() ? 0 : at->second - 1;
+  }
+
+  Element NoteView(Tab& tab) {
+    using ftxui::Box;
     if (Reading(tab)) {
       return std::make_shared<Placed>([this, &tab](const Box& box) {
         return PreviewView(tab, box.x_max - box.x_min + 1);
@@ -4846,9 +5366,24 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Relist() {
-    entries_ = query_.empty() ? workspace_.Tree() : workspace_.Notes(query_);
+    saved_.clear();
+    auto listed = workspace_.Listed(query_, NoteOrderOf(settings_.sort).order);
+    entries_ = std::move(listed.ids);
+    dates_ = std::move(listed.dates);
+    versions_ = CountVersions(query_.empty() ? entries_ : workspace_.Tree());
     Arrange();
     RefreshBoard();
+    for (auto* tab : AllTabs()) MarkMissing(*tab);
+  }
+
+  // Links to notes that do not exist look different.
+  void MarkMissing(Tab& tab) {
+    auto missing =
+        workspace_.MissingLinks(tab.session.Id(), tab.editor->Text());
+    if (tab.missing == missing) return;
+    tab.missing = std::move(missing);
+    tab.editor->SetMissing(tab.missing);
+    markdown::MarkMissing(tab.blocks, tab.missing);
   }
 
   // Only called while the note is saved, so reopening cannot lose edits.
@@ -4908,6 +5443,8 @@ class Tui : public ftxui::ComponentBase {
   std::optional<TypedCommand> typed_;
   // What `status_` says when something went wrong.
   std::string failure_;
+  // That the note is not saved, until it is.
+  std::string unsaved_;
   bool quit_done_ = false;
   // Whether the selection moved by itself, away from the note shown.
   bool strayed_ = false;
@@ -4918,6 +5455,11 @@ class Tui : public ftxui::ComponentBase {
   std::unique_ptr<TrashPanel> trash_;
   // The deletion that was just made, until another key is pressed.
   std::string gone_;
+  // The note that following a link has just made, and where the link is.
+  std::string made_;
+  std::string made_from_;
+  // What was just moved to a folder, to move it back.
+  std::optional<FolderMove> last_move_;
   // The days being typed in the settings.
   int typed_days_ = 0;
   // The whole screen, when it was last drawn.
@@ -4953,6 +5495,8 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Box set_box_{0, -1, 0, -1};
   std::deque<ftxui::Box> choice_boxes_;
   ftxui::Box month_boxes_[2];
+  ftxui::Box state_box_;
+  sync::Trouble trouble_;
   ftxui::Box day_boxes_[kCalendarDays];
   // What is due, on which day, and the selected row and the first one drawn.
   TasksView board_{workspace_};
@@ -5001,8 +5545,16 @@ class Tui : public ftxui::ComponentBase {
   ftxui::Box palette_box_{0, -1, 0, -1};
   // Notes and empty folders, and the rows made of them.
   std::vector<std::string> entries_;
+  // When they changed, if that is their order.
+  NoteDates dates_;
+  // The note that took its place last by being saved.
+  std::string saved_;
   std::vector<TreeRow> rows_;
-  std::set<std::string> collapsed_;
+  // How many each note has, if several.
+  std::map<std::string, std::size_t> versions_;
+  // Whether what is asked is about keeping a version, not the trash.
+  bool keeping_ = false;
+  std::set<std::string> collapsed_ = FoldedFolders(workspace_.Root());
   Item chosen_;
   // What is being renamed or trashed.
   Item target_;
@@ -5045,6 +5597,9 @@ class Tui : public ftxui::ComponentBase {
   std::string status_;
   // Stays until dismissed, unlike the status.
   std::string notice_;
+  // Deletions that the notice is about, and those not looked at yet.
+  std::vector<std::string> taken_;
+  std::vector<sync::Removal> removals_;
   int line_cursor_ = 0;
   bool quit_armed_ = false;
   // Text being pasted, while it arrives.

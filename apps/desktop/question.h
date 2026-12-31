@@ -2,6 +2,8 @@
 
 #include <wx/button.h>
 
+#include <optional>
+
 #include "desktop/popup.h"
 
 namespace mandua::gui {
@@ -38,6 +40,12 @@ class Question : public Popup {
    * @return Whether to go on.
    */
   bool Ask();
+
+  /** @brief Asks where both buttons do something.
+   * @return True for the one that goes on, false for the other, and nothing if
+   * it was closed.
+   */
+  std::optional<bool> Choose();
 
  private:
   void HandleKey(wxKeyEvent& event);

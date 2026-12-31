@@ -255,7 +255,7 @@ class ModelTest : RealCore() {
             model.save().join()
             val first = model.message.value!!
             assertTrue(first.warning)
-            assertTrue(first.text.startsWith("Save failed"))
+            assertTrue(first.text.startsWith("a is not saved: its folder"))
             // It is on the screen, so leaving does not tell it again.
             model.leave().join()
             assertSame(first, model.message.value)
@@ -264,7 +264,7 @@ class ModelTest : RealCore() {
             model.told(first)
             assertNull(model.message.value)
             model.leave().join()
-            assertTrue(model.message.value!!.text.startsWith("Save failed"))
+            assertTrue(model.message.value!!.text.startsWith("a is not saved: its folder"))
             assertEquals("a", model.id)
         } finally {
             root.setWritable(true, false)
@@ -277,7 +277,7 @@ class ModelTest : RealCore() {
             model.open("a").join()
             model.edit("more")
             model.save().join()
-            assertTrue(model.message.value!!.text.startsWith("Save failed"))
+            assertTrue(model.message.value!!.text.startsWith("a is not saved: its folder"))
         } finally {
             root.setWritable(true, false)
         }
@@ -314,11 +314,28 @@ class ModelTest : RealCore() {
         assertEquals("b", model.id)
         model.follow(Link("new one", wiki = true)) { error("It is a note") }.join()
         assertEquals("new one", model.id)
+        // It is taken back as long as nothing was written in it.
+        val made = model.message.value!!.made!!
+        assertEquals("new one" to "b", made)
+        model.unmake(made.first, made.second).join()
+        assertEquals("b", model.id)
+        assertFalse(File(root, "new one.md").exists())
+        model.open("a").join()
+        model.edit("[[b]] [[new one]]")
+        model.save().join()
+        until("the link is told apart") { model.missing.value == setOf("new one") }
         var address: String? = null
         model.follow(Link("https://example.org", wiki = false)) { address = it.address }.join()
         assertEquals("https://example.org", address)
         model.openLine("b", 3).join()
         assertEquals("one\ntwo\n".length, model.note.value!!.at)
+        write("c", "# Á\n\n## Qué\n")
+        model.follow(Link("c#que", wiki = true)) { error("It is a note") }.join()
+        assertEquals("# Á\n\n".length, model.note.value!!.at)
+        model.follow(Link("#a", wiki = false)) { error("It is a note") }.join()
+        assertEquals(0, model.note.value!!.at)
+        model.follow(Link("c.md#qu%C3%A9", wiki = false)) { error("It is a note") }.join()
+        assertEquals("# Á\n\n".length, model.note.value!!.at)
     }
 
     @Test

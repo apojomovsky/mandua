@@ -13,11 +13,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "mandua/files.h"
+#include "mandua/language.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
+#include "mandua/text.h"
 
+#include "english_in.h"
 #include "known_server.h"
 #include "test_directory.h"
 
@@ -387,18 +390,102 @@ TEST_CASE("status: a few words tell how the synchronization is") {
         "Up to date 20 min ago");
   CHECK(StatusLabel(status, true, now + seconds(7300)) == "Up to date 2 h ago");
   CHECK(StatusLabel(status, false, now) == "Auto sync off");
-  status.report.pending = {"a"};
-  CHECK(StatusLabel(status, true, now) == "Up to date, 1 left for later");
+  // What the next run settles worries nobody.
+  status.report.pending = {{"b.md", "It changed", true}};
+  CHECK(StatusLabel(status, true, now) == "Up to date");
+  status.report.pending.push_back({"a.md", "Too large"});
+  CHECK(StatusLabel(status, true, now) == "1 file needs a look");
+  status.report.pending.clear();
   status.unsent = true;
   CHECK(StatusLabel(status, true, now) == "Changes to send");
   CHECK(StatusLabel(status, false, now) == "Changes to send");
   status.state = AutoState::kFailed;
-  CHECK(StatusLabel(status, true, now) == "Sync error, changes to send");
+  CHECK(StatusLabel(status, true, now) == "Changes to send");
   status.unreachable = true;
   status.unsent = false;
-  CHECK(StatusLabel(status, true, now) == "Not reachable now");
+  CHECK(StatusLabel(status, true, now) == "Not connected");
+  // Changes to send or not, somebody has to do something first.
+  status.unreachable = false;
+  status.refused = true;
+  status.unsent = true;
+  CHECK(StatusLabel(status, true, now) == "Connect again");
+  status.outdated = true;
+  CHECK(StatusLabel(status, true, now) == "Enter your passphrase");
   status.state = AutoState::kSyncing;
   CHECK(StatusLabel(status, true, now) == "Syncing…");
+}
+
+TEST_CASE("status: every label fits in the sidebar, in both languages") {
+  const auto now = std::chrono::system_clock::now();
+  std::vector<AutoStatus> all(8);
+  all[0].state = AutoState::kSyncing;
+  for (std::size_t i = 1; i < 5; ++i) all[i].state = AutoState::kFailed;
+  all[2].unreachable = true;
+  all[3].refused = true;
+  all[4].outdated = true;
+  for (std::size_t i = 5; i < 8; ++i) all[i].state = AutoState::kIdle;
+  all[5].synced_at = now - seconds(59 * 60);
+  all[6].unsent = true;
+  all[7].report.pending.assign(12, {"a.md", "Too large"});
+  for (const char* language : {"es", "en"}) {
+    const Speaking speaking(language);
+    for (const auto& status : all) {
+      for (const bool automatic : {true, false}) {
+        const auto label = StatusLabel(status, automatic, now);
+        CAPTURE(label);
+        CHECK(mandua::CountCharacters(label) <= 26);
+      }
+    }
+  }
+}
+
+TEST_CASE("status: what is wrong is explained, with what to do") {
+  const TemporaryDirectory at;
+  const auto now = std::chrono::system_clock::now();
+  const auto explain = [&](const AutoStatus& status) {
+    return mandua::sync::Explain(at.Path(), status, now);
+  };
+  AutoStatus status;
+  status.state = AutoState::kIdle;
+  status.synced_at = now;
+  CHECK_FALSE(explain(status));
+  status.report.pending = {{"work/Trip.md", "A folder is there."},
+                           {"b.md", "It changed", true}};
+  auto told = explain(status);
+  REQUIRE(told);
+  CHECK(told->title == "1 file needs a look");
+  REQUIRE(told->files.size() == 1);
+  CHECK(told->files[0].path == "Trip");
+  CHECK(told->last.starts_with("Last synchronized today at "));
+
+  status.report = {};
+  status.state = AutoState::kFailed;
+  status.unreachable = true;
+  std::ofstream(at.Path() / "new.md") << "x";
+  told = explain(status);
+  REQUIRE(told);
+  CHECK(told->text.back() ==
+        "Your notes are safe on this device. You can go on writing. 1 change "
+        "will be sent as soon as it answers.");
+  CHECK(told->button == "Try Again");
+  status.unreachable = false;
+  status.refused = status.outdated = true;
+  CHECK(explain(status)->button == "Enter Passphrase");
+  CHECK(explain(status)->action == mandua::sync::Trouble::Action::kConnect);
+}
+
+TEST_CASE("status: what is left out is told once, and when asked") {
+  mandua::sync::SyncNews news;
+  AutoStatus status;
+  status.state = AutoState::kIdle;
+  status.finished = true;
+  status.report.pending = {{"a.md", "Too large"}};
+  const auto first = news.Read(status);
+  CHECK(first.text == "1 file needs a look");
+  CHECK(first.warning);
+  CHECK(news.Read(status).text.empty());
+  news.Ask();
+  CHECK(news.Read(status).text == "1 file needs a look");
 }
 
 TEST_CASE("status: what arrived is named, and failures are told once") {
@@ -418,8 +505,7 @@ TEST_CASE("status: what arrived is named, and failures are told once") {
   status.report = {};
   status.report.conflicts = {"home/Groceries-conflict.md"};
   CHECK(news.Read(status).notice ==
-        "Edited on two devices: your version is in Groceries-conflict (Esc to "
-        "dismiss)");
+        "Edited on two devices: your version is in Groceries-conflict");
 
   status.report = {};
   news.Ask();
@@ -427,6 +513,10 @@ TEST_CASE("status: what arrived is named, and failures are told once") {
   CHECK(news.Read(status).text.empty());
   status.state = AutoState::kFailed;
   status.error = "gone";
+  mandua::sync::SyncNews other;
+  status.refused = true;
+  CHECK(other.Read(status).text == "gone");
+  status.refused = false;
   CHECK(news.Read(status).text == "Sync failed: gone");
   CHECK(news.Read(status).text.empty());
   news.Ask();

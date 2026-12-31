@@ -1,5 +1,6 @@
 #include "mandua/notes_folder.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -16,6 +17,8 @@ namespace {
 constexpr std::string_view kNotes = "notes=";
 constexpr std::string_view kExports = "exports=";
 constexpr std::string_view kProfile = "exports_for=";
+// One for each folder that had notes.
+constexpr std::string_view kHad = "had_notes=";
 
 std::string Written(std::string_view name) {
   for (const auto& line : ReadLines(ConfigPath())) {
@@ -38,7 +41,7 @@ void Write(std::string_view name, std::string_view value) {
   WriteFileAtomically(ConfigPath(), contents);
 }
 
-void Remember(std::string_view name, const std::filesystem::path& folder) {
+std::string Whole(const std::filesystem::path& folder) {
   auto path = std::filesystem::absolute(folder).lexically_normal();
   // `notes/` would have an empty last part.
   if (!path.has_filename() && path.has_relative_path()) {
@@ -48,7 +51,17 @@ void Remember(std::string_view name, const std::filesystem::path& folder) {
   if (text.find(u8'\n') != std::u8string::npos) {
     throw std::invalid_argument(Tr("The name of the folder has a line break"));
   }
-  Write(name, std::string(text.begin(), text.end()));
+  return {text.begin(), text.end()};
+}
+
+void Remember(std::string_view name, const std::filesystem::path& folder) {
+  Write(name, Whole(folder));
+}
+
+bool HadNotes(const std::filesystem::path& folder) {
+  const auto lines = ReadLines(ConfigPath());
+  return std::find(lines.begin(), lines.end(),
+                   std::string(kHad) + Whole(folder)) != lines.end();
 }
 
 // The one for documents, which desktops keep in a file and translate.
@@ -85,6 +98,35 @@ bool IsNotesFolder(const std::filesystem::path& folder) {
   return std::filesystem::equivalent(folder, NotesFolder(), ignored);
 }
 
+void KeepNotesFolder(const std::filesystem::path& folder) {
+  try {
+    if (IsGone(folder)) return;
+    GuardFolder(folder);
+    if (HadNotes(folder)) return;
+    std::string contents;
+    for (const auto& line : ReadLines(ConfigPath())) contents += line + '\n';
+    contents += std::string(kHad) + Whole(folder) + '\n';
+    WriteFileAtomically(ConfigPath(), contents);
+  } catch (const std::exception&) {
+    // It would only not be missed.
+  }
+}
+
+bool IsMissing(const std::filesystem::path& folder) {
+  try {
+    return HadNotes(folder) && IsGone(folder);
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
+std::string TellMissing(const std::filesystem::path& folder) {
+  return Tr(
+      "Mandu'a looked in {0}. Nothing was deleted. The disk may not be "
+      "connected, or the folder may have been moved or renamed.",
+      ShortPath(folder));
+}
+
 std::size_t LookAtFolder(const std::filesystem::path& folder) {
   std::error_code ignored;
   if (!std::filesystem::is_directory(folder, ignored)) {
@@ -97,10 +139,20 @@ std::size_t LookAtFolder(const std::filesystem::path& folder) {
     throw std::invalid_argument(
         Tr("That one has much more than notes. Choose a folder inside it"));
   }
-  return MarkdownStore(whole).List().size();
+  return IsGone(whole) ? 0 : MarkdownStore(whole).List().size();
 }
 
 void RememberNotesFolder(const std::filesystem::path& folder) {
+  // Chosen with nothing in it, there is nothing to miss.
+  if (IsMissing(folder)) {
+    const auto had = std::string(kHad) + Whole(folder);
+    std::string contents;
+    for (const auto& line : ReadLines(ConfigPath())) {
+      if (line != had) contents += line + '\n';
+    }
+    WriteFileAtomically(ConfigPath(), contents);
+    ReleaseFolder(folder);
+  }
   Remember(kNotes, folder);
 }
 
