@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mandua.core.Block
+import app.mandua.core.Language
 import app.mandua.core.Link
 import app.mandua.core.Span
 import app.mandua.core.tr
@@ -68,7 +69,7 @@ import app.mandua.core.tr
 fun Reader(actions: Actions, place: Int, onLeave: (Int) -> Unit) {
     val note = actions.model.note.collectAsState().value ?: return
     val blocks by
-        produceState<List<Block>?>(null, note.id, note.base, note.loaded) {
+        produceState<List<Block>?>(null, note.id, note.base, note.loaded, Language.changes) {
             value = actions.model.blocks(actions.model.text)
         }
     val shown = blocks ?: return
@@ -91,7 +92,10 @@ fun Reader(actions: Actions, place: Int, onLeave: (Int) -> Unit) {
 /** Something that is not open, formatted. @param text its Markdown. */
 @Composable
 fun ReadOnly(actions: Actions, text: String, modifier: Modifier = Modifier) {
-    val blocks by produceState(emptyList<Block>(), text) { value = actions.model.blocks(text) }
+    val blocks by
+        produceState(emptyList<Block>(), text, Language.changes) {
+            value = actions.model.blocks(text)
+        }
     SelectionContainer(modifier) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("reader"),
