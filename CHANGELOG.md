@@ -108,6 +108,7 @@
   one says how many steps are done. Agents can read and change them too.
 - On a tablet on its side, the list of notes stays beside the open one and the lists beside the
   tasks, with *Home*, *Notes* and *Tasks* at the top.
+- On Windows, a link or a picture in a note can no longer lead to a file out of the notes.
 - The keys that are given out after removing a device are sealed so that not even a future quantum
   computer would open them. **Update all your devices together**, the always-on one first: each asks for
   your passphrase once, and no note is erased. Versions before this one stop synchronizing until then.
