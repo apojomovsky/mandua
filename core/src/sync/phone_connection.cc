@@ -198,10 +198,8 @@ void PhoneConnection::Offer(PhoneState& next) {
   next.step = PhoneStep::kCode;
 }
 
-void PhoneConnection::Create(std::string passphrase,
-                             std::string_view repeated) {
+void PhoneConnection::Create(std::string passphrase) {
   if (State().step != PhoneStep::kCreate) return;
-  if (passphrase != repeated) return Fail(Tr("The passphrases differ"));
   Run(PhoneStep::kCreate, /*may_leave=*/false,
       [this, passphrase = std::move(passphrase)](PhoneState& next) {
         if (!work_->server) {
@@ -301,13 +299,12 @@ StepText TextOf(const PhoneState& state) {
   switch (state.step) {
     case PhoneStep::kCreate:
       return {Tr("Choose a passphrase"),
-              Tr("It protects your notes on the way between your devices. You "
-                 "type it on this computer each time that you add one, and "
-                 "never on the phone.")};
+              Tr("A few words that you will remember. Your computer asks for "
+                 "them when you add a device.")};
     case PhoneStep::kRecovery:
-      return {Tr("Save your recovery key"),
-              Tr("It unlocks your notes if you forget the passphrase. It is "
-                 "shown only now, so keep it somewhere safe.")};
+      return {Tr("Save your recovery sheet"),
+              Tr("If you forget the passphrase, only this page helps. Print "
+                 "it, and keep it away from your devices.")};
     case PhoneStep::kUnlock:
       return {Tr("Enter your passphrase"),
               Tr("So that only you can add a device. It stays on this "

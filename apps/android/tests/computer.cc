@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
   mandua::SetPlaces(mandua::PlacesOfUser());
   const std::string passphrase = "correct horse battery";
   mandua::sync::PhoneConnection connection(argv[1]);
-  connection.Create(passphrase, passphrase);
+  connection.Create(passphrase);
   if (!Reaches(connection, PhoneStep::kRecovery)) return 1;
   connection.ConfirmSaved();
   if (!Reaches(connection, PhoneStep::kCode)) return 1;

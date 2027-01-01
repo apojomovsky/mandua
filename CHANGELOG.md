@@ -131,6 +131,8 @@
 - The app for Linux sets up an always-on device by itself: give the address of a computer with Linux and
   SSH, and your user and password there. It needs no Docker, and the devices that were connected go on
   without doing anything.
+- Connecting the first device takes less: the passphrase is typed once, and seen; saving the recovery sheet
+  is enough to go on; and the number of the phone needs no Enter. Then it asks about away from home.
 - If no other device works any more, a computer can begin again with its notes and the others are added
   to it. A phone that is connected can change to another computer, after asking.
 - When an always-on device no longer knows a device, or was installed anew, the app goes straight to

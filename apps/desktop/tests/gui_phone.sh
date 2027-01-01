@@ -68,15 +68,16 @@ key space
 says "Choose a passphrase"
 shot 1-passphrase
 xdotool type "correct horse"
-key Tab
-xdotool type "correct horse"
 key Return
-says "Save your recovery key"
+says "Save your recovery sheet"
 # It is not lost by leaving.
 key Escape
-says "Save your recovery key"
+says "Save your recovery sheet"
+shot 2-recovery-sheet
+key shift+Tab space
+says "I Have It"
 shot 2-recovery-key
-key space Return
+key Return
 says "Point the camera"
 shot 3-scan
 key shift+Tab space
@@ -90,16 +91,17 @@ says "Type the number"
 number=$(cat "$work/number")
 # Mistakes are told.
 xdotool type "$([ "$number" = 0000 ] && echo 0001 || echo 0000)"
-key Return
 sleep 1
 shot 5-wrong-number
 xdotool type "$number"
-key Return
 wait "$visit" || fail "the phone was not let in"
 visit=
 says "Your phone is connected"
 shot 6-connected
 key Return
+says "Also when you are away"
+shot 6-away
+key Escape
 sleep 2
 # It goes on serving, and leads to the devices, which are two.
 says "These devices share your notes"

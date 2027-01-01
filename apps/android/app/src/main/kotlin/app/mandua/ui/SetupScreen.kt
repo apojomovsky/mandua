@@ -4,7 +4,6 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -107,7 +106,7 @@ private fun SheetDialog(file: File, actions: Actions) {
     )
 }
 
-/** What each step shows; the recovery key needs all the room. */
+/** What each step shows. */
 private fun sketchOf(state: SetupState) =
     when (state.step) {
         "server" -> Sketch.CodeFromComputer
@@ -118,7 +117,7 @@ private fun sketchOf(state: SetupState) =
         "number" -> Sketch.NumberFromPhone
         "unlock",
         "create" -> Sketch.Locked
-        "recovery" -> null
+        "recovery" -> Sketch.RecoverySheet
         else -> Sketch.PhoneJoined
     }
 
@@ -140,8 +139,10 @@ fun SetupScreen(actions: Actions) {
     var allowHttp by remember { mutableStateOf(false) }
     val secret = remember { TextFieldState() }
     val passphrase = remember { TextFieldState() }
-    val repeated = remember { TextFieldState() }
-    var saved by remember { mutableStateOf(false) }
+    // The user has the recovery key in one of these ways.
+    val keyShown = remember { mutableStateOf(false) }
+    val sheetMade = remember { mutableStateOf(false) }
+    LaunchedEffect(actions.sheet) { if (actions.sheet != null) sheetMade.value = true }
     Private()
 
     val ready =
@@ -151,8 +152,8 @@ fun SetupScreen(actions: Actions) {
                 else code.text.isNotBlank()
             "scan" -> !typing || typed.text.isNotBlank()
             "unlock" -> secret.text.isNotEmpty()
-            "create" -> passphrase.text.isNotEmpty() && repeated.text.isNotEmpty()
-            "recovery" -> saved
+            "create" -> passphrase.text.isNotEmpty()
+            "recovery" -> keyShown.value || sheetMade.value
             else -> true
         } && !state.busy
     fun TextFieldState.told() = text.toString()
@@ -188,7 +189,7 @@ fun SetupScreen(actions: Actions) {
             "confirm",
             "send" -> actions.askForHome { model.continueSetup { confirmComputer() } }
             "unlock" -> model.continueSetup { unlock(secret.told()) }
-            "create" -> model.continueSetup { createVault(passphrase.told(), repeated.told()) }
+            "create" -> model.continueSetup { createVault(passphrase.told()) }
             "recovery" -> model.continueSetup { confirmSaved() }
             "away" -> {}
             else -> actions.back()
@@ -201,7 +202,7 @@ fun SetupScreen(actions: Actions) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
         ) {
-            sketchOf(state)?.let { SketchPicture(it, Modifier.padding(vertical = 8.dp)) }
+            SketchPicture(sketchOf(state), Modifier.padding(vertical = 8.dp))
             Text(
                 state.title,
                 Modifier.padding(vertical = 8.dp).semantics { heading() },
@@ -247,35 +248,28 @@ fun SetupScreen(actions: Actions) {
                         !state.busy,
                         onDone = ::next,
                     )
-                "create" -> {
-                    Field(tr("Passphrase"), passphrase, !state.busy)
-                    Field(
-                        tr("Repeat the passphrase"),
-                        repeated,
-                        !state.busy,
-                        onDone = ::next,
-                    )
-                }
+                // It is seen, as it is chosen now and typed only once.
+                "create" ->
+                    Field(tr("Passphrase"), passphrase, !state.busy, seen = true, onDone = ::next)
                 "recovery" -> {
-                    SelectionContainer {
-                        Text(
-                            state.recoveryKey,
-                            Modifier.testTag("recovery"),
-                            style =
-                                MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = LocalFonts.current.code
-                                ),
-                        )
-                    }
-                    FlowRow {
-                        TextButton({ actions.saveSheet() }) {
-                            Text(tr("Save Recovery Sheet..."))
+                    if (keyShown.value) {
+                        SelectionContainer {
+                            Text(
+                                state.recoveryKey,
+                                Modifier.testTag("recovery"),
+                                style =
+                                    MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = LocalFonts.current.code
+                                    ),
+                            )
                         }
                         TextButton({ actions.copy(state.recoveryKey, secret = true) }) {
                             Text(tr("Copy"))
                         }
+                    } else {
+                        Button({ actions.saveSheet() }) { Text(tr("Save the Sheet...")) }
+                        TextButton({ keyShown.value = true }) { Text(tr("Show the Key Instead")) }
                     }
-                    Check(tr("I saved the recovery key"), saved) { saved = it }
                 }
                 "away" ->
                     AwayButtons(actions, !state.busy) { relay ->
@@ -342,6 +336,7 @@ fun SetupScreen(actions: Actions) {
                         when (state.step) {
                             "unlock" -> tr("Connect")
                             "create" -> tr("Encrypt and Connect")
+                            "recovery" -> if (keyShown.value) tr("I Have It") else tr("Continue")
                             "confirm" -> tr("Yes, Connect")
                             "send" -> tr("Send My Notes")
                             "taken" -> tr("Stay as It Is")
@@ -455,6 +450,7 @@ private fun Field(
     value: TextFieldState,
     enabled: Boolean,
     secret: Boolean = true,
+    seen: Boolean = false,
     onDone: (() -> Unit)? = null,
 ) {
     val modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag(name)
@@ -472,7 +468,7 @@ private fun Field(
         )
         return
     }
-    var shown by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(seen) }
     OutlinedSecureTextField(
         value,
         modifier,

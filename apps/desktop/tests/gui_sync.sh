@@ -286,14 +286,12 @@ text "$MANDUA_CODE"
 key Return
 sleep 1
 text "$MANDUA_PASSPHRASE"
-key Tab
-text "$MANDUA_PASSPHRASE"
 key Return
 sleep 3
 shot 25-recovery-key
-# The sheet, with the button before the one that copies.
+# It is not lost by leaving.
+key Escape
 mkdir -p "$work/paper"
-key shift+Tab shift+Tab
 key space
 sleep 1
 key ctrl+a
@@ -305,11 +303,9 @@ shot 25-recovery-sheet
 pdftotext -layout "$work/paper/sheet.pdf" - | grep -Eq '([0-9a-f]{8}-){7}[0-9a-f]{8}' ||
   fail "the key is not whole on a line of the sheet"
 pdftoppm -r 60 -png "$work/paper/sheet.pdf" "$shots/25-sheet"
+# Saving it is enough to go on.
 key Escape
-key Tab Tab
-key Escape
-key space
-key Return
+sleep 1
 sleep 1
 # What to do away from home. Nobody answers by pressing Enter once more.
 shot 26-away

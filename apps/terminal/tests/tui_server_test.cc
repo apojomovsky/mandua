@@ -78,9 +78,8 @@ TEST_CASE("an always-on device is set up from the terminal app", "[sync]") {
   panel->OnEvent(Event::Escape);
   CHECK_FALSE(panel->Closed());
   panel->OnEvent(Event::Tab);
-  panel->OnEvent(Event::Tab);
   panel->OnEvent(Event::Return);
-  panel->OnEvent(Event::Tab);
+  REQUIRE(Says(*panel, "I Have It"));
   panel->OnEvent(Event::Return);
   REQUIRE(Says(*panel, "Which computer is always on?"));
 

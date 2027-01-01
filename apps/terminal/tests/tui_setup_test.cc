@@ -186,15 +186,10 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     CHECK(empty > 0);
     app.Type(kPassphrase);
     CHECK(app.Cursor() == empty + 13);
+    // It is typed only once, so it is seen.
+    CHECK(app.Says(kPassphrase));
     app.Press(Event::Return);
-    app.Type("correct house");
-    app.Press(Event::Return);
-    CHECK(app.Says("The passphrases differ"));
-    CHECK_FALSE(app.Says("correct"));
-    app.Press(Event::Backspace, 4);
-    app.Type("orse");
-    app.Press(Event::Return);
-    REQUIRE(app.Shows("Save your recovery key"));
+    REQUIRE(app.Shows("Save your recovery sheet"));
     REQUIRE(app.Asked());
     CHECK(app.requests == 1);
 
@@ -202,13 +197,15 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     app.Press(Event::Escape);
     app.Press(Event::CtrlQ);
     CHECK(app.quits == 0);
-    CHECK(app.Says("Save the recovery key first"));
+    CHECK(app.Says("Save the recovery sheet first"));
+    CHECK_FALSE(app.Says("Continue"));
+    app.Click("Save the Sheet");
+    CHECK(app.Says("Saved to"));
+    CHECK(app.Says("Continue"));
+    app.Click("Show the Key Instead");
     app.Click("Copy");
     CHECK(app.copied.size() == 71);
-    app.Click("Save Recovery Sheet");
-    CHECK(app.Says("Saved to"));
-    app.Click("I saved the recovery key");
-    app.Click("Continue");
+    app.Click("I Have It");
     REQUIRE(app.Says("First synchronization"));
     app.status = {AutoState::kSyncing, {}, {}};
     app.status.progress = mandua::sync::Progress{true, 3, 40};
@@ -264,16 +261,14 @@ TEST_CASE("terminal setup: a phone is connected with its number") {
   App app(computer.Path());
   app.Click("Connect My Devices");
   app.Click("Add a Phone");
-  REQUIRE(app.Says("never on the phone"));
+  REQUIRE(app.Says("Choose a passphrase"));
   app.Type(kPassphrase);
   app.Press(Event::Return);
-  app.Type(kPassphrase);
-  app.Press(Event::Return);
-  REQUIRE(app.Shows("Save your recovery key"));
+  REQUIRE(app.Shows("Save your recovery sheet"));
   app.Press(Event::Escape);
-  CHECK(app.Says("Save the recovery key first"));
-  app.Click("I saved the recovery key");
-  app.Click("Continue");
+  CHECK(app.Says("Save the recovery sheet first"));
+  app.Click("Show the Key Instead");
+  app.Click("I Have It");
   // A window of 24 rows is too small for the drawing.
   REQUIRE(app.Shows("The code does not fit here"));
   app.Click("Type It Instead");
@@ -293,12 +288,14 @@ TEST_CASE("terminal setup: a phone is connected with its number") {
   mandua::sync::PairingVisit visit(read);
   const auto number = visit.Ask("Pixel 9");
   REQUIRE(app.Shows("Pixel 9 wants to connect"));
+  // It goes on with the fourth digit.
   app.Type(number);
-  app.Press(Event::Return);
   CHECK(visit.Enter(phone.Path()));
   REQUIRE(app.Shows("Your phone is connected"));
   app.Press(Event::Return);
   CHECK_FALSE(app.Says("Your phone is connected"));
+  CHECK(app.Says("Also when you are away from home?"));
+  app.Press(Event::Escape);
   // What served the phone goes on in the synchronization of the app.
   CHECK(app.requests == 2);
 }
@@ -351,11 +348,9 @@ TEST_CASE("terminal setup: two computers begin with the one that has notes") {
   REQUIRE(app.Says("Choose a passphrase"));
   app.Type(kPassphrase);
   app.Press(Event::Return);
-  app.Type(kPassphrase);
-  app.Press(Event::Return);
-  REQUIRE(app.Shows("Save your recovery key"));
-  app.Click("I saved the recovery key");
-  app.Click("Continue");
+  REQUIRE(app.Shows("Save your recovery sheet"));
+  app.Click("Show the Key Instead");
+  app.Click("I Have It");
   REQUIRE(app.Shows("Type this code on the other computer"));
   REQUIRE(app.Shows("Show the code"));
   app.Press(Event::Return);

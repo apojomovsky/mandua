@@ -42,7 +42,7 @@ void Found(TestServer& server, const std::filesystem::path& root) {
   Setup setup(root, {}, kCheap);
   setup.Join(server.Code());
   REQUIRE(Wait(setup).step == SetupStep::kCreate);
-  setup.Create(kPassphrase, kPassphrase);
+  setup.Create(kPassphrase);
   REQUIRE(Wait(setup).configured);
   setup.ConfirmSaved();
   REQUIRE(setup.State().step == SetupStep::kDone);
@@ -65,12 +65,10 @@ TEST_CASE("setup: a first device creates the vault and another joins it") {
     Setup setup(first.Path(), {}, kCheap);
     setup.Join("  " + server.Code() + "\n");
     REQUIRE(Wait(setup).step == SetupStep::kCreate);
-    setup.Create(kPassphrase, "correct house");
-    CHECK_THAT(setup.State().error, ContainsSubstring("differ"));
-    setup.Create("short", "short");
+    setup.Create("short");
     CHECK_THAT(Wait(setup).error, ContainsSubstring("8 characters"));
     CHECK(setup.State().may_leave);
-    setup.Create(kPassphrase, kPassphrase);
+    setup.Create(kPassphrase);
     CHECK_FALSE(setup.State().may_leave);
     const auto created = Wait(setup);
     CHECK(created.step == SetupStep::kRecovery);
@@ -209,7 +207,7 @@ TEST_CASE("setup: the recovery key survives a folder that cannot be written") {
   REQUIRE(Wait(setup).step == SetupStep::kCreate);
   // A file where the directory of the configuration goes.
   mandua::WriteFileAtomically(folder.Path() / ".mandua", "");
-  setup.Create(kPassphrase, kPassphrase);
+  setup.Create(kPassphrase);
   CHECK(Wait(setup).step == SetupStep::kRecovery);
   CHECK_FALSE(setup.State().recovery_key.empty());
   CHECK_FALSE(setup.State().error.empty());
@@ -427,7 +425,7 @@ TEST_CASE("setup: the passphrase of before is not the only way on") {
     Setup setup(folder.Path(), {}, kCheap);
     setup.Unlock(" " + anew.Code() + "\n");
     CHECK(Wait(setup).step == SetupStep::kCreate);
-    setup.Create(kPassphrase, kPassphrase);
+    setup.Create(kPassphrase);
     CHECK(Wait(setup).step == SetupStep::kRecovery);
   }
 }
@@ -461,7 +459,7 @@ TEST_CASE("setup: a device that its server does not know connects again") {
 
   setup.Join(anew.Code());
   REQUIRE(Wait(setup).step == SetupStep::kCreate);
-  setup.Create(kPassphrase, kPassphrase);
+  setup.Create(kPassphrase);
   REQUIRE(Wait(setup).step == SetupStep::kRecovery);
   CHECK_FALSE(mandua::sync::MustConnect(folder.Path()));
 }

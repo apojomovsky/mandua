@@ -377,7 +377,7 @@ TEST_CASE("relays: it is asked once, for all the devices") {
     sync::Setup setup(first.directory.Path(), {}, cheap);
     setup.Join(server.Code());
     wait(setup);
-    setup.Create(kPassphrase, kPassphrase);
+    setup.Create(kPassphrase);
     CHECK(wait(setup).step == SetupStep::kRecovery);
     setup.ConfirmSaved();
     const auto asked = setup.State();

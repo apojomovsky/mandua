@@ -63,7 +63,7 @@ ServerDialog::ServerDialog(wxWindow* parent, const std::filesystem::path& root,
         Say(text, warning);
       },
       [this] {
-        next_->Enable(recovery_page_->IsSaved());
+        Next();
       });
 
   place_page_ = Page(this);
@@ -136,19 +136,22 @@ void ServerDialog::Enter(const sync::ServerSetupState& state) {
   step_ = state.step;
   const auto told = sync::TextOf(state);
   const bool secret = state.step == ServerStep::kCreate;
-  sketch_->SetSketch(secret ? Sketch::kLocked : Sketch::kAlwaysOn);
-  sketch_->Show(state.step != ServerStep::kRecovery);
+  const bool recovery = state.step == ServerStep::kRecovery;
+  sketch_->SetSketch(secret     ? Sketch::kLocked
+                     : recovery ? Sketch::kRecoverySheet
+                                : Sketch::kAlwaysOn);
   title_->SetLabel(Utf(told.title));
   explanation_->SetLabel(Utf(told.explanation));
   explanation_->Wrap(Px(this, kWidth));
   create_page_->Show(secret);
-  recovery_page_->Show(state.step == ServerStep::kRecovery);
+  recovery_page_->Show(recovery);
   recovery_page_->SetKey(Utf(state.recovery_key));
   place_page_->Show(state.step == ServerStep::kPlace);
   lines_->Show(state.step == ServerStep::kWorking);
   guide_->Show(state.step == ServerStep::kPlace);
   const bool done = state.step == ServerStep::kDone;
-  cancel_->Show(state.step != ServerStep::kRecovery && !done);
+  cancel_->Show(!recovery && !done);
+  next_->Show(!recovery);
   next_->SetLabel(done || state.step == ServerStep::kWorking ? Tr("Close")
                   : state.step == ServerStep::kPlace         ? Tr("Set It Up")
                                                              : Tr("Continue"));
@@ -180,7 +183,6 @@ void ServerDialog::Next() {
       setup_.Create(passphrase_->GetValue().utf8_string());
       break;
     case ServerStep::kRecovery:
-      if (!recovery_page_->IsSaved()) return;
       setup_.ConfirmSaved();
       break;
     case ServerStep::kPlace:
@@ -200,7 +202,7 @@ void ServerDialog::Leave() {
   if (state.may_leave) {
     EndModal(state.step == ServerStep::kDone ? wxID_OK : wxID_CANCEL);
   } else if (!state.busy) {
-    Say(Tr("Save the recovery key first, and say so above."), /*warning=*/true);
+    Say(Tr("Save the recovery sheet first."), /*warning=*/true);
   }
 }
 
@@ -211,9 +213,7 @@ void ServerDialog::Follow() {
   // There is one already, so there is nothing to fill in.
   const bool useless = state.problem == ServerProblem::kHasOne;
   place_page_->Enable(!useless);
-  next_->Enable(working || (!state.busy && !useless &&
-                            (state.step != ServerStep::kRecovery ||
-                             recovery_page_->IsSaved())));
+  next_->Enable(working || (!state.busy && !useless));
   // GTK forgets it while it is disabled.
   if (next_->IsEnabled()) next_->SetDefault();
   cancel_->Enable(state.may_leave);

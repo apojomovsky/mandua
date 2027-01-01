@@ -80,7 +80,9 @@ says "Save your recovery sheet"
 # It is not lost by leaving.
 key Escape
 says "Save your recovery sheet"
-key space Return
+key shift+Tab space
+says "I Have It"
+key Return
 says "Which computer is always on"
 shot 2-place
 key Tab Tab Tab space

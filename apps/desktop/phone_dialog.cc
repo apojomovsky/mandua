@@ -21,8 +21,10 @@ using sync::PhoneStep;
 constexpr int kWidth = 480;
 // Six for each square of the link, with its margin.
 constexpr int kDrawing = 270;
+// Of the number that the phone shows.
+constexpr std::size_t kDigits = 4;
 
-// What each step shows; the code and the recovery key need all the room.
+// What each step shows; the code needs all the room.
 std::optional<Sketch> SketchOf(const sync::PhoneState& state) {
   switch (state.step) {
     case PhoneStep::kUnlock:
@@ -33,6 +35,7 @@ std::optional<Sketch> SketchOf(const sync::PhoneState& state) {
     case PhoneStep::kDone:
       return Sketch::kComputerJoined;
     case PhoneStep::kRecovery:
+      return Sketch::kRecoverySheet;
     case PhoneStep::kCode:
       break;
   }
@@ -90,8 +93,8 @@ PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
       Field(unlock_page_, Tr("Passphrase or recovery key"), wxTE_PASSWORD);
 
   create_page_ = Page(this);
-  passphrase_ = Field(create_page_, Tr("Passphrase"), wxTE_PASSWORD);
-  repeated_ = Field(create_page_, Tr("Repeat the passphrase"), wxTE_PASSWORD);
+  // It is seen, as it is chosen now and typed only once.
+  passphrase_ = Field(create_page_, Tr("Passphrase"), 0);
 
   recovery_page_ = new RecoveryPage(
       this, root_,
@@ -99,7 +102,7 @@ PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
         Say(text, warning);
       },
       [this] {
-        next_->Enable(recovery_page_->IsSaved());
+        Next();
       });
 
   code_page_ = Page(this);
@@ -123,7 +126,11 @@ PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
   number_page_ = Page(this);
   number_ = Field(number_page_, Tr("Number"), wxTE_CENTRE);
   number_->SetFont(large);
-  number_->SetMaxLength(4);
+  number_->SetMaxLength(kDigits);
+  // It goes on by itself once it is whole.
+  number_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
+    if (number_->GetValue().length() == kDigits) Next();
+  });
 
   status_ = new wxStaticText(this, wxID_ANY, "");
   swap_ = new wxButton(this, wxID_ANY, Tr("Type It Instead"));
@@ -212,6 +219,7 @@ void PhoneDialog::Enter(const sync::PhoneState& state) {
   code_page_->Show(code && !link_.empty());
   number_page_->Show(state.step == PhoneStep::kNumber);
   number_->Clear();
+  tried_.clear();
   picture_.reset();
   if (!link_.empty()) picture_.emplace(link_);
   drawing_->Show(!typing_);
@@ -225,7 +233,7 @@ void PhoneDialog::Enter(const sync::PhoneState& state) {
   swap_->SetLabel(typing_ ? Tr("Scan It Instead") : Tr("Type It Instead"));
   const bool done = state.step == PhoneStep::kDone;
   cancel_->Show(state.step != PhoneStep::kRecovery && !done);
-  next_->Show(!code || link_.empty());
+  next_->Show(state.step != PhoneStep::kRecovery && (!code || link_.empty()));
   next_->SetLabel(
       code ? Tr("New Code")
            : (done ? Tr("Close")
@@ -262,18 +270,20 @@ void PhoneDialog::Next() {
       connection_.Unlock(secret_->GetValue().utf8_string());
       break;
     case PhoneStep::kCreate:
-      connection_.Create(passphrase_->GetValue().utf8_string(),
-                         repeated_->GetValue().utf8_string());
+      connection_.Create(passphrase_->GetValue().utf8_string());
       break;
     case PhoneStep::kRecovery:
-      if (!recovery_page_->IsSaved()) return;
       connection_.ConfirmSaved();
       break;
     case PhoneStep::kCode:
       connection_.Renew(typing_);
       break;
     case PhoneStep::kNumber:
-      connection_.Enter(number_->GetValue().utf8_string());
+      // Pressing Enter too is not another try.
+      if (const auto number = number_->GetValue(); number != tried_) {
+        tried_ = number;
+        connection_.Enter(number.utf8_string());
+      }
       break;
     case PhoneStep::kDone:
       return Leave();
@@ -286,7 +296,7 @@ void PhoneDialog::Leave() {
   if (state.may_leave) {
     EndModal(state.step == PhoneStep::kDone ? wxID_OK : wxID_CANCEL);
   } else if (!state.busy) {
-    Say(Tr("Save the recovery key first, and say so above."), /*warning=*/true);
+    Say(Tr("Save the recovery sheet first."), /*warning=*/true);
   }
 }
 
@@ -308,8 +318,7 @@ void PhoneDialog::Follow() {
     number_->SetFocus();
     number_->SelectAll();
   }
-  next_->Enable(!state.busy && (state.step != PhoneStep::kRecovery ||
-                                recovery_page_->IsSaved()));
+  next_->Enable(!state.busy);
   // GTK forgets it while it is disabled.
   if (next_->IsShown() && next_->IsEnabled()) next_->SetDefault();
   swap_->Enable(!state.busy);

@@ -217,7 +217,9 @@ msgstr "Un dispositivo"
 msgid "A device was removed; synchronize again"
 msgstr "Se quitó un dispositivo; sincroniza de nuevo"
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/server_setup.cc
+#: core/src/sync/setup.cc
 msgid "A few words that you will remember. Your computer asks for them when you add a device."
 msgstr "Unas palabras que vayas a recordar. Tu computadora las pide cuando agregas un dispositivo."
 
@@ -609,6 +611,7 @@ msgstr "Fuera de casa: {0}"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Parts.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/main_frame.cc
+#: apps/desktop/recovery_page.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Back"
@@ -1681,6 +1684,12 @@ msgid "How to use it"
 msgstr "Cómo usarla"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/recovery_page.cc
+#: apps/terminal/setup_panel.cc
+msgid "I Have It"
+msgstr "Ya la tengo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/server_dialog.cc
 #: apps/desktop/start_dialog.cc
 #: apps/desktop/sync_dialog.cc
@@ -1696,12 +1705,6 @@ msgstr "Ya tengo una carpeta de notas..."
 msgid "I already have notes"
 msgstr "Ya tengo notas"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/recovery_page.cc
-#: apps/terminal/setup_panel.cc
-msgid "I saved the recovery key"
-msgstr "Ya guardé la clave de recuperación"
-
 #: apps/desktop/editor.cc
 #: apps/terminal/editor.cc
 msgid "INSERT"
@@ -1711,7 +1714,9 @@ msgstr "INSERTAR"
 msgid "If both do, choose the one that your phone is connected to."
 msgstr "Si las tienen las dos, elige la que está conectada a tu teléfono."
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/server_setup.cc
+#: core/src/sync/setup.cc
 msgid "If you forget the passphrase, only this page helps. Print it, and keep it away from your devices."
 msgstr "Si olvidas la frase de contraseña, solo esta hoja te ayuda. Imprímela y guárdala lejos de tus dispositivos."
 
@@ -1869,10 +1874,6 @@ msgstr "Ya no está en la papelera"
 msgid "It passes changes between your devices, also while this computer is off. The others find it by themselves."
 msgstr "Pasa los cambios entre tus dispositivos, también mientras esta computadora está apagada. Los demás lo encuentran solos."
 
-#: core/src/sync/phone_connection.cc
-msgid "It protects your notes on the way between your devices. You type it on this computer each time that you add one, and never on the phone."
-msgstr "Protege tus notas en el camino entre tus dispositivos. La escribes en esta computadora cada vez que agregas uno, y nunca en el teléfono."
-
 #: apps/desktop/settings_dialog.cc
 msgid "It starts without a window, with its icon beside those of the system, and stays there when you close the window."
 msgstr "Se abre sin ventana, con su ícono junto a los del sistema, y sigue ahí cuando cierras la ventana."
@@ -1896,11 +1897,6 @@ msgstr "Dejará de recibir tus notas. Las que ya tiene seguirán ahí, y quien l
 #: core/src/sync/away.cc
 msgid "It travels inside two more layers: one that only your always-on device can open (TLS 1.3), and one between both ends of the way (QUIC, by iroh). Both agree on their keys with X25519 and ML-KEM-768, so that not even a quantum computer could open later what somebody keeps today."
 msgstr "Viaja dentro de dos capas más: una que solo tu dispositivo siempre encendido puede abrir (TLS 1.3), y otra entre los dos extremos del camino (QUIC, de iroh). Las dos acuerdan sus claves con X25519 y ML-KEM-768, para que ni una computadora cuántica pueda abrir más adelante lo que alguien guarde hoy."
-
-#: core/src/sync/phone_connection.cc
-#: core/src/sync/setup.cc
-msgid "It unlocks your notes if you forget the passphrase. It is shown only now, so keep it somewhere safe."
-msgstr "Te permite desbloquear tus notas si olvidas la frase de contraseña. Solo se muestra esta vez, así que guárdala en un lugar seguro."
 
 #: apps/cli/main.cc
 #: core/src/trash_view.cc
@@ -3356,13 +3352,6 @@ msgstr "Ahora se llama {0}"
 msgid "Reopen Closed Tab"
 msgstr "Reabrir pestaña cerrada"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/phone_dialog.cc
-#: apps/desktop/sync_dialog.cc
-#: apps/terminal/setup_panel.cc
-msgid "Repeat the passphrase"
-msgstr "Repite la frase de contraseña"
-
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: apps/desktop/find_bar.cc
 msgid "Replace"
@@ -3457,14 +3446,8 @@ msgid "Save"
 msgstr "Guardar"
 
 #: apps/desktop/recovery_page.cc
-#: apps/terminal/setup_panel.cc
 msgid "Save Recovery Sheet"
 msgstr "Guardar hoja de recuperación"
-
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/recovery_page.cc
-msgid "Save Recovery Sheet..."
-msgstr "Guardar hoja de recuperación..."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
 #: apps/desktop/table_dialog.cc
@@ -3485,32 +3468,35 @@ msgstr "Guardar una copia..."
 msgid "Save a copy to:"
 msgstr "Guardar una copia en:"
 
+#: apps/terminal/setup_panel.cc
+msgid "Save the Sheet"
+msgstr "Guardar la hoja"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/recovery_page.cc
+msgid "Save the Sheet..."
+msgstr "Guardar la hoja..."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
 #: apps/desktop/table_dialog.cc
 #: apps/terminal/table_panel.cc
 msgid "Save the changes to the table?"
 msgstr "¿Guardar los cambios de la tabla?"
 
-#: apps/desktop/phone_dialog.cc
-#: apps/desktop/server_dialog.cc
-#: apps/desktop/sync_dialog.cc
-msgid "Save the recovery key first, and say so above."
-msgstr "Primero guarda la clave de recuperación y marca la casilla de arriba."
-
-#: apps/terminal/setup_panel.cc
-msgid "Save the recovery key first, and say so below."
-msgstr "Primero guarda la clave de recuperación y marca la casilla de abajo."
-
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Actions.kt
 msgid "Save the recovery key first, and say so."
 msgstr "Primero guarda la clave de recuperación y marca la casilla."
 
-#: core/src/sync/phone_connection.cc
-#: core/src/sync/setup.cc
-msgid "Save your recovery key"
-msgstr "Guarda tu clave de recuperación"
+#: apps/desktop/phone_dialog.cc
+#: apps/desktop/server_dialog.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Save the recovery sheet first."
+msgstr "Guarda primero la hoja de recuperación."
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/server_setup.cc
+#: core/src/sync/setup.cc
 msgid "Save your recovery sheet"
 msgstr "Guarda tu hoja de recuperación"
 
@@ -3710,6 +3696,12 @@ msgstr "Mostrar diagramas"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 msgid "Show in List"
 msgstr "Mostrar en la lista"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/recovery_page.cc
+#: apps/terminal/setup_panel.cc
+msgid "Show the Key Instead"
+msgstr "Mostrar la clave"
 
 #: apps/terminal/setup_panel.cc
 msgid "Show the code"
@@ -4186,8 +4178,6 @@ msgid "The number on the phone is typed on the computer"
 msgstr "El número del teléfono se escribe en la computadora"
 
 #: apps/cli/sync_command.cc
-#: core/src/sync/phone_connection.cc
-#: core/src/sync/setup.cc
 msgid "The passphrases differ"
 msgstr "Las frases de contraseña no coinciden"
 
@@ -4964,6 +4954,10 @@ msgstr "Ajuste de línea"
 msgid "Works while this computer is on"
 msgstr "Funciona mientras esta computadora está encendida"
 
+#: apps/desktop/recovery_page.cc
+msgid "Write down this key. It helps just the same."
+msgstr "Anota esta clave. Sirve igual."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Yes, Connect"
 msgstr "Sí, conectar"
@@ -5069,10 +5063,6 @@ msgstr "Tu dispositivo siempre encendido está ocupado; inténtalo de nuevo en u
 #: apps/cli/sync_command.cc
 msgid "Your always-on device is new. Choose a passphrase: it encrypts your notes, and your other devices will ask for it."
 msgstr "Tu dispositivo siempre encendido es nuevo. Elige una frase de contraseña: con ella se cifran tus notas, y tus otros dispositivos te la pedirán."
-
-#: core/src/sync/setup.cc
-msgid "Your always-on device is new. The passphrase encrypts your notes, and it never learns it. Your other devices will ask for it."
-msgstr "Tu dispositivo siempre encendido es nuevo. Tus notas se cifran con la frase de contraseña, que ese dispositivo nunca llega a conocer. Tus otros dispositivos te la pedirán."
 
 #: core/src/sync/server_setup.cc
 msgid "Your always-on device is ready"
