@@ -76,6 +76,10 @@ the keyboard is the one that explains it. Who leaves without answering is asked 
 - Away from home, with *Only at Home*, what is told about the state is *Not at home*, that the notes
   will synchronize there as one chose, and not that something failed.
 
+The always-on device tells the others which relays to use. So one that was broken into can choose a
+relay of whoever did it, who then learns the address that each device has in other networks, and
+when it connects. They still cannot read the notes.
+
 ## Quantum computers
 
 A content key is sealed to the lock of the vault with X25519 alone, and that stays on the server.
