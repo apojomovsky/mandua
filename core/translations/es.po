@@ -181,6 +181,10 @@ msgstr "Un dispositivo"
 msgid "A device was removed; synchronize again"
 msgstr "Se quitó un dispositivo; sincroniza de nuevo"
 
+#: core/src/sync/server_setup.cc
+msgid "A few words that you will remember. Your computer asks for them when you add a device."
+msgstr "Unas palabras que vayas a recordar. Tu computadora las pide cuando agregas un dispositivo."
+
 #: core/src/sync/sync.cc
 msgid "A file on your always-on device is damaged. A device that has it will send it again."
 msgstr "Un archivo de tu dispositivo siempre encendido está dañado. Un dispositivo que lo tenga lo enviará de nuevo."
@@ -449,6 +453,10 @@ msgstr "Android puede retrasar los recordatorios mientras el teléfono está en 
 msgid "Another computer answered. Ask for a new code"
 msgstr "Respondió otra computadora. Pide un código nuevo"
 
+#: core/src/sync/ssh.cc
+msgid "Another computer answers at {0}, or it was installed anew. The password was not sent. If you know that it was installed anew, remove the line of {0} from {1}, and try again"
+msgstr "En {0} responde otra computadora, o se instaló de nuevo. La contraseña no se envió. Si sabes que se instaló de nuevo, quita la línea de {0} de {1} e intenta otra vez"
+
 #: core/src/sync/http.cc
 msgid "Another device answers at this address. If yours was installed anew, connect it again with its new code"
 msgstr "En esta dirección responde otro dispositivo. Si reinstalaste el tuyo, vuelve a conectarlo con su código nuevo"
@@ -467,6 +475,10 @@ msgstr "Aquí hay otro con el mismo nombre y otras mayúsculas. Cámbiale el nom
 #: apps/terminal/tui.cc
 msgid "Another program changed {0}. What you wrote is in {1}"
 msgstr "Otro programa cambió {0}. Lo que escribiste está en {1}"
+
+#: core/src/sync/server_setup.cc
+msgid "Another program of that computer uses port {0}, which Mandu'a needs there"
+msgstr "Otro programa de esa computadora usa el puerto {0}, que Mandu'a necesita allí"
 
 #: core/src/sync/sync.cc
 msgid "Another synchronization is running"
@@ -630,6 +642,11 @@ msgstr "Cancelar"
 msgid "Cancelled"
 msgstr "Cancelado"
 
+#: core/src/sync/server_setup.cc
+#: core/src/sync/ssh.cc
+msgid "Cancelled. Nothing was changed"
+msgstr "Cancelado. No se cambió nada"
+
 #: core/src/sync/vault.cc
 msgid "Cannot derive a key from the passphrase"
 msgstr "No se pudo generar la clave a partir de la frase de contraseña"
@@ -681,6 +698,7 @@ msgstr "No se pudo leer este Markdown"
 #: apps/pdf/pdf_command.cc
 #: apps/terminal/folder.cc
 #: core/src/copy.cc
+#: core/src/sync/ssh.cc
 msgid "Cannot read {0}"
 msgstr "No se pudo leer {0}"
 
@@ -695,6 +713,10 @@ msgstr "No se pudo reemplazar la nota"
 #: apps/cli/main.cc
 msgid "Cannot start the desktop app"
 msgstr "No se pudo iniciar la aplicación de escritorio"
+
+#: core/src/sync/ssh.cc
+msgid "Cannot start the program ssh of this computer"
+msgstr "No se puede iniciar el programa ssh de esta computadora"
 
 #: apps/cli/main.cc
 msgid "Cannot start {0}: {1}"
@@ -760,6 +782,7 @@ msgid "Choose a note first"
 msgstr "Primero elige una nota"
 
 #: core/src/sync/phone_connection.cc
+#: core/src/sync/server_setup.cc
 #: core/src/sync/setup.cc
 msgid "Choose a passphrase"
 msgstr "Elige una frase de contraseña"
@@ -1541,6 +1564,10 @@ msgstr "Barra de formato"
 msgid "Formatting bar"
 msgstr "Barra de formato"
 
+#: core/src/sync/server_setup.cc
+msgid "Found"
+msgstr "Encontrada"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: core/src/trash_period.cc
 msgid "From {0} to {1} days"
@@ -1638,6 +1665,10 @@ msgstr "Si no es tuya, vuelve atrás: todavía no se envió nada."
 msgid "If the camera does not read it, choose there to type it, and type it here."
 msgstr "Si la cámara no lo lee, elige allí escribirlo y escríbelo aquí."
 
+#: core/src/sync/server_setup.cc
+msgid "If you forget the passphrase, only this page helps. Print it, and keep it away from your devices."
+msgstr "Si olvidas la frase de contraseña, solo esta hoja te ayuda. Imprímela y guárdala lejos de tus dispositivos."
+
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/remind/notifier.cc
 #: apps/remind/notifier_windows.cc
@@ -1681,6 +1712,14 @@ msgstr "Insertar archivo..."
 #: core/src/recovery_sheet.cc
 msgid "Install Mandu'a on a computer or a phone."
 msgstr "Instala Mandu'a en una computadora o un teléfono."
+
+#: core/src/sync/server_setup.cc
+msgid "Installed"
+msgstr "Instalado"
+
+#: core/src/sync/server_setup.cc
+msgid "Installing"
+msgstr "Instalando"
 
 #: core/src/sync/vault.cc
 msgid "Invalid hexadecimal field"
@@ -1772,6 +1811,10 @@ msgstr "Ocupa más de {0} MB, así que queda solo en este dispositivo."
 msgid "It is no longer in the trash"
 msgstr "Ya no está en la papelera"
 
+#: core/src/sync/server_setup.cc
+msgid "It passes changes between your devices, also while this computer is off. The others find it by themselves."
+msgstr "Pasa los cambios entre tus dispositivos, también mientras esta computadora está apagada. Los demás lo encuentran solos."
+
 #: core/src/sync/phone_connection.cc
 msgid "It protects your notes on the way between your devices. You type it on this computer each time that you add one, and never on the phone."
 msgstr "Protege tus notas en el camino entre tus dispositivos. La escribes en esta computadora cada vez que agregas uno, y nunca en el teléfono."
@@ -1825,6 +1868,10 @@ msgstr "Se quitó de tus dispositivos, así que no envía ni recibe nada. Sus no
 #: core/src/sync/status.cc
 msgid "It was updated, and asks for it once. Until then nothing is sent or received."
 msgstr "Se actualizó y la pide una sola vez. Hasta entonces no se envía ni se recibe nada."
+
+#: core/src/sync/server_setup.cc
+msgid "It works while the others are off, and cannot read your notes. It needs Linux, with SSH turned on. The password is not kept."
+msgstr "Funciona mientras las demás están apagadas, y no puede leer tus notas. Necesita Linux, con SSH activado. La contraseña no se guarda."
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/format_bar.cc
@@ -2015,6 +2062,10 @@ msgstr "Volver a buscar"
 msgid "Looking for changes…"
 msgstr "Buscando cambios…"
 
+#: core/src/sync/server_setup.cc
+msgid "Looking for it"
+msgstr "Buscándola"
+
 #: core/src/recovery_sheet.cc
 msgid "Made on {0}."
 msgstr "Hecha el {0}."
@@ -2032,6 +2083,14 @@ msgstr "Hecho con {0} en Paraguay"
 #: apps/terminal/setup_panel.cc
 msgid "Making a code…"
 msgstr "Generando un código…"
+
+#: core/src/sync/server_setup.cc
+msgid "Mandu'a did not start in that computer"
+msgstr "Mandu'a no se inició en esa computadora"
+
+#: core/src/sync/server_setup.cc
+msgid "Mandu'a did not start in that computer: {0}"
+msgstr "Mandu'a no se inició en esa computadora: {0}"
 
 #: apps/desktop/main.cc
 msgid "Mandu'a is already open with these notes, but it does not answer. Wait a moment and try again."
@@ -2128,6 +2187,10 @@ msgstr "Hoja de recuperación de Mandu'a"
 #: apps/desktop/settings_dialog.cc
 msgid "Mandu'a reminds while it runs, also with its window closed. To have it always running, turn on \"Start when I log in\", in Devices."
 msgstr "Mandu'a te avisa mientras está en ejecución, también con la ventana cerrada. Para que siempre lo esté, activa \"Abrir al iniciar sesión\", en Dispositivos."
+
+#: core/src/sync/server_setup.cc
+msgid "Mandu'a works in that computer, but this one cannot reach it. Its firewall may block port {0}."
+msgstr "Mandu'a funciona en esa computadora, pero esta no puede conectarse. Quizás su cortafuegos bloquea el puerto {0}."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/desktop/settings_dialog.cc
@@ -2604,6 +2667,10 @@ msgstr "Aquí verás las notas, carpetas y listas que elimines."
 #: apps/terminal/tui.cc
 msgid "Nothing"
 msgstr "Nada"
+
+#: core/src/sync/ssh.cc
+msgid "Nothing answers at {0}. Is it on, and is SSH turned on there?"
+msgstr "Nada responde en {0}. ¿Está encendida y tiene SSH activado?"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Actions.kt
 msgid "Nothing here opens {0}"
@@ -3359,6 +3426,10 @@ msgstr "Primero guarda la clave de recuperación y marca la casilla."
 msgid "Save your recovery key"
 msgstr "Guarda tu clave de recuperación"
 
+#: core/src/sync/server_setup.cc
+msgid "Save your recovery sheet"
+msgstr "Guarda tu hoja de recuperación"
+
 #: apps/android/app/src/main/kotlin/app/mandua/MainActivity.kt
 #: apps/desktop/main_frame.cc
 #: apps/terminal/tui.cc
@@ -3459,6 +3530,14 @@ msgstr "Enviar mis notas"
 msgid "Send the notes of this phone too?"
 msgstr "¿Enviar también las notas de este teléfono?"
 
+#: core/src/sync/server_setup.cc
+msgid "Sending your notes, encrypted"
+msgstr "Enviando tus notas, cifradas"
+
+#: core/src/sync/server_setup.cc
+msgid "Sending your notes, encrypted: {0}%"
+msgstr "Enviando tus notas, cifradas: {0}%"
+
 #: core/src/sync/auto_sync.cc
 msgid "Sending {0} of {1}…"
 msgstr "Enviando {0} de {1}…"
@@ -3507,6 +3586,10 @@ msgstr "Asignar fecha"
 #: apps/cli/sync_command.cc
 msgid "Setting up asks for the connection code of the server, or for its token if a URL is given."
 msgstr "Para configurar la sincronización se pide el código de conexión del servidor, o su token si se indica una URL."
+
+#: core/src/sync/server_setup.cc
+msgid "Setting up {0}"
+msgstr "Preparando {0}"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/settings_dialog.cc
@@ -3772,6 +3855,10 @@ msgstr "Recibirás recordatorios de tus tareas incluso con Mandu'a cerrado."
 msgid "Tasks remind only while the desktop app is open."
 msgstr "Recibirás recordatorios de tus tareas solo mientras la aplicación de escritorio esté abierta."
 
+#: core/src/sync/server_setup.cc
+msgid "Telling your other devices"
+msgstr "Avisando a tus otros dispositivos"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/format_bar.cc
 #: core/include/mandua/commands.h
@@ -3807,6 +3894,22 @@ msgstr "Texto a la izquierda"
 msgid "Text to the Right"
 msgstr "Texto a la derecha"
 
+#: core/src/sync/server_setup.cc
+msgid "That computer already keeps notes for other devices. To join them, get a code from one of those."
+msgstr "Esa computadora ya guarda notas de otros dispositivos. Para unirte a ellos, pide un código en uno de esos."
+
+#: core/src/sync/ssh.cc
+msgid "That computer could not write the files. Is its disk full?"
+msgstr "Esa computadora no pudo escribir los archivos. ¿Tiene el disco lleno?"
+
+#: core/src/sync/server_setup.cc
+msgid "That computer does not let this user keep a program running. Whoever manages it can allow it."
+msgstr "Esa computadora no permite que este usuario deje un programa en marcha. Quien la administra puede permitirlo."
+
+#: core/src/sync/server_setup.cc
+msgid "That computer has a processor that is not supported yet. It needs one from Intel or AMD."
+msgstr "El procesador de esa computadora todavía no sirve. Necesita uno de Intel o AMD."
+
 #: core/src/sync/devices.cc
 msgid "That device is not known any more"
 msgstr "Ya no se reconoce ese dispositivo"
@@ -3830,6 +3933,10 @@ msgstr "Ese no es el número que muestra el teléfono"
 #: core/src/sync/vault.cc
 msgid "That is not the passphrase of your notes"
 msgstr "Esa no es la frase de contraseña de tus notas"
+
+#: core/src/sync/server_setup.cc
+msgid "That is this computer. Type the address of the one that is always on."
+msgstr "Esa es esta computadora. Escribe la dirección de la que está siempre encendida."
 
 #: core/src/notes_folder.cc
 msgid "That one has much more than notes. Choose a folder inside it"
@@ -3856,6 +3963,10 @@ msgstr "Esa tarea ya no está ahí"
 msgid "That task is not there any more. What you wrote can be pasted"
 msgstr "Esa tarea ya no está. Lo que escribiste se puede pegar"
 
+#: core/src/sync/server_setup.cc
+msgid "That user cannot write files there"
+msgstr "Ese usuario no puede escribir archivos allí"
+
 #: core/src/sync/phone_connection.cc
 msgid "That was not the number, three times. Here is a new code, to begin again"
 msgstr "El número no era correcto, tres veces. Aquí tienes un código nuevo para empezar otra vez"
@@ -3863,6 +3974,10 @@ msgstr "El número no era correcto, tres veces. Aquí tienes un código nuevo pa
 #: core/src/sync/away.cc
 msgid "That your devices connect to a relay, or to each other."
 msgstr "Que tus dispositivos se conectan a un intermediario, o entre sí."
+
+#: core/src/sync/server_setup.cc
+msgid "The Linux of that computer is too old, or of another kind. It needs one such as Debian 13, Ubuntu 24.04 or Fedora 39, or a later one."
+msgstr "El Linux de esa computadora es muy antiguo o de otro tipo. Necesita uno como Debian 13, Ubuntu 24.04 o Fedora 39, o uno posterior."
 
 #: core/src/pdf.cc
 msgid "The PDF could not be made: {0}"
@@ -4143,6 +4258,14 @@ msgstr "Este código ya se usó o ha caducado. Pide uno nuevo"
 msgid "This computer"
 msgstr "Esta computadora"
 
+#: core/src/sync/ssh.cc
+msgid "This computer does not have the program ssh. Install the package openssh-client, or openssh-clients in Fedora"
+msgstr "Esta computadora no tiene el programa ssh. Instala el paquete openssh-client, u openssh-clients en Fedora"
+
+#: core/src/sync/server_setup.cc
+msgid "This computer does not serve these notes"
+msgstr "Esta computadora no comparte estas notas"
+
 #: core/src/sync/home_server.cc
 #: core/src/sync/pairing.cc
 msgid "This computer is not in a local network"
@@ -4191,6 +4314,10 @@ msgstr "Este archivo no es texto UTF-8"
 msgid "This folder was set up without a code. Give the other device the same address and token"
 msgstr "Esta carpeta se configuró sin un código. Usa la misma dirección y el mismo token en el otro dispositivo"
 
+#: core/src/sync/server_setup.cc
+msgid "This installation does not have the program that it would put in the other computer"
+msgstr "Esta instalación no tiene el programa que pondría en la otra computadora"
+
 #: core/src/copy.cc
 msgid "This is not a copy made by Mandu'a"
 msgstr "Este archivo no es una copia hecha con Mandu'a"
@@ -4198,6 +4325,10 @@ msgstr "Este archivo no es una copia hecha con Mandu'a"
 #: core/src/diagram.cc
 msgid "This is not a kind of diagram that Mermaid has"
 msgstr "Mermaid no admite este tipo de diagrama"
+
+#: core/src/sync/ssh.cc
+msgid "This is not possible on this device yet"
+msgstr "Esto todavía no se puede hacer en este dispositivo"
 
 #: apps/desktop/trash.cc
 #: apps/terminal/trash_panel.cc
@@ -4402,9 +4533,17 @@ msgstr "Prefiero escribirlo"
 msgid "Type a date, such as fri 9pm, in 3 days or 14 jan"
 msgstr "Escribe una fecha: vie 21:00, en 3 días o 14 ene"
 
+#: core/src/sync/server_setup.cc
+msgid "Type the name or the address of that computer, such as 192.0.2.50"
+msgstr "Escribe el nombre o la dirección de esa computadora, por ejemplo 192.0.2.50"
+
 #: core/src/sync/phone_connection.cc
 msgid "Type the number that the phone shows"
 msgstr "Escribe el número que muestra el teléfono"
+
+#: core/src/sync/server_setup.cc
+msgid "Type the user and the password that you have in that computer"
+msgstr "Escribe el usuario y la contraseña que tienes en esa computadora"
 
 #: core/src/recovery_sheet.cc
 msgid "Type this key where it asks for the passphrase."
@@ -4590,6 +4729,10 @@ msgstr "Rueda o + - para acercar o alejar, arrastra para mover, 0 para ajustar, 
 msgid "Where to export"
 msgstr "Dónde exportar"
 
+#: core/src/sync/server_setup.cc
+msgid "Which computer is always on?"
+msgstr "¿Qué computadora está siempre encendida?"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "While the app is open, and every now and then when it is not"
 msgstr "Con la aplicación abierta y, de vez en cuando, también cerrada"
@@ -4657,6 +4800,10 @@ msgstr "Todo conectado"
 #: core/src/sync/away.cc
 msgid "You can change this whenever you want, in Devices, on any of them."
 msgstr "Puedes cambiarlo cuando quieras, en Dispositivos, desde cualquiera de ellos."
+
+#: core/src/sync/server_setup.cc
+msgid "You can close this window meanwhile."
+msgstr "Mientras tanto puedes cerrar esta ventana."
 
 #: core/src/sync/status.cc
 msgid "You can go on writing."
@@ -4752,6 +4899,10 @@ msgstr "Tu dispositivo siempre encendido es nuevo. Elige una frase de contraseñ
 msgid "Your always-on device is new. The passphrase encrypts your notes, and it never learns it. Your other devices will ask for it."
 msgstr "Tu dispositivo siempre encendido es nuevo. Tus notas se cifran con la frase de contraseña, que ese dispositivo nunca llega a conocer. Tus otros dispositivos te la pedirán."
 
+#: core/src/sync/server_setup.cc
+msgid "Your always-on device is ready"
+msgstr "Tu dispositivo siempre encendido está listo"
+
 #: core/src/sync/device_list.cc
 msgid "Your always-on device needs an update to tell which devices use it"
 msgstr "Tu dispositivo siempre encendido necesita una actualización para decir qué dispositivos lo usan"
@@ -4782,6 +4933,14 @@ msgstr "Tu computadora no responde. Comprueba que ambos estén en la misma red W
 msgid "Your devices"
 msgstr "Tus dispositivos"
 
+#: core/src/sync/server_setup.cc
+msgid "Your devices are changing notes all the time. Try again in a while"
+msgstr "Tus dispositivos no paran de cambiar notas. Intenta de nuevo en un rato"
+
+#: core/src/sync/server_setup.cc
+msgid "Your devices use an always-on device already"
+msgstr "Tus dispositivos ya usan un dispositivo siempre encendido"
+
 #: apps/desktop/main_frame.cc
 msgid "Your last edits could not be saved. Discard them?"
 msgstr "No se pudieron guardar tus últimos cambios. ¿Quieres descartarlos?"
@@ -4807,6 +4966,10 @@ msgstr "Ahora tus notas son las de {0}."
 #: core/src/sync/status.cc
 msgid "Your notes are safe on this device."
 msgstr "Tus notas están a salvo en este dispositivo."
+
+#: core/src/sync/server_setup.cc
+msgid "Your notes are there, encrypted"
+msgstr "Tus notas ya están allí, cifradas"
 
 #: apps/cli/main.cc
 #: apps/desktop/notes_place.cc
@@ -5349,6 +5512,10 @@ msgstr "{0} días después de completarla"
 msgid "{0} days left"
 msgstr "Quedan {0} días"
 
+#: core/src/sync/ssh.cc
+msgid "{0} did not let you in. It asks for the password of that computer, not your passphrase."
+msgstr "{0} no te dejó entrar. Pide la contraseña de esa computadora, no tu frase de contraseña."
+
 #: apps/cli/status_command.cc
 msgid "{0} does not answer. Changes wait here until it does"
 msgstr "{0} no responde. Los cambios quedan aquí hasta que responda"
@@ -5430,6 +5597,10 @@ msgstr "{0} no se guardó: {1}. Se volverá a intentar…"
 msgid "{0} is too large for a copy"
 msgstr "{0} es demasiado grande para una copia"
 
+#: core/src/sync/server_setup.cc
+msgid "{0} let you in, but does not run commands for that user"
+msgstr "{0} te dejó entrar, pero no ejecuta comandos de ese usuario"
+
 #: core/src/remind.cc
 #: core/src/tasks_view.cc
 msgid "{0} min"
@@ -5450,6 +5621,10 @@ msgstr "{0} más abajo"
 #: apps/terminal/table_panel.cc
 msgid "{0} more →"
 msgstr "{0} más →"
+
+#: core/src/sync/server_setup.cc
+msgid "{0} needs Linux"
+msgstr "{0} necesita Linux"
 
 #: apps/cli/main.cc
 #: apps/pdf/pdf_command.cc

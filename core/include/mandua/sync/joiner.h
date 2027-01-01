@@ -87,6 +87,11 @@ class Joiner {
    */
   void EnterWith(const Admission& admission);
 
+  /** @brief Gets how this device reaches the server, once it joined.
+   * @return Access with its own credential.
+   */
+  [[nodiscard]] ServerAccess Access() const;
+
   /** @brief Keeps the connection in the folder. After one of the others.
    * @throws std::runtime_error if it cannot be written.
    */

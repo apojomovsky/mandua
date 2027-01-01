@@ -229,6 +229,10 @@ std::string Joiner::Create(std::string_view passphrase, KdfCost cost) {
   return impl_->created->recovery_key;
 }
 
+ServerAccess Joiner::Access() const {
+  return impl_->server;
+}
+
 void Joiner::Save() {
   SaveConfig(impl_->root, {impl_->server, impl_->key});
   State state(impl_->root);
