@@ -171,6 +171,10 @@ msgstr "Usa / para crear carpetas, por ejemplo trabajo/Plan"
 msgid "A connection code starts with mandua://"
 msgstr "Los códigos de conexión empiezan con mandua://"
 
+#: core/src/sync/phone_connection.cc
+msgid "A device"
+msgstr "Un dispositivo"
+
 #: core/src/sync/devices.cc
 #: core/src/sync/http.cc
 #: core/src/sync/vault.cc
@@ -745,6 +749,7 @@ msgstr "Elige Conectar un dispositivo siempre encendido y pega su código de con
 msgid "Choose a note first"
 msgstr "Primero elige una nota"
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "Choose a passphrase"
 msgstr "Elige una frase de contraseña"
@@ -932,6 +937,10 @@ msgstr "Conecta de nuevo este dispositivo"
 #: core/src/sync/setup.cc
 msgid "Connect your always-on device"
 msgstr "Conecta tu dispositivo siempre encendido"
+
+#: core/src/sync/phone_connection.cc
+msgid "Connect your phone"
+msgstr "Conecta tu teléfono"
 
 #: apps/terminal/tui.cc
 msgid "Connect..."
@@ -1247,6 +1256,7 @@ msgstr "Enter"
 msgid "Enter Passphrase"
 msgstr "Escribir la frase"
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/status.cc
 msgid "Enter your passphrase"
 msgstr "Escribe tu frase"
@@ -1714,6 +1724,10 @@ msgstr "Ocupa más de {0} MB, así que queda solo en este dispositivo."
 msgid "It is no longer in the trash"
 msgstr "Ya no está en la papelera"
 
+#: core/src/sync/phone_connection.cc
+msgid "It protects your notes on the way between your devices. You type it on this computer each time that you add one, and never on the phone."
+msgstr "Protege tus notas en el camino entre tus dispositivos. La escribes en esta computadora cada vez que agregas uno, y nunca en el teléfono."
+
 #: apps/desktop/settings_dialog.cc
 msgid "It starts without a window, with its icon beside those of the system, and stays there when you close the window."
 msgstr "Se abre sin ventana, con su ícono junto a los del sistema, y sigue ahí cuando cierras la ventana."
@@ -1738,6 +1752,7 @@ msgstr "Dejará de recibir tus notas. Las que ya tiene seguirán ahí, y quien l
 msgid "It travels inside two more layers: one that only your always-on device can open (TLS 1.3), and one between both ends of the way (QUIC, by iroh). Both agree on their keys with X25519 and ML-KEM-768, so that not even a quantum computer could open later what somebody keeps today."
 msgstr "Viaja dentro de dos capas más: una que solo tu dispositivo siempre encendido puede abrir (TLS 1.3), y otra entre los dos extremos del camino (QUIC, de iroh). Las dos acuerdan sus claves con X25519 y ML-KEM-768, para que ni una computadora cuántica pueda abrir más adelante lo que alguien guarde hoy."
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "It unlocks your notes if you forget the passphrase. It is shown only now, so keep it somewhere safe."
 msgstr "Te permite desbloquear tus notas si olvidas la frase de contraseña. Solo se muestra esta vez, así que guárdala en un lugar seguro."
@@ -2718,6 +2733,10 @@ msgstr "Abrir carpeta"
 msgid "Open Mandu'a"
 msgstr "Abrir Mandu'a"
 
+#: core/src/sync/phone_connection.cc
+msgid "Open Mandu'a on the phone, choose Connect to My Computer, and type this code. Both have to be on the same Wi-Fi."
+msgstr "Abre Mandu'a en el teléfono, elige Conectar con mi computadora y escribe este código. Ambos tienen que estar en la misma red Wi-Fi."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
@@ -2869,6 +2888,10 @@ msgstr "Imagen"
 #: core/src/sync/http.cc
 msgid "Plain HTTP would expose the token; use https:// or --allow-http"
 msgstr "HTTP sin cifrar expondría el token; usa https:// o --allow-http"
+
+#: core/src/sync/phone_connection.cc
+msgid "Point the camera of your phone at this code, and touch the link that appears. Both have to be on the same Wi-Fi."
+msgstr "Apunta la cámara de tu teléfono a este código y toca el enlace que aparece. Ambos tienen que estar en la misma red Wi-Fi."
 
 #: apps/cli/sync_command.cc
 msgid "Press Enter once you have saved it."
@@ -3252,6 +3275,7 @@ msgstr "Primero guarda la clave de recuperación y marca la casilla de abajo."
 msgid "Save the recovery key first, and say so."
 msgstr "Primero guarda la clave de recuperación y marca la casilla."
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "Save your recovery key"
 msgstr "Guarda tu clave de recuperación"
@@ -3434,6 +3458,10 @@ msgstr "Muestra el código para conectarlo"
 #: core/include/mandua/commands.h
 msgid "Sidebar"
 msgstr "Barra lateral"
+
+#: core/src/sync/phone_connection.cc
+msgid "So that only you can add a device. It stays on this computer."
+msgstr "Así solo tú puedes agregar un dispositivo. No sale de esta computadora."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
 #: apps/desktop/table_dialog.cc
@@ -3703,6 +3731,10 @@ msgstr "Eso no es una clave de recuperación"
 msgid "That is not an address"
 msgstr "Eso no es una dirección"
 
+#: core/src/sync/phone_connection.cc
+msgid "That is not the number that the phone shows"
+msgstr "Ese no es el número que muestra el teléfono"
+
 #: core/src/sync/vault.cc
 msgid "That is not the passphrase of your notes"
 msgstr "Esa no es la frase de contraseña de tus notas"
@@ -3731,6 +3763,10 @@ msgstr "Esa tarea ya no está ahí"
 #: apps/terminal/tui.cc
 msgid "That task is not there any more. What you wrote can be pasted"
 msgstr "Esa tarea ya no está. Lo que escribiste se puede pegar"
+
+#: core/src/sync/phone_connection.cc
+msgid "That was not the number, three times. Here is a new code, to begin again"
+msgstr "El número no era correcto, tres veces. Aquí tienes un código nuevo para empezar otra vez"
 
 #: core/src/sync/away.cc
 msgid "That your devices connect to a relay, or to each other."
@@ -3829,9 +3865,14 @@ msgid "The notes folder is not a folder"
 msgstr "El lugar de las notas no es una carpeta"
 
 #: apps/cli/sync_command.cc
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "The passphrases differ"
 msgstr "Las frases de contraseña no coinciden"
+
+#: core/src/sync/phone_connection.cc
+msgid "The phone went away before it was connected. Here is a new code, to begin again"
+msgstr "El teléfono se fue antes de quedar conectado. Aquí tienes un código nuevo para empezar otra vez"
 
 #: core/src/sync/away.cc
 msgid "The relay sees the internet address of your devices, when they connect and how much they send. It is run by n0, the makers of iroh, which Mandu'a uses for this."
@@ -3889,6 +3930,10 @@ msgstr "No necesitas una cuenta y no se nos envía nada. Si pierdes este teléfo
 msgid "There is no account, and nothing is sent to us. Notes are ordinary files in a folder of this computer."
 msgstr "No necesitas una cuenta y no se nos envía nada. Las notas son archivos comunes en una carpeta de esta computadora."
 
+#: core/src/sync/phone_connection.cc
+msgid "There is no code now, as the last one was not used in time."
+msgstr "Ahora no hay ningún código, porque el último no se usó a tiempo."
+
 #: apps/pdf/pdf_command.cc
 #: core/src/copy.cc
 #: core/src/notes_folder.cc
@@ -3900,6 +3945,7 @@ msgstr "No existe la carpeta {0}"
 msgid "There is no folder {0}. Create it? [y/N]"
 msgstr "No existe la carpeta {0}. ¿Crearla? [s/N]"
 
+#: core/src/sync/home_server.cc
 #: core/src/sync/state.cc
 msgid "There is no lasting place here for the key to the notes. Start Mandu'a with its own commands"
 msgstr "Aquí no hay un lugar permanente para guardar la clave de las notas. Inicia Mandu'a con sus propios comandos"
@@ -3989,9 +4035,14 @@ msgstr "Este código ya se usó o ha caducado. Pide uno nuevo"
 msgid "This computer"
 msgstr "Esta computadora"
 
+#: core/src/sync/home_server.cc
 #: core/src/sync/pairing.cc
 msgid "This computer is not in a local network"
 msgstr "Esta computadora no está en una red local"
+
+#: core/src/sync/phone_connection.cc
+msgid "This computer is not in a local network. Connect it to the same Wi-Fi as your phone"
+msgstr "Esta computadora no está en una red local. Conéctala a la misma red Wi-Fi que tu teléfono"
 
 #: core/src/sync/away.cc
 #: core/src/sync/devices.cc
@@ -4233,6 +4284,10 @@ msgstr "Escribir"
 #: apps/desktop/date_dialog.cc
 msgid "Type a date, such as fri 9pm, in 3 days or 14 jan"
 msgstr "Escribe una fecha: vie 21:00, en 3 días o 14 ene"
+
+#: core/src/sync/phone_connection.cc
+msgid "Type the number that the phone shows"
+msgstr "Escribe el número que muestra el teléfono"
 
 #: core/src/recovery_sheet.cc
 msgid "Type this key where it asks for the passphrase."
@@ -4595,6 +4650,10 @@ msgstr "Tus notas y tareas se quedan contigo"
 msgid "Your notes are being encrypted, one moment."
 msgstr "Se están cifrando tus notas. Espera un momento."
 
+#: core/src/sync/phone_connection.cc
+msgid "Your notes are going to it now. Changes pass between both while this computer is on and Mandu'a is running."
+msgstr "Tus notas ya van hacia él. Los cambios pasan entre ambos mientras esta computadora esté encendida y Mandu'a esté en marcha."
+
 #: apps/cli/main.cc
 msgid "Your notes are now those in {0}."
 msgstr "Ahora tus notas son las de {0}."
@@ -4629,6 +4688,10 @@ msgstr "Tus notas."
 #: apps/desktop/staying.cc
 msgid "Your other devices stay up to date with this computer while it runs, also with its window closed. To see it again, use its icon beside those of the system, or open it as always. You can change this in the settings."
 msgstr "Mientras Mandu'a siga en segundo plano, tus otros dispositivos se mantendrán al día con esta computadora, aunque la ventana esté cerrada. Para volver a verla, usa el ícono de Mandu'a, junto a los del sistema, o abre la aplicación como siempre. Puedes cambiar esto en la configuración."
+
+#: core/src/sync/phone_connection.cc
+msgid "Your phone is connected"
+msgstr "Tu teléfono está conectado"
 
 #: apps/desktop/settings_dialog.cc
 msgid "Zoom"
@@ -5407,6 +5470,10 @@ msgstr "{0} versión"
 #: core/src/note_versions.cc
 msgid "{0} versions"
 msgstr "{0} versiones"
+
+#: core/src/sync/phone_connection.cc
+msgid "{0} wants to connect. If your phone shows no number, it is not yours that asks: cancel."
+msgstr "{0} quiere conectarse. Si tu teléfono no muestra ningún número, no es el tuyo el que lo pide: cancela."
 
 #: core/src/sync/status.cc
 msgid "{0} was deleted on another device. It is in the trash"

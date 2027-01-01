@@ -63,7 +63,7 @@ else()
 endif()
 
 add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/changes.cc src/sync/connection.cc src/sync/connections.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/finder.cc src/sync/home_server.cc src/sync/http.cc
-            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/pairing.cc src/sync/away.cc src/sync/reach.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
+            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/pairing.cc src/sync/phone_connection.cc src/sync/away.cc src/sync/reach.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
             src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc src/sync/versions.cc)
 target_include_directories(mandua_sync PRIVATE src)
 target_include_directories(mandua_sync SYSTEM PRIVATE "${REACH_INCLUDE}")
