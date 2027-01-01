@@ -158,5 +158,6 @@ A vault of before 0.1.0, without a lock, is refused: removed devices can open it
 - A stolen device that holds many slow requests can be removed, and none of them is done after.
 - A damaged record or a bad key does not keep a device from being removed.
 - A folder of 0.1.0 goes on with its passphrase, also after a removal of then.
-- A model of the protocol in ProVerif, where the attacker has a removed device, a code and the
-  network: it does not learn what is written after, nor gets anybody in.
+- `make protocol-test`, to be run when this changes: a [model](models/devices.pv) in ProVerif, where
+  the attacker has a removed device, a code and the network. It does not learn what is written after,
+  nor gets anybody in.

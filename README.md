@@ -195,7 +195,8 @@ one. [Synchronization](docs/sync.md) goes through it step by step.
 Mandu'a is young: it was started in December 2026. **Keep a copy of your notes somewhere else**, as
 with any new program that can change them.
 
-- **Nobody independent has reviewed its encryption.** Keep your always-on device on your home
+- **No independent expert has reviewed its encryption.** Only [AI agents and tools](SECURITY.md#what-was-checked)
+  tried to break it, and what they found was fixed. Keep your always-on device on your home
   network or behind a VPN, and never open it to the internet.
 - **Your always-on device cannot read your notes.** They are encrypted before they reach it, but
   whoever got into it could still see how many files there are, how big each one is and when each

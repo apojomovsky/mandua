@@ -109,6 +109,7 @@
 - On a tablet on its side, the list of notes stays beside the open one and the lists beside the
   tasks, with *Home*, *Notes* and *Tasks* at the top.
 - On Windows, a link or a picture in a note can no longer lead to a file out of the notes.
+- With a keyboard connected, the phone app has the keys of the desktop.
 - On Windows, tasks remind with a notification while Mandu'a runs, also with its window closed.
 
 ## 0.1.1
