@@ -1067,6 +1067,18 @@ HttpServer::~HttpServer() {
 }
 
 int HttpServer::Bind(const std::string& host, int port) {
+  // The library would share the port with another server, and each device would
+  // reach now one and now the other.
+  impl_->server->set_socket_options([](auto socket) {
+#ifdef _WIN32
+    // Here a port is free as soon as its server ends.
+    static_cast<void>(socket);
+#else
+    // Free after a restart, even if connections of before are still closing.
+    const int yes = 1;
+    setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+#endif
+  });
   if (port == 0) {
     port = impl_->server->bind_to_any_port(host);
   } else if (!impl_->server->bind_to_port(host, port)) {

@@ -21,6 +21,7 @@
 #include "mandua/sync/http.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/pairing.h"
+#include "mandua/sync/server_store.h"
 #include "mandua/sync/sync.h"
 
 #include "crowd.h"
@@ -247,3 +248,13 @@ TEST_CASE("strangers leave files to a program that serves its notes",
   CHECK(most < 600);
 }
 #endif
+
+TEST_CASE("a port that a server has is not given to another", "[sync]") {
+  const TestServer first;
+  const TemporaryDirectory directory;
+  sync::ServerStore store(directory.Path() / "server.sqlite");
+  sync::HttpServer second(store, sync::NewIdentity());
+  // Otherwise the devices would reach now one, now the other.
+  CHECK_THROWS(second.Bind("127.0.0.1", first.port));
+  CHECK_THROWS(second.Bind("0.0.0.0", first.port));
+}
