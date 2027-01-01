@@ -52,6 +52,7 @@ void Connections::Meet(SSL* connection) {
     inside_.pop_front();
   }
   inside_.push_back({connection, std::chrono::steady_clock::now()});
+  if (ending_) Shut(connection);
 }
 
 void Connections::Shut(const SSL* connection) {
@@ -106,6 +107,15 @@ void Connections::Close(const std::string& who) {
   const auto at = known_.find(who);
   if (at == known_.end()) return;
   for (const auto* connection : at->second) Shut(connection);
+}
+
+void Connections::CloseAll() {
+  const std::lock_guard lock(mutex_);
+  ending_ = true;
+  for (const auto& each : inside_) Shut(each.connection);
+  for (const auto& [who, theirs] : known_) {
+    for (const auto* connection : theirs) Shut(connection);
+  }
 }
 
 void Connections::Forget(void* parent, void* self, CRYPTO_EX_DATA* /*data*/,

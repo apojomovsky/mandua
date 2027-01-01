@@ -1,0 +1,68 @@
+#pragma once
+
+#include <filesystem>
+#include <memory>
+#include <string>
+
+#include "mandua/sync/connection.h"
+
+namespace mandua::sync {
+
+/** @brief Gets the address of this computer in its local network, without
+ * sending anything.
+ * @return IPv4 address; empty if it is in none.
+ */
+[[nodiscard]] std::string AddressHere();
+
+/** @brief Tells how others reach the server of a folder.
+ * @param root Notes directory.
+ * @param access How this computer does.
+ * @return The same, unless this computer serves the folder itself: then, with
+ * its address in the local network.
+ * @throws std::runtime_error if it does, and is not in a local network.
+ */
+[[nodiscard]] ServerAccess AsOthersReach(const std::filesystem::path& root,
+                                         ServerAccess access);
+
+/** @brief The server of a computer that serves its own notes to other devices,
+ * without an always-on device. One program runs it at a time. */
+class HomeServer {
+ public:
+  /** @brief Starts to serve a folder for the first time. What an earlier try
+   * left is used again.
+   * @param root Notes directory.
+   * @return Server, running.
+   * @throws std::runtime_error if it cannot listen or keep its data.
+   */
+  [[nodiscard]] static std::unique_ptr<HomeServer> Create(
+      const std::filesystem::path& root);
+
+  /** @brief Serves a folder again.
+   * @param root Notes directory.
+   * @return Nothing if this computer does not serve it, or another program
+   * does it already.
+   * @throws std::runtime_error if it cannot listen or read its data.
+   */
+  [[nodiscard]] static std::unique_ptr<HomeServer> Resume(
+      const std::filesystem::path& root);
+
+  /** @brief Stops. */
+  ~HomeServer();
+
+  HomeServer(const HomeServer&) = delete;
+  HomeServer& operator=(const HomeServer&) = delete;
+
+  /** @brief Lets one more device join, as the first one: this computer.
+   * @return Access with an invitation, for Joiner.
+   */
+  [[nodiscard]] ServerAccess Invite();
+
+ private:
+  struct Impl;
+  explicit HomeServer(std::unique_ptr<Impl> impl);
+  static std::unique_ptr<HomeServer> Start(const std::filesystem::path& root,
+                                           const std::string& name, int port);
+  std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace mandua::sync

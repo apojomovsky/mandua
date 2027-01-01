@@ -1,10 +1,39 @@
 # Synchronization
 
+Everything is encrypted before it leaves the device. Synchronizing is optional: without it, notes stay
+where they were written. There are two ways, and you can begin with the first:
+
+- **Your phone and your computer**, with nothing else. They pass changes while the computer is on, with
+  Mandu'a running.
+- **An always-on device**, such as a small server at home, for any number of devices at any time.
+
+## Your phone and your computer
+
+Both have to be on the same Wi-Fi.
+
+1. On the computer choose *Connect My Phone*, in the *Devices* menu. The first time you choose a
+   passphrase and save a recovery key. After that you type the same passphrase for each device that
+   you add, always on the computer and never on the phone.
+2. Point the camera of the phone at the code, and touch the link. It opens Mandu'a, which asks whether
+   that is your computer.
+3. Type on the computer the four digits that the phone shows.
+
+The notes of both are combined, and nothing is deleted. If the camera does not read the code, choose
+*Type It Instead*, and on the phone *Connect to My Computer*.
+
+- **The computer has to be on, with Mandu'a running.** Its window may be closed if you let it stay in the
+  tray. What you write meanwhile waits on the phone.
+- If the phone says that your computer does not answer, a firewall on the computer may be in the way,
+  or a Wi-Fi for guests that keeps devices apart. Windows asks the first time: allow *private networks*.
+- To add another computer, choose *Add Another Device*.
+
+## With an always-on device
+
 A server of yours keeps the reference copy. Devices work offline and synchronize when they
 can reach it. Everything is encrypted before it leaves the device, so the server cannot read
-your notes. Synchronizing is optional: without a server, notes stay on the computer.
+your notes.
 
-## 1. Install the server
+### 1. Install the server
 
 Put it on a computer that you reach through SSH, or leave its name out for this one:
 
@@ -25,7 +54,7 @@ share it: whoever has it can try to guess the passphrase.
 > only, such as that of your VPN. **Do not expose the server to the internet:** the design
 > has had no security audit.
 
-## 2. Connect each device
+### 2. Connect each device
 
 The apps call the server your **always-on device**, which is all that it is: one that never
 sleeps, keeps an encrypted copy that it cannot read, and passes changes between the others.

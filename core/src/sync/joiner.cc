@@ -6,6 +6,7 @@
 
 #include "mandua/language.h"
 #include "mandua/sync/devices.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
 
 #include "sync/changes.h"
@@ -188,6 +189,15 @@ bool Joiner::Enter() {
   return Present(before->key.membership, before->server.token);
 }
 
+void Joiner::EnterWith(const Admission& admission) {
+  impl_->key = admission.key;
+  impl_->seed = admission.seed;
+  if (!Present(admission.key.membership, admission.credential)) {
+    throw std::runtime_error(
+        Tr("Your always-on device is busy; try again in a while"));
+  }
+}
+
 bool Joiner::Combines() {
   return impl_->joined && HoldsFiles(impl_->root) &&
          !impl_->joined->List().empty();
@@ -251,7 +261,7 @@ std::string InviteDevice(const std::filesystem::path& root) {
   CatchUp(root, *remote, config->key);
   const auto invitation = NewInvitation();
   remote->Invite(invitation);
-  auto access = config->server;
+  auto access = AsOthersReach(root, config->server);
   access.token = invitation;
   access.away = remote->WhereAway().value_or(Away{});
   access.last_change = ChangeHash(LastChange(config->key));

@@ -170,9 +170,12 @@ class SyncTest : Phone() {
         gone(safe)
         device.pressHome()
         Thread.sleep(1000)
-        // Ends the process, but not what it left to do.
-        device.executeShellCommand("am kill $APP")
-        until("the app is gone") { device.executeShellCommand("pidof $APP").isBlank() }
+        // Ends the process, but not what it left to do. Android does not while it looks for the
+        // server.
+        until("the app is gone") {
+            device.executeShellCommand("am kill $APP")
+            device.executeShellCommand("pidof $APP").isBlank()
+        }
     }
 
     private companion object {

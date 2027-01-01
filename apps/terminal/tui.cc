@@ -463,6 +463,8 @@ struct Choice {
 };
 constexpr Choice kWelcome[] = {
     {Mark("Start Here"), Mark("They stay here and go nowhere else")},
+    {Mark("Use It with My Phone..."),
+     Mark("Both have everything, on the same Wi-Fi")},
     {Mark("Open a Folder..."), Mark("I already have notes")},
     {Mark("Connect..."), Mark("I already use Mandu'a somewhere else")}};
 
@@ -2960,6 +2962,14 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void SetUpSync() { OpenPanel(SetupPanel::Purpose::kConnect); }
+  void ConnectPhone() {
+    const auto& root = workspace_.Root();
+    // It was removed, or has to give the passphrase of before.
+    if (sync::MustConnect(root) && sync::DeviceJob(root).ready()) {
+      return SetUpSync();
+    }
+    OpenPanel(SetupPanel::Purpose::kPhone);
+  }
   void AddDevice() {
     if (sync::MustConnect(workspace_.Root())) return SetUpSync();
     OpenPanel(SetupPanel::Purpose::kShare);
@@ -2984,6 +2994,10 @@ class Tui : public ftxui::ComponentBase {
     if (!panel_->Closed()) return;
     panel_->Detach();
     panel_.reset();
+    // If it served the notes meanwhile, this goes on with it.
+    if (host_.request && sync::DeviceJob(workspace_.Root()).ready()) {
+      host_.request();
+    }
     mode_ = back_;
     Relist();
   }
@@ -3041,8 +3055,9 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Welcome(std::size_t choice) {
-    if (choice == 2) return SetUpSync();
-    if (choice == 1) {
+    if (choice == 3) return SetUpSync();
+    if (choice == 1) return ConnectPhone();
+    if (choice == 2) {
       looked_at_.clear();
       return AskName(Naming::kOpen);
     }
@@ -3632,6 +3647,7 @@ class Tui : public ftxui::ComponentBase {
         {"u", &Tui::RestoreTrashed, CommandId::kRestore, 'u'},
         {"Alt+Del", &Tui::ShowTrash, CommandId::kTrashView, 'D'},
         {"s", &Tui::SyncNow, CommandId::kSync, 's'},
+        {"", &Tui::ConnectPhone, CommandId::kConnectPhone, 0},
         {"", &Tui::SetUpSync, CommandId::kSetUpSync, 0},
         {"", &Tui::AddDevice, CommandId::kAddDevice, 0},
         {"", &Tui::Devices, CommandId::kDevices, 0},

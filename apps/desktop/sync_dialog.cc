@@ -1,23 +1,15 @@
 #include "desktop/sync_dialog.h"
 
-#include <wx/clipbrd.h>
-#include <wx/filedlg.h>
 #include <wx/sizer.h>
-#include <wx/utils.h>
 
 #include <exception>
 #include <string>
 #include <utility>
 
-#include "mandua/files.h"
-#include "mandua/notes_folder.h"
-#include "mandua/recovery_sheet.h"
-
 #include "desktop/away_dialog.h"
-#include "desktop/exporter.h"
 #include "desktop/language.h"
 #include "desktop/names.h"
-#include "desktop/question.h"
+#include "desktop/recovery_page.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -93,42 +85,14 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   passphrase_ = Field(create_page_, Tr("Passphrase"), wxTE_PASSWORD);
   repeated_ = Field(create_page_, Tr("Repeat the passphrase"), wxTE_PASSWORD);
 
-  recovery_page_ = Page(this);
-  recovery_ =
-      new wxTextCtrl(recovery_page_, wxID_ANY, "", wxDefaultPosition,
-                     wxSize(-1, Px(this, 60)), wxTE_READONLY | wxTE_MULTILINE);
-  recovery_->SetMargins(wxPoint(Px(this, 10), Px(this, 6)));
-  // It may be copied by hand, and there each letter is unlike any digit.
-  wxFont plain = UiFont(11);
-  plain.SetFaceName("JetBrains Mono");
-  recovery_->SetFont(plain);
-  // There is a button to copy it.
-  recovery_->DisableFocusFromKeyboard();
-  recovery_page_->GetSizer()->Add(recovery_, 0, wxEXPAND | wxBOTTOM,
-                                  Px(this, 8));
-  auto* sheet =
-      new wxButton(recovery_page_, wxID_ANY, Tr("Save Recovery Sheet..."));
-  sheet->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-    SaveSheet();
-  });
-  auto* copy = new wxButton(recovery_page_, wxID_ANY, Tr("Copy"));
-  copy->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-    if (wxTheClipboard->Open()) {
-      wxTheClipboard->SetData(new wxTextDataObject(recovery_->GetValue()));
-      wxTheClipboard->Close();
-      Say(Tr("Recovery key copied"), /*warning=*/false);
-    }
-  });
-  auto* ways = new wxBoxSizer(wxHORIZONTAL);
-  ways->Add(sheet, 0, wxRIGHT, Px(this, 8));
-  ways->Add(copy);
-  recovery_page_->GetSizer()->Add(ways, 0, wxBOTTOM, Px(this, 14));
-  saved_ =
-      new wxCheckBox(recovery_page_, wxID_ANY, Tr("I saved the recovery key"));
-  saved_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
-    next_->Enable(saved_->GetValue());
-  });
-  recovery_page_->GetSizer()->Add(saved_, 0, wxBOTTOM, Px(this, 14));
+  recovery_page_ = new RecoveryPage(
+      this, root_,
+      [this](const wxString& text, bool warning) {
+        Say(text, warning);
+      },
+      [this] {
+        next_->Enable(recovery_page_->IsSaved());
+      });
 
   if (stay_open != nullptr) {
     stay_ = new wxCheckBox(this, wxID_ANY,
@@ -177,8 +141,9 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   sizer->AddSpacer(Px(this, 10));
   sizer->Add(explanation_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 16));
-  for (auto* page : {code_page_, address_page_, unlock_page_, create_page_,
-                     recovery_page_}) {
+  for (wxWindow* page :
+       std::initializer_list<wxWindow*>{code_page_, address_page_, unlock_page_,
+                                        create_page_, recovery_page_}) {
     sizer->Add(page, 0, wxEXPAND | side, Px(this, 24));
   }
   sizer->Add(status_, 0, wxEXPAND | side, Px(this, 24));
@@ -223,7 +188,7 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   unlock_page_->Show(step_ == SetupStep::kUnlock);
   create_page_->Show(step_ == SetupStep::kCreate);
   recovery_page_->Show(step_ == SetupStep::kRecovery);
-  recovery_->SetValue(Utf(state.recovery_key));
+  recovery_page_->SetKey(Utf(state.recovery_key));
   if (stay_ != nullptr) stay_->Show(done);
   swap_->Show(server || away || state.may_return);
   home_->Show(away);
@@ -237,7 +202,7 @@ void SyncDialog::Enter(const sync::SetupState& state) {
                   : away                        ? Tr("Use a Relay")
                   : done                        ? Tr("Close")
                                                 : Tr("Continue"));
-  next_->Enable(step_ != SetupStep::kRecovery || saved_->GetValue());
+  next_->Enable(step_ != SetupStep::kRecovery || recovery_page_->IsSaved());
   if (done) {
     ShowProgress(progress_);
   } else {
@@ -247,7 +212,7 @@ void SyncDialog::Enter(const sync::SetupState& state) {
       server ? static_cast<wxWindow*>(advanced_ ? url_ : code_)
       : step_ == SetupStep::kUnlock   ? static_cast<wxWindow*>(secret_)
       : step_ == SetupStep::kCreate   ? static_cast<wxWindow*>(passphrase_)
-      : step_ == SetupStep::kRecovery ? static_cast<wxWindow*>(saved_)
+      : step_ == SetupStep::kRecovery ? static_cast<wxWindow*>(recovery_page_)
       // Neither answer is given by somebody who only pressed Enter.
       : away ? static_cast<wxWindow*>(swap_)
              : static_cast<wxWindow*>(next_);
@@ -273,7 +238,7 @@ void SyncDialog::Next() {
                     repeated_->GetValue().utf8_string());
       break;
     case SetupStep::kRecovery:
-      if (!saved_->GetValue()) return;
+      if (!recovery_page_->IsSaved()) return;
       setup_.ConfirmSaved();
       break;
     case SetupStep::kAway:
@@ -306,45 +271,18 @@ void SyncDialog::Leave() {
   }
 }
 
-void SyncDialog::SaveSheet() {
-  const auto usual = RecoverySheetPath();
-  wxFileDialog dialog(this, Tr("Save Recovery Sheet"),
-                      Utf(usual.parent_path().string()),
-                      Utf(usual.filename().string()), "PDF|*.pdf",
-                      wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
-  if (dialog.ShowModal() != wxID_OK) return;
-  auto path = PathFromUtf8(dialog.GetPath().utf8_string());
-  if (path.extension() != ".pdf") path += ".pdf";
-  try {
-    const wxBusyCursor busy;
-    SaveRecoverySheet(SharedExporter(), setup_.State().recovery_key, root_,
-                      path);
-  } catch (const std::exception& error) {
-    return Say(Utf(error.what()), /*warning=*/true);
-  }
-  const auto told = Tr("Saved to {0}", ShortPath(path));
-  Say(told, /*warning=*/false);
-  Question done(
-      this, Tr("Save Recovery Sheet"),
-      {told, Tr("Print it and keep it on paper. Then delete the file."),
-       Tr("Open"), Tr("Close")},
-      /*harmless=*/true);
-  if (done.Ask() && !wxLaunchDefaultApplication(Utf(path.string()))) {
-    Say(Tr("No app could open {0}", ShortPath(path)), /*warning=*/true);
-  }
-}
-
 void SyncDialog::Follow() {
   const auto state = setup_.State();
   // Disabling a page takes the focus away from its field.
   if (state.busy && !busy_) focused_ = wxWindow::FindFocus();
   const bool answered = busy_ && !state.busy;
   busy_ = state.busy;
-  for (auto* page : {code_page_, address_page_, unlock_page_, create_page_}) {
+  for (wxWindow* page : std::initializer_list<wxWindow*>{
+           code_page_, address_page_, unlock_page_, create_page_}) {
     page->Enable(!busy_);
   }
   next_->Enable(!busy_ &&
-                (step_ != SetupStep::kRecovery || saved_->GetValue()));
+                (step_ != SetupStep::kRecovery || recovery_page_->IsSaved()));
   swap_->Enable(!busy_);
   home_->Enable(!busy_);
   cancel_->Enable(state.may_leave);

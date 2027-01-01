@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "mandua/language.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
 
 namespace mandua::sync {
@@ -34,6 +35,8 @@ Remote& Use(Connection& connection, std::unique_ptr<Remote> remote) {
 Job DeviceJob(const std::filesystem::path& root) {
   auto connection = std::make_shared<Connection>();
   auto waiting = std::make_shared<Connection>();
+  // Only used by the runs, one at a time.
+  auto served = std::make_shared<std::unique_ptr<HomeServer>>();
   return {[root] {
             try {
               return LoadConfig(root).has_value();
@@ -42,10 +45,12 @@ Job DeviceJob(const std::filesystem::path& root) {
               return true;
             }
           },
-          [root, connection](const ProgressListener& progress) {
+          [root, connection, served](const ProgressListener& progress) {
             const auto config = LoadConfig(root);
             if (!config)
               throw std::runtime_error(Tr("Synchronization is not set up"));
+            // Another program may have been doing it until now.
+            if (!*served) *served = HomeServer::Resume(root);
             return Synchronize(root, Use(*connection, Connect(config->server)),
                                config->key, progress);
           },

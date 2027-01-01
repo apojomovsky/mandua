@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <map>
 #include <mutex>
@@ -28,12 +29,14 @@
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
 #include "mandua/pdf.h"
+#include "mandua/places.h"
 #include "mandua/recent_notes.h"
 #include "mandua/recovery_sheet.h"
 #include "mandua/reminders.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/away.h"
+#include "mandua/sync/computer_connection.h"
 #include "mandua/sync/devices.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
@@ -201,6 +204,22 @@ const char* NameOf(sync::AutoState state) {
       return "failed";
   }
   return "off";
+}
+
+const char* NameOf(sync::ComputerStep step) {
+  switch (step) {
+    case sync::ComputerStep::kCode:
+      return "scan";
+    case sync::ComputerStep::kConfirm:
+      return "confirm";
+    case sync::ComputerStep::kNumber:
+      return "number";
+    case sync::ComputerStep::kTaken:
+      return "taken";
+    case sync::ComputerStep::kDone:
+      break;
+  }
+  return "done";
 }
 
 const char* NameOf(sync::SetupStep step) {
@@ -376,6 +395,7 @@ class Notebook::Impl {
     away_.reset();
     devices_.reset();
     setup_.reset();
+    computer_.reset();
     sync_.reset();
   }
 
@@ -495,6 +515,9 @@ class Notebook::Impl {
         {"endDevices", &Impl::EndDevices},
         {"startFresh", &Impl::StartFresh},
         {"beginSetup", &Impl::BeginSetup},
+        {"beginComputer", &Impl::BeginComputer},
+        {"takeCode", &Impl::TakeCode},
+        {"confirmComputer", &Impl::ConfirmComputer},
         {"setupState", &Impl::SetupState},
         {"join", &Impl::Join},
         {"connect", &Impl::Connect},
@@ -1775,6 +1798,7 @@ class Notebook::Impl {
   }
 
   Json BeginSetup(const Json& /*input*/) {
+    EndComputer();
     setup_ = std::make_unique<sync::Setup>(root_, [this] {
       listener_("setup");
     });
@@ -1792,6 +1816,52 @@ class Notebook::Impl {
             {"error", state.error},
             {"recoveryKey", state.recovery_key},
             {"configured", state.configured}};
+  }
+
+  static Json Told(const sync::ComputerState& state) {
+    const auto text = sync::TextOf(state);
+    return {{"step", NameOf(state.step)},
+            {"title", text.title},
+            {"explanation", text.explanation},
+            {"busy", state.busy},
+            {"mayReturn", state.step == sync::ComputerStep::kConfirm},
+            {"error", state.error},
+            {"number", state.number},
+            {"configured", state.configured}};
+  }
+
+  // The other way to connect: to a computer that is beside the phone.
+  Json BeginComputer(const Json& /*input*/) {
+    setup_.reset();
+    EndComputer();
+    computer_ = std::make_unique<sync::ComputerConnection>(root_, [this] {
+      listener_("setup");
+    });
+    return Told(computer_->State());
+  }
+
+  // Apart, as it may wait for a computer that does not answer.
+  void EndComputer() {
+    if (!computer_) return;
+    ending_ = std::async(std::launch::async,
+                         [ended = std::move(computer_)]() mutable {
+                           ended.reset();
+                         });
+  }
+
+  sync::ComputerConnection& Computer() const {
+    if (!computer_) throw std::logic_error("Nothing is being set up");
+    return *computer_;
+  }
+
+  Json TakeCode(const Json& input) {
+    Computer().Take(Text(input, "code"));
+    return Told(Computer().State());
+  }
+
+  Json ConfirmComputer(const Json& /*input*/) {
+    Computer().Confirm(CurrentPlaces().device_name);
+    return Told(Computer().State());
   }
 
   // Overloads above are of the file, which this one would hide.
@@ -1813,7 +1883,9 @@ class Notebook::Impl {
     return *setup_;
   }
 
-  Json SetupState(const Json& /*input*/) { return Told(Ongoing().State()); }
+  Json SetupState(const Json& /*input*/) {
+    return computer_ ? Told(computer_->State()) : Told(Ongoing().State());
+  }
 
   Json Join(const Json& input) {
     Ongoing().Join(Text(input, "code"));
@@ -1847,6 +1919,10 @@ class Notebook::Impl {
   }
 
   Json ReturnToCode(const Json& /*input*/) {
+    if (computer_) {
+      computer_->Return();
+      return Told(computer_->State());
+    }
     Ongoing().Return();
     return Told(Ongoing().State());
   }
@@ -1899,6 +1975,7 @@ class Notebook::Impl {
 
   Json EndSetup(const Json& /*input*/) {
     setup_.reset();
+    EndComputer();
     return true;
   }
 
@@ -1933,6 +2010,8 @@ class Notebook::Impl {
   std::unique_ptr<sync::AwayChoice> away_;
   std::unique_ptr<sync::Invitation> invitation_;
   std::unique_ptr<sync::Setup> setup_;
+  std::unique_ptr<sync::ComputerConnection> computer_;
+  std::future<void> ending_;
 };
 
 Notebook::Notebook(const std::filesystem::path& root, Listener listener)

@@ -1,0 +1,72 @@
+#pragma once
+
+#include <wx/button.h>
+#include <wx/dialog.h>
+#include <wx/panel.h>
+#include <wx/stattext.h>
+#include <wx/textctrl.h>
+
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+
+#include "mandua/qr.h"
+#include "mandua/sync/phone_connection.h"
+
+namespace mandua::gui {
+
+class RecoveryPage;
+
+/** @brief Connects a phone that is beside the computer, step by step. */
+class PhoneDialog : public wxDialog {
+ public:
+  /** @brief Creates the dialog.
+   * @param parent Owning window.
+   * @param root Notes directory.
+   * @param configured Called once the directory can be synchronized, if it
+   * could not before.
+   */
+  PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
+              std::function<void()> configured);
+
+ private:
+  wxTextCtrl* Field(wxWindow* page, const wxString& label, long style);
+  void PaintCode();
+  void Follow();
+  void Enter(const sync::PhoneState& state);
+  void Next();
+  void Leave();
+  void Say(const wxString& text, bool warning);
+
+  const std::filesystem::path root_;
+  const std::function<void()> configured_;
+  std::optional<sync::PhoneStep> step_;
+  // What is shown of the code, to draw it only when it is another.
+  std::string link_;
+  bool typing_ = false;
+  bool told_;
+  std::optional<QrCode> picture_;
+
+  wxStaticText* title_;
+  wxStaticText* explanation_;
+  wxPanel* unlock_page_;
+  wxPanel* create_page_;
+  RecoveryPage* recovery_page_;
+  wxPanel* code_page_;
+  wxPanel* number_page_;
+  wxTextCtrl* secret_;
+  wxTextCtrl* passphrase_;
+  wxTextCtrl* repeated_;
+  wxPanel* drawing_;
+  wxStaticText* typed_;
+  wxTextCtrl* number_;
+  wxStaticText* status_;
+  wxButton* swap_;
+  wxButton* cancel_;
+  wxButton* next_;
+  // Last, so that it stops before what it tells goes away.
+  sync::PhoneConnection connection_;
+};
+
+}  // namespace mandua::gui

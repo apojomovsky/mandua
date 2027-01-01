@@ -14,6 +14,7 @@
 
 #include "mandua/files.h"
 #include "mandua/sync/server_store.h"
+#include "mandua/sync/sync.h"
 
 #include "sqlite.h"
 
@@ -30,7 +31,7 @@ sql::Database Lock(const fs::path& path, const char* busy) {
   if (sqlite3_exec(database.get(), "BEGIN EXCLUSIVE", nullptr, nullptr,
                    nullptr) != SQLITE_OK) {
     if (sqlite3_errcode(database.get()) == SQLITE_BUSY) {
-      throw std::runtime_error(busy);
+      throw Busy(busy);
     }
     sql::Fail(database.get(), "Cannot lock the data directory");
   }

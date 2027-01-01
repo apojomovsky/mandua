@@ -1059,6 +1059,14 @@ class Model(
 
     fun beginSetup() = change { _setup.value = core { beginSetup() } }
 
+    /** Begins to connect to a computer, with its [code] if the camera read it. */
+    fun beginComputer(code: String? = null) = change {
+        _setup.value = core {
+            val begun = beginComputer()
+            if (code == null) begun else takeCode(code)
+        }
+    }
+
     /** Goes on with the setup, as in `{ join(code) }`. */
     fun continueSetup(step: Notebook.() -> SetupState) = change {
         core { step() }

@@ -94,4 +94,16 @@ class ScreensTest {
         assertEquals(listOf(2, 1, 1), groups.map { it.size })
         assertEquals(1, apart(listOf(image, Span(" "))).size)
     }
+
+    @Test
+    fun `a note that goes away does not stop connecting`() {
+        val places = Places()
+        places.go(Place.Notes)
+        places.go(Place.Note)
+        places.go(Place.Setup)
+        places.leaveNote()
+        assertEquals(Place.Setup, places.here)
+        places.leaveSetup()
+        assertEquals(Place.Notes, places.here)
+    }
 }

@@ -49,8 +49,11 @@ Tabs, panes, the command palette and Vim mode are only on a computer.
 
 ## Synchronizing
 
-Choose *I already use Mandu'a somewhere else* on the first screen, or *Connect an Always-On
-Device* in the settings, and paste a code of your [server](sync.md), which the phone has
+With a computer that has Mandu'a, choose there *Connect My Phone* and point the camera of the phone at
+the code: [the steps](sync.md#your-phone-and-your-computer).
+
+With a [server](sync.md#with-an-always-on-device) of yours, choose *I already use Mandu'a somewhere else* on the first screen, or *Connect an Always-On
+Device* in the settings, and paste a code of it, which the phone has
 to reach: connect it at home. Later it can also synchronize [from
 elsewhere](sync.md#away-from-home), if you choose so. From Android 17 on, the phone
 asks whether the app may find *nearby devices*: allow it, as a server at home is one of them,

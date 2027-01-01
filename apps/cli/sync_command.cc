@@ -13,6 +13,7 @@
 #endif
 
 #include "mandua/language.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/sync.h"
@@ -142,6 +143,7 @@ int SyncCommand(const std::filesystem::path& root,
     return 2;
   }
   std::filesystem::create_directories(root);
+  std::unique_ptr<sync::HomeServer> served;
   std::unique_ptr<sync::Remote> remote;
   std::optional<sync::DeviceConfig> config;
   if (setup) {
@@ -186,6 +188,8 @@ int SyncCommand(const std::filesystem::path& root,
                 << '\n';
       return 1;
     }
+    // This computer may be the one that serves them, with no app open.
+    served = sync::HomeServer::Resume(root);
     remote = sync::Connect(config->server);
   }
   sync::Report report;

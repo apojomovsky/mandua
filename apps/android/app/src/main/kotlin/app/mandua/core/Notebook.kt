@@ -546,6 +546,8 @@ data class SetupState(
     val mayReturn: Boolean = false,
     val error: String = "",
     val recoveryKey: String = "",
+    /** What is typed on the computer. */
+    val number: String = "",
     val configured: Boolean = false,
 )
 
@@ -1110,6 +1112,14 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun startFresh(): Boolean = call("startFresh")
 
     fun beginSetup(): SetupState = call("beginSetup")
+
+    /** Connects to a computer that is beside the phone, in place of an always-on device. */
+    fun beginComputer(): SetupState = call("beginComputer")
+
+    /** Takes what was typed, or the link that the camera read. */
+    fun takeCode(code: String): SetupState = call("takeCode") { put("code", code) }
+
+    fun confirmComputer(): SetupState = call("confirmComputer")
 
     fun setupState(): SetupState = call("setupState")
 

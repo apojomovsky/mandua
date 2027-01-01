@@ -16,44 +16,6 @@
 // 412 to what was sealed with an earlier key.
 #include "mandua/sync/http.h"
 
-#ifdef _WIN32
-// Its way to look up names with a time limit confuses two kinds of addresses.
-#undef CPPHTTPLIB_USE_NON_BLOCKING_GETADDRINFO
-
-#include <winsock2.h>
-
-#include <algorithm>
-#include <atomic>
-
-// Whether the request of this thread was cancelled, while there is one.
-thread_local const std::atomic<bool>* request_cancelled = nullptr;
-
-// Waits like WSAPoll, but not for a request that was cancelled: on Windows,
-// closing the connection from another thread does not end the wait, and the app
-// could not close.
-inline int PollUntilCancelled(WSAPOLLFD* sockets, ULONG count, int timeout) {
-  constexpr int kSlice = 50;
-  if (request_cancelled == nullptr) return WSAPoll(sockets, count, timeout);
-  // A negative limit is none.
-  for (int left = timeout; !*request_cancelled;) {
-    const int slice = left < 0 ? kSlice : std::min(left, kSlice);
-    const int ready = WSAPoll(sockets, count, slice);
-    if (ready != 0) return ready;
-    if (left >= 0 && (left -= slice) == 0) return 0;
-  }
-  WSASetLastError(WSAECONNABORTED);
-  return SOCKET_ERROR;
-}
-// The library, which is only included here, waits with this.
-#define WSAPoll PollUntilCancelled
-#endif
-// How many wait to be let in; with the 5 of the library, a rush turns devices
-// away.
-#define CPPHTTPLIB_LISTEN_BACKLOG 512
-#include <httplib.h>
-#ifdef _WIN32
-#undef WSAPoll
-#endif
 #include <sodium.h>
 
 #include <algorithm>
@@ -79,6 +41,8 @@ inline int PollUntilCancelled(WSAPOLLFD* sockets, ULONG count, int timeout) {
 
 #include "sync/connections.h"
 #include "sync/crypto.h"
+#include "sync/finder.h"
+#include "sync/http_library.h"
 #include "sync/reach.h"
 #include "sync/tls.h"
 
@@ -110,6 +74,8 @@ constexpr std::size_t kEach = 12;
 constexpr int kWaitingEach = 6;
 // How long it is looked for at home before doing it over the internet.
 constexpr auto kLooking = std::chrono::seconds(2);
+// And for it to say that it has another address there.
+constexpr auto kAnswering = std::chrono::milliseconds(900);
 
 std::string Encode(const VaultRecord& vault) {
   return Json{{"id", vault.id},
@@ -253,8 +219,9 @@ class HttpRemote : public Remote {
     home_ = Make(origin);
     if (!home_->is_valid())
       throw std::invalid_argument(Tr("That is not an address"));
+    FindPort(origin);
+    if (travels_ || port_ != 0) home_->set_connection_timeout(kLooking);
     if (travels_) {
-      home_->set_connection_timeout(kLooking);
       if (Ways::Get().IsAway(access.away)) static_cast<void>(Leave());
     }
   }
@@ -265,6 +232,8 @@ class HttpRemote : public Remote {
     home_->stop();
     if (away_) away_->stop();
   }
+
+  std::string FoundAt() override { return found_; }
 
   std::optional<Away> WhereAway() override {
     const auto response = Ask(
@@ -479,6 +448,41 @@ class HttpRemote : public Remote {
     return away_ ? std::string() : prefix_;
   }
 
+  // Gets the port if the address is a number of a local network, which a router
+  // may change. Without a fingerprint nothing says that it is the same one.
+  void FindPort(const std::string& origin) {
+    constexpr std::string_view https = "https://";
+    const auto colon = origin.rfind(':');
+    if (access_.fingerprint.empty() || !origin.starts_with(https) ||
+        colon < https.size()) {
+      return;
+    }
+    const auto address =
+        LocalAddress(origin.substr(https.size(), colon - https.size()));
+    // This computer does not move.
+    if (!address || address->front() == '\x7f') return;
+    std::from_chars(origin.data() + colon + 1, origin.data() + origin.size(),
+                    port_);
+    origin_ = origin;
+  }
+
+  // Looks once whether it has another address in this network, and goes there.
+  bool Moved() {
+    if (port_ == 0 || cancelled_) return false;
+    const int port = std::exchange(port_, 0);
+    const auto address = FindAtHome(access_.fingerprint, port, kAnswering);
+    if (!address) return false;
+    const auto origin = "https://" + *address + ":" + std::to_string(port);
+    if (origin == origin_) return false;
+    auto client = Make(origin);
+    client->set_connection_timeout(kLooking);
+    client->set_read_timeout(kLongestWait + std::chrono::seconds(15));
+    const std::lock_guard lock(places_);
+    home_ = std::move(client);
+    found_ = origin + prefix_;
+    return !cancelled_;
+  }
+
   // Goes on from another network. False if it cannot.
   bool Leave() {
     try {
@@ -518,6 +522,7 @@ class HttpRemote : public Remote {
       return request(away_ ? *away_ : *home_);
     };
     auto result = send();
+    if (!away_ && NobodyHome(result) && Moved()) result = send();
     if (travels_ && !away_ && NobodyHome(result) && !cancelled_) {
       if (Leave()) {
         result = send();
@@ -603,6 +608,11 @@ class HttpRemote : public Remote {
 
   const ServerAccess access_;
   const std::string prefix_;
+  // What it was told, and where it is now if that is another place.
+  std::string origin_;
+  std::string found_;
+  // To look for it once; 0 if there is nothing to look for.
+  int port_ = 0;
   // Whether it can be reached from other networks.
   const bool travels_;
   // Held to change a place or to stop both, which another thread does.
@@ -1085,6 +1095,8 @@ void HttpServer::Stop() {
   }
   impl_->changed.notify_all();
   impl_->server->stop();
+  // It would otherwise wait for those that are open and say nothing.
+  impl_->connections.CloseAll();
 }
 
 void HttpServer::WaitUntilReady() {

@@ -302,6 +302,7 @@ class MainFrame : public wxFrame {
   void SyncCommand();
   void SetUpSync(wxWindow* parent);
   void SetUpSyncCommand() { SetUpSync(this); }
+  void ConnectPhoneCommand();
   void AddDeviceCommand();
   void DevicesCommand();
   void StartHere();

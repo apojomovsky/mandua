@@ -255,6 +255,12 @@ class Remote {
     return std::nullopt;
   }
 
+  /** @brief Tells where the server was found, if its address changed.
+   * @return Its new address, which proved to be the same server if it answered;
+   * empty if it is where it was.
+   */
+  virtual std::string FoundAt() { return {}; }
+
   /** @brief Asks how this remote is found from other networks.
    * @return Nothing if it cannot be, or is of an earlier version.
    * @throws std::runtime_error if the server cannot be used.

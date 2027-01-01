@@ -41,6 +41,7 @@
 #include "desktop/names.h"
 #include "desktop/notes_place.h"
 #include "desktop/palette.h"
+#include "desktop/phone_dialog.h"
 #include "desktop/popup.h"
 #include "desktop/question.h"
 #include "desktop/sync_dialog.h"
@@ -592,6 +593,20 @@ void MainFrame::SetUpSync(wxWindow* parent) {
   dialog.ShowModal();
   sync_dialog_ = nullptr;
   SaveSettings(root_, settings_);
+  RefreshBoard();
+}
+
+void MainFrame::ConnectPhoneCommand() {
+  documents_->SaveAll();
+  // It was removed, or has to give the passphrase of before.
+  if (sync::MustConnect(root_) && sync::DeviceJob(root_).ready()) {
+    return SetUpSync(this);
+  }
+  PhoneDialog(this, root_, [this] {
+    RequestSync();
+  }).ShowModal();
+  // If it served the notes meanwhile, this goes on with it.
+  if (sync::DeviceJob(root_).ready()) RequestSync();
   RefreshBoard();
 }
 

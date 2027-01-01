@@ -171,6 +171,10 @@ msgstr "Usa / para crear carpetas, por ejemplo trabajo/Plan"
 msgid "A connection code starts with mandua://"
 msgstr "Los códigos de conexión empiezan con mandua://"
 
+#: core/src/sync/phone_connection.cc
+msgid "A device"
+msgstr "Un dispositivo"
+
 #: core/src/sync/devices.cc
 #: core/src/sync/http.cc
 #: core/src/sync/vault.cc
@@ -441,6 +445,10 @@ msgstr "Android no permite que Mandu'a se conecte a otros dispositivos de tu red
 msgid "Android may delay reminders while the phone sleeps, unless you allow alarms"
 msgstr "Android puede retrasar los recordatorios mientras el teléfono está en reposo, a menos que permitas las alarmas"
 
+#: core/src/sync/pairing.cc
+msgid "Another computer answered. Ask for a new code"
+msgstr "Respondió otra computadora. Pide un código nuevo"
+
 #: core/src/sync/http.cc
 msgid "Another device answers at this address. If yours was installed anew, connect it again with its new code"
 msgstr "En esta dirección responde otro dispositivo. Si reinstalaste el tuyo, vuelve a conectarlo con su código nuevo"
@@ -568,6 +576,10 @@ msgstr "Antes de esta versión"
 msgid "Bold"
 msgstr "Negrita"
 
+#: apps/terminal/tui.cc
+msgid "Both have everything, on the same Wi-Fi"
+msgstr "Los dos tienen todo, en la misma red Wi-Fi"
+
 #: core/src/sync/auto_sync.cc
 msgid "Both versions were kept of {0} that differed."
 msgstr "Se conservaron ambas versiones de {0} con diferencias."
@@ -606,11 +618,17 @@ msgstr "Calendario"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 #: apps/desktop/commands.cc
 #: apps/desktop/notes_place.cc
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/desktop/table_dialog.cc
+#: apps/terminal/setup_panel.cc
 #: apps/terminal/table_panel.cc
 msgid "Cancel"
 msgstr "Cancelar"
+
+#: core/src/sync/pairing.cc
+msgid "Cancelled"
+msgstr "Cancelado"
 
 #: core/src/sync/vault.cc
 msgid "Cannot derive a key from the passphrase"
@@ -621,6 +639,7 @@ msgid "Cannot initialize cryptography"
 msgstr "No se pudo iniciar el cifrado"
 
 #: core/src/sync/http.cc
+#: core/src/sync/pairing.cc
 msgid "Cannot listen on {0}"
 msgstr "No se pudo escuchar en {0}"
 
@@ -702,6 +721,10 @@ msgstr "Cambiar el dispositivo siempre encendido"
 msgid "Change..."
 msgstr "Cambiar..."
 
+#: core/src/sync/computer_connection.cc
+msgid "Changes pass between both while your computer is on and Mandu'a is running there."
+msgstr "Los cambios pasan entre ambos mientras tu computadora esté encendida y Mandu'a abierto en ella."
+
 #: core/src/sync/status.cc
 msgid "Changes to send"
 msgstr "Cambios por enviar"
@@ -736,6 +759,7 @@ msgstr "Elige Conectar un dispositivo siempre encendido y pega su código de con
 msgid "Choose a note first"
 msgstr "Primero elige una nota"
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "Choose a passphrase"
 msgstr "Elige una frase de contraseña"
@@ -781,6 +805,8 @@ msgstr "Reloj"
 #: apps/desktop/devices_dialog.cc
 #: apps/desktop/export.cc
 #: apps/desktop/main_frame.cc
+#: apps/desktop/phone_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/desktop/settings_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/desktop/task_card.cc
@@ -829,6 +855,7 @@ msgid "Closing the window"
 msgstr "Al cerrar la ventana"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/format_bar.cc
 #: core/include/mandua/commands.h
 msgid "Code"
@@ -883,6 +910,7 @@ msgid "Compiler"
 msgstr "Compilador"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Connect"
@@ -891,6 +919,14 @@ msgstr "Conectar"
 #: core/src/sync/status.cc
 msgid "Connect Again"
 msgstr "Conectar de nuevo"
+
+#: apps/desktop/phone_dialog.cc
+msgid "Connect My Phone"
+msgstr "Conectar mi teléfono"
+
+#: core/include/mandua/commands.h
+msgid "Connect My Phone..."
+msgstr "Conectar mi teléfono..."
 
 #: core/src/sync/status.cc
 msgid "Connect again"
@@ -907,17 +943,35 @@ msgid "Connect an Always-On Device..."
 msgstr "Conectar un dispositivo siempre encendido..."
 
 #: core/src/sync/joiner.cc
+#: core/src/sync/pairing.cc
 msgid "Connect an always-on device first, to have one to share"
 msgstr "Para agregar otro dispositivo, primero conecta uno siempre encendido"
+
+#: core/src/sync/pairing.cc
+msgid "Connect this computer again first, with a code and the passphrase"
+msgstr "Primero vuelve a conectar esta computadora, con un código y la frase de contraseña"
 
 #: core/src/sync/setup.cc
 #: core/src/sync/status.cc
 msgid "Connect this device again"
 msgstr "Conecta de nuevo este dispositivo"
 
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Connect to My Computer..."
+msgstr "Conectar a mi computadora..."
+
+#: core/src/sync/computer_connection.cc
+msgid "Connect to your computer"
+msgstr "Conecta tu computadora"
+
 #: core/src/sync/setup.cc
 msgid "Connect your always-on device"
 msgstr "Conecta tu dispositivo siempre encendido"
+
+#: core/src/sync/phone_connection.cc
+msgid "Connect your phone"
+msgstr "Conecta tu teléfono"
 
 #: apps/terminal/tui.cc
 msgid "Connect..."
@@ -963,6 +1017,7 @@ msgid "Contents"
 msgstr "Índice"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Continue"
@@ -986,7 +1041,7 @@ msgstr "Copiado"
 #: apps/desktop/about_dialog.cc
 #: apps/desktop/device_dialog.cc
 #: apps/desktop/main_frame.cc
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 #: core/include/mandua/commands.h
 msgid "Copy"
@@ -1233,6 +1288,7 @@ msgstr "Enter"
 msgid "Enter Passphrase"
 msgstr "Escribir la frase"
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/status.cc
 msgid "Enter your passphrase"
 msgstr "Escribe tu frase"
@@ -1564,7 +1620,7 @@ msgid "I already use Mandu'a somewhere else..."
 msgstr "Ya uso Mandu'a en otro dispositivo..."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "I saved the recovery key"
 msgstr "Ya guardé la clave de recuperación"
@@ -1573,6 +1629,10 @@ msgstr "Ya guardé la clave de recuperación"
 #: apps/terminal/editor.cc
 msgid "INSERT"
 msgstr "INSERTAR"
+
+#: core/src/sync/computer_connection.cc
+msgid "If the camera does not read it, choose there to type it, and type it here."
+msgstr "Si la cámara no lo lee, elige allí escribirlo y escríbelo aquí."
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/remind/notifier.cc
@@ -1636,6 +1696,10 @@ msgstr "Nombre de nota no válido"
 msgid "Invalid revision"
 msgstr "Revisión no válida"
 
+#: core/src/sync/computer_connection.cc
+msgid "Is this your computer?"
+msgstr "¿Es esta tu computadora?"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Pictures.kt
 msgid "It cannot be drawn"
 msgstr "No se puede dibujar"
@@ -1684,6 +1748,10 @@ msgstr "Contiene {0}. No se podrán restaurar en esta computadora."
 msgid "It holds {0}. You can restore it from the trash."
 msgstr "Contiene {0}. Puedes restaurarla desde la papelera."
 
+#: core/src/sync/computer_connection.cc
+msgid "It is asking for it now. So it knows that this is your phone."
+msgstr "Ahora lo está pidiendo. Así sabe que este es tu teléfono."
+
 #: apps/desktop/board.cc
 #: apps/terminal/tui.cc
 msgid "It is in a note, and stays there"
@@ -1699,6 +1767,14 @@ msgstr "Ocupa más de {0} MB, así que queda solo en este dispositivo."
 #: core/src/trash_view.cc
 msgid "It is no longer in the trash"
 msgstr "Ya no está en la papelera"
+
+#: core/src/sync/phone_connection.cc
+msgid "It protects your notes on the way between your devices. You type it on this computer each time that you add one, and never on the phone."
+msgstr "Protege tus notas en el camino entre tus dispositivos. La escribes en esta computadora cada vez que agregas uno, y nunca en el teléfono."
+
+#: core/src/sync/computer_connection.cc
+msgid "It shares its notes with your other devices, so nothing was changed."
+msgstr "Comparte sus notas con tus otros dispositivos, así que no se cambió nada."
 
 #: apps/desktop/settings_dialog.cc
 msgid "It starts without a window, with its icon beside those of the system, and stays there when you close the window."
@@ -1724,6 +1800,7 @@ msgstr "Dejará de recibir tus notas. Las que ya tiene seguirán ahí, y quien l
 msgid "It travels inside two more layers: one that only your always-on device can open (TLS 1.3), and one between both ends of the way (QUIC, by iroh). Both agree on their keys with X25519 and ML-KEM-768, so that not even a quantum computer could open later what somebody keeps today."
 msgstr "Viaja dentro de dos capas más: una que solo tu dispositivo siempre encendido puede abrir (TLS 1.3), y otra entre los dos extremos del camino (QUIC, de iroh). Las dos acuerdan sus claves con X25519 y ML-KEM-768, para que ni una computadora cuántica pueda abrir más adelante lo que alguien guarde hoy."
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "It unlocks your notes if you forget the passphrase. It is shown only now, so keep it somewhere safe."
 msgstr "Te permite desbloquear tus notas si olvidas la frase de contraseña. Solo se muestra esta vez, así que guárdala en un lugar seguro."
@@ -2218,6 +2295,11 @@ msgstr "Nombre, de la A a la Z"
 msgid "Name, Z to A"
 msgstr "Nombre, de la Z a la A"
 
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "New Code"
+msgstr "Código nuevo"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/main_frame.cc
 #: core/include/mandua/commands.h
@@ -2310,7 +2392,7 @@ msgid "No"
 msgstr "No"
 
 #: apps/desktop/export.cc
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 msgid "No app could open {0}"
 msgstr "Ninguna aplicación pudo abrir {0}"
 
@@ -2597,6 +2679,11 @@ msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} notas"
 msgid "Now: {0}."
 msgstr "Ahora: {0}."
 
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Number"
+msgstr "Número"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
 msgid "Numbered List"
@@ -2613,6 +2700,10 @@ msgstr "En papel, con tus documentos importantes. No junto a tus dispositivos ni
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "On the Minute"
 msgstr "Avisar a la hora exacta"
+
+#: core/src/sync/computer_connection.cc
+msgid "On the computer, open Mandu'a and choose Connect My Phone. Point the camera of this phone at the code that it shows, and touch the link that appears."
+msgstr "En la computadora, abre Mandu'a y elige Conectar mi teléfono. Apunta la cámara de este teléfono al código que muestra y toca el enlace que aparece."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid ""
@@ -2631,6 +2722,11 @@ msgstr "En el otro dispositivo, abre \"Conectar un dispositivo siempre encendido
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "On this phone, when they are due"
 msgstr "En este teléfono, cuando venzan"
+
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "One moment…"
+msgstr "Un momento…"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
@@ -2682,7 +2778,7 @@ msgstr "Solo manualmente"
 #: apps/desktop/board.cc
 #: apps/desktop/export.cc
 #: apps/desktop/main_frame.cc
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/desktop/trash.cc
 #: apps/remind/notifier.cc
 #: apps/remind/notifier_windows.cc
@@ -2703,6 +2799,10 @@ msgstr "Abrir carpeta"
 #: apps/desktop/tray_windows.cc
 msgid "Open Mandu'a"
 msgstr "Abrir Mandu'a"
+
+#: core/src/sync/phone_connection.cc
+msgid "Open Mandu'a on the phone, choose Connect to My Computer, and type this code. Both have to be on the same Wi-Fi."
+msgstr "Abre Mandu'a en el teléfono, elige Conectar con mi computadora y escribe este código. Ambos tienen que estar en la misma red Wi-Fi."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
@@ -2815,6 +2915,7 @@ msgstr "Papel"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/cli/sync_command.cc
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Passphrase"
@@ -2826,6 +2927,7 @@ msgstr "Repite la frase de contraseña"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/cli/sync_command.cc
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Passphrase or recovery key"
@@ -2855,6 +2957,10 @@ msgstr "Imagen"
 #: core/src/sync/http.cc
 msgid "Plain HTTP would expose the token; use https:// or --allow-http"
 msgstr "HTTP sin cifrar expondría el token; usa https:// o --allow-http"
+
+#: core/src/sync/phone_connection.cc
+msgid "Point the camera of your phone at this code, and touch the link that appears. Both have to be on the same Wi-Fi."
+msgstr "Apunta la cámara de tu teléfono a este código y toca el enlace que aparece. Ambos tienen que estar en la misma red Wi-Fi."
 
 #: apps/cli/sync_command.cc
 msgid "Press Enter once you have saved it."
@@ -2900,10 +3006,14 @@ msgid "Previous month"
 msgstr "Mes anterior"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "Print it and keep it on paper. Then delete the file."
 msgstr "Imprímela y guárdala en papel. Después borra el archivo."
+
+#: apps/desktop/phone_dialog.cc
+msgid "QR code"
+msgstr "Código QR"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
@@ -2961,7 +3071,7 @@ msgstr "Recientes"
 msgid "Recent notes"
 msgstr "Notas recientes"
 
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 msgid "Recovery key copied"
 msgstr "Se copió la clave de recuperación"
 
@@ -3093,6 +3203,7 @@ msgid "Reopen Closed Tab"
 msgstr "Reabrir pestaña cerrada"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Repeat the passphrase"
@@ -3191,13 +3302,13 @@ msgstr "Fila..."
 msgid "Save"
 msgstr "Guardar"
 
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "Save Recovery Sheet"
 msgstr "Guardar hoja de recuperación"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 msgid "Save Recovery Sheet..."
 msgstr "Guardar hoja de recuperación..."
 
@@ -3226,6 +3337,7 @@ msgstr "Guardar una copia en:"
 msgid "Save the changes to the table?"
 msgstr "¿Guardar los cambios de la tabla?"
 
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 msgid "Save the recovery key first, and say so above."
 msgstr "Primero guarda la clave de recuperación y marca la casilla de arriba."
@@ -3238,6 +3350,7 @@ msgstr "Primero guarda la clave de recuperación y marca la casilla de abajo."
 msgid "Save the recovery key first, and say so."
 msgstr "Primero guarda la clave de recuperación y marca la casilla."
 
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "Save your recovery key"
 msgstr "Guarda tu clave de recuperación"
@@ -3252,7 +3365,7 @@ msgstr "Guardado"
 msgid "Saved in {0}"
 msgstr "Guardado en {0}"
 
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "Saved to {0}"
 msgstr "Guardado en {0}"
@@ -3264,6 +3377,11 @@ msgstr "Se guardó {0}"
 #: apps/desktop/main_frame.cc
 msgid "Saving…"
 msgstr "Guardando…"
+
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Scan It Instead"
+msgstr "Prefiero escanearlo"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
@@ -3420,6 +3538,10 @@ msgstr "Muestra el código para conectarlo"
 #: core/include/mandua/commands.h
 msgid "Sidebar"
 msgstr "Barra lateral"
+
+#: core/src/sync/phone_connection.cc
+msgid "So that only you can add a device. It stays on this computer."
+msgstr "Así solo tú puedes agregar un dispositivo. No sale de esta computadora."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
 #: apps/desktop/table_dialog.cc
@@ -3689,6 +3811,10 @@ msgstr "Eso no es una clave de recuperación"
 msgid "That is not an address"
 msgstr "Eso no es una dirección"
 
+#: core/src/sync/phone_connection.cc
+msgid "That is not the number that the phone shows"
+msgstr "Ese no es el número que muestra el teléfono"
+
 #: core/src/sync/vault.cc
 msgid "That is not the passphrase of your notes"
 msgstr "Esa no es la frase de contraseña de tus notas"
@@ -3718,6 +3844,10 @@ msgstr "Esa tarea ya no está ahí"
 msgid "That task is not there any more. What you wrote can be pasted"
 msgstr "Esa tarea ya no está. Lo que escribiste se puede pegar"
 
+#: core/src/sync/phone_connection.cc
+msgid "That was not the number, three times. Here is a new code, to begin again"
+msgstr "El número no era correcto, tres veces. Aquí tienes un código nuevo para empezar otra vez"
+
 #: core/src/sync/away.cc
 msgid "That your devices connect to a relay, or to each other."
 msgstr "Que tus dispositivos se conectan a un intermediario, o entre sí."
@@ -3745,6 +3875,22 @@ msgstr "No se puede usar el certificado de tu dispositivo siempre encendido"
 #: core/src/sync/http.cc
 msgid "The certificate of your always-on device is not trusted, so nothing was sent. Connect with a code from it instead"
 msgstr "El certificado de tu dispositivo siempre encendido no es de confianza, así que no se envió nada. Conéctate con un código de ese dispositivo"
+
+#: apps/terminal/setup_panel.cc
+msgid "The code does not fit here. Make the window larger, or type it instead."
+msgstr "El código no cabe aquí. Agranda la ventana o escríbelo."
+
+#: core/src/sync/pairing.cc
+msgid "The code is not complete, or a letter is another. Look at it again"
+msgstr "El código no está completo o tiene una letra equivocada. Revísalo"
+
+#: core/src/sync/computer_connection.cc
+msgid "The code leads to a computer of this Wi-Fi, at {0}. Go on only if you see the code on your own computer."
+msgstr "El código lleva a una computadora de esta red Wi-Fi, en {0}. Sigue solo si ves el código en tu propia computadora."
+
+#: core/src/sync/pairing.cc
+msgid "The computer did not let this device in"
+msgstr "La computadora no dejó entrar a este dispositivo"
 
 #: core/src/sync/connection.cc
 msgid "The connection code is not complete; copy all of it"
@@ -3807,9 +3953,14 @@ msgid "The notes folder is not a folder"
 msgstr "El lugar de las notas no es una carpeta"
 
 #: apps/cli/sync_command.cc
+#: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
 msgid "The passphrases differ"
 msgstr "Las frases de contraseña no coinciden"
+
+#: core/src/sync/phone_connection.cc
+msgid "The phone went away before it was connected. Here is a new code, to begin again"
+msgstr "El teléfono se fue antes de quedar conectado. Aquí tienes un código nuevo para empezar otra vez"
 
 #: core/src/sync/away.cc
 msgid "The relay sees the internet address of your devices, when they connect and how much they send. It is run by n0, the makers of iroh, which Mandu'a uses for this."
@@ -3867,6 +4018,10 @@ msgstr "No necesitas una cuenta y no se nos envía nada. Si pierdes este teléfo
 msgid "There is no account, and nothing is sent to us. Notes are ordinary files in a folder of this computer."
 msgstr "No necesitas una cuenta y no se nos envía nada. Las notas son archivos comunes en una carpeta de esta computadora."
 
+#: core/src/sync/phone_connection.cc
+msgid "There is no code now, as the last one was not used in time."
+msgstr "Ahora no hay ningún código, porque el último no se usó a tiempo."
+
 #: apps/pdf/pdf_command.cc
 #: core/src/copy.cc
 #: core/src/notes_folder.cc
@@ -3878,6 +4033,7 @@ msgstr "No existe la carpeta {0}"
 msgid "There is no folder {0}. Create it? [y/N]"
 msgstr "No existe la carpeta {0}. ¿Crearla? [s/N]"
 
+#: core/src/sync/home_server.cc
 #: core/src/sync/state.cc
 msgid "There is no lasting place here for the key to the notes. Start Mandu'a with its own commands"
 msgstr "Aquí no hay un lugar permanente para guardar la clave de las notas. Inicia Mandu'a con sus propios comandos"
@@ -3950,14 +4106,31 @@ msgstr "Lo que está en la papelera se borra después de {0} días, con una sema
 msgid "This changed meanwhile, here or on another device. Now it says: {0}"
 msgstr "Esto cambió mientras tanto, aquí o en otro dispositivo. Ahora dice: {0}"
 
+#: core/src/sync/pairing.cc
+msgid "This code is not of a computer in your network"
+msgstr "Este código no es de una computadora de tu red"
+
 #: core/src/sync/setup.cc
 msgid "This code was used already, or is more than a day old. Open Add Another Device on a device that is connected, to get a new one"
 msgstr "Este código ya se usó o tiene más de un día. Abre Agregar otro dispositivo en un dispositivo conectado para obtener uno nuevo"
+
+#: core/src/sync/pairing.cc
+msgid "This code was used or is old. Ask for a new one"
+msgstr "Este código ya se usó o ha caducado. Pide uno nuevo"
 
 #: apps/cli/status_command.cc
 #: apps/desktop/welcome_panel.cc
 msgid "This computer"
 msgstr "Esta computadora"
+
+#: core/src/sync/home_server.cc
+#: core/src/sync/pairing.cc
+msgid "This computer is not in a local network"
+msgstr "Esta computadora no está en una red local"
+
+#: core/src/sync/phone_connection.cc
+msgid "This computer is not in a local network. Connect it to the same Wi-Fi as your phone"
+msgstr "Esta computadora no está en una red local. Conéctala a la misma red Wi-Fi que tu teléfono"
 
 #: core/src/sync/away.cc
 #: core/src/sync/devices.cc
@@ -4053,6 +4226,10 @@ msgstr "Esta nota es de solo lectura"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
 msgid "This phone"
 msgstr "Este teléfono"
+
+#: core/src/sync/computer_connection.cc
+msgid "This phone is connected already"
+msgstr "Este teléfono ya está conectado"
 
 #: apps/terminal/tui.cc
 msgid "This task can only be ticked in the editor"
@@ -4196,13 +4373,26 @@ msgstr "Activar"
 msgid "Type It"
 msgstr "Escribir"
 
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Type It Instead"
+msgstr "Prefiero escribirlo"
+
 #: apps/desktop/date_dialog.cc
 msgid "Type a date, such as fri 9pm, in 3 days or 14 jan"
 msgstr "Escribe una fecha: vie 21:00, en 3 días o 14 ene"
 
+#: core/src/sync/phone_connection.cc
+msgid "Type the number that the phone shows"
+msgstr "Escribe el número que muestra el teléfono"
+
 #: core/src/recovery_sheet.cc
 msgid "Type this key where it asks for the passphrase."
 msgstr "Escribe esta clave donde pide la frase de contraseña."
+
+#: core/src/sync/computer_connection.cc
+msgid "Type this number on your computer"
+msgstr "Escribe este número en tu computadora"
 
 #: apps/desktop/main_frame.cc
 msgid "U restore    Space mark    Delete erase    Esc notes"
@@ -4263,6 +4453,11 @@ msgstr "Próximas"
 #: apps/terminal/setup_panel.cc
 msgid "Use It"
 msgstr "Usarlo"
+
+#: apps/desktop/welcome_panel.cc
+#: apps/terminal/tui.cc
+msgid "Use It with My Phone..."
+msgstr "Usarlo con mi teléfono..."
 
 #: apps/desktop/notes_place.cc
 msgid "Use This Folder"
@@ -4333,6 +4528,10 @@ msgstr "Modo Vim"
 #: apps/terminal/tui.cc
 msgid "Vim mode"
 msgstr "Modo Vim"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Waiting for the number…"
+msgstr "Esperando el número…"
 
 #: core/src/trash_view.cc
 msgid "Was in no folder"
@@ -4409,6 +4608,10 @@ msgstr "Windows no permite este nombre."
 msgid "Windows does not let Mandu'a change what starts with it"
 msgstr "Windows no permite que Mandu'a cambie lo que se abre al iniciar sesión"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "With nothing else, on the same Wi-Fi"
+msgstr "Sin nada más, en la misma red Wi-Fi"
+
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "Without text it is removed"
@@ -4419,9 +4622,17 @@ msgstr "Sin texto se quita"
 msgid "Word wrap"
 msgstr "Ajuste de línea"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Yes, Connect"
+msgstr "Sí, conectar"
+
 #: core/src/tasks_view.cc
 msgid "Yesterday"
 msgstr "Ayer"
+
+#: core/src/sync/computer_connection.cc
+msgid "You are connected"
+msgstr "Todo conectado"
 
 #: core/src/sync/away.cc
 msgid "You can change this whenever you want, in Devices, on any of them."
@@ -4539,6 +4750,10 @@ msgstr "Tu dispositivo siempre encendido envió un nombre de archivo no seguro"
 msgid "Your always-on device sent something that cannot be read"
 msgstr "Tu dispositivo siempre encendido envió algo que no se puede leer"
 
+#: core/src/sync/pairing.cc
+msgid "Your computer does not answer. See that both are on the same Wi-Fi"
+msgstr "Tu computadora no responde. Comprueba que ambos estén en la misma red Wi-Fi"
+
 #: core/src/sync/away.cc
 msgid "Your devices"
 msgstr "Tus dispositivos"
@@ -4556,6 +4771,10 @@ msgstr "Tus notas y tareas se quedan contigo"
 #: apps/terminal/setup_panel.cc
 msgid "Your notes are being encrypted, one moment."
 msgstr "Se están cifrando tus notas. Espera un momento."
+
+#: core/src/sync/phone_connection.cc
+msgid "Your notes are going to it now. Changes pass between both while this computer is on and Mandu'a is running."
+msgstr "Tus notas ya van hacia él. Los cambios pasan entre ambos mientras esta computadora esté encendida y Mandu'a esté en marcha."
 
 #: apps/cli/main.cc
 msgid "Your notes are now those in {0}."
@@ -4576,6 +4795,10 @@ msgstr "Tu carpeta de notas no está aquí"
 msgid "Your notes stay here and go nowhere else. You can connect another device any day."
 msgstr "Tus notas se guardan aquí y en ningún otro lugar. Puedes conectar otro dispositivo cuando quieras."
 
+#: core/src/sync/computer_connection.cc
+msgid "Your notes will be on both. If both have notes, they will be combined, and nothing is deleted."
+msgstr "Tus notas estarán en las dos. Si ambas tienen notas, se combinarán y no se borrará nada."
+
 #: core/src/sync/status.cc
 msgid "Your notes will synchronize at home, as you chose. If you are there, your always-on device may be off."
 msgstr "Tus notas se sincronizarán en casa, como elegiste. Si estás ahí, tal vez tu dispositivo siempre encendido esté apagado."
@@ -4591,6 +4814,10 @@ msgstr "Tus notas."
 #: apps/desktop/staying.cc
 msgid "Your other devices stay up to date with this computer while it runs, also with its window closed. To see it again, use its icon beside those of the system, or open it as always. You can change this in the settings."
 msgstr "Mientras Mandu'a siga en segundo plano, tus otros dispositivos se mantendrán al día con esta computadora, aunque la ventana esté cerrada. Para volver a verla, usa el ícono de Mandu'a, junto a los del sistema, o abre la aplicación como siempre. Puedes cambiar esto en la configuración."
+
+#: core/src/sync/phone_connection.cc
+msgid "Your phone is connected"
+msgstr "Tu teléfono está conectado"
 
 #: apps/desktop/settings_dialog.cc
 msgid "Zoom"
@@ -5369,6 +5596,10 @@ msgstr "{0} versión"
 #: core/src/note_versions.cc
 msgid "{0} versions"
 msgstr "{0} versiones"
+
+#: core/src/sync/phone_connection.cc
+msgid "{0} wants to connect. If your phone shows no number, it is not yours that asks: cancel."
+msgstr "{0} quiere conectarse. Si tu teléfono no muestra ningún número, no es el tuyo el que lo pide: cancela."
 
 #: core/src/sync/status.cc
 msgid "{0} was deleted on another device. It is in the trash"

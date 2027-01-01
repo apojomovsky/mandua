@@ -105,8 +105,8 @@ mkdir -p "$notes"
 printf '# Balcony\n' >"$notes/Balcony.md"
 printf '# Boiler\n' >"$notes/Boiler.md"
 start
-# From the button that starts, which has the keyboard, to the next.
-key Tab space
+# From the button that starts, which has the keyboard, past the one of the phone.
+key Tab Tab space
 eventually xdotool search --onlyvisible --name '^Choose the folder of your notes$'
 sleep 0.5
 xdotool type --delay 20 "$notes"

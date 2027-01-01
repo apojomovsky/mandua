@@ -21,6 +21,8 @@ class WelcomePanel : public wxPanel {
   struct Handlers {
     /** @brief The notes stay on this computer. */
     std::function<void()> start;
+    /** @brief They are to be on the phone too. */
+    std::function<void()> phone;
     /** @brief There is a folder with notes to use. */
     std::function<void()> folder;
     /** @brief The notes are on other devices already. */
@@ -51,6 +53,7 @@ class WelcomePanel : public wxPanel {
   wxStaticText* about_;
   wxWindow* picture_;
   wxButton* start_;
+  wxButton* phone_;
   std::vector<wxButton*> links_;
   wxBoxSizer* column_;
 };

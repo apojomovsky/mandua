@@ -15,6 +15,8 @@
 
 namespace mandua::gui {
 
+class RecoveryPage;
+
 /** @brief Connects a notes directory to a server, step by step. */
 class SyncDialog : public wxDialog {
  public:
@@ -42,7 +44,6 @@ class SyncDialog : public wxDialog {
   void Swap();
   void Leave();
   void Say(const wxString& text, bool warning);
-  void SaveSheet();
 
   const std::filesystem::path root_;
   const std::function<void()> configured_;
@@ -60,7 +61,7 @@ class SyncDialog : public wxDialog {
   wxPanel* address_page_;
   wxPanel* unlock_page_;
   wxPanel* create_page_;
-  wxPanel* recovery_page_;
+  RecoveryPage* recovery_page_;
   wxCheckBox* stay_ = nullptr;
   wxTextCtrl* code_;
   wxTextCtrl* url_;
@@ -69,8 +70,6 @@ class SyncDialog : public wxDialog {
   wxTextCtrl* secret_;
   wxTextCtrl* passphrase_;
   wxTextCtrl* repeated_;
-  wxTextCtrl* recovery_;
-  wxCheckBox* saved_;
   wxStaticText* status_;
   wxButton* swap_;
   wxButton* cancel_;

@@ -118,6 +118,10 @@
   too, through a relay that cannot read your notes, or only at home. *Devices* changes it.
 - If you accepted a relay, a new device can be connected while you are away from home too.
 - To synchronize away from home you can use [a relay of your own](docs/relay.md).
+- **Connect your phone to your computer with the camera, without a server.** On the computer choose
+  *Connect My Phone*, point the camera of the phone at the code, and type the number that the phone
+  shows. Changes pass between both while the computer is on and Mandu'a runs.
+- On the desktop, the recovery key is seen whole when you save it.
 
 ## 0.1.1
 

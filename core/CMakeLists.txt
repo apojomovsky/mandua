@@ -4,6 +4,10 @@ find_package(httplib CONFIG REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
+if(NOT ANDROID)
+  # Only computers show codes.
+  find_package(unofficial-nayuki-qr-code-generator CONFIG REQUIRED)
+endif()
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
 # Versions as installed by vcpkg; test and build tools are left out.
 file(GLOB packages RELATIVE "${VCPKG_INSTALLED_DIR}/vcpkg/info"
@@ -56,14 +60,18 @@ target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_CURRENT_B
 target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
 target_compile_features(mandua_core PUBLIC cxx_std_20)
 target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3 md4c::md4c)
+if(NOT ANDROID)
+  target_sources(mandua_core PRIVATE src/qr.cc)
+  target_link_libraries(mandua_core PRIVATE unofficial::nayuki-qr-code-generator::nayuki-qr-code-generator)
+endif()
 if(MSVC)
   target_compile_options(mandua_core PRIVATE /W4 /WX)
 else()
   target_compile_options(mandua_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/changes.cc src/sync/connection.cc src/sync/connections.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/http.cc
-            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/away.cc src/sync/reach.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
+add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/changes.cc src/sync/connection.cc src/sync/connections.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/finder.cc src/sync/home_server.cc src/sync/http.cc
+            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/pairing.cc src/sync/phone_connection.cc src/sync/computer_connection.cc src/sync/away.cc src/sync/reach.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
             src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc src/sync/versions.cc)
 target_include_directories(mandua_sync PRIVATE src)
 target_include_directories(mandua_sync SYSTEM PRIVATE "${REACH_INCLUDE}")
@@ -93,6 +101,9 @@ target_compile_features(mandua_shared INTERFACE cxx_std_20)
 target_link_libraries(mandua_shared PUBLIC Threads::Threads
                       PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3 md4c::md4c
                               httplib::httplib OpenSSL::SSL OpenSSL::Crypto)
+if(NOT ANDROID)
+  target_link_libraries(mandua_shared PRIVATE unofficial::nayuki-qr-code-generator::nayuki-qr-code-generator)
+endif()
 if(UNIX AND NOT APPLE AND NOT ANDROID)
   target_link_options(mandua_shared PRIVATE
                       "LINKER:--exclude-libs,ALL,-Bsymbolic-functions,--no-undefined")
@@ -124,6 +135,9 @@ if(BUILD_TESTING)
   target_include_directories(mandua_test_support PUBLIC tests)
   target_link_libraries(mandua_test_support PUBLIC mandua_shared Catch2::Catch2WithMain)
   file(GLOB tests CONFIGURE_DEPENDS tests/*_test.cc)
+  if(ANDROID)
+    list(FILTER tests EXCLUDE REGEX "/qr_test\\.cc$")
+  endif()
   add_executable(mandua_core_tests ${tests})
   target_include_directories(mandua_core_tests PRIVATE src)
   target_link_libraries(mandua_core_tests PRIVATE mandua_test_support mandua_diagram

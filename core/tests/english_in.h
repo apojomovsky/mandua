@@ -35,6 +35,11 @@ inline std::vector<std::string> EnglishIn(std::string_view screen) {
       if (letter(text.front()) && at > 0 && letter(screen[at - 1])) continue;
       // The name of a key, such as `Alt+Home`.
       if (at > 0 && screen[at - 1] == '+') continue;
+      // Inside the name of a library, such as `qr-code-generator`.
+      if (at > 0 && screen[at - 1] == '-' && end < screen.size() &&
+          screen[end] == '-') {
+        continue;
+      }
       if (letter(text.back()) && end < screen.size() && letter(screen[end])) {
         continue;
       }
