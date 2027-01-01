@@ -75,7 +75,10 @@ android {
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
         val computer = rootProject.file(providers.gradleProperty("mandua.computer").get())
-        it.systemProperty("mandua.library", computer.resolve("libmandua_android.so").path)
+        val library = computer.resolve("libmandua_android.so")
+        it.systemProperty("mandua.library", library.path)
+        // Gradle sees the path by itself, but not that the library is another.
+        it.inputs.file(library).withPathSensitivity(PathSensitivity.NONE)
         it.systemProperty("mandua.fonts", native.resolve("assets/fonts").path)
         it.dependsOn(androidOnComputer)
         it.systemProperty("mandua.pictures", native.resolve("../screenshots/screens").path)
