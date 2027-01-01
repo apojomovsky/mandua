@@ -33,6 +33,8 @@ rm -rf "$trial"
 mkdir -p "$trial/Mandua/fonts"
 x86_64-w64-mingw32-strip -o "$trial/Mandua/mandua-gui.exe" "$build/mandua-gui.exe"
 cp /opt/windows-merman/lib/merman_ffi.dll /opt/windows-reach/lib/mandua_reach.dll "$trial/Mandua/"
+# For the notifications.
+rsvg-convert -w 128 -h 128 assets/icon.svg -o "$trial/Mandua/mandua.png"
 cp /opt/fonts/* "$trial/Mandua/fonts/"
 sh scripts/windows_licences.sh "$build" "$trial/Mandua/licences"
 # What the installer has at its left, twice as big for dense screens.

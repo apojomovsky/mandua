@@ -37,7 +37,6 @@ class SyncTest : Phone() {
         see(By.res("Passphrase or recovery key")).text = "correct horse battery"
         tap("Connect")
         see(By.text("Also when you are away from home?"))
-        picture("away")
         tap("How does this work?")
         see(By.textStartsWith("At home your devices find each other"))
         picture("away_page")
@@ -120,6 +119,11 @@ class SyncTest : Phone() {
         tap("Android · This device")
         see(FIELD).text = "Pocket"
         tap("Rename")
+        see(By.text("Pocket"))
+        tap("Away from home")
+        see(By.text("Now: Only at home."))
+        picture("away")
+        tap("Only at Home")
         see(By.text("Pocket"))
         press("Back")
         press("Back")

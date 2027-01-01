@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -45,10 +46,20 @@ constexpr const char* kPassphrase = "correct horse";
 // Nobody listens there.
 constexpr const char* kNobody = "https://127.0.0.1:1";
 
-// Ends with the test, as its input does.
+// Ends with the test, as its input does. An emulated phone has no such program,
+// and uses the two of the computer that MANDUA_RELAYS names, in turns.
 class Relay {
  public:
   Relay() {
+    if (const char* lent = std::getenv("MANDUA_RELAYS")) {
+      static int turn = 0;
+      const std::string both = lent;
+      const auto comma = both.find(',');
+      REQUIRE(comma != std::string::npos);
+      address_ =
+          turn++ % 2 == 0 ? both.substr(0, comma) : both.substr(comma + 1);
+      return;
+    }
     std::array<int, 2> in = {};
     std::array<int, 2> out = {};
     REQUIRE(pipe(in.data()) == 0);
@@ -71,6 +82,7 @@ class Relay {
   Relay(const Relay&) = delete;
   Relay& operator=(const Relay&) = delete;
   ~Relay() {
+    if (input_ < 0) return;
     close(input_);
     waitpid(child_, nullptr, 0);
   }
@@ -90,6 +102,7 @@ class Listener {
       : relay_(static_cast<std::uint16_t>(
             std::stoi(relay.substr(relay.rfind(':') + 1)))) {
     door_ = socket(AF_INET, SOCK_STREAM, 0);
+    REQUIRE(door_ >= 0);
     auto place = Place(0);
     REQUIRE(bind(door_, reinterpret_cast<sockaddr*>(&place), sizeof(place)) ==
             0);
@@ -157,10 +170,11 @@ class Listener {
         const int in = accept(door_, nullptr, nullptr);
         const int out = socket(AF_INET, SOCK_STREAM, 0);
         const auto place = Place(relay_);
-        if (connect(out, reinterpret_cast<const sockaddr*>(&place),
+        if (in < 0 || out < 0 ||
+            connect(out, reinterpret_cast<const sockaddr*>(&place),
                     sizeof(place)) != 0) {
-          close(in);
-          close(out);
+          if (in >= 0) close(in);
+          if (out >= 0) close(out);
           continue;
         }
         sockets_.insert(sockets_.end(), {in, out});

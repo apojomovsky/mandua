@@ -1,4 +1,4 @@
-// The reminders of tasks in the window, which are for Linux only so far.
+// The reminders of tasks in the window.
 
 #include "mandua/reminders.h"
 
@@ -7,11 +7,8 @@
 #include "mandua/tasks.h"
 
 #include "desktop/main_frame.h"
-
-#ifdef __WXGTK__
 #include "desktop/tray.h"
 #include "remind/notifier.h"
-#endif
 
 namespace mandua::gui {
 
@@ -28,9 +25,17 @@ void MainFrame::OpenReminder(const std::string& tag) {
   if (!board_open_ || HomeOpen()) ShowTasks({});
 }
 
-#ifdef __WXGTK__
-
 void MainFrame::StartReminding() {
+#ifndef __WXGTK__
+  // On Linux, what reminds hears it.
+  listener_ = std::make_unique<Listener>(root_, [this](const std::string& tag) {
+    // Later, as the one that was started waits for the answer.
+    CallAfter([this, tag] {
+      ComeBack("");
+      if (!tag.empty()) OpenReminder(tag);
+    });
+  });
+#endif
   remind::Handlers handlers;
   handlers.save = [this] {
     return documents_->SaveAll();
@@ -50,22 +55,5 @@ void MainFrame::StartReminding() {
 void MainFrame::CheckReminders() {
   if (notifier_) notifier_->Check();
 }
-
-#else
-
-void MainFrame::StartReminding() {
-  // Nothing reminds yet, but the app can be started again.
-  listener_ = std::make_unique<Listener>(root_, [this](const std::string& tag) {
-    // Later, as the one that was started waits for the answer.
-    CallAfter([this, tag] {
-      ComeBack("");
-      if (!tag.empty()) OpenReminder(tag);
-    });
-  });
-}
-
-void MainFrame::CheckReminders() {}
-
-#endif
 
 }  // namespace mandua::gui
