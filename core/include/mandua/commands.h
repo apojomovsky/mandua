@@ -257,15 +257,12 @@ inline constexpr CommandInfo kCommands[] = {
      {App::kPhone, "Checkboxes are tapped there"}},
     {CommandId::kPalette,
      "Command Palette",
-     {App::kPhone, "Without a keyboard, menus are faster"}},
+     {App::kPhone, "Its menus have them all"}},
     {CommandId::kPreview, "Toggle Preview", {}, Mark("Preview")},
     {CommandId::kSidePreview, "Preview to the Side", kOneNote,
      Mark("Preview to the Side")},
     {CommandId::kDiagrams, "Show Diagrams"},
-    {CommandId::kToggleSidebar,
-     "Toggle Sidebar",
-     {App::kPhone, "The list of notes is a screen of its own"},
-     Mark("Sidebar")},
+    {CommandId::kToggleSidebar, "Toggle Sidebar", {}, Mark("Sidebar")},
     {CommandId::kFocusSidebar,
      "Focus Sidebar",
      {App::kPhone, "The list of notes is a screen of its own"}},
@@ -373,6 +370,89 @@ void ForEachMenu(App app, Begin begin, Add add) {
  */
 [[nodiscard]] constexpr std::string_view CommandTitle(CommandId id) {
   return kCommands[static_cast<std::size_t>(id)].title;
+}
+
+/** @brief The keys of a command. */
+struct CommandKey {
+  /** @brief Which one. */
+  CommandId id;
+  /** @brief Its keys, with a blank between those pressed in turn. */
+  const char* keys;
+};
+
+/** @brief The keys of the desktop and of a phone with a keyboard.
+ *
+ * Those of the terminal are its own, as it cannot tell some of these.
+ */
+inline constexpr CommandKey kCommandKeys[] = {
+    {CommandId::kNewNote, "Ctrl+N"},
+    {CommandId::kNewTask, "Alt+N"},
+    {CommandId::kSave, "Ctrl+S"},
+    {CommandId::kRename, "F2"},
+    {CommandId::kContainingFolder, "Shift+Alt+R"},
+    {CommandId::kTrash, "Ctrl+Shift+D"},
+    {CommandId::kCloseTab, "Ctrl+W"},
+    {CommandId::kCloseAll, "Ctrl+K Ctrl+W"},
+    {CommandId::kReopen, "Ctrl+Shift+T"},
+    {CommandId::kQuit, "Ctrl+Q"},
+    {CommandId::kUndo, "Ctrl+Z"},
+    {CommandId::kRedo, "Ctrl+Y"},
+    {CommandId::kCut, "Ctrl+X"},
+    {CommandId::kCopy, "Ctrl+C"},
+    {CommandId::kPaste, "Ctrl+V"},
+    {CommandId::kSelectAll, "Ctrl+A"},
+    {CommandId::kFind, "Ctrl+F"},
+    {CommandId::kReplace, "Ctrl+H"},
+    {CommandId::kSearch, "Ctrl+Shift+F"},
+    {CommandId::kText, "Ctrl+T 0"},
+    {CommandId::kTitle, "Ctrl+T 1"},
+    {CommandId::kSubtitle, "Ctrl+T 2"},
+    {CommandId::kSection, "Ctrl+T 3"},
+    {CommandId::kBold, "Ctrl+T B"},
+    {CommandId::kItalic, "Ctrl+T I"},
+    {CommandId::kCode, "Ctrl+T K"},
+    {CommandId::kLink, "Ctrl+T W"},
+    {CommandId::kBullets, "Ctrl+T L"},
+    {CommandId::kNumbers, "Ctrl+T N"},
+    {CommandId::kTasks, "Ctrl+T C"},
+    {CommandId::kIndent, "Tab"},
+    {CommandId::kOutdent, "Shift+Tab"},
+    {CommandId::kSetDate, "Ctrl+E"},
+    {CommandId::kQuote, "Ctrl+T Q"},
+    {CommandId::kTable, "Ctrl+T T"},
+    {CommandId::kToggleTask, "Ctrl+T X"},
+    {CommandId::kPalette, "Ctrl+Shift+P"},
+    {CommandId::kPreview, "Alt+P"},
+    {CommandId::kSidePreview, "Alt+V"},
+    {CommandId::kToggleSidebar, "Ctrl+B"},
+    {CommandId::kFocusSidebar, "Ctrl+Shift+E"},
+    {CommandId::kBacklinks, "Ctrl+Shift+B"},
+    {CommandId::kSplitRight, "Ctrl+\\"},
+    {CommandId::kNextPane, "F6"},
+    {CommandId::kZoomIn, "Ctrl+="},
+    {CommandId::kZoomOut, "Ctrl+-"},
+    {CommandId::kZoomReset, "Ctrl+0"},
+    {CommandId::kSettings, "Ctrl+,"},
+    {CommandId::kQuickOpen, "Ctrl+P"},
+    {CommandId::kHome, "Alt+Home"},
+    {CommandId::kTaskLists, "Ctrl+G"},
+    {CommandId::kTrashView, "Alt+Delete"},
+    {CommandId::kFollowLink, "F12"},
+    {CommandId::kNextTab, "Ctrl+PgDn"},
+    {CommandId::kPreviousTab, "Ctrl+PgUp"},
+    {CommandId::kMoveTabLeft, "Ctrl+Shift+PgUp"},
+    {CommandId::kMoveTabRight, "Ctrl+Shift+PgDn"},
+};
+
+/** @brief Gets the keys of a command, as they are shown.
+ * @param id Command.
+ * @return Such as `Ctrl+Shift+F`, or empty if it has none.
+ */
+[[nodiscard]] constexpr const char* CommandKeys(CommandId id) {
+  for (const auto& [command, keys] : kCommandKeys) {
+    if (command == id) return keys;
+  }
+  return "";
 }
 
 /** @brief Checks at compile time that an app has the commands it should.

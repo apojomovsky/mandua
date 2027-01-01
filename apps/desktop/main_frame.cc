@@ -882,7 +882,7 @@ void MainFrame::RefreshBacklinks() {
 wxWindow* MainFrame::BuildEmptyState(wxWindow* parent) {
   const auto offer = [this](const wxString& label, CommandId id) {
     const Command& command = CommandOf(id);
-    return EmptyPanel::Offer{label, command.shortcut, [this, &command] {
+    return EmptyPanel::Offer{label, command.Shortcut(), [this, &command] {
                                Run(command);
                              }};
   };
@@ -948,7 +948,7 @@ void MainFrame::LayoutContent() {
 
 wxString MainFrame::Hint(CommandId id) {
   const Command& command = CommandOf(id);
-  const wxString keys(command.shortcut);
+  const wxString keys(command.Shortcut());
   return Title(command) + (keys.empty() ? keys : " (" + keys + ")");
 }
 
@@ -2114,8 +2114,8 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
   // swallow them before the menu bar sees them.
   for (const Command& command : Commands()) {
     wxAcceleratorEntry accelerator;
-    if (command.shortcut[0] != '\0' &&
-        accelerator.FromString(wxString("\t") + command.shortcut) &&
+    if (command.Shortcut()[0] != '\0' &&
+        accelerator.FromString(wxString("\t") + command.Shortcut()) &&
         accelerator.GetKeyCode() == key &&
         accelerator.GetFlags() == event.GetModifiers()) {
       return Run(command);

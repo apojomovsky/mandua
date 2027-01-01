@@ -10,9 +10,10 @@ under the same names, so that none falls behind unnoticed.
 ## One list
 
 `mandua/commands.h` names every command. Each app connects them to what they do
-and to its own keys. An app may lack a command only if the list says why. The
-build fails when a command is missing without a reason, or present despite one; for the
-Android app, whose names are in Kotlin, a test does.
+and to its keys. Those of the desktop are there too, and a phone with a keyboard connected has the
+same; the terminal has its own where it cannot tell some of them. An app may lack a command
+only if the list says why. The build fails when a command is missing without a reason, or
+present despite one; for the Android app, whose names are in Kotlin, a test does.
 
 The reason is that the command makes no sense there, such as zoom in a terminal or tabs on
 a phone. One that is still to be done has to say so with *so far*; today there is none.

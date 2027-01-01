@@ -60,7 +60,19 @@ folding phones, it is arranged as on a computer:
   formats above the keyboard and the sheets from below.
 - Turning the tablet or changing the window keeps the note, the cursor and what was typed.
 - Narrower, as a tablet upright, all is as on a phone.
-- Left out for now: tabs, notes side by side, and the keys of the desktop with a keyboard connected.
+- Left out for now: tabs, and notes side by side.
+
+## With a keyboard connected
+
+- The keys of the desktop do the same, for each command that the phone has. They come from
+  `mandua/commands.h`, and are not written again for the phone.
+- They go first to the row where the arrows are, then to the app, and what nobody takes to the text.
+  `Ctrl+Z` and `Ctrl+Y` belong to where one is writing.
+- In the lists, the arrows move, `Enter` opens and `M` moves to another folder or list. `Space` ticks a
+  task, `Ctrl+Enter` opens its note and `Delete` deletes it; it marks a note. `Ctrl+G` leaves the
+  arrows on the first task.
+- Nothing on the screen names the keys, as most people have no keyboard there. The guide does.
+- Left out: the palette, as the menus have all commands, and Vim.
 
 ## Behaviour
 
