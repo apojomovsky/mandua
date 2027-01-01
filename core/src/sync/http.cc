@@ -1095,6 +1095,8 @@ void HttpServer::Stop() {
   }
   impl_->changed.notify_all();
   impl_->server->stop();
+  // It would otherwise wait for those that are open and say nothing.
+  impl_->connections.CloseAll();
 }
 
 void HttpServer::WaitUntilReady() {

@@ -55,6 +55,9 @@ class Connections {
    */
   void Close(const std::string& who);
 
+  /** @brief Closes all that there are and that come, as the server ends. */
+  void CloseAll();
+
  private:
   static int Index();
   static void Forget(void* parent, void* self, CRYPTO_EX_DATA* data, int index,
@@ -76,6 +79,7 @@ class Connections {
   const std::size_t each_;
   std::mutex mutex_;
   std::condition_variable left_;
+  bool ending_ = false;
   std::list<Newcomer> inside_;
   std::map<std::string, std::list<const SSL*>> known_;
 };

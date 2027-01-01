@@ -173,3 +173,23 @@ TEST_CASE("a device finds the computer again when its address changes",
   CHECK(sync::LoadConfig(phone.Path())->server.url ==
         "https://" + network + port);
 }
+
+TEST_CASE("serving ends at once, also with devices connected", "[sync]") {
+  const TemporaryDirectory computer;
+  auto server = Begin(computer.Path());
+  const auto config = sync::LoadConfig(computer.Path()).value();
+  const auto idle = sync::Connect(config.server);
+  CHECK(idle->Vault());
+  const auto waits = sync::Connect(config.server);
+  std::thread waiting([&waits] {
+    try {
+      static_cast<void>(waits->WaitForChange(1000));
+    } catch (const std::exception&) {
+      // It was cut off.
+    }
+  });
+  const auto before = std::chrono::steady_clock::now();
+  server.reset();
+  CHECK(std::chrono::steady_clock::now() - before < 2s);
+  waiting.join();
+}
