@@ -54,15 +54,19 @@ class WideTest : Screen() {
         type("Sow and water")
         rule.runOnUiThread { editor.setSelection(3) }
         val before = editor
+        assertTrue(rule.runOnUiThread<Boolean> { editor.isFocused })
         RuntimeEnvironment.setQualifiers("+w800dp-h1280dp-port")
         gone(tagged("notes"))
         says("Sow and water")
         assertTrue(before === editor)
+        // Whoever goes on typing does not have to touch it again.
+        assertTrue(rule.runOnUiThread<Boolean> { editor.isFocused })
         assertEquals(3, rule.runOnUiThread<Int> { editor.selectionStart })
         RuntimeEnvironment.setQualifiers("+w1280dp-h800dp-land")
         see(tagged("notes"))
         says("Sow and water")
         assertEquals(3, rule.runOnUiThread<Int> { editor.selectionStart })
+        assertTrue(rule.runOnUiThread<Boolean> { editor.isFocused })
     }
 
     @Test

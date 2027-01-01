@@ -159,7 +159,10 @@ class NotesTest : Phone() {
         type("across")
         try {
             device.setOrientationLeft()
-            says("across")
+            until("the note moved beside the list") {
+                editor.visibleBounds.left > device.displayWidth / 5
+            }
+            until("the keyboard is still for the note") { editor.isFocused }
             type(" and back")
             says("across and back")
         } finally {
