@@ -56,6 +56,8 @@ constexpr std::size_t kCodeLetters = ((kCodeBytes + 1) * 8 + 4) / 5;
 constexpr std::size_t kGroup = 5;
 constexpr int kMistakes = 3;
 constexpr std::size_t kLongestName = 200;
+// In letters.
+constexpr std::size_t kShownName = 40;
 constexpr std::size_t kLongestRequest = 16384;
 // Of the computer, while it shows a code. Whoever says nothing leaves threads
 // for the phone, and more than those that wait are closed.
@@ -68,12 +70,43 @@ char Check(std::string_view bytes) {
   return Hash(bytes, "mandua pairing code").front();
 }
 
-std::string Name(std::string name) {
+// Whether it does something to the text around it instead of being seen: orders
+// for a terminal, ends of lines, and what turns or hides.
+bool Disturbs(char32_t code) {
+  return code < 0x20 || (code >= 0x7f && code < 0xa0) || code == 0x61c ||
+         (code >= 0x200b && code <= 0x200f) ||
+         (code >= 0x2028 && code <= 0x202e) ||
+         (code >= 0x2060 && code <= 0x206f) || code == 0xfeff ||
+         (code >= 0xe0000 && code < 0xe0080);
+}
+
+// What a stranger says that it is called, fit to be shown in a question.
+std::string Name(const std::string& name) {
   if (name.size() > kLongestName) throw std::invalid_argument("name");
-  std::erase_if(name, [](unsigned char c) {
-    return c < ' ' || c == 0x7f;
-  });
-  return name;
+  std::string shown;
+  std::size_t letters = 0;
+  for (std::size_t at = 0; at < name.size() && letters < kShownName;) {
+    const auto first = static_cast<unsigned char>(name[at]);
+    std::size_t size = 1;
+    if (first >= 0xf0) {
+      size = 4;
+    } else if (first >= 0xe0) {
+      size = 3;
+    } else if (first >= 0xc0) {
+      size = 2;
+    }
+    const auto letter = std::string_view(name).substr(at, size);
+    at += size;
+    // JSON brings only whole letters.
+    char32_t code = size == 1 ? first : first & (0x7fU >> size);
+    for (const unsigned char c : letter.substr(1)) {
+      code = (code << 6U) | (c & 0x3fU);
+    }
+    if (Disturbs(code)) continue;
+    shown += letter;
+    ++letters;
+  }
+  return shown;
 }
 
 bool Same(std::string_view a, std::string_view b) {

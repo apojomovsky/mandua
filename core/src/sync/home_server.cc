@@ -29,6 +29,10 @@ constexpr const char* kServes = "serves";
 constexpr const char* kPort = "serves_port";
 constexpr std::string_view kHere = "https://127.0.0.1:";
 
+std::string UrlHere(int port) {
+  return std::string(kHere) + std::to_string(port);
+}
+
 std::filesystem::path DataOf(const std::string& name) {
   return CurrentPlaces().state / "served" / name;
 }
@@ -97,8 +101,7 @@ ServerAccess AsOthersReach(const std::filesystem::path& root,
                            ServerAccess access) {
   // An always-on device may be in this computer too, for other folders of it.
   const auto served = FindServed(root);
-  if (!served ||
-      access.url != std::string(kHere) + std::to_string(served->port)) {
+  if (!served || access.url != UrlHere(served->port)) {
     return access;
   }
   const auto address = AddressHere();
@@ -170,10 +173,11 @@ std::unique_ptr<HomeServer> HomeServer::Create(
 std::unique_ptr<HomeServer> HomeServer::Resume(
     const std::filesystem::path& root) {
   const auto config = LoadConfig(root);
-  // It may use an always-on device since.
-  if (!config || !config->server.url.starts_with(kHere)) return nullptr;
   const auto served = FindServed(root);
-  if (!served) return nullptr;
+  // It may use an always-on device since.
+  if (!config || !served || config->server.url != UrlHere(served->port)) {
+    return nullptr;
+  }
   try {
     return Start(root, served->name, served->port);
   } catch (const Busy&) {
@@ -181,10 +185,14 @@ std::unique_ptr<HomeServer> HomeServer::Resume(
   }
 }
 
+bool HomeServer::Serves(const ServerAccess& access) const {
+  return access.url == UrlHere(impl_->port);
+}
+
 ServerAccess HomeServer::Invite() {
   const auto invitation = NewInvitation();
   impl_->store.Invite(invitation);
-  return {std::string(kHere) + std::to_string(impl_->port), invitation, false,
+  return {UrlHere(impl_->port), invitation, false,
           Fingerprint(impl_->identity)};
 }
 

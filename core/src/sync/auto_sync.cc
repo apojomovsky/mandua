@@ -49,6 +49,8 @@ Job DeviceJob(const std::filesystem::path& root) {
             const auto config = LoadConfig(root);
             if (!config)
               throw std::runtime_error(Tr("Synchronization is not set up"));
+            // The folder may have gone to another.
+            if (*served && !(*served)->Serves(config->server)) served->reset();
             // Another program may have been doing it until now.
             if (!*served) *served = HomeServer::Resume(root);
             return Synchronize(root, Use(*connection, Connect(config->server)),
