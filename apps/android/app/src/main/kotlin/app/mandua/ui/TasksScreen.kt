@@ -1,5 +1,6 @@
 package app.mandua.ui
 
+import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -44,10 +45,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -102,8 +107,12 @@ fun TasksScreen(actions: Actions) {
         }
         if (!wide) Lists(board) { model.showTasks(it) }
         Pulled(actions) {
+            val begin = board.rows.indexOfFirst { it.kind == "task" }
+            ArrowsBegin(actions, begin >= 0)
             LazyColumn(Modifier.fillMaxSize().testTag("tasks")) {
-                itemsIndexed(board.rows) { i, row -> BoardRow(actions, i, row) { wanted = it } }
+                itemsIndexed(board.rows) { i, row ->
+                    BoardRow(actions, i, row, first = i == begin) { wanted = it }
+                }
             }
         }
         OutlinedTextField(
@@ -126,6 +135,21 @@ fun TasksScreen(actions: Actions) {
     Dialogs(actions, wanted) { wanted = null }
 }
 
+/** After coming with a key, the arrows are on the first task. */
+@Composable
+private fun ArrowsBegin(actions: Actions, tasks: Boolean) {
+    val input = LocalInputModeManager.current
+    LaunchedEffect(Unit) {
+        val came = actions.byKey
+        actions.byKey = false
+        if (!tasks || !came) return@LaunchedEffect
+        input.requestInputMode(InputMode.Keyboard)
+        // The list has to be there first.
+        withFrameNanos {}
+        actions.firstRow.requestFocus()
+    }
+}
+
 /** The day, what is to be done in it, and the last notes. */
 @Composable
 fun HomeScreen(actions: Actions) {
@@ -133,7 +157,6 @@ fun HomeScreen(actions: Actions) {
     val board by model.tasks.collectAsState()
     val sync by model.sync.collectAsState()
     var wanted by remember { mutableStateOf<Wanted?>(null) }
-    var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     val shown = board.scope.kind == "home"
     // Only when it begins, as another place may be about to be shown.
@@ -189,32 +212,12 @@ fun HomeScreen(actions: Actions) {
                         { Text(command.title.removeSuffix("...")) },
                         {
                             menu = false
-                            adding = command.name
+                            actions.run(command)
                         },
                     )
                 }
             }
         }
-    }
-    when (adding) {
-        Command.NewTask.name ->
-            NameDialog(
-                Command.NewTask.title.removeSuffix("..."),
-                tr("Add"),
-                hint = tr("Such as Pay rent friday 9pm"),
-                onDismiss = { adding = null },
-            ) {
-                model.addTask(it)
-            }
-        Command.NewNote.name ->
-            NameDialog(
-                Command.NewNote.title,
-                tr("Create"),
-                hint = tr("A / makes folders, as in work/Plan"),
-                onDismiss = { adding = null },
-            ) {
-                actions.showNote(model.create(it))
-            }
     }
     Dialogs(actions, wanted) { wanted = null }
 }
@@ -392,7 +395,13 @@ private fun ListDialog(names: List<String>, onDismiss: () -> Unit, onChoose: (St
 }
 
 @Composable
-private fun BoardRow(actions: Actions, at: Int, row: DueRow, ask: (Wanted) -> Unit) {
+private fun BoardRow(
+    actions: Actions,
+    at: Int,
+    row: DueRow,
+    first: Boolean = false,
+    ask: (Wanted) -> Unit,
+) {
     val model = actions.model
     val colours = LocalColours.current
     when (row.kind) {
@@ -405,6 +414,8 @@ private fun BoardRow(actions: Actions, at: Int, row: DueRow, ask: (Wanted) -> Un
                 onDelete = { model.deleteTask(at, row) },
                 onOpen = { ask(Wanted.Open(at, row)) },
                 onNote = { actions.showNote(model.openTask(row)) },
+                actions,
+                first = first,
             )
         "fold" -> Fold(row) { model.foldTasks() }
         "continue" -> Continue(row) { actions.showNote(model.open(row.id)) }
@@ -530,6 +541,8 @@ private fun TaskRow(
     onDelete: () -> Unit,
     onOpen: () -> Unit,
     onNote: () -> Unit,
+    actions: Actions,
+    first: Boolean,
 ) {
     val colours = LocalColours.current
     var menu by remember { mutableStateOf(false) }
@@ -559,6 +572,23 @@ private fun TaskRow(
         Checkbox(row.done, { onTick() }, Modifier.semantics { contentDescription = row.title })
         Column(
             Modifier.weight(1f)
+                .then(if (first) Modifier.focusRequester(actions.firstRow) else Modifier)
+                .rowKeys(
+                    actions,
+                    buildMap {
+                        put(KeyEvent.KEYCODE_SPACE, onTick)
+                        put(KeyEvent.KEYCODE_FORWARD_DEL, onDelete)
+                        put(KeyEvent.KEYCODE_ENTER, onNote)
+                        if (row.files) put(KeyEvent.KEYCODE_M, onFile)
+                    },
+                ) {
+                    when (it) {
+                        Command.SetDate -> onMove()
+                        Command.Undo -> actions.model.undoTask()
+                        else -> return@rowKeys false
+                    }
+                    true
+                }
                 .combinedClickable(
                     onLongClickLabel = tr("More"),
                     onLongClick = { menu = true },

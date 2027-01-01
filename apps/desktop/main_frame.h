@@ -93,12 +93,13 @@ class MainFrame : public wxFrame {
   struct Command {
     /** @brief Which one. */
     CommandId id;
-    /** @brief Shortcut registered by the menu, possibly empty. */
-    const char* shortcut;
-    /** @brief Shortcut handled elsewhere, only shown, possibly empty. */
-    const char* keys;
+    /** @brief Whether its keys are handled elsewhere, and only shown. */
+    bool elsewhere;
     /** @brief What it does. */
     void (MainFrame::*run)();
+
+    /** @brief Gets what the menu registers, possibly empty. */
+    const char* Shortcut() const { return elsewhere ? "" : CommandKeys(id); }
   };
 
   /** @brief A context menu entry; an empty label is a separator. */
@@ -113,6 +114,9 @@ class MainFrame : public wxFrame {
   // Before the letter of a format, in what is shown.
   static constexpr const char* kFormatChord = "Ctrl+T ";
 
+  // Who handles the keys of a command.
+  static constexpr bool kInMenu = false;
+  static constexpr bool kElsewhere = true;
   static std::span<const Command> Commands();
   // The letters that go after it, with what they do.
   static wxString FormatKeys();

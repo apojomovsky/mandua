@@ -30,12 +30,17 @@ NOT_SHOWN = [
 ]
 # Names of commands, which Tr() gets from here.
 NAMES = {
-    "core/include/mandua/commands.h": r'\{CommandId::\w+,\s*"([^"]+)"',
+    # Not their keys, which are the same in every language.
+    "core/include/mandua/commands.h": r'\{CommandId::\w+,\s*"(?!(?:Ctrl|Alt|Shift)\+|F\d|Tab")([^"]+)"',
     "core/include/mandua/note_order.h": r'\{NoteOrder::\w+, "[^"]+", "([^"]+)"',
     KOTLIN + "/kotlin/app/mandua/Command.kt": r'\w+\("([^"]+)"\)',
 }
 # Only what is marked is shown there: the rest are words of protocols.
-PROTOCOLS = {"apps/desktop/tray.cc", "apps/desktop/system_look.cc"}
+PROTOCOLS = {
+    "apps/desktop/tray.cc",
+    "apps/desktop/system_look.cc",
+    KOTLIN + "/kotlin/app/mandua/ui/Keys.kt",
+}
 # Words that no language changes, code of others, and mistakes of our own.
 EXCUSED = [
     r"^ ?Mandu'a",
@@ -59,6 +64,8 @@ EXCUSED = [
     # How a Linux desktop turns off what starts with it, and what Windows calls ours.
     r"^Hidden=true$",
     r"^(Mandua|Local\\mandua-)$",
+    # A check of Android.
+    r"^RestrictedApi$",
     # A function and a look of Windows.
     r"^(RtlGetVersion|(DarkMode_)?Explorer)$",
     # The folder of documents where none is configured, and part of the name of a font.

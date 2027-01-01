@@ -51,6 +51,7 @@ enum class Command(val english: String) {
     Table("Table..."),
     Preview("Toggle Preview"),
     Diagrams("Show Diagrams"),
+    ToggleSidebar("Toggle Sidebar"),
     CollapseAll("Collapse All Folders"),
     SortNotes("Sort Notes..."),
     Backlinks("Toggle Backlinks"),

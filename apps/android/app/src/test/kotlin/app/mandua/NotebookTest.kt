@@ -4,6 +4,7 @@ import app.mandua.core.CoreException
 import app.mandua.core.Due
 import app.mandua.core.Glyph
 import app.mandua.core.Ink
+import app.mandua.core.KnownCommand
 import app.mandua.core.Look
 import app.mandua.core.Notebook
 import app.mandua.core.PdfProfile
@@ -352,7 +353,7 @@ class NotebookTest : RealCore() {
     fun `the app has every command that a phone should`() {
         notebook().use {
             assertEquals(
-                it.commands().toSortedSet(),
+                it.commands().map(KnownCommand::title).toSortedSet(),
                 Command.entries.map(Command::english).toSortedSet(),
             )
         }

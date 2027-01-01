@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 import app.mandua.Command
 import app.mandua.Model
 import app.mandua.Pictures
@@ -126,6 +127,38 @@ class Actions(
     /** Set with [editing]; ends what is being typed, before leaving the text. */
     var finish: (() -> Unit)? = null
 
+    /** What a dialog asks to make, wherever one is. */
+    var making by mutableStateOf<Command?>(null)
+
+    /** Set while the arrows are on a row of a list, which takes the commands about it. */
+    var row: ((Command) -> Boolean)? = null
+
+    /** Whether the user goes to the tasks with a key, and the arrows need a beginning. */
+    var byKey = false
+
+    /** The first task of the screen. */
+    val firstRow = FocusRequester()
+
+    /** Set with the list beside the note; hides or shows it. */
+    var toggleList: (() -> Unit)? = null
+
+    /** Whether the open note is shown as text that can be changed. */
+    val mayWrite
+        get() = !reading && model.note.value?.readOnly == false
+
+    /** @return whether [command] did something where one is writing, if that is the note. */
+    fun edit(command: Command): Boolean {
+        val view = tables.editor?.invoke()?.takeIf { it.isFocused } ?: return false
+        if (command == Command.Undo) view.undo()
+        else if (command == Command.Redo) view.redo()
+        else {
+            val change =
+                model.format(command, view.contents, view.selectionStart, view.selectionEnd)
+            view.change(change ?: return false)
+        }
+        return true
+    }
+
     /** Set with the window; the keyboard goes away, as nobody is writing any more. */
     var rest: (() -> Unit)? = null
 
@@ -234,6 +267,7 @@ class Actions(
 
     /** To one of the places that are always in sight; what was ticked goes away. */
     fun goTo(place: Place) {
+        finish?.invoke()
         // Of the tasks, those that were there; once more, those of today.
         val last = model.tasks.value.scope
         if (place == Place.Home) model.showTasks(Scope("home"))
@@ -341,10 +375,12 @@ class Actions(
                 rest?.invoke()
                 reading = !reading
             }
-            // These need a dialog, which the list of notes and the note have.
             Command.NewNote,
+            Command.NewTask -> making = command
+            Command.ToggleSidebar ->
+                if (places.here == Place.Note) toggleList?.invoke() ?: leaveNote(toList = true)
+            // These need a dialog, which the list of notes and the note have.
             Command.NewFolder,
-            Command.NewTask,
             Command.NewList,
             Command.FileTask,
             Command.DeleteTask,

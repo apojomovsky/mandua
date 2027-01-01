@@ -293,6 +293,7 @@ fun App(actions: Actions) {
                         }
                     }
                     FolderDialog(model)
+                    MakingDialog(actions)
                     if (table != null) TableScreen(actions, table) else AskToNotify(actions)
                     SnackbarHost(
                         snackbar,
@@ -306,6 +307,23 @@ fun App(actions: Actions) {
     }
 }
 
+/** Asks for a task or a note, from any place. */
+@Composable
+private fun MakingDialog(actions: Actions) {
+    val making = actions.making ?: return
+    val task = making == Command.NewTask
+    NameDialog(
+        making.title.removeSuffix("..."),
+        if (task) tr("Add") else tr("Create"),
+        hint =
+            if (task) tr("Such as Pay rent friday 9pm")
+            else tr("A / makes folders, as in work/Plan"),
+        onDismiss = { actions.making = null },
+    ) {
+        if (task) actions.model.addTask(it) else actions.showNote(actions.model.create(it))
+    }
+}
+
 /** The list of notes and the open one: both if there is room, or else one of them. */
 @Composable
 private fun NotesAndNote(
@@ -316,7 +334,10 @@ private fun NotesAndNote(
     val wide = LocalWide.current
     var list by rememberSaveable { mutableStateOf(true) }
     val note by actions.model.note.collectAsState()
-    SideEffect { actions.besideList = wide && (list || place == Place.Notes) }
+    SideEffect {
+        actions.besideList = wide && (list || place == Place.Notes)
+        actions.toggleList = if (wide) ({ list = !list }) else null
+    }
     if (!wide) {
         if (place == Place.Note) open(null) else NotesScreen(actions)
         return
@@ -326,7 +347,9 @@ private fun NotesAndNote(
     Beside({ NotesScreen(actions, note?.id) }, shown) {
         if (place == Place.Note) {
             Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-                Box(Modifier.widthIn(max = READABLE)) { open { list = !list } }
+                Box(Modifier.widthIn(max = READABLE)) {
+                    open { actions.run(Command.ToggleSidebar) }
+                }
             }
         } else {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
