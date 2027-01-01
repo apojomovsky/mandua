@@ -266,7 +266,6 @@ fun NoteScreen(actions: Actions, onList: (() -> Unit)? = null) {
                     view?.let { model.linkAt(it.contents, it.selectionEnd) }?.let(actions::follow)
                 Command.SetDate -> editing.onDate()
                 Command.Table -> view?.let { editing.onTable(it.selectionEnd.coerceAtLeast(0)) }
-                Command.NewNote,
                 Command.NewFolder -> Unit
                 else -> editing.format(command)
             }
@@ -425,7 +424,7 @@ private fun NoteBar(
     var menu by remember { mutableStateOf(false) }
     Bar(name, actions::back) {
         if (onList != null) {
-            SignButton(R.drawable.icon_sidebar, tr("Toggle Sidebar"), onClick = onList)
+            SignButton(R.drawable.icon_sidebar, Command.ToggleSidebar.title, onClick = onList)
         }
         if (!readOnly && !actions.reading) {
             SignButton(R.drawable.icon_undo, Command.Undo.title) { actions.run(Command.Undo) }

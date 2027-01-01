@@ -1,6 +1,7 @@
 package app.mandua
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -19,6 +20,7 @@ import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.KeyEvent
 import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -35,6 +37,7 @@ import androidx.lifecycle.lifecycleScope
 import app.mandua.core.tr
 import app.mandua.ui.Actions
 import app.mandua.ui.App
+import app.mandua.ui.Keys
 import app.mandua.ui.Outside
 import app.mandua.ui.Place
 import app.mandua.ui.Places
@@ -137,6 +140,15 @@ class MainActivity : ComponentActivity(), Outside {
             .build()
             .authenticate(CancellationSignal(), mainExecutor, answer)
     }
+
+    private val keys by lazy { Keys(actions) }
+
+    // Before the text, which would take some for itself. The function is of Android and public:
+    // only
+    // the one in between, of a library, is marked as its own.
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        keys.press(event) || super.dispatchKeyEvent(event)
 
     // A notification was touched.
     override fun onNewIntent(intent: Intent) {

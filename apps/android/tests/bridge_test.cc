@@ -415,10 +415,17 @@ TEST_CASE(
 TEST_CASE("notebook: commands are those of a phone") {
   Phone phone;
   const auto commands = phone("commands");
-  CHECK(std::find(commands.begin(), commands.end(), "New Note") !=
-        commands.end());
-  CHECK(std::find(commands.begin(), commands.end(), "Split Right") ==
-        commands.end());
+  const auto keys = [&commands](const char* title) {
+    const auto found =
+        std::find_if(commands.begin(), commands.end(), [&](const Json& one) {
+          return one["title"] == title;
+        });
+    return found == commands.end() ? "missing"
+                                   : (*found)["keys"].get<std::string>();
+  };
+  CHECK(keys("New Note") == "Ctrl+N");
+  CHECK(keys("New Folder").empty());
+  CHECK(keys("Split Right") == "missing");
   CHECK_THROWS(phone("nothing"));
 }
 

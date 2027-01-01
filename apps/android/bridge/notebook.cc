@@ -1477,7 +1477,9 @@ class Notebook::Impl {
   Json Commands(const Json& /*input*/) {
     Json all = Json::array();
     for (const auto& command : kCommands) {
-      if (command.In(App::kPhone)) all.push_back(command.title);
+      if (!command.In(App::kPhone)) continue;
+      all.push_back(
+          {{"title", command.title}, {"keys", CommandKeys(command.id)}});
     }
     return all;
   }

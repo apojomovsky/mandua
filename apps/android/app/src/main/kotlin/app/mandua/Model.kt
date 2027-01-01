@@ -850,6 +850,17 @@ class Model(
     fun format(command: Command, text: String, begin: Int, end: Int) =
         notebook.format(command.english, text, begin, end)
 
+    /** What a keyboard asks for, by its keys as they are written. */
+    val keys by lazy {
+        val byTitle = Command.entries.associateBy(Command::english)
+        notebook
+            .commands()
+            .filter { it.keys.isNotEmpty() }
+            .associate {
+                it.keys to byTitle.getValue(it.title)
+            }
+    }
+
     fun newLine(text: String, cursor: Int) = notebook.newLine(text, cursor)
 
     fun eraseMark(text: String, cursor: Int) = notebook.eraseMark(text, cursor)

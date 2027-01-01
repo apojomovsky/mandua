@@ -1,5 +1,6 @@
 package app.mandua.ui
 
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -418,6 +419,24 @@ private fun TreeRow(
                 .background(
                     if (marked || revealed) colours.selection.shown else colours.sidebar.shown
                 )
+                .rowKeys(
+                    actions,
+                    buildMap {
+                        if (!row.folder) {
+                            put(KeyEvent.KEYCODE_SPACE, onMark)
+                            put(KeyEvent.KEYCODE_M) { model.askFolder(listOf(row.path)) }
+                        }
+                    },
+                ) {
+                    when (it) {
+                        Command.Rename -> ask(Asking.Rename(row))
+                        Command.Trash ->
+                            if (row.folder) ask(Asking.Trash(row))
+                            else model.trash(row.path, folder = false)
+                        else -> return@rowKeys false
+                    }
+                    true
+                }
                 .combinedClickable(
                     onLongClickLabel = if (choosing) tr("Select") else tr("More"),
                     onLongClick = {
