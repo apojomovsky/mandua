@@ -27,8 +27,12 @@ class KeysTest : Screen() {
     private fun ctrl(code: Int, more: Int = 0) = key(code, CTRL or more)
 
     private fun tasks() =
+        // The hidden folders come and go while the app works, which a walk does not stand.
         File(rule.activity.filesDir, "notes")
-            .walk()
+            .listFiles { file -> !file.name.startsWith(".") }
+            .orEmpty()
+            .asSequence()
+            .flatMap { it.walk() }
             .filter { it.extension == "md" }
             .joinToString("") { it.readText() }
 
