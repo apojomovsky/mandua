@@ -12,6 +12,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int which);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect area);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, uint data, UIntPtr extra);
   public struct Rect { public int Left, Top, Right, Bottom; }
   [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint what, out uint paths, out uint modes);
   [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint what, ref uint paths, byte[] path, ref uint modes, byte[] mode, IntPtr none);
@@ -98,17 +99,22 @@ foreach ($name in "Add Another Device", "Connect an Always", "About Mandu") {
   Press "{ESC}"
 }
 # A task reminds within two minutes, and is ticked from its notification.
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 $due = (Get-Date).AddMinutes(1).ToString("'due:'yyyy-MM-dd 'at:'HH:mm")
 [IO.File]::WriteAllText("$notes\Garden.md", "- [ ] Water the plants $due`n")
-$named = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), "Done"
+# A notification is in no list of windows, so it is looked for where it shows,
+# in the corner above the taskbar.
 $button = $null
+$corner = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 for ($i = 0; $i -lt 130 -and $null -eq $button; $i++) {
   Start-Sleep 1
-  foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll("Children", [System.Windows.Automation.Condition]::TrueCondition)) {
-    if ($window.Current.ProcessId -eq $program.Id) { continue }
-    $button = $window.FindFirst("Descendants", $named)
-    if ($null -ne $button) { break }
+  # At 100 % and at 150 %.
+  for ($up = 20; $up -le 120 -and $null -eq $button; $up += 5) {
+    $times = if ($up % 2) { 1.5 } else { 1 }
+    $point = New-Object System.Windows.Point ($corner.Right - 283 * $times), ($corner.Bottom - $up)
+    try {
+      if ([System.Windows.Automation.AutomationElement]::FromPoint($point).Current.Name -eq "Done") { $button = $point }
+    } catch { }
   }
 }
 Shot "7-reminder"
@@ -122,7 +128,10 @@ if ($null -eq $button) {
   "Services:"; Get-Service "Wpn*" | ForEach-Object { "  $($_.Name) $($_.Status)" }
   throw "No notification came"
 }
-$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+[System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point ([int]$button.X), ([int]$button.Y)
+Start-Sleep -Milliseconds 300
+[Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+[Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 for ($i = 0; $i -lt 20 -and (Get-Content "$notes\Garden.md") -notmatch "\[x\]"; $i++) { Start-Sleep 1 }
 Shot "8-reminder-done"
 if ((Get-Content "$notes\Garden.md") -notmatch "\[x\]") { throw "The notification did not tick the task" }
