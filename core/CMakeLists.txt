@@ -14,7 +14,17 @@ foreach(package IN LISTS packages)
     list(APPEND libraries "${CMAKE_MATCH_1}=${CMAKE_MATCH_2}")
   endif()
 endforeach()
-# Compiled into the development images; see docker/.
+# What reaches other networks, compiled into the development images; see docker/. It is loaded while running, and only by who needs it, so
+# it goes beside what loads it.
+set(MANDUA_REACH /opt/reach CACHE PATH "Folder of what reaches other networks")
+find_path(REACH_INCLUDE mandua_reach.h PATHS ${MANDUA_REACH}/include NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+file(STRINGS "${REACH_INCLUDE}/../version" reach_version)
+list(APPEND libraries "iroh=${reach_version}")
+if(NOT ANDROID)
+  file(GLOB reach_library "${MANDUA_REACH}/lib/*mandua_reach${CMAKE_SHARED_LIBRARY_SUFFIX}")
+  file(COPY ${reach_library} DESTINATION "${CMAKE_BINARY_DIR}")
+endif()
+# Compiled there too.
 set(MANDUA_ENGINE /opt/merman CACHE PATH "Folder of the diagram engine")
 find_library(MERMAN merman_ffi PATHS ${MANDUA_ENGINE}/lib NO_CMAKE_FIND_ROOT_PATH REQUIRED)
 find_path(MERMAN_INCLUDE merman.h PATHS ${MANDUA_ENGINE}/include NO_CMAKE_FIND_ROOT_PATH REQUIRED)
@@ -53,9 +63,10 @@ else()
 endif()
 
 add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/changes.cc src/sync/connection.cc src/sync/connections.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/http.cc
-            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
+            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/reach.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_store.cc src/sync/setup.cc
             src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc src/sync/versions.cc)
 target_include_directories(mandua_sync PRIVATE src)
+target_include_directories(mandua_sync SYSTEM PRIVATE "${REACH_INCLUDE}")
 find_package(Threads REQUIRED)
 target_link_libraries(mandua_sync PUBLIC mandua_core Threads::Threads
                       PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3

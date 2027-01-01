@@ -23,7 +23,7 @@ done
 for library in libjpeg.so.62 libSM.so.6 libICE.so.6; do
   cp -L "$system/$library" "$stage/lib/"
 done
-cp /opt/merman/lib/libmerman_ffi.so "$stage/lib/"
+cp /opt/merman/lib/libmerman_ffi.so /opt/reach/lib/libmandua_reach.so "$stage/lib/"
 cp /opt/fonts/* "$stage/fonts/"
 for package in fonts-inter fonts-jetbrains-mono libjpeg62-turbo libsm6 libice6; do
   cp "/usr/share/doc/$package/copyright" "$stage/licences/$package"
@@ -38,6 +38,7 @@ for package in "$build"/vcpkg_installed/x64-linux/share/*/copyright; do
   cp "$package" "$stage/licences/$name"
 done
 cp -R /opt/merman/licences "$stage/licences/merman"
+cp -R /opt/reach/licences "$stage/licences/iroh"
 cp -R /opt/wx/licences "$stage/licences/wxwidgets"
 cp docker/server.Dockerfile "$stage/images/server.Dockerfile"
 cp docker/agent.Dockerfile "$stage/images/agent.Dockerfile"

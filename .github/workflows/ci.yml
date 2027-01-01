@@ -59,7 +59,7 @@ jobs:
           path: |
             .cache/vcpkg
             .cache/downloads
-          key: vcpkg-${{ hashFiles('vcpkg.json', 'docker/dev.Dockerfile', 'engine/*') }}
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'docker/dev.Dockerfile', 'engine/**') }}
           lookup-only: true
       - if: steps.libraries.outputs.cache-hit != 'true'
         uses: ./.github/actions/dev-image

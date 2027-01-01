@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-IMAGE := mandua-dev:$(shell cat docker/dev.Dockerfile engine/* | sha256sum | cut -c1-16)
+IMAGE := mandua-dev:$(shell cat docker/dev.Dockerfile $$(find engine -type f | LC_ALL=C sort) | sha256sum | cut -c1-16)
 BUILD_FILES := core/CMakeLists.txt $(wildcard apps/*/CMakeLists.txt)
 UID_VALUE := $(shell id -u)
 GID_VALUE := $(shell id -g)
@@ -44,7 +44,7 @@ SYNC_RUN = docker run --rm -i $$([ -t 0 ] && echo -t) $(DOCKER_OPTIONS) \
 BUILD_TYPE ?= RelWithDebInfo
 
 # The Android app has an image of its own, made from the other one.
-ANDROID_IMAGE := mandua-android:$(shell cat docker/dev.Dockerfile engine/* docker/android.Dockerfile | sha256sum | cut -c1-16)
+ANDROID_IMAGE := mandua-android:$(shell cat docker/dev.Dockerfile $$(find engine -type f | LC_ALL=C sort) docker/android.Dockerfile | sha256sum | cut -c1-16)
 ANDROID_OPTIONS = $(DOCKER_OPTIONS) -v "$(CURDIR)/.build/passwd:/etc/passwd:ro" \
 	-e GRADLE_USER_HOME=/workspace/.cache/gradle -e ANDROID_USER_HOME=/workspace/.cache/android \
 	-e XDG_RUNTIME_DIR=/tmp -e ANDROID_EMULATOR_HOME=/workspace/.cache/android -e ANDROID_AVD_HOME=/workspace/.cache/android/avd
@@ -55,7 +55,7 @@ ANDROID_APK := .build/android/apk/mandua.apk
 HAS_ANDROID_IMAGE = docker image inspect $(ANDROID_IMAGE) >/dev/null 2>&1
 KTFMT = docker run --rm $(DOCKER_OPTIONS) $(ANDROID_IMAGE) java -jar /opt/ktfmt.jar --kotlinlang-style --quiet
 KOTLIN_FILES = find apps -name build -prune -o -type f \( -name "*.kt" -o -name "*.kts" \) -print
-WINDOWS_IMAGE := mandua-windows:$(shell cat docker/dev.Dockerfile engine/* docker/windows.Dockerfile | sha256sum | cut -c1-16)
+WINDOWS_IMAGE := mandua-windows:$(shell cat docker/dev.Dockerfile $$(find engine -type f | LC_ALL=C sort) docker/windows.Dockerfile | sha256sum | cut -c1-16)
 GRADLE = $(ANDROID_RUN) sh apps/android/scripts/gradle.sh .build/android
 
 GUI_PANES := $(addprefix gui-panes-,split sidebar drop restore many)
@@ -154,7 +154,7 @@ configure: .build/build.ninja
 	@mkdir -p .build
 	@echo '$(BUILD_TYPE)' | cmp -s - $@ || echo '$(BUILD_TYPE)' >$@
 
-.build/build.ninja: .build/build-type Makefile CMakeLists.txt vcpkg.json docker/dev.Dockerfile $(wildcard engine/*) $(BUILD_FILES) | image
+.build/build.ninja: .build/build-type Makefile CMakeLists.txt vcpkg.json docker/dev.Dockerfile $(wildcard engine/* engine/reach/* engine/reach/*/*) $(BUILD_FILES) | image
 	@mkdir -p .build .cache/downloads .cache/vcpkg
 	$(DOCKER_RUN) cmake -S . -B .build -G Ninja \
 	  -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \

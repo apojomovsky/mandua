@@ -17,5 +17,6 @@ for package in "$1"/vcpkg_installed/x64-mingw-mandua/share/*/copyright; do
   cp "$package" "$2/$name.txt"
 done
 cp -R /opt/merman/licences "$2/merman"
+cp -R /opt/reach/licences "$2/iroh"
 cp -R /opt/wx/licences "$2/wxwidgets"
 cp /opt/mingw/LICENSE.TXT "$2/llvm-mingw.txt"

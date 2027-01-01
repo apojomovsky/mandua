@@ -230,6 +230,7 @@ void Joiner::Save() {
   try {
     // From now on whoever removes a device gives this one the new key.
     CheckIn(impl_->root, *impl_->joined, impl_->key);
+    LearnTheWay(impl_->root, *impl_->joined);
   } catch (const std::exception&) {
     // Synchronizing does it too.
   }

@@ -2,8 +2,23 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace mandua::sync {
+
+/** @brief How the always-on device is found from other networks. */
+struct Away {
+  /** @brief What it is found by, which opens nothing; empty if it cannot. */
+  std::string id;
+  /** @brief Computers that introduce the devices to each other, by address.
+   * With none they synchronize only at home. */
+  std::vector<std::string> relays;
+  /** @brief Whether somebody chose that, also if it was none. */
+  bool chosen = false;
+
+  /** @brief Compares all of it. */
+  bool operator==(const Away&) const = default;
+};
 
 /** @brief What a device needs to use a server, besides unlocking the vault. */
 struct ServerAccess {
@@ -19,6 +34,8 @@ struct ServerAccess {
   /** @brief Hash of the last change of key that whoever made the code knew;
    * empty if it was the server. */
   std::string last_change = {};
+  /** @brief How to find it from other networks, as it said last. */
+  Away away = {};
 };
 
 /** @brief Makes a secret that lets one device join, for Remote::Invite and a

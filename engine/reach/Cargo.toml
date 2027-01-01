@@ -1,0 +1,28 @@
+# Reaches the always-on device from another network, by iroh. See specs/0045-anywhere.md.
+[package]
+name = "mandua-reach"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "mandua_reach"
+crate-type = ["cdylib", "rlib"]
+
+# A relay on this computer, for the tests.
+[[example]]
+name = "relay"
+
+[dependencies]
+iroh = { version = "=1.7.0", default-features = false, features = ["portmapper", "tls-ring-ml-kem"] }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "macros", "net", "io-util", "sync"] }
+
+[dev-dependencies]
+iroh-relay = { version = "=1.7.0", default-features = false, features = ["server", "tls-ring"] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

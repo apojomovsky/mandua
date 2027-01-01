@@ -135,6 +135,8 @@ void KeepWhoIsIn(const fs::path& restored, const fs::path& before) {
                "DELETE FROM main.invitations;"
                "UPDATE main.vault SET joining = "
                "(SELECT joining FROM before.vault);"
+               "INSERT OR REPLACE INTO main.relays "
+               "SELECT * FROM before.relays;"
                "COMMIT");
 }
 
