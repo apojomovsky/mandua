@@ -139,10 +139,10 @@ fun SetupScreen(actions: Actions) {
     var allowHttp by remember { mutableStateOf(false) }
     val secret = remember { TextFieldState() }
     val passphrase = remember { TextFieldState() }
-    // The recovery key: whether it is shown, and whether the user has it in some way.
-    var shown by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(false) }
-    if (actions.sheet != null) saved = true
+    // The user has the recovery key in one of these ways.
+    val keyShown = remember { mutableStateOf(false) }
+    val sheetMade = remember { mutableStateOf(false) }
+    LaunchedEffect(actions.sheet) { if (actions.sheet != null) sheetMade.value = true }
     Private()
 
     val ready =
@@ -153,7 +153,7 @@ fun SetupScreen(actions: Actions) {
             "scan" -> !typing || typed.text.isNotBlank()
             "unlock" -> secret.text.isNotEmpty()
             "create" -> passphrase.text.isNotEmpty()
-            "recovery" -> saved
+            "recovery" -> keyShown.value || sheetMade.value
             else -> true
         } && !state.busy
     fun TextFieldState.told() = text.toString()
@@ -202,7 +202,7 @@ fun SetupScreen(actions: Actions) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
         ) {
-            sketchOf(state)?.let { SketchPicture(it, Modifier.padding(vertical = 8.dp)) }
+            SketchPicture(sketchOf(state), Modifier.padding(vertical = 8.dp))
             Text(
                 state.title,
                 Modifier.padding(vertical = 8.dp).semantics { heading() },
@@ -252,15 +252,7 @@ fun SetupScreen(actions: Actions) {
                 "create" ->
                     Field(tr("Passphrase"), passphrase, !state.busy, seen = true, onDone = ::next)
                 "recovery" -> {
-                    if (!shown) {
-                        Button({ actions.saveSheet() }) { Text(tr("Save the Sheet...")) }
-                        TextButton({
-                            shown = true
-                            saved = true
-                        }) {
-                            Text(tr("Show the Key Instead"))
-                        }
-                    } else
+                    if (keyShown.value) {
                         SelectionContainer {
                             Text(
                                 state.recoveryKey,
@@ -271,10 +263,12 @@ fun SetupScreen(actions: Actions) {
                                     ),
                             )
                         }
-                    if (shown) {
                         TextButton({ actions.copy(state.recoveryKey, secret = true) }) {
                             Text(tr("Copy"))
                         }
+                    } else {
+                        Button({ actions.saveSheet() }) { Text(tr("Save the Sheet...")) }
+                        TextButton({ keyShown.value = true }) { Text(tr("Show the Key Instead")) }
                     }
                 }
                 "away" ->
@@ -342,7 +336,7 @@ fun SetupScreen(actions: Actions) {
                         when (state.step) {
                             "unlock" -> tr("Connect")
                             "create" -> tr("Encrypt and Connect")
-                            "recovery" -> if (shown) tr("I Have It") else tr("Continue")
+                            "recovery" -> if (keyShown.value) tr("I Have It") else tr("Continue")
                             "confirm" -> tr("Yes, Connect")
                             "send" -> tr("Send My Notes")
                             "taken" -> tr("Stay as It Is")
