@@ -23,6 +23,8 @@ class ComputerTest : Phone() {
         )
         see(By.text("Is this your computer?"))
         tap("Yes, Connect")
+        see(By.text("Send the notes of this phone too?"))
+        tap("Send My Notes")
         val number = see(By.res("number")).text
         see(By.textStartsWith("Waiting for the number"))
         device.executeShellCommand("cp /dev/null $FOLDER/number-$number")

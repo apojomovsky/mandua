@@ -150,7 +150,8 @@ fun SetupScreen(actions: Actions) {
                     }
                 }
             "scan" -> model.continueSetup { takeCode(typed.told()) }
-            "confirm" -> actions.askForHome { model.continueSetup { confirmComputer() } }
+            "confirm",
+            "send" -> actions.askForHome { model.continueSetup { confirmComputer() } }
             "unlock" -> model.continueSetup { unlock(secret.told()) }
             "create" -> model.continueSetup { createVault(passphrase.told(), repeated.told()) }
             "recovery" -> model.continueSetup { confirmSaved() }
@@ -161,7 +162,7 @@ fun SetupScreen(actions: Actions) {
 
     actions.sheet?.let { SheetDialog(it, actions) }
     Column(Modifier.fillMaxSize()) {
-        val beside = state.step in listOf("scan", "confirm", "number", "taken")
+        val beside = state.step in listOf("scan", "confirm", "send", "number", "taken")
         val command = if (beside) Command.ConnectComputer else Command.SetUpSync
         Bar(command.title.removeSuffix("..."), actions::back)
         Column(
@@ -188,6 +189,7 @@ fun SetupScreen(actions: Actions) {
                     }
                 "scan" -> Field(tr("Code"), typed, !state.busy, secret = false, onDone = ::next)
                 "confirm",
+                "send",
                 "taken" -> {}
                 "number" ->
                     Text(
@@ -297,6 +299,7 @@ fun SetupScreen(actions: Actions) {
                             "unlock" -> tr("Connect")
                             "create" -> tr("Encrypt and Connect")
                             "confirm" -> tr("Yes, Connect")
+                            "send" -> tr("Send My Notes")
                             "taken",
                             "done" -> tr("Close")
                             else -> tr("Continue")

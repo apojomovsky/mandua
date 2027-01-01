@@ -71,7 +71,7 @@ TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
   computer.ConfirmSaved();
   REQUIRE(Reaches(computer, sync::PhoneStep::kCode));
 
-  sync::ComputerConnection phone(other.Path());
+  sync::ComputerConnection phone(other.Path(), {}, /*itself=*/true);
   CHECK(phone.State().step == Step::kCode);
   phone.Take("mandua://nothing");
   CHECK_FALSE(phone.State().error.empty());
@@ -84,6 +84,8 @@ TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
   CHECK(computer.State().step == sync::PhoneStep::kCode);
 
   SECTION("with its number") {
+    phone.Confirm("Pixel 9");
+    CHECK(phone.State().step == Step::kSend);
     phone.Confirm("Pixel 9");
     REQUIRE(Reaches(phone, Step::kNumber));
     REQUIRE(Reaches(computer, sync::PhoneStep::kNumber));
@@ -110,6 +112,8 @@ TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
 
   SECTION("not with three mistakes") {
     phone.Confirm("Pixel 9");
+    CHECK(phone.State().step == Step::kSend);
+    phone.Confirm("Pixel 9");
     REQUIRE(Reaches(phone, Step::kNumber));
     REQUIRE(Reaches(computer, sync::PhoneStep::kNumber));
     const auto wrong = Wrong(phone.State().number);
@@ -125,6 +129,17 @@ TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
     CHECK_FALSE(sync::LoadConfig(other.Path()));
   }
 
+  SECTION("not without agreeing that its notes go there") {
+    phone.Confirm("Pixel 9");
+    REQUIRE(phone.State().step == Step::kSend);
+    CHECK_FALSE(phone.State().busy);
+    // The computer does not know of it yet.
+    std::this_thread::sleep_for(300ms);
+    CHECK(computer.State().step == sync::PhoneStep::kCode);
+    phone.Return();
+    CHECK(phone.State().step == Step::kConfirm);
+  }
+
   SECTION("not if it is not the computer") {
     phone.Return();
     CHECK(phone.State().step == Step::kCode);
@@ -138,7 +153,7 @@ TEST_CASE("a computer that does not answer can be asked again", "[sync]") {
   if (here.empty() || here.starts_with("127.")) SKIP("No network here");
   const TemporaryDirectory folder;
   sync::PairingCode code{here, 1, std::string(16, 'f'), std::string(5, 's')};
-  sync::ComputerConnection phone(folder.Path());
+  sync::ComputerConnection phone(folder.Path(), {}, /*itself=*/true);
   phone.Take(sync::WritePairingCode(code));
   phone.Confirm("Pixel 9");
   REQUIRE(Becomes([&] {
@@ -146,4 +161,19 @@ TEST_CASE("a computer that does not answer can be asked again", "[sync]") {
   }));
   CHECK(phone.State().step == Step::kConfirm);
   CHECK_FALSE(phone.State().error.empty());
+}
+
+TEST_CASE("a code that leads back to the phone is refused", "[sync]") {
+  const TemporaryDirectory folder;
+  sync::ComputerConnection phone(folder.Path());
+  for (const std::string& address :
+       {std::string("127.0.0.1"), std::string("127.1.2.3"),
+        sync::AddressHere()}) {
+    if (address.empty()) continue;
+    const sync::PairingCode code{address, 4321, std::string(16, 'f'),
+                                 std::string(5, 's')};
+    phone.Take(sync::PairingLink(code));
+    CHECK(phone.State().step == Step::kCode);
+    CHECK_FALSE(phone.State().error.empty());
+  }
 }

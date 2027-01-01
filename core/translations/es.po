@@ -1631,6 +1631,10 @@ msgid "INSERT"
 msgstr "INSERTAR"
 
 #: core/src/sync/computer_connection.cc
+msgid "If it is not yours, go back: nothing was sent yet."
+msgstr "Si no es tuya, vuelve atrás: todavía no se envió nada."
+
+#: core/src/sync/computer_connection.cc
 msgid "If the camera does not read it, choose there to type it, and type it here."
 msgstr "Si la cámara no lo lee, elige allí escribirlo y escríbelo aquí."
 
@@ -3447,6 +3451,14 @@ msgstr "Seleccionar todo"
 msgid "Select a note to read it"
 msgstr "Selecciona una nota para leerla"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Send My Notes"
+msgstr "Enviar mis notas"
+
+#: core/src/sync/computer_connection.cc
+msgid "Send the notes of this phone too?"
+msgstr "¿Enviar también las notas de este teléfono?"
+
 #: core/src/sync/auto_sync.cc
 msgid "Sending {0} of {1}…"
 msgstr "Enviando {0} de {1}…"
@@ -3952,6 +3964,10 @@ msgstr "El nombre de la carpeta tiene un salto de línea"
 msgid "The notes folder is not a folder"
 msgstr "El lugar de las notas no es una carpeta"
 
+#: core/src/sync/computer_connection.cc
+msgid "The notes on this phone will also go to that computer, at {0}. Whoever uses it will be able to read them."
+msgstr "Las notas de este teléfono también irán a esa computadora, en {0}. Quien la use podrá leerlas."
+
 #: apps/cli/sync_command.cc
 #: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
@@ -4109,6 +4125,10 @@ msgstr "Esto cambió mientras tanto, aquí o en otro dispositivo. Ahora dice: {0
 #: core/src/sync/pairing.cc
 msgid "This code is not of a computer in your network"
 msgstr "Este código no es de una computadora de tu red"
+
+#: core/src/sync/computer_connection.cc
+msgid "This code leads back to this phone. Use the one that your computer shows"
+msgstr "Este código lleva de vuelta a este teléfono. Usa el que muestra tu computadora"
 
 #: core/src/sync/setup.cc
 msgid "This code was used already, or is more than a day old. Open Add Another Device on a device that is connected, to get a new one"

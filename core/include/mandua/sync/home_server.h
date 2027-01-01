@@ -14,6 +14,12 @@ namespace mandua::sync {
  */
 [[nodiscard]] std::string AddressHere();
 
+/** @brief Tells whether an address is one of this computer, in any network.
+ * @param address IPv4 address in numbers.
+ * @return Whether it leads back here.
+ */
+[[nodiscard]] bool IsThisDevice(const std::string& address);
+
 /** @brief Tells how others reach the server of a folder.
  * @param root Notes directory.
  * @param access How this computer does.

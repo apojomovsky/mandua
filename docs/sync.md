@@ -15,7 +15,7 @@ Both have to be on the same Wi-Fi.
    passphrase and save a recovery key. After that you type the same passphrase for each device that
    you add, always on the computer and never on the phone.
 2. Point the camera of the phone at the code, and touch the link. It opens Mandu'a, which asks whether
-   that is your computer.
+   that is your computer. If the phone has notes, it asks once more before they go there.
 3. Type on the computer the four digits that the phone shows.
 
 The notes of both are combined, and nothing is deleted. If the camera does not read the code, choose

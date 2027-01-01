@@ -67,7 +67,8 @@ A disk may not be connected, or the folder may have been moved. That is not a fi
 2. It shows a QR code. The user points the camera of the phone at it and touches the link, which
    opens Mandu'a.
 3. The phone connects over TLS 1.3, accepts only the key told by the code, and only an address of a
-   local network. It asks *Is this your computer?*
+   local network. It asks *Is this your computer?* If the phone has notes, it asks once more,
+   saying that they will go to that computer.
 4. The phone shows four digits, and they are typed on the computer. Only then does the computer let
    it in, and hands over the keys of the notes.
 5. The notes of both are combined, and nothing is deleted.

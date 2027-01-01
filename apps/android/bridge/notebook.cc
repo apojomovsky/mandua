@@ -212,6 +212,8 @@ const char* NameOf(sync::ComputerStep step) {
       return "scan";
     case sync::ComputerStep::kConfirm:
       return "confirm";
+    case sync::ComputerStep::kSend:
+      return "send";
     case sync::ComputerStep::kNumber:
       return "number";
     case sync::ComputerStep::kTaken:
@@ -1824,7 +1826,8 @@ class Notebook::Impl {
             {"title", text.title},
             {"explanation", text.explanation},
             {"busy", state.busy},
-            {"mayReturn", state.step == sync::ComputerStep::kConfirm},
+            {"mayReturn", state.step == sync::ComputerStep::kConfirm ||
+                              state.step == sync::ComputerStep::kSend},
             {"error", state.error},
             {"number", state.number},
             {"configured", state.configured}};
