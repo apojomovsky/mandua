@@ -358,11 +358,13 @@ std::vector<SetupPanel::Control> SetupPanel::PhoneControls(
     case PhoneStep::kRecovery:
       return RecoveryControls(state.recovery_key);
     case PhoneStep::kCode:
-      if (state.link.empty()) {
+      if (state.link.empty() && state.kind == sync::Kind::kPhone) {
         return {button(Tr("New Code"), submit), button(Tr("Cancel"), leave)};
       }
       if (state.kind == sync::Kind::kComputer) {
-        return {button(Tr("Cancel"), leave),
+        // Without a network there is still the long code.
+        return {state.link.empty() ? button(Tr("New Code"), submit)
+                                   : button(Tr("Cancel"), leave),
                 button(Tr("Not on the Same Wi-Fi?"), [this] {
                   // It goes on sharing the notes meanwhile.
                   sharing_ = std::move(phone_);

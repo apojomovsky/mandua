@@ -240,7 +240,8 @@ void PhoneDialog::Enter(const sync::PhoneState& state) {
   for (std::size_t at = 17; at < text.size(); at += 18) text[at] = '\n';
   typed_->SetLabel(Utf(text));
   typed_->Show(typing_);
-  swap_->Show(code && !link_.empty());
+  // Without a network there is still the long code for another computer.
+  swap_->Show(code && (!link_.empty() || purpose_ == Purpose::kComputer));
   swap_->SetLabel(
       purpose_ == Purpose::kComputer
           ? Tr("Not on the Same Wi-Fi?")
