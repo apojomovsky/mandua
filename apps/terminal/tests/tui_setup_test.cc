@@ -171,7 +171,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   {
     App app(first.Path());
     CHECK(app.Says("Start Here"));
-    app.Press(Event::ArrowDown, 2);
+    app.Press(Event::ArrowDown, 3);
     app.Press(Event::Return);
     REQUIRE(app.Says("Connect your always-on device"));
     app.Paste(server.Code() + "\n");
@@ -257,7 +257,7 @@ TEST_CASE("terminal setup: a phone is connected with its number") {
   const TemporaryDirectory computer;
   const TemporaryDirectory phone;
   App app(computer.Path());
-  app.Command("Connect My Phone");
+  app.Click("Use It with My Phone");
   REQUIRE(app.Says("never on the phone"));
   app.Type(kPassphrase);
   app.Press(Event::Return);
@@ -389,7 +389,7 @@ TEST_CASE("terminal setup: a folder that has notes can be used") {
   const TemporaryDirectory notes;
   mandua::WriteFileAtomically(notes.Path() / "a.md", "a");
   App app(folder.Path(), /*home=*/true);
-  app.Press(Event::ArrowDown);
+  app.Press(Event::ArrowDown, 2);
   app.Press(Event::Return);
   REQUIRE(app.Says("Folder of notes:"));
   app.Paste((notes.Path() / "gone").string());

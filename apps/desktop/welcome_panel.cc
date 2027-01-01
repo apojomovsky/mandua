@@ -63,6 +63,7 @@ WelcomePanel::WelcomePanel(wxWindow* parent, Handlers handlers)
       about_(new wxStaticText(this, wxID_ANY, "")),
       picture_(new wxWindow(this, wxID_ANY)),
       start_(new wxButton(this, wxID_ANY, Tr("Start Here"))),
+      phone_(new wxButton(this, wxID_ANY, Tr("Use It with My Phone..."))),
       column_(new wxBoxSizer(wxVERTICAL)) {
   SetBackgroundStyle(wxBG_STYLE_PAINT);
   Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
@@ -80,6 +81,7 @@ WelcomePanel::WelcomePanel(wxWindow* parent, Handlers handlers)
                  });
   };
   run(start_, std::move(handlers.start));
+  run(phone_, std::move(handlers.phone));
 #ifdef __WXGTK__
   gtk_style_context_add_class(gtk_widget_get_style_context(start_->GetHandle()),
                               "suggested-action");
@@ -98,7 +100,11 @@ WelcomePanel::WelcomePanel(wxWindow* parent, Handlers handlers)
   auto* words = new wxBoxSizer(wxVERTICAL);
   words->Add(choice_);
   words->Add(about_, 0, wxTOP, Px(this, 4));
-  words->Add(start_, 0, wxTOP, Px(this, 14));
+  auto* begin = new wxWrapSizer(wxHORIZONTAL, 0);
+  for (auto* button : {start_, phone_}) {
+    begin->Add(button, 0, wxRIGHT | wxTOP, Px(this, 10));
+  }
+  words->Add(begin, 0, wxEXPAND | wxTOP, Px(this, 4));
   auto* row = new wxBoxSizer(wxHORIZONTAL);
   row->Add(picture_, 0, wxRIGHT, Px(this, kPadding));
   row->Add(words, 1);
@@ -143,6 +149,7 @@ int WelcomePanel::Fit(int width) {
       UiFont(11), colours.text, beside);
   picture_->SetMinSize(wxSize(Px(this, kPictureWidth), Px(this, 112)));
   start_->SetFont(UiFont(11, wxFONTWEIGHT_BOLD));
+  phone_->SetFont(UiFont(11));
   for (auto* button : links_) button->SetFont(UiFont(10.5));
   // How many rows the last buttons take depends on the width.
   SetSize(width, GetSize().GetHeight());

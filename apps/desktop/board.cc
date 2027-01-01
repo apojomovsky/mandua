@@ -97,6 +97,9 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
                         StartHere();
                       },
                       [this] {
+                        ConnectPhoneCommand();
+                      },
+                      [this] {
                         ChooseFolder();
                       },
                       [this] {

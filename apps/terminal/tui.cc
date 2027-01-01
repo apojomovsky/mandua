@@ -463,6 +463,8 @@ struct Choice {
 };
 constexpr Choice kWelcome[] = {
     {Mark("Start Here"), Mark("They stay here and go nowhere else")},
+    {Mark("Use It with My Phone..."),
+     Mark("Both have everything, on the same Wi-Fi")},
     {Mark("Open a Folder..."), Mark("I already have notes")},
     {Mark("Connect..."), Mark("I already use Mandu'a somewhere else")}};
 
@@ -3053,8 +3055,9 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Welcome(std::size_t choice) {
-    if (choice == 2) return SetUpSync();
-    if (choice == 1) {
+    if (choice == 3) return SetUpSync();
+    if (choice == 1) return ConnectPhone();
+    if (choice == 2) {
       looked_at_.clear();
       return AskName(Naming::kOpen);
     }

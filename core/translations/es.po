@@ -576,6 +576,10 @@ msgstr "Antes de esta versión"
 msgid "Bold"
 msgstr "Negrita"
 
+#: apps/terminal/tui.cc
+msgid "Both have everything, on the same Wi-Fi"
+msgstr "Los dos tienen todo, en la misma red Wi-Fi"
+
 #: core/src/sync/auto_sync.cc
 msgid "Both versions were kept of {0} that differed."
 msgstr "Se conservaron ambas versiones de {0} con diferencias."
@@ -4449,6 +4453,11 @@ msgstr "Próximas"
 #: apps/terminal/setup_panel.cc
 msgid "Use It"
 msgstr "Usarlo"
+
+#: apps/desktop/welcome_panel.cc
+#: apps/terminal/tui.cc
+msgid "Use It with My Phone..."
+msgstr "Usarlo con mi teléfono..."
 
 #: apps/desktop/notes_place.cc
 msgid "Use This Folder"
