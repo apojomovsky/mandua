@@ -439,10 +439,10 @@ Element SetupPanel::DrawPage(int columns, int rows) {
                              diagrams_, width);
   // Above and below are the title, the keys and the border.
   const int height = std::max(rows - 9, 4);
-  auto content = std::move(page);
-  content->ComputeRequirement();
-  scroll_ = std::clamp(scroll_, 0,
-                       std::max(content->requirement().min_y - height, 0));
+  auto content = std::move(page) | size(WIDTH, EQUAL, width);
+  // Laid out, as before that a paragraph seems to need one line.
+  const int lines = Dimension::Fit(content, /*extend_beyond_screen=*/true).dimy;
+  scroll_ = std::clamp(scroll_, 0, std::max(lines - height, 0));
   // The line that the frame keeps in sight is the last one.
   const int last = scroll_ == 0 ? 0 : scroll_ + height - 1;
   auto box =
