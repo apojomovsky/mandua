@@ -54,9 +54,8 @@ beside the notes you used last. A line in a note can be a task too: give it a da
 ### Have it on your phone
 
 The Android app has the same notes, tasks and search. Write on the bus without a connection, and
-your devices catch up when you are back home, through [a computer of yours that stays
-on](#first-steps). To do it while you are away, today you need a VPN, such as WireGuard or
-Tailscale. If two devices changed the same lines, [both versions are
+your devices catch up through [a computer of yours that stays on](#first-steps), at home or, [if you
+choose it](docs/sync.md#away-from-home), from anywhere. If two devices changed the same lines, [both versions are
 kept](docs/sync.md#when-two-devices-change-the-same-note).
 
 <p align="center">
@@ -197,7 +196,8 @@ with any new program that can change them.
 
 - **No independent expert has reviewed its encryption.** Only [AI agents and tools](SECURITY.md#what-was-checked)
   tried to break it, and what they found was fixed. Keep your always-on device on your home
-  network or behind a VPN, and never open it to the internet.
+  network, and never open a port of it to the internet: [away from
+  home](docs/sync.md#away-from-home) needs none.
 - **Your always-on device cannot read your notes.** They are encrypted before they reach it, but
   whoever got into it could still see how many files there are, how big each one is and when each
   one changes.

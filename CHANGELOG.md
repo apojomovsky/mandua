@@ -113,6 +113,8 @@
 - The keys that are given out after removing a device are sealed so that not even a future quantum
   computer would open them. **Update all your devices together**, the always-on one first: each asks for
   your passphrase once, and no note is erased. Versions before this one stop synchronizing until then.
+- **Synchronize from anywhere, without a VPN.** Connecting asks once whether to do it away from home
+  too, through a relay that cannot read your notes, or only at home. *Devices* changes it.
 
 ## 0.1.1
 

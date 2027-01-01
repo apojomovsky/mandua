@@ -1889,7 +1889,7 @@ class Notebook::Impl {
     return true;
   }
 
-  static Json AwayPage(const Json& /*input*/) { return sync::AwayPage(); }
+  Json AwayPage(const Json& /*input*/) { return sync::AwayPage(); }
 
   Json EndSetup(const Json& /*input*/) {
     setup_.reset();

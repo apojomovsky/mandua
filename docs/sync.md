@@ -29,8 +29,8 @@ share it: whoever has it can try to guess the passphrase.
 
 The apps call the server your **always-on device**, which is all that it is: one that never
 sleeps, keeps an encrypted copy that it cannot read, and passes changes between the others.
-They reach it through your home network. From anywhere else they need a VPN, such as WireGuard or
-Tailscale, on both sides; without it they catch up when you are back.
+Connect each one at home, where they reach it through your network. [Away from
+home](#away-from-home) is up to you.
 
 Open an app and paste the code:
 
@@ -44,6 +44,25 @@ connected, and so does `mandua server code you@host`.
 
 *Devices...*, among the commands and in the settings of the phone, lists every device that shares
 the notes, with when it was last seen. There you can give each a name that you recognize.
+
+### Away from home
+
+The first device that you connect asks whether to synchronize from other networks too, for all of
+them:
+
+- **Use a relay.** Your devices find each other over the internet through a relay, a computer that
+  introduces them. Usually the notes then go straight from one to the other. If they cannot, they
+  pass through the relay, sealed: it cannot read them. It sees the internet address of your devices,
+  when they connect and how much they send. No port has to be opened.
+- **Only at home.** Nobody else takes part. What you write elsewhere waits until you are back, or you
+  use a VPN of yours on both sides.
+
+*How does this work?* tells what each one can see and how it is encrypted. Change your answer
+whenever you want in *Devices...*, on any of them, while it reaches the always-on device.
+
+The relays are the public ones of [n0](https://www.iroh.computer), the makers of iroh, which Mandu'a
+uses for this. They are free and come with no guarantee: if they close one day, you go on
+synchronizing at home.
 
 ### If you lose a device
 
