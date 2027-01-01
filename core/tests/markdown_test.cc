@@ -92,6 +92,14 @@ TEST_CASE("links stay inside the notes") {
         ".mandua/sync.sqlite", "a/.hidden", "a\\b", "bad%00name"}) {
     REQUIRE_FALSE(LinkedPath("work/Plan", target));
   }
+  // What is written with percents cannot be what no note may be called.
+  REQUIRE_FALSE(LinkedPath("Plan", "a%7f.md"));
+  REQUIRE_FALSE(LinkedPath("Plan", "a%ff.md"));
+#ifdef _WIN32
+  // It would be another disk, and not a folder of the notes.
+  REQUIRE_FALSE(LinkedPath("Plan", "C%3A/secret.png"));
+  REQUIRE_FALSE(LinkedPath("work/Plan", "../C%3A/secret.png"));
+#endif
 }
 
 TEST_CASE("the preview avoids layouts the viewer draws badly") {

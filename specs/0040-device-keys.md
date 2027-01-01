@@ -186,5 +186,6 @@ A vault of before 0.1.0, without a lock, is refused: removed devices can open it
 - A folder of 0.1.0 or 0.1.1 goes on with its passphrase, also after a removal of then, and what is
   new has a key that was not sealed in the old way.
 - The connection to the always-on device uses X25519 with ML-KEM-768 too.
-- A model of the protocol in ProVerif, where the attacker has a removed device, a code and the
-  network: it does not learn what is written after, nor gets anybody in.
+- `make protocol-test`, to be run when this changes: a [model](models/devices.pv) in ProVerif, where
+  the attacker has a removed device, a code and the network. It does not learn what is written after,
+  nor gets anybody in.

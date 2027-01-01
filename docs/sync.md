@@ -142,6 +142,7 @@ Behind a proxy, Mandu'a cannot limit how many connections each device opens, so 
 - Certificates from a private authority are not trusted.
 - `.local` host names may not resolve on a phone.
 
+No independent expert has reviewed the encryption: see [what was checked](../SECURITY.md#what-was-checked).
 How it works is in the specifications: [encryption](../specs/0008-sync.md),
 [automatic synchronization](../specs/0010-automatic-sync.md) and
 [setting it up](../specs/0021-easy-sync-setup.md).

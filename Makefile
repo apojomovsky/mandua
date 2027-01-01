@@ -68,7 +68,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(CHECKING) $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test lint texts format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test protocol-test lint texts format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -77,6 +77,7 @@ help:
 	  'android    Open the Android app in an emulated phone' \
 	  'android-apk      Build the Android app to install it on a phone' \
 	  'memory-test      Look for mistakes with memory in the unit tests and in some of the desktop' \
+	  'protocol-test    Check the model of adding and removing devices, after changing how it works' \
 	  'coverage   Measure how much of the core the unit tests run, into .build/site/coverage' \
 	  'windows-trial    Build a trial of the desktop app for Windows or Wine' \
 	  'android-reset    Forget the emulated phone with its notes' \
@@ -303,7 +304,7 @@ coverage: configure | .build/passwd
 # wxDynamicCast converts a pointer before it asks what it is.
 MEMORY := .build/memory
 MEMORY_OPTIONS = -e ASAN_OPTIONS=detect_leaks=0:log_path=/workspace/$(MEMORY)/reports/memory \
-	  -e UBSAN_OPTIONS=print_stacktrace=1
+	  -e UBSAN_OPTIONS=print_stacktrace=1 -e MANDUA_ROUNDS=20
 memory-test: configure | .build/passwd
 	@rm -rf $(MEMORY)/reports && mkdir -p $(MEMORY)/reports
 	$(DOCKER_RUN) cmake -S . -B $(MEMORY) -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -322,6 +323,14 @@ memory-test: configure | .build/passwd
 	  $(GUI_SMOKE) $(GUI_FOLDERS) $(GUI_PANES) gui-finder gui-sync gui-tables gui-tasks gui-task-open gui-trash || failed=1; \
 	for report in $(MEMORY)/reports/*; do [ ! -f "$$report" ] || { cat "$$report"; failed=1; }; done; \
 	[ -z "$$failed" ]
+
+# Only by hand, as its image takes long and the protocol seldom changes.
+PROTOCOL_IMAGE := mandua-protocol:$(shell sha256sum docker/protocol.Dockerfile | cut -c1-16)
+protocol-test:
+	@docker image inspect $(PROTOCOL_IMAGE) >/dev/null 2>&1 || \
+	  docker build -t $(PROTOCOL_IMAGE) - <docker/protocol.Dockerfile
+	docker run --rm --init --network none -v "$(CURDIR):/workspace:ro" -w /workspace \
+	  $(PROTOCOL_IMAGE) sh tests/protocol.sh specs/models/devices.pv
 
 lint: image
 	sh scripts/privacy.sh files
