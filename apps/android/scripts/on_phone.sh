@@ -29,6 +29,10 @@ fail() {
   # Each journey leaves how it ended.
   adb pull $there/pictures/. "$pictures" >/dev/null 2>&1 || true
   adb logcat -d -s AndroidRuntime:E Journey:E DEBUG:F libc:F 2>/dev/null | tail -40 >&2
+  # Whether a notification that should be gone is kept by Android or by the app.
+  adb shell "su root sh -c 'date; dumpsys notification --noredact | grep $app
+    cat /data/data/$app/files/notes/.mandua/reminders'" 2>/dev/null |
+    cut -c1-300 | tail -40 >&2 || true
   exit 1
 }
 
