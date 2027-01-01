@@ -1,7 +1,7 @@
 //! Two devices of this computer, introduced by a relay of its own.
-use std::{net::Ipv4Addr, time::Duration};
+use std::{net::Ipv4Addr, sync::Arc, time::Duration};
 
-use iroh_relay::server::{RelayConfig, Server, ServerConfig};
+use iroh_relay::server::{Access, AccessControl, ClientRequest, RelayConfig, Server, ServerConfig};
 use mandua_reach::{open, read_relays, serve};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -85,6 +85,40 @@ async fn it_goes_on_if_the_home_or_a_relay_starts_again() {
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
     assert_eq!(back, b"two");
+}
+
+#[derive(Debug)]
+struct Private;
+
+impl AccessControl for Private {
+    async fn on_connect(&self, request: &ClientRequest) -> Access {
+        if request.auth_token().as_deref() == Some("secret") {
+            Access::Allow
+        } else {
+            Access::Deny { reason: None }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_private_relay_is_used_with_its_token() {
+    let mut config = ServerConfig::default();
+    let mut only = RelayConfig::new((Ipv4Addr::LOCALHOST, 0));
+    only.access = Arc::new(Private);
+    config.relay = Some(only);
+    let server = Server::spawn(config).await.unwrap();
+    let url = format!("http://{}", server.http_addr().unwrap());
+    let inside = format!("{url}/?token=secret");
+    let home = serve(SECRET, &inside, &echo().await).await.unwrap();
+    let (_away, port) = open(&id(), &inside).await.unwrap();
+    assert_eq!(say(port, b"hello").await, b"hello");
+    assert_eq!(home.state(), 1);
+    for outside in [url.clone(), format!("{url}/?token=other")] {
+        let stranger = serve([8; 32], &outside, "127.0.0.1:1").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(stranger.state(), 0);
+    }
+    assert!(read_relays("https://relay.example.org/?token=").is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]

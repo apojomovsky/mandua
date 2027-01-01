@@ -1005,6 +1005,11 @@ class Model(
         if (_away.value != null) _away.value = now
     }
 
+    fun useOwnRelay(address: String) = change {
+        val now = core { useOwnRelay(address) }
+        if (_away.value != null) _away.value = now
+    }
+
     fun endAway() = change {
         _away.value = null
         core { endAway() }

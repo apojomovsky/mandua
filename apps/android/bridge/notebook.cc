@@ -508,6 +508,7 @@ class Notebook::Impl {
         {"beginAway", &Impl::BeginAway},
         {"away", &Impl::Away},
         {"chooseAway", &Impl::ChooseAway},
+        {"useOwnRelay", &Impl::UseOwnRelay},
         {"endAway", &Impl::EndAway},
         {"awayPage", &Impl::AwayPage},
     };
@@ -1881,6 +1882,11 @@ class Notebook::Impl {
       away_->Choose(input.at("relay").get<bool>() ? sync::PublicRelays()
                                                   : std::vector<std::string>());
     }
+    return Away(input);
+  }
+
+  Json UseOwnRelay(const Json& input) {
+    if (away_) away_->UseOwn(Text(input, "address"));
     return Away(input);
   }
 

@@ -135,6 +135,8 @@ class SetupPanel : public ftxui::ComponentBase {
   // Only to change what is done away from home.
   std::unique_ptr<sync::AwayChoice> away_;
   bool chosen_ = false;
+  // Whether the address of a relay is being typed.
+  bool owning_ = false;
   // Whether the page on how that works is shown, and from which line.
   bool explaining_ = false;
   int scroll_ = 0;
@@ -147,6 +149,7 @@ class SetupPanel : public ftxui::ComponentBase {
   std::string secret_;
   std::string passphrase_;
   std::string repeated_;
+  std::string relay_;
   bool allow_http_ = false;
   bool advanced_ = false;
   bool saved_ = false;
@@ -161,6 +164,7 @@ class SetupPanel : public ftxui::ComponentBase {
   ftxui::Component secret_input_;
   ftxui::Component passphrase_input_;
   ftxui::Component repeated_input_;
+  ftxui::Component relay_input_;
   ftxui::Component empty_;
   sync::SetupStep step_ = sync::SetupStep::kServer;
   std::vector<Control> controls_;

@@ -27,6 +27,7 @@ class AwayDialog : public wxDialog {
 
  private:
   void Choose(bool relay);
+  void UseOwn();
   void Follow();
 
   const std::filesystem::path root_;
@@ -35,6 +36,7 @@ class AwayDialog : public wxDialog {
   wxButton* how_;
   wxButton* home_;
   wxButton* relay_;
+  wxButton* own_;
   // Last, so that it stops before what it tells goes away.
   sync::AwayChoice choice_;
 };

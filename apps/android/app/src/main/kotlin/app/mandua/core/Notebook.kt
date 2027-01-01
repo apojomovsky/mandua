@@ -1160,6 +1160,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun chooseAway(relay: Boolean): AwayState = call("chooseAway") { put("relay", relay) }
 
+    /** Uses a relay of the user, once it is seen that it lets this phone in. */
+    fun useOwnRelay(address: String): AwayState = call("useOwnRelay") { put("address", address) }
+
     fun endAway(): Boolean = call("endAway")
 
     /** How synchronizing away from home works, in Markdown. */

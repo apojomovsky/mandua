@@ -480,7 +480,7 @@ TEST_CASE("terminal setup: it asks about other networks, and explains it") {
     CHECK(app.Says("Away from home"));
     CHECK(app.Says("This device"));
     CHECK_FALSE(app.Says("How it is encrypted"));
-    app.Press(Event::PageDown, 9);
+    app.Press(Event::PageDown, 15);
     CHECK(app.Says("You can change this whenever you want"));
     app.Press(Event::Escape);
     CHECK_FALSE(away(second).chosen);
@@ -496,6 +496,10 @@ TEST_CASE("terminal setup: it asks about other networks, and explains it") {
   CHECK(app.Says("Away from home: Only at home"));
   app.Type("w");
   CHECK(app.Says("Now: Only at home."));
+  app.Click("My Own Relay...");
+  app.Type("ftp://a");
+  app.Press(Event::Return);
+  CHECK(app.Says("A relay has an address such as"));
   app.Press(Event::Escape);
   CHECK_FALSE(app.Says("Now:"));
 }
