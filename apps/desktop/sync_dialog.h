@@ -1,7 +1,6 @@
 #pragma once
 
 #include <wx/button.h>
-#include <wx/checkbox.h>
 #include <wx/dialog.h>
 #include <wx/panel.h>
 #include <wx/stattext.h>
@@ -17,7 +16,8 @@ namespace mandua::gui {
 
 class RecoveryPage;
 
-/** @brief Connects a notes directory to a server, step by step. */
+/** @brief Connects a notes directory with a code, step by step. It ends with
+ * `wxID_RETRY` if somebody wants to begin again from this computer. */
 class SyncDialog : public wxDialog {
  public:
   /** @brief Creates the dialog.
@@ -25,11 +25,9 @@ class SyncDialog : public wxDialog {
    * @param root Notes directory to configure.
    * @param configured Called once the directory can be synchronized, which
    * the dialog then waits to be told about.
-   * @param stay_open Whether the app goes on with its window closed, which the
-   * user can change at the end; null where it cannot.
    */
   SyncDialog(wxWindow* parent, const std::filesystem::path& root,
-             std::function<void()> configured, bool* stay_open);
+             std::function<void()> configured);
 
   /** @brief Shows how the first synchronization goes.
    * @param status News of the synchronization.
@@ -48,7 +46,6 @@ class SyncDialog : public wxDialog {
   const std::filesystem::path root_;
   const std::function<void()> configured_;
   sync::SetupStep step_ = sync::SetupStep::kServer;
-  bool advanced_ = false;
   bool told_ = false;
   bool busy_ = false;
   wxWindow* focused_ = nullptr;
@@ -58,15 +55,10 @@ class SyncDialog : public wxDialog {
   wxStaticText* title_;
   wxStaticText* explanation_;
   wxPanel* code_page_;
-  wxPanel* address_page_;
   wxPanel* unlock_page_;
   wxPanel* create_page_;
   RecoveryPage* recovery_page_;
-  wxCheckBox* stay_ = nullptr;
   wxTextCtrl* code_;
-  wxTextCtrl* url_;
-  wxTextCtrl* token_;
-  wxCheckBox* allow_http_;
   wxTextCtrl* secret_;
   wxTextCtrl* passphrase_;
   wxTextCtrl* repeated_;

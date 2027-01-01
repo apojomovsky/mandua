@@ -1827,6 +1827,7 @@ class Notebook::Impl {
             {"title", text.title},
             {"explanation", text.explanation},
             {"busy", state.busy},
+            {"again", state.again},
             {"mayReturn", state.step == sync::ComputerStep::kConfirm ||
                               state.step == sync::ComputerStep::kSend},
             {"error", state.error},

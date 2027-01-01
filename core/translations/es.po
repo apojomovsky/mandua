@@ -162,6 +162,14 @@ msgstr "Vence 1 tarea"
 msgid "1 week"
 msgstr "1 semana"
 
+#: core/src/sync/computer_connection.cc
+msgid "1. On the computer, open Mandu'a and choose Devices, Add a Phone."
+msgstr "1. En la computadora, abre Mandu'a y elige Dispositivos, Agregar un teléfono."
+
+#: core/src/sync/computer_connection.cc
+msgid "2. Point the camera of this phone at the code, and touch the link that appears."
+msgstr "2. Apunta la cámara de este teléfono al código y toca el enlace que aparece."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
 msgid "A / makes folders, as in work/Plan"
@@ -228,8 +236,6 @@ msgid "Accent colour"
 msgstr "Color de acento"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
-#: apps/terminal/setup_panel.cc
 msgid "Access token"
 msgstr "Token de acceso"
 
@@ -250,23 +256,26 @@ msgstr "Agregar \"{0}\""
 msgid "Add Above"
 msgstr "Agregar arriba"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/device_dialog.cc
-msgid "Add Another Device"
-msgstr "Agregar otro dispositivo"
-
-#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
-#: apps/desktop/devices_dialog.cc
-#: apps/terminal/devices_panel.cc
-#: core/include/mandua/commands.h
-msgid "Add Another Device..."
-msgstr "Agregar otro dispositivo..."
-
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
 #: apps/desktop/table_dialog.cc
 msgid "Add Below"
 msgstr "Agregar abajo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/devices_dialog.cc
+#: apps/desktop/start_dialog.cc
+#: apps/terminal/devices_panel.cc
+#: apps/terminal/setup_panel.cc
+msgid "Add a Computer"
+msgstr "Agregar una computadora"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/devices_dialog.cc
+#: apps/desktop/start_dialog.cc
+#: apps/terminal/devices_panel.cc
+#: apps/terminal/setup_panel.cc
+msgid "Add a Phone"
+msgstr "Agregar un teléfono"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "Add a reminder"
@@ -287,9 +296,16 @@ msgstr "Agregar una tarea"
 msgid "Add a task, such as Pay rent friday 9pm"
 msgstr "Agrega una tarea, p. ej. Pagar el alquiler el viernes 9pm"
 
+#: apps/desktop/devices_dialog.cc
+#: apps/desktop/start_dialog.cc
+#: apps/terminal/devices_panel.cc
 #: apps/terminal/setup_panel.cc
-msgid "Add another device"
-msgstr "Agregar otro dispositivo"
+msgid "Add an Always-On Device"
+msgstr "Agregar uno siempre encendido"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Add it from your computer"
+msgstr "Agrégalo desde tu computadora"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TableScreen.kt
 #: apps/desktop/table_dialog.cc
@@ -323,8 +339,6 @@ msgid "Added {0}"
 msgstr "Se agregó {0}"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
-#: apps/terminal/setup_panel.cc
 msgid "Address"
 msgstr "Dirección"
 
@@ -337,15 +351,6 @@ msgstr "Dirección de tu intermediario"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "Adds its notes and replaces none"
 msgstr "Agrega las notas de la copia sin reemplazar ninguna"
-
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
-msgid "Advanced"
-msgstr "Avanzado"
-
-#: apps/terminal/setup_panel.cc
-msgid "Advanced: use an address and token"
-msgstr "Avanzado: usar una dirección y un token"
 
 #: core/src/trash_period.cc
 msgid "After a year"
@@ -390,8 +395,6 @@ msgid "Allow Notifications"
 msgstr "Permitir notificaciones"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
-#: apps/terminal/setup_panel.cc
 msgid "Allow unencrypted HTTP (trusted networks only)"
 msgstr "Permitir HTTP sin cifrar (solo en redes de confianza)"
 
@@ -411,15 +414,9 @@ msgstr "Alt+M menú"
 msgid "Alt+V preview"
 msgstr "Alt+V vista previa"
 
-#: apps/desktop/settings_dialog.cc
-#: apps/terminal/tui.cc
 #: core/src/sync/away.cc
 msgid "Always-on device"
 msgstr "Dispositivo siempre encendido"
-
-#: core/src/sync/setup.cc
-msgid "An always-on device, such as a small computer at home, keeps an encrypted copy that it cannot read, and passes changes between your devices. Paste the connection code that installing it printed, or that another device shows in Add Another Device."
-msgstr "Un dispositivo siempre encendido, como una computadora pequeña en casa, guarda una copia cifrada que no puede leer y lleva los cambios de un dispositivo a otro. Pega el código de conexión que apareció al instalarlo o el que otro dispositivo muestra en \"Agregar otro dispositivo\"."
 
 #: core/src/trash_view.cc
 msgid "And {0} more"
@@ -547,6 +544,7 @@ msgstr "Fuera de casa: {0}"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Parts.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/main_frame.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Back"
@@ -570,15 +568,20 @@ msgstr "Anteriores"
 msgid "Before this version"
 msgstr "Antes de esta versión"
 
+#: apps/desktop/main_frame.cc
+#: apps/terminal/setup_panel.cc
+msgid "Begin Again"
+msgstr "Empezar de nuevo"
+
+#: core/include/mandua/sync/setup.h
+msgid "Begin again from this computer?"
+msgstr "¿Empezar de nuevo desde esta computadora?"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/format_bar.cc
 #: core/include/mandua/commands.h
 msgid "Bold"
 msgstr "Negrita"
-
-#: apps/terminal/tui.cc
-msgid "Both have everything, on the same Wi-Fi"
-msgstr "Los dos tienen todo, en la misma red Wi-Fi"
 
 #: core/src/sync/auto_sync.cc
 msgid "Both versions were kept of {0} that differed."
@@ -713,10 +716,6 @@ msgstr "No se pudo escribir el archivo: {0}"
 msgid "Cannot write {0}"
 msgstr "No se pudo escribir {0}"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
-msgid "Change Always-On Device"
-msgstr "Cambiar el dispositivo siempre encendido"
-
 #: apps/desktop/devices_dialog.cc
 msgid "Change..."
 msgstr "Cambiar..."
@@ -752,8 +751,8 @@ msgid "Choose Another Place..."
 msgstr "Elegir otra ubicación..."
 
 #: core/src/recovery_sheet.cc
-msgid "Choose Connect an Always-On Device, and paste its connection code."
-msgstr "Elige Conectar un dispositivo siempre encendido y pega su código de conexión."
+msgid "Choose Devices, I Have a Code, and give the code of your always-on device."
+msgstr "Elige Dispositivos, Tengo un código, y pon el código de tu dispositivo siempre encendido."
 
 #: apps/terminal/tui.cc
 msgid "Choose a note first"
@@ -808,6 +807,7 @@ msgstr "Reloj"
 #: apps/desktop/phone_dialog.cc
 #: apps/desktop/recovery_page.cc
 #: apps/desktop/settings_dialog.cc
+#: apps/desktop/start_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/desktop/task_card.cc
 #: apps/desktop/top_row.cc
@@ -857,6 +857,8 @@ msgstr "Al cerrar la ventana"
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/format_bar.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
 #: core/include/mandua/commands.h
 msgid "Code"
 msgstr "Código"
@@ -920,27 +922,14 @@ msgstr "Conectar"
 msgid "Connect Again"
 msgstr "Conectar de nuevo"
 
-#: apps/desktop/phone_dialog.cc
-msgid "Connect My Phone"
-msgstr "Conectar mi teléfono"
-
-#: core/include/mandua/commands.h
-msgid "Connect My Phone..."
-msgstr "Conectar mi teléfono..."
+#: apps/desktop/welcome_panel.cc
+#: apps/terminal/tui.cc
+msgid "Connect My Devices..."
+msgstr "Conectar mis dispositivos..."
 
 #: core/src/sync/status.cc
 msgid "Connect again"
 msgstr "Conectar de nuevo"
-
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
-#: apps/desktop/sync_dialog.cc
-msgid "Connect an Always-On Device"
-msgstr "Conectar un dispositivo siempre encendido"
-
-#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
-#: core/include/mandua/commands.h
-msgid "Connect an Always-On Device..."
-msgstr "Conectar un dispositivo siempre encendido..."
 
 #: core/src/sync/joiner.cc
 #: core/src/sync/pairing.cc
@@ -952,30 +941,29 @@ msgid "Connect this computer again first, with a code and the passphrase"
 msgstr "Primero vuelve a conectar esta computadora, con un código y la frase de contraseña"
 
 #: core/src/sync/setup.cc
-#: core/src/sync/status.cc
 msgid "Connect this device again"
 msgstr "Conecta de nuevo este dispositivo"
 
-#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
-#: core/include/mandua/commands.h
-msgid "Connect to My Computer..."
-msgstr "Conectar a mi computadora..."
+#: core/src/sync/computer_connection.cc
+msgid "Connect this phone again"
+msgstr "Vuelve a conectar este teléfono"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
+msgid "Connect to My Computer"
+msgstr "Conectar a mi computadora"
 
 #: core/src/sync/computer_connection.cc
 msgid "Connect to your computer"
 msgstr "Conecta tu computadora"
 
-#: core/src/sync/setup.cc
-msgid "Connect your always-on device"
-msgstr "Conecta tu dispositivo siempre encendido"
-
 #: core/src/sync/phone_connection.cc
 msgid "Connect your phone"
 msgstr "Conecta tu teléfono"
 
+#: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc
-msgid "Connect..."
-msgstr "Conectar..."
+msgid "Connected devices"
+msgstr "Dispositivos conectados"
 
 #: apps/desktop/main_frame.cc
 msgid "Connected to {0}"
@@ -993,10 +981,7 @@ msgstr "Conectando"
 msgid "Connecting {0} to your server."
 msgstr "Conectando {0} a tu servidor."
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/cli/sync_command.cc
-#: apps/desktop/sync_dialog.cc
-#: apps/terminal/setup_panel.cc
 msgid "Connection code"
 msgstr "Código de conexión"
 
@@ -1173,14 +1158,19 @@ msgstr "Se eliminó {0}. Ctrl+Z la recupera"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_dialog.cc
 #: apps/desktop/device_rows.cc
 #: apps/desktop/devices_dialog.cc
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/settings_dialog.cc
+#: apps/desktop/start_dialog.cc
+#: apps/desktop/sync_dialog.cc
 #: apps/terminal/devices_panel.cc
 msgid "Devices"
 msgstr "Dispositivos"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/desktop/settings_dialog.cc
 #: core/include/mandua/commands.h
 msgid "Devices..."
 msgstr "Dispositivos..."
@@ -1236,10 +1226,10 @@ msgstr "EDITAR"
 #: apps/cli/main.cc
 msgid ""
 "Each device needs a new connection code. To get one: mandua server code\n"
-"you@host, or Add Another Device in an app that is connected."
+"you@host, or Devices, Add a Computer in an app that is connected."
 msgstr ""
-"Cada dispositivo necesita un código de conexión nuevo. Para obtenerlo: mandua\n"
-"server code usuario@equipo, o \"Agregar otro dispositivo\" en una aplicación conectada."
+"Cada dispositivo necesita un código de conexión nuevo. Para obtenerlo: mandua server code\n"
+"tu@equipo, o Dispositivos, Agregar una computadora en una aplicación que esté conectada."
 
 #: core/src/sync/away.cc
 msgid "Each note is sealed on your device before it leaves, with a key that only your devices have (XChaCha20-Poly1305)."
@@ -1528,10 +1518,6 @@ msgstr "Abrir enlace"
 msgid "Font size"
 msgstr "Tamaño de fuente"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
-msgid "For the same notes on every device"
-msgstr "Para tener las mismas notas en todos tus dispositivos"
-
 #: core/include/mandua/commands.h
 msgid "Formatting Bar"
 msgstr "Barra de formato"
@@ -1554,6 +1540,11 @@ msgstr "Ponle un nombre"
 #: apps/desktop/table_dialog.cc
 msgid "Go Back"
 msgstr "Volver"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+#: core/include/mandua/sync/setup.h
+msgid "Have your notes on all your devices"
+msgstr "Ten tus notas en todos tus dispositivos"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/device_dialog.cc
@@ -1602,6 +1593,13 @@ msgstr "Cómo guardarla"
 msgid "How to use it"
 msgstr "Cómo usarla"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/start_dialog.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "I Have a Code"
+msgstr "Tengo un código"
+
 #: apps/desktop/welcome_panel.cc
 msgid "I already have a folder of notes..."
 msgstr "Ya tengo una carpeta de notas..."
@@ -1609,15 +1607,6 @@ msgstr "Ya tengo una carpeta de notas..."
 #: apps/terminal/tui.cc
 msgid "I already have notes"
 msgstr "Ya tengo notas"
-
-#: apps/terminal/tui.cc
-msgid "I already use Mandu'a somewhere else"
-msgstr "Ya uso Mandu'a en otro dispositivo"
-
-#: apps/android/app/src/main/kotlin/app/mandua/ui/Welcome.kt
-#: apps/desktop/welcome_panel.cc
-msgid "I already use Mandu'a somewhere else..."
-msgstr "Ya uso Mandu'a en otro dispositivo..."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/recovery_page.cc
@@ -1630,13 +1619,9 @@ msgstr "Ya guardé la clave de recuperación"
 msgid "INSERT"
 msgstr "INSERTAR"
 
-#: core/src/sync/computer_connection.cc
-msgid "If it is not yours, go back: nothing was sent yet."
-msgstr "Si no es tuya, vuelve atrás: todavía no se envió nada."
-
-#: core/src/sync/computer_connection.cc
-msgid "If the camera does not read it, choose there to type it, and type it here."
-msgstr "Si la cámara no lo lee, elige allí escribirlo y escríbelo aquí."
+#: core/include/mandua/sync/setup.h
+msgid "If both do, choose the one that your phone is connected to."
+msgstr "Si las tienen las dos, elige la que está conectada a tu teléfono."
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/remind/notifier.cc
@@ -1776,10 +1761,6 @@ msgstr "Ya no está en la papelera"
 msgid "It protects your notes on the way between your devices. You type it on this computer each time that you add one, and never on the phone."
 msgstr "Protege tus notas en el camino entre tus dispositivos. La escribes en esta computadora cada vez que agregas uno, y nunca en el teléfono."
 
-#: core/src/sync/computer_connection.cc
-msgid "It shares its notes with your other devices, so nothing was changed."
-msgstr "Comparte sus notas con tus otros dispositivos, así que no se cambió nada."
-
 #: apps/desktop/settings_dialog.cc
 msgid "It starts without a window, with its icon beside those of the system, and stays there when you close the window."
 msgstr "Se abre sin ventana, con su ícono junto a los del sistema, y sigue ahí cuando cierras la ventana."
@@ -1819,8 +1800,8 @@ msgid "It was connected with an earlier version: only your passphrase is needed.
 msgstr "Se conectó con una versión anterior: solo hace falta tu frase de contraseña."
 
 #: core/src/sync/setup.cc
-msgid "It was removed from your devices, so nothing is sent or received. Its notes are still here. To synchronize again, open Add Another Device on one of the others, and paste here the code that it shows."
-msgstr "Se quitó de tus dispositivos, así que no envía ni recibe nada. Sus notas siguen aquí. Para volver a sincronizar, abre Agregar otro dispositivo en uno de los demás y pega aquí el código que muestra."
+msgid "It was removed from your devices."
+msgstr "Se quitó de tus dispositivos."
 
 #: core/src/sync/status.cc
 msgid "It was updated, and asks for it once. Until then nothing is sent or received."
@@ -1835,6 +1816,10 @@ msgstr "Cursiva"
 #: core/src/sync/sync.cc
 msgid "Its name is too long for this device."
 msgstr "Su nombre es demasiado largo para este dispositivo."
+
+#: core/include/mandua/sync/setup.h
+msgid "Its notes stay. Then you add your other devices again, and the notes of all are combined. Nothing is deleted."
+msgstr "Sus notas se quedan. Después vuelves a agregar tus otros dispositivos y se combinan las notas de todos. No se borra nada."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "Jetpack Compose, AndroidX and Kotlin"
@@ -1872,10 +1857,6 @@ msgstr "Conservar esta versión..."
 #: apps/desktop/settings_dialog.cc
 msgid "Keep running with the window closed"
 msgstr "Seguir en segundo plano al cerrar la ventana"
-
-#: apps/desktop/sync_dialog.cc
-msgid "Keep running with the window closed, so that devices stay up to date"
-msgstr "Seguir en segundo plano al cerrar la ventana, para mantener los dispositivos al día"
 
 #: apps/terminal/tui.cc
 msgid "Keep this version of {0}, and move the others to the trash?"
@@ -2395,6 +2376,10 @@ msgstr "Próximos {0} días"
 msgid "No"
 msgstr "No"
 
+#: core/include/mandua/sync/setup.h
+msgid "No account. Everything is encrypted, and nothing is deleted."
+msgstr "Sin cuenta. Todo va cifrado y no se borra nada."
+
 #: apps/desktop/export.cc
 #: apps/desktop/recovery_page.cc
 msgid "No app could open {0}"
@@ -2488,6 +2473,11 @@ msgstr "Sin hora"
 #: core/src/places.cc
 msgid "Nobody told where to keep files"
 msgstr "No se indicó dónde guardar los archivos"
+
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "None of Them Works"
+msgstr "Ninguno funciona"
 
 #: core/src/sync/sync.cc
 msgid "None of your notes are in this folder, so nothing was synchronized or deleted. Is it the right one?"
@@ -2697,6 +2687,10 @@ msgstr "Lista numerada"
 msgid "Numbered list"
 msgstr "Lista numerada"
 
+#: core/src/sync/setup.cc
+msgid "On a device that has your notes, choose Devices, Add a Computer. The code that is printed on installing an always-on device goes here too."
+msgstr "En un dispositivo que tenga tus notas, elige Dispositivos, Agregar una computadora. El código que aparece al instalar un dispositivo siempre encendido también va aquí."
+
 #: core/src/recovery_sheet.cc
 msgid "On paper, with your important documents. Not beside your devices, nor among your notes."
 msgstr "En papel, con tus documentos importantes. No junto a tus dispositivos ni entre tus notas."
@@ -2705,23 +2699,19 @@ msgstr "En papel, con tus documentos importantes. No junto a tus dispositivos ni
 msgid "On the Minute"
 msgstr "Avisar a la hora exacta"
 
-#: core/src/sync/computer_connection.cc
-msgid "On the computer, open Mandu'a and choose Connect My Phone. Point the camera of this phone at the code that it shows, and touch the link that appears."
-msgstr "En la computadora, abre Mandu'a y elige Conectar mi teléfono. Apunta la cámara de este teléfono al código que muestra y toca el enlace que aparece."
-
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid ""
-"On the other device choose Connect an Always-On Device and paste this code. It will also ask for the passphrase, or the recovery key.\n"
+"On the computer, open Mandu'a, choose Devices, I Have a Code, and paste this one. Then it asks for your passphrase, or the recovery key.\n"
 "\n"
 "The code connects one device and lasts a day. Until then it is like a password: send it only to yourself."
 msgstr ""
-"En el otro dispositivo, elige \"Conectar un dispositivo siempre encendido\" y pega este código. También te pedirá la frase de contraseña o la clave de recuperación.\n"
+"En la computadora, abre Mandu'a, elige Dispositivos, Tengo un código, y pega este. Después te pide la frase de contraseña o la clave de recuperación.\n"
 "\n"
-"El código sirve para un solo dispositivo y vence en un día. Hasta entonces, trátalo como una contraseña: envíatelo solo a ti."
+"El código conecta un solo dispositivo y dura un día. Hasta entonces es como una contraseña: envíatelo solo a ti."
 
 #: core/include/mandua/sync/setup.h
-msgid "On the other device, open Connect an Always-On Device and paste this code, then enter your passphrase. The code connects one device and lasts a day. Treat it like a password: send it only through something you trust."
-msgstr "En el otro dispositivo, abre \"Conectar un dispositivo siempre encendido\", pega este código y escribe tu frase de contraseña. El código sirve para un solo dispositivo y vence en un día. Trátalo como una contraseña: envíalo solo por un medio de confianza."
+msgid "On the other computer, open Mandu'a, choose Devices, I Have a Code, and paste this one. Then it asks for your passphrase. The code connects one device and lasts a day. Treat it like a password: send it only through something you trust."
+msgstr "En la otra computadora, abre Mandu'a, elige Dispositivos, Tengo un código, y pega este. Después te pide la frase de contraseña. El código conecta un solo dispositivo y dura un día. Trátalo como una contraseña: envíalo solo por un medio en el que confíes."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "On this phone, when they are due"
@@ -2803,10 +2793,6 @@ msgstr "Abrir carpeta"
 #: apps/desktop/tray_windows.cc
 msgid "Open Mandu'a"
 msgstr "Abrir Mandu'a"
-
-#: core/src/sync/phone_connection.cc
-msgid "Open Mandu'a on the phone, choose Connect to My Computer, and type this code. Both have to be on the same Wi-Fi."
-msgstr "Abre Mandu'a en el teléfono, elige Conectar con mi computadora y escribe este código. Ambos tienen que estar en la misma red Wi-Fi."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
@@ -2942,6 +2928,10 @@ msgstr "Frase de contraseña o clave de recuperación"
 msgid "Paste"
 msgstr "Pegar"
 
+#: core/src/sync/setup.cc
+msgid "Paste the code"
+msgstr "Pega el código"
+
 #: apps/desktop/commands.cc
 #: apps/terminal/tui.cc
 msgid "Path copied"
@@ -2963,8 +2953,8 @@ msgid "Plain HTTP would expose the token; use https:// or --allow-http"
 msgstr "HTTP sin cifrar expondría el token; usa https:// o --allow-http"
 
 #: core/src/sync/phone_connection.cc
-msgid "Point the camera of your phone at this code, and touch the link that appears. Both have to be on the same Wi-Fi."
-msgstr "Apunta la cámara de tu teléfono a este código y toca el enlace que aparece. Ambos tienen que estar en la misma red Wi-Fi."
+msgid "Point the camera of your phone here"
+msgstr "Apunta aquí la cámara de tu teléfono"
 
 #: apps/cli/sync_command.cc
 msgid "Press Enter once you have saved it."
@@ -3382,6 +3372,10 @@ msgstr "Se guardó {0}"
 msgid "Saving…"
 msgstr "Guardando…"
 
+#: core/src/sync/computer_connection.cc
+msgid "Say yes only if it is your own computer that shows the code."
+msgstr "Di que sí solo si es tu propia computadora la que muestra el código."
+
 #: apps/desktop/phone_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Scan It Instead"
@@ -3495,10 +3489,6 @@ msgstr "Asignar fecha..."
 msgid "Set Time"
 msgstr "Asignar hora"
 
-#: apps/desktop/settings_dialog.cc
-msgid "Set Up..."
-msgstr "Configurar..."
-
 #: apps/desktop/date_dialog.cc
 #: apps/desktop/format_bar.cc
 msgid "Set date"
@@ -3542,10 +3532,6 @@ msgstr "Mostrar en la lista"
 #: apps/terminal/setup_panel.cc
 msgid "Show the code"
 msgstr "Mostrar el código"
-
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
-msgid "Show the code that connects it"
-msgstr "Muestra el código para conectarlo"
 
 #: core/include/mandua/commands.h
 msgid "Sidebar"
@@ -3612,6 +3598,10 @@ msgstr "Empezar aquí"
 #: apps/desktop/staying.cc
 msgid "Start when I log in"
 msgstr "Abrir al iniciar sesión"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Stay as It Is"
+msgstr "Dejar todo como está"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
@@ -3807,6 +3797,10 @@ msgstr "Texto a la izquierda"
 msgid "Text to the Right"
 msgstr "Texto a la derecha"
 
+#: core/src/sync/setup.cc
+msgid "That code is for a phone. On the other computer, choose Devices, Add a Computer"
+msgstr "Ese código es para un teléfono. En la otra computadora, elige Dispositivos, Agregar una computadora"
+
 #: core/src/sync/devices.cc
 msgid "That device is not known any more"
 msgstr "Ya no se reconoce ese dispositivo"
@@ -3864,6 +3858,11 @@ msgstr "El número no era correcto, tres veces. Aquí tienes un código nuevo pa
 msgid "That your devices connect to a relay, or to each other."
 msgstr "Que tus dispositivos se conectan a un intermediario, o entre sí."
 
+#: apps/desktop/start_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "The Other One"
+msgstr "La otra"
+
 #: core/src/pdf.cc
 msgid "The PDF could not be made: {0}"
 msgstr "No se pudo crear el PDF: {0}"
@@ -3895,10 +3894,6 @@ msgstr "El código no cabe aquí. Agranda la ventana o escríbelo."
 #: core/src/sync/pairing.cc
 msgid "The code is not complete, or a letter is another. Look at it again"
 msgstr "El código no está completo o tiene una letra equivocada. Revísalo"
-
-#: core/src/sync/computer_connection.cc
-msgid "The code leads to a computer of this Wi-Fi, at {0}. Go on only if you see the code on your own computer."
-msgstr "El código lleva a una computadora de esta red Wi-Fi, en {0}. Sigue solo si ves el código en tu propia computadora."
 
 #: core/src/sync/pairing.cc
 msgid "The computer did not let this device in"
@@ -3964,10 +3959,6 @@ msgstr "El nombre de la carpeta tiene un salto de línea"
 msgid "The notes folder is not a folder"
 msgstr "El lugar de las notas no es una carpeta"
 
-#: core/src/sync/computer_connection.cc
-msgid "The notes on this phone will also go to that computer, at {0}. Whoever uses it will be able to read them."
-msgstr "Las notas de este teléfono también irán a esa computadora, en {0}. Quien la use podrá leerlas."
-
 #: apps/cli/sync_command.cc
 #: core/src/sync/phone_connection.cc
 #: core/src/sync/setup.cc
@@ -3981,6 +3972,10 @@ msgstr "El teléfono se fue antes de quedar conectado. Aquí tienes un código n
 #: core/src/sync/away.cc
 msgid "The relay sees the internet address of your devices, when they connect and how much they send. It is run by n0, the makers of iroh, which Mandu'a uses for this."
 msgstr "El intermediario ve la dirección de internet de tus dispositivos, cuándo se conectan y cuánto envían. Lo opera n0, que hace iroh, lo que Mandu'a usa para esto."
+
+#: apps/terminal/tui.cc
+msgid "The same notes on all of them"
+msgstr "Las mismas notas en todos"
 
 #: core/src/table_form.cc
 msgid "The table changed meanwhile. Yours is below it"
@@ -4010,6 +4005,10 @@ msgstr "La papelera está vacía"
 #: apps/terminal/tui.cc
 msgid "Theme"
 msgstr "Tema"
+
+#: core/src/sync/phone_connection.cc
+msgid "Then touch the link that appears. Both have to be on the same Wi-Fi."
+msgstr "Después toca el enlace que aparece. Los dos tienen que estar en el mismo wifi."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 msgid "There are no diagrams in this note"
@@ -4082,6 +4081,20 @@ msgid "There is only one pane"
 msgstr "Hay un solo panel"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid ""
+"There, choose Devices, Add a Phone.\n"
+"\n"
+"Is that computer gone? On the new one, choose Add a Phone, and take this phone."
+msgstr ""
+"Ahí, elige Dispositivos, Agregar un teléfono.\n"
+"\n"
+"¿Ya no tienes esa computadora? En la nueva, elige Agregar un teléfono y usa este teléfono."
+
+#: core/src/sync/phone_connection.cc
+msgid "There, open Mandu'a and choose Settings, Devices, I Have a Code. Both have to be on the same Wi-Fi."
+msgstr "Ahí, abre Mandu'a y elige Configuración, Dispositivos, Tengo un código. Los dos tienen que estar en el mismo wifi."
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: core/include/mandua/sync/devices.h
 msgid "These devices share your notes. Each has a complete copy."
 msgstr "Estos dispositivos comparten tus notas. Cada uno tiene una copia completa."
@@ -4118,6 +4131,11 @@ msgstr "Lo que está en la papelera se borra después de un año, con una semana
 msgid "Things in the trash are erased after {0} days, with a week's notice."
 msgstr "Lo que está en la papelera se borra después de {0} días, con una semana de aviso previo."
 
+#: apps/desktop/start_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "This One"
+msgstr "Esta"
+
 #: core/src/task_form.cc
 msgid "This changed meanwhile, here or on another device. Now it says: {0}"
 msgstr "Esto cambió mientras tanto, aquí o en otro dispositivo. Ahora dice: {0}"
@@ -4131,8 +4149,8 @@ msgid "This code leads back to this phone. Use the one that your computer shows"
 msgstr "Este código lleva de vuelta a este teléfono. Usa el que muestra tu computadora"
 
 #: core/src/sync/setup.cc
-msgid "This code was used already, or is more than a day old. Open Add Another Device on a device that is connected, to get a new one"
-msgstr "Este código ya se usó o tiene más de un día. Abre Agregar otro dispositivo en un dispositivo conectado para obtener uno nuevo"
+msgid "This code was used already, or is more than a day old. Ask the other device for a new one"
+msgstr "Este código ya se usó o tiene más de un día. Pide uno nuevo en el otro dispositivo"
 
 #: core/src/sync/pairing.cc
 msgid "This code was used or is old. Ask for a new one"
@@ -4168,6 +4186,10 @@ msgstr "Este dispositivo no tiene la clave del contenido nuevo. Vuelve a conecta
 #: core/src/sync/setup.cc
 msgid "This device is connected. From now on it synchronizes by itself, and you can go on working meanwhile."
 msgstr "Este dispositivo ya está conectado. A partir de ahora se sincroniza automáticamente, y puedes seguir trabajando mientras tanto."
+
+#: core/src/sync/status.cc
+msgid "This device is not connected"
+msgstr "Este dispositivo no está conectado"
 
 #: core/src/sync/http.cc
 msgid "This device was removed. Its notes are still here. To synchronize again, connect it with a new code"
@@ -4248,8 +4270,8 @@ msgid "This phone"
 msgstr "Este teléfono"
 
 #: core/src/sync/computer_connection.cc
-msgid "This phone is connected already"
-msgstr "Este teléfono ya está conectado"
+msgid "This phone would leave its other devices. Its notes stay here, and go to this computer."
+msgstr "Este teléfono dejaría sus otros dispositivos. Sus notas se quedan aquí y van a esta computadora."
 
 #: apps/terminal/tui.cc
 msgid "This task can only be ticked in the editor"
@@ -4266,10 +4288,6 @@ msgstr "Esto se quitó mientras tanto, aquí o en otro dispositivo."
 #: core/src/date_picker.cc
 msgid "This weekend"
 msgstr "Este fin de semana"
-
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
-msgid "Those that share your notes"
-msgstr "Los que comparten tus notas"
 
 #: apps/android/app/src/main/kotlin/app/mandua/editor/NoteEditor.kt
 msgid "Tick"
@@ -4406,6 +4424,15 @@ msgstr "Escribe una fecha: vie 21:00, en 3 días o 14 ene"
 msgid "Type the number that the phone shows"
 msgstr "Escribe el número que muestra el teléfono"
 
+#: apps/desktop/device_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Type this code on the other computer"
+msgstr "Escribe este código en la otra computadora"
+
+#: core/src/sync/phone_connection.cc
+msgid "Type this code on the phone"
+msgstr "Escribe este código en el teléfono"
+
 #: core/src/recovery_sheet.cc
 msgid "Type this key where it asks for the passphrase."
 msgstr "Escribe esta clave donde pide la frase de contraseña."
@@ -4474,19 +4501,13 @@ msgstr "Próximas"
 msgid "Use It"
 msgstr "Usarlo"
 
-#: apps/desktop/welcome_panel.cc
-#: apps/terminal/tui.cc
-msgid "Use It with My Phone..."
-msgstr "Usarlo con mi teléfono..."
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Use This Computer"
+msgstr "Usar esta computadora"
 
 #: apps/desktop/notes_place.cc
 msgid "Use This Folder"
 msgstr "Usar esta carpeta"
-
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
-msgid "Use a Code"
-msgstr "Usar un código"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
@@ -4494,10 +4515,6 @@ msgstr "Usar un código"
 #: apps/terminal/setup_panel.cc
 msgid "Use a Relay"
 msgstr "Usar un intermediario"
-
-#: apps/terminal/setup_panel.cc
-msgid "Use a connection code instead"
-msgstr "Usar un código de conexión"
 
 #: core/src/sync/vault.cc
 msgid "Use a passphrase of at least 8 characters"
@@ -4516,6 +4533,10 @@ msgstr "Usar lo otro"
 #: apps/desktop/away_dialog.cc
 msgid "Use the relay \"{0}\""
 msgstr "Usar el intermediario \"{0}\""
+
+#: core/src/sync/computer_connection.cc
+msgid "Use this computer from now on?"
+msgstr "¿Usar esta computadora de ahora en adelante?"
 
 #: apps/desktop/notes_place.cc
 msgid "Use this folder"
@@ -4590,6 +4611,10 @@ msgstr "Rueda o + - para acercar o alejar, arrastra para mover, 0 para ajustar, 
 msgid "Where to export"
 msgstr "Dónde exportar"
 
+#: core/include/mandua/sync/setup.h
+msgid "Which computer has your notes?"
+msgstr "¿Qué computadora tiene tus notas?"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "While the app is open, and every now and then when it is not"
 msgstr "Con la aplicación abierta y, de vez en cuando, también cerrada"
@@ -4611,6 +4636,10 @@ msgstr "Quien la tenga, junto con uno de tus dispositivos o códigos de conexió
 msgid "Whoever opens this file can read your notes. Keep it somewhere other than this device."
 msgstr "Cualquiera que abra este archivo podrá leer tus notas. Guárdalo fuera de este dispositivo."
 
+#: core/src/sync/computer_connection.cc
+msgid "Whoever uses that computer will be able to read the notes of this phone. Nothing was sent yet."
+msgstr "Quien use esa computadora podrá leer las notas de este teléfono. Todavía no se envió nada."
+
 #: apps/terminal/editor.cc
 #: apps/terminal/preview.cc
 msgid "Wider than this window: z shows it whole"
@@ -4628,10 +4657,6 @@ msgstr "Windows no permite este nombre."
 msgid "Windows does not let Mandu'a change what starts with it"
 msgstr "Windows no permite que Mandu'a cambie lo que se abre al iniciar sesión"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
-msgid "With nothing else, on the same Wi-Fi"
-msgstr "Sin nada más, en la misma red Wi-Fi"
-
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "Without text it is removed"
@@ -4641,6 +4666,11 @@ msgstr "Sin texto se quita"
 #: apps/terminal/tui.cc
 msgid "Word wrap"
 msgstr "Ajuste de línea"
+
+#: apps/desktop/devices_dialog.cc
+#: apps/terminal/devices_panel.cc
+msgid "Works while this computer is on"
+msgstr "Funciona mientras esta computadora está encendida"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Yes, Connect"
@@ -4705,10 +4735,6 @@ msgstr "Tu dispositivo siempre encendido no responde. Puede estar apagado, o qui
 #: core/src/sync/vault.cc
 msgid "Your always-on device does not know of a device that was removed. Was it restored from a backup? Remove that device again, and use a new code"
 msgstr "Quitaste un dispositivo, pero tu dispositivo siempre encendido no lo tiene registrado. ¿Se restauró desde un respaldo? Vuelve a quitar ese dispositivo y usa un código nuevo"
-
-#: core/src/sync/setup.cc
-msgid "Your always-on device does not know this one any more, or is a new one. Your notes are still here. Open Add Another Device on one that is connected, and paste here the code that it shows."
-msgstr "Tu dispositivo siempre encendido ya no conoce a este, o es uno nuevo. Tus notas siguen aquí. Abre Agregar otro dispositivo en uno que esté conectado y pega aquí el código que muestra."
 
 #: core/src/sync/http.cc
 msgid "Your always-on device does not know this one. A code connects one device and lasts a day: connect again with a new one"
@@ -4805,6 +4831,18 @@ msgid "Your notes are now those in {0}."
 msgstr "Ahora tus notas son las de {0}."
 
 #: core/src/sync/status.cc
+msgid "Your notes are safe here, but the other devices do not get them."
+msgstr "Tus notas están a salvo aquí, pero no llegan a los otros dispositivos."
+
+#: core/src/sync/computer_connection.cc
+msgid "Your notes are safe here."
+msgstr "Tus notas están a salvo aquí."
+
+#: core/src/sync/setup.cc
+msgid "Your notes are safe here. On a device that still works, choose Devices, Add a Computer. Then paste its code here."
+msgstr "Tus notas están a salvo aquí. En un dispositivo que todavía funcione, elige Dispositivos, Agregar una computadora. Después pega aquí su código."
+
+#: core/src/sync/status.cc
 msgid "Your notes are safe on this device."
 msgstr "Tus notas están a salvo en este dispositivo."
 
@@ -4820,8 +4858,8 @@ msgid "Your notes stay here and go nowhere else. You can connect another device 
 msgstr "Tus notas se guardan aquí y en ningún otro lugar. Puedes conectar otro dispositivo cuando quieras."
 
 #: core/src/sync/computer_connection.cc
-msgid "Your notes will be on both. If both have notes, they will be combined, and nothing is deleted."
-msgstr "Tus notas estarán en las dos. Si ambas tienen notas, se combinarán y no se borrará nada."
+msgid "Your notes will be on both. Nothing is deleted."
+msgstr "Tus notas estarán en los dos. No se borra nada."
 
 #: core/src/sync/status.cc
 msgid "Your notes will synchronize at home, as you chose. If you are there, your always-on device may be off."
@@ -5087,6 +5125,10 @@ msgstr "no"
 msgid "on"
 msgstr "sí"
 
+#: apps/terminal/tui.cc
+msgid "open…"
+msgstr "abrir…"
+
 #: apps/desktop/settings_dialog.cc
 msgid "orange"
 msgstr "naranja"
@@ -5154,10 +5196,6 @@ msgstr "sección"
 #: apps/cli/sync_command.cc
 msgid "sent"
 msgstr "enviado"
-
-#: apps/terminal/tui.cc
-msgid "set up…"
-msgstr "configurar…"
 
 #: apps/terminal/tui.cc
 msgid "subtitle"
@@ -5709,12 +5747,12 @@ msgid "↑↓ move  Esc back"
 msgstr "↑↓ mover  Esc volver"
 
 #: apps/terminal/devices_panel.cc
-msgid "↑↓ move  ⏎ rename  d remove  a add  Esc close"
-msgstr "↑↓ mover  ⏎ renombrar  d quitar  a agregar  Esc cerrar"
+msgid "↑↓ move  ⏎ rename  d remove  a phone  c computer  Esc close"
+msgstr "↑↓ mover  ⏎ renombrar  d quitar  a teléfono  c computadora"
 
 #: apps/terminal/devices_panel.cc
-msgid "↑↓ move  ⏎ rename  d remove  a add  w away  Esc close"
-msgstr "↑↓ mover  ⏎ renombrar  d quitar  a agregar  w fuera de casa  Esc cerrar"
+msgid "↑↓ move  ⏎ rename  d remove  a phone  c computer  w away"
+msgstr "↑↓ mover  ⏎ nombrar  d quitar  a tel.  c comp.  w fuera"
 
 #: apps/terminal/tui.cc
 msgid "↑↓ select  Tab calendar and time  ⏎ accept  Esc close"

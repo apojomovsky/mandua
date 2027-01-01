@@ -300,11 +300,11 @@ class MainFrame : public wxFrame {
   // Synchronizes, or tells what is wrong if something is.
   void AskState();
   void SyncCommand();
-  void SetUpSync(wxWindow* parent);
-  void SetUpSyncCommand() { SetUpSync(this); }
-  void ConnectPhoneCommand();
-  void AddDeviceCommand();
-  void DevicesCommand();
+  void ShowDevices(wxWindow* parent);
+  bool GiveCode(wxWindow* parent);
+  bool ConnectPhone(wxWindow* parent, bool anew);
+  bool AddComputer(wxWindow* parent);
+  void DevicesCommand() { ShowDevices(this); }
   void StartHere();
   void ChooseFolder();
   void RequestSync();

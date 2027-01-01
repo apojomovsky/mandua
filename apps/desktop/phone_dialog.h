@@ -21,14 +21,27 @@ class RecoveryPage;
 /** @brief Connects a phone that is beside the computer, step by step. */
 class PhoneDialog : public wxDialog {
  public:
+  /** @brief What it is for. */
+  enum class Purpose {
+    /** @brief A phone. */
+    kPhone,
+    /** @brief A phone, beginning again from this computer. */
+    kAnew,
+    /** @brief Only to share the notes of this computer, which it does until it
+     * goes away. */
+    kShare,
+  };
+
   /** @brief Creates the dialog.
    * @param parent Owning window.
    * @param root Notes directory.
    * @param configured Called once the directory can be synchronized, if it
    * could not before.
+   * @param purpose What it is for.
    */
   PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
-              std::function<void()> configured);
+              std::function<void()> configured,
+              Purpose purpose = Purpose::kPhone);
 
  private:
   wxTextCtrl* Field(wxWindow* page, const wxString& label, long style);
@@ -41,6 +54,7 @@ class PhoneDialog : public wxDialog {
 
   const std::filesystem::path root_;
   const std::function<void()> configured_;
+  const Purpose purpose_;
   std::optional<sync::PhoneStep> step_;
   // What is shown of the code, to draw it only when it is another.
   std::string link_;

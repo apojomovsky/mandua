@@ -354,20 +354,15 @@ class Actions(
             Command.TaskLists -> goTo(Place.Tasks)
             Command.Settings -> places.go(Place.Settings)
             Command.About -> places.go(Place.About)
-            Command.Sync -> model.synchronize { run(Command.SetUpSync) }
-            Command.ConnectComputer -> {
-                model.beginComputer()
-                places.go(Place.Setup)
-            }
-            Command.SetUpSync -> {
-                model.beginSetup()
-                places.go(Place.Setup)
-            }
-            Command.AddDevice,
+            Command.Sync -> model.synchronize { run(Command.Devices) }
             Command.Devices ->
-                // The passphrase, or a new code, comes first.
-                if (model.sync.value.mustConnect) run(Command.SetUpSync)
-                else places.go(if (command == Command.Devices) Place.Devices else Place.AddDevice)
+                // A code, or the passphrase, comes first.
+                if (model.sync.value.mustConnect) {
+                    model.beginConnecting()
+                    places.go(Place.Setup)
+                } else {
+                    places.go(Place.Devices)
+                }
             Command.Backlinks -> model.set { copy(backlinks = !backlinks) }
             Command.LivePreview -> model.set { copy(livePreview = !livePreview) }
             Command.FormatBar -> model.set { copy(formatBar = !formatBar) }

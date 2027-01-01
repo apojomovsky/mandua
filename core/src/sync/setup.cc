@@ -9,11 +9,22 @@
 #include "mandua/settings.h"
 #include "mandua/sync/away.h"
 #include "mandua/sync/joiner.h"
+#include "mandua/sync/pairing.h"
 
 namespace mandua::sync {
 namespace {
 
 constexpr const char* kCodeStart = "mandua://";
+
+// Whether it is the code that a computer shows to a phone.
+bool IsForPhone(std::string_view text) {
+  try {
+    static_cast<void>(ReadPairingCode(text));
+    return true;
+  } catch (const std::exception&) {
+    return false;
+  }
+}
 
 }  // namespace
 
@@ -63,7 +74,10 @@ void Setup::Join(std::string_view code) {
     by_code_ = true;
     Start(server);
   } catch (const std::exception& error) {
-    Fail(error.what());
+    Fail(IsForPhone(code)
+             ? Tr("That code is for a phone. On the other computer, choose "
+                  "Devices, Add a Computer")
+             : error.what());
   }
 }
 
@@ -214,8 +228,7 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
       next = before;
       next.error = by_code_
                        ? Tr("This code was used already, or is more than a day "
-                            "old. Open Add Another Device on a device that is "
-                            "connected, to get a new one")
+                            "old. Ask the other device for a new one")
                        : error.what();
       // Only a new code helps, also if this device was removed or forgotten
       // before the update.
@@ -243,26 +256,18 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
 StepText TextOf(const SetupState& state) {
   switch (state.step) {
     case SetupStep::kServer:
-      if (state.removed) {
+      if (state.removed || state.forgotten) {
         return {Tr("Connect this device again"),
-                Tr("It was removed from your devices, so nothing is sent or "
-                   "received. Its notes are still here. To synchronize again, "
-                   "open Add Another Device on one of the others, and paste "
-                   "here the code that it shows.")};
+                (state.removed ? Tr("It was removed from your devices.") + ' '
+                               : std::string()) +
+                    Tr("Your notes are safe here. On a device that still "
+                       "works, choose Devices, Add a Computer. Then paste its "
+                       "code here.")};
       }
-      if (state.forgotten) {
-        return {Tr("Connect this device again"),
-                Tr("Your always-on device does not know this one any more, or "
-                   "is a new one. Your notes are still here. Open Add Another "
-                   "Device on one that is connected, and paste here the code "
-                   "that it shows.")};
-      }
-      return {
-          Tr("Connect your always-on device"),
-          Tr("An always-on device, such as a small computer at home, keeps an "
-             "encrypted copy that it cannot read, and passes changes between "
-             "your devices. Paste the connection code that installing it "
-             "printed, or that another device shows in Add Another Device.")};
+      return {Tr("Paste the code"),
+              Tr("On a device that has your notes, choose Devices, Add a "
+                 "Computer. The code that is printed on installing an "
+                 "always-on device goes here too.")};
     case SetupStep::kUnlock:
       if (state.again) {
         return {Tr("Enter your passphrase once"),

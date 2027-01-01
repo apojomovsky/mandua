@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +21,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -54,7 +56,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.mandua.Command
 import app.mandua.R
 import app.mandua.core.AwayState
 import app.mandua.core.Device
@@ -111,7 +112,9 @@ fun SetupScreen(actions: Actions) {
     val setup by model.setup.collectAsState()
     val sync by model.sync.collectAsState()
     val state = setup ?: return
+    // Whether an address was typed as the code, which then asks for a token.
     var advanced by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     // Not kept by Android for later, as they are secrets.
     val code = remember { TextFieldState() }
     val typed = remember { TextFieldState() }
@@ -129,7 +132,7 @@ fun SetupScreen(actions: Actions) {
             "server" ->
                 if (advanced) url.text.isNotBlank() && token.text.isNotBlank()
                 else code.text.isNotBlank()
-            "scan" -> typed.text.isNotBlank()
+            "scan" -> !typing || typed.text.isNotBlank()
             "unlock" -> secret.text.isNotEmpty()
             "create" -> passphrase.text.isNotEmpty() && repeated.text.isNotEmpty()
             "recovery" -> saved
@@ -149,7 +152,22 @@ fun SetupScreen(actions: Actions) {
                         model.continueSetup { join(code.told()) }
                     }
                 }
-            "scan" -> model.continueSetup { takeCode(typed.told()) }
+            "scan" -> {
+                val told = typed.told().trim()
+                // Any code goes here, and it is known by how it begins.
+                if (!typing) {
+                    typing = true
+                } else if ("mandua://" in told) {
+                    actions.askForHome { model.beginSetup(told) }
+                } else if (told.startsWith("http") && "/connect#" !in told) {
+                    advanced = true
+                    url.setTextAndPlaceCursorAtEnd(told)
+                    model.beginSetup()
+                } else {
+                    model.continueSetup { takeCode(told) }
+                }
+            }
+            "taken" -> model.continueSetup { confirmComputer() }
             "confirm",
             "send" -> actions.askForHome { model.continueSetup { confirmComputer() } }
             "unlock" -> model.continueSetup { unlock(secret.told()) }
@@ -162,9 +180,7 @@ fun SetupScreen(actions: Actions) {
 
     actions.sheet?.let { SheetDialog(it, actions) }
     Column(Modifier.fillMaxSize()) {
-        val beside = state.step in listOf("scan", "confirm", "send", "number", "taken")
-        val command = if (beside) Command.ConnectComputer else Command.SetUpSync
-        Bar(command.title.removeSuffix("..."), actions::back)
+        Bar(tr("Devices"), actions::back)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
         ) {
@@ -185,9 +201,13 @@ fun SetupScreen(actions: Actions) {
                             allowHttp = it
                         }
                     } else {
-                        Field(tr("Connection code"), code, !state.busy, onDone = ::next)
+                        Field(tr("Code"), code, !state.busy, onDone = ::next)
                     }
-                "scan" -> Field(tr("Code"), typed, !state.busy, secret = false, onDone = ::next)
+                "scan" ->
+                    if (typing || state.error.isNotEmpty()) {
+                        typing = true
+                        Field(tr("Code"), typed, !state.busy, secret = false, onDone = ::next)
+                    }
                 "confirm",
                 "send",
                 "taken" -> {}
@@ -275,32 +295,36 @@ fun SetupScreen(actions: Actions) {
             Modifier.fillMaxWidth().padding(24.dp, 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.step == "server") {
-                TextButton({ advanced = !advanced }, enabled = !state.busy) {
-                    Text(if (advanced) tr("Use a Code") else tr("Advanced"))
-                }
+            if (state.step == "taken") {
+                TextButton({ next() }) { Text(tr("Use This Computer")) }
             } else if (state.mayReturn) {
                 TextButton(
                     {
                         secret.clearText()
-                        model.continueSetup { returnToCode() }
+                        // Any code goes in the other form.
+                        if (state.step == "unlock") model.beginComputer()
+                        else model.continueSetup { returnToCode() }
                     },
                     enabled = !state.busy,
                 ) {
-                    Text(if (state.again) tr("Use a Code") else tr("Back"))
+                    Text(if (state.step == "unlock") tr("I Have a Code") else tr("Back"))
                 }
             }
             Spacer(Modifier.weight(1f))
             // That page has an answer in each button.
             if (state.step != "away" && state.step != "number")
-                Button(::next, enabled = ready) {
+                Button(
+                    { if (state.step == "taken") actions.back() else next() },
+                    enabled = ready,
+                ) {
                     Text(
                         when (state.step) {
                             "unlock" -> tr("Connect")
                             "create" -> tr("Encrypt and Connect")
                             "confirm" -> tr("Yes, Connect")
                             "send" -> tr("Send My Notes")
-                            "taken",
+                            "scan" -> if (typing) tr("Continue") else tr("I Have a Code")
+                            "taken" -> tr("Stay as It Is")
                             "done" -> tr("Close")
                             else -> tr("Continue")
                         }
@@ -471,11 +495,11 @@ fun AddDeviceScreen(actions: Actions) {
     Private()
     val state = invitation ?: Invitation()
     Column(Modifier.fillMaxSize()) {
-        Bar(Command.AddDevice.title.removeSuffix("..."), actions::back)
+        Bar(tr("Add a Computer"), actions::back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text(
                 tr(
-                    "On the other device choose Connect an Always-On Device and paste this code. It will also ask for the passphrase, or the recovery key.\n\nThe code connects one device and lasts a day. Until then it is like a password: send it only to yourself."
+                    "On the computer, open Mandu'a, choose Devices, I Have a Code, and paste this one. Then it asks for your passphrase, or the recovery key.\n\nThe code connects one device and lasts a day. Until then it is like a password: send it only to yourself."
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -545,6 +569,7 @@ fun DevicesScreen(actions: Actions) {
     val devices by model.devices.collectAsState()
     var naming by remember { mutableStateOf<Device?>(null) }
     var removing by remember { mutableStateOf<Device?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(model) {
         model.beginDevices()
         onDispose { model.endDevices() }
@@ -584,12 +609,27 @@ fun DevicesScreen(actions: Actions) {
                 }
             }
         }
-        OutlinedButton(
-            { actions.run(Command.AddDevice) },
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-        ) {
-            Text(tr("Add Another Device"))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+            OutlinedButton({ adding = true }, Modifier.weight(1f)) { Text(tr("Add a Phone")) }
+            Spacer(Modifier.width(12.dp))
+            OutlinedButton({ actions.places.go(Place.AddDevice) }, Modifier.weight(1f)) {
+                Text(tr("Add a Computer"))
+            }
         }
+    }
+    if (adding) {
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(tr("Add it from your computer")) },
+            text = {
+                Text(
+                    tr(
+                        "There, choose Devices, Add a Phone.\n\nIs that computer gone? On the new one, choose Add a Phone, and take this phone."
+                    )
+                )
+            },
+            confirmButton = { TextButton({ adding = false }) { Text(tr("Close")) } },
+        )
     }
     removing?.let { device ->
         ConfirmDialog(device.removal, tr("Remove"), onDismiss = { removing = null }) {

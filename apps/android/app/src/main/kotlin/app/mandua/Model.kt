@@ -1057,7 +1057,17 @@ class Model(
         }
     }
 
-    fun beginSetup() = change { _setup.value = core { beginSetup() } }
+    fun beginSetup(code: String? = null) = change {
+        _setup.value = core {
+            val begun = beginSetup()
+            if (code == null) begun else join(code)
+        }
+    }
+
+    /** Begins with the code of a computer, unless only the passphrase of before is missing. */
+    fun beginConnecting() = change {
+        _setup.value = core { beginSetup().takeIf { it.step == "unlock" } ?: beginComputer() }
+    }
 
     /** Begins to connect to a computer, with its [code] if the camera read it. */
     fun beginComputer(code: String? = null) = change {

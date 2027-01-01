@@ -43,8 +43,16 @@ class SetupPanel : public ftxui::ComponentBase {
 
   /** @brief What the panel is for. */
   enum class Purpose {
-    /** @brief Connecting this folder. */
+    /** @brief Choosing what to connect, with nothing connected yet. */
+    kStart,
+    /** @brief Choosing which of two computers has the notes. */
+    kWhich,
+    /** @brief Giving the code that another device shows. */
     kConnect,
+    /** @brief Beginning again from this computer, which is asked first. */
+    kAnew,
+    /** @brief Sharing the notes of this computer, and then its code. */
+    kFirst,
     /** @brief Connecting another device to the same server. */
     kShare,
     /** @brief Connecting a phone that is beside this computer. */
@@ -125,6 +133,9 @@ class SetupPanel : public ftxui::ComponentBase {
   void Copy(const std::string& text);
   void SaveSheet();
   void Invite();
+  void Become(Purpose purpose);
+  void BeginPhone(bool anew);
+  std::vector<Control> Choices();
   void Choose(bool relay);
   [[nodiscard]] bool Busy() const;
   std::vector<Control> AwayControls();
@@ -135,7 +146,7 @@ class SetupPanel : public ftxui::ComponentBase {
   ftxui::Element DrawPage(int columns, int rows);
 
   const std::filesystem::path root_;
-  const Purpose purpose_;
+  Purpose purpose_;
   const Host host_;
   // Only to share.
   std::unique_ptr<sync::Invitation> invitation_;
@@ -151,15 +162,11 @@ class SetupPanel : public ftxui::ComponentBase {
   PreviewTargets targets_;
   // What was typed; first, as the fields refer to it.
   std::string code_;
-  std::string url_;
-  std::string token_;
   std::string secret_;
   std::string passphrase_;
   std::string repeated_;
   std::string relay_;
   std::string number_;
-  bool allow_http_ = false;
-  bool advanced_ = false;
   bool saved_ = false;
   bool shown_ = false;
   bool told_ = false;
@@ -167,8 +174,6 @@ class SetupPanel : public ftxui::ComponentBase {
   std::string message_;
   int cursor_ = 0;
   ftxui::Component code_input_;
-  ftxui::Component url_input_;
-  ftxui::Component token_input_;
   ftxui::Component secret_input_;
   ftxui::Component passphrase_input_;
   ftxui::Component repeated_input_;
@@ -185,6 +190,8 @@ class SetupPanel : public ftxui::ComponentBase {
   sync::Setup setup_;
   // Only to connect a phone.
   std::unique_ptr<sync::PhoneConnection> phone_;
+  // Shares the notes while the code for another computer is shown.
+  std::unique_ptr<sync::PhoneConnection> sharing_;
 };
 
 }  // namespace mandua

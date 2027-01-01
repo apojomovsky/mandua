@@ -107,8 +107,6 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
       purpose_(purpose),
       host_(std::move(host)),
       code_input_(Input(&code_, /*hidden=*/true)),
-      url_input_(Input(&url_, /*hidden=*/false)),
-      token_input_(Input(&token_, /*hidden=*/true)),
       secret_input_(Input(&secret_, /*hidden=*/true)),
       passphrase_input_(Input(&passphrase_, /*hidden=*/true)),
       repeated_input_(Input(&repeated_, /*hidden=*/true)),
@@ -121,31 +119,63 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
       })),
       setup_(root, host_.wake) {
   Add(empty_);
-  if (purpose_ == Purpose::kConnect) {
-    try {
-      const auto before = sync::LoadConfig(root);
-      // A server with a code is changed by pasting another.
-      if (before && before->server.fingerprint.empty()) {
-        url_ = before->server.url;
-        token_ = before->server.token;
-        allow_http_ = before->server.allow_http;
-        advanced_ = true;
-      }
-    } catch (const std::exception& error) {
-      message_ = error.what();
-    }
-  }
+  Become(purpose);
+}
+
+// Goes on with something else, in the same place.
+void SetupPanel::Become(Purpose purpose) {
+  purpose_ = purpose;
+  at_ = 0;
+  cursor_ = 0;
+  message_.clear();
   if (purpose_ == Purpose::kShare) Invite();
-  if (purpose_ == Purpose::kPhone) {
-    phone_ = std::make_unique<sync::PhoneConnection>(root, host_.wake);
-    told_ = phone_->State().configured;
-    phone_step_ = phone_->State().step;
+  if (purpose_ == Purpose::kPhone || purpose_ == Purpose::kFirst) {
+    BeginPhone(/*anew=*/false);
   }
   if (purpose_ == Purpose::kAway) {
-    away_ = std::make_unique<sync::AwayChoice>(root, host_.wake);
+    away_ = std::make_unique<sync::AwayChoice>(root_, host_.wake);
   }
-  cursor_ = static_cast<int>(url_.size());
-  controls_ = Controls(setup_.State());
+  controls_ =
+      phone_ ? PhoneControls(phone_->State()) : Controls(setup_.State());
+}
+
+void SetupPanel::BeginPhone(bool anew) {
+  phone_ = std::make_unique<sync::PhoneConnection>(
+      root_, host_.wake, sync::KdfCost(), sync::PhoneTiming(), anew);
+  told_ = phone_->State().configured;
+  phone_step_ = phone_->State().step;
+}
+
+std::vector<SetupPanel::Control> SetupPanel::Choices() {
+  const auto button = [](std::string label, std::function<void()> press) {
+    return Control{
+        Control::Kind::kButton, std::move(label), nullptr, nullptr, nullptr,
+        std::move(press)};
+  };
+  const auto to = [&, this](std::string label, Purpose purpose) {
+    return button(std::move(label), [this, purpose] {
+      Become(purpose);
+    });
+  };
+  if (purpose_ == Purpose::kWhich) {
+    return {to(Tr("This One"), Purpose::kFirst),
+            to(Tr("The Other One"), Purpose::kConnect),
+            to(Tr("Back"), Purpose::kStart)};
+  }
+  if (purpose_ == Purpose::kAnew) {
+    return {to(Tr("Back"), Purpose::kConnect),
+            button(Tr("Begin Again"), [this] {
+              Become(Purpose::kConnect);
+              BeginPhone(/*anew=*/true);
+            })};
+  }
+  return {to(Tr("Add a Phone"), Purpose::kPhone),
+          to(Tr("Add a Computer"), Purpose::kWhich),
+          to(Tr("I Have a Code"), Purpose::kConnect),
+          to(Tr("Add an Always-On Device"), Purpose::kConnect),
+          button(Tr("Close"), [this] {
+            Leave();
+          })};
 }
 
 void SetupPanel::Invite() {
@@ -210,32 +240,29 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
             button(Tr("Close"), leave)};
   }
   if (purpose_ == Purpose::kAway) return AwayControls();
+  if (purpose_ == Purpose::kStart || purpose_ == Purpose::kWhich ||
+      purpose_ == Purpose::kAnew) {
+    return Choices();
+  }
   if (phone_) return PhoneControls(phone_->State());
-  const auto swap = [this] {
-    advanced_ = !advanced_;
-    at_ = 0;
-    message_.clear();
-  };
   switch (state.step) {
-    case SetupStep::kServer:
-      if (advanced_) {
-        return {field(Tr("Address"), url_input_, &url_),
-                field(Tr("Access token"), token_input_, &token_),
-                toggle(Tr("Allow unencrypted HTTP (trusted networks only)"),
-                       &allow_http_),
-                button(Tr("Continue"), submit),
-                button(Tr("Use a connection code instead"), swap)};
+    case SetupStep::kServer: {
+      std::vector<Control> controls{field(Tr("Code"), code_input_, &code_),
+                                    button(Tr("Continue"), submit)};
+      // Without another device that works, this one can begin again.
+      if (state.removed || state.forgotten) {
+        controls.push_back(button(Tr("None of Them Works"), [this] {
+          Become(Purpose::kAnew);
+        }));
       }
-      return {field(Tr("Connection code"), code_input_, &code_),
-              button(Tr("Continue"), submit),
-              button(Tr("Advanced: use an address and token"), swap)};
+      return controls;
+    }
     case SetupStep::kUnlock: {
       std::vector<Control> controls{
           field(Tr("Passphrase or recovery key"), secret_input_, &secret_),
           button(Tr("Connect"), submit)};
       if (state.may_return) {
-        const auto label =
-            state.again ? Tr("Use a connection code instead") : Tr("Back");
+        const auto label = state.again ? Tr("I Have a Code") : Tr("Back");
         controls.push_back(button(label, [this] {
           setup_.Return();
           secret_.clear();
@@ -349,6 +376,12 @@ void SetupPanel::SubmitPhone() {
 
 void SetupPanel::RefreshPhone() {
   const auto state = phone_->State();
+  if (purpose_ == Purpose::kFirst && state.step == sync::PhoneStep::kCode &&
+      !state.busy) {
+    if (!std::exchange(told_, true) && host_.configured) host_.configured();
+    sharing_ = std::move(phone_);
+    return Become(Purpose::kShare);
+  }
   if (state.step != phone_step_) {
     phone_step_ = state.step;
     at_ = 0;
@@ -502,8 +535,7 @@ void SetupPanel::Submit() {
   }
   switch (step_) {
     case SetupStep::kServer:
-      return advanced_ ? setup_.Connect({url_, token_, allow_http_})
-                       : setup_.Join(code_);
+      return setup_.Join(code_);
     case SetupStep::kUnlock:
       return setup_.Unlock(secret_);
     case SetupStep::kCreate:
@@ -664,12 +696,20 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
   const int room = std::max(columns - 6, 20);
   const int width = std::min(share && shown_ ? kWideWidth : kWidth, room);
 
-  const auto told = phone_ ? sync::TextOf(phone) : sync::TextOf(state);
-  Elements rows{text(share ? Tr("Add another device") : told.title) | bold |
-                    color(Colours().accent),
-                text(""),
-                Text(share ? Tr(sync::kDeviceHelp) : told.explanation, width),
-                text("")};
+  const auto told =
+      phone_ ? sync::TextOf(phone)
+      : purpose_ == Purpose::kStart
+          ? sync::StepText{Tr(sync::kStartTitle), Tr(sync::kStartHelp)}
+      : purpose_ == Purpose::kWhich
+          ? sync::StepText{Tr(sync::kWhichTitle), Tr(sync::kWhichHelp)}
+      : purpose_ == Purpose::kAnew
+          ? sync::StepText{Tr(sync::kAnewTitle), Tr(sync::kAnewHelp)}
+          : sync::TextOf(state);
+  Elements rows{
+      text(share ? Tr("Type this code on the other computer") : told.title) |
+          bold | color(Colours().accent),
+      text(""), Text(share ? Tr(sync::kDeviceHelp) : told.explanation, width),
+      text("")};
   if (share) {
     const auto invited = invitation_->State();
     rows.push_back(invited.busy

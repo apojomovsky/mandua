@@ -44,6 +44,7 @@
 #include "desktop/phone_dialog.h"
 #include "desktop/popup.h"
 #include "desktop/question.h"
+#include "desktop/start_dialog.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/system_look.h"
 #include "desktop/theme.h"
@@ -562,7 +563,7 @@ void MainFrame::AskState() {
   if (auto* document = Current()) document->Focus();
   if (!mend) return;
   if (trouble->action == sync::Trouble::Action::kConnect) {
-    return SetUpSync(this);
+    return ShowDevices(this);
   }
   RequestSync();
 }
@@ -570,55 +571,94 @@ void MainFrame::AskState() {
 void MainFrame::SyncCommand() {
   documents_->SaveAll();
   if (connection_.refused || !sync::DeviceJob(root_).ready()) {
-    SetUpSync(this);
+    ShowDevices(this);
     return;
   }
   RequestSync();
 }
 
-void MainFrame::SetUpSync(wxWindow* parent) {
-  documents_->SaveAll();
-#ifdef __WXGTK__
-  bool* stay_open = &settings_.stay_open;
-#else
-  bool* stay_open = nullptr;
-#endif
-  SyncDialog dialog(
+// Each of these returns whether to go on to the list of devices.
+bool MainFrame::GiveCode(wxWindow* parent) {
+  SyncDialog dialog(parent, root_, [this] {
+    RequestSync();
+  });
+  sync_dialog_ = &dialog;
+  const int end = dialog.ShowModal();
+  sync_dialog_ = nullptr;
+  if (end != wxID_RETRY) return end == wxID_OK;
+  if (!Question(parent, Tr("Begin Again"),
+                {Tr(sync::kAnewTitle), Tr(sync::kAnewHelp), Tr("Begin Again"),
+                 Tr("Back")})
+           .Ask()) {
+    return true;
+  }
+  return ConnectPhone(parent, /*anew=*/true);
+}
+
+bool MainFrame::ConnectPhone(wxWindow* parent, bool anew) {
+  using Purpose = PhoneDialog::Purpose;
+  const int end = PhoneDialog(
+                      parent, root_,
+                      [this] {
+                        RequestSync();
+                      },
+                      anew ? Purpose::kAnew : Purpose::kPhone)
+                      .ShowModal();
+  // If it served the notes meanwhile, this goes on with it.
+  if (sync::DeviceJob(root_).ready()) RequestSync();
+  return end == wxID_OK;
+}
+
+bool MainFrame::AddComputer(wxWindow* parent) {
+  if (!sync::MustConnect(root_)) {
+    DeviceDialog(parent, root_).ShowModal();
+    return true;
+  }
+  const auto which = AskWhichHasNotes(parent);
+  if (which == DevicesChoice::kNothing) return true;
+  if (which == DevicesChoice::kCode) return GiveCode(parent);
+  PhoneDialog share(
       parent, root_,
       [this] {
         RequestSync();
       },
-      stay_open);
-  sync_dialog_ = &dialog;
-  dialog.ShowModal();
-  sync_dialog_ = nullptr;
+      PhoneDialog::Purpose::kShare);
+  if (share.ShowModal() != wxID_OK) return true;
+  // The notes are shared by the one before until this ends.
+  DeviceDialog(parent, root_).ShowModal();
+  return true;
+}
+
+void MainFrame::ShowDevices(wxWindow* parent) {
+  documents_->SaveAll();
+  // Each thing leads back to where it was asked for.
+  for (bool go_on = true; go_on;) {
+    // It was removed, or has to give a code or the passphrase of before.
+    if (sync::MustConnect(root_) && sync::DeviceJob(root_).ready()) {
+      go_on = GiveCode(parent);
+      continue;
+    }
+    const auto choice = sync::MustConnect(root_)
+                            ? StartDialog(parent).Ask()
+                            : DevicesDialog(parent, root_).ShowThem();
+    switch (choice) {
+      case DevicesChoice::kNothing:
+        go_on = false;
+        break;
+      case DevicesChoice::kPhone:
+        ConnectPhone(parent, /*anew=*/false);
+        break;
+      case DevicesChoice::kComputer:
+        AddComputer(parent);
+        break;
+      case DevicesChoice::kCode:
+      case DevicesChoice::kAlwaysOn:
+        GiveCode(parent);
+        break;
+    }
+  }
   SaveSettings(root_, settings_);
   RefreshBoard();
-}
-
-void MainFrame::ConnectPhoneCommand() {
-  documents_->SaveAll();
-  // It was removed, or has to give the passphrase of before.
-  if (sync::MustConnect(root_) && sync::DeviceJob(root_).ready()) {
-    return SetUpSync(this);
-  }
-  PhoneDialog(this, root_, [this] {
-    RequestSync();
-  }).ShowModal();
-  // If it served the notes meanwhile, this goes on with it.
-  if (sync::DeviceJob(root_).ready()) RequestSync();
-  RefreshBoard();
-}
-
-void MainFrame::AddDeviceCommand() {
-  if (sync::MustConnect(root_)) return SetUpSync(this);
-  DeviceDialog(this, root_).ShowModal();
-}
-
-void MainFrame::DevicesCommand() {
-  if (sync::MustConnect(root_)) return SetUpSync(this);
-  // Adding one was asked for there, so it goes back there.
-  while (DevicesDialog(this, root_).ShowThem()) AddDeviceCommand();
 }
 
 void MainFrame::StartHere() {

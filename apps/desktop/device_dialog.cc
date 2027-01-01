@@ -19,10 +19,13 @@ wxString Bullets() {
 }  // namespace
 
 DeviceDialog::DeviceDialog(wxWindow* parent, const std::filesystem::path& root)
-    : wxDialog(parent, wxID_ANY, Tr("Add Another Device")), root_(root) {
+    : wxDialog(parent, wxID_ANY, Tr("Devices")), root_(root) {
   MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
+  auto* title = new wxStaticText(this, wxID_ANY,
+                                 Tr("Type this code on the other computer"));
+  title->SetFont(UiFont(14, wxFONTWEIGHT_BOLD));
   auto* help = new wxStaticText(this, wxID_ANY, Tr(sync::kDeviceHelp));
   help->Wrap(Px(this, kWidth));
   field_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
@@ -61,6 +64,7 @@ DeviceDialog::DeviceDialog(wxWindow* parent, const std::filesystem::path& root)
   buttons->Add(close);
   auto* column = new wxBoxSizer(wxVERTICAL);
   column->SetMinSize(Px(this, kWidth), -1);
+  column->Add(title, 0, wxBOTTOM, Px(this, 10));
   column->Add(help, 0, wxBOTTOM, Px(this, 16));
   column->Add(field_, 0, wxEXPAND | wxBOTTOM, Px(this, 8));
   column->Add(status_, 0, wxEXPAND | wxBOTTOM, Px(this, 20));

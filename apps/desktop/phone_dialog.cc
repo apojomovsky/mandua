@@ -44,16 +44,20 @@ wxTextCtrl* PhoneDialog::Field(wxWindow* page, const wxString& label,
 }
 
 PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
-                         std::function<void()> configured)
-    : wxDialog(parent, wxID_ANY, Tr("Connect My Phone")),
+                         std::function<void()> configured, Purpose purpose)
+    : wxDialog(parent, wxID_ANY, Tr("Devices")),
       root_(root),
       configured_(std::move(configured)),
-      connection_(root, [this] {
-        // Called on another thread.
-        CallAfter([this] {
-          Follow();
-        });
-      }) {
+      purpose_(purpose),
+      connection_(
+          root,
+          [this] {
+            // Called on another thread.
+            CallAfter([this] {
+              Follow();
+            });
+          },
+          {}, {}, purpose == Purpose::kAnew) {
   told_ = connection_.State().configured;
   MatchTitleBar(this);
   // Controls created below inherit it.
@@ -264,6 +268,13 @@ void PhoneDialog::Leave() {
 
 void PhoneDialog::Follow() {
   const auto state = connection_.State();
+  // The notes are shared, which is all that was asked for.
+  if (purpose_ == Purpose::kShare && state.step == PhoneStep::kCode) {
+    if (!told_) configured_();
+    told_ = true;
+    if (IsModal()) EndModal(wxID_OK);
+    return;
+  }
   if (state.configured && !std::exchange(told_, true)) configured_();
   if (!step_ || state.step != *step_ || state.link != link_ ||
       state.typing != typing_) {

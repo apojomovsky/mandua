@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "mandua/sync/away.h"
+#include "mandua/sync/home_server.h"
 
 #include "desktop/away_dialog.h"
 #include "desktop/language.h"
@@ -57,15 +58,22 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   change_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     ChangeAway();
   });
-  add_ = new wxButton(this, wxID_ANY, Tr("Add Another Device..."));
-  add_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-    EndModal(wxID_ADD);
-  });
+  const auto adds = [this](const wxString& name, DevicesChoice choice) {
+    auto* button = new wxButton(this, wxID_ANY, name);
+    button->Bind(wxEVT_BUTTON, [this, choice](wxCommandEvent&) {
+      Choose(choice);
+    });
+    return button;
+  };
+  phone_ = adds(Tr("Add a Phone"), DevicesChoice::kPhone);
+  computer_ = adds(Tr("Add a Computer"), DevicesChoice::kComputer);
   auto* close = new wxButton(this, wxID_CANCEL, Tr("Close"));
   rows_->Bind(wxEVT_CHAR, [this](wxKeyEvent& event) {
     switch (event.GetKeyCode()) {
       case 'a':
-        return EndModal(wxID_ADD);
+        return Choose(DevicesChoice::kPhone);
+      case 'c':
+        return Choose(DevicesChoice::kComputer);
       case 'w':
         return ChangeAway();
       case 'q':
@@ -76,7 +84,8 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   });
 
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
-  buttons->Add(add_);
+  buttons->Add(phone_, 0, wxRIGHT, Px(this, 8));
+  buttons->Add(computer_);
   buttons->AddStretchSpacer(1);
   buttons->Add(close);
   auto* state = new wxBoxSizer(wxHORIZONTAL);
@@ -87,6 +96,15 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   column->Add(help, 0, wxBOTTOM, Px(this, 14));
   column->Add(rows_, 0, wxEXPAND | wxBOTTOM, Px(this, 14));
   column->Add(state, 0, wxEXPAND | wxBOTTOM, Px(this, 20));
+  if (sync::SharesItself(root)) {
+    auto* depends = new wxBoxSizer(wxHORIZONTAL);
+    depends->Add(
+        new wxStaticText(this, wxID_ANY, Tr("Works while this computer is on")),
+        1, wxALIGN_CENTRE_VERTICAL | wxRIGHT, Px(this, 8));
+    depends->Add(adds(Tr("Add an Always-On Device"), DevicesChoice::kAlwaysOn),
+                 0, wxALIGN_CENTRE_VERTICAL);
+    column->Add(depends, 0, wxEXPAND | wxBOTTOM, Px(this, 8));
+  }
   auto* away = new wxBoxSizer(wxHORIZONTAL);
   away->Add(away_, 1, wxALIGN_CENTRE_VERTICAL | wxRIGHT, Px(this, 8));
   away->Add(change_, 0, wxALIGN_CENTRE_VERTICAL);
@@ -97,6 +115,15 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   SetSizer(margin);
   Follow();
   rows_->SetFocus();
+}
+
+void DevicesDialog::Choose(DevicesChoice choice) {
+  chosen_ = choice;
+  EndModal(wxID_OK);
+}
+
+DevicesChoice DevicesDialog::ShowThem() {
+  return ShowModal() == wxID_OK ? chosen_ : DevicesChoice::kNothing;
 }
 
 void DevicesDialog::Follow() {
@@ -114,7 +141,7 @@ void DevicesDialog::Follow() {
           : Utf(sync::DeviceListNote(state, std::chrono::system_clock::now())));
   status_->Wrap(Px(this, kWidth - 20));
   // With nothing else to do here, it is what stands out.
-  if (count == 1 && state.current) add_->SetDefault();
+  if (count == 1 && state.current) phone_->SetDefault();
 
   const auto away = sync::AwayChoice(root_).State();
   away_->Show(away.possible);

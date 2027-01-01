@@ -326,7 +326,7 @@ TEST_CASE("setup: a code that was used never leads to the passphrase") {
   const auto refused = Wait(setup);
   CHECK(refused.step == SetupStep::kServer);
   CHECK_THAT(refused.error, ContainsSubstring("was used already") &&
-                                ContainsSubstring("Add Another Device"));
+                                ContainsSubstring("Ask the other device"));
   setup.Join(mandua::sync::InviteDevice(first.Path()));
   CHECK(Wait(setup).step == SetupStep::kUnlock);
 }

@@ -103,11 +103,45 @@ TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
       CHECK(std::filesystem::exists(root / "Garden.md"));
       CHECK(std::filesystem::exists(root / "Ideas.md"));
     }
-    // Another link changes nothing.
-    sync::ComputerConnection again(other.Path());
+    // Another link asks before anything else, and no changes nothing.
+    const auto before = sync::LoadConfig(other.Path())->server.url;
+    sync::ComputerConnection again(other.Path(), {}, /*itself=*/true);
+    CHECK(again.State().step == Step::kCode);
+    CHECK(again.State().configured);
+    again.Take(sync::WritePairingCode(
+        {here, 1, std::string(16, 'f'), std::string(5, 's')}));
     CHECK(again.State().step == Step::kTaken);
-    again.Take("anything");
-    CHECK(again.State().step == Step::kTaken);
+    again.Return();
+    CHECK(again.State().step == Step::kCode);
+    CHECK(again.State().configured);
+    CHECK(sync::LoadConfig(other.Path())->server.url == before);
+
+    // With a yes it goes on as the first time, to another computer.
+    const TemporaryDirectory third;
+    mandua::WriteFileAtomically(third.Path() / "Third.md", "# Third\n");
+    sync::PhoneConnection another(third.Path(), {}, {1, 8U << 10U});
+    another.Create(kPassphrase, kPassphrase);
+    REQUIRE(Reaches(another, sync::PhoneStep::kRecovery));
+    another.ConfirmSaved();
+    REQUIRE(Reaches(another, sync::PhoneStep::kCode));
+    again.Take(another.State().link);
+    REQUIRE(again.State().step == Step::kTaken);
+    again.Confirm("Pixel 9");
+    CHECK(again.State().step == Step::kConfirm);
+    again.Confirm("Pixel 9");
+    CHECK(again.State().step == Step::kSend);
+    again.Confirm("Pixel 9");
+    REQUIRE(Reaches(another, sync::PhoneStep::kNumber));
+    another.Enter(again.State().number);
+    REQUIRE(Reaches(again, Step::kDone));
+    REQUIRE(Reaches(another, sync::PhoneStep::kDone));
+    Synchronize(other.Path());
+    Synchronize(third.Path());
+    Synchronize(other.Path());
+    for (const char* note : {"Garden.md", "Ideas.md", "Third.md"}) {
+      CHECK(std::filesystem::exists(other.Path() / note));
+      CHECK(std::filesystem::exists(third.Path() / note));
+    }
   }
 
   SECTION("not with three mistakes") {
