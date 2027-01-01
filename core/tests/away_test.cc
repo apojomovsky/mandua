@@ -478,6 +478,12 @@ TEST_CASE("only addresses of relays are kept") {
   CHECK(sync::AreRelays({}));
   CHECK(sync::AreRelays({"https://relay.example.org"}));
   CHECK_FALSE(sync::AreRelays({"http://relay.example.org"}));
+  // What comes before an @ is not where it connects to.
+  CHECK(sync::AreRelays({"http://127.0.0.1:18801"}));
+  CHECK(sync::AreRelays({"http://127.0.0.1:18801/?token=abc"}));
+  CHECK_FALSE(sync::AreRelays({"http://127.0.0.1:1@relay.example.org"}));
+  CHECK_FALSE(sync::AreRelays({"http://127.0.0.1:"}));
+  CHECK_FALSE(sync::AreRelays({"https://home.example.org@192.0.2.5"}));
   CHECK_FALSE(sync::AreRelays({"https://"}));
   CHECK_FALSE(sync::AreRelays({"https://a\nhttps://b"}));
   CHECK_FALSE(sync::AreRelays({"https://" + std::string(300, 'a')}));

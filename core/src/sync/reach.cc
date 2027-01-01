@@ -102,6 +102,16 @@ std::string Lines(const std::vector<std::string>& relays) {
   return lines;
 }
 
+// Tells whether an address without encryption stays in this computer.
+bool IsOfThisComputer(std::string_view relay) {
+  constexpr std::string_view start = "http://127.0.0.1:";
+  if (!relay.starts_with(start)) return false;
+  relay.remove_prefix(start.size());
+  const auto port = relay.substr(0, relay.find_first_of("/?"));
+  return !port.empty() &&
+         port.find_first_not_of("0123456789") == std::string_view::npos;
+}
+
 }  // namespace
 
 bool Reach::IsPossible() {
@@ -159,8 +169,11 @@ bool AreRelays(const std::vector<std::string>& relays) {
   constexpr std::size_t longest = 200;
   return relays.size() <= kMostRelays &&
          std::all_of(relays.begin(), relays.end(), [](const auto& relay) {
-           const bool here = relay.starts_with("http://127.0.0.1:");
+           const bool here = IsOfThisComputer(relay);
            return relay.size() <= longest &&
+                  // A name before the address would hide where it leads.
+                  relay.substr(0, relay.find('?')).find('@') ==
+                      std::string::npos &&
                   (here || relay.starts_with("https://")) &&
                   relay.size() > std::string_view("https://").size() &&
                   std::all_of(relay.begin(), relay.end(), [](char c) {
