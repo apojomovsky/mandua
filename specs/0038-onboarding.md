@@ -9,7 +9,8 @@ and a phone need to do without a server.
 ## Goal
 
 - Somebody installs the app, opens it, and knows where their notes are and who can see them.
-- A phone and a computer are connected by scanning a QR code: no server, no passphrase.
+- A phone and a computer are connected by scanning a QR code: no server, and nothing long
+  to type on the phone.
 - A lost device is shut out from another one, and a new one takes its place.
 
 Not included: synchronizing over the internet, a phone with a phone, a tutorial, sharing notes.
@@ -61,22 +62,47 @@ A disk may not be connected, or the folder may have been moved. That is not a fi
 
 ## Connecting
 
-1. The computer shows a QR code, and the phone scans it inside the app. No link opens it.
-2. The phone connects over TLS 1.3, accepts only the key told by the code, and only an address of a
+1. On the computer, *Connect My Phone*. The first time it asks to choose a passphrase, and offers
+   the recovery sheet. After that it asks for the same one, each time that a device is added.
+2. It shows a QR code. The user points the camera of the phone at it and touches the link, which
+   opens Mandu'a.
+3. The phone connects over TLS 1.3, accepts only the key told by the code, and only an address of a
    local network. It asks *Is this your computer?*
-3. The phone shows four digits, and they are typed on the computer. Only then are the key of the
-   notes and a credential handed over.
-4. The notes of both are combined, and nothing is deleted.
+4. The phone shows four digits, and they are typed on the computer. Only then does the computer let
+   it in, and hands over the keys of the notes.
+5. The notes of both are combined, and nothing is deleted.
 
 - The code has an address, 128 bits of the fingerprint of the key, and a secret of 40 bits. It
   serves once and for two minutes, and renews itself for ten.
 - The number is random, made by the computer and sent over that connection. Three mistakes cancel.
   Whoever photographs the code can use it up, but the phone of the user then shows no number.
-- The same code can be typed, for a computer or a phone without a camera, and then lasts ten
-  minutes.
+- The same code can be typed, for a computer, a phone without a camera or one whose camera does not
+  read codes, and then lasts ten minutes.
 - The computer is found again when its address changes.
 - The name that a device gives itself proves nothing, and is shown as such.
-- The key of the notes is random. There is no passphrase, but for who already has one.
+
+### The passphrase
+
+It is typed on the computer and never on the phone. The computer does not keep it, nor what comes
+from it: that lets devices in and opens every key that comes after a removal
+([0040](0040-device-keys.md#who-is-in)). A computer that kept it could go on reading after it was
+removed. It is asked for before the code is shown, and what comes from it is forgotten once the
+phone is in or the window closes.
+
+### The link
+
+- It is `https://apojomovsky.github.io/mandua/connect#` and the code. Android verifies with a file
+  of that website that it belongs to this app, so no other app can take it, as one could with a
+  `mandua://` link.
+- What goes after the `#` is not sent to the website. The page has no scripts and loads nothing from
+  others. Whoever changed it to read the code would still need to be in the same network, before the
+  phone, and the number typed on the computer.
+- Without the app, the page says how to get it, and to scan the code again afterwards.
+- A link only leads to the question of step 3. It connects nothing by itself, and while the phone
+  has a connection it says so and changes nothing.
+- The app has *Connect to My Computer*, which says to point the camera at the code, and takes a
+  typed one. It has no scanner of its own, so it asks for no camera. One may come later, with the
+  same code.
 
 ## Staying reachable
 
@@ -193,8 +219,8 @@ app.
 
 ## Acceptance criteria
 
-- From a new installation on both, a phone and a computer share notes without a terminal, a
-  passphrase or a server.
+- From a new installation on both, a phone and a computer share notes without a terminal
+  or a server, and the passphrase is typed only on the computer.
 - Somebody with the QR code but not the number gets no key, credential or name of a note.
 - A removed device gets nothing new and cannot read what is written after, keeps its own notes, and
   works again once authorized, without losing what was written on it meanwhile.
