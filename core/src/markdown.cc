@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "mandua/dates.h"
+#include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/tasks.h"
 #include "mandua/text.h"
@@ -831,7 +832,8 @@ std::optional<std::string> LinkedPath(std::string_view note_id,
     if (!path.empty()) path += '/';
     path += part;
   }
-  if (path.empty()) return std::nullopt;
+  // On Windows, one like C:/x would lead out of the notes.
+  if (!IsSafeRelativePath(path)) return std::nullopt;
   return path;
 }
 
