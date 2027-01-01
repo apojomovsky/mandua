@@ -84,6 +84,8 @@ less than a second, before trying a relay.
 | Somebody in the network answers for the computer | Their key is not the one of the code, and the device sends nothing |
 | Somebody in the network asks the computer | Without the secret the answer is always the same. It is one of 2^40, for some minutes |
 | Somebody guesses the number | It is typed on the computer, so they have to be there; and three mistakes cancel |
+| Somebody in the network opens many connections, or sends slowly | Few are kept, and the others are closed, so the app can go on saving notes. Closing the window does not wait for them |
+| A device is removed while the code is shown | The phone gets the keys of after that |
 | A link sent by somebody else | It can only lead to a computer in the same network, and the phone asks first. Who accepts sees the notes of that computer, and after typing the number there, their notes go there too |
 
 ## Approaches considered

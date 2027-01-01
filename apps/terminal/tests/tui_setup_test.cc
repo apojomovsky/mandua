@@ -99,7 +99,8 @@ struct App {
 
   // Waits for the server.
   bool Shows(const std::string& text) const {
-    for (int i = 0; i < 1000; ++i) {
+    // Making a key takes half a minute where nothing is optimized.
+    for (int i = 0; i < 6000; ++i) {
       if (Says(text)) return true;
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -109,7 +110,7 @@ struct App {
   // Waits for the first synchronization to be asked for, which happens
   // apart while the page of the recovery key is already shown.
   bool Asked() const {
-    for (int i = 0; i < 1000; ++i) {
+    for (int i = 0; i < 6000; ++i) {
       if (requests > 0) return true;
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

@@ -16,6 +16,7 @@
 #include "mandua/sync/pairing.h"
 #include "mandua/sync/sync.h"
 
+#include "crowd.h"
 #include "sync/finder.h"
 #include "test_directory.h"
 
@@ -193,3 +194,15 @@ TEST_CASE("serving ends at once, also with devices connected", "[sync]") {
   CHECK(std::chrono::steady_clock::now() - before < 2s);
   waiting.join();
 }
+
+#ifndef _WIN32
+TEST_CASE("strangers leave files to a program that serves its notes",
+          "[sync]") {
+  const TemporaryDirectory computer;
+  const auto server = sync::HomeServer::Create(computer.Path());
+  const auto url = server->Invite().url;
+  const Crowd crowd(std::stoi(url.substr(url.rfind(':') + 1)), 900);
+  std::this_thread::sleep_for(200ms);
+  CHECK(crowd.Open() < 600);
+}
+#endif

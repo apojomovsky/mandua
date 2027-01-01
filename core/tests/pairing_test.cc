@@ -11,6 +11,7 @@
 
 #include "mandua/sync/devices.h"
 
+#include "crowd.h"
 #include "sync/crypto.h"
 #include "sync/membership.h"
 #include "test_server.h"
@@ -242,4 +243,64 @@ TEST_CASE("giving up ends the wait for the number", "[sync]") {
   });
   CHECK_THROWS(visit.Enter(folder.Path()));
   cancels.join();
+}
+
+#ifndef _WIN32
+TEST_CASE("strangers neither fill a computer that connects a phone nor hold it",
+          "[sync]") {
+  auto host = std::make_unique<sync::PairingHost>("127.0.0.1");
+  const auto code = host->Offer(1min);
+  {
+    const Crowd crowd(code.port, 200);
+    std::this_thread::sleep_for(200ms);
+    // Each one takes a file of the program, which may have 1024.
+    CHECK(crowd.Open() < 50);
+    // The phone gets its turn while they are still there.
+    std::this_thread::sleep_for(3s);
+    sync::PairingVisit visit(code);
+    CHECK(visit.Ask("Pixel").size() == 4);
+  }
+  const Crowd crowd(code.port, 200);
+  const auto before = std::chrono::steady_clock::now();
+  host.reset();
+  CHECK(std::chrono::steady_clock::now() - before < 2s);
+}
+#endif
+
+TEST_CASE("a phone that enters after a device was removed reads what is new",
+          "[sync]") {
+  TestServer server;
+  const TemporaryDirectory computer;
+  const TemporaryDirectory lost;
+  const TemporaryDirectory phone;
+  const auto synchronize = [](const std::filesystem::path& root) {
+    const auto config = sync::LoadConfig(root).value();
+    sync::Synchronize(root, *sync::Connect(config.server), config.key);
+  };
+  server.Connect(computer.Path(), kPassphrase);
+  server.Connect(lost.Path(), kPassphrase);
+  synchronize(computer.Path());
+  synchronize(lost.Path());
+
+  sync::Doorkeeper doorkeeper(computer.Path(), kPassphrase);
+  const auto config = sync::LoadConfig(computer.Path()).value();
+  const auto remote = sync::Connect(config.server);
+  const auto devices =
+      sync::ListDevices(computer.Path(), *remote, config.key).value();
+  REQUIRE(devices.size() == 2);
+  sync::RemoveDevice(computer.Path(), *remote, config.key,
+                     devices[devices[0].ours ? 1 : 0].id);
+  std::ofstream(computer.Path() / "After.md") << "after\n";
+  synchronize(computer.Path());
+
+  sync::PairingHost host("127.0.0.1");
+  sync::PairingVisit visit(host.Offer(1min));
+  const auto number = visit.Ask("Pixel");
+  REQUIRE(host.Enter(number, [&](const auto& guest) {
+    return doorkeeper.Admit(guest);
+  }));
+  visit.Enter(phone.Path())->Save();
+  CHECK_NOTHROW(synchronize(phone.Path()));
+  CHECK(std::filesystem::exists(phone.Path() / "After.md"));
+  CHECK_THROWS(synchronize(lost.Path()));
 }
