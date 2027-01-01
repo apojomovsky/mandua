@@ -1,6 +1,6 @@
 # 0045: Synchronizing from anywhere
 
-Status: proposed
+Status: accepted
 
 Devices synchronize with the always-on one from any network, without a VPN and without opening
 ports. It is step 3 of [0033](0033-mesh.md), brought forward for one server, and
@@ -44,8 +44,8 @@ there. It is one try with two networks: in others all goes through the relay, se
 
 | | For | Against |
 | --- | --- | --- |
-| **The public ones of iroh, only if one accepts** (proposed) | Free, and nothing to install | Their makers call them for development and hobby use, with no guarantee, and advise against them for production |
-| **One's own**, in the settings (proposed too) | Nobody else is involved | Needs a server on the internet with a domain |
+| **The public ones of iroh, only if one accepts** (chosen) | Free, and nothing to install | Their makers call them for development and hobby use, with no guarantee, and advise against them for production |
+| **One's own**, in the settings (chosen too) | Nobody else is involved | Needs a server on the internet with a domain |
 | One of this project | Works the same for all | Somebody pays for it, keeps it up, and could see who connects from where |
 
 The app names who runs the relay. If those of iroh are closed to it one day, synchronizing goes on
@@ -77,7 +77,8 @@ from then on. Nothing is chosen beforehand.
 
 A content key is sealed to the lock of the vault with X25519 alone, and that stays on the server.
 It becomes X25519 with ML-KEM-768 (`crypto_kem` of libsodium, from 1.0.22), so that both have to be
-broken. The connection of iroh uses both too. Signatures stay: breaking them reveals no old note.
+broken. The connection of iroh uses both too, as HTTPS already does. Signatures stay: breaking them
+reveals no old note. [0040](0040-device-keys.md#changing-to-this) says how a vault changes to it.
 
 **All devices have to be updated together**, once, as the vault changes its form. Nothing on any
 device is erased, and the passphrase and the recovery key are the same.
@@ -91,7 +92,7 @@ device is erased, and the passphrase and the recovery key are the same.
 
 ## Steps
 
-1. The lock of the vault, as it changes its form.
+1. The lock of the vault, as it changes its form. Done.
 2. The library, and the always-on device and the desktop over it.
 3. The phone, the question and its page.
 4. A relay of one's own, and its guide.

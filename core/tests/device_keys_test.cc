@@ -1,3 +1,5 @@
+#include <sodium.h>
+
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -107,6 +109,40 @@ struct Folder {
   }
 };
 
+// What the passphrase opens in a vault of versions 0.1.0 and 0.1.1.
+const std::string kEarlierSecret(32, 's');
+const std::string kEarlierRecovery(32, 'r');
+
+// The lock of then, with X25519 alone.
+std::string EarlierLock() {
+  std::string lock(crypto_box_PUBLICKEYBYTES, '\0');
+  REQUIRE(crypto_scalarmult_base(sync::Bytes(lock),
+                                 sync::Bytes(kEarlierSecret)) == 0);
+  return lock;
+}
+
+void CreateEarlierVault(sync::ServerStore& store) {
+  sync::VaultRecord record;
+  record.id = "0123456789abcdef";
+  record.salt = std::string(crypto_pwhash_SALTBYTES, 't');
+  record.operations = kCheap.operations;
+  record.memory = kCheap.memory;
+  record.lock = EarlierLock();
+  record.joining = sync::JoiningKey(kEarlierSecret).public_key;
+  std::string key(32, '\0');
+  REQUIRE(crypto_pwhash(sync::Bytes(key), key.size(), kPassphrase,
+                        std::string(kPassphrase).size(),
+                        sync::Bytes(record.salt), record.operations,
+                        static_cast<std::size_t>(record.memory),
+                        crypto_pwhash_ALG_ARGON2ID13) == 0);
+  const auto associated = "vault:" + record.id + ":" + sync::Hex(record.lock);
+  const auto secrets = kEarlierSecret + std::string(32, 'v');
+  record.passphrase_wrap = sync::Enclose(key, associated, secrets);
+  record.recovery_wrap =
+      sync::Enclose(sync::Hash(kEarlierRecovery, {}), associated, secrets);
+  REQUIRE(store.CreateVault(record));
+}
+
 // Three devices that know each other.
 struct Three {
   TestServer server;
@@ -114,7 +150,8 @@ struct Three {
   Folder phone;
   Folder tablet;
 
-  Three() {
+  explicit Three(bool earlier = false) {
+    if (earlier) CreateEarlierVault(server.store);
     laptop.Join(server.Code());
     laptop.Sync();
     phone.Join(sync::InviteDevice(laptop.Path()));
@@ -175,7 +212,8 @@ std::string EarlierChange(const sync::VaultKey& key, const sync::Self& self,
       {"removed", removed},
       {"by", self.id},
       {"stay", {{self.id, sync::Hex(self.public_key)}}},
-      {"keys", {{"lock", sync::Hex(sync::SealTo(key.lock, content))}}}};
+      {"keys",
+       {{"lock", sync::Hex(sync::EarlierSealTo(EarlierLock(), content))}}}};
   const auto text = body.dump();
   const auto signature = sync::Sign(self, "mandua change 1\n" + text);
   return sync::Hex(sync::Hash(signature + text, sync::ProofKey(key))) + '\n' +
@@ -390,8 +428,8 @@ TEST_CASE("a change that no device made is refused") {
     auto forged = before;
     const auto joining = sync::FromSeed(std::string(32, 'j'));
     forged.joining = joining.public_key;
-    const auto membership = sync::MakeMembership(
-        joining, before.vault_id, stranger.public_key, "credential");
+    const auto membership =
+        sync::MakeMembership(joining, before.vault_id, stranger, "credential");
     refused(sync::MakeChange(forged, stranger, {membership}, phone));
   }
   SECTION("by a device that was removed") {
@@ -420,7 +458,7 @@ TEST_CASE("nobody is let in without the passphrase") {
   SECTION("by a device that says so") {
     // Whoever has it knows all but the passphrase.
     const auto membership = sync::MakeMembership(
-        SelfOf(all.phone), stolen.key.vault_id, ghost.public_key, credential);
+        SelfOf(all.phone), stolen.key.vault_id, ghost, credential);
     CHECK_THROWS(all.phone.Connect()->Join(membership, credential));
   }
   SECTION("with the membership of another one") {
@@ -430,8 +468,8 @@ TEST_CASE("nobody is let in without the passphrase") {
   SECTION("with a code, which stays good for its owner") {
     const auto code = sync::InviteDevice(all.phone.Path());
     const auto remote = sync::Connect(sync::ParseConnectionCode(code));
-    const auto membership = sync::MakeMembership(ghost, stolen.key.vault_id,
-                                                 ghost.public_key, credential);
+    const auto membership =
+        sync::MakeMembership(ghost, stolen.key.vault_id, ghost, credential);
     CHECK_THROWS(remote->Join(membership, credential));
     CHECK_THROWS(remote->List());
     CHECK_THROWS(remote->PutChange("x", false));
@@ -495,7 +533,7 @@ TEST_CASE("a change with a bad key locks nobody out for ever") {
   // The stolen one removes the tablet, and seals nonsense for the rest.
   const auto stolen = all.phone.Config().key;
   auto twisted = stolen;
-  twisted.lock = sync::FromSeed(std::string(32, 'l')).public_key;
+  twisted.lock = sync::ReceiverFrom(std::string(32, 'l')).public_key;
   const auto body_of = [](const std::string& change) {
     return nlohmann::json::parse(change.substr(change.find('\n') + 1));
   };
@@ -504,11 +542,11 @@ TEST_CASE("a change with a bad key locks nobody out for ever") {
                        {stolen.membership, all.laptop.Config().key.membership},
                        all.tablet.Id()));
   for (auto& [whom, sealed] : body["keys"].items()) {
-    sealed = sync::Hex(std::string(80, 'x'));
+    sealed = sync::Hex(std::string(1192, 'x'));
   }
   const auto text = body.dump();
   REQUIRE(all.phone.Connect()->PutChange(
-      sync::Hex(sync::Sign(SelfOf(all.phone), "mandua change 2\n" + text)) +
+      sync::Hex(sync::Sign(SelfOf(all.phone), "mandua change 3\n" + text)) +
           '\n' + text,
       true));
   CHECK_THROWS_MATCHES(all.laptop.Sync(), std::runtime_error,
@@ -667,7 +705,7 @@ TEST_CASE("a code made by a device tells if the server hides a removal") {
 }
 
 TEST_CASE("what version 0.1.0 left goes on once the passphrase is given") {
-  Three all;
+  Three all(true);
   all.laptop.Write("a.md", "a");
   all.laptop.Sync();
   const auto phone = all.phone.Id();
@@ -693,6 +731,7 @@ TEST_CASE("what version 0.1.0 left goes on once the passphrase is given") {
   }
   for (const auto* folder : {&all.laptop, &all.tablet, &all.phone}) {
     auto config = folder->Config();
+    config.key.lock = EarlierLock();
     config.key.joining.clear();
     config.key.membership.clear();
     sync::SaveConfig(folder->Path(), config);
@@ -726,6 +765,147 @@ TEST_CASE("what version 0.1.0 left goes on once the passphrase is given") {
   next.Join(sync::InviteDevice(all.laptop.Path()));
   next.Sync();
   CHECK(next.Read("a.md") == "a");
+}
+
+TEST_CASE("what version 0.1.1 left goes on once the passphrase is given") {
+  Three all(true);
+  all.laptop.Write("a.md", "a");
+  all.laptop.Sync();
+  all.tablet.Sync();
+  const auto joining = sync::JoiningKey(kEarlierSecret);
+  const auto path = all.server.directory.Path() / "server.sqlite";
+  const auto database = OpenBeside(path);
+  // Memberships of then did not say what opens a key that is sealed to them.
+  const auto membership = [&](const Folder& folder) {
+    const auto config = folder.Config();
+    const auto body =
+        nlohmann::json{
+            {"vault", config.key.vault_id},
+            {"key", sync::Hex(SelfOf(folder).public_key)},
+            {"credential", sync::Hex(sync::Hash(config.server.token, {}))}}
+            .dump();
+    return sync::Hex(sync::Sign(joining, "mandua membership 1\n" + body)) +
+           '\n' + body;
+  };
+  for (const auto* folder : {&all.laptop, &all.tablet, &all.phone}) {
+    auto config = folder->Config();
+    config.key.lock = EarlierLock();
+    config.key.membership = membership(*folder);
+    const auto write = sql::Prepare(
+        database.get(), "UPDATE devices SET membership = ? WHERE id = ?");
+    sql::Bind(database.get(), write.get(), 1, config.key.membership);
+    sql::Bind(database.get(), write.get(), 2, SelfOf(*folder).id);
+    sql::Run(database.get(), write.get());
+    sync::SaveConfig(folder->Path(), config);
+  }
+  // A removal of then.
+  const auto key = all.laptop.Config().key;
+  const auto self = SelfOf(all.laptop);
+  const auto phone = SelfOf(all.phone).id;
+  const std::string content(32, 'c');
+  const auto removal = [&](const sync::VaultKey& after) {
+    const auto text =
+        nlohmann::json{
+            {"vault", key.vault_id},
+            {"number", sync::KeyNumber(after) + 1},
+            {"before", sync::Hex(sync::ChangeHash(sync::LastChange(after)))},
+            {"removed", phone},
+            {"by", self.id},
+            {"stay", {membership(all.laptop), membership(all.tablet)}},
+            {"commitment", sync::Hex(sync::Hash("mandua commitment", content))},
+            {"past", sync::Hex(sync::Enclose(content, "mandua past 2", ""))},
+            {"keys",
+             {{"lock",
+               sync::Hex(sync::EarlierSealTo(EarlierLock(), content))}}}}
+            .dump();
+    return sync::Hex(sync::Sign(self, "mandua change 2\n" + text)) + '\n' +
+           text;
+  };
+  const auto change = removal(key);
+  // None is stored any more, as any device could make one.
+  CHECK_FALSE(all.server.store.PutChange(change, false));
+  {
+    const auto write =
+        sql::Prepare(database.get(), "INSERT INTO changes VALUES(2, ?)");
+    sql::Bind(database.get(), write.get(), 1, change);
+    sql::Run(database.get(), write.get());
+    const auto out = sql::Prepare(
+        database.get(),
+        "UPDATE devices SET change = ?, membership = 'removed' WHERE id = ?");
+    sql::Bind(database.get(), out.get(), 1, change);
+    sql::Bind(database.get(), out.get(), 2, phone);
+    sql::Run(database.get(), out.get());
+  }
+  // As when the always-on device is updated, and starts.
+  const sync::ServerStore started(path);
+  CHECK_THROWS_AS(all.laptop.Sync(), sync::Outdated);
+  CHECK_THROWS_AS(all.tablet.Connect()->List(), sync::Outdated);
+  CHECK_THROWS_AS(all.phone.Connect()->List(), sync::Removed);
+  CHECK(sync::MustConnect(all.laptop.Path()));
+  // The membership of then lets nobody in.
+  CHECK_THROWS(all.tablet.Connect()->Join(membership(all.tablet),
+                                          all.tablet.Config().server.token));
+
+  // With no new code, and the same passphrase or recovery key.
+  for (const auto* folder : {&all.laptop, &all.tablet}) {
+    sync::Joiner joiner(folder->Path(),
+                        sync::NeedsPassphrase(folder->Path()).value());
+    REQUIRE_FALSE(joiner.Enter());
+    CHECK_THROWS(joiner.Unlock("wrong horse"));
+    joiner.Unlock(folder == &all.laptop ? kPassphrase
+                                        : sync::Hex(kEarlierRecovery));
+    joiner.Save();
+    folder->Sync();
+    CHECK_FALSE(sync::MustConnect(folder->Path()));
+  }
+  // What is new has a key that was never sealed with X25519 alone; the one of
+  // then still opens what it sealed.
+  const auto now = all.tablet.Config().key;
+  CHECK(now.changes == all.server.store.Changes());
+  REQUIRE(now.later.size() == 2);
+  CHECK(now.later[0] == content);
+  CHECK_FALSE(now.later[1].empty());
+  CHECK(now.later == all.laptop.Config().key.later);
+  CHECK_FALSE(sync::EndsEarlier(now));
+  // And nobody goes back to that.
+  CHECK_THROWS(sync::TakeChange(now, removal(now), kEarlierSecret));
+  CHECK_THROWS(sync::TakeChange(now, removal(now), SelfOf(all.tablet)));
+
+  all.tablet.Write("b.md", "b");
+  all.tablet.Sync();
+  all.laptop.Sync();
+  CHECK(all.laptop.Read("b.md") == "b");
+  CHECK_THROWS_AS(all.phone.Sync(), sync::Removed);
+  all.laptop.Remove(all.tablet.Id());
+  CHECK_THROWS_AS(all.tablet.Sync(), sync::Removed);
+  Folder next;
+  next.Join(sync::InviteDevice(all.laptop.Path()));
+  next.Sync();
+  CHECK(next.Read("a.md") == "a");
+  CHECK(next.Read("b.md") == "b");
+}
+
+TEST_CASE("only its receiver opens a sealed key, and only as it was sent") {
+  const auto receiver = sync::ReceiverFrom(std::string(32, 'a'));
+  CHECK(receiver.public_key ==
+        sync::ReceiverFrom(std::string(32, 'a')).public_key);
+  const std::string secret(32, 'k');
+  const auto sealed = sync::SealTo(receiver.public_key, secret);
+  CHECK(sync::OpenWith(receiver, sealed) == secret);
+  CHECK(sync::SealTo(receiver.public_key, secret) != sealed);
+  CHECK_FALSE(sync::OpenWith(sync::ReceiverFrom(std::string(32, 'b')), sealed));
+  for (std::size_t i = 0; i < sealed.size(); ++i) {
+    auto altered = sealed;
+    altered[i] = static_cast<char>(altered[i] ^ 1);
+    INFO(i);
+    REQUIRE_FALSE(sync::OpenWith(receiver, altered));
+  }
+  CHECK_FALSE(sync::OpenWith(receiver, sealed.substr(1)));
+  CHECK_FALSE(sync::OpenWith(receiver, ""));
+  CHECK_THROWS(sync::SealTo(EarlierLock(), secret));
+  // The lock needs what a vault never tells, besides what it opens.
+  CHECK(sync::LockFrom(kEarlierSecret, std::string(32, 'v')).public_key !=
+        sync::LockFrom(kEarlierSecret, std::string(32, 'w')).public_key);
 }
 
 TEST_CASE("a note deleted elsewhere tells who did it, and can come back") {

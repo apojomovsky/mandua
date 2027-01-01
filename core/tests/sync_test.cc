@@ -130,7 +130,8 @@ TEST_CASE("a vault opens with its passphrase or recovery key only") {
 TEST_CASE("a membership is written in one way only") {
   const auto joining = mandua::sync::JoiningKey(std::string(32, 'l'));
   const auto text = mandua::sync::MakeMembership(
-      joining, "vault", std::string(32, 'k'), std::string(32, 'c'));
+      joining, "vault", mandua::sync::FromSeed(std::string(32, 'k')),
+      std::string(32, 'c'));
   REQUIRE(mandua::sync::ReadMembership(joining.public_key, "vault", text));
   for (std::size_t i = 0; i < text.size(); ++i) {
     auto altered = text;

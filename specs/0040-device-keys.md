@@ -55,17 +55,20 @@ and erasing anything from afar.
   one. Each sealed object says its number, which is authenticated with it.
 - The names of objects depend on another key, which never changes. Whoever was removed can tell the
   identifier of a name that they know, and nothing more.
-- The vault has a key pair, the *lock* (X25519). The passphrase and the recovery key each wrap its
-  secret half, with the key of the names. A new content key is sealed to its public half, so that
+- The vault has a key pair, the *lock*. The passphrase and the recovery key each wrap the secret that
+  it comes from, with the key of the names. A new content key is sealed to its public half, so that
   a device can change it without asking for the passphrase, which keeps opening the vault.
-- Each device has such a pair too, made from the one it signs with.
+- Each device has such a pair too, which comes from the same secret as the one it signs with.
+- Sealing uses X25519 and ML-KEM-768 together (X-Wing, the `crypto_kem` of libsodium), so that what
+  the server has stays closed unless both are broken. The secret that they share encrypts the
+  content key, bound to all that was sent and to whom.
 
 ### Who is in
 
 - The *joining key* is a pair (Ed25519) that comes from the secret half of the lock, so only
   whoever gives the passphrase or the recovery key has it, and no device keeps it. Each keeps its
   public half, which it finds by itself on opening the vault: never as the server tells it.
-- Connecting signs a *membership* with it: the vault, the public key of the device and the hash of
+- Connecting signs a *membership* with it: the vault, the public keys of the device and the hash of
   its credential. The server lets nobody in without one, and lists them. A device believes only
   what the members say about themselves, and shows all of them, also one that says nothing.
 - So a thief with an unlocked device, or with a code, cannot add another one.
@@ -123,6 +126,29 @@ removed stays out.
 
 ## Changing to this
 
+### From 0.1.1
+
+It sealed the content keys with X25519 alone. Version 0.2.0 does not synchronize with it. The
+always-on device is updated first and then the others, and each asks for the passphrase once, with
+no new code. The passphrase and the recovery key are the same, and nothing on any device is erased.
+
+- What the passphrase opens stays as it was, as it could not be wrapped for the recovery key without
+  asking for that. The new lock comes from it *and* the key of the names. From the first alone it
+  would be of no use: its X25519 half was told to the server, and is what a quantum computer opens.
+- If a device was ever removed, the first that gives the passphrase makes one more content key, so
+  that what is new has one that was never sealed in the old way.
+- Changes of the old form are taken only when giving the passphrase, and only before any of the new
+  one. The server stores no more of them, also from a device that gives them back after restoring
+  an older copy: that removal has to be made again.
+- The memberships of then do not say what a key is sealed to, so they let nobody in. Until it is given
+  the passphrase, a device is in no list, and the first removal takes it out: it connects again with a
+  code.
+- What was written before with a key of the old form stays as it was. And in a vault of then,
+  somebody with the data of the server, what a removed device knew *and* a quantum computer would
+  open what is new too. A vault that is created from 0.2.0 on has neither.
+
+### From 0.1.0
+
 Version 0.1.1 does not synchronize with 0.1.0. The always-on device is updated first and then the
 others, and each asks for the passphrase once, with no new code: its credential of before allows
 only that. The recovery key is the same. Whoever first gives the passphrase tells the server the
@@ -157,6 +183,8 @@ A vault of before 0.1.0, without a lock, is refused: removed devices can open it
 - Nobody gets in with a stolen device, a code, the membership of another or one that it signed.
 - A stolen device that holds many slow requests can be removed, and none of them is done after.
 - A damaged record or a bad key does not keep a device from being removed.
-- A folder of 0.1.0 goes on with its passphrase, also after a removal of then.
+- A folder of 0.1.0 or 0.1.1 goes on with its passphrase, also after a removal of then, and what is
+  new has a key that was not sealed in the old way.
+- The connection to the always-on device uses X25519 with ML-KEM-768 too.
 - A model of the protocol in ProVerif, where the attacker has a removed device, a code and the
   network: it does not learn what is written after, nor gets anybody in.

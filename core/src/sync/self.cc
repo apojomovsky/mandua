@@ -38,6 +38,12 @@ Self FromSeed(const std::string& seed) {
   return self;
 }
 
+Receiver ReceiverOf(const Self& self) {
+  std::string seed(crypto_sign_SEEDBYTES, '\0');
+  crypto_sign_ed25519_sk_to_seed(Bytes(seed), Bytes(self.secret_key));
+  return ReceiverFrom(Hash("mandua receiving 2", seed));
+}
+
 std::optional<Self> FindSelf(const State& state, std::string_view vault_id) {
   const auto name = state.Setting(kDevice);
   const auto json = name ? ReadSecret(kKeys, *name) : std::nullopt;
