@@ -66,6 +66,9 @@ On its first start the server creates a certificate, and keeps it. It then serve
 
 - The 86 characters are the SHA-256 of the certificate's public key, the invitation, and 16 bytes of
   the hash of the last change of key, which are zeros in a code of the server.
+- If a relay was accepted ([0045](0045-anywhere.md)), the code has more, so that a new device can be
+  connected from another network: `#<relay>,<relay>~<128 characters>`, where the last ones also have
+  the key that the server is found by, which opens nothing.
 - The app accepts exactly that key, whatever the name or date in the certificate,
   and checks it before sending the invitation. Another server at that address is
   refused with an explanation, never with an option to continue.

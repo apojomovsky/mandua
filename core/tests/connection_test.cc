@@ -93,6 +93,33 @@ TEST_CASE("a connection code holds all a device needs") {
   CHECK(Fingerprint(mandua::sync::NewIdentity()) != access.fingerprint);
 }
 
+TEST_CASE("a connection code tells how to find it from other networks") {
+  const auto identity = mandua::sync::NewIdentity();
+  auto access = Access(identity, 8787);
+  const auto before = ConnectionCode(access);
+  access.away = {std::string(64, 'a'), {}, true};
+  // Only at home: there is nothing more to tell.
+  CHECK(ConnectionCode(access) == before);
+  CHECK(ParseConnectionCode(before).away == mandua::sync::Away{});
+
+  access.away.relays = {"https://relay.example.org/",
+                        "https://other.example.org:444/"};
+  const auto code = ConnectionCode(access);
+  CHECK(code.find("relay.example.org") != std::string::npos);
+  const auto read = ParseConnectionCode(code);
+  CHECK(read.away == access.away);
+  CHECK(read.fingerprint == access.fingerprint);
+  CHECK(read.token == kInvitation);
+  CHECK(read.url == access.url);
+  for (std::size_t size = 0; size < code.size(); ++size) {
+    CHECK_THROWS_AS(ParseConnectionCode(code.substr(0, size)),
+                    std::invalid_argument);
+  }
+  const auto mark = code.find('#');
+  CHECK_THROWS(ParseConnectionCode(code.substr(0, mark + 1) + "a b," +
+                                   code.substr(mark + 1)));
+}
+
 TEST_CASE("only a whole connection code is accepted") {
   const auto identity = mandua::sync::NewIdentity();
   const auto code = ConnectionCode(Access(identity, 8787));

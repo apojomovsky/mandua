@@ -164,7 +164,9 @@ bool AreRelays(const std::vector<std::string>& relays) {
                   (here || relay.starts_with("https://")) &&
                   relay.size() > std::string_view("https://").size() &&
                   std::all_of(relay.begin(), relay.end(), [](char c) {
-                    return c > ' ' && c < '\x7f' && c != '"' && c != '\\';
+                    return c > ' ' && c < '\x7f' && c != '"' && c != '\\' &&
+                           // What a connection code has around them.
+                           c != ',' && c != '~';
                   });
          });
 }

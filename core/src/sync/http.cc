@@ -653,6 +653,28 @@ struct HttpServer::Impl {
   std::unique_ptr<httplib::Server> server;
 };
 
+namespace {
+
+// The same as long as it has the same certificate. Empty if this installation
+// cannot be found.
+std::string SecretToBeFound(const Identity& identity) {
+  if (!Reach::IsPossible()) return {};
+  return Hash("mandua away 1", Hash(identity.key, {}));
+}
+
+Away AwayOf(ServerStore& storage, const std::string& secret) {
+  const auto relays = storage.Relays();
+  return {Reach::IdOf(secret), relays.value_or(std::vector<std::string>()),
+          relays.has_value()};
+}
+
+}  // namespace
+
+Away WayTo(ServerStore& storage, const Identity& identity) {
+  const auto secret = SecretToBeFound(identity);
+  return secret.empty() ? Away{} : AwayOf(storage, secret);
+}
+
 // Lets others find this one while there are relays.
 void HttpServer::Impl::Travel() {
   constexpr auto answer = std::chrono::milliseconds(500);
@@ -694,10 +716,7 @@ void HttpServer::Impl::Travel() {
 
 HttpServer::HttpServer(ServerStore& storage, const Identity& identity)
     : impl_(std::make_unique<Impl>()) {
-  if (Reach::IsPossible()) {
-    // The same as long as it has the same certificate.
-    impl_->secret = Hash("mandua away 1", Hash(identity.key, {}));
-  }
+  impl_->secret = SecretToBeFound(identity);
   impl_->server = std::make_unique<httplib::SSLServer>([this, &identity](
                                                            SSL_CTX& context) {
     impl_->connections.Watch(context);
@@ -873,13 +892,12 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
                  response.status = 404;
                  return;
                }
-               const auto relays = storage.Relays();
-               response.set_content(
-                   Json{{"id", Reach::IdOf(impl_->secret)},
-                        {"relays", relays.value_or(std::vector<std::string>())},
-                        {"chosen", relays.has_value()}}
-                       .dump(),
-                   kJson);
+               const auto away = AwayOf(storage, impl_->secret);
+               response.set_content(Json{{"id", away.id},
+                                         {"relays", away.relays},
+                                         {"chosen", away.chosen}}
+                                        .dump(),
+                                    kJson);
              }));
   server.Put(
       "/v1/away", guarded([this, &storage](const httplib::Request& request,

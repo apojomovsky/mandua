@@ -55,6 +55,14 @@ class HttpServer {
   std::unique_ptr<Impl> impl_;
 };
 
+/** @brief Gets how others find an always-on device from other networks, for the
+ * codes that it makes.
+ * @param storage Its storage.
+ * @param identity Its certificate.
+ * @return Nothing to find it by if this installation cannot do that.
+ */
+[[nodiscard]] Away WayTo(ServerStore& storage, const Identity& identity);
+
 /** @brief Connects to a server.
  * @param server Address and secrets. Its address may be `http://` for loopback
  * hosts, or for any if that was accepted.

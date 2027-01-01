@@ -253,6 +253,7 @@ std::string InviteDevice(const std::filesystem::path& root) {
   remote->Invite(invitation);
   auto access = config->server;
   access.token = invitation;
+  access.away = remote->WhereAway().value_or(Away{});
   access.last_change = ChangeHash(LastChange(config->key));
   return ConnectionCode(access);
 }

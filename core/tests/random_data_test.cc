@@ -135,7 +135,14 @@ TEST_CASE("random data: codes, links, names and copies are only refused") {
       {"mandua://192.0.2.5:8787/#" + std::string(114, 'A'),
        sync::ConnectionCode({"https://example.org:8787", sync::NewInvitation(),
                              false, std::string(32, 'b'),
-                             std::string(16, 'c')})},
+                             std::string(16, 'c')}),
+       sync::ConnectionCode(
+           {"https://example.org:8787",
+            sync::NewInvitation(),
+            false,
+            std::string(32, 'b'),
+            {},
+            {std::string(64, 'd'), {"https://relay.example.org/"}, true}})},
       [](const std::string& text) {
         static_cast<void>(sync::ParseConnectionCode(text));
       });

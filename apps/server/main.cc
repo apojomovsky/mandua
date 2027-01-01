@@ -85,8 +85,12 @@ int PrintCode(const std::filesystem::path& directory, std::string address) {
   const auto invitation = mandua::sync::NewInvitation();
   store.Invite(invitation);
   std::cout << mandua::sync::ConnectionCode(
-                   {"https://" + address, invitation, false,
-                    mandua::sync::Fingerprint(identity)})
+                   {"https://" + address,
+                    invitation,
+                    false,
+                    mandua::sync::Fingerprint(identity),
+                    {},
+                    mandua::sync::WayTo(store, identity)})
             << '\n';
   return 0;
 }
@@ -95,8 +99,10 @@ int PrintCode(const std::filesystem::path& directory, std::string address) {
 int Check() {
   const char* code = std::getenv("MANDUA_CODE");
   if (code == nullptr) return Usage();
-  const auto server =
-      mandua::sync::Connect(mandua::sync::ParseConnectionCode(code));
+  auto access = mandua::sync::ParseConnectionCode(code);
+  // What is asked is whether its port is open, and not whether a relay is.
+  access.away = {};
+  const auto server = mandua::sync::Connect(access);
   static_cast<void>(server->Vault());
   return 0;
 }
