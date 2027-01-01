@@ -100,21 +100,21 @@ foreach ($name in "Add Another Device", "Connect an Always", "About Mandu") {
 }
 # A task reminds within two minutes, and is ticked from its notification.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+$asked = Get-Date
 $due = (Get-Date).AddMinutes(1).ToString("'due:'yyyy-MM-dd 'at:'HH:mm")
 [IO.File]::WriteAllText("$notes\Garden.md", "- [ ] Water the plants $due`n")
-# A notification is in no list of windows, so it is looked for where it shows,
-# in the corner above the taskbar.
+# A notification is in no list of windows, nor says what it has. Windows notes that it
+# showed it, in the corner above the taskbar.
 $button = $null
-$corner = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 for ($i = 0; $i -lt 130 -and $null -eq $button; $i++) {
   Start-Sleep 1
-  # At 100 % and at 150 %.
-  for ($up = 20; $up -le 120 -and $null -eq $button; $up += 5) {
-    $times = if ($up % 2) { 1.5 } else { 1 }
-    $point = New-Object System.Windows.Point ($corner.Right - 283 * $times), ($corner.Bottom - $up)
-    try {
-      if ([System.Windows.Automation.AutomationElement]::FromPoint($point).Current.Name -eq "Done") { $button = $point }
-    } catch { }
+  $shown = Get-WinEvent -FilterHashtable @{ LogName = "Microsoft-Windows-PushNotification-Platform/Operational"; Id = 3153; StartTime = $asked } -ErrorAction SilentlyContinue |
+    Where-Object { $_.Message -match "apojomovsky.Mandua" }
+  if ($shown) {
+    Start-Sleep 2
+    $corner = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $times = 1 + 0.25 * $Steps
+    $button = New-Object System.Drawing.Point ([int]($corner.Right - 283 * $times)), ([int]($corner.Bottom - 45 * $times))
   }
 }
 Shot "7-reminder"
@@ -128,7 +128,7 @@ if ($null -eq $button) {
   "Services:"; Get-Service "Wpn*" | ForEach-Object { "  $($_.Name) $($_.Status)" }
   throw "No notification came"
 }
-[System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point ([int]$button.X), ([int]$button.Y)
+[System.Windows.Forms.Cursor]::Position = $button
 Start-Sleep -Milliseconds 300
 [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
 [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
