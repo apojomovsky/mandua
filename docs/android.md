@@ -32,6 +32,9 @@ notes. It does not update by itself.
 - The eye switches to the formatted note, and the menu beside it has the rest.
 - On a tablet on its side, the list of notes stays beside the open one, and the bar is at the top. The
   button with two panels hides the list.
+- With a keyboard connected, the keys are those of the desktop: `Ctrl+P` finds a note, `Ctrl+N` makes
+  one, `Alt+N` adds a task, `Ctrl+G` goes to the tasks and `Ctrl+B` hides the list. The arrows move
+  through the lists, and `Space` ticks a task.
 - A tap on a diagram shows its source; one on the picture then opens it, to zoom and move
   around.
 - With the cursor on a task, *Today*, *Tomorrow* and *Date...* above the keyboard give it a

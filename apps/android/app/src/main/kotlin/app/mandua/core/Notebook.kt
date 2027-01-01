@@ -16,6 +16,9 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
+/** One of `mandua/commands.h`. @property keys such as `Ctrl+P`, or empty. */
+@Serializable data class KnownCommand(val title: String, val keys: String)
+
 /** A line of the tree of notes. */
 @Serializable
 data class Row(
@@ -992,8 +995,8 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             putJsonArray("missing") { missing.forEach { add(it) } }
         }
 
-    /** Titles of the commands that a phone has. */
-    fun commands(): List<String> = call("commands")
+    /** The commands that a phone has. */
+    fun commands(): List<KnownCommand> = call("commands")
 
     /** Finds what to tell now, and takes it as told. */
     fun remind(): ReminderCheck = call("remind")
