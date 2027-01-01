@@ -267,16 +267,17 @@ fun SetupScreen(actions: Actions) {
             }
             Spacer(Modifier.weight(1f))
             // That page has an answer in each button.
-            if (state.step != "away") Button(::next, enabled = ready) {
-                Text(
-                    when (state.step) {
-                        "unlock" -> tr("Connect")
-                        "create" -> tr("Encrypt and Connect")
-                        "done" -> tr("Close")
-                        else -> tr("Continue")
-                    }
-                )
-            }
+            if (state.step != "away")
+                Button(::next, enabled = ready) {
+                    Text(
+                        when (state.step) {
+                            "unlock" -> tr("Connect")
+                            "create" -> tr("Encrypt and Connect")
+                            "done" -> tr("Close")
+                            else -> tr("Continue")
+                        }
+                    )
+                }
         }
     }
 }
