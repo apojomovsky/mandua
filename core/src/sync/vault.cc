@@ -26,6 +26,8 @@ constexpr std::uint64_t kMaxMemory = 1ULL << 30U;
 // What is sealed begins with this and the number of its key.
 constexpr std::string_view kMark = "\1MK";
 constexpr std::size_t kHeadBytes = kMark.size() + 4;
+// What the lock and the key that lets devices in come from.
+constexpr std::size_t kLockSecretBytes = 32;
 
 }  // namespace
 
@@ -57,6 +59,17 @@ std::string Enclose(std::string_view key, std::string_view associated,
 }
 
 namespace {
+
+// Only for the key that a shared secret gives, which is used once.
+constexpr std::string_view kSealed = "mandua sealed key 2";
+
+// Everything that was sent is in it, so nothing of it can be another.
+std::string SharedKey(std::string_view shared, std::string_view sent,
+                      std::string_view public_key) {
+  return Hash(
+      std::string(kSealed) + std::string(sent) + std::string(public_key),
+      shared);
+}
 
 std::string PassphraseKey(std::string_view passphrase, std::string_view salt,
                           std::uint64_t operations, std::uint64_t memory) {
@@ -158,6 +171,63 @@ std::string Hash(std::string_view data, std::string_view key) {
   return hash;
 }
 
+namespace {}  // namespace
+
+Receiver ReceiverFrom(std::string_view seed) {
+  Initialize();
+  if (seed.size() != crypto_kem_SEEDBYTES) {
+    throw std::invalid_argument(Tr("Invalid key"));
+  }
+  Receiver receiver{std::string(crypto_kem_PUBLICKEYBYTES, '\0'),
+                    std::string(crypto_kem_SECRETKEYBYTES, '\0')};
+  if (crypto_kem_seed_keypair(Bytes(receiver.public_key),
+                              Bytes(receiver.secret_key), Bytes(seed)) != 0) {
+    throw std::runtime_error(Tr("Cannot initialize cryptography"));
+  }
+  return receiver;
+}
+
+// A vault of version 0.1.1 published the X25519 half of its secret, which a
+// quantum computer turns into the secret. The key of the vault, which is never
+// sent, is what it would lack.
+Receiver LockFrom(std::string_view lock_secret, std::string_view vault_key) {
+  return ReceiverFrom(
+      Hash("mandua lock 2" + std::string(lock_secret), vault_key));
+}
+
+bool IsReceiving(std::string_view public_key) {
+  return public_key.size() == crypto_kem_PUBLICKEYBYTES;
+}
+
+bool IsCurrent(const VaultKey& key) {
+  return !key.joining.empty() && IsReceiving(key.lock);
+}
+
+std::string SealTo(std::string_view public_key, std::string_view secret) {
+  std::string sent(crypto_kem_CIPHERTEXTBYTES, '\0');
+  std::string shared(crypto_kem_SHAREDSECRETBYTES, '\0');
+  if (!IsReceiving(public_key) ||
+      crypto_kem_enc(Bytes(sent), Bytes(shared), Bytes(public_key)) != 0) {
+    throw std::runtime_error(Tr("Invalid key"));
+  }
+  return sent + Enclose(SharedKey(shared, sent, public_key), kSealed, secret);
+}
+
+std::optional<std::string> OpenWith(const Receiver& receiver,
+                                    std::string_view sealed) {
+  std::string shared(crypto_kem_SHAREDSECRETBYTES, '\0');
+  if (receiver.secret_key.size() != crypto_kem_SECRETKEYBYTES ||
+      sealed.size() !=
+          crypto_kem_CIPHERTEXTBYTES + kNonceBytes + kKeyBytes + kTagBytes ||
+      crypto_kem_dec(Bytes(shared), Bytes(sealed),
+                     Bytes(receiver.secret_key)) != 0) {
+    return std::nullopt;
+  }
+  const auto sent = sealed.substr(0, crypto_kem_CIPHERTEXTBYTES);
+  return Disclose(SharedKey(shared, sent, receiver.public_key), kSealed,
+                  sealed.substr(sent.size()));
+}
+
 namespace {
 
 // What the passphrase and the recovery key open: the secret of the lock, and
@@ -181,15 +251,6 @@ VaultRecord Lock(const VaultKey& key, std::string_view lock_secret,
   return record;
 }
 
-// Gives a vault a lock, and returns the secret half.
-std::string MakeLock(VaultKey& key) {
-  Initialize();
-  key.lock.resize(crypto_box_PUBLICKEYBYTES);
-  std::string secret(crypto_box_SECRETKEYBYTES, '\0');
-  crypto_box_keypair(Bytes(key.lock), Bytes(secret));
-  return secret;
-}
-
 }  // namespace
 
 NewVault CreateVault(Remote& remote, std::string_view passphrase, KdfCost cost,
@@ -201,7 +262,8 @@ NewVault CreateVault(Remote& remote, std::string_view passphrase, KdfCost cost,
   const std::string recovery = RandomBytes(kKeyBytes);
   NewVault created{{Hex(RandomBytes(16)), RandomBytes(kKeyBytes)},
                    FormatRecoveryKey(recovery)};
-  const auto secret = MakeLock(created.key);
+  const auto secret = RandomBytes(kLockSecretBytes);
+  created.key.lock = LockFrom(secret, created.key.key).public_key;
   created.key.joining = JoiningKey(secret).public_key;
   if (!remote.CreateVault(
           Lock(created.key, secret, recovery, passphrase, cost))) {
@@ -237,13 +299,13 @@ VaultKey UnlockVault(Remote& remote, std::string_view secret,
   if (!opened) {
     throw WrongSecret(Tr("That is not the passphrase of your notes"));
   }
-  if (opened->size() != crypto_box_SECRETKEYBYTES + kKeyBytes) {
+  if (opened->size() != kLockSecretBytes + kKeyBytes) {
     throw std::runtime_error(Tr("What arrived is damaged, and was not used"));
   }
-  const auto half = opened->substr(0, crypto_box_SECRETKEYBYTES);
-  VaultKey key{record->id, opened->substr(crypto_box_SECRETKEYBYTES),
-               record->lock};
-  // Never the one that the server says.
+  const auto half = opened->substr(0, kLockSecretBytes);
+  VaultKey key{record->id, opened->substr(kLockSecretBytes)};
+  // Never the ones that the server says.
+  key.lock = LockFrom(half, key.key).public_key;
   key.joining = JoiningKey(half).public_key;
   bool found = last.empty() || last == ChangeHash({});
   for (const auto& change : remote.Changes()) {

@@ -299,7 +299,7 @@ TEST_CASE("the server takes no change of key larger than it has to be") {
   body["filler"] = std::string(1U << 20U, 'f');
   const auto text = body.dump();
   const auto large =
-      sync::Hex(sync::Sign(self, "mandua change 2\n" + text)) + '\n' + text;
+      sync::Hex(sync::Sign(self, "mandua change 3\n" + text)) + '\n' + text;
   const auto remote = all.phone.Connect();
   CHECK_FALSE(remote->PutChange(large, true));
   // Nor one that removes nobody, as there would be no end of them.
@@ -355,6 +355,11 @@ class Slow {
     SSL_write(ssl_, text.data(), static_cast<int>(text.size()));
   }
 
+  [[nodiscard]] std::string Group() const {
+    const char* group = SSL_get0_group_name(ssl_);
+    return group == nullptr ? std::string() : group;
+  }
+
   // Returns the status, or nothing if it was closed.
   std::string Status() {
     std::string answer(4096, '\0');
@@ -369,6 +374,11 @@ class Slow {
 };
 
 }  // namespace
+
+TEST_CASE("a recorded connection does not wait for a quantum computer") {
+  const TestServer server;
+  CHECK(Slow(server.port).Group() == "X25519MLKEM768");
+}
 
 TEST_CASE("a device with many slow requests can still be removed") {
   Three all;

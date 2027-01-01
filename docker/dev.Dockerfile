@@ -171,6 +171,13 @@ RUN mkdir /opt/overlay/ports && cp -R /opt/vcpkg/ports/openssl /opt/overlay/port
        /opt/overlay/ports/openssl/portfile.cmake \
     && grep -q 'IN ITEMS argon2' /opt/overlay/ports/openssl/portfile.cmake \
     && chmod -R a+rX /opt/overlay
+# Version 1.0.23, which seals in a way that quantum computers do not open. It is newer
+# than the other libraries; the hash is the one of its files.
+RUN mkdir /opt/overlay/ports/libsodium \
+    && git -C /opt/vcpkg archive 175f15b749b12df26a863aa492037c15d217a2ff \
+       | tar -x -C /opt/overlay/ports/libsodium \
+    && grep -q '"version": "1.0.23"' /opt/overlay/ports/libsodium/vcpkg.json \
+    && chmod -R a+rX /opt/overlay
 ENV VCPKG_OVERLAY_PORTS=/opt/overlay/ports VCPKG_OVERLAY_TRIPLETS=/opt/overlay/triplets
 
 # Keeps what was compiled, so that the same is not compiled again. It only runs here:

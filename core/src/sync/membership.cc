@@ -23,10 +23,10 @@ Self JoiningKey(std::string_view lock_secret) {
 }
 
 std::string MakeMembership(const Self& joining, std::string_view vault_id,
-                           const std::string& public_key,
-                           std::string_view credential) {
+                           const Self& member, std::string_view credential) {
   const auto body = Json{{"vault", vault_id},
-                         {"key", Hex(public_key)},
+                         {"key", Hex(member.public_key)},
+                         {"receiving", Hex(ReceiverOf(member).public_key)},
                          {"credential", Hex(Hash(credential, {}))}}
                         .dump();
   return Hex(Sign(joining, Signed(body))) + '\n' + body;
@@ -46,7 +46,12 @@ std::optional<Membership> ReadMembership(std::string_view joining,
     const auto json = Json::parse(body);
     if (json.at("vault").get<std::string>() != vault_id) return std::nullopt;
     const auto public_key = Unhex(json.at("key").get<std::string>());
-    return Membership{IdOf(public_key), public_key,
+    std::string receiving;
+    if (json.contains("receiving")) {
+      receiving = Unhex(json["receiving"].get<std::string>());
+      if (!IsReceiving(receiving)) return std::nullopt;
+    }
+    return Membership{IdOf(public_key), public_key, receiving,
                       Unhex(json.at("credential").get<std::string>())};
   } catch (const std::exception&) {
     return std::nullopt;

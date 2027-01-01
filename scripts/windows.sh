@@ -3,6 +3,8 @@
 # leaves it in .build/windows-trial, as an installer, a folder and a zip file. With "tests", it
 # leaves the tests of the core in .build/windows-tests/run instead, with what they need.
 set -eu
+# The compilers of the toolchain, and not those of the image nor empty ones.
+unset CC CXX LDFLAGS
 
 build=.build/windows
 testing=OFF

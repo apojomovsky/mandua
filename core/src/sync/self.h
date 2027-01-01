@@ -6,6 +6,7 @@
 
 #include "mandua/sync/vault.h"
 
+#include "sync/crypto.h"
 #include "sync/state.h"
 
 namespace mandua::sync {
@@ -32,6 +33,12 @@ std::string IdOf(std::string_view public_key);
  * @throws std::runtime_error if the seed has another size.
  */
 Self FromSeed(const std::string& seed);
+
+/** @brief Gets what opens the keys that are sealed to a device.
+ * @param self Device, with its secret key.
+ * @return Receiver, always the same.
+ */
+Receiver ReceiverOf(const Self& self);
 
 /** @brief Gets the identity of a folder.
  * @param state Record of the folder.
