@@ -1136,11 +1136,8 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     fun unlock(secret: String): SetupState = call("unlock") { put("secret", secret) }
 
-    fun createVault(passphrase: String, repeated: String): SetupState =
-        call("createVault") {
-            put("passphrase", passphrase)
-            put("repeated", repeated)
-        }
+    fun createVault(passphrase: String): SetupState =
+        call("createVault") { put("passphrase", passphrase) }
 
     /** Makes the page with the recovery key, to print or store, in a [folder]. */
     fun recoverySheet(folder: File): File {

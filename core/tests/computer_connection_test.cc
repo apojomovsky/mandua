@@ -66,7 +66,7 @@ TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
   mandua::WriteFileAtomically(one.Path() / "Garden.md", "# Garden\n");
   mandua::WriteFileAtomically(other.Path() / "Ideas.md", "# Ideas\n");
   sync::PhoneConnection computer(one.Path(), {}, {1, 8U << 10U});
-  computer.Create(kPassphrase, kPassphrase);
+  computer.Create(kPassphrase);
   REQUIRE(Reaches(computer, sync::PhoneStep::kRecovery));
   computer.ConfirmSaved();
   REQUIRE(Reaches(computer, sync::PhoneStep::kCode));
@@ -120,7 +120,7 @@ TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
     const TemporaryDirectory third;
     mandua::WriteFileAtomically(third.Path() / "Third.md", "# Third\n");
     sync::PhoneConnection another(third.Path(), {}, {1, 8U << 10U});
-    another.Create(kPassphrase, kPassphrase);
+    another.Create(kPassphrase);
     REQUIRE(Reaches(another, sync::PhoneStep::kRecovery));
     another.ConfirmSaved();
     REQUIRE(Reaches(another, sync::PhoneStep::kCode));

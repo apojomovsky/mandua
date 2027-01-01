@@ -159,9 +159,8 @@ void Setup::Return() {
   state_.forgotten = before.forgotten;
 }
 
-void Setup::Create(std::string passphrase, std::string_view repeated) {
+void Setup::Create(std::string passphrase) {
   if (!At(SetupStep::kCreate)) return;
-  if (passphrase != repeated) return Fail(Tr("The passphrases differ"));
   Run(
       [this, passphrase = std::move(passphrase)](SetupState& next) {
         Keep(next, joiner_->Create(passphrase, cost_));
@@ -285,13 +284,12 @@ StepText TextOf(const SetupState& state) {
                    : "")};
     case SetupStep::kCreate:
       return {Tr("Choose a passphrase"),
-              Tr("Your always-on device is new. The passphrase encrypts your "
-                 "notes, and it never learns it. Your other devices will ask "
-                 "for it.")};
+              Tr("A few words that you will remember. Your computer asks for "
+                 "them when you add a device.")};
     case SetupStep::kRecovery:
-      return {Tr("Save your recovery key"),
-              Tr("It unlocks your notes if you forget the passphrase. It is "
-                 "shown only now, so keep it somewhere safe.")};
+      return {Tr("Save your recovery sheet"),
+              Tr("If you forget the passphrase, only this page helps. Print "
+                 "it, and keep it away from your devices.")};
     case SetupStep::kAway: {
       std::string text;
       for (const auto& paragraph : AwayExplanation()) {

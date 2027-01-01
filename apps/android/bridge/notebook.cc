@@ -1909,7 +1909,7 @@ class Notebook::Impl {
   }
 
   Json CreateVault(const Json& input) {
-    Ongoing().Create(Text(input, "passphrase"), Text(input, "repeated"));
+    Ongoing().Create(Text(input, "passphrase"));
     return Told(Ongoing().State());
   }
 

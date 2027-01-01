@@ -146,7 +146,9 @@ class SetupPanel : public ftxui::ComponentBase {
   [[nodiscard]] bool Busy() const;
   std::vector<Control> AwayControls();
   std::vector<Control> PhoneControls(const sync::PhoneState& state);
+  std::vector<Control> RecoveryControls(const std::string& key);
   void SubmitPhone();
+  void EnterNumber();
   void RefreshPhone();
   std::vector<Control> ServerControls(const sync::ServerSetupState& state);
   void SubmitServer();
@@ -173,9 +175,10 @@ class SetupPanel : public ftxui::ComponentBase {
   std::string code_;
   std::string secret_;
   std::string passphrase_;
-  std::string repeated_;
   std::string relay_;
   std::string number_;
+  // The one that was given last.
+  std::string tried_;
   std::string server_host_;
   std::string server_user_;
   std::string server_password_;
@@ -188,10 +191,8 @@ class SetupPanel : public ftxui::ComponentBase {
   ftxui::Component code_input_;
   ftxui::Component secret_input_;
   ftxui::Component passphrase_input_;
-  ftxui::Component repeated_input_;
   ftxui::Component relay_input_;
   ftxui::Component number_input_;
-  ftxui::Component server_passphrase_input_;
   ftxui::Component server_host_input_;
   ftxui::Component server_user_input_;
   ftxui::Component server_password_input_;

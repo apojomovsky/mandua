@@ -21,7 +21,7 @@ using sync::SetupStep;
 
 constexpr int kWidth = 480;
 
-// What each step shows; the recovery key needs all the room.
+// What each step shows.
 std::optional<Sketch> SketchOf(const sync::SetupState& state) {
   switch (state.step) {
     case SetupStep::kServer:
@@ -31,7 +31,7 @@ std::optional<Sketch> SketchOf(const sync::SetupState& state) {
     case SetupStep::kCreate:
       return Sketch::kLocked;
     case SetupStep::kRecovery:
-      return std::nullopt;
+      return Sketch::kRecoverySheet;
     case SetupStep::kAway:
     case SetupStep::kDone:
       break;
@@ -88,8 +88,8 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
       Field(unlock_page_, Tr("Passphrase or recovery key"), wxTE_PASSWORD);
 
   create_page_ = Page(this);
-  passphrase_ = Field(create_page_, Tr("Passphrase"), wxTE_PASSWORD);
-  repeated_ = Field(create_page_, Tr("Repeat the passphrase"), wxTE_PASSWORD);
+  // It is seen, as it is chosen now and typed only once.
+  passphrase_ = Field(create_page_, Tr("Passphrase"), 0);
 
   recovery_page_ = new RecoveryPage(
       this, root_,
@@ -97,7 +97,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
         Say(text, warning);
       },
       [this] {
-        next_->Enable(recovery_page_->IsSaved());
+        Next();
       });
 
   status_ = new wxStaticText(this, wxID_ANY, "");
@@ -182,7 +182,7 @@ void SyncDialog::Enter(const sync::SetupState& state) {
                   : away                        ? Tr("Use a Relay")
                   : done                        ? Tr("Close")
                                                 : Tr("Continue"));
-  next_->Enable(step_ != SetupStep::kRecovery || recovery_page_->IsSaved());
+  next_->Show(step_ != SetupStep::kRecovery);
   if (done) {
     ShowProgress(progress_);
   } else {
@@ -209,11 +209,9 @@ void SyncDialog::Next() {
       setup_.Unlock(secret_->GetValue().utf8_string());
       break;
     case SetupStep::kCreate:
-      setup_.Create(passphrase_->GetValue().utf8_string(),
-                    repeated_->GetValue().utf8_string());
+      setup_.Create(passphrase_->GetValue().utf8_string());
       break;
     case SetupStep::kRecovery:
-      if (!recovery_page_->IsSaved()) return;
       setup_.ConfirmSaved();
       break;
     case SetupStep::kAway:
@@ -239,7 +237,7 @@ void SyncDialog::Leave() {
   if (state.may_leave) {
     EndModal(state.configured ? wxID_OK : wxID_CANCEL);
   } else if (!state.busy) {
-    Say(Tr("Save the recovery key first, and say so above."), /*warning=*/true);
+    Say(Tr("Save the recovery sheet first."), /*warning=*/true);
   }
 }
 
@@ -253,8 +251,7 @@ void SyncDialog::Follow() {
            code_page_, unlock_page_, create_page_}) {
     page->Enable(!busy_);
   }
-  next_->Enable(!busy_ &&
-                (step_ != SetupStep::kRecovery || recovery_page_->IsSaved()));
+  next_->Enable(!busy_);
   swap_->Enable(!busy_);
   home_->Enable(!busy_);
   cancel_->Enable(state.may_leave);

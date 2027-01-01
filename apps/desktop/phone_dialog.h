@@ -61,6 +61,8 @@ class PhoneDialog : public wxDialog {
   std::string link_;
   bool typing_ = false;
   bool told_;
+  // The number that was given last.
+  wxString tried_;
   std::optional<QrCode> picture_;
 
   SketchPanel* sketch_;
@@ -73,7 +75,6 @@ class PhoneDialog : public wxDialog {
   wxPanel* number_page_;
   wxTextCtrl* secret_;
   wxTextCtrl* passphrase_;
-  wxTextCtrl* repeated_;
   wxPanel* drawing_;
   wxStaticText* typed_;
   wxTextCtrl* number_;

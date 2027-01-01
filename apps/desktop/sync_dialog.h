@@ -63,7 +63,6 @@ class SyncDialog : public wxDialog {
   wxTextCtrl* code_;
   wxTextCtrl* secret_;
   wxTextCtrl* passphrase_;
-  wxTextCtrl* repeated_;
   wxStaticText* status_;
   wxButton* swap_;
   wxButton* cancel_;

@@ -108,12 +108,10 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
       host_(std::move(host)),
       code_input_(Input(&code_, /*hidden=*/true)),
       secret_input_(Input(&secret_, /*hidden=*/true)),
-      passphrase_input_(Input(&passphrase_, /*hidden=*/true)),
-      repeated_input_(Input(&repeated_, /*hidden=*/true)),
+      // It is seen, as it is chosen now and typed only once.
+      passphrase_input_(Input(&passphrase_, /*hidden=*/false)),
       relay_input_(Input(&relay_, /*hidden=*/false)),
       number_input_(Input(&number_, /*hidden=*/false)),
-      // It is seen, as it is chosen now and typed only once.
-      server_passphrase_input_(Input(&passphrase_, /*hidden=*/false)),
       server_host_input_(Input(&server_host_, /*hidden=*/false)),
       server_user_input_(Input(&server_user_, /*hidden=*/false)),
       server_password_input_(Input(&server_password_, /*hidden=*/true)),
@@ -133,6 +131,7 @@ void SetupPanel::Become(Purpose purpose) {
   at_ = 0;
   cursor_ = 0;
   message_.clear();
+  shown_ = false;
   if (purpose_ == Purpose::kShare) Invite();
   if (purpose_ == Purpose::kPhone || purpose_ == Purpose::kFirst) {
     BeginPhone(/*anew=*/false);
@@ -286,25 +285,44 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
     }
     case SetupStep::kCreate:
       return {field(Tr("Passphrase"), passphrase_input_, &passphrase_),
-              field(Tr("Repeat the passphrase"), repeated_input_, &repeated_),
               button(Tr("Encrypt and Connect"), submit)};
     case SetupStep::kRecovery:
-      return {button(Tr("Save Recovery Sheet"),
-                     [this] {
-                       SaveSheet();
-                     }),
-              button(Tr("Copy"),
-                     [this] {
-                       Copy(setup_.State().recovery_key);
-                     }),
-              toggle(Tr("I saved the recovery key"), &saved_),
-              button(Tr("Continue"), submit)};
+      return RecoveryControls(state.recovery_key);
     case SetupStep::kAway:
       return AwayControls();
     case SetupStep::kDone:
       break;
   }
   return {button(Tr("Close"), leave)};
+}
+
+std::vector<SetupPanel::Control> SetupPanel::RecoveryControls(
+    const std::string& key) {
+  const auto button = [](std::string label, std::function<void()> press) {
+    return Control{
+        Control::Kind::kButton, std::move(label), nullptr, nullptr, nullptr,
+        std::move(press)};
+  };
+  const auto submit = button(shown_ ? Tr("I Have It") : Tr("Continue"), [this] {
+    Submit();
+  });
+  if (shown_) {
+    return {submit, button(Tr("Copy"), [this, key] {
+              Copy(key);
+            })};
+  }
+  std::vector<Control> controls{button(Tr("Save the Sheet"),
+                                       [this] {
+                                         SaveSheet();
+                                       }),
+                                button(Tr("Show the Key Instead"), [this] {
+                                  shown_ = true;
+                                  saved_ = true;
+                                  at_ = 0;
+                                })};
+  // Where it was saved is read first.
+  if (saved_) controls.insert(controls.begin(), submit);
+  return controls;
 }
 
 std::vector<SetupPanel::Control> SetupPanel::PhoneControls(
@@ -332,24 +350,9 @@ std::vector<SetupPanel::Control> SetupPanel::PhoneControls(
               button(Tr("Continue"), submit), button(Tr("Cancel"), leave)};
     case PhoneStep::kCreate:
       return {field(Tr("Passphrase"), passphrase_input_, &passphrase_),
-              field(Tr("Repeat the passphrase"), repeated_input_, &repeated_),
               button(Tr("Continue"), submit), button(Tr("Cancel"), leave)};
     case PhoneStep::kRecovery:
-      return {button(Tr("Save Recovery Sheet"),
-                     [this] {
-                       SaveSheet();
-                     }),
-              button(Tr("Copy"),
-                     [this] {
-                       Copy(phone_->State().recovery_key);
-                     }),
-              Control{Kind::kToggle,
-                      Tr("I saved the recovery key"),
-                      nullptr,
-                      nullptr,
-                      &saved_,
-                      {}},
-              button(Tr("Continue"), submit)};
+      return RecoveryControls(state.recovery_key);
     case PhoneStep::kCode:
       if (state.link.empty()) {
         return {button(Tr("New Code"), submit), button(Tr("Cancel"), leave)};
@@ -390,24 +393,10 @@ std::vector<SetupPanel::Control> SetupPanel::ServerControls(
   };
   switch (state.step) {
     case ServerStep::kCreate:
-      return {field(Tr("Passphrase"), server_passphrase_input_, &passphrase_),
+      return {field(Tr("Passphrase"), passphrase_input_, &passphrase_),
               button(Tr("Continue"), submit), button(Tr("Cancel"), leave)};
     case ServerStep::kRecovery:
-      return {button(Tr("Save Recovery Sheet"),
-                     [this] {
-                       SaveSheet();
-                     }),
-              button(Tr("Copy"),
-                     [this] {
-                       Copy(server_->State().recovery_key);
-                     }),
-              Control{Kind::kToggle,
-                      Tr("I saved the recovery key"),
-                      nullptr,
-                      nullptr,
-                      &saved_,
-                      {}},
-              button(Tr("Continue"), submit)};
+      return RecoveryControls(state.recovery_key);
     case ServerStep::kPlace: {
       std::vector<Control> controls;
       if (state.problem != sync::ServerProblem::kHasOne) {
@@ -473,6 +462,15 @@ void SetupPanel::RefreshServer() {
   at_ = std::min(at_, controls_.size() - 1);
 }
 
+// It goes on by itself once it is whole.
+void SetupPanel::EnterNumber() {
+  constexpr std::size_t digits = 4;
+  if (phone_ && phone_step_ == sync::PhoneStep::kNumber &&
+      number_.size() == digits) {
+    SubmitPhone();
+  }
+}
+
 void SetupPanel::SubmitPhone() {
   using sync::PhoneStep;
   message_.clear();
@@ -480,13 +478,15 @@ void SetupPanel::SubmitPhone() {
     case PhoneStep::kUnlock:
       return phone_->Unlock(secret_);
     case PhoneStep::kCreate:
-      return phone_->Create(passphrase_, repeated_);
+      return phone_->Create(passphrase_);
     case PhoneStep::kRecovery:
       return saved_ ? phone_->ConfirmSaved() : Leave();
     case PhoneStep::kCode:
       return phone_->Renew(phone_->State().typing);
     case PhoneStep::kNumber:
-      return phone_->Enter(number_);
+      // Pressing Enter too is not another try.
+      if (std::exchange(tried_, number_) != number_) phone_->Enter(number_);
+      return;
     case PhoneStep::kDone:
       return;
   }
@@ -505,6 +505,8 @@ void SetupPanel::RefreshPhone() {
     at_ = 0;
     cursor_ = 0;
     number_.clear();
+    tried_.clear();
+    shown_ = false;
     message_.clear();
   }
   controls_ = PhoneControls(state);
@@ -518,7 +520,7 @@ Element SetupPanel::DrawPhone(const sync::PhoneState& state, int width,
                               int rows) {
   using namespace ftxui;  // NOLINT(google-build-using-namespace)
   if (state.step == sync::PhoneStep::kRecovery) {
-    return Text(state.recovery_key, width) | bold;
+    return shown_ ? Text(state.recovery_key, width) | bold : emptyElement();
   }
   if (state.link.empty()) return emptyElement();
   if (state.typing) return Text(state.code, width) | bold;
@@ -619,11 +621,16 @@ bool SetupPanel::MayLeave() const {
 }
 
 void SetupPanel::Leave() {
+  if (phone_ && phone_step_ == sync::PhoneStep::kDone &&
+      sync::AsksAboutAway(root_)) {
+    sharing_ = std::move(phone_);
+    return Become(Purpose::kAway);
+  }
   if (MayLeave()) {
     closed_ = true;
   } else {
     message_ = Busy() ? Tr("Your notes are being encrypted, one moment.")
-                      : Tr("Save the recovery key first, and say so below.");
+                      : Tr("Save the recovery sheet first.");
   }
 }
 
@@ -647,6 +654,8 @@ void SetupPanel::SaveSheet() {
                                  : phone_ ? phone_->State().recovery_key
                                           : setup_.State().recovery_key))) +
         ". " + Tr("Print it and keep it on paper. Then delete the file.");
+    saved_ = true;
+    at_ = 0;
   } catch (const std::exception& error) {
     message_ = error.what();
   }
@@ -666,7 +675,7 @@ void SetupPanel::Submit() {
     case SetupStep::kUnlock:
       return setup_.Unlock(secret_);
     case SetupStep::kCreate:
-      return setup_.Create(passphrase_, repeated_);
+      return setup_.Create(passphrase_);
     case SetupStep::kRecovery:
       return saved_ ? setup_.ConfirmSaved() : Leave();
     case SetupStep::kAway:
@@ -729,6 +738,7 @@ bool SetupPanel::OnEvent(Event event) {
     Enter();
   } else if (control.kind == Control::Kind::kField) {
     control.input->OnEvent(std::move(event));
+    EnterNumber();
   } else if (event == Event::Character(' ')) {
     Enter();
   }
@@ -865,11 +875,11 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
     for (std::size_t i = 0; i < lines.size(); ++i) {
       rows.push_back(text((i + 1 < lines.size() ? "✓ " : "● ") + lines[i]));
     }
-    if (server.step == sync::ServerStep::kRecovery) {
+    if (server.step == sync::ServerStep::kRecovery && shown_) {
       rows.push_back(Text(server.recovery_key, width) | bold);
     }
     if (rows.size() > 4) rows.push_back(text(""));
-  } else if (state.step == SetupStep::kRecovery) {
+  } else if (state.step == SetupStep::kRecovery && shown_) {
     rows.push_back(Text(state.recovery_key, width) | bold);
     rows.push_back(text(""));
   } else if (away_) {

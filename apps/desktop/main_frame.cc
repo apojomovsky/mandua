@@ -608,6 +608,9 @@ bool MainFrame::ConnectPhone(wxWindow* parent, bool anew) {
                       .ShowModal();
   // If it served the notes meanwhile, this goes on with it.
   if (sync::DeviceJob(root_).ready()) RequestSync();
+  if (end == wxID_OK && sync::AsksAboutAway(root_)) {
+    AwayDialog(parent, root_).ShowModal();
+  }
   return end == wxID_OK;
 }
 

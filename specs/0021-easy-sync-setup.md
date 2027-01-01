@@ -181,11 +181,11 @@ with keyboard and mouse.
 
 1. **Connection code.** A code already on the clipboard is not read without
    asking; the user pastes it. *Advanced* offers address and token.
-2. **Passphrase.** New server: choose one, typed twice. Otherwise: enter it, or the
+2. **Passphrase.** New server: choose one, typed once and seen. Otherwise: enter it, or the
    recovery key. If this folder and the server both have notes, it says that they
    will be combined and that nothing is deleted.
-3. **Recovery key.** New servers only. It can be copied, and finishing needs a
-   confirmation that it was saved.
+3. **Recovery sheet.** New servers only. Saving the page is enough to go on. Who prefers it sees the key
+   instead, to copy it or write it down, and says *I Have It*.
 4. **First synchronization.** Shows how many files are done, then the result. It
    can be left running in the background.
 
@@ -194,8 +194,8 @@ button and what to do with it. It is available once a folder is set up with a co
 
 Secrets are hidden while typed. The apps keep responding while the server is
 contacted, and waiting can be cancelled, except while a vault is being created.
-Neither app can be left, by its own commands, before the recovery key is confirmed
-as saved. A failure keeps what was typed.
+Neither app can be left, by its own commands, before the recovery key is saved
+or seen. A failure keeps what was typed.
 
 Errors say what happened and what to try. At least these are told apart: no answer,
 a different server at that address, a refused device, a wrong passphrase.

@@ -153,9 +153,8 @@ class Setup {
 
   /** @brief Creates the vault of the server.
    * @param passphrase Passphrase.
-   * @param repeated The same, to catch mistakes.
    */
-  void Create(std::string passphrase, std::string_view repeated);
+  void Create(std::string passphrase);
 
   /** @brief Confirms that the recovery key was saved. */
   void ConfirmSaved();

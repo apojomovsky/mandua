@@ -67,9 +67,9 @@ TEST_CASE("connecting the first phone begins with a passphrase", "[sync]") {
   {
     sync::PhoneConnection connection(computer.Path(), {}, kCheap);
     CHECK(connection.State().step == Step::kCreate);
-    connection.Create(kPassphrase, "another");
-    CHECK(Failed(connection.State()));
-    connection.Create(kPassphrase, kPassphrase);
+    connection.Create("short");
+    CHECK_FALSE(At(connection, Step::kCreate).error.empty());
+    connection.Create(kPassphrase);
     CHECK_FALSE(connection.State().may_leave);
     const auto saved = At(connection, Step::kRecovery);
     CHECK_FALSE(saved.recovery_key.empty());
@@ -108,7 +108,7 @@ TEST_CASE("codes follow each other, and end", "[sync]") {
   if (!HasNetwork()) SKIP("There is no network here");
   const TemporaryDirectory computer;
   sync::PhoneConnection connection(computer.Path(), {}, kCheap, {300ms, 1s});
-  connection.Create(kPassphrase, kPassphrase);
+  connection.Create(kPassphrase);
   At(connection, Step::kRecovery);
   connection.ConfirmSaved();
   const auto first = At(connection, Step::kCode).link;
@@ -131,7 +131,7 @@ TEST_CASE("three wrong numbers give a new code", "[sync]") {
   if (!HasNetwork()) SKIP("There is no network here");
   const TemporaryDirectory computer;
   sync::PhoneConnection connection(computer.Path(), {}, kCheap);
-  connection.Create(kPassphrase, kPassphrase);
+  connection.Create(kPassphrase);
   At(connection, Step::kRecovery);
   connection.ConfirmSaved();
   const auto before = At(connection, Step::kCode).link;
@@ -154,7 +154,7 @@ TEST_CASE("a phone that goes away once let in does not stop the others",
   const TemporaryDirectory computer;
   sync::PhoneConnection connection(computer.Path(), {}, kCheap,
                                    {2min, 10min, 300ms});
-  connection.Create(kPassphrase, kPassphrase);
+  connection.Create(kPassphrase);
   At(connection, Step::kRecovery);
   connection.ConfirmSaved();
   const auto before = At(connection, Step::kCode).link;
@@ -174,7 +174,7 @@ TEST_CASE("a computer begins again, with its notes", "[sync]") {
   const auto connect = [&folder](const std::string& passphrase, bool anew) {
     sync::PhoneConnection connection(folder.Path(), {}, kCheap, {}, anew);
     CHECK(connection.State().step == Step::kCreate);
-    connection.Create(passphrase, passphrase);
+    connection.Create(passphrase);
     CHECK_FALSE(At(connection, Step::kRecovery).recovery_key.empty());
     connection.ConfirmSaved();
     At(connection, Step::kCode);

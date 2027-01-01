@@ -443,8 +443,7 @@ TEST_CASE(
   phone("beginSetup");
   phone("join", {{"code", server.Code()}});
   phone.Until("setupState", step("create"));
-  phone("createVault", {{"passphrase", "correct horse battery"},
-                        {"repeated", "correct horse battery"}});
+  phone("createVault", {{"passphrase", "correct horse battery"}});
   phone.Until("setupState", step("recovery"));
   phone("confirmSaved");
   CHECK(phone("setupState")["step"] == "away");
@@ -482,8 +481,7 @@ TEST_CASE("notebook: two phones share notes through a server") {
   first("beginSetup");
   first("join", {{"code", server.Code()}});
   first.Until("setupState", step("create"));
-  first("createVault", {{"passphrase", "correct horse battery"},
-                        {"repeated", "correct horse battery"}});
+  first("createVault", {{"passphrase", "correct horse battery"}});
   const auto created = first.Until("setupState", step("recovery"));
   CHECK_FALSE(created["recoveryKey"].get<std::string>().empty());
   const auto sheet = first("recoverySheet");
