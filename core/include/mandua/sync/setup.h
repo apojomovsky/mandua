@@ -25,6 +25,8 @@ enum class SetupStep {
   kCreate,
   /** @brief A confirmation that the recovery key was saved. */
   kRecovery,
+  /** @brief Whether to synchronize away from home too, which is asked once. */
+  kAway,
   /** @brief Nothing; the folder can be synchronized. */
   kDone,
 };
@@ -58,7 +60,7 @@ struct SetupState {
 struct StepText {
   /** @brief Heading. */
   std::string title;
-  /** @brief What is asked for, and why. */
+  /** @brief What is asked for, and why; blank lines between paragraphs. */
   std::string explanation;
 };
 
@@ -130,7 +132,13 @@ class Setup {
   /** @brief Confirms that the recovery key was saved. */
   void ConfirmSaved();
 
+  /** @brief Answers whether to synchronize away from home too.
+   * @param relay Whether to use the public relays.
+   */
+  void Choose(bool relay);
+
  private:
+  [[nodiscard]] SetupStep Last() const;
   void Start(const ServerAccess& server);
   void Run(std::function<void(SetupState&)> work, bool may_leave = true);
   void Fail(std::string reason);

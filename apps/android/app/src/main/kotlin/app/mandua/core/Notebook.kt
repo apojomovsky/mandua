@@ -588,7 +588,21 @@ data class DevicesState(
     /** How the list is, in words, and whether that is a problem. */
     val note: String = "",
     val wrong: Boolean = false,
+    /** What is done away from home, in words; empty if it cannot be chosen. */
+    val away: String = "",
     val devices: List<Device> = emptyList(),
+)
+
+/** Choosing whether to synchronize away from home too. */
+@Serializable
+data class AwayState(
+    val busy: Boolean = false,
+    val possible: Boolean = false,
+    /** What is chosen, in words. */
+    val now: String = "",
+    val error: String = "",
+    val question: String = "",
+    val explanation: String = "",
 )
 
 /** What an event of the core is about. */
@@ -597,6 +611,7 @@ enum class Event {
     Setup,
     Devices,
     Invitation,
+    Away,
 }
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -617,6 +632,7 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
                         "setup" -> Event.Setup
                         "devices" -> Event.Devices
                         "invitation" -> Event.Invitation
+                        "away" -> Event.Away
                         else -> Event.Sync
                     }
                 )
@@ -1133,6 +1149,21 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
     fun returnToCode(): SetupState = call("returnToCode")
 
     fun endSetup(): Boolean = call("endSetup")
+
+    /** Answers whether to synchronize away from home too, by a relay. */
+    fun chooseInSetup(relay: Boolean): SetupState = call("chooseInSetup") { put("relay", relay) }
+
+    /** Begins to change that, until [endAway]. */
+    fun beginAway(): AwayState = call("beginAway")
+
+    fun away(): AwayState = call("away")
+
+    fun chooseAway(relay: Boolean): AwayState = call("chooseAway") { put("relay", relay) }
+
+    fun endAway(): Boolean = call("endAway")
+
+    /** How synchronizing away from home works, in Markdown. */
+    fun awayPage(): String = call("awayPage")
 
     companion object {
         /**

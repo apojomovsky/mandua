@@ -458,6 +458,48 @@ TEST_CASE("terminal setup: a removed device is led to connecting again") {
   CHECK(app.requests == 0);
 }
 
+TEST_CASE("terminal setup: it asks about other networks, and explains it") {
+  TestServer server(/*asks=*/true);
+  const TemporaryDirectory folder;
+  server.Connect(folder.Path(), kPassphrase);
+  const TemporaryDirectory second;
+  const auto away = [](const TemporaryDirectory& root) {
+    return mandua::sync::LoadConfig(root.Path())->server.away;
+  };
+  {
+    const App app(second.Path());
+    app.Type("s");
+    app.Paste(server.Code());
+    app.Press(Event::Return);
+    REQUIRE(app.Shows("Unlock your notes"));
+    app.Type(kPassphrase);
+    app.Press(Event::Return);
+    REQUIRE(app.Shows("Also when you are away from home?"));
+    // What is chosen by pressing Enter once more answers nothing.
+    app.Press(Event::Return);
+    CHECK(app.Says("Away from home"));
+    CHECK(app.Says("This device"));
+    CHECK_FALSE(app.Says("How it is encrypted"));
+    app.Press(Event::PageDown, 9);
+    CHECK(app.Says("You can change this whenever you want"));
+    app.Press(Event::Escape);
+    CHECK_FALSE(away(second).chosen);
+    app.Click("Only at Home");
+    CHECK(app.Shows("First synchronization"));
+    CHECK(away(second).chosen);
+    CHECK(away(second).relays.empty());
+  }
+
+  // And later, from the list of devices.
+  const App app(second.Path());
+  app.Command("Devices");
+  CHECK(app.Says("Away from home: Only at home"));
+  app.Type("w");
+  CHECK(app.Says("Now: Only at home."));
+  app.Press(Event::Escape);
+  CHECK_FALSE(app.Says("Now:"));
+}
+
 TEST_CASE("terminal devices: the passphrase of an update comes first") {
   TestServer server;
   const TemporaryDirectory folder;

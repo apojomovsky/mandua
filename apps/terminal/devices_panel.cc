@@ -9,6 +9,7 @@
 #include <ftxui/component/component_options.hpp>
 
 #include "mandua/language.h"
+#include "mandua/sync/away.h"
 
 #include "terminal/colours.h"
 
@@ -19,7 +20,7 @@ using ftxui::Event;
 
 constexpr int kWidth = 64;
 // Of everything but the devices.
-constexpr int kOtherRows = 15;
+constexpr int kOtherRows = 17;
 
 }  // namespace
 
@@ -40,6 +41,15 @@ DevicesPanel::DevicesPanel(const std::filesystem::path& root,
   input_ = ftxui::Input(&name_, option);
   Add(input_);
   Add(empty_);
+  if (const auto away = sync::AwayChoice(root).State(); away.possible) {
+    away_ = sync::AwayLabel(away.away);
+  }
+}
+
+void DevicesPanel::Away() {
+  if (away_.empty()) return;
+  elsewhere_ = true;
+  closed_ = true;
 }
 
 void DevicesPanel::Refresh() {
@@ -133,6 +143,8 @@ bool DevicesPanel::OnEvent(Event event) {
     Name();
   } else if (event == Event::Character('a')) {
     Another();
+  } else if (event == Event::Character('w')) {
+    Away();
   } else if (event == Event::Character('d') || event == Event::Delete) {
     AskToRemove();
   }
@@ -156,6 +168,7 @@ void DevicesPanel::Point(const ftxui::Mouse& mouse) {
     return;
   }
   if (add_box_.Contain(mouse.x, mouse.y)) return Another();
+  if (!away_.empty() && away_box_.Contain(mouse.x, mouse.y)) return Away();
   if (close_box_.Contain(mouse.x, mouse.y)) {
     closed_ = true;
     return;
@@ -223,6 +236,11 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
   all.push_back(paragraph(sync::DeviceListNote(state_, now)) |
                 color(wrong ? Colours().warning : Colours().muted));
   all.push_back(text(""));
+  if (!away_.empty()) {
+    all.push_back(paragraph(Tr("Away from home: {0}", away_)) |
+                  reflect(away_box_));
+    all.push_back(text(""));
+  }
   all.push_back(hbox({text(Tr("Add Another Device...")) |
                           color(Colours().accent) | reflect(add_box_),
                       filler(), text(Tr("Close")) | reflect(close_box_)}));
@@ -230,9 +248,10 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
 }
 
 std::string DevicesPanel::Keys() const {
-  return removing_ && Chosen() != nullptr
-             ? Tr("y remove   Esc cancel")
-             : Tr("↑↓ move  ⏎ rename  d remove  a add  Esc close");
+  return removing_ && Chosen() != nullptr ? Tr("y remove   Esc cancel")
+         : away_.empty()
+             ? Tr("↑↓ move  ⏎ rename  d remove  a add  Esc close")
+             : Tr("↑↓ move  ⏎ rename  d remove  a add  w away  Esc close");
 }
 
 }  // namespace mandua

@@ -302,6 +302,15 @@ key Escape
 key space
 key Return
 sleep 1
+# What to do away from home. Nobody answers by pressing Enter once more.
+shot 26-away
+key Return
+sleep 2
+shot 26-away-page
+key Escape
+key Tab
+key space
+sleep 1
 shot 26-after-setup
 key Return
 key ctrl+shift+p
@@ -334,6 +343,10 @@ text "devices"
 key Return
 sleep 1
 shot 27-devices
+text w
+sleep 1
+shot 27-away-change
+key Escape
 key Return
 shot 27-device-name
 key ctrl+a

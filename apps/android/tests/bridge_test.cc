@@ -429,6 +429,41 @@ TEST_CASE("notebook: commands are those of a phone") {
   CHECK_THROWS(phone("nothing"));
 }
 
+TEST_CASE(
+    "notebook: a phone is asked about other networks, and may change it") {
+  TestServer server(/*asks=*/true);
+  Phone phone;
+  const auto step = [](const char* wanted) {
+    return [wanted](const Json& state) {
+      return state["busy"] == false && state["step"] == wanted;
+    };
+  };
+  phone("beginSetup");
+  phone("join", {{"code", server.Code()}});
+  phone.Until("setupState", step("create"));
+  phone("createVault", {{"passphrase", "correct horse battery"},
+                        {"repeated", "correct horse battery"}});
+  phone.Until("setupState", step("recovery"));
+  phone("confirmSaved");
+  CHECK(phone("setupState")["step"] == "away");
+  phone("chooseInSetup", {{"relay", false}});
+  phone.Until("setupState", step("done"));
+  phone("endSetup");
+  phone("beginDevices");
+  CHECK(phone("devices")["away"] == "Only at home");
+  phone("endDevices");
+  CHECK(phone("beginAway")["possible"] == true);
+  CHECK(phone("away")["now"] == "Only at home");
+  phone("chooseAway", {{"relay", false}});
+  const auto chosen = phone.Until("away", [](const Json& state) {
+    return state["busy"] == false;
+  });
+  CHECK(chosen["error"] == "");
+  phone("endAway");
+  CHECK(phone("awayPage").get<std::string>().find("mermaid") !=
+        std::string::npos);
+}
+
 TEST_CASE("notebook: two phones share notes through a server") {
   TestServer server;
   Phone first;

@@ -1,6 +1,8 @@
 // Synchronizing from another network, over a relay of this computer.
 #ifndef _WIN32
 
+#include "mandua/sync/away.h"
+
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -12,6 +14,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -26,6 +29,8 @@
 #include "mandua/files.h"
 #include "mandua/sync/devices.h"
 #include "mandua/sync/http.h"
+#include "mandua/sync/setup.h"
+#include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
 
 #include "sync/reach.h"
@@ -41,10 +46,20 @@ constexpr const char* kPassphrase = "correct horse";
 // Nobody listens there.
 constexpr const char* kNobody = "https://127.0.0.1:1";
 
-// Ends with the test, as its input does.
+// Ends with the test, as its input does. An emulated phone has no such program,
+// and uses the two of the computer that MANDUA_RELAYS names, in turns.
 class Relay {
  public:
   Relay() {
+    if (const char* lent = std::getenv("MANDUA_RELAYS")) {
+      static int turn = 0;
+      const std::string both = lent;
+      const auto comma = both.find(',');
+      REQUIRE(comma != std::string::npos);
+      address_ =
+          turn++ % 2 == 0 ? both.substr(0, comma) : both.substr(comma + 1);
+      return;
+    }
     std::array<int, 2> in = {};
     std::array<int, 2> out = {};
     REQUIRE(pipe(in.data()) == 0);
@@ -67,6 +82,7 @@ class Relay {
   Relay(const Relay&) = delete;
   Relay& operator=(const Relay&) = delete;
   ~Relay() {
+    if (input_ < 0) return;
     close(input_);
     waitpid(child_, nullptr, 0);
   }
@@ -219,7 +235,7 @@ struct Folder {
 
 struct Home {
   Relay relay;
-  TestServer server;
+  TestServer server{/*asks=*/true};
   Folder laptop;
   Folder phone;
 
@@ -311,6 +327,82 @@ TEST_CASE("changing the relays from another network works too") {
   home.laptop.Leave(kNobody);
   home.laptop.Write("c.md", "c");
   home.laptop.SyncSoon();
+}
+
+TEST_CASE("relays: it is asked once, for all the devices") {
+  using sync::SetupStep;
+  TestServer server(/*asks=*/true);
+  const auto wait = [](const sync::Setup& setup) {
+    while (setup.State().busy) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return setup.State();
+  };
+  constexpr sync::KdfCost cheap{1, 8U << 10U};
+  const Folder first;
+  const Folder second;
+  {
+    sync::Setup setup(first.directory.Path(), {}, cheap);
+    setup.Join(server.Code());
+    wait(setup);
+    setup.Create(kPassphrase, kPassphrase);
+    CHECK(wait(setup).step == SetupStep::kRecovery);
+    setup.ConfirmSaved();
+    const auto asked = setup.State();
+    CHECK(asked.step == SetupStep::kAway);
+    CHECK(asked.configured);
+    CHECK(asked.may_leave);
+    CHECK(sync::TextOf(asked).explanation.find("run by n0") !=
+          std::string::npos);
+    // Nothing is used until somebody answers.
+    CHECK_FALSE(first.Config().server.away.chosen);
+  }
+  {
+    // Who closed it without answering is not taken by a yes nor by a no.
+    sync::Setup setup(second.directory.Path());
+    setup.Join(server.Code());
+    wait(setup);
+    setup.Unlock(kPassphrase);
+    CHECK(wait(setup).step == SetupStep::kAway);
+    setup.Choose(false);
+    CHECK(wait(setup).step == SetupStep::kDone);
+    CHECK(second.Config().server.away.chosen);
+  }
+  const Folder third;
+  sync::Setup setup(third.directory.Path());
+  setup.Join(server.Code());
+  wait(setup);
+  setup.Unlock(kPassphrase);
+  CHECK(wait(setup).step == SetupStep::kDone);
+
+  // And can be changed from any of them.
+  const Relay relay;
+  first.Sync();
+  sync::AwayChoice choice(first.directory.Path());
+  CHECK(choice.State().possible);
+  CHECK(sync::AwayLabel(choice.State().away) == "Only at home");
+  choice.Choose({relay.Address()});
+  while (choice.State().busy) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  CHECK(choice.State().error.empty());
+  CHECK(sync::AwayLabel(choice.State().away) ==
+        "Anywhere, with your own relay");
+  third.Sync();
+  CHECK(third.Config().server.away.relays == std::vector{relay.Address()});
+}
+
+TEST_CASE("relays: one's own choice is not an error away from home") {
+  const Home home;
+  home.Choose({});
+  home.phone.Leave(kNobody);
+  sync::AutoStatus status;
+  status.state = sync::AutoState::kFailed;
+  status.unreachable = true;
+  const auto trouble = sync::Explain(home.phone.directory.Path(), status,
+                                     std::chrono::system_clock::now());
+  REQUIRE(trouble);
+  CHECK(trouble->title == "Not at home");
 }
 
 TEST_CASE("only addresses of relays are kept") {

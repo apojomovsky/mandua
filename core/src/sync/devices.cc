@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <mutex>
 #include <stdexcept>
 #include <tuple>
 #include <utility>
@@ -197,7 +198,15 @@ const Statement* Find(const Statements& statements, const std::string& record) {
 }
 
 // Keeps the vault where the folder has it, if it is connected.
+// Held to change what a folder keeps of its connection, so that the list of
+// devices, the settings and the synchronization lose nothing of each other.
+std::mutex& ConfigMutex() {
+  static std::mutex mutex;
+  return mutex;
+}
+
 void Remember(const std::filesystem::path& root, const VaultKey& key) {
+  const std::lock_guard lock(ConfigMutex());
   auto config = LoadConfig(root);
   if (!config || config->key.vault_id != key.vault_id) return;
   config->key = key;
@@ -306,6 +315,7 @@ bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
 
 void LearnTheWay(const std::filesystem::path& root, Remote& remote) {
   const auto away = remote.WhereAway().value_or(Away{});
+  const std::lock_guard lock(ConfigMutex());
   auto config = LoadConfig(root);
   if (!config || config->server.away == away) return;
   config->server.away = away;

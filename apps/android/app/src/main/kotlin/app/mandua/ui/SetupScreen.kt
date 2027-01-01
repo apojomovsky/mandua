@@ -35,9 +35,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,10 +54,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
 import app.mandua.R
+import app.mandua.core.AwayState
 import app.mandua.core.Device
 import app.mandua.core.DevicesState
 import app.mandua.core.Form
 import app.mandua.core.Invitation
+import app.mandua.core.Language
 import app.mandua.core.tr
 import java.io.File
 
@@ -144,6 +148,7 @@ fun SetupScreen(actions: Actions) {
             "unlock" -> model.continueSetup { unlock(secret.told()) }
             "create" -> model.continueSetup { createVault(passphrase.told(), repeated.told()) }
             "recovery" -> model.continueSetup { confirmSaved() }
+            "away" -> {}
             else -> actions.back()
         }
     }
@@ -210,6 +215,10 @@ fun SetupScreen(actions: Actions) {
                     }
                     Check(tr("I saved the recovery key"), saved) { saved = it }
                 }
+                "away" ->
+                    AwayButtons(actions, !state.busy) { relay ->
+                        model.continueSetup { chooseInSetup(relay) }
+                    }
                 else ->
                     Text(
                         listOf(sync.told, sync.progress)
@@ -257,17 +266,79 @@ fun SetupScreen(actions: Actions) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Button(::next, enabled = ready) {
-                Text(
-                    when (state.step) {
-                        "unlock" -> tr("Connect")
-                        "create" -> tr("Encrypt and Connect")
-                        "done" -> tr("Close")
-                        else -> tr("Continue")
-                    }
-                )
-            }
+            // That page has an answer in each button.
+            if (state.step != "away")
+                Button(::next, enabled = ready) {
+                    Text(
+                        when (state.step) {
+                            "unlock" -> tr("Connect")
+                            "create" -> tr("Encrypt and Connect")
+                            "done" -> tr("Close")
+                            else -> tr("Continue")
+                        }
+                    )
+                }
         }
+    }
+}
+
+/** The answers on synchronizing away from home. None stands out, as none is advised. */
+@Composable
+private fun AwayButtons(actions: Actions, enabled: Boolean, onChoose: (Boolean) -> Unit) {
+    val wide = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+    OutlinedButton({ onChoose(true) }, wide, enabled) { Text(tr("Use a Relay")) }
+    OutlinedButton({ onChoose(false) }, wide, enabled) { Text(tr("Only at Home")) }
+    TextButton({ actions.places.go(Place.AwayPage) }) { Text(tr("How does this work?")) }
+}
+
+/** Changes whether to synchronize away from home too. */
+@Composable
+fun AwayScreen(actions: Actions) {
+    val model = actions.model
+    val away by model.away.collectAsState()
+    var chosen by remember { mutableStateOf(false) }
+    DisposableEffect(model) {
+        model.beginAway()
+        onDispose { model.endAway() }
+    }
+    val state = away ?: AwayState(busy = true)
+    LaunchedEffect(chosen, state) {
+        if (chosen && !state.busy && state.error.isEmpty()) actions.back()
+    }
+    Column(Modifier.fillMaxSize()) {
+        Bar(tr("Away from home"), actions::back)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+            Text(
+                state.question,
+                Modifier.padding(vertical = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                color = LocalColours.current.bright.shown,
+            )
+            Text(state.explanation, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (state.error.isNotEmpty()) state.error else tr("Now: {0}.", state.now),
+                Modifier.padding(vertical = 20.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color =
+                    if (state.error.isNotEmpty()) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AwayButtons(actions, state.possible && !state.busy) { relay ->
+                chosen = true
+                model.chooseAway(relay)
+            }
+            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+        }
+    }
+}
+
+/** How synchronizing away from home works. */
+@Composable
+fun AwayPageScreen(actions: Actions) {
+    val page by produceState("", Language.changes) { value = actions.model.awayPage() }
+    Column(Modifier.fillMaxSize()) {
+        Bar(tr("Away from home"), actions::back)
+        ReadOnly(actions, page)
     }
 }
 
@@ -453,6 +524,17 @@ fun DevicesScreen(actions: Actions) {
                     if (state.wrong) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (state.away.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { actions.places.go(Place.Away) }
+                        .heightIn(min = 68.dp)
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Names(tr("Away from home"), state.away, Modifier.weight(1f))
+                }
+            }
         }
         OutlinedButton(
             { actions.run(Command.AddDevice) },

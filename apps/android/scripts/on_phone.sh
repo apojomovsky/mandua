@@ -117,7 +117,15 @@ test_core() {
   adb push "$build/x86_64/mandua_core_tests" "$build/jniLibs/x86_64/libmerman_ffi.so" \
     "$build/jniLibs/x86_64/libmandua_reach.so" \
     "$build/assets/fonts" $there >/dev/null
-  adb shell "cd $there && LD_LIBRARY_PATH=. TMPDIR=$there/home ./mandua_core_tests" \
+  # The relays are on this computer, and go on while their input does.
+  relays=
+  for port in 18801 18802; do
+    sleep 1200 | /opt/reach/bin/relay $port >/dev/null &
+    adb reverse tcp:$port tcp:$port >/dev/null
+    relays=$relays${relays:+,}http://127.0.0.1:$port
+  done
+  adb shell "cd $there && LD_LIBRARY_PATH=. TMPDIR=$there/home MANDUA_RELAYS=$relays \
+    ./mandua_core_tests" \
     >"$work/core.log" 2>&1 || { tail -60 "$work/core.log" >&2; fail "the core"; }
   tail -2 "$work/core.log"
 }

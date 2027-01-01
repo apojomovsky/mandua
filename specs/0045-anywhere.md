@@ -56,8 +56,9 @@ at home, and the app says that away from it changes wait.
 ## The question
 
 Once a relay is needed it is late to ask: the device at home has to use it too, and cannot be
-reached to be told. So it is asked once, when the first device connects, and is in the settings
-from then on. Nothing is chosen beforehand.
+reached to be told. So it is asked once, when the first device connects, and is in *Devices* of
+every app from then on, as it is for all of them. Nothing is chosen beforehand, and the button with
+the keyboard is the one that explains it. Who leaves without answering is asked by the next device.
 
 > **Also when you are away from home?**
 >
@@ -66,14 +67,14 @@ from then on. Nothing is chosen beforehand.
 > relay, sealed: it cannot read them.
 >
 > The relay sees the internet address of your devices, when they connect and how much they send. It
-> is run by n0, the makers of iroh.
+> is run by n0, the makers of iroh, which Mandu'a uses for this.
 >
 > *Use a Relay* · *Only at Home* · *How does this work?*
 
 - The last one opens a page with a drawing, what each part can see, and the encryption in use.
 - Choosing on one device tells the others, by the always-on one.
-- Away from home, with *Only at Home*, the state says *Your notes will synchronize at home*, and not
-  that something failed.
+- Away from home, with *Only at Home*, what is told about the state is *Not at home*, that the notes
+  will synchronize there as one chose, and not that something failed.
 
 ## Quantum computers
 
@@ -96,7 +97,7 @@ device is erased, and the passphrase and the recovery key are the same.
 
 1. The lock of the vault, as it changes its form. Done.
 2. The library, and the always-on device and the other devices over it. Done.
-3. The phone, the question and its page.
+3. The phone, the question and its page. Done.
 4. A relay of one's own, and its guide.
 
 ## Verification

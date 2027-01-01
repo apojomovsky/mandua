@@ -281,6 +281,8 @@ fun App(actions: Actions) {
                                 Place.Setup -> SetupScreen(actions)
                                 Place.AddDevice -> AddDeviceScreen(actions)
                                 Place.Devices -> DevicesScreen(actions)
+                                Place.Away -> AwayScreen(actions)
+                                Place.AwayPage -> AwayPageScreen(actions)
                                 Place.Trash -> TrashScreen(actions)
                                 is Place.Trashed -> TrashedScreen(actions, place.id)
                                 Place.Settings -> SettingsScreen(actions)

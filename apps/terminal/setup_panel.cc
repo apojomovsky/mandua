@@ -12,6 +12,7 @@
 
 #include "mandua/files.h"
 #include "mandua/language.h"
+#include "mandua/markdown.h"
 
 #include "terminal/colours.h"
 
@@ -25,6 +26,9 @@ using sync::SetupStep;
 constexpr int kWidth = 72;
 // Fits a code, so that a terminal can select it whole.
 constexpr int kWideWidth = 118;
+// Of the page on how it works away from home.
+constexpr int kPageWidth = 84;
+constexpr int kPageStep = 10;
 
 // Breaks text into rows, between words or, failing that, inside them.
 std::vector<std::string> Rows(std::string_view text, int width) {
@@ -58,8 +62,13 @@ std::vector<std::string> Rows(std::string_view text, int width) {
 
 Element Text(std::string_view text, int width) {
   ftxui::Elements lines;
-  for (auto& row : Rows(text, width)) {
-    lines.push_back(ftxui::text(std::move(row)));
+  // By lines, as there may be several paragraphs.
+  for (std::size_t from = 0; from <= text.size();) {
+    const auto end = std::min(text.find('\n', from), text.size());
+    for (auto& row : Rows(text.substr(from, end - from), width)) {
+      lines.push_back(ftxui::text(std::move(row)));
+    }
+    from = end + 1;
   }
   return ftxui::vbox(std::move(lines));
 }
@@ -99,6 +108,9 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
     }
   }
   if (purpose_ == Purpose::kShare) Invite();
+  if (purpose_ == Purpose::kAway) {
+    away_ = std::make_unique<sync::AwayChoice>(root, host_.wake);
+  }
   cursor_ = static_cast<int>(url_.size());
   controls_ = Controls(setup_.State());
 }
@@ -164,6 +176,7 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
                    }),
             button(Tr("Close"), leave)};
   }
+  if (purpose_ == Purpose::kAway) return AwayControls();
   const auto swap = [this] {
     advanced_ = !advanced_;
     at_ = 0;
@@ -209,13 +222,50 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
                      }),
               toggle(Tr("I saved the recovery key"), &saved_),
               button(Tr("Continue"), submit)};
+    case SetupStep::kAway:
+      return AwayControls();
     case SetupStep::kDone:
       break;
   }
   return {button(Tr("Close"), leave)};
 }
 
+std::vector<SetupPanel::Control> SetupPanel::AwayControls() {
+  const auto button = [](std::string label, std::function<void()> press) {
+    return Control{
+        Control::Kind::kButton, std::move(label), nullptr, nullptr, nullptr,
+        std::move(press)};
+  };
+  // First what answers nothing, as Enter may have been pressed before.
+  return {button(Tr("How does this work?"),
+                 [this] {
+                   explaining_ = true;
+                   scroll_ = 0;
+                 }),
+          button(Tr("Use a Relay"),
+                 [this] {
+                   Choose(/*relay=*/true);
+                 }),
+          button(Tr("Only at Home"), [this] {
+            Choose(/*relay=*/false);
+          })};
+}
+
+void SetupPanel::Choose(bool relay) {
+  if (!away_) return setup_.Choose(relay);
+  chosen_ = true;
+  away_->Choose(relay ? sync::PublicRelays() : std::vector<std::string>());
+}
+
+bool SetupPanel::Busy() const {
+  return away_ ? away_->State().busy : setup_.State().busy;
+}
+
 void SetupPanel::Refresh() {
+  if (away_ && chosen_) {
+    const auto state = away_->State();
+    if (!state.busy && state.error.empty()) closed_ = true;
+  }
   const auto state = setup_.State();
   if (state.step != step_) {
     step_ = state.step;
@@ -279,6 +329,7 @@ void SetupPanel::Submit() {
       return setup_.Create(passphrase_, repeated_);
     case SetupStep::kRecovery:
       return saved_ ? setup_.ConfirmSaved() : Leave();
+    case SetupStep::kAway:
     case SetupStep::kDone:
       return;
   }
@@ -309,11 +360,26 @@ void SetupPanel::Enter() {
 
 bool SetupPanel::OnEvent(Event event) {
   Refresh();
+  if (explaining_) {
+    if (event == Event::Escape || event == Event::Return ||
+        event == Event::Character('q')) {
+      explaining_ = false;
+    } else if (event == Event::ArrowDown || event == Event::Character('j')) {
+      ++scroll_;
+    } else if (event == Event::ArrowUp || event == Event::Character('k')) {
+      --scroll_;
+    } else if (event == Event::PageDown || event == Event::Character(' ')) {
+      scroll_ += kPageStep;
+    } else if (event == Event::PageUp) {
+      scroll_ -= kPageStep;
+    }
+    return true;
+  }
   if (event == Event::Escape) {
     Leave();
     return true;
   }
-  if (setup_.State().busy) return true;
+  if (Busy()) return true;
   const Control& control = controls_[at_];
   if (event == Event::Tab || event == Event::ArrowDown) {
     Move(1);
@@ -340,8 +406,13 @@ void SetupPanel::Paste(std::string text) {
 }
 
 void SetupPanel::Point(const ftxui::Mouse& mouse) {
+  if (explaining_) {
+    if (mouse.button == ftxui::Mouse::WheelDown) scroll_ += 3;
+    if (mouse.button == ftxui::Mouse::WheelUp) scroll_ -= 3;
+    return;
+  }
   if (mouse.button != ftxui::Mouse::Left ||
-      mouse.motion != ftxui::Mouse::Pressed || setup_.State().busy) {
+      mouse.motion != ftxui::Mouse::Pressed || Busy()) {
     return;
   }
   Refresh();
@@ -360,10 +431,47 @@ ftxui::Component SetupPanel::ActiveChild() {
   return control.text->empty() ? empty_ : control.input;
 }
 
-Element SetupPanel::Draw(int columns) {
+Element SetupPanel::DrawPage(int columns, int rows) {
+  using namespace ftxui;  // NOLINT(google-build-using-namespace)
+  const int width = std::min(kPageWidth, std::max(columns - 6, 20));
+  targets_ = {};
+  auto page = RenderMarkdown(markdown::Parse(sync::AwayPage()), targets_,
+                             diagrams_, width);
+  // Above and below are the title, the keys and the border.
+  const int height = std::max(rows - 9, 4);
+  auto content = std::move(page) | size(WIDTH, EQUAL, width);
+  // Laid out, as before that a paragraph seems to need one line.
+  const int lines = Dimension::Fit(content, /*extend_beyond_screen=*/true).dimy;
+  scroll_ = std::clamp(scroll_, 0, std::max(lines - height, 0));
+  // The line that the frame keeps in sight is the last one.
+  const int last = scroll_ == 0 ? 0 : scroll_ + height - 1;
+  auto box =
+      hbox({text(" "),
+            vbox({text(Tr("Away from home")) | bold | color(Colours().accent),
+                  text(""),
+                  std::move(content) | focusPosition(0, last) | yframe |
+                      size(HEIGHT, LESS_THAN, height),
+                  text(""),
+                  text(Tr("↑↓ move  Esc back")) | color(Colours().muted)}) |
+                flex,
+            text(" ")}) |
+      size(WIDTH, EQUAL, width + 2) | border | bgcolor(Colours().sidebar) |
+      clear_under;
+  return vbox({text(""), hbox({filler(), std::move(box), filler()}), filler()});
+}
+
+Element SetupPanel::Draw(int columns, int screen_rows) {
   using namespace ftxui;  // NOLINT(google-build-using-namespace)
   Refresh();
-  const auto state = setup_.State();
+  if (explaining_) return DrawPage(columns, screen_rows);
+  auto state = setup_.State();
+  if (away_) {
+    const auto away = away_->State();
+    state = {};
+    state.step = SetupStep::kAway;
+    state.busy = away.busy;
+    state.error = away.error;
+  }
   const bool share = purpose_ == Purpose::kShare;
   // Inside the border and a blank on each side.
   const int room = std::max(columns - 6, 20);
@@ -386,6 +494,10 @@ Element SetupPanel::Draw(int columns) {
     rows.push_back(text(""));
   } else if (state.step == SetupStep::kRecovery) {
     rows.push_back(Text(state.recovery_key, width) | bold);
+    rows.push_back(text(""));
+  } else if (away_) {
+    rows.push_back(text(Tr("Now: {0}.", sync::AwayLabel(away_->State().away))) |
+                   color(Colours().muted));
     rows.push_back(text(""));
   } else if (state.step == SetupStep::kDone) {
     rows.push_back(

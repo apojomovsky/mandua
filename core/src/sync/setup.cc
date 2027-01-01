@@ -3,9 +3,11 @@
 #include <exception>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "mandua/language.h"
 #include "mandua/settings.h"
+#include "mandua/sync/away.h"
 #include "mandua/sync/joiner.h"
 
 namespace mandua::sync {
@@ -78,7 +80,7 @@ void Setup::Start(const ServerAccess& server) {
     }
     if (joiner_->Enter()) {
       joiner_->Save();
-      next.step = SetupStep::kDone;
+      next.step = Last();
       next.configured = true;
       return;
     }
@@ -92,7 +94,7 @@ void Setup::Keep(SetupState& next, std::string recovery) {
   next.may_return = false;
   if (recovery.empty()) {
     joiner_->Save();
-    next.step = SetupStep::kDone;
+    next.step = Last();
     next.configured = true;
     return;
   }
@@ -141,9 +143,10 @@ void Setup::ConfirmSaved() {
   try {
     // Unless that failed before.
     if (!State().configured) joiner_->Save();
+    const auto last = Last();
     const std::lock_guard lock(mutex_);
     state_ = {};
-    state_.step = SetupStep::kDone;
+    state_.step = last;
     state_.configured = true;
   } catch (const std::exception& error) {
     // The key is safe, so this can be given up.
@@ -151,6 +154,18 @@ void Setup::ConfirmSaved() {
     state_.error = error.what();
     state_.may_leave = true;
   }
+}
+
+SetupStep Setup::Last() const {
+  return AsksAboutAway(root_) ? SetupStep::kAway : SetupStep::kDone;
+}
+
+void Setup::Choose(bool relay) {
+  if (!At(SetupStep::kAway)) return;
+  Run([this, relay](SetupState& next) {
+    ChooseAway(root_, relay ? PublicRelays() : std::vector<std::string>());
+    next.step = SetupStep::kDone;
+  });
 }
 
 void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
@@ -242,6 +257,13 @@ StepText TextOf(const SetupState& state) {
       return {Tr("Save your recovery key"),
               Tr("It unlocks your notes if you forget the passphrase. It is "
                  "shown only now, so keep it somewhere safe.")};
+    case SetupStep::kAway: {
+      std::string text;
+      for (const auto& paragraph : AwayExplanation()) {
+        text += (text.empty() ? "" : "\n\n") + paragraph;
+      }
+      return {Tr(kAwayQuestion), text};
+    }
     case SetupStep::kDone:
       break;
   }
