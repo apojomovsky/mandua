@@ -182,28 +182,11 @@ fun SettingsScreen(actions: Actions) {
             ) { on ->
                 model.set { copy(autoSync = on) }
             }
-            if (!sync.connected) {
-                Chosen(
-                    Command.ConnectComputer.title.removeSuffix("..."),
-                    tr("With nothing else, on the same Wi-Fi"),
-                ) {
-                    actions.run(Command.ConnectComputer)
-                }
-            }
             Chosen(
-                if (sync.connected) tr("Change Always-On Device")
-                else tr("Connect an Always-On Device"),
-                if (sync.connected) sync.told else tr("For the same notes on every device"),
+                tr("Devices"),
+                if (sync.connected) sync.told else tr("Have your notes on all your devices"),
             ) {
-                actions.run(Command.SetUpSync)
-            }
-            if (sync.connected) {
-                Chosen(tr("Devices"), tr("Those that share your notes")) {
-                    actions.run(Command.Devices)
-                }
-                Chosen(tr("Add Another Device"), tr("Show the code that connects it")) {
-                    actions.run(Command.AddDevice)
-                }
+                actions.run(Command.Devices)
             }
             Heading("Mandu'a")
             Chosen(Command.About.title, "") { actions.run(Command.About) }

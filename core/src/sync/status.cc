@@ -111,8 +111,10 @@ std::optional<Trouble> Explain(const std::filesystem::path& root,
       trouble.button = Tr("Enter Passphrase");
       trouble.action = Trouble::Action::kConnect;
     } else if (status.refused) {
-      trouble.title = Tr("Connect this device again");
-      trouble.text = {status.error, safe};
+      trouble.title = Tr("This device is not connected");
+      trouble.text = {
+          Tr("Your notes are safe here, but the other devices do "
+             "not get them.")};
       trouble.button = Tr("Connect Again");
       trouble.action = Trouble::Action::kConnect;
     } else if (status.unreachable && OnlyAtHome(root)) {
@@ -206,8 +208,8 @@ SyncMessage SyncNews::Read(const AutoStatus& status) {
   if (status.state == AutoState::kFailed) {
     // Retries stay quiet unless somebody is waiting for the answer.
     if (!failed_ || asked_) {
-      message.text =
-          status.refused ? status.error : Tr("Sync failed: {0}", status.error);
+      message.text = status.refused ? Tr("This device is not connected")
+                                    : Tr("Sync failed: {0}", status.error);
     }
     message.warning = true;
     failed_ = true;

@@ -23,6 +23,7 @@
 #include "mandua/table.h"
 
 #include "android/bridge/notebook.h"
+#include "android/bridge/sketches.h"
 
 namespace {
 
@@ -272,6 +273,14 @@ JNIEXPORT jdoubleArray JNICALL Java_app_mandua_core_Bridge_columns(
     env->SetDoubleArrayRegion(all, 0, static_cast<jsize>(widths.size()),
                               widths.data());
     return all;
+  });
+}
+
+// Every drawing of connecting devices; see Sketch.kt.
+JNIEXPORT jbyteArray JNICALL
+Java_app_mandua_core_Bridge_sketches(JNIEnv* env, jobject /*self*/) {
+  return Guard(env, jbyteArray{nullptr}, [&] {
+    return ToBytes(env, mandua::android::Sketches());
   });
 }
 

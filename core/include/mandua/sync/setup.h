@@ -72,12 +72,37 @@ struct StepText {
  */
 [[nodiscard]] StepText TextOf(const SetupState& state);
 
+/** @brief What is asked before connecting anything; translated by Tr(). */
+inline constexpr const char* kStartTitle =
+    Mark("Have your notes on all your devices");
+
+/** @brief What it means, below; translated by Tr(). */
+inline constexpr const char* kStartHelp =
+    Mark("No account. Everything is encrypted, and nothing is deleted.");
+
+/** @brief What is asked before connecting two computers; translated by Tr(). */
+inline constexpr const char* kWhichTitle =
+    Mark("Which computer has your notes?");
+
+/** @brief What to answer if both have them; translated by Tr(). */
+inline constexpr const char* kWhichHelp =
+    Mark("If both do, choose the one that your phone is connected to.");
+
+/** @brief What is asked before beginning again; translated by Tr(). */
+inline constexpr const char* kAnewTitle =
+    Mark("Begin again from this computer?");
+
+/** @brief What beginning again does; translated by Tr(). */
+inline constexpr const char* kAnewHelp = Mark(
+    "Its notes stay. Then you add your other devices again, and the notes of "
+    "all are combined. Nothing is deleted.");
+
 /** @brief What to do with the code of DeviceCode(); translated by Tr(). */
 inline constexpr const char* kDeviceHelp = Mark(
-    "On the other device, open Connect an Always-On Device and paste this "
-    "code, then enter your passphrase. The code connects one device and lasts "
-    "a "
-    "day. Treat it like a password: send it only through something you trust.");
+    "On the other computer, open Mandu'a, choose Devices, I Have a Code, and "
+    "paste this one. Then it asks for your passphrase. The code connects one "
+    "device and lasts a day. Treat it like a password: send it only through "
+    "something you trust.");
 
 /** @brief Takes a folder through being connected to a server.
  *

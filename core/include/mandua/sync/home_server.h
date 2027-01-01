@@ -30,6 +30,13 @@ namespace mandua::sync {
 [[nodiscard]] ServerAccess AsOthersReach(const std::filesystem::path& root,
                                          ServerAccess access);
 
+/** @brief Tells whether a folder is shared by this computer itself, so that the
+ * others get changes only while it is on.
+ * @param root Notes directory.
+ * @return Whether there is no always-on device.
+ */
+[[nodiscard]] bool SharesItself(const std::filesystem::path& root);
+
 /** @brief The server of a computer that serves its own notes to other devices,
  * without an always-on device. One program runs it at a time. */
 class HomeServer {
@@ -37,11 +44,13 @@ class HomeServer {
   /** @brief Starts to serve a folder for the first time. What an earlier try
    * left is used again.
    * @param root Notes directory.
+   * @param anew Whether to leave alone what there is from before, and begin
+   * with another that is empty.
    * @return Server, running.
    * @throws std::runtime_error if it cannot listen or keep its data.
    */
   [[nodiscard]] static std::unique_ptr<HomeServer> Create(
-      const std::filesystem::path& root);
+      const std::filesystem::path& root, bool anew = false);
 
   /** @brief Serves a folder again.
    * @param root Notes directory.

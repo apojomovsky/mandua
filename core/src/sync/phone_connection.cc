@@ -32,14 +32,15 @@ struct PhoneConnection::Work {
 
 PhoneConnection::PhoneConnection(std::filesystem::path root,
                                  std::function<void()> changed, KdfCost cost,
-                                 PhoneTiming timing)
+                                 PhoneTiming timing, bool anew)
     : root_(std::move(root)),
       changed_(std::move(changed)),
       cost_(cost),
       timing_(timing),
+      anew_(anew),
       work_(std::make_unique<Work>()) {
   try {
-    if (LoadConfig(root_)) {
+    if (!anew_ && LoadConfig(root_)) {
       state_.step = PhoneStep::kUnlock;
       state_.configured = true;
     }
@@ -203,7 +204,9 @@ void PhoneConnection::Create(std::string passphrase,
   if (passphrase != repeated) return Fail(Tr("The passphrases differ"));
   Run(PhoneStep::kCreate, /*may_leave=*/false,
       [this, passphrase = std::move(passphrase)](PhoneState& next) {
-        if (!work_->server) work_->server = HomeServer::Create(root_);
+        if (!work_->server) {
+          work_->server = HomeServer::Create(root_, anew_);
+        }
         if (!work_->joiner) {
           work_->joiner =
               std::make_unique<Joiner>(root_, work_->server->Invite());
@@ -316,13 +319,13 @@ StepText TextOf(const PhoneState& state) {
                    "time.")};
       }
       if (state.typing) {
-        return {Tr("Connect your phone"),
-                Tr("Open Mandu'a on the phone, choose Connect to My Computer, "
-                   "and type this code. Both have to be on the same Wi-Fi.")};
+        return {Tr("Type this code on the phone"),
+                Tr("There, open Mandu'a and choose Settings, Devices, I Have a "
+                   "Code. Both have to be on the same Wi-Fi.")};
       }
-      return {Tr("Connect your phone"),
-              Tr("Point the camera of your phone at this code, and touch the "
-                 "link that appears. Both have to be on the same Wi-Fi.")};
+      return {Tr("Point the camera of your phone here"),
+              Tr("Then touch the link that appears. Both have to be on the "
+                 "same Wi-Fi.")};
     case PhoneStep::kNumber:
       return {Tr("Type the number that the phone shows"),
               Tr("{0} wants to connect. If your phone shows no number, it is "

@@ -215,7 +215,7 @@ this again with $(sh -c "$(common); option ADDRESS")"
   [ "$state" = new ] || return 0
   echo "This computer reaches it."
   connect_here && return
-  echo "On that device, open Mandu'a, choose Connect an Always-On Device and paste the code."
+  echo "On that device, open Mandu'a, choose Devices, I Have a Code, and paste the code."
   echo "For another device: $(suggest server code)"
 }
 
@@ -233,7 +233,7 @@ connect_here() {
   fi
   MANDUA_CODE=$code sh -c "$CONNECT" || return 1
   echo
-  echo "On other devices, open Mandu'a, choose Connect an Always-On Device and paste a new code."
+  echo "On other devices, open Mandu'a, choose Devices, I Have a Code, and paste a new code."
   echo "To get one: $(suggest server code)"
 }
 

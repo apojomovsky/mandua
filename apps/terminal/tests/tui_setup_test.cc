@@ -172,9 +172,11 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   {
     App app(first.Path());
     CHECK(app.Says("Start Here"));
-    app.Press(Event::ArrowDown, 3);
+    app.Press(Event::ArrowDown);
     app.Press(Event::Return);
-    REQUIRE(app.Says("Connect your always-on device"));
+    REQUIRE(app.Says("Have your notes on all your devices"));
+    app.Click("I Have a Code");
+    REQUIRE(app.Says("Paste the code"));
     app.Paste(server.Code() + "\n");
     // Hidden, as everything that is secret.
     CHECK_FALSE(app.Says("mandua://"));
@@ -218,8 +220,9 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     CHECK_FALSE(app.Says("First synchronization"));
     CHECK_FALSE(app.Says("Start Here"));
 
-    app.Command("Add Another");
-    REQUIRE(app.Says("Add another device"));
+    app.Command("Devices");
+    app.Type("c");
+    REQUIRE(app.Says("Type this code on the other computer"));
     REQUIRE(app.Shows("Show the code"));
     app.Press(Event::Return);
     CHECK(mandua::sync::ParseConnectionCode(app.copied).fingerprint ==
@@ -228,12 +231,13 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     app.Click("Show the code");
     CHECK(app.Says(app.copied.substr(0, 60)));
     app.Press(Event::Escape);
-    CHECK_FALSE(app.Says("Add another device"));
+    CHECK_FALSE(app.Says("Type this code"));
   }
 
   App app(second.Path());
   app.Type("s");
-  REQUIRE(app.Says("Connect your always-on device"));
+  app.Click("I Have a Code");
+  REQUIRE(app.Says("Paste the code"));
   app.Paste(server.Code());
   app.Press(Event::Return);
   REQUIRE(app.Shows("Unlock your notes"));
@@ -242,7 +246,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   CHECK(app.Shows("That is not the passphrase of your notes"));
   CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
   app.Click("Back");
-  CHECK(app.Says("Connect your always-on device"));
+  CHECK(app.Says("Paste the code"));
   app.Press(Event::Return);
   REQUIRE(app.Shows("Unlock your notes"));
   app.Type(kPassphrase);
@@ -258,7 +262,8 @@ TEST_CASE("terminal setup: a phone is connected with its number") {
   const TemporaryDirectory computer;
   const TemporaryDirectory phone;
   App app(computer.Path());
-  app.Click("Use It with My Phone");
+  app.Click("Connect My Devices");
+  app.Click("Add a Phone");
   REQUIRE(app.Says("never on the phone"));
   app.Type(kPassphrase);
   app.Press(Event::Return);
@@ -310,7 +315,8 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   app.Press(Event::ArrowUp);
   app.Press(Event::ArrowDown, 30);
   app.Press(Event::Return);
-  REQUIRE(app.Says("Connect your always-on device"));
+  REQUIRE(app.Says("Have your notes on all your devices"));
+  app.Click("I Have a Code");
   app.Paste("mandua://nothing");
   app.Press(Event::Return);
   CHECK(app.Says("The connection code is not complete"));
@@ -319,26 +325,69 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   app.Press(Event::Return);
   CHECK(app.Shows("Cannot reach your always-on device"));
 
-  app.Click("Advanced");
-  REQUIRE(app.Says("Address"));
-  CHECK(app.Says("Access token"));
-  CHECK_FALSE(app.Says("Server"));
-  app.Type("http://192.0.2.1:9");
-  app.Press(Event::Tab);
-  app.Type("some-token-long-enough");
-  CHECK(app.Says("http://192.0.2.1:9"));
-  CHECK_FALSE(app.Says("some-token"));
-  app.Press(Event::Return);
-  CHECK(app.Says("Plain HTTP would expose the token"));
-  app.Click("Use a connection code instead");
-  CHECK(app.Says("Connection code"));
+  // Nobody is asked for an address or a token here.
+  CHECK_FALSE(app.Says("Address"));
   app.Press(Event::Escape);
-  CHECK_FALSE(app.Says("Connect your always-on device"));
+  CHECK_FALSE(app.Says("Paste the code"));
   CHECK(app.requests == 0);
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
+}
 
-  app.Command("Add Another");
-  CHECK(app.Shows("Connect your always-on device"));
+TEST_CASE("terminal setup: two computers begin with the one that has notes") {
+  const auto address = mandua::sync::AddressHere();
+  if (address.empty() || address.starts_with("127.")) SKIP("No network here");
+  const TemporaryDirectory folder;
+  App app(folder.Path());
+  app.Command("Devices");
+  app.Click("Add a Computer");
+  REQUIRE(app.Says("Which computer has your notes?"));
+  app.Click("The Other One");
+  CHECK(app.Says("Paste the code"));
+  app.Press(Event::Escape);
+
+  app.Command("Devices");
+  app.Click("Add a Computer");
+  app.Click("This One");
+  REQUIRE(app.Says("Choose a passphrase"));
+  app.Type(kPassphrase);
+  app.Press(Event::Return);
+  app.Type(kPassphrase);
+  app.Press(Event::Return);
+  REQUIRE(app.Shows("Save your recovery key"));
+  app.Click("I saved the recovery key");
+  app.Click("Continue");
+  REQUIRE(app.Shows("Type this code on the other computer"));
+  REQUIRE(app.Shows("Show the code"));
+  app.Press(Event::Return);
+  CHECK(mandua::sync::ParseConnectionCode(app.copied).url.find(address) !=
+        std::string::npos);
+  CHECK(app.requests > 0);
+}
+
+TEST_CASE("terminal setup: a device that nobody knows can begin again") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  server.Connect(folder.Path(), kPassphrase);
+  // Another one was installed in its place.
+  TestServer anew;
+  auto config = mandua::sync::LoadConfig(folder.Path()).value();
+  config.server.url = anew.Access().url;
+  mandua::sync::SaveConfig(folder.Path(), config);
+  CHECK_THROWS_AS(
+      mandua::sync::Synchronize(
+          folder.Path(), *mandua::sync::Connect(config.server), config.key),
+      mandua::sync::Stranger);
+  App app(folder.Path());
+  app.Command("Devices");
+  REQUIRE(app.Says("Connect this device again"));
+  app.Click("None of Them Works");
+  REQUIRE(app.Says("Begin again from this computer?"));
+  // Pressing Enter once more does nothing of the sort.
+  app.Press(Event::Return);
+  CHECK(app.Says("Connect this device again"));
+  app.Click("None of Them Works");
+  app.Click("Begin Again");
+  CHECK(app.Says("Choose a passphrase"));
 }
 
 TEST_CASE("terminal setup: a new folder can start here, and remembers it") {
@@ -445,8 +494,8 @@ TEST_CASE("terminal devices: they are listed, named and added") {
   CHECK(app.Says("laptop"));
 
   SECTION("adding one shows the code") {
-    app.Type("a");
-    CHECK(app.Says("Add another device"));
+    app.Type("c");
+    CHECK(app.Says("Type this code on the other computer"));
     REQUIRE(app.Shows("Show the code"));
     app.Press(Event::Return);
     CHECK(app.copied.starts_with("mandua://"));
@@ -499,12 +548,13 @@ TEST_CASE("terminal setup: a removed device is led to connecting again") {
   app.status.refused = true;
   // First what it means, and then the form.
   app.Type("s");
-  CHECK(app.Says("Your notes are safe on this device."));
+  CHECK(app.Says("Your notes are safe here"));
   app.Press(Event::Escape);
   CHECK_FALSE(app.Says("Your notes are safe"));
   app.Type("s");
   app.Press(Event::Return);
-  CHECK(app.Says("Connect your always-on device"));
+  // Its devices are still there, as only the status said otherwise.
+  CHECK(app.Says("These devices share your notes"));
   CHECK(app.requests == 0);
 }
 
@@ -519,6 +569,7 @@ TEST_CASE("terminal setup: it asks about other networks, and explains it") {
   {
     const App app(second.Path());
     app.Type("s");
+    app.Click("I Have a Code");
     app.Paste(server.Code());
     app.Press(Event::Return);
     REQUIRE(app.Shows("Unlock your notes"));
@@ -562,12 +613,9 @@ TEST_CASE("terminal devices: the passphrase of an update comes first") {
   auto config = mandua::sync::LoadConfig(folder.Path()).value();
   config.key.joining.clear();
   mandua::sync::SaveConfig(folder.Path(), config);
-  for (const char* command : {"Devices", "Add Another Device"}) {
-    CAPTURE(command);
-    const App app(folder.Path());
-    app.Command(command);
-    CHECK(app.Says("Enter your passphrase once"));
-  }
+  const App app(folder.Path());
+  app.Command("Devices");
+  CHECK(app.Says("Enter your passphrase once"));
 }
 
 TEST_CASE("terminal setup: what was left out is listed, and tried again") {
@@ -626,5 +674,5 @@ TEST_CASE("terminal devices: without a server it offers to connect") {
   mandua::WriteFileAtomically(folder.Path() / "a.md", "a");
   const App app(folder.Path());
   app.Command("Devices");
-  CHECK(app.Says("Connect your always-on device"));
+  CHECK(app.Says("Have your notes on all your devices"));
 }

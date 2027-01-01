@@ -25,7 +25,7 @@ file(READ ${CMAKE_SOURCE_DIR}/assets/logo-dark.svg LOGO_DARK)
 configure_file(logo.h.in generated/mandua_logo.h @ONLY)
 add_executable(mandua-gui about_dialog.cc attach.cc away_dialog.cc bar.cc commands.cc date_dialog.cc table_dialog.cc documents.cc editor.cc export.cc file_manager.cc find_bar.cc format_bar.cc frames.cc icons.cc insets.cc logo.cc main.cc
                main_frame.cc markdown_view.cc marks.cc names.cc page.cc note_list.cc notes_place.cc popup.cc question.cc palette.cc
-               scroll.cc settings_dialog.cc sheet.cc strike.cc device_dialog.cc phone_dialog.cc recovery_page.cc device_rows.cc devices_dialog.cc diagram_view.cc sync_dialog.cc
+               scroll.cc settings_dialog.cc sheet.cc strike.cc device_dialog.cc phone_dialog.cc recovery_page.cc device_rows.cc devices_dialog.cc diagram_view.cc start_dialog.cc sync_dialog.cc sketch_panel.cc
                system_look.cc tab_art.cc tab_pane.cc table_view.cc theme.cc top_row.cc version_bar.cc
                reminders.cc staying.cc board.cc board_panel.cc task_card.cc masthead.cc
                empty_panel.cc welcome_panel.cc trash.cc trash_panel.cc)
@@ -67,4 +67,11 @@ if(UNIX AND NOT APPLE)
   target_link_libraries(mandua_names PRIVATE PkgConfig::GTK)
   add_executable(mandua_phone tests/phone.cc)
   target_link_libraries(mandua_phone PRIVATE mandua_shared)
+  # Shows all drawings, for a person to look at; see `make sketches`.
+  add_executable(mandua_sketches EXCLUDE_FROM_ALL tests/sketches.cc menus.cc names.cc sketch_panel.cc theme.cc)
+  target_include_directories(mandua_sketches PRIVATE ..)
+  target_include_directories(mandua_sketches SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
+  target_compile_definitions(mandua_sketches PRIVATE ${wxWidgets_DEFINITIONS})
+  target_compile_options(mandua_sketches PRIVATE ${wxWidgets_CXX_FLAGS})
+  target_link_libraries(mandua_sketches PRIVATE mandua_shared ${wxWidgets_LIBRARIES} PkgConfig::GTK)
 endif()

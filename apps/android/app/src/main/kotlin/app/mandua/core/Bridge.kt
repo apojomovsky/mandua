@@ -39,6 +39,9 @@ internal object Bridge {
     /** Widths of the columns of a table; see `markdown::ShareColumns`. */
     external fun columns(least: DoubleArray, most: DoubleArray, room: Double): DoubleArray
 
+    /** Every drawing of connecting devices, as JSON; see [Sketch]. */
+    external fun sketches(): ByteArray
+
     external fun picture(
         source: ByteArray,
         dark: Boolean,

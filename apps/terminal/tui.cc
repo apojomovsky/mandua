@@ -463,10 +463,8 @@ struct Choice {
 };
 constexpr Choice kWelcome[] = {
     {Mark("Start Here"), Mark("They stay here and go nowhere else")},
-    {Mark("Use It with My Phone..."),
-     Mark("Both have everything, on the same Wi-Fi")},
-    {Mark("Open a Folder..."), Mark("I already have notes")},
-    {Mark("Connect..."), Mark("I already use Mandu'a somewhere else")}};
+    {Mark("Connect My Devices..."), Mark("The same notes on all of them")},
+    {Mark("Open a Folder..."), Mark("I already have notes")}};
 
 // Gives everything the colours of the theme, where nothing else was chosen.
 class Canvas : public ftxui::Node {
@@ -2920,7 +2918,7 @@ class Tui : public ftxui::ComponentBase {
   // Synchronizes, or tells what is wrong if something is.
   void SyncNow() {
     if (!Connected() && !sync::DeviceJob(workspace_.Root()).ready()) {
-      return SetUpSync();
+      return Devices();
     }
     if (host_.sync) {
       auto trouble = sync::Explain(workspace_.Root(), host_.sync(),
@@ -2939,7 +2937,7 @@ class Tui : public ftxui::ComponentBase {
 
   // Does what the page about it offers.
   void Mend() {
-    if (trouble_.action == sync::Trouble::Action::kConnect) return SetUpSync();
+    if (trouble_.action == sync::Trouble::Action::kConnect) return Devices();
     if (host_.request) host_.request();
   }
 
@@ -2959,20 +2957,6 @@ class Tui : public ftxui::ComponentBase {
     }
     lines.push_back(text(trouble_.last) | color(Colours().muted));
     return vbox(std::move(lines)) | yframe;
-  }
-
-  void SetUpSync() { OpenPanel(SetupPanel::Purpose::kConnect); }
-  void ConnectPhone() {
-    const auto& root = workspace_.Root();
-    // It was removed, or has to give the passphrase of before.
-    if (sync::MustConnect(root) && sync::DeviceJob(root).ready()) {
-      return SetUpSync();
-    }
-    OpenPanel(SetupPanel::Purpose::kPhone);
-  }
-  void AddDevice() {
-    if (sync::MustConnect(workspace_.Root())) return SetUpSync();
-    OpenPanel(SetupPanel::Purpose::kShare);
   }
 
   void OpenPanel(SetupPanel::Purpose purpose) {
@@ -3003,7 +2987,13 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Devices() {
-    if (sync::MustConnect(workspace_.Root())) return SetUpSync();
+    const auto& root = workspace_.Root();
+    if (sync::MustConnect(root)) {
+      // One that was connected has to give a code, or its passphrase.
+      return OpenPanel(sync::DeviceJob(root).ready()
+                           ? SetupPanel::Purpose::kConnect
+                           : SetupPanel::Purpose::kStart);
+    }
     if (!Save()) return;
     status_.clear();
     devices_ = std::make_shared<DevicesPanel>(workspace_.Root(), host_.wake);
@@ -3015,13 +3005,15 @@ class Tui : public ftxui::ComponentBase {
   // Once the user is done with them.
   void CloseDevices() {
     if (!devices_->Closed()) return;
-    const bool another = devices_->WantsAnother();
-    const bool away = devices_->WantsAway();
+    const auto wish = devices_->Wanted();
     devices_->Detach();
     devices_.reset();
     mode_ = back_;
-    if (another) AddDevice();
-    if (away) OpenPanel(SetupPanel::Purpose::kAway);
+    using Wish = DevicesPanel::Wish;
+    if (wish == Wish::kPhone) OpenPanel(SetupPanel::Purpose::kPhone);
+    if (wish == Wish::kComputer) OpenPanel(SetupPanel::Purpose::kShare);
+    if (wish == Wish::kAlwaysOn) OpenPanel(SetupPanel::Purpose::kConnect);
+    if (wish == Wish::kAway) OpenPanel(SetupPanel::Purpose::kAway);
   }
 
   // Asks once more, now that it is known what the folder has.
@@ -3055,8 +3047,7 @@ class Tui : public ftxui::ComponentBase {
   }
 
   void Welcome(std::size_t choice) {
-    if (choice == 3) return SetUpSync();
-    if (choice == 1) return ConnectPhone();
+    if (choice == 1) return Devices();
     if (choice == 2) {
       looked_at_.clear();
       return AskName(Naming::kOpen);
@@ -3448,7 +3439,7 @@ class Tui : public ftxui::ComponentBase {
   void ChangeOption(int step) {
     if (option_ == kSetupRow) {
       mode_ = back_;
-      return SetUpSync();
+      return Devices();
     }
     if (option_ == kTrashRow) return StepTrashDays(step);
     ChangeSettings([&](Settings& settings) {
@@ -3480,7 +3471,7 @@ class Tui : public ftxui::ComponentBase {
     rows.push_back({Offer::Kind::kCommand, "", Tr("Erase from the trash"),
                     "‹ " + TrashDaysName(workspace_.TrashDays()) + " ›"});
     rows.push_back(
-        {Offer::Kind::kCommand, "", Tr("Always-on device"), Tr("set up…")});
+        {Offer::Kind::kCommand, "", Tr("Connected devices"), Tr("open…")});
     return Overlay(ftxui::text(Tr("Settings")) | ftxui::bold, std::move(rows),
                    option_);
   }
@@ -3647,9 +3638,6 @@ class Tui : public ftxui::ComponentBase {
         {"u", &Tui::RestoreTrashed, CommandId::kRestore, 'u'},
         {"Alt+Del", &Tui::ShowTrash, CommandId::kTrashView, 'D'},
         {"s", &Tui::SyncNow, CommandId::kSync, 's'},
-        {"", &Tui::ConnectPhone, CommandId::kConnectPhone, 0},
-        {"", &Tui::SetUpSync, CommandId::kSetUpSync, 0},
-        {"", &Tui::AddDevice, CommandId::kAddDevice, 0},
         {"", &Tui::Devices, CommandId::kDevices, 0},
         {"Ctrl+W", &Tui::CloseCurrent, CommandId::kCloseTab, 'w'},
         {"", &Tui::CloseOthers, CommandId::kCloseOthers, 0},

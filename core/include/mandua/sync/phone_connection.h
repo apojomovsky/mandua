@@ -85,10 +85,14 @@ class PhoneConnection {
    * empty.
    * @param cost Cost of deriving a key from a new passphrase.
    * @param timing How long codes serve.
+   * @param anew Whether to begin again from this computer, as when no other
+   * device works. What it was connected to stays until the new passphrase is
+   * given, and is not erased.
    */
   explicit PhoneConnection(std::filesystem::path root,
                            std::function<void()> changed = {},
-                           KdfCost cost = {}, PhoneTiming timing = {});
+                           KdfCost cost = {}, PhoneTiming timing = {},
+                           bool anew = false);
 
   /** @brief Ends. A phone that was not let in is not, and what came from the
    * passphrase is forgotten. */
@@ -139,6 +143,7 @@ class PhoneConnection {
   const std::function<void()> changed_;
   const KdfCost cost_;
   const PhoneTiming timing_;
+  const bool anew_;
   // Only for the worker.
   std::unique_ptr<Work> work_;
   mutable std::mutex mutex_;

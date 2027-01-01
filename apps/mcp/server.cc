@@ -395,8 +395,7 @@ Json SyncNow(const SyncNotes& sync) {
   if (!report) {
     throw std::invalid_argument(
         "These notes are on this computer only: their folder is not connected "
-        "to a sync server. The user can do it with Connect an Always-On Device "
-        "in the "
+        "to a sync server. The user can do it with Devices in the "
         "app, or `mandua connect` in a terminal.");
   }
   Json left = Json::array();

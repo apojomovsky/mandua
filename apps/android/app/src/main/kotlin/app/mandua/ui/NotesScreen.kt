@@ -359,7 +359,7 @@ private fun TroubleSheet(actions: Actions, trouble: Trouble, onDismiss: () -> Un
             }
             Button({
                 onDismiss()
-                actions.run(if (trouble.connect) Command.SetUpSync else Command.Sync)
+                actions.run(if (trouble.connect) Command.Devices else Command.Sync)
             }) {
                 Text(trouble.button)
             }

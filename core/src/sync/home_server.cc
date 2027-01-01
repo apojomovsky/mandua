@@ -125,6 +125,16 @@ ServerAccess AsOthersReach(const std::filesystem::path& root,
   return access;
 }
 
+bool SharesItself(const std::filesystem::path& root) {
+  try {
+    const auto config = LoadConfig(root);
+    const auto served = FindServed(root);
+    return config && served && config->server.url == UrlHere(served->port);
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
 struct HomeServer::Impl {
   explicit Impl(const std::filesystem::path& directory)
       : lock(directory),
@@ -171,13 +181,13 @@ std::unique_ptr<HomeServer> HomeServer::Start(const std::filesystem::path& root,
 }
 
 std::unique_ptr<HomeServer> HomeServer::Create(
-    const std::filesystem::path& root) {
+    const std::filesystem::path& root, bool anew) {
   if (!KeepsSecrets()) {
     throw std::runtime_error(
         Tr("There is no lasting place here for the key to the notes. Start "
            "Mandu'a with its own commands"));
   }
-  if (const auto served = FindServed(root)) {
+  if (const auto served = FindServed(root); served && !anew) {
     return Start(root, served->name, served->port);
   }
   return Start(root, NewSecretName(), 0);

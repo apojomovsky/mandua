@@ -93,7 +93,7 @@ Press "^," 2000; Shot "4-settings"
 Press "{ESC}"
 Press "^f"; Press "^e" 1500; Shot "5-note"
 Press "{ESC}"
-foreach ($name in "Add Another Device", "Connect an Always", "About Mandu") {
+foreach ($name in "Devices", "About Mandu") {
   Press "^+p"; Press $name; Press "{ENTER}" 2500
   Shot "6-$($name.Split(' ')[0].ToLower())"
   Press "{ESC}"

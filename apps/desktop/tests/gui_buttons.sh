@@ -138,7 +138,7 @@ shot settings
 key Escape
 sleep 0.3
 click 60 761
-eventually xdotool search --onlyvisible --name '^Connect an Always-On Device$'
+eventually xdotool search --onlyvisible --name '^Devices$'
 key Escape
 
 key ctrl+q

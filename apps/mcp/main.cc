@@ -31,8 +31,7 @@ std::string Place(const std::filesystem::path& root) {
   }
   return "The notes are in " + folder +
          " on this computer only: no other device will get them unless the "
-         "user connects that folder, with Connect an Always-On Device in the "
-         "app.";
+         "user connects that folder, with Devices in the app.";
 }
 
 }  // namespace

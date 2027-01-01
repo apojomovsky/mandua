@@ -10,6 +10,7 @@
 #include "mandua/sync/devices.h"
 
 #include "desktop/device_rows.h"
+#include "desktop/start_dialog.h"
 
 namespace mandua::gui {
 
@@ -24,12 +25,13 @@ class DevicesDialog : public wxDialog {
   DevicesDialog(wxWindow* parent, const std::filesystem::path& root);
 
   /** @brief Shows it until closed.
-   * @return Whether the user asked to add a device.
+   * @return What else the user asked for.
    */
-  bool ShowThem() { return ShowModal() == wxID_ADD; }
+  DevicesChoice ShowThem();
 
  private:
   void Follow();
+  void Choose(DevicesChoice choice);
   void ChangeAway();
   void Rename(const sync::Device& device);
   void Remove(const sync::Device& device);
@@ -40,7 +42,9 @@ class DevicesDialog : public wxDialog {
   wxStaticText* status_;
   wxStaticText* away_;
   wxButton* change_;
-  wxButton* add_;
+  wxButton* phone_;
+  wxButton* computer_;
+  DevicesChoice chosen_ = DevicesChoice::kNothing;
   // Last, so that it stops before what it tells goes away.
   sync::DeviceList list_;
 };

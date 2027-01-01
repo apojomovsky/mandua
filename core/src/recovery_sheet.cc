@@ -25,8 +25,8 @@ pdf::Source RecoverySheet(std::string_view key) {
   paragraph("## " + Tr("How to use it"));
   text += "1. " + Tr("Install Mandu'a on a computer or a phone.") + "\n";
   text += "2. " +
-          Tr("Choose Connect an Always-On Device, and paste its connection "
-             "code.") +
+          Tr("Choose Devices, I Have a Code, and give the code of your "
+             "always-on device.") +
           "\n";
   text +=
       "3. " + Tr("Type this key where it asks for the passphrase.") + "\n\n";

@@ -383,7 +383,7 @@ TEST_CASE("the top row tells the folder and how it is") {
   CHECK(shown.find("Only on this computer") != std::string::npos);
   tui->OnEvent(ftxui::Event::Character('s'));
   CHECK(asked == 0);
-  CHECK(Draw(tui).find("connection code") != std::string::npos);
+  CHECK(Draw(tui).find("Add a Phone") != std::string::npos);
   tui->OnEvent(ftxui::Event::Escape);
 
   label = "Up to date";

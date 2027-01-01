@@ -189,8 +189,8 @@ TEST_CASE("every screen of the terminal app is in Spanish, and fits") {
     look("Diagrama 1 de 2");
   }
   SECTION("the setup and the rest") {
-    command(mandua::CommandId::kSetUpSync);
-    look("Conecta tu dispositivo siempre encendido");
+    command(mandua::CommandId::kDevices);
+    look("Ten tus notas en todos tus dispositivos");
     tui->OnEvent(Event::Escape);
     command(mandua::CommandId::kAbout);
     look("Bibliotecas");

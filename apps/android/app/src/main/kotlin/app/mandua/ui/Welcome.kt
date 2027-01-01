@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -88,13 +87,10 @@ fun Welcome(actions: Actions) {
         }
         Button({ actions.model.startHere() }, Modifier.fillMaxWidth()) { Text(tr("Start Here")) }
         OutlinedButton(
-            { actions.run(Command.ConnectComputer) },
+            { actions.run(Command.Devices) },
             Modifier.fillMaxWidth().padding(top = 8.dp),
         ) {
-            Text(Command.ConnectComputer.title.removeSuffix("..."))
-        }
-        TextButton({ actions.run(Command.SetUpSync) }, Modifier.fillMaxWidth()) {
-            Text(tr("I already use Mandu'a somewhere else..."))
+            Text(tr("Connect to My Computer"))
         }
     }
 }

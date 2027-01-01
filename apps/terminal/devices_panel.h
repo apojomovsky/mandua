@@ -35,15 +35,24 @@ class DevicesPanel : public ftxui::ComponentBase {
    */
   [[nodiscard]] bool Closed() const { return closed_; }
 
-  /** @brief Tells whether it was closed to add a device.
-   * @return True if the code for one is wanted.
-   */
-  [[nodiscard]] bool WantsAnother() const { return another_; }
+  /** @brief What it was closed for. */
+  enum class Wish {
+    /** @brief Nothing more. */
+    kNothing,
+    /** @brief Connecting a phone. */
+    kPhone,
+    /** @brief Connecting another computer. */
+    kComputer,
+    /** @brief Connecting a device that is always on. */
+    kAlwaysOn,
+    /** @brief Choosing what to do away from home. */
+    kAway,
+  };
 
-  /** @brief Tells whether it was closed to choose what to do away from home.
-   * @return True if that is wanted.
+  /** @brief Gets what it was closed for.
+   * @return What is wanted next.
    */
-  [[nodiscard]] bool WantsAway() const { return elsewhere_; }
+  [[nodiscard]] Wish Wanted() const { return wish_; }
 
   /** @brief Puts pasted text in the name being typed.
    * @param text Text; only its first line is used.
@@ -85,12 +94,11 @@ class DevicesPanel : public ftxui::ComponentBase {
   void Accept();
   void AskToRemove();
   [[nodiscard]] const sync::Device* Chosen() const;
-  void Another();
+  void Want(Wish wish);
   void Away();
 
   bool closed_ = false;
-  bool another_ = false;
-  bool elsewhere_ = false;
+  Wish wish_ = Wish::kNothing;
   // What is done away from home; empty if it cannot be chosen.
   std::string away_;
   // The one selected, by its identifier as the list may change.
@@ -105,9 +113,13 @@ class DevicesPanel : public ftxui::ComponentBase {
   sync::DeviceListState state_;
   // Where things were last drawn.
   std::deque<ftxui::Box> boxes_;
-  ftxui::Box add_box_;
+  ftxui::Box phone_box_;
+  ftxui::Box computer_box_;
+  ftxui::Box always_box_;
   ftxui::Box away_box_;
   ftxui::Box close_box_;
+  // Whether they get changes only while this computer is on.
+  const bool shares_;
   // Last, so that it stops before what it tells goes away.
   sync::DeviceList list_;
 };
