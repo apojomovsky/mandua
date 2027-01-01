@@ -128,8 +128,16 @@ std::optional<ServerAccess> NeedsPassphrase(const std::filesystem::path& root);
  */
 [[nodiscard]] bool WasRemoved(const std::filesystem::path& root);
 
+/** @brief Tells whether the server did not know this device the last time, or
+ * was another one, so that it has to be connected again.
+ * @param root Notes directory.
+ * @return False once it is connected again, or if what it keeps cannot be read.
+ */
+[[nodiscard]] bool WasForgotten(const std::filesystem::path& root);
+
 /** @brief Tells whether a folder has to go through Setup before it can show or
- * add devices, as it was never connected, was removed or needs its passphrase.
+ * add devices, as it was never connected, was removed or forgotten, or needs
+ * its passphrase.
  * @param root Notes directory.
  * @return False also if what the folder keeps cannot be read, which whoever
  *   tries then tells.

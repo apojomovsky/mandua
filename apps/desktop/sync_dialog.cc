@@ -192,10 +192,11 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   if (stay_ != nullptr) stay_->Show(done);
   swap_->Show(server || away || state.may_return);
   home_->Show(away);
-  swap_->SetLabel(away        ? Tr("How does this work?")
-                  : !server   ? Tr("Back")
-                  : advanced_ ? Tr("Use a Code")
-                              : Tr("Advanced"));
+  swap_->SetLabel(away          ? Tr("How does this work?")
+                  : state.again ? Tr("Use a Code")
+                  : !server     ? Tr("Back")
+                  : advanced_   ? Tr("Use a Code")
+                                : Tr("Advanced"));
   cancel_->Show(step_ != SetupStep::kRecovery && !away && !done);
   next_->SetLabel(step_ == SetupStep::kUnlock   ? Tr("Connect")
                   : step_ == SetupStep::kCreate ? Tr("Encrypt and Connect")

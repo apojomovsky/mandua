@@ -151,7 +151,9 @@ int OpenDesktop(const fs::path& folder) {
 int Connect(const fs::path& folder) {
   const auto shown = mandua::ShortPath(fs::absolute(folder));
   std::cout << Tr("Connecting {0} to your server.", shown) << '\n';
-  if (mandua::sync::NeedsPassphrase(folder)) {
+  if (std::getenv("MANDUA_CODE") != nullptr) {
+    // It was given already.
+  } else if (mandua::sync::NeedsPassphrase(folder)) {
     std::cout << Tr("It was connected with an earlier version: only your "
                     "passphrase is needed.")
               << '\n';
@@ -200,6 +202,21 @@ int Folder(const Words& words) {
 }
 
 // Runs a script of the installation, which takes its options as variables.
+// Address of the always-on device that keeps some notes; empty if there is
+// none, or if it is this computer.
+std::string ServerOf(const fs::path& notes) {
+  try {
+    const auto config = mandua::sync::LoadConfig(notes);
+    if (!config) return {};
+    auto host = config->server.url;
+    host.erase(0, host.find("://") + 3);
+    host = host.substr(0, host.find_first_of(":/"));
+    return host.starts_with("127.") ? "" : host;
+  } catch (const std::exception&) {
+    return {};
+  }
+}
+
 int Manage(const std::string& what, Words words) {
   if (words.empty()) return Usage();
   auto action = words[0];
@@ -260,6 +277,7 @@ int Manage(const std::string& what, Words words) {
   const auto command = Command().string();
   setenv("MANDUA_COMMAND", command.c_str(), 1);
   setenv("NOTES", notes.c_str(), 1);
+  setenv("KNOWN", agent ? "" : ServerOf(notes).c_str(), 1);
   setenv("CONNECT", "\"$MANDUA_COMMAND\" connect \"$NOTES\"", 1);
   const auto script = Beside("scripts") / (what + ".sh");
   if (!fs::exists(script)) {

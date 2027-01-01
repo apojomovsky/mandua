@@ -569,7 +569,7 @@ class HttpRemote : public Remote {
     request_cancelled = nullptr;
 #endif
     if (!result && stranger_) {
-      throw std::runtime_error(
+      throw Stranger(
           Tr("Another device answers at this address. If yours was installed "
              "anew, connect it again with its new code"));
     }

@@ -1815,6 +1815,7 @@ class Notebook::Impl {
             {"busy", state.busy},
             {"mayLeave", state.may_leave},
             {"mayReturn", state.may_return},
+            {"again", state.again},
             {"error", state.error},
             {"recoveryKey", state.recovery_key},
             {"configured", state.configured}};

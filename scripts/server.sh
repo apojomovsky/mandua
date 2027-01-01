@@ -39,11 +39,27 @@ tool() {
 EOF
 }
 
+# Where the notes of this computer are kept already, if the address of a computer.
+known=${KNOWN:-}
+
 require_installed() {
-  script "$name" <<'EOF'
+  script "$name" <<'EOF' && return
 require "$1"
 installed "$1" || fail "No server is installed there."
 EOF
+  [ -n "$target" ] || [ -z "$known" ] ||
+    echo "Yours is at $known. Add your user there, as in $(whoami)@$known" >&2
+  exit 1
+}
+
+# Without a name it is for this computer, which may be a mistake.
+confirm_here() {
+  [ -z "$target" ] && [ -n "$known" ] && [ "$known" != "$address" ] || return 0
+  echo "Your notes are kept already by the always-on device at $known."
+  echo "To update that one: mandua server install $(whoami)@$known"
+  echo "(or the user that you have there, if it is another)"
+  confirm "Install a second one, on this computer?" n ||
+    fail "Nothing was changed."
 }
 
 print_code() {
@@ -123,6 +139,7 @@ EOF
   address=$(sed -n 3p "$work/plan")
   listen=$(sed -n 4p "$work/plan")
   state=$(sed -n 5p "$work/plan")
+  [ "$state" != new ] || confirm_here
 
   if [ -n "$target" ]; then
     echo "Copying the server to $place..."
@@ -180,7 +197,7 @@ EOF
   echo
   if [ "$state" = update ]; then
     echo "Updated the server on $place. Its notes are the same."
-    [ -z "$reached" ] || echo "Your devices keep working: there is nothing to do."
+    [ -z "$reached" ] || echo "Your devices go on by themselves. If one needs something, it says so."
   else
     echo "The server is running on $place, and starts again after a reboot."
     echo "Its data is in $data there."
@@ -205,8 +222,15 @@ this again with $(sh -c "$(common); option ADDRESS")"
 # Offers to connect the notes of this computer, which saves pasting the code.
 connect_here() {
   [ -t 0 ] && [ -n "${CONNECT:-}" ] && [ -n "${NOTES:-}" ] || return 1
-  [ ! -f "$NOTES/.mandua/sync.sqlite" ] || return 1
-  confirm "Connect the notes of this computer, in $NOTES, to it?" y || return 1
+  if [ -z "$known" ]; then
+    confirm "Connect the notes of this computer, in $NOTES, to it?" y || return 1
+  elif [ "$known" = "$address" ]; then
+    # It took the place of the one before, which these notes expect there.
+    confirm "Connect the notes of this computer again, to this new one?" y || return 1
+  else
+    confirm "Connect the notes of this computer to it, instead of the one at $known?" n ||
+      return 1
+  fi
   MANDUA_CODE=$code sh -c "$CONNECT" || return 1
   echo
   echo "On other devices, open Mandu'a, choose Connect an Always-On Device and paste a new code."

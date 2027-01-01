@@ -895,6 +895,17 @@ Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& given,
     throw std::runtime_error(
         Tr("Your always-on device refuses this one, and does not prove that "
            "another of your devices removed it"));
+  } catch (const Outdated&) {
+    throw;
+  } catch (const Refused&) {
+    State(root).Set(kForgottenSetting, "1");
+    throw;
+  } catch (const Stranger&) {
+    State(root).Set(kForgottenSetting, "1");
+    throw;
+  }
+  if (State state(root); state.Setting(kForgottenSetting) == "1") {
+    state.Set(kForgottenSetting, "");
   }
   const auto now = std::chrono::system_clock::now().time_since_epoch();
   State(root).Set(

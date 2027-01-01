@@ -50,6 +50,15 @@ device() {
 
 if server code 2>/dev/null; then fail "found a server before installing"; fi
 
+# Nor is a second one made by mistake, for notes that have theirs elsewhere.
+if KNOWN=notes.example.org DATA="$data" PORT=$port server install >"$work/log" 2>&1 </dev/null; then
+  fail "made a second one without asking"
+fi
+grep -q "@notes.example.org" "$work/log" || fail "did not tell how to update the other"
+[ ! -e "$data" ] || fail "made the directory of a second one"
+if KNOWN=notes.example.org server code 2>"$work/log"; then fail "found one here"; fi
+grep -q "Yours is at notes.example.org" "$work/log" || fail "did not tell where it is"
+
 # Refusals change nothing.
 if DATA=/proc/nowhere PORT=$port server install 2>"$work/log"; then
   fail "accepted a directory it cannot write to"
@@ -91,7 +100,7 @@ device "$work/a" sync >/dev/null || fail "did not synchronize"
 # Updating keeps the choices, the data and the devices.
 first=$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")
 server install >"$work/log" || fail "could not update"
-grep -q "nothing to do" "$work/log" || fail "did not say that nothing is needed"
+grep -q "go on by themselves" "$work/log" || fail "did not say what the devices do"
 if grep -q "mandua://" "$work/log"; then fail "showed the code for nothing"; fi
 [ "$first" != "$(docker container inspect -f '{{.Id}}' "$SERVER_NAME")" ] ||
   fail "did not update"

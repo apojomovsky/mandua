@@ -48,6 +48,8 @@ struct SetupState {
   bool again = false;
   /** @brief Whether another device removed this one. */
   bool removed = false;
+  /** @brief Whether the server did not know this one the last time. */
+  bool forgotten = false;
   /** @brief Whether Return() leads back to the code. */
   bool may_return = false;
   /** @brief Recovery key to show; only in kRecovery. */
@@ -115,7 +117,8 @@ class Setup {
   void Connect(const ServerAccess& server);
 
   /** @brief Unlocks the vault of the server.
-   * @param secret Passphrase or recovery key.
+   * @param secret Passphrase or recovery key. A connection code is taken as
+   * Join() does.
    */
   void Unlock(std::string secret);
 

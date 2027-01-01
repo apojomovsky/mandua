@@ -164,9 +164,15 @@ int SyncCommand(const std::filesystem::path& root,
     auto joiner = std::make_unique<sync::Joiner>(root, server);
     try {
       recovery = Join(*joiner);
-    } catch (const sync::Refused& error) {
-      if (arguments.size() != 1 || !known || !Interactive()) throw;
-      // It was removed, or forgotten, before the update: that takes a code.
+    } catch (const std::exception& error) {
+      // It was removed or forgotten before the update, or the server is
+      // another: that takes a code.
+      const bool takes_code =
+          dynamic_cast<const sync::Refused*>(&error) != nullptr ||
+          dynamic_cast<const sync::Stranger*>(&error) != nullptr;
+      if (!takes_code || arguments.size() != 1 || !known || !Interactive()) {
+        throw;
+      }
       std::cerr << error.what() << '\n';
       joiner = std::make_unique<sync::Joiner>(
           root, sync::ParseConnectionCode(

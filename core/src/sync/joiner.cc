@@ -232,7 +232,9 @@ std::string Joiner::Create(std::string_view passphrase, KdfCost cost) {
 void Joiner::Save() {
   SaveConfig(impl_->root, {impl_->server, impl_->key});
   State state(impl_->root);
-  if (state.Setting(kRemovedSetting)) state.Set(kRemovedSetting, "");
+  for (const char* before : {kRemovedSetting, kForgottenSetting}) {
+    if (state.Setting(before)) state.Set(before, "");
+  }
   if (!impl_->seed.empty()) {
     KeepSelf(state, impl_->key.vault_id, impl_->seed);
     impl_->seed.clear();
@@ -287,9 +289,18 @@ bool WasRemoved(const std::filesystem::path& root) {
   }
 }
 
+bool WasForgotten(const std::filesystem::path& root) {
+  try {
+    return LoadConfig(root) && State(root).Setting(kForgottenSetting) == "1";
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
 bool MustConnect(const std::filesystem::path& root) {
   try {
-    return !LoadConfig(root) || NeedsPassphrase(root) || WasRemoved(root);
+    return !LoadConfig(root) || NeedsPassphrase(root) || WasRemoved(root) ||
+           WasForgotten(root);
   } catch (const std::exception&) {
     return false;
   }
