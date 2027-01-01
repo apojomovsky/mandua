@@ -68,7 +68,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(CHECKING) $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test protocol-test lint texts format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sync-test android-image android-native android android-apk android-bundle android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test protocol-test lint texts format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -80,6 +80,7 @@ help:
 	  'protocol-test    Check the model of adding and removing devices, after changing how it works' \
 	  'coverage   Measure how much of the core the unit tests run, into .build/site/coverage' \
 	  'windows-trial    Build a trial of the desktop app for Windows or Wine' \
+	  'android-bundle   Build the Android app for the Play Store' \
 	  'android-reset    Forget the emulated phone with its notes' \
 	  'android-check    Run every test of the Android app' \
 	  'android-image    Build its image if absent, which accepts the licences of the Android SDK' \
@@ -489,6 +490,11 @@ android-native: android-image | .build/passwd
 android-apk: android-native
 	$(GRADLE) apk
 	@echo 'The app is in $(ANDROID_APK)'
+
+# What the Play Store takes, which makes from it a file for each kind of phone.
+android-bundle: android-native
+	$(GRADLE) bundle
+	@echo 'The bundle is in .build/android/apk/mandua.aab'
 
 android: android-apk
 	@test -n "$$DISPLAY" || { echo 'make android needs an X display (DISPLAY is unset).' >&2; exit 1; }
