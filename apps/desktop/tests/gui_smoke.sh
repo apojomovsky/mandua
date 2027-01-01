@@ -105,7 +105,8 @@ key ctrl+n
 text "journal/Today"
 shot 02-new-note
 key Return
-text "Che ra'y, mandu'a: ñandutí"
+# xdotool remaps a key for each accented letter; faster typing loses some.
+xdotool type --delay 120 "Che ra'y, mandu'a: ñandutí"
 eventually grep -q "ñandutí" "$notes/journal/Today.md"
 grep -q "^# Today$" "$notes/journal/Today.md" || fail "heading missing"
 
@@ -194,7 +195,6 @@ shot 09-vim
 key ctrl+s
 printf 'che dos\ntres\n' | cmp - "$notes/vim.md" || fail "Vim editing failed"
 text "viwy"
-# xdotool remaps a key for each accented letter; faster typing loses some.
 xdotool type --delay 120 "oñandutí"
 sleep 0.4
 key Escape
