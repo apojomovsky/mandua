@@ -74,6 +74,7 @@ class SyncDialog : public wxDialog {
   wxStaticText* status_;
   wxButton* swap_;
   wxButton* cancel_;
+  wxButton* home_;
   wxButton* next_;
   // Last, so that it stops before what it tells goes away.
   sync::Setup setup_;

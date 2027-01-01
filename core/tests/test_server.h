@@ -23,7 +23,14 @@ struct TestServer {
   static constexpr const char* kCredential =
       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-  TestServer() { http.WaitUntilReady(); }
+  /** @brief Starts it.
+   * @param asks Whether nobody chose yet what to do away from home; otherwise
+   * it is only at home.
+   */
+  explicit TestServer(bool asks = false) {
+    if (!asks) store.KeepRelays({});
+    http.WaitUntilReady();
+  }
   ~TestServer() { Stop(); }
   TestServer(TestServer&) = delete;
   TestServer& operator=(TestServer&) = delete;

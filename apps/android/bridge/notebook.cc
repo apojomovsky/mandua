@@ -212,6 +212,8 @@ const char* NameOf(sync::SetupStep step) {
       return "create";
     case sync::SetupStep::kRecovery:
       return "recovery";
+    case sync::SetupStep::kAway:
+      return "away";
     case sync::SetupStep::kDone:
       return "done";
   }

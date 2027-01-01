@@ -3,6 +3,7 @@
 #include <deque>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,8 +13,12 @@
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
 
+#include "mandua/diagram.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/away.h"
 #include "mandua/sync/setup.h"
+
+#include "terminal/preview.h"
 
 namespace mandua {
 
@@ -41,6 +46,8 @@ class SetupPanel : public ftxui::ComponentBase {
     kConnect,
     /** @brief Connecting another device to the same server. */
     kShare,
+    /** @brief Choosing whether to synchronize away from home. */
+    kAway,
   };
 
   /** @brief Creates the panel.
@@ -67,9 +74,10 @@ class SetupPanel : public ftxui::ComponentBase {
 
   /** @brief Draws the panel.
    * @param columns Width of the screen.
+   * @param rows Height of the screen.
    * @return Element to lay over the rest.
    */
-  ftxui::Element Draw(int columns);
+  ftxui::Element Draw(int columns, int rows);
 
   /** @brief Reacts to a click.
    * @param mouse Mouse event.
@@ -114,12 +122,24 @@ class SetupPanel : public ftxui::ComponentBase {
   void Copy(const std::string& text);
   void SaveSheet();
   void Invite();
+  void Choose(bool relay);
+  [[nodiscard]] bool Busy() const;
+  std::vector<Control> AwayControls();
+  ftxui::Element DrawPage(int columns, int rows);
 
   const std::filesystem::path root_;
   const Purpose purpose_;
   const Host host_;
   // Only to share.
   std::unique_ptr<sync::Invitation> invitation_;
+  // Only to change what is done away from home.
+  std::unique_ptr<sync::AwayChoice> away_;
+  bool chosen_ = false;
+  // Whether the page on how that works is shown, and from which line.
+  bool explaining_ = false;
+  int scroll_ = 0;
+  Diagrams diagrams_;
+  PreviewTargets targets_;
   // What was typed; first, as the fields refer to it.
   std::string code_;
   std::string url_;

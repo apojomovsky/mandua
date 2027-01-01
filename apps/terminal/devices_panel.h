@@ -40,6 +40,11 @@ class DevicesPanel : public ftxui::ComponentBase {
    */
   [[nodiscard]] bool WantsAnother() const { return another_; }
 
+  /** @brief Tells whether it was closed to choose what to do away from home.
+   * @return True if that is wanted.
+   */
+  [[nodiscard]] bool WantsAway() const { return elsewhere_; }
+
   /** @brief Puts pasted text in the name being typed.
    * @param text Text; only its first line is used.
    */
@@ -81,9 +86,13 @@ class DevicesPanel : public ftxui::ComponentBase {
   void AskToRemove();
   [[nodiscard]] const sync::Device* Chosen() const;
   void Another();
+  void Away();
 
   bool closed_ = false;
   bool another_ = false;
+  bool elsewhere_ = false;
+  // What is done away from home; empty if it cannot be chosen.
+  std::string away_;
   // The one selected, by its identifier as the list may change.
   std::string chosen_;
   bool naming_ = false;
@@ -97,6 +106,7 @@ class DevicesPanel : public ftxui::ComponentBase {
   // Where things were last drawn.
   std::deque<ftxui::Box> boxes_;
   ftxui::Box add_box_;
+  ftxui::Box away_box_;
   ftxui::Box close_box_;
   // Last, so that it stops before what it tells goes away.
   sync::DeviceList list_;

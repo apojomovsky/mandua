@@ -30,12 +30,16 @@ class DevicesDialog : public wxDialog {
 
  private:
   void Follow();
+  void ChangeAway();
   void Rename(const sync::Device& device);
   void Remove(const sync::Device& device);
 
+  const std::filesystem::path root_;
   DeviceRows* rows_;
   wxStaticText* dot_;
   wxStaticText* status_;
+  wxStaticText* away_;
+  wxButton* change_;
   wxButton* add_;
   // Last, so that it stops before what it tells goes away.
   sync::DeviceList list_;

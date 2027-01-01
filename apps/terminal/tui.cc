@@ -954,7 +954,9 @@ class Tui : public ftxui::ComponentBase {
     } else if (mode_ == Mode::kSetup) {
       // Not Placed, which would hide the cursor of its fields.
       const int columns = screen_box_.x_max - screen_box_.x_min + 1;
-      screen = dbox({std::move(screen), panel_->Draw(columns)});
+      screen = dbox(
+          {std::move(screen),
+           panel_->Draw(columns, screen_box_.y_max - screen_box_.y_min + 1)});
     } else if (mode_ == Mode::kDevices) {
       screen =
           dbox({std::move(screen),
@@ -3000,10 +3002,12 @@ class Tui : public ftxui::ComponentBase {
   void CloseDevices() {
     if (!devices_->Closed()) return;
     const bool another = devices_->WantsAnother();
+    const bool away = devices_->WantsAway();
     devices_->Detach();
     devices_.reset();
     mode_ = back_;
     if (another) AddDevice();
+    if (away) OpenPanel(SetupPanel::Purpose::kAway);
   }
 
   // Asks once more, now that it is known what the folder has.

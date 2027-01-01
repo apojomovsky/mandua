@@ -259,6 +259,7 @@ msgstr "Agregar abajo"
 msgid "Add a reminder"
 msgstr "Agregar un recordatorio"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "Add a step..."
@@ -379,6 +380,10 @@ msgstr "Permitir HTTP sin cifrar (solo en redes de confianza)"
 msgid "Also when Mandu'a is closed"
 msgstr "Incluso con Mandu'a cerrado"
 
+#: core/include/mandua/sync/away.h
+msgid "Also when you are away from home?"
+msgstr "¿También cuando estás fuera de casa?"
+
 #: apps/terminal/tui.cc
 msgid "Alt+M menu"
 msgstr "Alt+M menú"
@@ -389,6 +394,7 @@ msgstr "Alt+V vista previa"
 
 #: apps/desktop/settings_dialog.cc
 #: apps/terminal/tui.cc
+#: core/src/sync/away.cc
 msgid "Always-on device"
 msgstr "Dispositivo siempre encendido"
 
@@ -443,10 +449,22 @@ msgstr "Otro programa cambió {0}. Lo que escribiste está en {1}"
 msgid "Another synchronization is running"
 msgstr "Ya hay una sincronización en curso"
 
+#: core/src/sync/away.cc
+msgid "Anywhere, with the relay of n0"
+msgstr "En cualquier lugar, con el intermediario de n0"
+
+#: core/src/sync/away.cc
+msgid "Anywhere, with your own relay"
+msgstr "En cualquier lugar, con tu propio intermediario"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/desktop/settings_dialog.cc
 msgid "Appearance"
 msgstr "Apariencia"
+
+#: core/src/sync/away.cc
+msgid "At home your devices find each other by themselves, and nobody else takes part. Elsewhere they need somebody that both can reach, to learn where the other is. That is the relay."
+msgstr "En casa tus dispositivos se encuentran solos, y nadie más participa. En otro lugar necesitan a alguien a quien los dos puedan llegar, para saber dónde está el otro. Ese es el intermediario."
 
 #: core/src/remind.cc
 msgid "At the time"
@@ -490,6 +508,17 @@ msgstr "La sincronización automática está desactivada"
 #: apps/terminal/tui.cc
 msgid "Autosave delay (ms)"
 msgstr "Retraso del autoguardado (ms)"
+
+#: apps/desktop/away_dialog.cc
+#: apps/desktop/devices_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Away from home"
+msgstr "Fuera de casa"
+
+#: apps/desktop/devices_dialog.cc
+#: apps/terminal/devices_panel.cc
+msgid "Away from home: {0}"
+msgstr "Fuera de casa: {0}"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/FindScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Parts.kt
@@ -592,6 +621,7 @@ msgid "Cannot open {0}: {1}"
 msgstr "No se pudo abrir {0}: {1}"
 
 #: core/src/sync/http.cc
+#: core/src/sync/reach.cc
 msgid "Cannot reach your always-on device"
 msgstr "No se pudo conectar con tu dispositivo siempre encendido"
 
@@ -651,6 +681,10 @@ msgstr "No se pudo escribir {0}"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "Change Always-On Device"
 msgstr "Cambiar el dispositivo siempre encendido"
+
+#: apps/desktop/devices_dialog.cc
+msgid "Change..."
+msgstr "Cambiar..."
 
 #: core/src/sync/status.cc
 msgid "Changes to send"
@@ -726,6 +760,7 @@ msgstr "Reloj"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/about_dialog.cc
+#: apps/desktop/away_dialog.cc
 #: apps/desktop/device_dialog.cc
 #: apps/desktop/devices_dialog.cc
 #: apps/desktop/export.cc
@@ -896,6 +931,7 @@ msgid "Connection code"
 msgstr "Código de conexión"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/away_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 #: core/src/sync/auto_sync.cc
@@ -1132,6 +1168,10 @@ msgstr ""
 "Cada dispositivo necesita un código de conexión nuevo. Para obtenerlo: mandua\n"
 "server code usuario@equipo, o \"Agregar otro dispositivo\" en una aplicación conectada."
 
+#: core/src/sync/away.cc
+msgid "Each note is sealed on your device before it leaves, with a key that only your devices have (XChaCha20-Poly1305)."
+msgstr "Cada nota se sella en tu dispositivo antes de salir, con una clave que solo tienen tus dispositivos (XChaCha20-Poly1305)."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 msgid "Edit"
 msgstr "Editar"
@@ -1353,6 +1393,7 @@ msgstr "F6 panel"
 msgid "File path copied"
 msgstr "Se copió la ruta del archivo"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "Find"
@@ -1464,6 +1505,16 @@ msgstr "Ocultar el código"
 msgid "Home"
 msgstr "Inicio"
 
+#: apps/desktop/away_dialog.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "How does this work?"
+msgstr "¿Cómo funciona?"
+
+#: core/src/sync/away.cc
+msgid "How it is encrypted"
+msgstr "Cómo se cifra"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "How many"
 msgstr "Cantidad"
@@ -1552,6 +1603,7 @@ msgid "Invalid hexadecimal field"
 msgstr "Campo hexadecimal no válido"
 
 #: core/src/sync/changes.cc
+#: core/src/sync/reach.cc
 #: core/src/sync/vault.cc
 msgid "Invalid key"
 msgstr "Clave no válida"
@@ -1648,6 +1700,10 @@ msgstr "Queda como {1} en todos tus dispositivos. Las otras {0} van a la papeler
 msgid "It stops receiving your notes. Those already on it stay there, and whoever gets past its screen lock can read them. You can connect it again whenever you want."
 msgstr "Dejará de recibir tus notas. Las que ya tiene seguirán ahí, y quien logre desbloquearlo podrá leerlas. Puedes volver a conectarlo cuando quieras."
 
+#: core/src/sync/away.cc
+msgid "It travels inside two more layers: one that only your always-on device can open (TLS 1.3), and one between both ends of the way (QUIC, by iroh). Both agree on their keys with X25519 and ML-KEM-768, so that not even a quantum computer could open later what somebody keeps today."
+msgstr "Viaja dentro de dos capas más: una que solo tu dispositivo siempre encendido puede abrir (TLS 1.3), y otra entre los dos extremos del camino (QUIC, de iroh). Las dos acuerdan sus claves con X25519 y ML-KEM-768, para que ni una computadora cuántica pueda abrir más adelante lo que alguien guarde hoy."
+
 #: core/src/sync/setup.cc
 msgid "It unlocks your notes if you forget the passphrase. It is shown only now, so keep it somewhere safe."
 msgstr "Te permite desbloquear tus notas si olvidas la frase de contraseña. Solo se muestra esta vez, así que guárdala en un lugar seguro."
@@ -1687,6 +1743,7 @@ msgstr "Jetpack Compose, AndroidX y Kotlin"
 msgid "Keep Mandu'a running?"
 msgstr "¿Seguir en segundo plano?"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "Keep Mine"
@@ -2268,6 +2325,7 @@ msgstr "Sin resultados"
 msgid "No matching notes"
 msgstr "No se encontraron notas"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/desktop/empty_panel.cc
 #: apps/terminal/tui.cc
 msgid "No note is open"
@@ -2302,6 +2360,10 @@ msgstr "No existe esa hora"
 #: apps/terminal/editor.cc
 msgid "No task on this line"
 msgstr "No hay ninguna tarea en esta línea"
+
+#: core/src/sync/away.cc
+msgid "No text and no name of a note. Only how many there are, how big, and when they change."
+msgstr "Ni el texto ni el nombre de ninguna nota. Solo cuántas hay, su tamaño y cuándo cambian."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "No time"
@@ -2341,6 +2403,14 @@ msgid "Not a valid diagram, line {0}"
 msgstr "El diagrama no es válido (línea {0})"
 
 #: core/src/sync/status.cc
+msgid "Not at home"
+msgstr "Fuera de casa"
+
+#: core/src/sync/away.cc
+msgid "Not chosen yet: only at home"
+msgstr "Sin elegir todavía: solo en casa"
+
+#: core/src/sync/status.cc
 msgid "Not connected"
 msgstr "Sin conexión"
 
@@ -2365,6 +2435,7 @@ msgid "Not seen yet"
 msgstr "Aún no se ha visto"
 
 #: apps/android/app/src/main/kotlin/app/mandua/editor/NoteEditor.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/documents.cc
 #: apps/desktop/markdown_view.cc
 #: apps/desktop/task_card.cc
@@ -2442,6 +2513,10 @@ msgstr "No hay tareas para hoy"
 msgid "Nothing is selected"
 msgstr "No hay nada seleccionado"
 
+#: core/src/sync/away.cc
+msgid "Nothing leaves your network. What you write elsewhere stays on that device, and synchronizes when you are back."
+msgstr "Nada sale de tu red. Lo que escribes en otro lugar queda en ese dispositivo, y se sincroniza cuando vuelves."
+
 #: apps/terminal/tui.cc
 msgid "Nothing matches"
 msgstr "Sin resultados"
@@ -2486,6 +2561,11 @@ msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} nota"
 msgid "Now it is {1}, with the links of {0} notes"
 msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} notas"
 
+#: apps/desktop/away_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Now: {0}."
+msgstr "Ahora: {0}."
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
 msgid "Numbered List"
@@ -2520,6 +2600,16 @@ msgstr "En el otro dispositivo, abre \"Conectar un dispositivo siempre encendido
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "On this phone, when they are due"
 msgstr "En este teléfono, cuando venzan"
+
+#: apps/desktop/away_dialog.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Only at Home"
+msgstr "Solo en casa"
+
+#: core/src/sync/away.cc
+msgid "Only at home"
+msgstr "Solo en casa"
 
 #: apps/terminal/tui.cc
 msgid "Only notes can be copied"
@@ -2581,6 +2671,7 @@ msgstr "Abrir carpeta"
 msgid "Open Mandu'a"
 msgstr "Abrir Mandu'a"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "Open Note"
@@ -2647,6 +2738,10 @@ msgstr "Los demás dispositivos conservan su propia papelera."
 #: apps/desktop/settings_dialog.cc
 msgid "Other..."
 msgstr "Otra opción..."
+
+#: core/src/sync/away.cc
+msgid "Others on the way"
+msgstr "Otros en el camino"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
@@ -2846,6 +2941,10 @@ msgstr "Esta es tu clave de recuperación. Solo se muestra esta vez; guárdala e
 #: core/include/mandua/commands.h
 msgid "Redo"
 msgstr "Rehacer"
+
+#: core/src/sync/away.cc
+msgid "Relay"
+msgstr "Intermediario"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 #: apps/desktop/date_dialog.cc
@@ -3347,6 +3446,7 @@ msgstr "Empezar aquí"
 msgid "Start when I log in"
 msgstr "Abrir al iniciar sesión"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 msgid "Step {0}"
 msgstr "Paso {0}"
@@ -3384,6 +3484,7 @@ msgstr "Sincronización"
 
 #: apps/cli/sync_command.cc
 #: core/src/sync/auto_sync.cc
+#: core/src/sync/away.cc
 #: core/src/sync/device_list.cc
 msgid "Synchronization is not set up"
 msgstr "La sincronización no está configurada"
@@ -3515,6 +3616,7 @@ msgstr "Texto"
 msgid "Text in the Centre"
 msgstr "Texto al centro"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 msgid "Text of the task"
 msgstr "Texto de la tarea"
@@ -3567,15 +3669,21 @@ msgid "That task changed"
 msgstr "Esa tarea cambió"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/board.cc
 #: apps/terminal/tui.cc
 msgid "That task is not there any more"
 msgstr "Esa tarea ya no está ahí"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/board.cc
 #: apps/terminal/tui.cc
 msgid "That task is not there any more. What you wrote can be pasted"
 msgstr "Esa tarea ya no está. Lo que escribiste se puede pegar"
+
+#: core/src/sync/away.cc
+msgid "That your devices connect to a relay, or to each other."
+msgstr "Que tus dispositivos se conectan a un intermediario, o entre sí."
 
 #: core/src/pdf.cc
 msgid "The PDF could not be made: {0}"
@@ -3641,6 +3749,10 @@ msgstr "El formato no tiene \"{0}\""
 msgid "The format is not valid JSON"
 msgstr "El formato no es JSON válido"
 
+#: core/src/sync/away.cc
+msgid "The internet address of your devices, when they connect and how much they send. Nothing of what is inside."
+msgstr "La dirección de internet de tus dispositivos, cuándo se conectan y cuánto envían. Nada de lo que va adentro."
+
 #: core/src/sync/self.cc
 msgid "The key of this device is damaged"
 msgstr "La clave de este dispositivo está dañada"
@@ -3661,6 +3773,10 @@ msgstr "El lugar de las notas no es una carpeta"
 #: core/src/sync/setup.cc
 msgid "The passphrases differ"
 msgstr "Las frases de contraseña no coinciden"
+
+#: core/src/sync/away.cc
+msgid "The relay sees the internet address of your devices, when they connect and how much they send. It is run by n0, the makers of iroh, which Mandu'a uses for this."
+msgstr "El intermediario ve la dirección de internet de tus dispositivos, cuándo se conectan y cuánto envían. Lo opera n0, que hace iroh, lo que Mandu'a usa para esto."
 
 #: core/src/table_form.cc
 msgid "The table changed meanwhile. Yours is below it"
@@ -3699,6 +3815,7 @@ msgstr "Esta nota no tiene diagramas"
 msgid "There are no notes yet."
 msgstr "Aún no hay notas."
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "There is more below it. Open its note to see it."
@@ -3805,6 +3922,7 @@ msgstr "Este código ya se usó o tiene más de un día. Abre Agregar otro dispo
 msgid "This computer"
 msgstr "Esta computadora"
 
+#: core/src/sync/away.cc
 #: core/src/sync/devices.cc
 msgid "This device"
 msgstr "Este dispositivo"
@@ -3953,6 +4071,10 @@ msgstr "Pendiente"
 msgid "To do it: mandua connect"
 msgstr "Para hacerlo: mandua connect"
 
+#: core/src/sync/away.cc
+msgid "To find each other over the internet, your devices need a relay: a computer that introduces them. Usually your notes then go straight from one to the other. If they cannot, they pass through the relay, sealed: it cannot read them."
+msgstr "Para encontrarse por internet, tus dispositivos necesitan un intermediario: una computadora que los presenta. Por lo general, tus notas van después directo de uno a otro. Si no se puede, pasan por el intermediario, selladas: no puede leerlas."
+
 #: apps/cli/main.cc
 msgid "To use another one: mandua folder <path>"
 msgstr "Para usar otra: mandua folder <ruta>"
@@ -3995,6 +4117,7 @@ msgstr "Activar o desactivar mouse"
 msgid "Toggle Preview"
 msgstr "Mostrar u ocultar vista previa"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 #: core/include/mandua/commands.h
 msgid "Toggle Sidebar"
 msgstr "Mostrar u ocultar barra lateral"
@@ -4108,6 +4231,12 @@ msgstr "Usar esta carpeta"
 msgid "Use a Code"
 msgstr "Usar un código"
 
+#: apps/desktop/away_dialog.cc
+#: apps/desktop/sync_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Use a Relay"
+msgstr "Usar un intermediario"
+
 #: apps/terminal/setup_panel.cc
 msgid "Use a connection code instead"
 msgstr "Usar un código de conexión"
@@ -4120,6 +4249,7 @@ msgstr "La frase de contraseña debe tener al menos 8 caracteres"
 msgid "Use it on this computer"
 msgstr "Usar en esta computadora"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "Use the Other"
@@ -4165,9 +4295,18 @@ msgstr "No estaba en ninguna carpeta"
 msgid "Was in {0}"
 msgstr "Estaba en {0}"
 
+#: core/src/sync/http.cc
 #: core/src/sync/vault.cc
 msgid "What arrived is damaged, and was not used"
 msgstr "Lo que llegó está dañado y no se usó"
+
+#: core/src/sync/away.cc
+msgid "What each one can see"
+msgstr "Qué puede ver cada uno"
+
+#: core/src/sync/away.cc
+msgid "What they see"
+msgstr "Qué ve"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "What was deleted, to restore or erase it"
@@ -4188,6 +4327,10 @@ msgstr "Dónde exportar"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "While the app is open, and every now and then when it is not"
 msgstr "Con la aplicación abierta y, de vez en cuando, también cerrada"
+
+#: core/src/sync/away.cc
+msgid "Who"
+msgstr "Quién"
 
 #: core/src/recovery_sheet.cc
 msgid "Whoever has it and one of your devices or connection codes can read all your notes."
@@ -4228,6 +4371,10 @@ msgstr "Ajuste de línea"
 #: core/src/tasks_view.cc
 msgid "Yesterday"
 msgstr "Ayer"
+
+#: core/src/sync/away.cc
+msgid "You can change this whenever you want, in Devices, on any of them."
+msgstr "Puedes cambiarlo cuando quieras, en Dispositivos, desde cualquiera de ellos."
 
 #: core/src/sync/status.cc
 msgid "You can go on writing."
@@ -4281,6 +4428,7 @@ msgstr "Quitaste un dispositivo, pero tu dispositivo siempre encendido no lo tie
 msgid "Your always-on device does not know this one. A code connects one device and lasts a day: connect again with a new one"
 msgstr "Tu dispositivo siempre encendido no reconoce a este. Cada código sirve para un solo dispositivo y vence en un día: vuelve a conectarte con uno nuevo"
 
+#: core/include/mandua/sync/remote.h
 #: core/src/sync/http.cc
 msgid "Your always-on device has an earlier version of Mandu'a. Update it first"
 msgstr "Tu dispositivo siempre encendido tiene una versión anterior de Mandu'a. Actualízalo primero"
@@ -4340,6 +4488,10 @@ msgstr "Tu dispositivo siempre encendido envió un nombre de archivo no seguro"
 msgid "Your always-on device sent something that cannot be read"
 msgstr "Tu dispositivo siempre encendido envió algo que no se puede leer"
 
+#: core/src/sync/away.cc
+msgid "Your devices"
+msgstr "Tus dispositivos"
+
 #: apps/desktop/main_frame.cc
 msgid "Your last edits could not be saved. Discard them?"
 msgstr "No se pudieron guardar tus últimos cambios. ¿Quieres descartarlos?"
@@ -4373,9 +4525,17 @@ msgstr "Tu carpeta de notas no está aquí"
 msgid "Your notes stay here and go nowhere else. You can connect another device any day."
 msgstr "Tus notas se guardan aquí y en ningún otro lugar. Puedes conectar otro dispositivo cuando quieras."
 
+#: core/src/sync/status.cc
+msgid "Your notes will synchronize at home, as you chose. If you are there, your always-on device may be off."
+msgstr "Tus notas se sincronizarán en casa, como elegiste. Si estás ahí, tal vez tu dispositivo siempre encendido esté apagado."
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "Your notes, on your devices, encrypted end to end."
 msgstr "Tus notas, en tus dispositivos, con cifrado de extremo a extremo."
+
+#: core/src/sync/away.cc
+msgid "Your notes."
+msgstr "Tus notas."
 
 #: apps/desktop/staying.cc
 msgid "Your other devices stay up to date with this computer while it runs, also with its window closed. To see it again, use its icon beside those of the system, or open it as always. You can change this in the settings."
@@ -4490,6 +4650,10 @@ msgstr "oscuro"
 #: core/src/date_picker.cc
 msgid "days"
 msgstr "días"
+
+#: core/src/sync/away.cc
+msgid "directly, if they can"
+msgstr "directo, si se puede"
 
 #: apps/cli/status_command.cc
 msgid "does not use Mandu'a (mandua agent install adds it)"
@@ -4676,6 +4840,10 @@ msgstr "s conectar"
 #: apps/terminal/tui.cc
 msgid "s sync"
 msgstr "s sincronizar"
+
+#: core/src/sync/away.cc
+msgid "sealed"
+msgstr "sellado"
 
 #: apps/terminal/tui.cc
 msgid "section"
@@ -5230,9 +5398,17 @@ msgstr "←→ listas  f nueva lista"
 msgid "←→ menu  ↑↓ select  ⏎ accept  Esc close"
 msgstr "←→ menú  ↑↓ elegir  ⏎ aceptar  Esc cerrar"
 
+#: apps/terminal/setup_panel.cc
+msgid "↑↓ move  Esc back"
+msgstr "↑↓ mover  Esc volver"
+
 #: apps/terminal/devices_panel.cc
 msgid "↑↓ move  ⏎ rename  d remove  a add  Esc close"
 msgstr "↑↓ mover  ⏎ renombrar  d quitar  a agregar  Esc cerrar"
+
+#: apps/terminal/devices_panel.cc
+msgid "↑↓ move  ⏎ rename  d remove  a add  w away  Esc close"
+msgstr "↑↓ mover  ⏎ renombrar  d quitar  a agregar  w fuera de casa  Esc cerrar"
 
 #: apps/terminal/tui.cc
 msgid "↑↓ select  Tab calendar and time  ⏎ accept  Esc close"

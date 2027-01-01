@@ -7,6 +7,7 @@
 
 #include "mandua/dates.h"
 #include "mandua/language.h"
+#include "mandua/sync/sync.h"
 
 namespace mandua::sync {
 namespace {
@@ -56,6 +57,17 @@ std::string Last(const std::filesystem::path& root, const AutoStatus& status,
   return Tr("Last synchronized: {0}", FullDate({then.day, then.time}));
 }
 
+// Whether somebody chose that nothing goes over the internet.
+bool OnlyAtHome(const std::filesystem::path& root) {
+  try {
+    const auto config = LoadConfig(root);
+    return config && config->server.away.chosen &&
+           config->server.away.relays.empty();
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
 std::string Waiting(const std::filesystem::path& root, bool unreachable) {
   std::size_t count = 0;
   try {
@@ -103,6 +115,11 @@ std::optional<Trouble> Explain(const std::filesystem::path& root,
       trouble.text = {status.error, safe};
       trouble.button = Tr("Connect Again");
       trouble.action = Trouble::Action::kConnect;
+    } else if (status.unreachable && OnlyAtHome(root)) {
+      trouble.title = Tr("Not at home");
+      trouble.text = {Tr("Your notes will synchronize at home, as you chose. "
+                         "If you are there, your always-on device may be off."),
+                      safe + ' ' + Waiting(root, true)};
     } else if (status.unreachable) {
       trouble.title = Tr("Not connected");
       trouble.text = {Tr("Your always-on device does not answer. It may be "

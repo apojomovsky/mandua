@@ -13,6 +13,7 @@
 #include "mandua/notes_folder.h"
 #include "mandua/recovery_sheet.h"
 
+#include "desktop/away_dialog.h"
 #include "desktop/exporter.h"
 #include "desktop/language.h"
 #include "desktop/names.h"
@@ -144,6 +145,11 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
     Swap();
   });
   cancel_ = new wxButton(this, wxID_CANCEL, Tr("Cancel"));
+  home_ = new wxButton(this, wxID_ANY, Tr("Only at Home"));
+  home_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    setup_.Choose(/*relay=*/false);
+    Follow();
+  });
   next_ = new wxButton(this, wxID_OK, Tr("Continue"));
   next_->SetDefault();
   next_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
@@ -161,6 +167,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   buttons->Add(swap_);
   buttons->AddStretchSpacer(1);
   buttons->Add(cancel_, 0, wxRIGHT, Px(this, 8));
+  buttons->Add(home_, 0, wxRIGHT, Px(this, 8));
   buttons->Add(next_);
   const int side = wxLEFT | wxRIGHT;
   auto* sizer = new wxBoxSizer(wxVERTICAL);
@@ -203,6 +210,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
 void SyncDialog::Enter(const sync::SetupState& state) {
   step_ = state.step;
   const bool server = step_ == SetupStep::kServer;
+  const bool away = step_ == SetupStep::kAway;
   const bool done = step_ == SetupStep::kDone;
   const auto told = sync::TextOf(state);
   title_->SetLabel(Utf(told.title));
@@ -217,13 +225,16 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   recovery_page_->Show(step_ == SetupStep::kRecovery);
   recovery_->SetValue(Utf(state.recovery_key));
   if (stay_ != nullptr) stay_->Show(done);
-  swap_->Show(server || state.may_return);
-  swap_->SetLabel(!server     ? Tr("Back")
+  swap_->Show(server || away || state.may_return);
+  home_->Show(away);
+  swap_->SetLabel(away        ? Tr("How does this work?")
+                  : !server   ? Tr("Back")
                   : advanced_ ? Tr("Use a Code")
                               : Tr("Advanced"));
-  cancel_->Show(step_ != SetupStep::kRecovery && !done);
+  cancel_->Show(step_ != SetupStep::kRecovery && !away && !done);
   next_->SetLabel(step_ == SetupStep::kUnlock   ? Tr("Connect")
                   : step_ == SetupStep::kCreate ? Tr("Encrypt and Connect")
+                  : away                        ? Tr("Use a Relay")
                   : done                        ? Tr("Close")
                                                 : Tr("Continue"));
   next_->Enable(step_ != SetupStep::kRecovery || saved_->GetValue());
@@ -237,7 +248,9 @@ void SyncDialog::Enter(const sync::SetupState& state) {
       : step_ == SetupStep::kUnlock   ? static_cast<wxWindow*>(secret_)
       : step_ == SetupStep::kCreate   ? static_cast<wxWindow*>(passphrase_)
       : step_ == SetupStep::kRecovery ? static_cast<wxWindow*>(saved_)
-                                      : static_cast<wxWindow*>(next_);
+      // Neither answer is given by somebody who only pressed Enter.
+      : away ? static_cast<wxWindow*>(swap_)
+             : static_cast<wxWindow*>(next_);
   first->SetFocus();
 }
 
@@ -263,6 +276,9 @@ void SyncDialog::Next() {
       if (!saved_->GetValue()) return;
       setup_.ConfirmSaved();
       break;
+    case SetupStep::kAway:
+      setup_.Choose(/*relay=*/true);
+      break;
     case SetupStep::kDone:
       return Leave();
   }
@@ -271,6 +287,7 @@ void SyncDialog::Next() {
 
 void SyncDialog::Swap() {
   if (busy_) return;
+  if (step_ == SetupStep::kAway) return ShowAwayPage(this, root_);
   if (step_ == SetupStep::kServer) {
     advanced_ = !advanced_;
   } else {
@@ -329,6 +346,7 @@ void SyncDialog::Follow() {
   next_->Enable(!busy_ &&
                 (step_ != SetupStep::kRecovery || saved_->GetValue()));
   swap_->Enable(!busy_);
+  home_->Enable(!busy_);
   cancel_->Enable(state.may_leave);
   if (state.configured && !std::exchange(told_, true)) configured_();
   if (state.step != step_) {

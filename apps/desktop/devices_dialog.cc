@@ -7,8 +7,12 @@
 #include <chrono>
 #include <cmath>
 
+#include "mandua/sync/away.h"
+
+#include "desktop/away_dialog.h"
 #include "desktop/language.h"
 #include "desktop/main_frame.h"
+#include "desktop/names.h"
 #include "desktop/question.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
@@ -24,7 +28,9 @@ constexpr double kTallest = 0.85;
 
 DevicesDialog::DevicesDialog(wxWindow* parent,
                              const std::filesystem::path& root)
-    : wxDialog(parent, wxID_ANY, Tr("Devices")), list_(root, [this] {
+    : wxDialog(parent, wxID_ANY, Tr("Devices")),
+      root_(root),
+      list_(root, [this] {
         // Called on another thread.
         CallAfter([this] {
           Follow();
@@ -45,6 +51,12 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
       });
   dot_ = new wxStaticText(this, wxID_ANY, wxString(wxUniChar(0x25CF)));
   status_ = new wxStaticText(this, wxID_ANY, "");
+  away_ = new wxStaticText(this, wxID_ANY, "");
+  change_ = new wxButton(this, wxID_ANY, Tr("Change..."));
+  NameIt(change_, Tr("Away from home"));
+  change_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    ChangeAway();
+  });
   add_ = new wxButton(this, wxID_ANY, Tr("Add Another Device..."));
   add_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     EndModal(wxID_ADD);
@@ -54,6 +66,8 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
     switch (event.GetKeyCode()) {
       case 'a':
         return EndModal(wxID_ADD);
+      case 'w':
+        return ChangeAway();
       case 'q':
         return EndModal(wxID_CANCEL);
       default:
@@ -73,6 +87,10 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   column->Add(help, 0, wxBOTTOM, Px(this, 14));
   column->Add(rows_, 0, wxEXPAND | wxBOTTOM, Px(this, 14));
   column->Add(state, 0, wxEXPAND | wxBOTTOM, Px(this, 20));
+  auto* away = new wxBoxSizer(wxHORIZONTAL);
+  away->Add(away_, 1, wxALIGN_CENTRE_VERTICAL | wxRIGHT, Px(this, 8));
+  away->Add(change_, 0, wxALIGN_CENTRE_VERTICAL);
+  column->Add(away, 0, wxEXPAND | wxBOTTOM, Px(this, 20));
   column->Add(buttons, 0, wxEXPAND);
   auto* margin = new wxBoxSizer(wxVERTICAL);
   margin->Add(column, 1, wxEXPAND | wxALL, Px(this, 24));
@@ -98,6 +116,11 @@ void DevicesDialog::Follow() {
   // With nothing else to do here, it is what stands out.
   if (count == 1 && state.current) add_->SetDefault();
 
+  const auto away = sync::AwayChoice(root_).State();
+  away_->Show(away.possible);
+  change_->Show(away.possible);
+  away_->SetLabel(Tr("Away from home: {0}", sync::AwayLabel(away.away)));
+
   rows_->SetMinSize(wxSize(-1, 0));
   const int rest = GetSizer()->CalcMin().y + Px(this, 48);
   const int most =
@@ -113,6 +136,12 @@ void DevicesDialog::Follow() {
   rows_->SetMinSize(wxSize(-1, height));
   FitDialog(this);
   CentreOnParent();
+}
+
+void DevicesDialog::ChangeAway() {
+  if (!change_->IsShown()) return;
+  AwayDialog(this, root_).ShowModal();
+  Follow();
 }
 
 void DevicesDialog::Rename(const sync::Device& device) {
