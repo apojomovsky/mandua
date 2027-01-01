@@ -283,9 +283,11 @@ test: build | .build/passwd
 	  ctest --test-dir .build --output-on-failure --no-tests=error -j8 $(if $(TESTS),-R '$(TESTS)')
 
 # With the other compiler: ours has no library for this in the image. Its own build, as it is slower,
-# so the tests that measure time are left out.
+# so the tests that measure time are left out. Only our code goes without optimizing: with Debug the
+# libraries would too, and making a key of a passphrase takes half a minute then.
 coverage: configure | .build/passwd
-	$(DOCKER_RUN) cmake -S . -B .build/coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMANDUA_GUI=OFF \
+	$(DOCKER_RUN) cmake -S . -B .build/coverage -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+	  -DCMAKE_C_FLAGS_RELWITHDEBINFO='-O0 -g' -DCMAKE_CXX_FLAGS_RELWITHDEBINFO='-O0 -g' -DMANDUA_GUI=OFF \
 	  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_FLAGS='--coverage -fprofile-update=atomic -w' \
 	  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DVCPKG_MANIFEST_INSTALL=OFF \
 	  -DVCPKG_INSTALLED_DIR=/workspace/.build/vcpkg_installed \
