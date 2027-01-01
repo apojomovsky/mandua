@@ -13,6 +13,7 @@
 #include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/places.h"
 #include "mandua/qr.h"
 
 #include "terminal/colours.h"
@@ -106,7 +107,8 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
     : root_(root),
       purpose_(purpose),
       host_(std::move(host)),
-      code_input_(Input(&code_, /*hidden=*/true)),
+      // It is seen, as it may be typed from another screen.
+      code_input_(Input(&code_, /*hidden=*/false)),
       secret_input_(Input(&secret_, /*hidden=*/true)),
       // It is seen, as it is chosen now and typed only once.
       passphrase_input_(Input(&passphrase_, /*hidden=*/false)),
@@ -133,7 +135,7 @@ void SetupPanel::Become(Purpose purpose) {
   message_.clear();
   shown_ = false;
   if (purpose_ == Purpose::kShare) Invite();
-  if (purpose_ == Purpose::kPhone || purpose_ == Purpose::kFirst) {
+  if (purpose_ == Purpose::kPhone || purpose_ == Purpose::kComputer) {
     BeginPhone(/*anew=*/false);
   }
   if (purpose_ == Purpose::kAway) {
@@ -154,7 +156,9 @@ void SetupPanel::Become(Purpose purpose) {
 
 void SetupPanel::BeginPhone(bool anew) {
   phone_ = std::make_unique<sync::PhoneConnection>(
-      root_, host_.wake, sync::KdfCost(), sync::PhoneTiming(), anew);
+      root_, host_.wake, sync::KdfCost(), sync::PhoneTiming(), anew,
+      purpose_ == Purpose::kComputer ? sync::Kind::kComputer
+                                     : sync::Kind::kPhone);
   told_ = phone_->State().configured;
   phone_step_ = phone_->State().step;
 }
@@ -171,7 +175,7 @@ std::vector<SetupPanel::Control> SetupPanel::Choices() {
     });
   };
   if (purpose_ == Purpose::kWhich) {
-    return {to(Tr("This One"), Purpose::kFirst),
+    return {to(Tr("This One"), Purpose::kComputer),
             to(Tr("The Other One"), Purpose::kConnect),
             to(Tr("Back"), Purpose::kStart)};
   }
@@ -354,8 +358,18 @@ std::vector<SetupPanel::Control> SetupPanel::PhoneControls(
     case PhoneStep::kRecovery:
       return RecoveryControls(state.recovery_key);
     case PhoneStep::kCode:
-      if (state.link.empty()) {
+      if (state.link.empty() && state.kind == sync::Kind::kPhone) {
         return {button(Tr("New Code"), submit), button(Tr("Cancel"), leave)};
+      }
+      if (state.kind == sync::Kind::kComputer) {
+        // Without a network there is still the long code.
+        return {state.link.empty() ? button(Tr("New Code"), submit)
+                                   : button(Tr("Cancel"), leave),
+                button(Tr("Not on the Same Wi-Fi?"), [this] {
+                  // It goes on sharing the notes meanwhile.
+                  sharing_ = std::move(phone_);
+                  Become(Purpose::kShare);
+                })};
       }
       return {
           button(state.typing ? Tr("Scan It Instead") : Tr("Type It Instead"),
@@ -462,8 +476,12 @@ void SetupPanel::RefreshServer() {
   at_ = std::min(at_, controls_.size() - 1);
 }
 
-// It goes on by itself once it is whole.
+// What is typed goes on by itself once it is whole.
 void SetupPanel::EnterNumber() {
+  if (!phone_ && !server_ && !away_ && !join_ && step_ == SetupStep::kServer &&
+      sync::IsShortCode(code_)) {
+    return Submit();
+  }
   constexpr std::size_t digits = 4;
   if (phone_ && phone_step_ == sync::PhoneStep::kNumber &&
       number_.size() == digits) {
@@ -494,12 +512,6 @@ void SetupPanel::SubmitPhone() {
 
 void SetupPanel::RefreshPhone() {
   const auto state = phone_->State();
-  if (purpose_ == Purpose::kFirst && state.step == sync::PhoneStep::kCode &&
-      !state.busy) {
-    if (!std::exchange(told_, true) && host_.configured) host_.configured();
-    sharing_ = std::move(phone_);
-    return Become(Purpose::kShare);
-  }
   if (state.step != phone_step_) {
     phone_step_ = state.step;
     at_ = 0;
@@ -584,7 +596,62 @@ void SetupPanel::Choose(bool relay) {
   away_->Choose(relay ? sync::PublicRelays() : std::vector<std::string>());
 }
 
+std::vector<SetupPanel::Control> SetupPanel::JoinControls(
+    const sync::ComputerState& state) {
+  using sync::ComputerStep;
+  const auto button = [](std::string label, std::function<void()> press) {
+    return Control{
+        Control::Kind::kButton, std::move(label), nullptr, nullptr, nullptr,
+        std::move(press)};
+  };
+  const auto leave = [this] {
+    Leave();
+  };
+  if (state.step == ComputerStep::kDone) return {button(Tr("Close"), leave)};
+  // What sends the notes is not done by somebody who only pressed Enter.
+  std::vector<Control> controls{button(Tr("Cancel"), leave)};
+  if (!state.busy && !state.error.empty()) {
+    controls.insert(controls.begin(), button(Tr("Type Another Code"), [this] {
+                      join_.reset();
+                      code_.clear();
+                      Become(Purpose::kConnect);
+                    }));
+  } else if (state.step == ComputerStep::kSend) {
+    controls.push_back(button(Tr("Send My Notes"), [this] {
+      Join();
+    }));
+  } else if (state.step == ComputerStep::kTaken) {
+    controls.push_back(button(Tr("Use That One"), [this] {
+      Join();
+    }));
+  }
+  return controls;
+}
+
+void SetupPanel::Join() {
+  join_->Confirm(CurrentPlaces().device_name);
+}
+
+void SetupPanel::RefreshJoin() {
+  const auto state = join_->State();
+  if (state.step != join_step_) {
+    join_step_ = state.step;
+    at_ = 0;
+    if (state.step == sync::ComputerStep::kDone) {
+      if (host_.configured) host_.configured();
+      if (sync::AsksAboutAway(root_)) {
+        join_.reset();
+        return Become(Purpose::kAway);
+      }
+    }
+  }
+  controls_ = JoinControls(state);
+  at_ = std::min(at_, controls_.size() - 1);
+}
+
 bool SetupPanel::Busy() const {
+  // Meanwhile it can be cancelled.
+  if (join_) return false;
   if (phone_) return phone_->State().busy;
   if (server_) {
     const auto state = server_->State();
@@ -595,6 +662,7 @@ bool SetupPanel::Busy() const {
 }
 
 void SetupPanel::Refresh() {
+  if (join_) return RefreshJoin();
   if (phone_) return RefreshPhone();
   if (server_) return RefreshServer();
   if (away_ && chosen_) {
@@ -616,6 +684,7 @@ void SetupPanel::Refresh() {
 }
 
 bool SetupPanel::MayLeave() const {
+  if (join_) return true;
   if (server_) return server_->State().may_leave;
   return phone_ ? phone_->State().may_leave : setup_.State().may_leave;
 }
@@ -671,7 +740,13 @@ void SetupPanel::Submit() {
   }
   switch (step_) {
     case SetupStep::kServer:
-      return setup_.Join(code_);
+      if (!sync::IsShortCode(code_)) return setup_.Join(code_);
+      join_ = std::make_unique<sync::ComputerConnection>(
+          root_, host_.wake, /*itself=*/false, sync::Kind::kComputer);
+      join_->Take(code_);
+      join_step_ = join_->State().step;
+      if (join_step_ == sync::ComputerStep::kConfirm) Join();
+      return Refresh();
     case SetupStep::kUnlock:
       return setup_.Unlock(secret_);
     case SetupStep::kCreate:
@@ -700,7 +775,8 @@ void SetupPanel::Enter() {
     *control.value = !*control.value;
   } else if (control.kind == Control::Kind::kButton) {
     control.press();
-  } else if (controls_[at_ + 1].kind == Control::Kind::kField) {
+  } else if (at_ + 1 < controls_.size() &&
+             controls_[at_ + 1].kind == Control::Kind::kField) {
     Move(1);
   } else {
     Submit();
@@ -752,7 +828,9 @@ void SetupPanel::Paste(std::string text) {
   // Copying may bring the blank lines around it.
   text.erase(0, std::min(text.find_first_not_of(" \n"), text.size()));
   text.resize(std::min(text.find('\n'), text.size()));
-  if (!text.empty()) control.input->OnEvent(Event::Character(std::move(text)));
+  if (text.empty()) return;
+  control.input->OnEvent(Event::Character(std::move(text)));
+  EnterNumber();
 }
 
 void SetupPanel::Point(const ftxui::Mouse& mouse) {
@@ -830,6 +908,11 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
     state.busy = phone.busy;
     state.error = phone.error;
   }
+  const auto join = join_ ? join_->State() : sync::ComputerState();
+  if (join_) {
+    state = {};
+    state.error = join.error;
+  }
   const auto server = server_ ? server_->State() : sync::ServerSetupState();
   if (server_) {
     state = {};
@@ -843,6 +926,7 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
 
   const auto told =
       phone_    ? sync::TextOf(phone)
+      : join_   ? sync::TextOf(join)
       : server_ ? sync::TextOf(server)
       : purpose_ == Purpose::kStart
           ? sync::StepText{Tr(sync::kStartTitle), Tr(sync::kStartHelp)}
@@ -868,6 +952,17 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
   } else if (phone_) {
     if (phone.step == sync::PhoneStep::kRecovery || !phone.link.empty()) {
       rows.push_back(DrawPhone(phone, width, screen_rows));
+      rows.push_back(text(""));
+    }
+  } else if (join_) {
+    if (!join.number.empty()) {
+      rows.push_back(text(join.number) | bold | hcenter);
+      rows.push_back(text(""));
+    }
+    if (join.busy) {
+      rows.push_back(
+          text(join.number.empty() ? Tr("One moment…") : Tr("Waiting...")) |
+          color(Colours().muted));
       rows.push_back(text(""));
     }
   } else if (server_) {

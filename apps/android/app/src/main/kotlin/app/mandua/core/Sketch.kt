@@ -23,7 +23,8 @@ enum class Sketch {
     ComputerApart,
     PhoneApart,
     BeginAgain,
-    CodeFromPhone;
+    CodeFromPhone,
+    ComputersJoined;
 
     val drawing
         get() = Drawing.all.getValue(this)

@@ -211,3 +211,53 @@ TEST_CASE("a code that leads back to the phone is refused", "[sync]") {
     CHECK_FALSE(phone.State().error.empty());
   }
 }
+
+TEST_CASE("a computer connects to another with the code typed", "[sync]") {
+  const auto here = sync::AddressHere();
+  if (here.empty() || here.starts_with("127.")) SKIP("No network here");
+  const TemporaryDirectory one;
+  const TemporaryDirectory other;
+  mandua::WriteFileAtomically(one.Path() / "Garden.md", "# Garden\n");
+  sync::PhoneConnection giver(one.Path(), {}, {1, 8U << 10U}, {},
+                              /*anew=*/false, sync::Kind::kComputer);
+  giver.Create(kPassphrase);
+  REQUIRE(Reaches(giver, sync::PhoneStep::kRecovery));
+  giver.ConfirmSaved();
+  REQUIRE(Reaches(giver, sync::PhoneStep::kCode));
+  CHECK(giver.State().typing);
+  CHECK(TextOf(giver.State()).title == "Type this code on the other computer");
+  const auto code = giver.State().code;
+  CHECK(sync::IsShortCode(code));
+  CHECK_FALSE(sync::IsShortCode(code.substr(1)));
+
+  sync::ComputerConnection taker(other.Path(), {}, /*itself=*/false,
+                                 sync::Kind::kComputer);
+  taker.Take(code);
+  REQUIRE(taker.State().step == Step::kConfirm);
+
+  SECTION("without notes there is nothing to ask") {
+    taker.Confirm("laptop");
+  }
+  SECTION("its notes are not sent without a yes") {
+    mandua::WriteFileAtomically(other.Path() / "Ideas.md", "# Ideas\n");
+    taker.Confirm("laptop");
+    REQUIRE(taker.State().step == Step::kSend);
+    CHECK(giver.State().step == sync::PhoneStep::kCode);
+    taker.Confirm("laptop");
+  }
+  REQUIRE(Reaches(taker, Step::kNumber));
+  REQUIRE(Reaches(giver, sync::PhoneStep::kNumber));
+  CHECK(giver.State().phone == "laptop");
+  const auto number = taker.State().number;
+  giver.Enter(Wrong(number));
+  REQUIRE(Becomes([&] {
+    return !giver.State().error.empty();
+  }));
+  CHECK_FALSE(sync::LoadConfig(other.Path()));
+  giver.Enter(number);
+  REQUIRE(Reaches(taker, Step::kDone));
+  REQUIRE(Reaches(giver, sync::PhoneStep::kDone));
+  Synchronize(one.Path());
+  Synchronize(other.Path());
+  CHECK(std::filesystem::exists(other.Path() / "Garden.md"));
+}

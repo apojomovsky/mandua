@@ -240,6 +240,7 @@ constexpr Told kTold[] = {
     {"phoneApart", Mark("This phone is not connected to the computer")},
     {"beginAgain", Mark("This computer begins again")},
     {"codeFromPhone", Mark("A phone sends a code to a computer")},
+    {"computersJoined", Mark("Two computers with the same notes")},
 };
 static_assert(std::size(kTold) == std::size(kSketches));
 
@@ -294,6 +295,11 @@ std::vector<SketchShape> ShapesOf(Sketch sketch) {
       to.Computer(38, other, Screen::kNotes);
       to.Joined(152, 226);
       to.Phone(236, other, Screen::kNotes);
+      break;
+    case Sketch::kComputersJoined:
+      to.Computer(10, other, Screen::kNotes);
+      to.Joined(124, 196);
+      to.Computer(206, other, Screen::kNotes);
       break;
     case Sketch::kPhoneJoined:
       to.Phone(46, other, Screen::kNotes);

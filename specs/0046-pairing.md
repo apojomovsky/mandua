@@ -42,6 +42,18 @@ What comes from the passphrase is in the memory of the computer from before the 
 the window closes. It is never sent, and neither is the secret half of the lock. The credential
 never leaves the new device, except to the always-on device.
 
+## Another computer
+
+Another computer takes the place of the phone in the same exchange. What is different:
+
+- The code is always typed, so it lasts ten minutes. It goes on by itself once it is whole.
+- It is not asked whose computer shows the code, as whoever types it sees it. If the new one has notes, it
+  asks before they go anywhere.
+- A code that leads back to the same computer is taken. The reason to refuse it is other apps of a phone;
+  in a computer they could read the notes anyway.
+- For one that is not in the same network, *Not on the Same Wi-Fi?* shows the long code of
+  [0021](0021-easy-sync-setup.md), which asks for the passphrase on the new one.
+
 ## The computer that serves
 
 Without an always-on device, the computer runs the same server inside the app, and is the first

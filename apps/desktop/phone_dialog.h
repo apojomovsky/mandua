@@ -19,7 +19,8 @@ namespace mandua::gui {
 class RecoveryPage;
 class SketchPanel;
 
-/** @brief Connects a phone that is beside the computer, step by step. */
+/** @brief Connects a phone or another computer that is beside this one, step by
+ * step. */
 class PhoneDialog : public wxDialog {
  public:
   /** @brief What it is for. */
@@ -28,9 +29,8 @@ class PhoneDialog : public wxDialog {
     kPhone,
     /** @brief A phone, beginning again from this computer. */
     kAnew,
-    /** @brief Only to share the notes of this computer, which it does until it
-     * goes away. */
-    kShare,
+    /** @brief Another computer. */
+    kComputer,
   };
 
   /** @brief Creates the dialog.

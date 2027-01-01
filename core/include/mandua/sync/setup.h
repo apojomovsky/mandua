@@ -97,6 +97,21 @@ inline constexpr const char* kAnewHelp = Mark(
     "Its notes stay. Then you add your other devices again, and the notes of "
     "all are combined. Nothing is deleted.");
 
+/** @brief What is being connected, which the texts name. */
+enum class Kind {
+  /** @brief A phone or a tablet. */
+  kPhone,
+  /** @brief Another computer. */
+  kComputer,
+};
+
+/** @brief Tells whether a text is the whole code that a computer shows for a
+ * device beside it, which is typed or scanned.
+ * @param text What was typed or pasted.
+ * @return True if it is, used or not.
+ */
+[[nodiscard]] bool IsShortCode(std::string_view text);
+
 /** @brief What to do with the code of DeviceCode(); translated by Tr(). */
 inline constexpr const char* kDeviceHelp = Mark(
     "On the other computer, open Mandu'a, choose Devices, I Have a Code, and "

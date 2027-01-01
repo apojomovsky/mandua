@@ -47,6 +47,8 @@ enum class Sketch {
   kBeginAgain,
   /** @brief A code that goes from a phone to a computer. */
   kCodeFromPhone,
+  /** @brief Two computers that are connected. */
+  kComputersJoined,
 };
 
 /** @brief All drawings, in order. */
@@ -59,7 +61,7 @@ inline constexpr Sketch kSketches[] = {
     Sketch::kWhichComputer,      Sketch::kCodeFromComputer,
     Sketch::kComputerSendsNotes, Sketch::kComputerApart,
     Sketch::kPhoneApart,         Sketch::kBeginAgain,
-    Sketch::kCodeFromPhone};
+    Sketch::kCodeFromPhone,      Sketch::kComputersJoined};
 
 /** @brief Width of every drawing, in its own units. */
 inline constexpr int kSketchWidth = 320;

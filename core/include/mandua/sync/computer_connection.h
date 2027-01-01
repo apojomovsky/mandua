@@ -49,6 +49,8 @@ struct ComputerState {
   bool configured = false;
   /** @brief Whether it was connected, and has to be again. */
   bool again = false;
+  /** @brief What this device is. */
+  Kind kind = Kind::kPhone;
 };
 
 /** @brief Gets what to tell the user, the same in every interface.
@@ -57,8 +59,8 @@ struct ComputerState {
  */
 [[nodiscard]] StepText TextOf(const ComputerState& state);
 
-/** @brief Takes a phone through connecting to a computer that is beside it, the
- * other side of PhoneConnection.
+/** @brief Takes a phone, or another computer, through connecting to a computer
+ * that is beside it, the other side of PhoneConnection.
  *
  * What waits is done on another thread, so only the destructor may take some
  * seconds. A method that does not suit the current step does nothing.
@@ -70,10 +72,12 @@ class ComputerConnection {
    * @param changed Told, on another thread, that the state is another; may be
    * empty.
    * @param itself Whether a code of this same device is taken, for the tests.
+   * @param kind What this device is. On a computer the code is typed by whoever
+   * sees it, so it is not asked whose computer it is.
    */
   explicit ComputerConnection(std::filesystem::path root,
                               std::function<void()> changed = {},
-                              bool itself = false);
+                              bool itself = false, Kind kind = Kind::kPhone);
 
   /** @brief Gives up, if it is not connected. */
   ~ComputerConnection();

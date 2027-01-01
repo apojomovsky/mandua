@@ -3035,7 +3035,7 @@ class Tui : public ftxui::ComponentBase {
     mode_ = back_;
     using Wish = DevicesPanel::Wish;
     if (wish == Wish::kPhone) OpenPanel(SetupPanel::Purpose::kPhone);
-    if (wish == Wish::kComputer) OpenPanel(SetupPanel::Purpose::kShare);
+    if (wish == Wish::kComputer) OpenPanel(SetupPanel::Purpose::kComputer);
     if (wish == Wish::kAlwaysOn) OpenPanel(SetupPanel::Purpose::kServer);
     if (wish == Wish::kAway) OpenPanel(SetupPanel::Purpose::kAway);
   }

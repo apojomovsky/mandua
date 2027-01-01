@@ -687,6 +687,7 @@ msgstr "Calendario"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Parts.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 #: apps/desktop/commands.cc
+#: apps/desktop/computer_dialog.cc
 #: apps/desktop/notes_place.cc
 #: apps/desktop/phone_dialog.cc
 #: apps/desktop/server_dialog.cc
@@ -799,6 +800,10 @@ msgid "Change..."
 msgstr "Cambiar..."
 
 #: core/src/sync/computer_connection.cc
+msgid "Changes pass between both while the other computer is on and Mandu'a is running there."
+msgstr "Los cambios pasan entre las dos mientras la otra computadora esté encendida y con Mandu'a abierto."
+
+#: core/src/sync/computer_connection.cc
 msgid "Changes pass between both while your computer is on and Mandu'a is running there."
 msgstr "Los cambios pasan entre ambos mientras tu computadora esté encendida y Mandu'a abierto en ella."
 
@@ -879,6 +884,7 @@ msgstr "Reloj"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/about_dialog.cc
 #: apps/desktop/away_dialog.cc
+#: apps/desktop/computer_dialog.cc
 #: apps/desktop/device_dialog.cc
 #: apps/desktop/devices_dialog.cc
 #: apps/desktop/export.cc
@@ -1015,6 +1021,10 @@ msgstr "Conectar de nuevo"
 #: core/src/sync/pairing.cc
 msgid "Connect an always-on device first, to have one to share"
 msgstr "Para agregar otro dispositivo, primero conecta uno siempre encendido"
+
+#: core/src/sync/phone_connection.cc
+msgid "Connect the other computer"
+msgstr "Conecta la otra computadora"
 
 #: core/src/sync/pairing.cc
 msgid "Connect this computer again first, with a code and the passphrase"
@@ -1243,6 +1253,7 @@ msgstr "Se eliminó {0}. Ctrl+Z la recupera"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/computer_dialog.cc
 #: apps/desktop/device_dialog.cc
 #: apps/desktop/device_rows.cc
 #: apps/desktop/devices_dialog.cc
@@ -1845,6 +1856,10 @@ msgstr "Contiene {0}. No se podrán restaurar en esta computadora."
 #: apps/desktop/main_frame.cc
 msgid "It holds {0}. You can restore it from the trash."
 msgstr "Contiene {0}. Puedes restaurarla desde la papelera."
+
+#: core/src/sync/computer_connection.cc
+msgid "It is asking for it now. So it knows that this is your computer."
+msgstr "Te lo está pidiendo ahora. Así sabe que esta es tu computadora."
 
 #: core/src/sync/computer_connection.cc
 msgid "It is asking for it now. So it knows that this is your phone."
@@ -2665,6 +2680,11 @@ msgstr "No se encontró"
 msgid "Not found: {0}"
 msgstr "No se encontró: {0}"
 
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Not on the Same Wi-Fi?"
+msgstr "¿No están en el mismo Wi-Fi?"
+
 #: apps/desktop/main_frame.cc
 msgid "Not saved"
 msgstr "Sin guardar"
@@ -2836,10 +2856,6 @@ msgstr "Lista numerada"
 msgid "Numbered list"
 msgstr "Lista numerada"
 
-#: core/src/sync/setup.cc
-msgid "On a device that has your notes, choose Devices, Add a Computer. The code that is printed on installing an always-on device goes here too."
-msgstr "En un dispositivo que tenga tus notas, elige Dispositivos, Agregar una computadora. El código que aparece al instalar un dispositivo siempre encendido también va aquí."
-
 #: core/src/recovery_sheet.cc
 msgid "On paper, with your important documents. Not beside your devices, nor among your notes."
 msgstr "En papel, con tus documentos importantes. No junto a tus dispositivos ni entre tus notas."
@@ -2847,6 +2863,14 @@ msgstr "En papel, con tus documentos importantes. No junto a tus dispositivos ni
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "On the Minute"
 msgstr "Avisar a la hora exacta"
+
+#: core/src/sync/computer_connection.cc
+msgid "On the computer with your notes, choose Devices, Add a Computer."
+msgstr "En la computadora que tiene tus notas, elige Dispositivos, Agregar una computadora."
+
+#: core/src/sync/setup.cc
+msgid "On the computer with your notes, choose Devices, Add a Computer. A code of your phone or of an always-on device goes here too."
+msgstr "En la computadora que tiene tus notas, elige Dispositivos, Agregar una computadora. Aquí también va el código de tu teléfono o de un dispositivo siempre encendido."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid ""
@@ -2866,6 +2890,7 @@ msgstr "En la otra computadora, abre Mandu'a, elige Dispositivos, Tengo un códi
 msgid "On this phone, when they are due"
 msgstr "En este teléfono, cuando venzan"
 
+#: apps/desktop/computer_dialog.cc
 #: apps/desktop/phone_dialog.cc
 #: apps/desktop/server_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -3083,10 +3108,6 @@ msgstr "Tu contraseña en ella"
 #: core/include/mandua/commands.h
 msgid "Paste"
 msgstr "Pegar"
-
-#: core/src/sync/setup.cc
-msgid "Paste the code"
-msgstr "Pega el código"
 
 #: apps/desktop/commands.cc
 #: apps/terminal/tui.cc
@@ -3597,8 +3618,14 @@ msgid "Select a note to read it"
 msgstr "Selecciona una nota para leerla"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/computer_dialog.cc
+#: apps/terminal/setup_panel.cc
 msgid "Send My Notes"
 msgstr "Enviar mis notas"
+
+#: core/src/sync/computer_connection.cc
+msgid "Send the notes of this computer too?"
+msgstr "¿Enviar también las notas de esta computadora?"
 
 #: core/src/sync/computer_connection.cc
 msgid "Send the notes of this phone too?"
@@ -3976,8 +4003,8 @@ msgid "Text to the Right"
 msgstr "Texto a la derecha"
 
 #: core/src/sync/setup.cc
-msgid "That code is for a phone. On the other computer, choose Devices, Add a Computer"
-msgstr "Ese código es para un teléfono. En la otra computadora, elige Dispositivos, Agregar una computadora"
+msgid "That code goes in the app: choose Devices, I Have a Code"
+msgstr "Ese código va en la aplicación: elige Dispositivos, Tengo un código"
 
 #: core/src/sync/server_setup.cc
 msgid "That computer already keeps notes for other devices. To join them, get a code from one of those."
@@ -4010,6 +4037,10 @@ msgstr "Eso no es una clave de recuperación"
 #: core/src/sync/http.cc
 msgid "That is not an address"
 msgstr "Eso no es una dirección"
+
+#: core/src/sync/phone_connection.cc
+msgid "That is not the number that the other computer shows"
+msgstr "Ese no es el número que muestra la otra computadora"
 
 #: core/src/sync/phone_connection.cc
 msgid "That is not the number that the phone shows"
@@ -4177,6 +4208,10 @@ msgstr "El número de una computadora se escribe en la otra"
 msgid "The number on the phone is typed on the computer"
 msgstr "El número del teléfono se escribe en la computadora"
 
+#: core/src/sync/phone_connection.cc
+msgid "The other computer went away before it was connected. Here is a new code, to begin again"
+msgstr "La otra computadora se fue antes de conectarse. Aquí tienes un código nuevo para empezar otra vez"
+
 #: apps/cli/sync_command.cc
 msgid "The passphrases differ"
 msgstr "Las frases de contraseña no coinciden"
@@ -4307,6 +4342,10 @@ msgstr ""
 "¿Ya no tienes esa computadora? En la nueva, elige Agregar un teléfono y usa este teléfono."
 
 #: core/src/sync/phone_connection.cc
+msgid "There, open Mandu'a and choose Devices, I Have a Code. Both have to be on the same Wi-Fi."
+msgstr "Allí, abre Mandu'a y elige Dispositivos, Tengo un código. Las dos tienen que estar en el mismo Wi-Fi."
+
+#: core/src/sync/phone_connection.cc
 msgid "There, open Mandu'a and choose Settings, Devices, I Have a Code. Both have to be on the same Wi-Fi."
 msgstr "Ahí, abre Mandu'a y elige Configuración, Dispositivos, Tengo un código. Los dos tienen que estar en el mismo wifi."
 
@@ -4399,8 +4438,16 @@ msgid "This computer is not in a local network"
 msgstr "Esta computadora no está en una red local"
 
 #: core/src/sync/phone_connection.cc
+msgid "This computer is not in a local network. Connect it to the same Wi-Fi as the other one"
+msgstr "Esta computadora no está en una red local. Conéctala al mismo Wi-Fi que la otra"
+
+#: core/src/sync/phone_connection.cc
 msgid "This computer is not in a local network. Connect it to the same Wi-Fi as your phone"
 msgstr "Esta computadora no está en una red local. Conéctala a la misma red Wi-Fi que tu teléfono"
+
+#: core/src/sync/computer_connection.cc
+msgid "This computer would leave its other devices. Its notes stay here, and go to that computer."
+msgstr "Esta computadora dejaría sus otros dispositivos. Sus notas se quedan aquí y van también a esa computadora."
 
 #: core/src/sync/away.cc
 #: core/src/sync/devices.cc
@@ -4656,8 +4703,17 @@ msgid "Turn On"
 msgstr "Activar"
 
 #: core/src/sketch.cc
+msgid "Two computers with the same notes"
+msgstr "Dos computadoras con las mismas notas"
+
+#: core/src/sketch.cc
 msgid "Two computers, and only one has the notes"
 msgstr "Dos computadoras, y solo una tiene las notas"
+
+#: apps/desktop/computer_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Type Another Code"
+msgstr "Escribir otro código"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "Type It"
@@ -4672,9 +4728,18 @@ msgstr "Prefiero escribirlo"
 msgid "Type a date, such as fri 9pm, in 3 days or 14 jan"
 msgstr "Escribe una fecha: vie 21:00, en 3 días o 14 ene"
 
+#: core/src/sync/computer_connection.cc
+#: core/src/sync/setup.cc
+msgid "Type the code"
+msgstr "Escribe el código"
+
 #: core/src/sync/server_setup.cc
 msgid "Type the name or the address of that computer, such as 192.0.2.50"
 msgstr "Escribe el nombre o la dirección de esa computadora, por ejemplo 192.0.2.50"
+
+#: core/src/sync/phone_connection.cc
+msgid "Type the number that the other computer shows"
+msgstr "Escribe el número que muestra la otra computadora"
 
 #: core/src/sync/phone_connection.cc
 msgid "Type the number that the phone shows"
@@ -4686,6 +4751,7 @@ msgstr "Escribe el usuario y la contraseña que tienes en esa computadora"
 
 #: apps/desktop/device_dialog.cc
 #: apps/terminal/setup_panel.cc
+#: core/src/sync/phone_connection.cc
 msgid "Type this code on the other computer"
 msgstr "Escribe este código en la otra computadora"
 
@@ -4696,6 +4762,10 @@ msgstr "Escribe este código en el teléfono"
 #: core/src/recovery_sheet.cc
 msgid "Type this key where it asks for the passphrase."
 msgstr "Escribe esta clave donde pide la frase de contraseña."
+
+#: core/src/sync/computer_connection.cc
+msgid "Type this number on the other computer"
+msgstr "Escribe este número en la otra computadora"
 
 #: core/src/sync/computer_connection.cc
 msgid "Type this number on your computer"
@@ -4765,6 +4835,11 @@ msgstr "Próximas"
 msgid "Use It"
 msgstr "Usarlo"
 
+#: apps/desktop/computer_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Use That One"
+msgstr "Usar esa"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Use This Computer"
 msgstr "Usar esta computadora"
@@ -4787,6 +4862,10 @@ msgstr "La frase de contraseña debe tener al menos 8 caracteres"
 #: apps/desktop/welcome_panel.cc
 msgid "Use it on this computer"
 msgstr "Usar en esta computadora"
+
+#: core/src/sync/computer_connection.cc
+msgid "Use that computer from now on?"
+msgstr "¿Usar esa computadora de ahora en adelante?"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
@@ -4837,6 +4916,11 @@ msgstr "Modo Vim"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Waiting for the number…"
 msgstr "Esperando el número…"
+
+#: apps/desktop/computer_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Waiting..."
+msgstr "Esperando..."
 
 #: core/src/trash_view.cc
 msgid "Was in no folder"
@@ -4921,6 +5005,10 @@ msgstr "Cualquiera que abra este archivo podrá leer tus notas. Guárdalo fuera 
 #: core/src/sync/computer_connection.cc
 msgid "Whoever uses that computer will be able to read the notes of this phone. Nothing was sent yet."
 msgstr "Quien use esa computadora podrá leer las notas de este teléfono. Todavía no se envió nada."
+
+#: core/src/sync/computer_connection.cc
+msgid "Whoever uses the other computer will be able to read the notes of this one. Nothing was sent yet."
+msgstr "Quien use la otra computadora podrá leer las notas de esta. Todavía no se envió nada."
 
 #: apps/terminal/editor.cc
 #: apps/terminal/preview.cc
@@ -5094,6 +5182,10 @@ msgstr "Tu dispositivo siempre encendido envió algo que no se puede leer"
 msgid "Your computer does not answer. See that both are on the same Wi-Fi"
 msgstr "Tu computadora no responde. Comprueba que ambos estén en la misma red Wi-Fi"
 
+#: core/src/sync/phone_connection.cc
+msgid "Your computers are connected"
+msgstr "Tus computadoras están conectadas"
+
 #: core/src/sync/away.cc
 msgid "Your devices"
 msgstr "Tus dispositivos"
@@ -5124,6 +5216,10 @@ msgstr "Se están cifrando tus notas. Espera un momento."
 msgid "Your notes are going to it now. Changes pass between both while this computer is on and Mandu'a is running."
 msgstr "Tus notas ya van hacia él. Los cambios pasan entre ambos mientras esta computadora esté encendida y Mandu'a esté en marcha."
 
+#: core/src/sync/phone_connection.cc
+msgid "Your notes are going to the other one now. Changes pass between both while this computer is on and Mandu'a is running."
+msgstr "Tus notas ya van hacia la otra. Los cambios pasan entre las dos mientras esta computadora esté encendida y con Mandu'a abierto."
+
 #: apps/cli/main.cc
 msgid "Your notes are now those in {0}."
 msgstr "Ahora tus notas son las de {0}."
@@ -5137,8 +5233,8 @@ msgid "Your notes are safe here."
 msgstr "Tus notas están a salvo aquí."
 
 #: core/src/sync/setup.cc
-msgid "Your notes are safe here. On a device that still works, choose Devices, Add a Computer. Then paste its code here."
-msgstr "Tus notas están a salvo aquí. En un dispositivo que todavía funcione, elige Dispositivos, Agregar una computadora. Después pega aquí su código."
+msgid "Your notes are safe here. On a device that still works, choose Devices, Add a Computer. Then type its code here."
+msgstr "Tus notas están a salvo aquí. En un dispositivo que aún funcione, elige Dispositivos, Agregar una computadora. Después escribe aquí su código."
 
 #: core/src/sync/status.cc
 msgid "Your notes are safe on this device."
@@ -5977,6 +6073,10 @@ msgstr "{0} versión"
 #: core/src/note_versions.cc
 msgid "{0} versions"
 msgstr "{0} versiones"
+
+#: core/src/sync/phone_connection.cc
+msgid "{0} wants to connect. If your other computer shows no number, it is not yours that asks: cancel."
+msgstr "{0} quiere conectarse. Si tu otra computadora no muestra ningún número, no es la tuya la que lo pide: cancela."
 
 #: core/src/sync/phone_connection.cc
 msgid "{0} wants to connect. If your phone shows no number, it is not yours that asks: cancel."

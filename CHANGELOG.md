@@ -131,6 +131,8 @@
 - The app for Linux sets up an always-on device by itself: give the address of a computer with Linux and
   SSH, and your user and password there. It needs no Docker, and the devices that were connected go on
   without doing anything.
+- Another computer is connected like a phone: a short code typed there and a number typed back, with the
+  passphrase only on the one that has the notes. For one that is not in the same Wi-Fi there is the long code.
 - Connecting the first device takes less: the passphrase is typed once, and seen; saving the recovery sheet
   is enough to go on; and the number of the phone needs no Enter. Then it asks about away from home.
 - If no other device works any more, a computer can begin again with its notes and the others are added

@@ -116,8 +116,9 @@ TEST_CASE("Colours tell who acts, what works and what does not", "[sketch]") {
   };
   for (const auto sketch : kSketches) {
     INFO(NameOf(sketch));
-    const bool joined =
-        sketch == Sketch::kComputerJoined || sketch == Sketch::kPhoneJoined;
+    const bool joined = sketch == Sketch::kComputerJoined ||
+                        sketch == Sketch::kPhoneJoined ||
+                        sketch == Sketch::kComputersJoined;
     const bool apart =
         sketch == Sketch::kComputerApart || sketch == Sketch::kPhoneApart;
     CHECK(has(sketch, Ink::kAccent) == !joined);

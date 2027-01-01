@@ -66,7 +66,7 @@ thing that they have, never a method.
 
 - **Before connecting** it offers *Add a Phone* and *Add a Computer*, and smaller *I Have a Code* and
   *Add an Always-On Device*. *Add a Computer* asks which of both has the notes: that one chooses the
-  passphrase and shows a code, and the other takes it.
+  passphrase and shows a code, and the other takes it, [as a phone does](0046-pairing.md#another-computer).
 - **Once connected** it lists the devices, with the same two buttons, and what to do away from home. If this
   computer serves the others, it says that it works while this computer is on.
 - Each thing leads back to the list. The phone has it in its settings, and adds phones from a computer.

@@ -16,8 +16,9 @@ namespace {
 
 constexpr const char* kCodeStart = "mandua://";
 
-// Whether it is the code that a computer shows to a phone.
-bool IsForPhone(std::string_view text) {
+}  // namespace
+
+bool IsShortCode(std::string_view text) {
   try {
     static_cast<void>(ReadPairingCode(text));
     return true;
@@ -25,8 +26,6 @@ bool IsForPhone(std::string_view text) {
     return false;
   }
 }
-
-}  // namespace
 
 Setup::Setup(std::filesystem::path root, std::function<void()> changed,
              KdfCost cost)
@@ -74,10 +73,9 @@ void Setup::Join(std::string_view code) {
     by_code_ = true;
     Start(server);
   } catch (const std::exception& error) {
-    Fail(IsForPhone(code)
-             ? Tr("That code is for a phone. On the other computer, choose "
-                  "Devices, Add a Computer")
-             : error.what());
+    Fail(IsShortCode(code) ? Tr("That code goes in the app: choose Devices, I "
+                                "Have a Code")
+                           : error.what());
   }
 }
 
@@ -260,13 +258,13 @@ StepText TextOf(const SetupState& state) {
                 (state.removed ? Tr("It was removed from your devices.") + ' '
                                : std::string()) +
                     Tr("Your notes are safe here. On a device that still "
-                       "works, choose Devices, Add a Computer. Then paste its "
+                       "works, choose Devices, Add a Computer. Then type its "
                        "code here.")};
       }
-      return {Tr("Paste the code"),
-              Tr("On a device that has your notes, choose Devices, Add a "
-                 "Computer. The code that is printed on installing an "
-                 "always-on device goes here too.")};
+      return {Tr("Type the code"),
+              Tr("On the computer with your notes, choose Devices, Add a "
+                 "Computer. A code of your phone or of an always-on device "
+                 "goes here too.")};
     case SetupStep::kUnlock:
       if (state.again) {
         return {Tr("Enter your passphrase once"),

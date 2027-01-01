@@ -323,6 +323,13 @@ shot 26-devices
 # With the keyboard on the list.
 key c
 sleep 1
+text "$MANDUA_PASSPHRASE"
+key Return
+sleep 3
+shot 26-computer
+# It is not in the same network, so it gets the long code.
+key shift+Tab space
+sleep 1
 shot 26-device-hidden
 key Return
 given=$(timeout 5 xclip -selection clipboard -o)
@@ -333,6 +340,8 @@ case $given in
 esac
 key shift+Tab space
 shot 26-device-shown
+key Escape
+sleep 1
 key Escape
 sleep 1
 key Escape

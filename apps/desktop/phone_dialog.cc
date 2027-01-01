@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "desktop/device_dialog.h"
 #include "desktop/language.h"
 #include "desktop/names.h"
 #include "desktop/recovery_page.h"
@@ -31,12 +32,15 @@ std::optional<Sketch> SketchOf(const sync::PhoneState& state) {
     case PhoneStep::kCreate:
       return Sketch::kLocked;
     case PhoneStep::kNumber:
-      return Sketch::kNumberFromPhone;
+      return state.kind == sync::Kind::kComputer ? Sketch::kNumberFromComputer
+                                                 : Sketch::kNumberFromPhone;
     case PhoneStep::kDone:
-      return Sketch::kComputerJoined;
+      return state.kind == sync::Kind::kComputer ? Sketch::kComputersJoined
+                                                 : Sketch::kComputerJoined;
     case PhoneStep::kRecovery:
       return Sketch::kRecoverySheet;
     case PhoneStep::kCode:
+      if (state.kind == sync::Kind::kComputer) return Sketch::kCodeFromComputer;
       break;
   }
   return std::nullopt;
@@ -78,7 +82,9 @@ PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
               Follow();
             });
           },
-          {}, {}, purpose == Purpose::kAnew) {
+          {}, {}, purpose == Purpose::kAnew,
+          purpose == Purpose::kComputer ? sync::Kind::kComputer
+                                        : sync::Kind::kPhone) {
   told_ = connection_.State().configured;
   MatchTitleBar(this);
   // Controls created below inherit it.
@@ -135,6 +141,11 @@ PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
   status_ = new wxStaticText(this, wxID_ANY, "");
   swap_ = new wxButton(this, wxID_ANY, Tr("Type It Instead"));
   swap_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    if (purpose_ == Purpose::kComputer) {
+      // That one reaches further, and lasts longer.
+      DeviceDialog(this, root_).ShowModal();
+      return;
+    }
     connection_.Renew(/*typing=*/!typing_);
     Follow();
   });
@@ -229,8 +240,12 @@ void PhoneDialog::Enter(const sync::PhoneState& state) {
   for (std::size_t at = 17; at < text.size(); at += 18) text[at] = '\n';
   typed_->SetLabel(Utf(text));
   typed_->Show(typing_);
-  swap_->Show(code && !link_.empty());
-  swap_->SetLabel(typing_ ? Tr("Scan It Instead") : Tr("Type It Instead"));
+  // Without a network there is still the long code for another computer.
+  swap_->Show(code && (!link_.empty() || purpose_ == Purpose::kComputer));
+  swap_->SetLabel(
+      purpose_ == Purpose::kComputer
+          ? Tr("Not on the Same Wi-Fi?")
+          : (typing_ ? Tr("Scan It Instead") : Tr("Type It Instead")));
   const bool done = state.step == PhoneStep::kDone;
   cancel_->Show(state.step != PhoneStep::kRecovery && !done);
   next_->Show(state.step != PhoneStep::kRecovery && (!code || link_.empty()));
@@ -302,13 +317,6 @@ void PhoneDialog::Leave() {
 
 void PhoneDialog::Follow() {
   const auto state = connection_.State();
-  // The notes are shared, which is all that was asked for.
-  if (purpose_ == Purpose::kShare && state.step == PhoneStep::kCode) {
-    if (!told_) configured_();
-    told_ = true;
-    if (IsModal()) EndModal(wxID_OK);
-    return;
-  }
   if (state.configured && !std::exchange(told_, true)) configured_();
   if (!step_ || state.step != *step_ || state.link != link_ ||
       state.typing != typing_) {
