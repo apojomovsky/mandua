@@ -16,6 +16,7 @@
 #include "mandua/sync/server_store.h"
 #include "mandua/sync/sync.h"
 
+#include "sync/finder.h"
 #include "sync/http_library.h"
 #include "sync/secret_files.h"
 #include "sync/state.h"
@@ -121,6 +122,8 @@ struct HomeServer::Impl {
   HttpServer http;
   int port = 0;
   std::thread thread;
+  // So that the others find it when its address changes.
+  std::unique_ptr<Beacon> beacon;
 };
 
 HomeServer::HomeServer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {
@@ -128,6 +131,8 @@ HomeServer::HomeServer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {
     http.Serve();
   });
   impl_->http.WaitUntilReady();
+  impl_->beacon =
+      std::make_unique<Beacon>(Fingerprint(impl_->identity), impl_->port);
 }
 
 HomeServer::~HomeServer() {

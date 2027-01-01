@@ -26,6 +26,7 @@
 
 #include "sync/changes.h"
 #include "sync/crypto.h"
+#include "sync/finder.h"
 #include "sync/http_library.h"
 #include "sync/membership.h"
 #include "sync/self.h"
@@ -59,21 +60,6 @@ constexpr auto kBetweenQuestions = std::chrono::milliseconds(300);
 
 char Check(std::string_view bytes) {
   return Hash(bytes, "mandua pairing code").front();
-}
-
-// The four bytes of an address, if it is one of a local network.
-std::optional<std::string> LocalAddress(const std::string& address) {
-  in_addr parsed = {};
-  if (inet_pton(AF_INET, address.c_str(), &parsed) != 1) return std::nullopt;
-  std::string bytes(reinterpret_cast<const char*>(&parsed), kAddressBytes);
-  const auto at = [&bytes](std::size_t i) {
-    return static_cast<unsigned char>(bytes[i]);
-  };
-  const bool local =
-      at(0) == 10 || at(0) == 127 || (at(0) == 172 && at(1) / 16 == 1) ||
-      (at(0) == 192 && at(1) == 168) || (at(0) == 169 && at(1) == 254);
-  if (!local) return std::nullopt;
-  return bytes;
 }
 
 std::string Name(std::string name) {

@@ -11,8 +11,7 @@ memberships of [0040](0040-device-keys.md). What a person sees is in 0038.
 - Whoever has only the code gets nothing of the notes, nor a device in.
 - It is the same whether the computer uses an always-on device or serves the notes itself.
 
-Not included: finding the computer again when its address changes, and the screens. They are the
-next parts of step 4 of 0038.
+Not included: the screens, which are the next part of step 4 of 0038.
 
 ## The code
 
@@ -61,6 +60,20 @@ synchronizing away from home and everything else are the same.
 - A folder that was copied to another computer is not served there.
 - A firewall may keep the others out. Telling that, and how to allow it, belongs to the screens.
 
+### When its address changes
+
+Routers give another address now and then. If a server that is known by the number of a local
+address does not answer there, or somebody else does, the device asks the network where it is, for
+less than a second, before trying a relay.
+
+- The question is a datagram to all of the local network, at the port of the server: 16 random bytes
+  and their hash, with the fingerprint of the server as the key. Only the devices of the user have
+  that, so to others it looks different every time and says nothing of whose it is.
+- The computer answers only to a good one, with another hash, and with less than it was asked.
+- The answer only gives an address. The device connects there as always, accepting only the key that
+  it knows before it sends anything. Once it answered, the new address is kept.
+- Some networks, as those for guests, do not let devices see each other. There only a relay helps.
+
 ## Who could get in the way
 
 | Who | What happens |
@@ -86,3 +99,4 @@ synchronizing away from home and everything else are the same.
 - A code with a letter changed is refused, except one in 256, and then it leads nowhere.
 - A folder is served without another device; one program at a time does it, the next one goes on,
   always at the same port; a copy on another computer is not served.
+- Only who knows a server finds it, and a device goes on with the computer at another address.

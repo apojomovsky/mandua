@@ -16,6 +16,7 @@
 #include "mandua/sync/pairing.h"
 #include "mandua/sync/sync.h"
 
+#include "sync/finder.h"
 #include "test_directory.h"
 
 namespace {
@@ -129,4 +130,46 @@ TEST_CASE("a folder from another computer serves nothing here", "[sync]") {
     places.state = places.state.parent_path();
     return places;
   }());
+}
+
+TEST_CASE("only who knows a server finds it", "[sync]") {
+  const std::string fingerprint(32, '\x17');
+  const std::string here = "127.0.0.1";
+  const TemporaryDirectory folder;
+  // A port that is free for both, most likely.
+  const auto url = sync::HomeServer::Create(folder.Path())->Invite().url;
+  const int port = std::stoi(url.substr(url.rfind(':') + 1));
+  CHECK_FALSE(sync::FindAtHome(fingerprint, port, 60ms, here));
+  {
+    const sync::Beacon beacon(fingerprint, port);
+    CHECK(sync::FindAtHome(fingerprint, port, 3s, here) == here);
+    CHECK_FALSE(sync::FindAtHome(std::string(32, '\x18'), port, 60ms, here));
+    // A second one cannot listen, which is no failure.
+    const sync::Beacon other(fingerprint, port);
+  }
+  CHECK_FALSE(sync::FindAtHome(fingerprint, port, 60ms, here));
+}
+
+TEST_CASE("a device finds the computer again when its address changes",
+          "[sync]") {
+  const auto network = sync::AddressHere();
+  if (network.empty() || network.starts_with("127.")) {
+    SKIP("There is no network here");
+  }
+  const TemporaryDirectory computer;
+  const TemporaryDirectory phone;
+  const auto server = Begin(computer.Path());
+  auto access = server->Invite();
+  const auto port = access.url.substr(access.url.rfind(':'));
+  access.url = "https://" + network + port;
+  sync::Joiner joiner(phone.Path(), access);
+  joiner.Unlock(kPassphrase);
+  joiner.Save();
+
+  auto config = sync::LoadConfig(phone.Path()).value();
+  config.server.url = "https://10.0.2.2" + port;
+  sync::SaveConfig(phone.Path(), config);
+  Synchronize(phone.Path());
+  CHECK(sync::LoadConfig(phone.Path())->server.url ==
+        "https://" + network + port);
 }

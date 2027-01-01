@@ -61,7 +61,8 @@ void CheckIn(const std::filesystem::path& root, Remote& remote,
  */
 bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key);
 
-/** @brief Keeps how the server is found from other networks, as it says now.
+/** @brief Keeps how the server is found from other networks, as it says now,
+ * and its address in this one if it changed.
  * @param root Notes directory; its connection is updated if that changed.
  * @param remote Server to use.
  * @throws std::runtime_error if the server cannot be used.

@@ -314,11 +314,17 @@ bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
 }
 
 void LearnTheWay(const std::filesystem::path& root, Remote& remote) {
+  // After this answer, which only the right one can give.
   const auto away = remote.WhereAway().value_or(Away{});
+  const auto found = remote.FoundAt();
   const std::lock_guard lock(ConfigMutex());
   auto config = LoadConfig(root);
-  if (!config || config->server.away == away) return;
+  if (!config || (config->server.away == away &&
+                  (found.empty() || config->server.url == found))) {
+    return;
+  }
   config->server.away = away;
+  if (!found.empty()) config->server.url = found;
   SaveConfig(root, *config);
 }
 
