@@ -97,7 +97,10 @@ phone is in or the window closes.
 - What goes after the `#` is not sent to the website. The page has no scripts and loads nothing from
   others. Whoever changed it to read the code would still need to be in the same network, before the
   phone, and the number typed on the computer.
-- Without the app, the page says how to get it, and to scan the code again afterwards.
+- Without the app, the page says how to get it, and to scan the code again afterwards. It is
+  `site/connect.html`, in English and Spanish, and the night job publishes it.
+- The file that Android looks for is `/.well-known/assetlinks.json`, in the repository of the website
+  `apojomovsky.github.io`, with the certificates of both keys of `key.lineage`.
 - A link only leads to the question of step 3. It connects nothing by itself, and while the phone
   has a connection it says so and changes nothing.
 - The app has *Connect to My Computer*, which says to point the camera at the code, and takes a
