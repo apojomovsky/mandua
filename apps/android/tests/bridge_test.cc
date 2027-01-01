@@ -10,9 +10,11 @@
 
 #include "mandua/commands.h"
 #include "mandua/dates.h"
+#include "mandua/sketch.h"
 #include "mandua/sync/connection.h"
 
 #include "android/bridge/notebook.h"
+#include "android/bridge/sketches.h"
 #include "android/bridge/units.h"
 #include "test_directory.h"
 #include "test_server.h"
@@ -779,4 +781,19 @@ TEST_CASE("bridge: the form for a table goes step by step") {
   CHECK(phone("read", {{"id", "gone"}})["text"].get<std::string>().starts_with(
       "| "));
   CHECK_THROWS(phone("tableForm", {{"steps", Steps{{{"kind", "fly"}}}}}));
+}
+
+TEST_CASE("bridge: every drawing arrives whole") {
+  const auto all = Json::parse(mandua::android::Sketches());
+  CHECK(all.size() == std::size(mandua::kSketches));
+  for (const auto sketch : mandua::kSketches) {
+    const auto& drawing = all.at(std::string(mandua::NameOf(sketch)));
+    CHECK(drawing["description"] == mandua::DescriptionOf(sketch));
+    CHECK(drawing["shapes"].size() == mandua::ShapesOf(sketch).size());
+  }
+  const auto& base = all["notJoined"]["shapes"][1];
+  CHECK(base["kind"] == "box");
+  CHECK(base["ink"] == "accent");
+  CHECK(base["fill"] == "inside");
+  CHECK(base["width"] == 104);
 }

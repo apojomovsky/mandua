@@ -167,6 +167,18 @@ msgstr "1 semana"
 msgid "A / makes folders, as in work/Plan"
 msgstr "Usa / para crear carpetas, por ejemplo trabajo/Plan"
 
+#: core/src/sketch.cc
+msgid "A computer and a phone that are not connected yet"
+msgstr "Una computadora y un teléfono que todavía no están conectados"
+
+#: core/src/sketch.cc
+msgid "A computer and a phone with the same notes"
+msgstr "Una computadora y un teléfono con las mismas notas"
+
+#: core/src/sketch.cc
+msgid "A computer with a lock"
+msgstr "Una computadora con un candado"
+
 #: core/src/sync/connection.cc
 msgid "A connection code starts with mandua://"
 msgstr "Los códigos de conexión empiezan con mandua://"
@@ -203,6 +215,18 @@ msgstr "Ya existe una carpeta llamada {0}"
 msgid "A note named {0} already exists"
 msgstr "Ya existe una nota llamada {0}"
 
+#: core/src/sketch.cc
+msgid "A phone and a computer with the same notes"
+msgstr "Un teléfono y una computadora con las mismas notas"
+
+#: core/src/sketch.cc
+msgid "A phone points its camera at the code on a computer"
+msgstr "Un teléfono apunta su cámara al código de una computadora"
+
+#: core/src/sketch.cc
+msgid "A phone sends a code to a computer"
+msgstr "Un teléfono envía un código a una computadora"
+
 #: core/src/sync/away.cc
 msgid "A relay has an address such as https://relay.example.org"
 msgstr "Un intermediario tiene una dirección como https://relay.example.org"
@@ -210,6 +234,10 @@ msgstr "Un intermediario tiene una dirección como https://relay.example.org"
 #: core/src/sync/away.cc
 msgid "A relay of your own"
 msgstr "Un intermediario propio"
+
+#: core/src/sketch.cc
+msgid "A sheet of paper with a key"
+msgstr "Una hoja de papel con una llave"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 msgid "A task is due"
@@ -416,6 +444,10 @@ msgstr "Alt+V vista previa"
 #: core/src/sync/away.cc
 msgid "Always-on device"
 msgstr "Dispositivo siempre encendido"
+
+#: core/src/sketch.cc
+msgid "An always-on device between a computer and a phone"
+msgstr "Un dispositivo siempre encendido entre una computadora y un teléfono"
 
 #: core/src/sync/setup.cc
 msgid "An always-on device, such as a small computer at home, keeps an encrypted copy that it cannot read, and passes changes between your devices. Paste the connection code that installing it printed, or that another device shows in Add Another Device."
@@ -2578,6 +2610,14 @@ msgstr "No se encontró la nota: {0}"
 msgid "Notes"
 msgstr "Notas"
 
+#: core/src/sketch.cc
+msgid "Notes go from one computer to the other"
+msgstr "Las notas pasan de una computadora a la otra"
+
+#: core/src/sketch.cc
+msgid "Notes go from the phone to the computer"
+msgstr "Las notas pasan del teléfono a la computadora"
+
 #: apps/desktop/main_frame.cc
 msgid "Notes in {0}"
 msgstr "Notas en {0}"
@@ -3900,6 +3940,10 @@ msgstr "El código no está completo o tiene una letra equivocada. Revísalo"
 msgid "The code leads to a computer of this Wi-Fi, at {0}. Go on only if you see the code on your own computer."
 msgstr "El código lleva a una computadora de esta red Wi-Fi, en {0}. Sigue solo si ves el código en tu propia computadora."
 
+#: core/src/sketch.cc
+msgid "The code on one computer is typed on the other"
+msgstr "El código de una computadora se escribe en la otra"
+
 #: core/src/sync/pairing.cc
 msgid "The computer did not let this device in"
 msgstr "La computadora no dejó entrar a este dispositivo"
@@ -3967,6 +4011,14 @@ msgstr "El lugar de las notas no es una carpeta"
 #: core/src/sync/computer_connection.cc
 msgid "The notes on this phone will also go to that computer, at {0}. Whoever uses it will be able to read them."
 msgstr "Las notas de este teléfono también irán a esa computadora, en {0}. Quien la use podrá leerlas."
+
+#: core/src/sketch.cc
+msgid "The number on one computer is typed on the other"
+msgstr "El número de una computadora se escribe en la otra"
+
+#: core/src/sketch.cc
+msgid "The number on the phone is typed on the computer"
+msgstr "El número del teléfono se escribe en la computadora"
 
 #: apps/cli/sync_command.cc
 #: core/src/sync/phone_connection.cc
@@ -4143,6 +4195,14 @@ msgstr "Este código ya se usó o ha caducado. Pide uno nuevo"
 msgid "This computer"
 msgstr "Esta computadora"
 
+#: core/src/sketch.cc
+msgid "This computer begins again"
+msgstr "Esta computadora empieza de nuevo"
+
+#: core/src/sketch.cc
+msgid "This computer is not connected to the others"
+msgstr "Esta computadora no está conectada con las demás"
+
 #: core/src/sync/home_server.cc
 #: core/src/sync/pairing.cc
 msgid "This computer is not in a local network"
@@ -4250,6 +4310,10 @@ msgstr "Este teléfono"
 #: core/src/sync/computer_connection.cc
 msgid "This phone is connected already"
 msgstr "Este teléfono ya está conectado"
+
+#: core/src/sketch.cc
+msgid "This phone is not connected to the computer"
+msgstr "Este teléfono no está conectado con la computadora"
 
 #: apps/terminal/tui.cc
 msgid "This task can only be ticked in the editor"
@@ -4388,6 +4452,10 @@ msgstr "Vuelve a intentarlo."
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "Turn On"
 msgstr "Activar"
+
+#: core/src/sketch.cc
+msgid "Two computers, and only one has the notes"
+msgstr "Dos computadoras, y solo una tiene las notas"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "Type It"

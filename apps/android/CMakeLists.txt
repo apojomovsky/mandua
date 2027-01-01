@@ -1,6 +1,6 @@
 # The C++ part of the app. Gradle builds the rest and takes the library from here.
 find_package(nlohmann_json CONFIG REQUIRED)
-add_library(mandua_bridge OBJECT bridge/notebook.cc bridge/units.cc)
+add_library(mandua_bridge OBJECT bridge/notebook.cc bridge/sketches.cc bridge/units.cc)
 set_target_properties(mandua_bridge PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(mandua_bridge PUBLIC ..)
 target_link_libraries(mandua_bridge PUBLIC mandua_shared PRIVATE mandua_diagram
