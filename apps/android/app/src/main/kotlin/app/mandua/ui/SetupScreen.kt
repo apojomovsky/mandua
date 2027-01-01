@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -284,10 +285,18 @@ fun SetupScreen(actions: Actions) {
 
 /** The answers on synchronizing away from home. None stands out, as none is advised. */
 @Composable
-private fun AwayButtons(actions: Actions, enabled: Boolean, onChoose: (Boolean) -> Unit) {
+private fun AwayButtons(
+    actions: Actions,
+    enabled: Boolean,
+    onOwn: (() -> Unit)? = null,
+    onChoose: (Boolean) -> Unit,
+) {
     val wide = Modifier.fillMaxWidth().padding(bottom = 8.dp)
     OutlinedButton({ onChoose(true) }, wide, enabled) { Text(tr("Use a Relay")) }
     OutlinedButton({ onChoose(false) }, wide, enabled) { Text(tr("Only at Home")) }
+    if (onOwn != null) {
+        OutlinedButton(onOwn, wide, enabled) { Text(tr("My Own Relay...")) }
+    }
     TextButton({ actions.places.go(Place.AwayPage) }) { Text(tr("How does this work?")) }
 }
 
@@ -297,6 +306,18 @@ fun AwayScreen(actions: Actions) {
     val model = actions.model
     val away by model.away.collectAsState()
     var chosen by remember { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) {
+        NameDialog(
+            tr("Address of your relay"),
+            tr("Use It"),
+            hint = "https://relay.example.org",
+            onDismiss = { asking = false },
+        ) {
+            chosen = true
+            model.useOwnRelay(it)
+        }
+    }
     DisposableEffect(model) {
         model.beginAway()
         onDispose { model.endAway() }
@@ -323,7 +344,7 @@ fun AwayScreen(actions: Actions) {
                     if (state.error.isNotEmpty()) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            AwayButtons(actions, state.possible && !state.busy) { relay ->
+            AwayButtons(actions, state.possible && !state.busy, { asking = true }) { relay ->
                 chosen = true
                 model.chooseAway(relay)
             }

@@ -162,8 +162,8 @@ msgstr "Vence 1 tarea"
 msgid "1 week"
 msgstr "1 semana"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
-#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "A / makes folders, as in work/Plan"
 msgstr "Usa / para crear carpetas, por ejemplo trabajo/Plan"
 
@@ -199,6 +199,14 @@ msgstr "Ya existe una carpeta llamada {0}"
 msgid "A note named {0} already exists"
 msgstr "Ya existe una nota llamada {0}"
 
+#: core/src/sync/away.cc
+msgid "A relay has an address such as https://relay.example.org"
+msgstr "Un intermediario tiene una dirección como https://relay.example.org"
+
+#: core/src/sync/away.cc
+msgid "A relay of your own"
+msgstr "Un intermediario propio"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 msgid "A task is due"
 msgstr "Vence una tarea"
@@ -221,6 +229,7 @@ msgstr "Color de acento"
 msgid "Access token"
 msgstr "Token de acceso"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 #: apps/desktop/date_dialog.cc
@@ -314,6 +323,12 @@ msgstr "Se agregó {0}"
 #: apps/terminal/setup_panel.cc
 msgid "Address"
 msgstr "Dirección"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/away_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Address of your relay"
+msgstr "Dirección de tu intermediario"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "Adds its notes and replaces none"
@@ -509,6 +524,7 @@ msgstr "La sincronización automática está desactivada"
 msgid "Autosave delay (ms)"
 msgstr "Retraso del autoguardado (ms)"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/devices_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -993,6 +1009,7 @@ msgstr "Copia para restaurar:"
 msgid "Could not create a temporary folder for the note"
 msgstr "No se pudo crear una carpeta temporal para la nota"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "Create"
@@ -1506,6 +1523,7 @@ msgstr "Ocultar el código"
 msgid "Home"
 msgstr "Inicio"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -2156,6 +2174,12 @@ msgstr "Se movió a la papelera: {0}"
 msgid "Moved to {0}"
 msgstr "Se movió a {0}"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/away_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "My Own Relay..."
+msgstr "Mi propio intermediario..."
+
 #: apps/terminal/editor.cc
 msgid "NAVIGATE"
 msgstr "NAVEGAR"
@@ -2567,6 +2591,7 @@ msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} nota"
 msgid "Now it is {1}, with the links of {0} notes"
 msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} notas"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Now: {0}."
@@ -2607,6 +2632,7 @@ msgstr "En el otro dispositivo, abre \"Conectar un dispositivo siempre encendido
 msgid "On this phone, when they are due"
 msgstr "En este teléfono, cuando venzan"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -3464,7 +3490,7 @@ msgstr "Paso {0}"
 msgid "Subtitle"
 msgstr "Subtítulo"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 msgid "Such as Pay rent friday 9pm"
 msgstr "Por ejemplo: Pagar el alquiler el viernes 9pm"
 
@@ -3670,6 +3696,10 @@ msgstr "Esa no es la frase de contraseña de tus notas"
 #: core/src/notes_folder.cc
 msgid "That one has much more than notes. Choose a folder inside it"
 msgstr "Esa carpeta tiene mucho más que notas. Elige una que esté dentro de ella"
+
+#: core/src/sync/away.cc
+msgid "That relay does not answer, or does not let you in"
+msgstr "Ese intermediario no responde, o no te deja entrar"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 msgid "That task changed"
@@ -4124,7 +4154,7 @@ msgstr "Activar o desactivar mouse"
 msgid "Toggle Preview"
 msgstr "Mostrar u ocultar vista previa"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
 msgid "Toggle Sidebar"
 msgstr "Mostrar u ocultar barra lateral"
@@ -4229,6 +4259,11 @@ msgstr "Sincronizado. Enviados: {0}"
 msgid "Upcoming"
 msgstr "Próximas"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/terminal/setup_panel.cc
+msgid "Use It"
+msgstr "Usarlo"
+
 #: apps/desktop/notes_place.cc
 msgid "Use This Folder"
 msgstr "Usar esta carpeta"
@@ -4238,6 +4273,7 @@ msgstr "Usar esta carpeta"
 msgid "Use a Code"
 msgstr "Usar un código"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -4261,6 +4297,10 @@ msgstr "Usar en esta computadora"
 #: apps/terminal/task_panel.cc
 msgid "Use the Other"
 msgstr "Usar lo otro"
+
+#: apps/desktop/away_dialog.cc
+msgid "Use the relay \"{0}\""
+msgstr "Usar el intermediario \"{0}\""
 
 #: apps/desktop/notes_place.cc
 msgid "Use this folder"
@@ -4338,6 +4378,10 @@ msgstr "Con la aplicación abierta y, de vez en cuando, también cerrada"
 #: core/src/sync/away.cc
 msgid "Who"
 msgstr "Quién"
+
+#: core/src/sync/away.cc
+msgid "Who has a server on the internet can use a relay there instead, and then nobody else takes part. The guide of Mandu'a says how."
+msgstr "Quien tiene un servidor en internet puede usar allí su propio intermediario, y entonces no participa nadie más. La guía de Mandu'a explica cómo."
 
 #: core/src/recovery_sheet.cc
 msgid "Whoever has it and one of your devices or connection codes can read all your notes."

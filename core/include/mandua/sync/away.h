@@ -1,10 +1,12 @@
 #pragma once
 
+#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -32,6 +34,13 @@ inline constexpr const char* kAwayQuestion =
  * @return Addresses of those of the makers of iroh.
  */
 [[nodiscard]] std::vector<std::string> PublicRelays();
+
+/** @brief Reads the address of a relay that somebody typed.
+ * @param typed Address; `https://` may be missing, and `?token=` may follow.
+ * @return Whole address.
+ * @throws std::invalid_argument if it cannot be one.
+ */
+[[nodiscard]] std::string ReadRelay(std::string_view typed);
 
 /** @brief Gets what was chosen, in a few words.
  * @param away What the server told.
@@ -97,13 +106,22 @@ class AwayChoice {
    */
   void Choose(std::vector<std::string> relays);
 
+  /** @brief Uses a relay of the user for all devices, once it is seen that it
+   * lets this one in. It takes some seconds, and State says what is wrong.
+   * @param typed Its address, as ReadRelay takes it.
+   */
+  void UseOwn(std::string_view typed);
+
  private:
+  void Start(std::vector<std::string> relays, bool check);
+
   const std::filesystem::path root_;
   const std::function<void()> changed_;
   mutable std::mutex mutex_;
   AwayState state_;
   // Shared with the thread that uses it; under the mutex.
   std::shared_ptr<Remote> remote_;
+  std::atomic<bool> leaving_ = false;
   std::thread worker_;
 };
 
