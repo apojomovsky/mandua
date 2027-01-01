@@ -6,12 +6,14 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "mandua/files.h"
 #include "mandua/settings.h"
+#include "mandua/sync/computer_connection.h"
 
 #include "known_server.h"
 #include "test_directory.h"
@@ -376,4 +378,90 @@ TEST_CASE("setup: from the passphrase one can go back to the code") {
   setup.Unlock(kPassphrase);
   CHECK(Wait(setup).step == SetupStep::kDone);
   CHECK_FALSE(setup.State().may_return);
+}
+
+namespace {
+
+// As version 0.1.0 left a folder.
+void Age(const std::filesystem::path& root) {
+  auto config = mandua::sync::LoadConfig(root).value();
+  config.key.joining.clear();
+  config.key.membership.clear();
+  mandua::sync::SaveConfig(root, config);
+}
+
+// Puts a new server where a folder expects the one it knows.
+void Replace(const std::filesystem::path& root, const TestServer& with) {
+  auto config = mandua::sync::LoadConfig(root).value();
+  config.server.url = with.Access().url;
+  mandua::sync::SaveConfig(root, config);
+}
+
+}  // namespace
+
+TEST_CASE("setup: the passphrase of before is not the only way on") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  Found(server, folder.Path());
+  Age(folder.Path());
+  TestServer anew;
+
+  SECTION("the code is asked for if the server is another") {
+    Replace(folder.Path(), anew);
+    Setup setup(folder.Path(), {}, kCheap);
+    REQUIRE(setup.State().step == SetupStep::kUnlock);
+    setup.Unlock(kPassphrase);
+    const auto other = Wait(setup);
+    CHECK(other.step == SetupStep::kServer);
+    CHECK_THAT(other.error, ContainsSubstring("new code"));
+    setup.Join(anew.Code());
+    CHECK(Wait(setup).step == SetupStep::kCreate);
+  }
+  SECTION("one can go to the code at once") {
+    Setup setup(folder.Path(), {}, kCheap);
+    CHECK(setup.State().may_return);
+    setup.Return();
+    CHECK(setup.State().step == SetupStep::kServer);
+  }
+  SECTION("a code is not taken for a passphrase") {
+    Setup setup(folder.Path(), {}, kCheap);
+    setup.Unlock(" " + anew.Code() + "\n");
+    CHECK(Wait(setup).step == SetupStep::kCreate);
+    setup.Create(kPassphrase, kPassphrase);
+    CHECK(Wait(setup).step == SetupStep::kRecovery);
+  }
+}
+
+TEST_CASE("setup: a device that its server does not know connects again") {
+  TestServer server;
+  const TemporaryDirectory folder;
+  Found(server, folder.Path());
+  CHECK_FALSE(mandua::sync::MustConnect(folder.Path()));
+  TestServer anew;
+
+  if (GENERATE(true, false)) {
+    // It was forgotten.
+    mandua::sql::Execute(
+        OpenBeside(server.directory.Path() / "server.sqlite").get(),
+        "DELETE FROM devices");
+    CHECK_THROWS_AS(Synchronize(folder.Path()), mandua::sync::Refused);
+  } else {
+    // The server is another.
+    Replace(folder.Path(), anew);
+    CHECK_THROWS_AS(Synchronize(folder.Path()), mandua::sync::Stranger);
+  }
+  // So a phone takes the code of a computer too.
+  CHECK(mandua::sync::MustConnect(folder.Path()));
+  CHECK(mandua::sync::ComputerConnection(folder.Path()).State().step ==
+        mandua::sync::ComputerStep::kCode);
+  Setup setup(folder.Path(), {}, kCheap);
+  CHECK(setup.State().step == SetupStep::kServer);
+  CHECK(mandua::sync::TextOf(setup.State()).title ==
+        "Connect this device again");
+
+  setup.Join(anew.Code());
+  REQUIRE(Wait(setup).step == SetupStep::kCreate);
+  setup.Create(kPassphrase, kPassphrase);
+  REQUIRE(Wait(setup).step == SetupStep::kRecovery);
+  CHECK_FALSE(mandua::sync::MustConnect(folder.Path()));
 }

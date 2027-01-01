@@ -124,6 +124,12 @@
 - On the desktop, the recovery key is seen whole when you save it.
 - A second server on the same port says that it cannot listen there, instead of taking some of the
   connections of the first.
+- When an always-on device no longer knows a device, or was installed anew, the app goes straight to
+  where the new code is given, and a phone can also use the code that the computer shows. Before, it
+  insisted on the old passphrase.
+- A connection code pasted where the passphrase goes is understood.
+- `mandua server install` asks before making a second always-on device by mistake, tells where yours
+  is, and connects again the notes of this computer.
 
 ## 0.1.1
 

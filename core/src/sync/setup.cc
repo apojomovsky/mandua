@@ -11,6 +11,11 @@
 #include "mandua/sync/joiner.h"
 
 namespace mandua::sync {
+namespace {
+
+constexpr const char* kCodeStart = "mandua://";
+
+}  // namespace
 
 Setup::Setup(std::filesystem::path root, std::function<void()> changed,
              KdfCost cost)
@@ -20,8 +25,10 @@ Setup::Setup(std::filesystem::path root, std::function<void()> changed,
       joiner_ = std::make_unique<Joiner>(root_, *access);
       state_.step = SetupStep::kUnlock;
       state_.again = true;
+      state_.may_return = true;
     }
     state_.removed = WasRemoved(root_);
+    state_.forgotten = WasForgotten(root_);
   } catch (const std::exception&) {
     // Whoever shows it reads the same, and tells it.
     state_ = {};
@@ -112,6 +119,16 @@ void Setup::Keep(SetupState& next, std::string recovery) {
 
 void Setup::Unlock(std::string secret) {
   if (!At(SetupStep::kUnlock)) return;
+  // The code was pasted where the passphrase goes.
+  if (secret.find(kCodeStart) != std::string::npos) {
+    {
+      const std::lock_guard lock(mutex_);
+      state_.step = SetupStep::kServer;
+      state_.again = false;
+      state_.may_return = false;
+    }
+    return Join(secret);
+  }
   Run(
       [this, secret = std::move(secret)](SetupState& next) {
         joiner_->Unlock(secret);
@@ -123,9 +140,9 @@ void Setup::Unlock(std::string secret) {
 void Setup::Return() {
   const std::lock_guard lock(mutex_);
   if (state_.busy || !state_.may_return) return;
-  const bool removed = state_.removed;
-  state_ = {};
-  state_.removed = removed;
+  const SetupState before = std::exchange(state_, {});
+  state_.removed = before.removed;
+  state_.forgotten = before.forgotten;
 }
 
 void Setup::Create(std::string passphrase, std::string_view repeated) {
@@ -205,6 +222,12 @@ void Setup::Run(std::function<void(SetupState&)> work, bool may_leave) {
       next.step = SetupStep::kServer;
       next.again = false;
       next.may_return = false;
+    } catch (const Stranger& error) {
+      next = before;
+      next.error = error.what();
+      next.step = SetupStep::kServer;
+      next.again = false;
+      next.may_return = false;
     } catch (const std::exception& error) {
       next = before;
       next.error = error.what();
@@ -226,6 +249,13 @@ StepText TextOf(const SetupState& state) {
                    "received. Its notes are still here. To synchronize again, "
                    "open Add Another Device on one of the others, and paste "
                    "here the code that it shows.")};
+      }
+      if (state.forgotten) {
+        return {Tr("Connect this device again"),
+                Tr("Your always-on device does not know this one any more, or "
+                   "is a new one. Your notes are still here. Open Add Another "
+                   "Device on one that is connected, and paste here the code "
+                   "that it shows.")};
       }
       return {
           Tr("Connect your always-on device"),

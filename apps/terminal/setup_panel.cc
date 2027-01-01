@@ -234,7 +234,9 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
           field(Tr("Passphrase or recovery key"), secret_input_, &secret_),
           button(Tr("Connect"), submit)};
       if (state.may_return) {
-        controls.push_back(button(Tr("Back"), [this] {
+        const auto label =
+            state.again ? Tr("Use a connection code instead") : Tr("Back");
+        controls.push_back(button(label, [this] {
           setup_.Return();
           secret_.clear();
         }));

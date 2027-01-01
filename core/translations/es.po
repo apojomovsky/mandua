@@ -4706,6 +4706,10 @@ msgstr "Tu dispositivo siempre encendido no responde. Puede estar apagado, o qui
 msgid "Your always-on device does not know of a device that was removed. Was it restored from a backup? Remove that device again, and use a new code"
 msgstr "Quitaste un dispositivo, pero tu dispositivo siempre encendido no lo tiene registrado. ¿Se restauró desde un respaldo? Vuelve a quitar ese dispositivo y usa un código nuevo"
 
+#: core/src/sync/setup.cc
+msgid "Your always-on device does not know this one any more, or is a new one. Your notes are still here. Open Add Another Device on one that is connected, and paste here the code that it shows."
+msgstr "Tu dispositivo siempre encendido ya no conoce a este, o es uno nuevo. Tus notas siguen aquí. Abre Agregar otro dispositivo en uno que esté conectado y pega aquí el código que muestra."
+
 #: core/src/sync/http.cc
 msgid "Your always-on device does not know this one. A code connects one device and lasts a day: connect again with a new one"
 msgstr "Tu dispositivo siempre encendido no reconoce a este. Cada código sirve para un solo dispositivo y vence en un día: vuelve a conectarte con uno nuevo"

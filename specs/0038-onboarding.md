@@ -143,6 +143,17 @@ phone is in or the window closes.
 
 `gui_login.sh` checks it on Linux, with several apps started at once. Windows is tried in Wine.
 
+## Connecting again
+
+A device that was connected never reaches a place with no way on:
+
+- The server may not know it any more, or be another that was installed in its place. The apps then
+  go to where a new code is given, and say why. So does the command line.
+- Where the passphrase of before is asked for, a code can be given instead, and one that was pasted
+  there is taken as a code.
+- In both cases a phone also takes the code that a computer shows, as one that was removed does. The
+  first synchronization that works again ends that.
+
 ## The recovery sheet
 
 The recovery key is shown once, when the notes are first encrypted. *Save Recovery Sheet...*, beside

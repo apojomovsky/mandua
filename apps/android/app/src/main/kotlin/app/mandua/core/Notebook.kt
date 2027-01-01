@@ -544,6 +544,8 @@ data class SetupState(
     val mayLeave: Boolean = true,
     /** Whether one can go back to the code. */
     val mayReturn: Boolean = false,
+    /** Whether it was connected with an earlier version. */
+    val again: Boolean = false,
     val error: String = "",
     val recoveryKey: String = "",
     /** What is typed on the computer. */

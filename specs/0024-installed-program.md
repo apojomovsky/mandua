@@ -20,10 +20,13 @@ folder of its own by default. This changes all three.
 
 ## 2. Commands finish the job
 
-- Updating a server says that nothing changed for the devices and that there is
-  nothing to do. It does not print the code; `code` does.
+- Updating a server says that the devices go on by themselves, and that one that needs
+  something says so. It does not print the code; `code` does.
 - Installing one offers to connect the notes of this computer, without pasting the
-  code. The code is printed for other devices.
+  code, also if they were connected to another. The code is printed for other devices.
+- Without the name of a computer it is for this one. If the notes of this one have
+  theirs elsewhere, it says where and how to update that one, and asks before making a
+  second. Without a terminal it stops, unless `--yes` is given.
 - Installing an agent offers to add Mandu'a to Claude Code, on the computer where
   the agent runs. If it is not there, what to do is printed under the name of that
   computer. An entry that already points at the same place is left alone; another is

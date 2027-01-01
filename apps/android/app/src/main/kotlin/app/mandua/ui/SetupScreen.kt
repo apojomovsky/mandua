@@ -287,7 +287,7 @@ fun SetupScreen(actions: Actions) {
                     },
                     enabled = !state.busy,
                 ) {
-                    Text(tr("Back"))
+                    Text(if (state.again) tr("Use a Code") else tr("Back"))
                 }
             }
             Spacer(Modifier.weight(1f))

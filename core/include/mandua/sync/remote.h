@@ -48,6 +48,13 @@ class Refused : public std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
+/** @brief Somebody else answers where the server was, as if it was installed
+ * anew. Nothing was sent to them. */
+class Stranger : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 /** @brief The server refuses this device, which another one removed. */
 class Removed : public Refused {
  public:
