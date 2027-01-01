@@ -13,6 +13,7 @@
 #include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/qr.h"
 
 #include "terminal/colours.h"
 
@@ -73,6 +74,31 @@ Element Text(std::string_view text, int width) {
   return ftxui::vbox(std::move(lines));
 }
 
+// Two rows of squares in each line of text. Dark on light whatever the theme,
+// as some cameras do not read the reverse.
+Element Squares(const QrCode& code) {
+  const int from = -kQrMargin;
+  const int to = code.Size() + kQrMargin;
+  ftxui::Elements lines;
+  for (int y = from; y < to; y += 2) {
+    std::string line;
+    for (int x = from; x < to; ++x) {
+      const bool above = !code.IsDark(x, y);
+      const bool below = y + 1 < to && !code.IsDark(x, y + 1);
+      line += above ? (below ? "█" : "▀") : (below ? "▄" : " ");
+    }
+    auto row = ftxui::text(std::move(line));
+    // Without colours the letters are usually the light ones.
+    if (UsedPalette() != Palette::kNone) {
+      row = row | ftxui::color(ftxui::Color::White) |
+            ftxui::bgcolor(ftxui::Color::Black);
+    }
+    lines.push_back(std::move(row));
+  }
+  return ftxui::hbox(
+      {ftxui::filler(), ftxui::vbox(std::move(lines)), ftxui::filler()});
+}
+
 }  // namespace
 
 SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
@@ -87,6 +113,7 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
       passphrase_input_(Input(&passphrase_, /*hidden=*/true)),
       repeated_input_(Input(&repeated_, /*hidden=*/true)),
       relay_input_(Input(&relay_, /*hidden=*/false)),
+      number_input_(Input(&number_, /*hidden=*/false)),
       // FTXUI shows no cursor in an empty field, so this takes its place.
       empty_(ftxui::Renderer([] {
         auto cursor = ftxui::text(" ") | ftxui::focusCursorBarBlinking;
@@ -109,6 +136,11 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
     }
   }
   if (purpose_ == Purpose::kShare) Invite();
+  if (purpose_ == Purpose::kPhone) {
+    phone_ = std::make_unique<sync::PhoneConnection>(root, host_.wake);
+    told_ = phone_->State().configured;
+    phone_step_ = phone_->State().step;
+  }
   if (purpose_ == Purpose::kAway) {
     away_ = std::make_unique<sync::AwayChoice>(root, host_.wake);
   }
@@ -178,6 +210,7 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
             button(Tr("Close"), leave)};
   }
   if (purpose_ == Purpose::kAway) return AwayControls();
+  if (phone_) return PhoneControls(phone_->State());
   const auto swap = [this] {
     advanced_ = !advanced_;
     at_ = 0;
@@ -231,6 +264,124 @@ std::vector<SetupPanel::Control> SetupPanel::Controls(
   return {button(Tr("Close"), leave)};
 }
 
+std::vector<SetupPanel::Control> SetupPanel::PhoneControls(
+    const sync::PhoneState& state) {
+  using Kind = Control::Kind;
+  using sync::PhoneStep;
+  const auto field = [](std::string label, ftxui::Component input,
+                        std::string* text) {
+    return Control{Kind::kField, std::move(label), std::move(input),
+                   text,         nullptr,          {}};
+  };
+  const auto button = [](std::string label, std::function<void()> press) {
+    return Control{Kind::kButton, std::move(label), nullptr,
+                   nullptr,       nullptr,          std::move(press)};
+  };
+  const auto submit = [this] {
+    SubmitPhone();
+  };
+  const auto leave = [this] {
+    Leave();
+  };
+  switch (state.step) {
+    case PhoneStep::kUnlock:
+      return {field(Tr("Passphrase or recovery key"), secret_input_, &secret_),
+              button(Tr("Continue"), submit), button(Tr("Cancel"), leave)};
+    case PhoneStep::kCreate:
+      return {field(Tr("Passphrase"), passphrase_input_, &passphrase_),
+              field(Tr("Repeat the passphrase"), repeated_input_, &repeated_),
+              button(Tr("Continue"), submit), button(Tr("Cancel"), leave)};
+    case PhoneStep::kRecovery:
+      return {button(Tr("Save Recovery Sheet"),
+                     [this] {
+                       SaveSheet();
+                     }),
+              button(Tr("Copy"),
+                     [this] {
+                       Copy(phone_->State().recovery_key);
+                     }),
+              Control{Kind::kToggle,
+                      Tr("I saved the recovery key"),
+                      nullptr,
+                      nullptr,
+                      &saved_,
+                      {}},
+              button(Tr("Continue"), submit)};
+    case PhoneStep::kCode:
+      if (state.link.empty()) {
+        return {button(Tr("New Code"), submit), button(Tr("Cancel"), leave)};
+      }
+      return {
+          button(state.typing ? Tr("Scan It Instead") : Tr("Type It Instead"),
+                 [this, typing = state.typing] {
+                   phone_->Renew(!typing);
+                 }),
+          button(Tr("Cancel"), leave)};
+    case PhoneStep::kNumber:
+      return {field(Tr("Number"), number_input_, &number_),
+              button(Tr("Connect"), submit), button(Tr("Cancel"), leave)};
+    case PhoneStep::kDone:
+      break;
+  }
+  return {button(Tr("Close"), leave)};
+}
+
+void SetupPanel::SubmitPhone() {
+  using sync::PhoneStep;
+  message_.clear();
+  switch (phone_step_) {
+    case PhoneStep::kUnlock:
+      return phone_->Unlock(secret_);
+    case PhoneStep::kCreate:
+      return phone_->Create(passphrase_, repeated_);
+    case PhoneStep::kRecovery:
+      return saved_ ? phone_->ConfirmSaved() : Leave();
+    case PhoneStep::kCode:
+      return phone_->Renew(phone_->State().typing);
+    case PhoneStep::kNumber:
+      return phone_->Enter(number_);
+    case PhoneStep::kDone:
+      return;
+  }
+}
+
+void SetupPanel::RefreshPhone() {
+  const auto state = phone_->State();
+  if (state.step != phone_step_) {
+    phone_step_ = state.step;
+    at_ = 0;
+    cursor_ = 0;
+    number_.clear();
+    message_.clear();
+  }
+  controls_ = PhoneControls(state);
+  at_ = std::min(at_, controls_.size() - 1);
+  if (state.configured && !std::exchange(told_, true) && host_.configured) {
+    host_.configured();
+  }
+}
+
+Element SetupPanel::DrawPhone(const sync::PhoneState& state, int width,
+                              int rows) {
+  using namespace ftxui;  // NOLINT(google-build-using-namespace)
+  if (state.step == sync::PhoneStep::kRecovery) {
+    return Text(state.recovery_key, width) | bold;
+  }
+  if (state.link.empty()) return emptyElement();
+  if (state.typing) return Text(state.code, width) | bold;
+  const QrCode code(state.link);
+  const int side = code.Size() + 2 * kQrMargin;
+  // Around it are the border, the title, the explanation and the buttons.
+  constexpr int around = 12;
+  if (side > width || (side + 1) / 2 + around > rows) {
+    return Text(Tr("The code does not fit here. Make the window larger, or "
+                   "type it instead."),
+                width) |
+           color(Colours().warning);
+  }
+  return Squares(code);
+}
+
 std::vector<SetupPanel::Control> SetupPanel::AwayControls() {
   const auto button = [](std::string label, std::function<void()> press) {
     return Control{
@@ -279,10 +430,12 @@ void SetupPanel::Choose(bool relay) {
 }
 
 bool SetupPanel::Busy() const {
+  if (phone_) return phone_->State().busy;
   return away_ ? away_->State().busy : setup_.State().busy;
 }
 
 void SetupPanel::Refresh() {
+  if (phone_) return RefreshPhone();
   if (away_ && chosen_) {
     const auto state = away_->State();
     if (!state.busy && state.error.empty()) closed_ = true;
@@ -302,16 +455,15 @@ void SetupPanel::Refresh() {
 }
 
 bool SetupPanel::MayLeave() const {
-  return setup_.State().may_leave;
+  return phone_ ? phone_->State().may_leave : setup_.State().may_leave;
 }
 
 void SetupPanel::Leave() {
   if (MayLeave()) {
     closed_ = true;
   } else {
-    message_ = setup_.State().busy
-                   ? Tr("Your notes are being encrypted, one moment.")
-                   : Tr("Save the recovery key first, and say so below.");
+    message_ = Busy() ? Tr("Your notes are being encrypted, one moment.")
+                      : Tr("Save the recovery key first, and say so below.");
   }
 }
 
@@ -329,16 +481,18 @@ void SetupPanel::Copy(const std::string& text) {
 void SetupPanel::SaveSheet() {
   if (!host_.sheet) return;
   try {
-    message_ = Tr("Saved to {0}",
-                  ShortPath(host_.sheet(setup_.State().recovery_key))) +
-               ". " +
-               Tr("Print it and keep it on paper. Then delete the file.");
+    message_ =
+        Tr("Saved to {0}",
+           ShortPath(host_.sheet(phone_ ? phone_->State().recovery_key
+                                        : setup_.State().recovery_key))) +
+        ". " + Tr("Print it and keep it on paper. Then delete the file.");
   } catch (const std::exception& error) {
     message_ = error.what();
   }
 }
 
 void SetupPanel::Submit() {
+  if (phone_) return SubmitPhone();
   message_.clear();
   if (away_) {
     chosen_ = true;
@@ -423,7 +577,7 @@ bool SetupPanel::OnEvent(Event event) {
 void SetupPanel::Paste(std::string text) {
   Refresh();
   const Control& control = controls_[at_];
-  if (control.kind != Control::Kind::kField || setup_.State().busy) return;
+  if (control.kind != Control::Kind::kField || Busy()) return;
   // Copying may bring the blank lines around it.
   text.erase(0, std::min(text.find_first_not_of(" \n"), text.size()));
   text.resize(std::min(text.find('\n'), text.size()));
@@ -497,12 +651,18 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
     state.busy = away.busy;
     state.error = away.error;
   }
+  const auto phone = phone_ ? phone_->State() : sync::PhoneState();
+  if (phone_) {
+    state = {};
+    state.busy = phone.busy;
+    state.error = phone.error;
+  }
   const bool share = purpose_ == Purpose::kShare;
   // Inside the border and a blank on each side.
   const int room = std::max(columns - 6, 20);
   const int width = std::min(share && shown_ ? kWideWidth : kWidth, room);
 
-  const auto told = sync::TextOf(state);
+  const auto told = phone_ ? sync::TextOf(phone) : sync::TextOf(state);
   Elements rows{text(share ? Tr("Add another device") : told.title) | bold |
                     color(Colours().accent),
                 text(""),
@@ -517,6 +677,11 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
                    : shown_ ? Text(invited.code, width) | bold
                             : text("mandua://••••••••") | bold);
     rows.push_back(text(""));
+  } else if (phone_) {
+    if (phone.step == sync::PhoneStep::kRecovery || !phone.link.empty()) {
+      rows.push_back(DrawPhone(phone, width, screen_rows));
+      rows.push_back(text(""));
+    }
   } else if (state.step == SetupStep::kRecovery) {
     rows.push_back(Text(state.recovery_key, width) | bold);
     rows.push_back(text(""));
@@ -560,7 +725,8 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
   const std::string& problem = message_.empty() ? state.error : message_;
   if (state.busy || !problem.empty()) {
     rows.push_back(text(""));
-    rows.push_back(state.busy ? text(Tr("Contacting your device…")) |
+    rows.push_back(state.busy ? text(phone_ ? Tr("One moment…")
+                                            : Tr("Contacting your device…")) |
                                     color(Colours().muted)
                               : Text(problem, width) | color(Colours().accent));
   }

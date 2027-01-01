@@ -4,6 +4,10 @@ find_package(httplib CONFIG REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
+if(NOT ANDROID)
+  # Only computers show codes.
+  find_package(unofficial-nayuki-qr-code-generator CONFIG REQUIRED)
+endif()
 find_path(DTL_INCLUDE_DIRS "dtl/dtl.hpp" REQUIRED)
 # Versions as installed by vcpkg; test and build tools are left out.
 file(GLOB packages RELATIVE "${VCPKG_INSTALLED_DIR}/vcpkg/info"
@@ -56,6 +60,10 @@ target_include_directories(mandua_core PUBLIC include PRIVATE "${CMAKE_CURRENT_B
 target_include_directories(mandua_core SYSTEM PRIVATE ${DTL_INCLUDE_DIRS})
 target_compile_features(mandua_core PUBLIC cxx_std_20)
 target_link_libraries(mandua_core PRIVATE unofficial::sqlite3::sqlite3 md4c::md4c)
+if(NOT ANDROID)
+  target_sources(mandua_core PRIVATE src/qr.cc)
+  target_link_libraries(mandua_core PRIVATE unofficial::nayuki-qr-code-generator::nayuki-qr-code-generator)
+endif()
 if(MSVC)
   target_compile_options(mandua_core PRIVATE /W4 /WX)
 else()
@@ -93,6 +101,9 @@ target_compile_features(mandua_shared INTERFACE cxx_std_20)
 target_link_libraries(mandua_shared PUBLIC Threads::Threads
                       PRIVATE unofficial-sodium::sodium unofficial::sqlite3::sqlite3 md4c::md4c
                               httplib::httplib OpenSSL::SSL OpenSSL::Crypto)
+if(NOT ANDROID)
+  target_link_libraries(mandua_shared PRIVATE unofficial::nayuki-qr-code-generator::nayuki-qr-code-generator)
+endif()
 if(UNIX AND NOT APPLE AND NOT ANDROID)
   target_link_options(mandua_shared PRIVATE
                       "LINKER:--exclude-libs,ALL,-Bsymbolic-functions,--no-undefined")

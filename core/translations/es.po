@@ -614,8 +614,10 @@ msgstr "Calendario"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 #: apps/desktop/commands.cc
 #: apps/desktop/notes_place.cc
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/desktop/table_dialog.cc
+#: apps/terminal/setup_panel.cc
 #: apps/terminal/table_panel.cc
 msgid "Cancel"
 msgstr "Cancelar"
@@ -795,6 +797,8 @@ msgstr "Reloj"
 #: apps/desktop/devices_dialog.cc
 #: apps/desktop/export.cc
 #: apps/desktop/main_frame.cc
+#: apps/desktop/phone_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/desktop/settings_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/desktop/task_card.cc
@@ -897,6 +901,7 @@ msgid "Compiler"
 msgstr "Compilador"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Connect"
@@ -905,6 +910,14 @@ msgstr "Conectar"
 #: core/src/sync/status.cc
 msgid "Connect Again"
 msgstr "Conectar de nuevo"
+
+#: apps/desktop/phone_dialog.cc
+msgid "Connect My Phone"
+msgstr "Conectar mi teléfono"
+
+#: core/include/mandua/commands.h
+msgid "Connect My Phone..."
+msgstr "Conectar mi teléfono..."
 
 #: core/src/sync/status.cc
 msgid "Connect again"
@@ -986,6 +999,7 @@ msgid "Contents"
 msgstr "Índice"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Continue"
@@ -1009,7 +1023,7 @@ msgstr "Copiado"
 #: apps/desktop/about_dialog.cc
 #: apps/desktop/device_dialog.cc
 #: apps/desktop/main_frame.cc
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 #: core/include/mandua/commands.h
 msgid "Copy"
@@ -1588,7 +1602,7 @@ msgid "I already use Mandu'a somewhere else..."
 msgstr "Ya uso Mandu'a en otro dispositivo..."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "I saved the recovery key"
 msgstr "Ya guardé la clave de recuperación"
@@ -2247,6 +2261,11 @@ msgstr "Nombre, de la A a la Z"
 msgid "Name, Z to A"
 msgstr "Nombre, de la Z a la A"
 
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "New Code"
+msgstr "Código nuevo"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: apps/desktop/main_frame.cc
 #: core/include/mandua/commands.h
@@ -2339,7 +2358,7 @@ msgid "No"
 msgstr "No"
 
 #: apps/desktop/export.cc
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 msgid "No app could open {0}"
 msgstr "Ninguna aplicación pudo abrir {0}"
 
@@ -2626,6 +2645,11 @@ msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} notas"
 msgid "Now: {0}."
 msgstr "Ahora: {0}."
 
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Number"
+msgstr "Número"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
 msgid "Numbered List"
@@ -2660,6 +2684,11 @@ msgstr "En el otro dispositivo, abre \"Conectar un dispositivo siempre encendido
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "On this phone, when they are due"
 msgstr "En este teléfono, cuando venzan"
+
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "One moment…"
+msgstr "Un momento…"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
@@ -2711,7 +2740,7 @@ msgstr "Solo manualmente"
 #: apps/desktop/board.cc
 #: apps/desktop/export.cc
 #: apps/desktop/main_frame.cc
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/desktop/trash.cc
 #: apps/remind/notifier.cc
 #: apps/remind/notifier_windows.cc
@@ -2848,6 +2877,7 @@ msgstr "Papel"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/cli/sync_command.cc
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Passphrase"
@@ -2859,6 +2889,7 @@ msgstr "Repite la frase de contraseña"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/cli/sync_command.cc
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Passphrase or recovery key"
@@ -2937,10 +2968,14 @@ msgid "Previous month"
 msgstr "Mes anterior"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "Print it and keep it on paper. Then delete the file."
 msgstr "Imprímela y guárdala en papel. Después borra el archivo."
+
+#: apps/desktop/phone_dialog.cc
+msgid "QR code"
+msgstr "Código QR"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
@@ -2998,7 +3033,7 @@ msgstr "Recientes"
 msgid "Recent notes"
 msgstr "Notas recientes"
 
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 msgid "Recovery key copied"
 msgstr "Se copió la clave de recuperación"
 
@@ -3130,6 +3165,7 @@ msgid "Reopen Closed Tab"
 msgstr "Reabrir pestaña cerrada"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Repeat the passphrase"
@@ -3228,13 +3264,13 @@ msgstr "Fila..."
 msgid "Save"
 msgstr "Guardar"
 
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "Save Recovery Sheet"
 msgstr "Guardar hoja de recuperación"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 msgid "Save Recovery Sheet..."
 msgstr "Guardar hoja de recuperación..."
 
@@ -3263,6 +3299,7 @@ msgstr "Guardar una copia en:"
 msgid "Save the changes to the table?"
 msgstr "¿Guardar los cambios de la tabla?"
 
+#: apps/desktop/phone_dialog.cc
 #: apps/desktop/sync_dialog.cc
 msgid "Save the recovery key first, and say so above."
 msgstr "Primero guarda la clave de recuperación y marca la casilla de arriba."
@@ -3290,7 +3327,7 @@ msgstr "Guardado"
 msgid "Saved in {0}"
 msgstr "Guardado en {0}"
 
-#: apps/desktop/sync_dialog.cc
+#: apps/desktop/recovery_page.cc
 #: apps/terminal/setup_panel.cc
 msgid "Saved to {0}"
 msgstr "Guardado en {0}"
@@ -3302,6 +3339,11 @@ msgstr "Se guardó {0}"
 #: apps/desktop/main_frame.cc
 msgid "Saving…"
 msgstr "Guardando…"
+
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Scan It Instead"
+msgstr "Prefiero escanearlo"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
@@ -3796,6 +3838,10 @@ msgstr "No se puede usar el certificado de tu dispositivo siempre encendido"
 msgid "The certificate of your always-on device is not trusted, so nothing was sent. Connect with a code from it instead"
 msgstr "El certificado de tu dispositivo siempre encendido no es de confianza, así que no se envió nada. Conéctate con un código de ese dispositivo"
 
+#: apps/terminal/setup_panel.cc
+msgid "The code does not fit here. Make the window larger, or type it instead."
+msgstr "El código no cabe aquí. Agranda la ventana o escríbelo."
+
 #: core/src/sync/pairing.cc
 msgid "The code is not complete, or a letter is another. Look at it again"
 msgstr "El código no está completo o tiene una letra equivocada. Revísalo"
@@ -4280,6 +4326,11 @@ msgstr "Activar"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "Type It"
 msgstr "Escribir"
+
+#: apps/desktop/phone_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Type It Instead"
+msgstr "Prefiero escribirlo"
 
 #: apps/desktop/date_dialog.cc
 msgid "Type a date, such as fri 9pm, in 3 days or 14 jan"

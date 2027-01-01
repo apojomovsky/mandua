@@ -1,7 +1,9 @@
 // Loaded into the app by GTK, to write what a screen reader would find: each
-// thing on the screen that the keyboard can reach, with its kind and name.
+// thing on the screen that the keyboard can reach, with its kind and name, and
+// what labels say.
 #include <gtk/gtk.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <string>
@@ -86,6 +88,11 @@ void Write(GtkWidget* widget, gpointer to) {
     if (gtk_widget_has_focus(widget)) {
       WriteRow(object, static_cast<std::ofstream*>(to));
     }
+  }
+  if (GTK_IS_LABEL(widget)) {
+    std::string text = gtk_label_get_text(GTK_LABEL(widget));
+    std::replace(text.begin(), text.end(), '\n', ' ');
+    *static_cast<std::ofstream*>(to) << "says\t" << text << " \n";
   }
   if (GTK_IS_CONTAINER(widget)) {
     gtk_container_forall(GTK_CONTAINER(widget), Write, to);

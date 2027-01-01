@@ -16,6 +16,7 @@
 #include "mandua/diagram.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/away.h"
+#include "mandua/sync/phone_connection.h"
 #include "mandua/sync/setup.h"
 
 #include "terminal/preview.h"
@@ -46,6 +47,8 @@ class SetupPanel : public ftxui::ComponentBase {
     kConnect,
     /** @brief Connecting another device to the same server. */
     kShare,
+    /** @brief Connecting a phone that is beside this computer. */
+    kPhone,
     /** @brief Choosing whether to synchronize away from home. */
     kAway,
   };
@@ -125,6 +128,10 @@ class SetupPanel : public ftxui::ComponentBase {
   void Choose(bool relay);
   [[nodiscard]] bool Busy() const;
   std::vector<Control> AwayControls();
+  std::vector<Control> PhoneControls(const sync::PhoneState& state);
+  void SubmitPhone();
+  void RefreshPhone();
+  ftxui::Element DrawPhone(const sync::PhoneState& state, int width, int rows);
   ftxui::Element DrawPage(int columns, int rows);
 
   const std::filesystem::path root_;
@@ -150,6 +157,7 @@ class SetupPanel : public ftxui::ComponentBase {
   std::string passphrase_;
   std::string repeated_;
   std::string relay_;
+  std::string number_;
   bool allow_http_ = false;
   bool advanced_ = false;
   bool saved_ = false;
@@ -165,14 +173,18 @@ class SetupPanel : public ftxui::ComponentBase {
   ftxui::Component passphrase_input_;
   ftxui::Component repeated_input_;
   ftxui::Component relay_input_;
+  ftxui::Component number_input_;
   ftxui::Component empty_;
   sync::SetupStep step_ = sync::SetupStep::kServer;
+  sync::PhoneStep phone_step_ = sync::PhoneStep::kCreate;
   std::vector<Control> controls_;
   std::size_t at_ = 0;
   // Where the controls were last drawn.
   std::deque<ftxui::Box> boxes_;
   // Last, so that it stops before what it tells goes away.
   sync::Setup setup_;
+  // Only to connect a phone.
+  std::unique_ptr<sync::PhoneConnection> phone_;
 };
 
 }  // namespace mandua

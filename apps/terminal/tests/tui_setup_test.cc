@@ -14,7 +14,10 @@
 #include "mandua/notes_folder.h"
 #include "mandua/places.h"
 #include "mandua/settings.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
+#include "mandua/sync/joiner.h"
+#include "mandua/sync/pairing.h"
 #include "mandua/sync/setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
@@ -246,6 +249,52 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   CHECK(app.Shows("First synchronization"));
   CHECK(app.requests == 1);
   CHECK(mandua::sync::LoadConfig(second.Path()));
+}
+
+TEST_CASE("terminal setup: a phone is connected with its number") {
+  const auto address = mandua::sync::AddressHere();
+  if (address.empty() || address.starts_with("127.")) SKIP("No network here");
+  const TemporaryDirectory computer;
+  const TemporaryDirectory phone;
+  App app(computer.Path());
+  app.Command("Connect My Phone");
+  REQUIRE(app.Says("never on the phone"));
+  app.Type(kPassphrase);
+  app.Press(Event::Return);
+  app.Type(kPassphrase);
+  app.Press(Event::Return);
+  REQUIRE(app.Shows("Save your recovery key"));
+  app.Press(Event::Escape);
+  CHECK(app.Says("Save the recovery key first"));
+  app.Click("I saved the recovery key");
+  app.Click("Continue");
+  // A window of 24 rows is too small for the drawing.
+  REQUIRE(app.Shows("The code does not fit here"));
+  app.Click("Type It Instead");
+  REQUIRE(app.Shows("Scan It Instead"));
+  std::string code;
+  for (const auto& row : app.Rows()) {
+    for (std::size_t at = 0; at + 5 <= row.size(); ++at) {
+      const auto group = row.substr(at, 5);
+      if (group.find_first_not_of("0123456789ABCDEFGHJKMNPQRSTVWXYZ") ==
+          std::string::npos) {
+        code += group;
+        at += 4;
+      }
+    }
+  }
+  const auto read = mandua::sync::ReadPairingCode(code);
+  mandua::sync::PairingVisit visit(read);
+  const auto number = visit.Ask("Pixel 9");
+  REQUIRE(app.Shows("Pixel 9 wants to connect"));
+  app.Type(number);
+  app.Press(Event::Return);
+  CHECK(visit.Enter(phone.Path()));
+  REQUIRE(app.Shows("Your phone is connected"));
+  app.Press(Event::Return);
+  CHECK_FALSE(app.Says("Your phone is connected"));
+  // What served the phone goes on in the synchronization of the app.
+  CHECK(app.requests == 2);
 }
 
 TEST_CASE("terminal setup: a server that does not answer can be corrected") {

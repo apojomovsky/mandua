@@ -72,6 +72,7 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kTrash, kInMenu, &MainFrame::TrashCommand},
       {CommandId::kRestore, kInMenu, &MainFrame::RestoreCommand},
       {CommandId::kSync, kInMenu, &MainFrame::SyncCommand},
+      {CommandId::kConnectPhone, kInMenu, &MainFrame::ConnectPhoneCommand},
       {CommandId::kSetUpSync, kInMenu, &MainFrame::SetUpSyncCommand},
       {CommandId::kAddDevice, kInMenu, &MainFrame::AddDeviceCommand},
       {CommandId::kDevices, kInMenu, &MainFrame::DevicesCommand},

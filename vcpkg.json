@@ -16,6 +16,10 @@
     },
     "libsodium",
     "md4c",
+    {
+      "name": "nayuki-qr-code-generator",
+      "platform": "!android"
+    },
     "nlohmann-json",
     {
       "name": "wxwidgets",
