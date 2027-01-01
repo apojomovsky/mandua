@@ -30,10 +30,11 @@ Settings Preferences(const std::filesystem::path& root) {
 
 }  // namespace
 
-void ShowAwayPage(wxWindow* parent, const std::filesystem::path& root) {
+void ShowPage(wxWindow* parent, const std::filesystem::path& root,
+              const wxString& title, const std::string& text) {
   // Before the view, which reads it until the end.
   const auto settings = Preferences(root);
-  wxDialog dialog(parent, wxID_ANY, Tr("Away from home"));
+  wxDialog dialog(parent, wxID_ANY, title);
   MatchTitleBar(&dialog);
   dialog.SetFont(UiFont(10));
   auto* view = new SmoothView(&dialog);
@@ -46,10 +47,14 @@ void ShowAwayPage(wxWindow* parent, const std::filesystem::path& root) {
   sizer->Add(close, 0, wxALIGN_RIGHT | wxALL, Px(&dialog, 16));
   dialog.SetSizer(sizer);
   FitDialog(&dialog);
-  page->Render("away", sync::AwayPage(), Px(&dialog, 18));
+  page->Render("page", text, Px(&dialog, 18));
   dialog.CentreOnParent();
   close->SetFocus();
   dialog.ShowModal();
+}
+
+void ShowAwayPage(wxWindow* parent, const std::filesystem::path& root) {
+  ShowPage(parent, root, Tr("Away from home"), sync::AwayPage());
 }
 
 AwayDialog::AwayDialog(wxWindow* parent, const std::filesystem::path& root)

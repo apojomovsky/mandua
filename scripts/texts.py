@@ -55,6 +55,8 @@ EXCUSED = [
     r"^(ServerAlive\w+|ClearAllForwardings|ForwardAgent|BatchMode|PubkeyAuthentication)=",
     r"^(PreferredAuthentications|NumberOfPasswordPrompts)=|^#!/bin/sh",
     r"^(Host key verification failed|Permission denied|Too many authentication failures)$",
+    # Commands that somebody types.
+    r"^\n\n```sh\nsudo ",
     r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Del$|Tab$|PgUp|PgDn)",
     r"\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE|PRAGMA|ALTER|FROM|WHERE|VALUES)\b",
     r"^\nCommit \$",

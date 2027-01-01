@@ -658,6 +658,7 @@ class Tui : public ftxui::ComponentBase {
   bool Focusable() const override { return true; }
 
   Element OnRender() override {
+    FollowServer();
     tab_->editor->SetEditing(Editing());
     cursor_box_ = {0, 0, -1, -1};
     using namespace ftxui;  // NOLINT(google-build-using-namespace)
@@ -2959,6 +2960,26 @@ class Tui : public ftxui::ComponentBase {
     return vbox(std::move(lines)) | yframe;
   }
 
+  // What sets up a computer that is always on; null if this one cannot.
+  std::shared_ptr<sync::ServerSetup> Server() {
+    if (!server_ && sync::ServerSetup::IsPossible()) {
+      server_ =
+          std::make_shared<sync::ServerSetup>(workspace_.Root(), host_.wake);
+    }
+    return server_;
+  }
+
+  // It goes on with its panel closed.
+  void FollowServer() {
+    if (!server_ || panel_) return;
+    const auto state = server_->State();
+    if (state.busy) return;
+    // This computer stops serving the notes at once.
+    if (state.step == sync::ServerStep::kDone && host_.request) host_.request();
+    // If it failed, it is told when its panel is opened again.
+    if (state.error.empty()) server_.reset();
+  }
+
   void OpenPanel(SetupPanel::Purpose purpose) {
     if (!Save()) return;
     status_.clear();
@@ -2967,6 +2988,9 @@ class Tui : public ftxui::ComponentBase {
         SetupPanel::Host{host_.wake, host_.request, host_.copy, host_.sync,
                          [this](const std::string& key) {
                            return SaveSheet(key);
+                         },
+                         [this] {
+                           return Server();
                          }});
     Add(panel_);
     back_ = Editing() ? Mode::kEditor : Mode::kList;
@@ -3012,7 +3036,7 @@ class Tui : public ftxui::ComponentBase {
     using Wish = DevicesPanel::Wish;
     if (wish == Wish::kPhone) OpenPanel(SetupPanel::Purpose::kPhone);
     if (wish == Wish::kComputer) OpenPanel(SetupPanel::Purpose::kShare);
-    if (wish == Wish::kAlwaysOn) OpenPanel(SetupPanel::Purpose::kConnect);
+    if (wish == Wish::kAlwaysOn) OpenPanel(SetupPanel::Purpose::kServer);
     if (wish == Wish::kAway) OpenPanel(SetupPanel::Purpose::kAway);
   }
 
@@ -5855,6 +5879,7 @@ class Tui : public ftxui::ComponentBase {
   bool strayed_ = false;
   std::size_t option_ = 0;
   // Set while a server is being set up or shared.
+  std::shared_ptr<sync::ServerSetup> server_;
   std::shared_ptr<SetupPanel> panel_;
   std::shared_ptr<DevicesPanel> devices_;
   std::shared_ptr<TablePanel> table_;

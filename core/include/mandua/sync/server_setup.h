@@ -102,6 +102,11 @@ struct ServerSetupState {
  */
 [[nodiscard]] std::vector<std::string> LinesOf(const ServerSetupState& state);
 
+/** @brief Gets the page that says what the other computer needs.
+ * @return Markdown.
+ */
+[[nodiscard]] std::string ServerGuide();
+
 /** @brief The other computer, as somebody types it. */
 struct ServerPlace {
   /** @brief Name or IPv4 address; `:port` may follow if its SSH has another. */

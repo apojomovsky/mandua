@@ -17,6 +17,7 @@
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/away.h"
 #include "mandua/sync/phone_connection.h"
+#include "mandua/sync/server_setup.h"
 #include "mandua/sync/setup.h"
 
 #include "terminal/preview.h"
@@ -39,6 +40,9 @@ class SetupPanel : public ftxui::ComponentBase {
     std::function<sync::AutoStatus()> status;
     /** @brief Saves the page with a recovery key and gets where it is. */
     std::function<std::filesystem::path(const std::string& key)> sheet;
+    /** @brief Gets what sets up a computer that is always on, which goes on
+     * without the panel. */
+    std::function<std::shared_ptr<sync::ServerSetup>()> server;
   };
 
   /** @brief What the panel is for. */
@@ -59,6 +63,8 @@ class SetupPanel : public ftxui::ComponentBase {
     kPhone,
     /** @brief Choosing whether to synchronize away from home. */
     kAway,
+    /** @brief Setting up a computer that is always on. */
+    kServer,
   };
 
   /** @brief Creates the panel.
@@ -142,6 +148,9 @@ class SetupPanel : public ftxui::ComponentBase {
   std::vector<Control> PhoneControls(const sync::PhoneState& state);
   void SubmitPhone();
   void RefreshPhone();
+  std::vector<Control> ServerControls(const sync::ServerSetupState& state);
+  void SubmitServer();
+  void RefreshServer();
   ftxui::Element DrawPhone(const sync::PhoneState& state, int width, int rows);
   ftxui::Element DrawPage(int columns, int rows);
 
@@ -167,6 +176,9 @@ class SetupPanel : public ftxui::ComponentBase {
   std::string repeated_;
   std::string relay_;
   std::string number_;
+  std::string server_host_;
+  std::string server_user_;
+  std::string server_password_;
   bool saved_ = false;
   bool shown_ = false;
   bool told_ = false;
@@ -179,6 +191,10 @@ class SetupPanel : public ftxui::ComponentBase {
   ftxui::Component repeated_input_;
   ftxui::Component relay_input_;
   ftxui::Component number_input_;
+  ftxui::Component server_passphrase_input_;
+  ftxui::Component server_host_input_;
+  ftxui::Component server_user_input_;
+  ftxui::Component server_password_input_;
   ftxui::Component empty_;
   sync::SetupStep step_ = sync::SetupStep::kServer;
   sync::PhoneStep phone_step_ = sync::PhoneStep::kCreate;
@@ -192,6 +208,9 @@ class SetupPanel : public ftxui::ComponentBase {
   std::unique_ptr<sync::PhoneConnection> phone_;
   // Shares the notes while the code for another computer is shown.
   std::unique_ptr<sync::PhoneConnection> sharing_;
+  // Only to set up a computer that is always on.
+  std::shared_ptr<sync::ServerSetup> server_;
+  sync::ServerStep server_step_ = sync::ServerStep::kCreate;
 };
 
 }  // namespace mandua

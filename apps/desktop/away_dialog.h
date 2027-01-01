@@ -5,10 +5,20 @@
 #include <wx/stattext.h>
 
 #include <filesystem>
+#include <string>
 
 #include "mandua/sync/away.h"
 
 namespace mandua::gui {
+
+/** @brief Shows a page that explains something.
+ * @param parent Window it is about.
+ * @param root Notes directory, for the preferences on how pages look.
+ * @param title Title of its window.
+ * @param text Markdown.
+ */
+void ShowPage(wxWindow* parent, const std::filesystem::path& root,
+              const wxString& title, const std::string& text);
 
 /** @brief Shows the page that says how synchronizing away from home works.
  * @param parent Window it is about.

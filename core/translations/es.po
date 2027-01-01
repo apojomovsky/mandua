@@ -162,6 +162,10 @@ msgstr "Vence 1 tarea"
 msgid "1 week"
 msgstr "1 semana"
 
+#: core/src/sync/server_setup.cc
+msgid "1. Linux"
+msgstr "1. Linux"
+
 #: core/src/sync/computer_connection.cc
 msgid "1. On the computer, open Mandu'a and choose Devices, Add a Phone."
 msgstr "1. En la computadora, abre Mandu'a y elige Dispositivos, Agregar un teléfono."
@@ -169,6 +173,18 @@ msgstr "1. En la computadora, abre Mandu'a y elige Dispositivos, Agregar un tel�
 #: core/src/sync/computer_connection.cc
 msgid "2. Point the camera of this phone at the code, and touch the link that appears."
 msgstr "2. Apunta la cámara de este teléfono al código y toca el enlace que aparece."
+
+#: core/src/sync/server_setup.cc
+msgid "2. SSH turned on"
+msgstr "2. SSH activado"
+
+#: core/src/sync/server_setup.cc
+msgid "3. Its address"
+msgstr "3. Su dirección"
+
+#: core/src/sync/server_setup.cc
+msgid "4. Your user and password there"
+msgstr "4. Tu usuario y tu contraseña en ella"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
@@ -513,6 +529,10 @@ msgstr "Otro programa de esa computadora usa el puerto {0}, que Mandu'a necesita
 msgid "Another synchronization is running"
 msgstr "Ya hay una sincronización en curso"
 
+#: core/src/sync/server_setup.cc
+msgid "Any computer that stays on will do, such as an old one at home. It needs four things."
+msgstr "Sirve cualquier computadora que quede encendida, como una vieja que tengas en casa. Necesita cuatro cosas."
+
 #: core/src/sync/away.cc
 msgid "Anywhere, with the relay of n0"
 msgstr "En cualquier lugar, con el intermediario de n0"
@@ -666,6 +686,7 @@ msgstr "Calendario"
 #: apps/desktop/commands.cc
 #: apps/desktop/notes_place.cc
 #: apps/desktop/phone_dialog.cc
+#: apps/desktop/server_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/desktop/table_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -861,6 +882,7 @@ msgstr "Reloj"
 #: apps/desktop/main_frame.cc
 #: apps/desktop/phone_dialog.cc
 #: apps/desktop/recovery_page.cc
+#: apps/desktop/server_dialog.cc
 #: apps/desktop/settings_dialog.cc
 #: apps/desktop/start_dialog.cc
 #: apps/desktop/sync_dialog.cc
@@ -1058,6 +1080,7 @@ msgstr "Índice"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/phone_dialog.cc
+#: apps/desktop/server_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Continue"
@@ -1174,6 +1197,10 @@ msgstr "Fecha..."
 msgid "Days"
 msgstr "Días"
 
+#: core/src/sync/server_setup.cc
+msgid "Debian 13, Ubuntu 24.04, Fedora 39, or a later one, with a processor from Intel or AMD."
+msgstr "Debian 13, Ubuntu 24.04, Fedora 39 o uno posterior, con un procesador de Intel o AMD."
+
 #: core/src/date_picker.cc
 msgid "Del"
 msgstr "Supr"
@@ -1217,6 +1244,7 @@ msgstr "Se eliminó {0}. Ctrl+Z la recupera"
 #: apps/desktop/device_rows.cc
 #: apps/desktop/devices_dialog.cc
 #: apps/desktop/phone_dialog.cc
+#: apps/desktop/server_dialog.cc
 #: apps/desktop/settings_dialog.cc
 #: apps/desktop/start_dialog.cc
 #: apps/desktop/sync_dialog.cc
@@ -1653,6 +1681,7 @@ msgid "How to use it"
 msgstr "Cómo usarla"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/server_dialog.cc
 #: apps/desktop/start_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -1685,6 +1714,10 @@ msgstr "Si las tienen las dos, elige la que está conectada a tu teléfono."
 #: core/src/sync/server_setup.cc
 msgid "If you forget the passphrase, only this page helps. Print it, and keep it away from your devices."
 msgstr "Si olvidas la frase de contraseña, solo esta hoja te ayuda. Imprímela y guárdala lejos de tus dispositivos."
+
+#: core/src/sync/server_setup.cc
+msgid "In Fedora:"
+msgstr "En Fedora:"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/remind/notifier.cc
@@ -1812,6 +1845,10 @@ msgstr "Contiene {0}. Puedes restaurarla desde la papelera."
 msgid "It is asking for it now. So it knows that this is your phone."
 msgstr "Ahora lo está pidiendo. Así sabe que este es tu teléfono."
 
+#: core/src/sync/server_setup.cc
+msgid "It is how this computer enters that one. In Debian and Ubuntu, type this there:"
+msgstr "Es la forma en que esta computadora entra en la otra. En Debian y Ubuntu, escribe esto en ella:"
+
 #: apps/desktop/board.cc
 #: apps/terminal/tui.cc
 msgid "It is in a note, and stays there"
@@ -1895,6 +1932,11 @@ msgstr "Cursiva"
 #: core/src/sync/sync.cc
 msgid "Its name is too long for this device."
 msgstr "Su nombre es demasiado largo para este dispositivo."
+
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Its name or address"
+msgstr "Su nombre o dirección"
 
 #: core/include/mandua/sync/setup.h
 msgid "Its notes stay. Then you add your other devices again, and the notes of all are combined. Nothing is deleted."
@@ -2192,6 +2234,10 @@ msgstr "Mandu'a buscó en {0}. No se borró nada. Puede que el disco no esté co
 #: core/src/sync/status.cc
 msgid "Mandu'a needs your passphrase"
 msgstr "Mandu'a necesita tu frase de contraseña"
+
+#: core/src/sync/server_setup.cc
+msgid "Mandu'a puts a small program in your home directory there, which starts with that computer. It changes nothing else. Your notes arrive encrypted, and that computer cannot read them."
+msgstr "Mandu'a pone un pequeño programa en tu carpeta personal de esa computadora, que se inicia con ella. No cambia nada más. Tus notas llegan cifradas y esa computadora no puede leerlas."
 
 #: core/src/recovery_sheet.cc
 msgid "Mandu'a recovery sheet"
@@ -2825,6 +2871,7 @@ msgid "On this phone, when they are due"
 msgstr "En este teléfono, cuando venzan"
 
 #: apps/desktop/phone_dialog.cc
+#: apps/desktop/server_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "One moment…"
 msgstr "Un momento…"
@@ -3013,6 +3060,7 @@ msgstr "Papel"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/cli/sync_command.cc
 #: apps/desktop/phone_dialog.cc
+#: apps/desktop/server_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Passphrase"
@@ -3029,6 +3077,11 @@ msgstr "Repite la frase de contraseña"
 #: apps/terminal/setup_panel.cc
 msgid "Passphrase or recovery key"
 msgstr "Frase de contraseña o clave de recuperación"
+
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Password there"
+msgstr "Tu contraseña en ella"
 
 #: apps/desktop/main_frame.cc
 #: core/include/mandua/commands.h
@@ -3439,6 +3492,7 @@ msgid "Save the changes to the table?"
 msgstr "¿Guardar los cambios de la tabla?"
 
 #: apps/desktop/phone_dialog.cc
+#: apps/desktop/server_dialog.cc
 #: apps/desktop/sync_dialog.cc
 msgid "Save the recovery key first, and say so above."
 msgstr "Primero guarda la clave de recuperación y marca la casilla de arriba."
@@ -3603,6 +3657,11 @@ msgstr "Token del servidor"
 #: core/include/mandua/commands.h
 msgid "Set Date..."
 msgstr "Asignar fecha..."
+
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Set It Up"
+msgstr "Instalar"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 msgid "Set Time"
@@ -4484,6 +4543,10 @@ msgstr "Esto se quitó mientras tanto, aquí o en otro dispositivo."
 msgid "This weekend"
 msgstr "Este fin de semana"
 
+#: core/src/sync/server_setup.cc
+msgid "Those that you type to use that computer. They are not kept."
+msgstr "Los que escribes para usar esa computadora. No se guardan."
+
 #: apps/android/app/src/main/kotlin/app/mandua/editor/NoteEditor.kt
 msgid "Tick"
 msgstr "Marcar"
@@ -4648,6 +4711,10 @@ msgstr "Escribe esta clave donde pide la frase de contraseña."
 msgid "Type this number on your computer"
 msgstr "Escribe este número en tu computadora"
 
+#: core/src/sync/server_setup.cc
+msgid "Type this there. It is the first number, such as 192.0.2.50:"
+msgstr "Escribe esto en ella. Es el primer número, como 192.0.2.50:"
+
 #: apps/desktop/main_frame.cc
 msgid "U restore    Space mark    Delete erase    Esc notes"
 msgstr "U restaurar    Espacio marcar    Supr borrar    Esc notas"
@@ -4789,6 +4856,11 @@ msgstr "No estaba en ninguna carpeta"
 msgid "Was in {0}"
 msgstr "Estaba en {0}"
 
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "What Do I Need?"
+msgstr "¿Qué necesito?"
+
 #: core/src/sync/http.cc
 #: core/src/sync/vault.cc
 msgid "What arrived is damaged, and was not used"
@@ -4798,6 +4870,10 @@ msgstr "Lo que llegó está dañado y no se usó"
 msgid "What each one can see"
 msgstr "Qué puede ver cada uno"
 
+#: core/src/sync/server_setup.cc
+msgid "What happens there"
+msgstr "Qué pasa en ella"
+
 #: core/src/sync/away.cc
 msgid "What they see"
 msgstr "Qué ve"
@@ -4805,6 +4881,11 @@ msgstr "Qué ve"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "What was deleted, to restore or erase it"
 msgstr "Lo que eliminaste, para restaurarlo o borrarlo definitivamente"
+
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "What you need"
+msgstr "Qué necesitas"
 
 #: apps/desktop/diagram_view.cc
 msgid "Wheel or + - to zoom, drag to move, 0 to fit"
@@ -5111,6 +5192,11 @@ msgstr "Mientras Mandu'a siga en segundo plano, tus otros dispositivos se manten
 #: core/src/sync/phone_connection.cc
 msgid "Your phone is connected"
 msgstr "Tu teléfono está conectado"
+
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "Your user there"
+msgstr "Tu usuario en ella"
 
 #: apps/desktop/settings_dialog.cc
 msgid "Zoom"

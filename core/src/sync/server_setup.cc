@@ -649,6 +649,30 @@ StepText TextOf(const ServerSetupState& state) {
              "is off. The others find it by themselves.")};
 }
 
+std::string ServerGuide() {
+  return Tr("Any computer that stays on will do, such as an old one at home. "
+            "It needs four things.") +
+         "\n\n## " + Tr("1. Linux") + "\n\n" +
+         Tr("Debian 13, Ubuntu 24.04, Fedora 39, or a later one, with a "
+            "processor from Intel or AMD.") +
+         "\n\n## " + Tr("2. SSH turned on") + "\n\n" +
+         Tr("It is how this computer enters that one. In Debian and Ubuntu, "
+            "type this there:") +
+         "\n\n```sh\nsudo apt install openssh-server\n```\n\n" +
+         Tr("In Fedora:") +
+         "\n\n```sh\nsudo systemctl enable --now sshd\n```\n\n## " +
+         Tr("3. Its address") + "\n\n" +
+         Tr("Type this there. It is the first number, such as 192.0.2.50:") +
+         "\n\n```sh\nhostname -I\n```\n\n## " +
+         Tr("4. Your user and password there") + "\n\n" +
+         Tr("Those that you type to use that computer. They are not kept.") +
+         "\n\n## " + Tr("What happens there") + "\n\n" +
+         Tr("Mandu'a puts a small program in your home directory there, which "
+            "starts with that computer. It changes nothing else. Your notes "
+            "arrive encrypted, and that computer cannot read them.") +
+         "\n";
+}
+
 std::vector<std::string> LinesOf(const ServerSetupState& state) {
   if (state.step != ServerStep::kWorking) return {};
   const auto sending =
