@@ -75,8 +75,8 @@ class Reach {
 
 /** @brief Checks relays that a person or another device gave.
  * @param relays Addresses.
- * @return Whether they are few, and each is an `https://` address. One of this
- * computer may be `http://`.
+ * @return Whether they are few, and each is an `https://` address without
+ * commas or tildes. One of this computer may be `http://`.
  */
 bool AreRelays(const std::vector<std::string>& relays);
 

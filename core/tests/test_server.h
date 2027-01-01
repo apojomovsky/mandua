@@ -57,6 +57,7 @@ struct TestServer {
     auto access = Access();
     access.token = mandua::sync::NewInvitation();
     store.Invite(access.token);
+    access.away = mandua::sync::WayTo(store, identity);
     return mandua::sync::ConnectionCode(access);
   }
 

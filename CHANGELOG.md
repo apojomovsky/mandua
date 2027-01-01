@@ -116,6 +116,7 @@
 - On Windows, tasks remind with a notification while Mandu'a runs, also with its window closed.
 - **Synchronize from anywhere, without a VPN.** Connecting asks once whether to do it away from home
   too, through a relay that cannot read your notes, or only at home. *Devices* changes it.
+- If you accepted a relay, a new device can be connected while you are away from home too.
 
 ## 0.1.1
 

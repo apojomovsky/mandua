@@ -29,8 +29,8 @@ share it: whoever has it can try to guess the passphrase.
 
 The apps call the server your **always-on device**, which is all that it is: one that never
 sleeps, keeps an encrypted copy that it cannot read, and passes changes between the others.
-Connect each one at home, where they reach it through your network. [Away from
-home](#away-from-home) is up to you.
+Connect the first one at home, where they reach it through your network. Whether they also do it [away
+from home](#away-from-home) is up to you.
 
 Open an app and paste the code:
 
@@ -58,7 +58,8 @@ them:
   use a VPN of yours on both sides.
 
 *How does this work?* tells what each one can see and how it is encrypted. Change your answer
-whenever you want in *Devices...*, on any of them, while it reaches the always-on device.
+whenever you want in *Devices...*, on any of them, while it reaches the always-on device. With a relay,
+the codes made from then on also connect a new device from anywhere.
 
 The relays are the public ones of [n0](https://www.iroh.computer), the makers of iroh, which Mandu'a
 uses for this. They are free and come with no guarantee: if they close one day, you go on

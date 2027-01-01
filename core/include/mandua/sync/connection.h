@@ -44,7 +44,8 @@ struct ServerAccess {
  */
 [[nodiscard]] std::string NewInvitation();
 
-/** @brief Writes the code that gives a device access to a server.
+/** @brief Writes the code that gives a device access to a server. With relays
+ * it also tells how to find it from other networks.
  * @param server Server with its own certificate.
  * @return Code starting with `mandua://`; as secret as a password.
  * @throws std::invalid_argument if the server cannot be told in a code: it

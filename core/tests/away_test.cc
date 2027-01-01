@@ -305,6 +305,38 @@ TEST_CASE("another network: the relay sees no name, text or key") {
   CHECK(heard.find("/v1/") == std::string::npos);
 }
 
+TEST_CASE("a new device connects from another network") {
+  Home home;
+  home.Choose({home.relay.Address()});
+  home.laptop.Write("a.md", "from home");
+  home.laptop.Sync();
+  for (const auto& code :
+       {home.server.Code(), sync::InviteDevice(home.laptop.directory.Path())}) {
+    auto access = sync::ParseConnectionCode(code);
+    access.url = kNobody;
+    const Folder tablet;
+    for (int attempt = 0;; ++attempt) {
+      try {
+        sync::Joiner joiner(tablet.directory.Path(), access);
+        REQUIRE(joiner.HasVault());
+        joiner.Unlock(kPassphrase);
+        joiner.Save();
+        break;
+      } catch (const sync::Unreachable&) {
+        REQUIRE(attempt < 20);
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+      }
+    }
+    tablet.Sync();
+    CHECK(tablet.Read("a.md") == "from home");
+  }
+  home.Choose({});
+  for (const auto& code :
+       {home.server.Code(), sync::InviteDevice(home.laptop.directory.Path())}) {
+    CHECK(sync::ParseConnectionCode(code).away == sync::Away{});
+  }
+}
+
 TEST_CASE("only at home, another network is not tried") {
   const Home home;
   home.Choose({});
