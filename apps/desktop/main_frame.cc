@@ -2207,10 +2207,10 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   Hide();
   tray_.reset();
   // Another window may take its place, also while this one finishes.
+  notifier_.reset();
 #ifndef __WXGTK__
   listener_.reset();
 #else
-  notifier_.reset();
   // Otherwise the window would go away only after the wait below.
   gdk_display_flush(gdk_display_get_default());
 #endif

@@ -1103,6 +1103,7 @@ msgstr "Descartar"
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Reader.kt
 #: apps/desktop/board_panel.cc
 #: apps/remind/notifier.cc
+#: apps/remind/notifier_windows.cc
 #: core/src/pdf.cc
 msgid "Done"
 msgstr "Completada"
@@ -1506,6 +1507,7 @@ msgstr "INSERTAR"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/remind/notifier.cc
+#: apps/remind/notifier_windows.cc
 msgid "In an hour"
 msgstr "En una hora"
 
@@ -1966,6 +1968,10 @@ msgstr "Mandu'a necesita tu frase de contraseña"
 #: core/src/recovery_sheet.cc
 msgid "Mandu'a recovery sheet"
 msgstr "Hoja de recuperación de Mandu'a"
+
+#: apps/desktop/settings_dialog.cc
+msgid "Mandu'a reminds while it runs, also with its window closed. To have it always running, turn on \"Start when I log in\", in Devices."
+msgstr "Mandu'a te avisa mientras está en ejecución, también con la ventana cerrada. Para que siempre lo esté, activa \"Abrir al iniciar sesión\", en Dispositivos."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 #: apps/desktop/settings_dialog.cc
@@ -2563,6 +2569,7 @@ msgstr "Solo manualmente"
 #: apps/desktop/sync_dialog.cc
 #: apps/desktop/trash.cc
 #: apps/remind/notifier.cc
+#: apps/remind/notifier_windows.cc
 msgid "Open"
 msgstr "Abrir"
 

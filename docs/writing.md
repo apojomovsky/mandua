@@ -123,7 +123,7 @@ ticks such a task for good.
 
 ### Reminders
 
-A task with an hour reminds you then, with a notification on the phone and on Linux. *Remind*,
+A task with an hour reminds you then, with a notification on the phone and on the computer. *Remind*,
 below the hours in the date form, changes that: choose as many as you want. *Add...* there takes any
 number of minutes, hours, days or weeks. So do these words:
 
@@ -147,6 +147,8 @@ the computer after synchronizing. *Reminders* in the settings turns them off on 
 - On Linux, they come while the desktop app is open. To have them always, turn on *Also when
   Mandu'a is closed* in its settings, or run `mandua remind on`. It starts a small program with
   your session, which does not synchronize. `mandua remind off` removes it.
+- On Windows, they come while Mandu'a runs, also with its window closed. *Start when I log in*, in
+  its settings, has it always running.
 
 See the [reminders specification](../specs/0036-reminders.md).
 

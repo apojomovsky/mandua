@@ -12,6 +12,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int which);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect area);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, uint data, UIntPtr extra);
   public struct Rect { public int Left, Top, Right, Bottom; }
   [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint what, out uint paths, out uint modes);
   [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint what, ref uint paths, byte[] path, ref uint modes, byte[] mode, IntPtr none);
@@ -64,7 +65,8 @@ New-Item -ItemType Directory -Force "$notes\.mandua" | Out-Null
 [IO.File]::WriteAllText("$notes\.mandua\settings", "theme=$Theme`n")
 # As the files of Windows show it.
 [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path (Join-Path $App "mandua-gui.exe"))).ToBitmap().Save((Join-Path $Out "0-icon.png"))
-$program = Start-Process -PassThru (Join-Path $App "mandua-gui.exe") "`"$notes`""
+$errors = Join-Path $Out "errors.txt"
+$program = Start-Process -PassThru -RedirectStandardError $errors (Join-Path $App "mandua-gui.exe") "`"$notes`""
 for ($i = 0; $i -lt 60 -and $program.MainWindowHandle -eq 0; $i++) {
   Start-Sleep -Milliseconds 500
   $program.Refresh()
@@ -96,4 +98,41 @@ foreach ($name in "Add Another Device", "Connect an Always", "About Mandu") {
   Shot "6-$($name.Split(' ')[0].ToLower())"
   Press "{ESC}"
 }
+# A task reminds within two minutes, and is ticked from its notification.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+$asked = Get-Date
+$due = (Get-Date).AddMinutes(1).ToString("'due:'yyyy-MM-dd 'at:'HH:mm")
+[IO.File]::WriteAllText("$notes\Garden.md", "- [ ] Water the plants $due`n")
+# A notification is in no list of windows, nor says what it has. Windows notes that it
+# showed it, in the corner above the taskbar.
+$button = $null
+for ($i = 0; $i -lt 130 -and $null -eq $button; $i++) {
+  Start-Sleep 1
+  $shown = Get-WinEvent -FilterHashtable @{ LogName = "Microsoft-Windows-PushNotification-Platform/Operational"; Id = 3153; StartTime = $asked } -ErrorAction SilentlyContinue |
+    Where-Object { $_.Message -match "apojomovsky.Mandua" }
+  if ($shown) {
+    Start-Sleep 2
+    $corner = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $times = 1 + 0.25 * $Steps
+    $button = New-Object System.Drawing.Point ([int]($corner.Right - 283 * $times)), ([int]($corner.Bottom - 45 * $times))
+  }
+}
+Shot "7-reminder"
+if ($null -eq $button) {
+  # Why, as nobody can look at that computer.
+  "The app said:"; Get-Content $errors
+  "Windows on the screen:"
+  [System.Windows.Automation.AutomationElement]::RootElement.FindAll("Children", [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "  $($_.Current.Name) [$($_.Current.ClassName)]" }
+  "What Windows noted about notifications:"
+  Get-WinEvent -LogName "Microsoft-Windows-PushNotification-Platform/Operational" -MaxEvents 30 -ErrorAction SilentlyContinue | ForEach-Object { "  $($_.Id) $($_.Message)" }
+  "Services:"; Get-Service "Wpn*" | ForEach-Object { "  $($_.Name) $($_.Status)" }
+  throw "No notification came"
+}
+[System.Windows.Forms.Cursor]::Position = $button
+Start-Sleep -Milliseconds 300
+[Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+[Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+for ($i = 0; $i -lt 20 -and (Get-Content "$notes\Garden.md") -notmatch "\[x\]"; $i++) { Start-Sleep 1 }
+Shot "8-reminder-done"
+if ((Get-Content "$notes\Garden.md") -notmatch "\[x\]") { throw "The notification did not tick the task" }
 Stop-Process $program

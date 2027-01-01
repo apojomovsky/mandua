@@ -35,8 +35,9 @@ target_compile_definitions(mandua-gui PRIVATE ${wxWidgets_DEFINITIONS})
 target_compile_options(mandua-gui PRIVATE ${wxWidgets_CXX_FLAGS})
 target_link_libraries(mandua-gui PRIVATE mandua_shared mandua_diagram ${wxWidgets_LIBRARIES})
 if(WIN32)
-  target_sources(mandua-gui PRIVATE windows.rc controls_windows.cc menus_windows.cc top_row_windows.cc tray_windows.cc login_windows.cc)
-  target_link_libraries(mandua-gui PRIVATE dwmapi comctl32 uxtheme)
+  target_sources(mandua-gui PRIVATE windows.rc controls_windows.cc menus_windows.cc top_row_windows.cc tray_windows.cc login_windows.cc
+                 ../remind/notifier_windows.cc)
+  target_link_libraries(mandua-gui PRIVATE dwmapi comctl32 uxtheme runtimeobject)
   set_target_properties(mandua-gui PROPERTIES WIN32_EXECUTABLE ON)
   # With the icon, which is made from the same drawing as the others.
   set(icon ${CMAKE_CURRENT_BINARY_DIR}/generated/mandua.ico)

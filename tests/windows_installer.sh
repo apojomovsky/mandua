@@ -16,6 +16,8 @@ folder_of() {
 }
 runs='HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
 starts() { MSYS_NO_PATHCONV=1 $wine reg query "$runs" /v Mandua >/dev/null 2>&1; }
+app_key='HKCU\Software\Classes\AppUserModelId\apojomovsky.Mandua'
+introduced() { MSYS_NO_PATHCONV=1 $wine reg query "$app_key" >/dev/null 2>&1; }
 registered() { MSYS_NO_PATHCONV=1 $wine reg query "$key" >/dev/null 2>&1; }
 run() { MSYS_NO_PATHCONV=1 $wine "$@"; }
 # The uninstaller goes on after it returns, from a copy of itself.
@@ -57,11 +59,14 @@ sleep 2
 # As the app does when it is to start with the session.
 MSYS_NO_PATHCONV=1 $wine reg add "$runs" /v Mandua /d "$app/mandua-gui.exe" /f >/dev/null
 starts || fail "it does not start with the session"
+introduced || fail "Windows does not know who reminds"
 run "$app/uninstall.exe" /S || fail "it cannot be removed"
 eventually absent "$app/mandua-gui.exe"
 eventually absent "$app/uninstall.exe"
 eventually absent "$menu"
 if starts; then fail "it still starts with the session"; fi
+if introduced; then fail "Windows still knows who reminds"; fi
+absent "$app/mandua.png" || fail "it left its picture"
 if registered; then fail "it is still among the installed apps"; fi
 [ -f "$app/mine.txt" ] || fail "removing it erased another file"
 [ -f "$app/notes/Kept.md" ] || fail "removing it erased notes"
