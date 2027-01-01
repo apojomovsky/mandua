@@ -14,6 +14,9 @@ struct Membership {
   std::string id;
   /** @brief Its public key. */
   std::string public_key;
+  /** @brief Public half of what opens the keys that are sealed to it; empty in
+   * one of version 0.1.1. */
+  std::string receiving;
   /** @brief Hash of the secret that it presents to the server. */
   std::string credential;
 };
@@ -28,13 +31,12 @@ Self JoiningKey(std::string_view lock_secret);
 /** @brief Lets a device in.
  * @param joining Joining key.
  * @param vault_id Vault it is for.
- * @param public_key Public key of the device.
+ * @param member The device.
  * @param credential Secret that it will present.
  * @return Signed membership.
  */
 std::string MakeMembership(const Self& joining, std::string_view vault_id,
-                           const std::string& public_key,
-                           std::string_view credential);
+                           const Self& member, std::string_view credential);
 
 /** @brief Reads a membership, if it is good.
  * @param joining Public half of the joining key.

@@ -27,6 +27,8 @@ struct ChangeFacts {
   std::string by;
   /** @brief Memberships of those that stay, by their identifiers. */
   std::map<std::string, std::string> stay;
+  /** @brief Whether it is of version 0.1.1, sealed with X25519 alone. */
+  bool earlier = false;
 };
 
 /** @brief Reads a change, if a device that somebody with the passphrase let in
@@ -45,6 +47,12 @@ std::optional<ChangeFacts> ReadChange(std::string_view vault_id,
  * @return Nothing if it is not one; its memberships are empty.
  */
 std::optional<ChangeFacts> EarlierFacts(std::string_view change);
+
+/** @brief Tells whether the last key was sealed as earlier versions did.
+ * @param key Vault.
+ * @return False also if no device was ever removed.
+ */
+bool EndsEarlier(const VaultKey& key);
 
 /** @brief Gets who was ever removed, by the changes that were taken.
  * @param key Vault.
@@ -78,7 +86,7 @@ VaultKey TakeChange(const VaultKey& key, std::string_view change,
                     const Self& self);
 
 /** @brief Takes the next change with the secret of the lock, when connecting.
- * Also those of version 0.1.0, as long as no later one came.
+ * Also those of versions 0.1.0 and 0.1.1, as long as no later one came.
  * @param key Vault up to the change before.
  * @param change Change.
  * @param lock_secret Secret half of the lock.

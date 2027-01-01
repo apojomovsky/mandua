@@ -175,9 +175,9 @@ TEST_CASE("random data: what is signed or sealed is never taken changed") {
   key.key = std::string(32, 'k');
   key.joining = joining.public_key;
   // Any public half will do.
-  key.lock = sync::FromSeed(std::string(32, 'l')).public_key;
+  key.lock = sync::ReceiverFrom(std::string(32, 'l')).public_key;
   const auto membership = [&](const sync::Self& self) {
-    return sync::MakeMembership(joining, key.vault_id, self.public_key,
+    return sync::MakeMembership(joining, key.vault_id, self,
                                 std::string(64, 'c'));
   };
   const auto member = membership(laptop);

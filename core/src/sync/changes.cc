@@ -2,8 +2,10 @@
 // hexadecimal, and what it says in JSON. Whoever signs shows the membership
 // that the passphrase gave it, so the server can check it too.
 //
-// Version 0.1.0 wrote four lines: two proofs, a signature and JSON. Those are
-// taken only when the passphrase is given.
+// Version 0.1.1 sealed the key with X25519 alone, and signed it as form 2.
+// Those are taken only when the passphrase is given, as what came before.
+// Version 0.1.0 wrote four lines: two proofs, a signature and JSON, and the
+// same holds for them.
 #include "sync/changes.h"
 
 #include <sodium.h>
@@ -66,17 +68,6 @@ bool IsProved(const std::string& proof, const Parts& parts,
          sodium_memcmp(proof.data(), expected.data(), expected.size()) == 0;
 }
 
-// The half of a device that receives, made from the one that signs.
-std::string ReceivingKey(const std::string& public_key) {
-  std::string receiving(crypto_box_PUBLICKEYBYTES, '\0');
-  if (public_key.size() != crypto_sign_PUBLICKEYBYTES ||
-      crypto_sign_ed25519_pk_to_curve25519(Bytes(receiving),
-                                           Bytes(public_key)) != 0) {
-    throw std::runtime_error(Tr("Invalid key"));
-  }
-  return receiving;
-}
-
 // The key that a change of the earlier form seals to the lock; empty if any of
 // it is wrong.
 std::string OpenEarlier(const VaultKey& key, const Parts& parts,
@@ -97,8 +88,8 @@ std::string OpenEarlier(const VaultKey& key, const Parts& parts,
         !IsSigned(signer, Signed(parts.body, 1), parts.signature)) {
       return {};
     }
-    return OpenWith(lock_secret,
-                    Unhex(body.at("keys").at("lock").get<std::string>()))
+    return EarlierOpenWith(lock_secret,
+                           Unhex(body.at("keys").at("lock").get<std::string>()))
         .value_or("");
   } catch (const std::exception&) {
     return {};
@@ -129,11 +120,18 @@ void Recall(VaultKey& key, std::string_view past) {
   }
 }
 
+// The secret of the lock opens also what version 0.1.1 sealed; a device has
+// none of that left to take.
 VaultKey Take(const VaultKey& key, std::string_view change,
-              std::string_view secret, const std::string& whom) {
+              const Receiver& receiver, const std::string& whom,
+              std::string_view earlier_secret) {
   const auto facts = ReadChange(key.vault_id, key.joining, change);
   if (!facts || facts->number != KeyNumber(key) + 1 ||
       facts->before != ChangeHash(LastChange(key))) {
+    Refuse();
+  }
+  if (facts->earlier &&
+      (earlier_secret.empty() || (!key.changes.empty() && !EndsEarlier(key)))) {
     Refuse();
   }
   for (const auto& id : RemovedFrom(key)) {
@@ -147,8 +145,9 @@ VaultKey Take(const VaultKey& key, std::string_view change,
   try {
     const auto& sealed = body.at("keys");
     if (!sealed.contains(whom)) return next;
-    const auto content =
-        OpenWith(secret, Unhex(sealed.at(whom).get<std::string>()));
+    const auto bytes = Unhex(sealed.at(whom).get<std::string>());
+    const auto content = facts->earlier ? EarlierOpenWith(earlier_secret, bytes)
+                                        : OpenWith(receiver, bytes);
     if (!content ||
         Hex(Commitment(*content)) != body.at("commitment").get<std::string>()) {
       return next;
@@ -163,8 +162,8 @@ VaultKey Take(const VaultKey& key, std::string_view change,
 
 }  // namespace
 
-std::optional<std::string> OpenWith(std::string_view secret_key,
-                                    std::string_view sealed) {
+std::optional<std::string> EarlierOpenWith(std::string_view secret_key,
+                                           std::string_view sealed) {
   std::string public_key(crypto_box_PUBLICKEYBYTES, '\0');
   std::string secret(kKeyBytes, '\0');
   if (secret_key.size() != crypto_box_SECRETKEYBYTES ||
@@ -177,7 +176,8 @@ std::optional<std::string> OpenWith(std::string_view secret_key,
   return secret;
 }
 
-std::string SealTo(std::string_view public_key, const std::string& secret) {
+std::string EarlierSealTo(std::string_view public_key,
+                          const std::string& secret) {
   std::string sealed(secret.size() + crypto_box_SEALBYTES, '\0');
   if (public_key.size() != crypto_box_PUBLICKEYBYTES ||
       crypto_box_seal(Bytes(sealed), Bytes(secret), secret.size(),
@@ -214,9 +214,10 @@ std::optional<ChangeFacts> ReadChange(std::string_view vault_id,
       if (at == facts.stay.end()) return std::nullopt;
       signer = ReadMembership(joining, vault_id, at->second)->public_key;
     }
-    if (facts.stay.contains(facts.removed) ||
-        !IsSigned(signer, Signed(text, 2), signature)) {
-      return std::nullopt;
+    if (facts.stay.contains(facts.removed)) return std::nullopt;
+    if (!IsSigned(signer, Signed(text, 3), signature)) {
+      if (!IsSigned(signer, Signed(text, 2), signature)) return std::nullopt;
+      facts.earlier = true;
     }
     return facts;
   } catch (const std::exception&) {
@@ -243,6 +244,12 @@ std::optional<ChangeFacts> EarlierFacts(std::string_view change) {
   }
 }
 
+bool EndsEarlier(const VaultKey& key) {
+  if (key.changes.empty()) return false;
+  const auto facts = ReadChange(key.vault_id, key.joining, LastChange(key));
+  return !facts || facts->earlier;
+}
+
 std::set<std::string> RemovedFrom(const VaultKey& key) {
   std::set<std::string> removed;
   for (const auto& change : key.changes) {
@@ -263,8 +270,8 @@ std::string MakeChange(const VaultKey& key, const Self& signer,
   Json keys = {{"lock", Hex(SealTo(key.lock, content))}};
   for (const auto& membership : staying) {
     const auto member = ReadMembership(key.joining, key.vault_id, membership);
-    if (!member) Refuse();
-    keys[member->id] = Hex(SealTo(ReceivingKey(member->public_key), content));
+    if (!member || member->receiving.empty()) Refuse();
+    keys[member->id] = Hex(SealTo(member->receiving, content));
   }
   std::string past;
   for (const auto& each : key.later) {
@@ -280,21 +287,21 @@ std::string MakeChange(const VaultKey& key, const Self& signer,
       {"commitment", Hex(Commitment(content))},
       {"past", Hex(Enclose(content, PastOf(number), past))},
       {"keys", keys}}.dump();
-  return Hex(Sign(signer, Signed(body, 2))) + '\n' + body;
+  return Hex(Sign(signer, Signed(body, 3))) + '\n' + body;
 }
 
 VaultKey TakeChange(const VaultKey& key, std::string_view change,
                     const Self& self) {
-  std::string receiving(crypto_box_SECRETKEYBYTES, '\0');
-  crypto_sign_ed25519_sk_to_curve25519(Bytes(receiving),
-                                       Bytes(self.secret_key));
-  return Take(key, change, receiving, self.id);
+  return Take(key, change, ReceiverOf(self), self.id, {});
 }
 
 VaultKey TakeChange(const VaultKey& key, std::string_view change,
                     std::string_view lock_secret) {
   const auto earlier = Split(change);
-  if (!earlier) return Take(key, change, lock_secret, "lock");
+  if (!earlier) {
+    return Take(key, change, LockFrom(lock_secret, key.key), "lock",
+                lock_secret);
+  }
   // No device makes them any more.
   if (!key.changes.empty() && !Split(LastChange(key))) Refuse();
   auto next = key;

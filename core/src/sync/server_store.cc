@@ -84,7 +84,8 @@ bool Admit(sqlite3* database, std::string_view membership,
   const auto member =
       vault ? ReadMembership(vault->joining, vault->id, membership)
             : std::nullopt;
-  if (!member || member->credential != Hash(credential, {})) {
+  if (!member || member->receiving.empty() ||
+      member->credential != Hash(credential, {})) {
     throw std::invalid_argument("not let in by somebody with the passphrase");
   }
   if (!RemovedBy(database, member->id).empty()) return false;
@@ -119,7 +120,7 @@ std::vector<std::string> ReadMembers(sqlite3* database) {
 bool IsReasonable(sqlite3* database, const ChangeFacts& facts,
                   std::size_t size) {
   constexpr std::size_t least = 4096;
-  constexpr std::size_t each = 1024;
+  constexpr std::size_t each = 6144;
   constexpr std::size_t earlier = 128;
   if (size > least + each * facts.stay.size() + earlier * facts.number) {
     return false;
@@ -224,6 +225,21 @@ ServerStore::ServerStore(const std::filesystem::path& database)
   add("vault", "lock");
   add("vault", "joining");
   add("devices", "membership");
+  // No key can be sealed to those of version 0.1.1, so they have to give the
+  // passphrase, as those without a membership.
+  sql::Transaction(impl_->database.get(), [this] {
+    auto* database = impl_->database.get();
+    const auto vault = ReadVault(database);
+    if (!vault) return;
+    for (const auto& text : ReadMembers(database)) {
+      const auto member = ReadMembership(vault->joining, vault->id, text);
+      if (member && !member->receiving.empty()) continue;
+      const auto outdated = sql::Prepare(
+          database, "UPDATE devices SET membership = '' WHERE membership = ?");
+      sql::Bind(database, outdated.get(), 1, text);
+      sql::Run(database, outdated.get());
+    }
+  });
 }
 
 ServerStore::~ServerStore() = default;
@@ -278,7 +294,10 @@ bool ServerStore::CreateVault(const VaultRecord& vault) {
 
 std::string ServerStore::Challenge() {
   const auto vault = Vault();
-  return vault ? SealTo(vault->lock, impl_->challenge) : std::string();
+  // Only one of version 0.1.0 has to be told who lets devices in.
+  return vault && vault->joining.empty()
+             ? EarlierSealTo(vault->lock, impl_->challenge)
+             : std::string();
 }
 
 bool ServerStore::SetJoining(std::string_view joining, std::string_view proof) {
@@ -314,10 +333,10 @@ bool ServerStore::PutChange(std::string_view change, bool all) {
   sql::Transaction(database, [&] {
     const auto vault = ReadVault(database);
     if (!vault) return;
-    // One of the form of version 0.1.0 is refused, also if it comes back after
-    // restoring a backup: any device in could make one that nobody takes.
+    // One of an earlier form is refused, also if it comes back after restoring
+    // a backup: any device in could make one that nobody takes.
     const auto facts = ReadChange(vault->id, vault->joining, change);
-    if (!facts) return;
+    if (!facts || facts->earlier) return;
     const auto changes = ReadChanges(database);
     if (facts->number != LatestKey(database) + 1 ||
         changes.size() + 2 != facts->number ||

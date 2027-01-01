@@ -268,7 +268,7 @@ void CheckIn(const std::filesystem::path& root, Remote& remote,
 
 bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
   const auto changes = remote.Changes();
-  if (key.joining.empty()) {
+  if (!IsCurrent(key)) {
     throw Outdated(
         Tr("After this update, your passphrase is needed once to go on "
            "synchronizing"));

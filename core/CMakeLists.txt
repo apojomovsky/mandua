@@ -117,7 +117,7 @@ if(BUILD_TESTING)
   target_include_directories(mandua_core_tests PRIVATE src)
   target_link_libraries(mandua_core_tests PRIVATE mandua_test_support mandua_diagram
                         nlohmann_json::nlohmann_json unofficial::sqlite3::sqlite3
-                        OpenSSL::SSL OpenSSL::Crypto httplib::httplib)
+                        unofficial-sodium::sodium OpenSSL::SSL OpenSSL::Crypto httplib::httplib)
   if(WIN32)
     # Says that paths and texts are UTF-8.
     enable_language(RC)

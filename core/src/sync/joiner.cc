@@ -106,7 +106,7 @@ void Joiner::LetIn() {
   const auto joining = JoiningKey(impl_->lock_secret);
   if (impl_->invited->Vault().value().joining.empty()) {
     const auto challenge =
-        OpenWith(impl_->lock_secret, impl_->invited->Challenge());
+        EarlierOpenWith(impl_->lock_secret, impl_->invited->Challenge());
     if (challenge) {
       impl_->invited->SetJoining(joining.public_key,
                                  Hash(joining.public_key, *challenge));
@@ -117,8 +117,8 @@ void Joiner::LetIn() {
     impl_->self = FromSeed(impl_->seed);
   };
   const auto present = [&] {
-    return Present(MakeMembership(joining, impl_->key.vault_id,
-                                  impl_->self->public_key, impl_->credential),
+    return Present(MakeMembership(joining, impl_->key.vault_id, *impl_->self,
+                                  impl_->credential),
                    impl_->credential);
   };
   if (!impl_->self) {
@@ -137,14 +137,17 @@ void Joiner::LetIn() {
 }
 
 // If the last change brought no key, whoever made it is taken out, and those
-// that stay get a good one.
+// that stay get a good one. They also get another if that one was sealed with
+// X25519 alone, as version 0.1.1 did.
 void Joiner::Repair() {
   constexpr int attempts = 5;
   for (int attempt = 0; attempt < attempts; ++attempt) {
-    if (impl_->key.later.empty() || !impl_->key.later.back().empty()) return;
+    if (impl_->key.later.empty()) return;
+    const bool missing = impl_->key.later.back().empty();
+    if (!missing && !EndsEarlier(impl_->key)) return;
     const auto facts = ReadChange(impl_->key.vault_id, impl_->key.joining,
                                   LastChange(impl_->key));
-    const auto culprit = facts ? facts->by : std::string();
+    const auto culprit = missing && facts ? facts->by : std::string();
     const auto joining = JoiningKey(impl_->lock_secret);
     const auto removed = RemovedFrom(impl_->key);
     std::vector<std::string> staying;
@@ -173,10 +176,10 @@ void Joiner::Repair() {
 bool Joiner::Enter() {
   const auto before = LoadConfig(impl_->root);
   const auto vault = impl_->invited->Vault();
-  // They are compared with those that a passphrase gave here: the server could
-  // say others.
+  // It is compared with what a passphrase gave here: the server could say
+  // another.
   if (!before || !vault || before->key.vault_id != vault->id ||
-      before->key.lock != vault->lock || before->key.membership.empty() ||
+      !IsCurrent(before->key) || before->key.membership.empty() ||
       before->key.joining != vault->joining ||
       impl_->invited->Changes() != before->key.changes) {
     return false;
@@ -255,7 +258,7 @@ std::string InviteDevice(const std::filesystem::path& root) {
 
 std::optional<ServerAccess> NeedsPassphrase(const std::filesystem::path& root) {
   const auto config = LoadConfig(root);
-  if (!config || !config->key.joining.empty()) return std::nullopt;
+  if (!config || IsCurrent(config->key)) return std::nullopt;
   auto access = config->server;
   // So that the server cannot hide a removal that this device knows.
   if (!config->key.lock.empty()) {
