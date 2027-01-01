@@ -19,6 +19,10 @@ enum class ComputerStep {
   kCode,
   /** @brief A yes to connecting to the computer of the code. */
   kConfirm,
+  /** @brief A yes to sending the notes of this device there; only if it has
+   * any.
+   */
+  kSend,
   /** @brief Nothing here; the number is typed on the computer. */
   kNumber,
   /** @brief Nothing; this device is connected. */
@@ -62,9 +66,11 @@ class ComputerConnection {
    * @param root Notes directory.
    * @param changed Told, on another thread, that the state is another; may be
    * empty.
+   * @param itself Whether a code of this same device is taken, for the tests.
    */
   explicit ComputerConnection(std::filesystem::path root,
-                              std::function<void()> changed = {});
+                              std::function<void()> changed = {},
+                              bool itself = false);
 
   /** @brief Gives up, if it is not connected. */
   ~ComputerConnection();
@@ -82,12 +88,13 @@ class ComputerConnection {
    */
   void Take(std::string_view text);
 
-  /** @brief Confirms that it is the computer of the user.
+  /** @brief Agrees to what is asked: that it is the computer of the user, and
+   * then that the notes go there.
    * @param name Name of this device, to be shown there.
    */
   void Confirm(std::string name);
 
-  /** @brief Goes back to the code. */
+  /** @brief Goes back to the step before, from a question. */
   void Return();
 
  private:
@@ -97,6 +104,7 @@ class ComputerConnection {
 
   const std::filesystem::path root_;
   const std::function<void()> changed_;
+  const bool itself_;
   mutable std::mutex mutex_;
   ComputerState state_;
   bool leaving_ = false;

@@ -2,12 +2,15 @@
 
 #include <exception>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "mandua/language.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/pairing.h"
+#include "mandua/sync/sync.h"
 
 namespace mandua::sync {
 
@@ -17,8 +20,9 @@ struct ComputerConnection::Visit {
 };
 
 ComputerConnection::ComputerConnection(std::filesystem::path root,
-                                       std::function<void()> changed)
-    : root_(std::move(root)), changed_(std::move(changed)) {
+                                       std::function<void()> changed,
+                                       bool itself)
+    : root_(std::move(root)), changed_(std::move(changed)), itself_(itself) {
   // One that was removed, or that needs its passphrase, may begin again.
   if (!MustConnect(root_) && DeviceJob(root_).ready()) {
     state_.step = ComputerStep::kTaken;
@@ -58,6 +62,12 @@ void ComputerConnection::Take(std::string_view text) {
   state_.error.clear();
   try {
     auto code = ReadPairingCode(text);
+    // Another app of this device could wait there for its notes.
+    if (!itself_ && IsThisDevice(code.address)) {
+      throw std::invalid_argument(
+          Tr("This code leads back to this phone. Use the one that your "
+             "computer shows"));
+    }
     state_.step = ComputerStep::kConfirm;
     state_.address = code.address;
     visit_ = std::make_unique<Visit>();
@@ -70,14 +80,26 @@ void ComputerConnection::Take(std::string_view text) {
 
 void ComputerConnection::Return() {
   const std::lock_guard lock(mutex_);
-  if (state_.busy || state_.step != ComputerStep::kConfirm) return;
-  state_ = {};
+  if (state_.busy) return;
+  if (state_.step == ComputerStep::kConfirm) state_ = {};
+  if (state_.step == ComputerStep::kSend) {
+    state_.step = ComputerStep::kConfirm;
+    state_.error.clear();
+  }
 }
 
 void ComputerConnection::Confirm(std::string name) {
   {
     const std::lock_guard lock(mutex_);
-    if (state_.busy || state_.step != ComputerStep::kConfirm) return;
+    if (state_.busy || (state_.step != ComputerStep::kConfirm &&
+                        state_.step != ComputerStep::kSend)) {
+      return;
+    }
+    if (state_.step == ComputerStep::kConfirm && HoldsFiles(root_)) {
+      state_.step = ComputerStep::kSend;
+      state_.error.clear();
+      return;
+    }
     state_.busy = true;
     state_.error.clear();
     visit_->visit.emplace(visit_->code);
@@ -138,6 +160,13 @@ StepText TextOf(const ComputerState& state) {
                   "\n\n" +
                   Tr("Your notes will be on both. If both have notes, they "
                      "will be combined, and nothing is deleted.")};
+    case ComputerStep::kSend:
+      return {Tr("Send the notes of this phone too?"),
+              Tr("The notes on this phone will also go to that computer, at "
+                 "{0}. Whoever uses it will be able to read them.",
+                 state.address) +
+                  "\n\n" +
+                  Tr("If it is not yours, go back: nothing was sent yet.")};
     case ComputerStep::kNumber:
       return {Tr("Type this number on your computer"),
               Tr("It is asking for it now. So it knows that this is your "

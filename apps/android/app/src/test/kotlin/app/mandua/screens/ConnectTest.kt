@@ -1,5 +1,6 @@
 package app.mandua.screens
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.hasText
@@ -8,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
 
 /** Connecting to a computer that is beside the phone. */
 class ConnectTest : Screen() {
@@ -53,6 +55,21 @@ class ConnectTest : Screen() {
         scan(link.dropLast(1))
         text("Connect to your computer")
         see(tagged("error"))
+    }
+
+    @Test
+    fun `a phone with notes asks before they go to the computer`() {
+        shadowOf(rule.activity.application)
+            .grantPermissions(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        newNote("Diary")
+        type("Private")
+        scan(link)
+        tap("Yes, Connect")
+        text("Send the notes of this phone too?")
+        assertTrue(there(hasText("Send My Notes")))
+        picture("computerSend")
+        tap("Back")
+        text("Is this your computer?")
     }
 
     @Test

@@ -97,6 +97,19 @@ std::string AddressHere() {
   return found ? text.data() : std::string();
 }
 
+bool IsThisDevice(const std::string& address) {
+  sockaddr_in place = {};
+  place.sin_family = AF_INET;
+  if (inet_pton(AF_INET, address.c_str(), &place.sin_addr) != 1) return false;
+  const auto socket = ::socket(AF_INET, SOCK_DGRAM, 0);
+  if (socket == INVALID_SOCKET) return false;
+  // Only its own can be taken.
+  const bool own = bind(socket, reinterpret_cast<const sockaddr*>(&place),
+                        sizeof(place)) == 0;
+  Close(socket);
+  return own;
+}
+
 ServerAccess AsOthersReach(const std::filesystem::path& root,
                            ServerAccess access) {
   // An always-on device may be in this computer too, for other folders of it.

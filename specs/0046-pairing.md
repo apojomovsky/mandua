@@ -86,7 +86,7 @@ less than a second, before trying a relay.
 | Somebody guesses the number | It is typed on the computer, so they have to be there; and three mistakes cancel |
 | Somebody in the network opens many connections, or sends slowly | Few are kept, and the others are closed, so the app can go on saving notes. Closing the window does not wait for them |
 | A device is removed while the code is shown | The phone gets the keys of after that |
-| A link sent by somebody else | It can only lead to a computer in the same network, and the phone asks first. Who accepts sees the notes of that computer, and after typing the number there, their notes go there too |
+| A link sent by somebody else | It can only lead to a computer in the same network, and not to the phone itself, where another app could wait. The phone asks whose computer it is. If it has notes, it asks again, saying that they will go there, before it tells that computer anything. The number does not help here, as whoever made the link knows it |
 
 ## Approaches considered
 
@@ -100,6 +100,8 @@ less than a second, before trying a relay.
 
 - Unit: a device enters with the code and the number, and both have the same notes. Three mistakes,
   a used or old code, another key, a claim that is not good, or giving up let nobody in.
+- A code that leads back to the phone is refused. A phone with notes asks nothing of the computer until
+  its user agreed twice; one without notes, once.
 - A code with a letter changed is refused, except one in 256, and then it leads nowhere.
 - A folder is served without another device; one program at a time does it, the next one goes on,
   always at the same port; a copy on another computer is not served.
