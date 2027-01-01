@@ -39,6 +39,7 @@ NAMES = {
 PROTOCOLS = {
     "apps/desktop/tray.cc",
     "apps/desktop/system_look.cc",
+    "apps/remind/notifier_windows.cc",
     KOTLIN + "/kotlin/app/mandua/ui/Keys.kt",
 }
 # Words that no language changes, code of others, and mistakes of our own.

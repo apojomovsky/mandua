@@ -32,11 +32,13 @@ struct Handlers {
   std::function<void()> replaced = {};
 };
 
-/** @brief Shows a notification when a task is due, through D-Bus.
+/** @brief Shows a notification when a task is due, through D-Bus or as Windows
+ * does.
  *
- * It lives in the main loop of GLib, looks at the notes when they change and
- * sleeps until the next reminder. Of all that watch the same notes only one
- * tells, the one in the background if there is.
+ * It lives in the main loop of the program, looks at the notes when they change
+ * and sleeps until the next reminder. Of all that watch the same notes only one
+ * tells, the one in the background if there is. On Windows there is only the
+ * app.
  */
 class Notifier {
  public:
