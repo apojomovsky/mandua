@@ -338,6 +338,8 @@ esac
 key shift+Tab space
 shot 26-device-shown
 key Escape
+sleep 1
+key Escape
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
