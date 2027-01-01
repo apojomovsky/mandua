@@ -124,6 +124,9 @@ folding phones, it is arranged as on a computer:
   Releases have their own since 0.1.1, an RSA one for which the first vouches, as the Play
   Store asks for that kind.
   Android only updates an app with the same key.
+- `make android-bundle` makes what the Play Store takes, signed with the key of the releases if it
+  is on that computer. It has every language, as the one of the app is chosen apart from that of
+  the phone, and only the processors that the app is built for.
 - `make android-check` runs every test. It is apart from `make check`, which has only
   those of the bridge, as it needs virtualization and an image of several gigabytes.
 - Tools are in an image of their own on top of the one of the other programs, with

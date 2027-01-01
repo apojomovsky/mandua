@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the Kotlin part of the app, inside its image.
-# Usage: gradle.sh <build folder> apk|test|phone
+# Usage: gradle.sh <build folder> apk|bundle|test|phone
 set -eu
 
 build=$1
@@ -35,6 +35,20 @@ case $2 in
   apk)
     run :app:assembleRelease
     take_app
+    ;;
+  bundle)
+    run -Pmandua.bundle=yes :app:bundleRelease :app:packageReleaseUniversalApk
+    take app/outputs/bundle/release/app-release.aab mandua.aab
+    found=$(unzip -Z1 "$build/apk/mandua.aab" 'base/lib/*' | cut -d/ -f3 | sort -u | tr '\n' ' ')
+    [ "$found" = "arm64-v8a x86_64 " ] || { echo "It is for other phones too: $found"; exit 1; }
+    # The store knows who sends it by the key of the releases.
+    if [ -f .cache/android/key-rsa.p12 ]; then
+      jarsigner -keystore .cache/android/key-rsa.p12 -storepass mandua \
+        -signedjar "$build/apk/signed.aab" "$build/apk/mandua.aab" mandua >/dev/null
+      mv "$build/apk/signed.aab" "$build/apk/mandua.aab"
+    fi
+    # What phones get from it, in one file, to try it.
+    take app/outputs/apk_from_bundle/release/app-release-universal.apk from-bundle.apk
     ;;
   test) run :app:testDebugUnitTest :app:lintDebug ;;
   phone)

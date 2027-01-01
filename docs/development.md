@@ -9,6 +9,7 @@ working daemon, Git and GNU Make. The first build takes a while and needs networ
 make install     # Into ~/.local, without sudo; again to update
 make uninstall   # Remove it, keeping your notes, settings and server connection
 make android-apk # The Android app, into .build/android/apk/mandua.apk
+make android-bundle # The same for the Play Store, into .build/android/apk/mandua.aab
 ```
 
 The Android app is signed with a key that is made once, in `.cache/android/key.p12`. **Keep
