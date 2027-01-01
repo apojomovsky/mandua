@@ -6,6 +6,7 @@
 
 #include "mandua/language.h"
 #include "mandua/sync/devices.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
 
 #include "sync/changes.h"
@@ -260,7 +261,7 @@ std::string InviteDevice(const std::filesystem::path& root) {
   CatchUp(root, *remote, config->key);
   const auto invitation = NewInvitation();
   remote->Invite(invitation);
-  auto access = config->server;
+  auto access = AsOthersReach(root, config->server);
   access.token = invitation;
   access.away = remote->WhereAway().value_or(Away{});
   access.last_change = ChangeHash(LastChange(config->key));

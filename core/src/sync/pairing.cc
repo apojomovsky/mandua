@@ -19,6 +19,7 @@
 
 #include "mandua/language.h"
 #include "mandua/sync/devices.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/identity.h"
 #include "mandua/sync/sync.h"
@@ -391,6 +392,7 @@ bool PairingHost::Enter(
 }
 
 struct Doorkeeper::Impl {
+  std::filesystem::path root;
   ServerAccess server;
   std::unique_ptr<Remote> remote;
   VaultKey key;
@@ -405,6 +407,7 @@ Doorkeeper::Doorkeeper(const std::filesystem::path& root,
     throw std::runtime_error(
         Tr("Connect an always-on device first, to have one to share"));
   }
+  impl_->root = root;
   impl_->server = config->server;
   impl_->remote = Connect(config->server);
   CatchUp(root, *impl_->remote, config->key);
@@ -429,7 +432,7 @@ std::string Doorkeeper::Admit(const PairingGuest& guest) {
   key.membership = MakeMembership(JoiningKey(impl_->lock_secret), key.vault_id,
                                   {IdOf(guest.public_key), guest.public_key,
                                    guest.receiving, guest.credential});
-  auto server = impl_->server;
+  auto server = AsOthersReach(impl_->root, impl_->server);
   server.token = NewInvitation();
   server.away = impl_->remote->WhereAway().value_or(Away{});
   impl_->remote->Invite(server.token);

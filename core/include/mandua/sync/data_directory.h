@@ -19,7 +19,8 @@ class DataLock {
  public:
   /** @brief Claims a directory, creating it if missing.
    * @param directory Data directory.
-   * @throws std::runtime_error if it cannot be written or is in use.
+   * @throws Busy if it is in use.
+   * @throws std::runtime_error if it cannot be written.
    */
   explicit DataLock(const std::filesystem::path& directory);
 

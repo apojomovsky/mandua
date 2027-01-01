@@ -11,8 +11,8 @@ memberships of [0040](0040-device-keys.md). What a person sees is in 0038.
 - Whoever has only the code gets nothing of the notes, nor a device in.
 - It is the same whether the computer uses an always-on device or serves the notes itself.
 
-Not included: the computer serving notes, finding it again, and the screens. They are the next
-parts of step 4 of 0038.
+Not included: finding the computer again when its address changes, and the screens. They are the
+next parts of step 4 of 0038.
 
 ## The code
 
@@ -42,6 +42,25 @@ What comes from the passphrase is in the memory of the computer from before the 
 the window closes. It is never sent, and neither is the secret half of the lock. The credential
 never leaves the new device, except to the always-on device.
 
+## The computer that serves
+
+Without an always-on device, the computer runs the same server inside the app, and is the first
+device of it: it connects to itself, encrypted, as to any other. So *Devices*, removing one,
+synchronizing away from home and everything else are the same.
+
+- Its data is with what the app keeps of this computer (`served/` in its state folder), not with the
+  notes. It has only what an always-on device would have, sealed.
+- It begins with the first device that is connected. What an earlier try left is used again.
+- Whichever program synchronizes first runs it: the desktop, the terminal or the one for agents.
+  The others use it, and one of them goes on when that one ends. With none running, other devices
+  wait.
+- It keeps the port that it got the first time, as the others know it, and listens in every network
+  that the computer is in. Who has no credential gets nothing, as with an always-on device.
+- To others it gives the address of the computer in its network, and never the one that leads back
+  to themselves. Without a network it says so.
+- A folder that was copied to another computer is not served there.
+- A firewall may keep the others out. Telling that, and how to allow it, belongs to the screens.
+
 ## Who could get in the way
 
 | Who | What happens |
@@ -65,3 +84,5 @@ never leaves the new device, except to the always-on device.
 - Unit: a device enters with the code and the number, and both have the same notes. Three mistakes,
   a used or old code, another key, a claim that is not good, or giving up let nobody in.
 - A code with a letter changed is refused, except one in 256, and then it leads nowhere.
+- A folder is served without another device; one program at a time does it, the next one goes on,
+  always at the same port; a copy on another computer is not served.
