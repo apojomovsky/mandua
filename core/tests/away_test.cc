@@ -86,6 +86,7 @@ class Listener {
       : relay_(static_cast<std::uint16_t>(
             std::stoi(relay.substr(relay.rfind(':') + 1)))) {
     door_ = socket(AF_INET, SOCK_STREAM, 0);
+    REQUIRE(door_ >= 0);
     auto place = Place(0);
     REQUIRE(bind(door_, reinterpret_cast<sockaddr*>(&place), sizeof(place)) ==
             0);
@@ -153,10 +154,11 @@ class Listener {
         const int in = accept(door_, nullptr, nullptr);
         const int out = socket(AF_INET, SOCK_STREAM, 0);
         const auto place = Place(relay_);
-        if (connect(out, reinterpret_cast<const sockaddr*>(&place),
+        if (in < 0 || out < 0 ||
+            connect(out, reinterpret_cast<const sockaddr*>(&place),
                     sizeof(place)) != 0) {
-          close(in);
-          close(out);
+          if (in >= 0) close(in);
+          if (out >= 0) close(out);
           continue;
         }
         sockets_.insert(sockets_.end(), {in, out});
