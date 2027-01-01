@@ -21,8 +21,9 @@ struct ComputerConnection::Visit {
 
 ComputerConnection::ComputerConnection(std::filesystem::path root,
                                        std::function<void()> changed,
-                                       bool itself)
+                                       bool itself, Kind kind)
     : root_(std::move(root)), changed_(std::move(changed)), itself_(itself) {
+  state_.kind = kind;
   // One that was removed, or that needs its passphrase, begins again.
   const bool known = DeviceJob(root_).ready();
   state_.again = known && MustConnect(root_);
@@ -61,8 +62,9 @@ void ComputerConnection::Take(std::string_view text) {
   state_.error.clear();
   try {
     auto code = ReadPairingCode(text);
-    // Another app of this device could wait there for its notes.
-    if (!itself_ && IsThisDevice(code.address)) {
+    // Another app of this phone could wait there for its notes. In a computer
+    // it could read them anyway, and there may be two folders.
+    if (!itself_ && state_.kind == Kind::kPhone && IsThisDevice(code.address)) {
       throw std::invalid_argument(
           Tr("This code leads back to this phone. Use the one that your "
              "computer shows"));
@@ -86,6 +88,7 @@ void ComputerConnection::Return() {
     Restart();
   }
   if (state_.step == ComputerStep::kSend) {
+    if (state_.kind == Kind::kComputer) return Restart();
     state_.step = ComputerStep::kConfirm;
     state_.error.clear();
   }
@@ -95,6 +98,7 @@ void ComputerConnection::Restart() {
   ComputerState first;
   first.configured = state_.configured;
   first.again = state_.again;
+  first.kind = state_.kind;
   state_ = std::move(first);
 }
 
@@ -104,7 +108,7 @@ void ComputerConnection::Confirm(std::string name) {
     if (state_.busy) return;
     if (state_.step == ComputerStep::kTaken) {
       state_.step = ComputerStep::kConfirm;
-      return;
+      if (state_.kind == Kind::kPhone) return;
     }
     if (state_.step != ComputerStep::kConfirm &&
         state_.step != ComputerStep::kSend) {
@@ -142,7 +146,9 @@ void ComputerConnection::Connect(const std::string& name) {
     }
     joiner->Save();
     Tell([](ComputerState& state) {
+      const auto kind = state.kind;
       state = {};
+      state.kind = kind;
       state.step = ComputerStep::kDone;
       state.configured = true;
     });
@@ -156,7 +162,39 @@ void ComputerConnection::Connect(const std::string& name) {
   }
 }
 
+namespace {
+
+StepText TextOfComputer(const ComputerState& state) {
+  switch (state.step) {
+    case ComputerStep::kCode:
+    case ComputerStep::kConfirm:
+      return {Tr("Type the code"),
+              Tr("On the computer with your notes, choose Devices, Add a "
+                 "Computer.")};
+    case ComputerStep::kSend:
+      return {Tr("Send the notes of this computer too?"),
+              Tr("Whoever uses the other computer will be able to read the "
+                 "notes of this one. Nothing was sent yet.")};
+    case ComputerStep::kNumber:
+      return {Tr("Type this number on the other computer"),
+              Tr("It is asking for it now. So it knows that this is your "
+                 "computer.")};
+    case ComputerStep::kTaken:
+      return {Tr("Use that computer from now on?"),
+              Tr("This computer would leave its other devices. Its notes stay "
+                 "here, and go to that computer.")};
+    case ComputerStep::kDone:
+      break;
+  }
+  return {Tr("You are connected"),
+          Tr("Changes pass between both while the other computer is on and "
+             "Mandu'a is running there.")};
+}
+
+}  // namespace
+
 StepText TextOf(const ComputerState& state) {
+  if (state.kind == Kind::kComputer) return TextOfComputer(state);
   switch (state.step) {
     case ComputerStep::kCode:
       return {state.again ? Tr("Connect this phone again")

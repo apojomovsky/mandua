@@ -81,7 +81,16 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   explanation_ = new wxStaticText(this, wxID_ANY, "");
 
   code_page_ = Page(this);
-  code_ = Field(code_page_, Tr("Code"), wxTE_PASSWORD);
+  // It is seen, as it may be typed from another screen.
+  code_ = Field(code_page_, Tr("Code"), 0);
+  // It goes on by itself once it is whole.
+  code_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
+    if (sync::IsShortCode(code_->GetValue().utf8_string())) {
+      CallAfter([this] {
+        if (short_code_.empty()) Next();
+      });
+    }
+  });
 
   unlock_page_ = Page(this);
   secret_ =
@@ -203,6 +212,11 @@ void SyncDialog::Next() {
   if (busy_) return;
   switch (step_) {
     case SetupStep::kServer:
+      if (auto code = code_->GetValue().utf8_string();
+          sync::IsShortCode(code)) {
+        short_code_ = std::move(code);
+        return EndModal(wxID_FORWARD);
+      }
       setup_.Join(code_->GetValue().utf8_string());
       break;
     case SetupStep::kUnlock:

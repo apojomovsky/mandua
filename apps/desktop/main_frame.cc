@@ -34,7 +34,7 @@
 
 #include "desktop/away_dialog.h"
 #include "desktop/board_panel.h"
-#include "desktop/device_dialog.h"
+#include "desktop/computer_dialog.h"
 #include "desktop/devices_dialog.h"
 #include "desktop/empty_panel.h"
 #include "desktop/language.h"
@@ -581,12 +581,22 @@ void MainFrame::SyncCommand() {
 
 // Each of these returns whether to go on to the list of devices.
 bool MainFrame::GiveCode(wxWindow* parent) {
-  SyncDialog dialog(parent, root_, [this] {
+  const auto configured = [this] {
     RequestSync();
-  });
-  sync_dialog_ = &dialog;
-  const int end = dialog.ShowModal();
-  sync_dialog_ = nullptr;
+  };
+  int end = wxID_RETRY;
+  // Until a code serves.
+  while (true) {
+    SyncDialog dialog(parent, root_, configured);
+    sync_dialog_ = &dialog;
+    end = dialog.ShowModal();
+    sync_dialog_ = nullptr;
+    if (end != wxID_FORWARD) break;
+    end = ComputerDialog(parent, root_, dialog.ShortCode(), configured)
+              .ShowModal();
+    if (end == wxID_OK) AskAboutAway(parent);
+    if (end != wxID_RETRY) return end == wxID_OK;
+  }
   if (end != wxID_RETRY) return end == wxID_OK;
   if (!Question(parent, Tr("Begin Again"),
                 {Tr(sync::kAnewTitle), Tr(sync::kAnewHelp), Tr("Begin Again"),
@@ -594,44 +604,34 @@ bool MainFrame::GiveCode(wxWindow* parent) {
            .Ask()) {
     return true;
   }
-  return ConnectPhone(parent, /*anew=*/true);
+  return ConnectPhone(parent, PhoneDialog::Purpose::kAnew);
 }
 
-bool MainFrame::ConnectPhone(wxWindow* parent, bool anew) {
-  using Purpose = PhoneDialog::Purpose;
+void MainFrame::AskAboutAway(wxWindow* parent) {
+  if (sync::AsksAboutAway(root_)) AwayDialog(parent, root_).ShowModal();
+}
+
+bool MainFrame::ConnectPhone(wxWindow* parent, PhoneDialog::Purpose purpose) {
   const int end = PhoneDialog(
                       parent, root_,
                       [this] {
                         RequestSync();
                       },
-                      anew ? Purpose::kAnew : Purpose::kPhone)
+                      purpose)
                       .ShowModal();
   // If it served the notes meanwhile, this goes on with it.
   if (sync::DeviceJob(root_).ready()) RequestSync();
-  if (end == wxID_OK && sync::AsksAboutAway(root_)) {
-    AwayDialog(parent, root_).ShowModal();
-  }
+  if (end == wxID_OK) AskAboutAway(parent);
   return end == wxID_OK;
 }
 
 bool MainFrame::AddComputer(wxWindow* parent) {
-  if (!sync::MustConnect(root_)) {
-    DeviceDialog(parent, root_).ShowModal();
-    return true;
+  if (sync::MustConnect(root_)) {
+    const auto which = AskWhichHasNotes(parent);
+    if (which == DevicesChoice::kNothing) return true;
+    if (which == DevicesChoice::kCode) return GiveCode(parent);
   }
-  const auto which = AskWhichHasNotes(parent);
-  if (which == DevicesChoice::kNothing) return true;
-  if (which == DevicesChoice::kCode) return GiveCode(parent);
-  PhoneDialog share(
-      parent, root_,
-      [this] {
-        RequestSync();
-      },
-      PhoneDialog::Purpose::kShare);
-  if (share.ShowModal() != wxID_OK) return true;
-  // The notes are shared by the one before until this ends.
-  DeviceDialog(parent, root_).ShowModal();
-  return true;
+  return ConnectPhone(parent, PhoneDialog::Purpose::kComputer);
 }
 
 bool MainFrame::SetUpServer(wxWindow* parent) {
@@ -651,9 +651,7 @@ bool MainFrame::SetUpServer(wxWindow* parent) {
   server_dialog_ = nullptr;
   if (!server_setup_->State().busy) server_setup_.reset();
   if (end == wxID_RETRY) return GiveCode(parent);
-  if (end == wxID_OK && sync::AsksAboutAway(root_)) {
-    AwayDialog(parent, root_).ShowModal();
-  }
+  if (end == wxID_OK) AskAboutAway(parent);
   return true;
 }
 
@@ -685,7 +683,7 @@ void MainFrame::ShowDevices(wxWindow* parent) {
         go_on = false;
         break;
       case DevicesChoice::kPhone:
-        ConnectPhone(parent, /*anew=*/false);
+        ConnectPhone(parent, PhoneDialog::Purpose::kPhone);
         break;
       case DevicesChoice::kComputer:
         AddComputer(parent);

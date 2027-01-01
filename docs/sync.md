@@ -25,8 +25,8 @@ The notes of both are combined, and nothing is deleted. If the camera does not r
   tray. What you write meanwhile waits on the phone.
 - If the phone says that your computer does not answer, a firewall on the computer may be in the way,
   or a Wi-Fi for guests that keeps devices apart. Windows asks the first time: allow *private networks*.
-- To add another computer, choose *Devices*, *Add a Computer* on the one that has your notes, and give
-  its code in *Devices*, *I Have a Code* on the other.
+- To add another computer, choose *Devices*, *Add a Computer* on the one that has your notes, and type
+  its code in *Devices*, *I Have a Code* on the other. That one shows four digits, to type on the first.
 
 ### If a device is not connected any more
 
@@ -91,8 +91,8 @@ Open an app and paste the code:
 - In the app: *Devices*, *I Have a Code*. On the phone, *Devices* is in the settings.
 - Without opening an app: `mandua connect`.
 
-Each device needs a code of its own. *Devices*, *Add a Computer* makes one on any device that is
-connected, and so does `mandua server code you@host`.
+Each device needs a code of its own. *Devices*, *Add a Computer*, *Not on the Same Wi-Fi?* makes one on
+any computer that is connected, and so does `mandua server code you@host`.
 
 *Devices* also lists every device that shares
 the notes, with when it was last seen. There you can give each a name that you recognize.

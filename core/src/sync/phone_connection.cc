@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -32,13 +33,15 @@ struct PhoneConnection::Work {
 
 PhoneConnection::PhoneConnection(std::filesystem::path root,
                                  std::function<void()> changed, KdfCost cost,
-                                 PhoneTiming timing, bool anew)
+                                 PhoneTiming timing, bool anew, Kind kind)
     : root_(std::move(root)),
       changed_(std::move(changed)),
       cost_(cost),
       timing_(timing),
       anew_(anew),
       work_(std::make_unique<Work>()) {
+  state_.kind = kind;
+  state_.typing = kind == Kind::kComputer;
   try {
     if (!anew_ && LoadConfig(root_)) {
       state_.step = PhoneStep::kUnlock;
@@ -154,8 +157,11 @@ bool PhoneConnection::Look(PhoneState& next) {
       next.phone.clear();
       Offer(next);
       next.error =
-          Tr("The phone went away before it was connected. Here is a "
-             "new code, to begin again");
+          next.kind == Kind::kComputer
+              ? Tr("The other computer went away before it was connected. Here "
+                   "is a new code, to begin again")
+              : Tr("The phone went away before it was connected. Here is a "
+                   "new code, to begin again");
       return true;
     case PairingHost::State::kDone:
       next.step = PhoneStep::kDone;
@@ -186,8 +192,11 @@ void PhoneConnection::Offer(PhoneState& next) {
     const auto address = AddressHere();
     if (address.empty() || address.starts_with("127.")) {
       throw std::runtime_error(
-          Tr("This computer is not in a local network. Connect it to the same "
-             "Wi-Fi as your phone"));
+          next.kind == Kind::kComputer
+              ? Tr("This computer is not in a local network. Connect it to the "
+                   "same Wi-Fi as the other one")
+              : Tr("This computer is not in a local network. Connect it to the "
+                   "same Wi-Fi as your phone"));
     }
     work_->host = std::make_unique<PairingHost>(address);
   }
@@ -272,7 +281,7 @@ void PhoneConnection::Unlock(std::string secret) {
 
 void PhoneConnection::Renew(bool typing) {
   Run(PhoneStep::kCode, /*may_leave=*/true, [this, typing](PhoneState& next) {
-    next.typing = typing;
+    next.typing = typing || next.kind == Kind::kComputer;
     work_->until = Clock::now() + timing_.whole;
     Offer(next);
   });
@@ -290,12 +299,53 @@ void PhoneConnection::Enter(std::string number) {
             });
         work_->let_in = Clock::now();
         if (!right) {
-          next.error = Tr("That is not the number that the phone shows");
+          next.error =
+              next.kind == Kind::kComputer
+                  ? Tr("That is not the number that the other computer shows")
+                  : Tr("That is not the number that the phone shows");
         }
       });
 }
 
+namespace {
+
+// What is another if it is a computer.
+std::optional<StepText> TextOfComputer(const PhoneState& state) {
+  switch (state.step) {
+    case PhoneStep::kCode:
+      if (state.link.empty()) {
+        return StepText{Tr("Connect the other computer"),
+                        Tr("There is no code now, as the last one was not used "
+                           "in time.")};
+      }
+      return StepText{
+          Tr("Type this code on the other computer"),
+          Tr("There, open Mandu'a and choose Devices, I Have a Code. Both have "
+             "to be on the same Wi-Fi.")};
+    case PhoneStep::kNumber:
+      return StepText{Tr("Type the number that the other computer shows"),
+                      Tr("{0} wants to connect. If your other computer shows "
+                         "no number, it is not yours that asks: cancel.",
+                         state.phone)};
+    case PhoneStep::kDone:
+      return StepText{
+          Tr("Your computers are connected"),
+          Tr("Your notes are going to the other one now. Changes pass between "
+             "both while this computer is on and Mandu'a is running.")};
+    case PhoneStep::kCreate:
+    case PhoneStep::kRecovery:
+    case PhoneStep::kUnlock:
+      break;
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
 StepText TextOf(const PhoneState& state) {
+  if (state.kind == Kind::kComputer) {
+    if (auto text = TextOfComputer(state)) return *std::move(text);
+  }
   switch (state.step) {
     case PhoneStep::kCreate:
       return {Tr("Choose a passphrase"),

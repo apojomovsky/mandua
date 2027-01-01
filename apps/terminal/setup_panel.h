@@ -16,6 +16,7 @@
 #include "mandua/diagram.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/away.h"
+#include "mandua/sync/computer_connection.h"
 #include "mandua/sync/phone_connection.h"
 #include "mandua/sync/server_setup.h"
 #include "mandua/sync/setup.h"
@@ -55,9 +56,9 @@ class SetupPanel : public ftxui::ComponentBase {
     kConnect,
     /** @brief Beginning again from this computer, which is asked first. */
     kAnew,
-    /** @brief Sharing the notes of this computer, and then its code. */
-    kFirst,
-    /** @brief Connecting another device to the same server. */
+    /** @brief Connecting another computer that is beside this one. */
+    kComputer,
+    /** @brief Showing a code for one that is not in the same network. */
     kShare,
     /** @brief Connecting a phone that is beside this computer. */
     kPhone,
@@ -147,6 +148,9 @@ class SetupPanel : public ftxui::ComponentBase {
   std::vector<Control> AwayControls();
   std::vector<Control> PhoneControls(const sync::PhoneState& state);
   std::vector<Control> RecoveryControls(const std::string& key);
+  std::vector<Control> JoinControls(const sync::ComputerState& state);
+  void Join();
+  void RefreshJoin();
   void SubmitPhone();
   void EnterNumber();
   void RefreshPhone();
@@ -209,6 +213,9 @@ class SetupPanel : public ftxui::ComponentBase {
   std::unique_ptr<sync::PhoneConnection> phone_;
   // Shares the notes while the code for another computer is shown.
   std::unique_ptr<sync::PhoneConnection> sharing_;
+  // Only to connect to the computer that showed a short code.
+  std::unique_ptr<sync::ComputerConnection> join_;
+  sync::ComputerStep join_step_ = sync::ComputerStep::kCode;
   // Only to set up a computer that is always on.
   std::shared_ptr<sync::ServerSetup> server_;
   sync::ServerStep server_step_ = sync::ServerStep::kCreate;

@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <string>
 
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/setup.h"
@@ -30,6 +31,12 @@ class SyncDialog : public wxDialog {
   SyncDialog(wxWindow* parent, const std::filesystem::path& root,
              std::function<void()> configured);
 
+  /** @brief Gets the code of a computer that is beside this one, if one was
+   * given; the dialog then ended with `wxID_FORWARD`.
+   * @return Code, whole.
+   */
+  [[nodiscard]] const std::string& ShortCode() const { return short_code_; }
+
   /** @brief Shows how the first synchronization goes.
    * @param status News of the synchronization.
    */
@@ -47,6 +54,7 @@ class SyncDialog : public wxDialog {
   const std::filesystem::path root_;
   const std::function<void()> configured_;
   sync::SetupStep step_ = sync::SetupStep::kServer;
+  std::string short_code_;
   bool told_ = false;
   bool busy_ = false;
   wxWindow* focused_ = nullptr;

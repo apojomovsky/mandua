@@ -39,6 +39,7 @@
 #include "desktop/find_bar.h"
 #include "desktop/icons.h"
 #include "desktop/note_list.h"
+#include "desktop/phone_dialog.h"
 #include "desktop/question.h"
 #include "desktop/sheet.h"
 #include "desktop/task_card.h"
@@ -304,8 +305,9 @@ class MainFrame : public wxFrame {
   void SyncCommand();
   void ShowDevices(wxWindow* parent);
   bool GiveCode(wxWindow* parent);
-  bool ConnectPhone(wxWindow* parent, bool anew);
+  bool ConnectPhone(wxWindow* parent, PhoneDialog::Purpose purpose);
   bool AddComputer(wxWindow* parent);
+  void AskAboutAway(wxWindow* parent);
   bool SetUpServer(wxWindow* parent);
   void FollowServer();
   void DevicesCommand() { ShowDevices(this); }

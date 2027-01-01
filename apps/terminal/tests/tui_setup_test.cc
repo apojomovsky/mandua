@@ -1,5 +1,6 @@
 #include <chrono>
 #include <optional>
+#include <regex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -86,6 +87,17 @@ struct App {
       if (row.find(text) != std::string::npos) return true;
     }
     return false;
+  }
+
+  // The first thing on the screen that looks like that.
+  std::string Find(const std::string& pattern) const {
+    for (const auto& row : Rows()) {
+      std::smatch found;
+      if (std::regex_search(row, found, std::regex(pattern))) {
+        return found.str(1);
+      }
+    }
+    return {};
   }
 
   // The column of the cursor, or -1 if there is none.
@@ -176,7 +188,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
     app.Press(Event::Return);
     REQUIRE(app.Says("Have your notes on all your devices"));
     app.Click("I Have a Code");
-    REQUIRE(app.Says("Paste the code"));
+    REQUIRE(app.Says("Type the code"));
     app.Paste(server.Code() + "\n");
     // Hidden, as everything that is secret.
     CHECK_FALSE(app.Says("mandua://"));
@@ -219,6 +231,11 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
 
     app.Command("Devices");
     app.Type("c");
+    REQUIRE(app.Says("Enter your passphrase"));
+    app.Type(kPassphrase);
+    app.Press(Event::Return);
+    REQUIRE(app.Shows("Not on the Same Wi-Fi?"));
+    app.Click("Not on the Same Wi-Fi?");
     REQUIRE(app.Says("Type this code on the other computer"));
     REQUIRE(app.Shows("Show the code"));
     app.Press(Event::Return);
@@ -234,7 +251,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   App app(second.Path());
   app.Type("s");
   app.Click("I Have a Code");
-  REQUIRE(app.Says("Paste the code"));
+  REQUIRE(app.Says("Type the code"));
   app.Paste(server.Code());
   app.Press(Event::Return);
   REQUIRE(app.Shows("Unlock your notes"));
@@ -243,7 +260,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   CHECK(app.Shows("That is not the passphrase of your notes"));
   CHECK_FALSE(mandua::sync::LoadConfig(second.Path()));
   app.Click("Back");
-  CHECK(app.Says("Paste the code"));
+  CHECK(app.Says("Type the code"));
   app.Press(Event::Return);
   REQUIRE(app.Shows("Unlock your notes"));
   app.Type(kPassphrase);
@@ -325,7 +342,7 @@ TEST_CASE("terminal setup: a server that does not answer can be corrected") {
   // Nobody is asked for an address or a token here.
   CHECK_FALSE(app.Says("Address"));
   app.Press(Event::Escape);
-  CHECK_FALSE(app.Says("Paste the code"));
+  CHECK_FALSE(app.Says("Type the code"));
   CHECK(app.requests == 0);
   CHECK_FALSE(mandua::sync::LoadConfig(folder.Path()));
 }
@@ -339,7 +356,7 @@ TEST_CASE("terminal setup: two computers begin with the one that has notes") {
   app.Click("Add a Computer");
   REQUIRE(app.Says("Which computer has your notes?"));
   app.Click("The Other One");
-  CHECK(app.Says("Paste the code"));
+  CHECK(app.Says("Type the code"));
   app.Press(Event::Escape);
 
   app.Command("Devices");
@@ -352,10 +369,35 @@ TEST_CASE("terminal setup: two computers begin with the one that has notes") {
   app.Click("Show the Key Instead");
   app.Click("I Have It");
   REQUIRE(app.Shows("Type this code on the other computer"));
-  REQUIRE(app.Shows("Show the code"));
-  app.Press(Event::Return);
-  CHECK(mandua::sync::ParseConnectionCode(app.copied).url.find(address) !=
-        std::string::npos);
+  CHECK(app.Says("Both have"));
+
+  SECTION("which types a short code") {
+    const auto code = app.Find("((?:[0-9A-Z]{5}[ -]){8}[0-9A-Z]{5})");
+    REQUIRE_FALSE(code.empty());
+    const TemporaryDirectory other;
+    mandua::WriteFileAtomically(other.Path() / "Ideas.md", "# Ideas\n");
+    App second(other.Path());
+    second.Type("s");
+    second.Click("I Have a Code");
+    // It goes on once it is whole.
+    second.Type(code);
+    REQUIRE(second.Shows("Send the notes of this computer too?"));
+    second.Click("Send My Notes");
+    REQUIRE(second.Shows("Type this number on the other computer"));
+    const auto number = second.Find("  ([0-9]{4})  ");
+    REQUIRE(app.Shows("Type the number that the other computer shows"));
+    app.Type(number);
+    CHECK(app.Shows("Your computers are connected"));
+    CHECK(second.Shows("Also when you are away from home?"));
+    CHECK(second.requests > 0);
+  }
+  SECTION("which is in another network") {
+    app.Click("Not on the Same Wi-Fi?");
+    REQUIRE(app.Shows("Show the code"));
+    app.Press(Event::Return);
+    CHECK(mandua::sync::ParseConnectionCode(app.copied).url.find(address) !=
+          std::string::npos);
+  }
   CHECK(app.requests > 0);
 }
 
@@ -490,10 +532,7 @@ TEST_CASE("terminal devices: they are listed, named and added") {
 
   SECTION("adding one shows the code") {
     app.Type("c");
-    CHECK(app.Says("Type this code on the other computer"));
-    REQUIRE(app.Shows("Show the code"));
-    app.Press(Event::Return);
-    CHECK(app.copied.starts_with("mandua://"));
+    CHECK(app.Says("Enter your passphrase"));
   }
   SECTION("removing one is asked first") {
     app.Type("d");

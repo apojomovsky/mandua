@@ -189,10 +189,10 @@ with keyboard and mouse.
 4. **First synchronization.** Shows how many files are done, then the result. It
    can be left running in the background.
 
-*Add a Computer*, in [*Devices*](0038-onboarding.md#one-window), makes a code, hidden until asked, with a *Copy*
+*Not on the Same Wi-Fi?*, in *Add a Computer* of [*Devices*](0038-onboarding.md#one-window), makes a code, hidden until asked, with a *Copy*
 button and what to do with it. It is available once a folder is set up with a code.
 
-Secrets are hidden while typed. The apps keep responding while the server is
+Secrets are hidden while typed, except a new passphrase and a code, which serves once. The apps keep responding while the server is
 contacted, and waiting can be cancelled, except while a vault is being created.
 Neither app can be left, by its own commands, before the recovery key is saved
 or seen. A failure keeps what was typed.

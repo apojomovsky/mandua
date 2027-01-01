@@ -52,6 +52,8 @@ struct PhoneState {
   bool typing = false;
   /** @brief Name that the phone gives itself; from kNumber on. */
   std::string phone;
+  /** @brief What is being connected. */
+  Kind kind = Kind::kPhone;
 };
 
 /** @brief Gets what to tell the user, the same in every interface.
@@ -71,7 +73,8 @@ struct PhoneTiming {
   std::chrono::milliseconds taking = std::chrono::seconds(20);
 };
 
-/** @brief Takes a computer through connecting a phone that is beside it. If the
+/** @brief Takes a computer through connecting a phone, or another computer,
+ * that is beside it. If the
  * computer has no always-on device, it begins to serve its notes itself.
  *
  * All is done on another thread, so no method waits. One that does not suit the
@@ -88,11 +91,12 @@ class PhoneConnection {
    * @param anew Whether to begin again from this computer, as when no other
    * device works. What it was connected to stays until the new passphrase is
    * given, and is not erased.
+   * @param kind What is connected. The code for a computer is always typed.
    */
   explicit PhoneConnection(std::filesystem::path root,
                            std::function<void()> changed = {},
                            KdfCost cost = {}, PhoneTiming timing = {},
-                           bool anew = false);
+                           bool anew = false, Kind kind = Kind::kPhone);
 
   /** @brief Ends. A phone that was not let in is not, and what came from the
    * passphrase is forgotten. */
