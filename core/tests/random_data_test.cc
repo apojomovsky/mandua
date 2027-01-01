@@ -5,6 +5,8 @@
 // By another name, or this copy would take the place of that of the library,
 // which has other options.
 #define httplib httplib_of_the_test
+// Left out on Windows for the same reason as in sync/http.cc.
+#undef CPPHTTPLIB_USE_NON_BLOCKING_GETADDRINFO
 #include <httplib.h>
 
 #include <algorithm>
