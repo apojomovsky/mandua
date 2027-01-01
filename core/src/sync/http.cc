@@ -66,6 +66,10 @@ constexpr auto kLongestWait = std::chrono::seconds(25);
 constexpr int kWaitingDevices = 64;
 // Each connection takes a thread, waiting or not.
 constexpr std::size_t kThreads = kWaitingDevices + 64;
+// Those that wait for a thread; more are closed. Each one takes a file of the
+// program, which may have 1024 and needs some to save notes. But a device that
+// comes behind many strangers has to fit.
+constexpr std::size_t kQueue = 384;
 // Leaves threads for those that are known.
 constexpr std::size_t kNewcomers = 48;
 // An app uses two, and each computer may have a few open. All who come with a
@@ -757,7 +761,7 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
   server.set_tcp_nodelay(true);
   server.set_keep_alive_max_count(100000);
   server.new_task_queue = [] {
-    return new httplib::ThreadPool(kThreads);
+    return new httplib::ThreadPool(kThreads, kQueue);
   };
   impl_->relays = storage.Relays().value_or(std::vector<std::string>());
   for (const auto& object : storage.List()) {

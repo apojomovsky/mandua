@@ -25,6 +25,7 @@
 #include "mandua/sync/sync.h"
 
 #include "sync/changes.h"
+#include "sync/connections.h"
 #include "sync/crypto.h"
 #include "sync/finder.h"
 #include "sync/http_library.h"
@@ -56,6 +57,11 @@ constexpr std::size_t kGroup = 5;
 constexpr int kMistakes = 3;
 constexpr std::size_t kLongestName = 200;
 constexpr std::size_t kLongestRequest = 16384;
+// Of the computer, while it shows a code. Whoever says nothing leaves threads
+// for the phone, and more than those that wait are closed.
+constexpr std::size_t kThreads = 8;
+constexpr std::size_t kNewcomers = 6;
+constexpr std::size_t kQueue = 16;
 constexpr auto kBetweenQuestions = std::chrono::milliseconds(300);
 
 char Check(std::string_view bytes) {
@@ -213,6 +219,7 @@ PairingCode ReadPairingCode(std::string_view text) {
 struct PairingHost::Impl {
   std::string address;
   Identity identity = NewIdentity();
+  Connections connections{kNewcomers, 1};
   std::unique_ptr<httplib::SSLServer> server;
   int port = 0;
   std::thread thread;
@@ -285,8 +292,9 @@ PairingHost::PairingHost(const std::string& address)
     : impl_(std::make_unique<Impl>()) {
   auto& identity = impl_->identity;
   impl_->address = address;
-  impl_->server = std::make_unique<httplib::SSLServer>([&identity](
+  impl_->server = std::make_unique<httplib::SSLServer>([this, &identity](
                                                            SSL_CTX& context) {
+    impl_->connections.Watch(context);
     return SSL_CTX_set_min_proto_version(&context, TLS1_3_VERSION) == 1 &&
            SSL_CTX_use_certificate(
                &context, ReadCertificate(identity.certificate).get()) == 1 &&
@@ -297,6 +305,9 @@ PairingHost::PairingHost(const std::string& address)
   server.set_read_timeout(5);
   server.set_write_timeout(5);
   server.set_keep_alive_max_count(1);
+  server.new_task_queue = [] {
+    return new httplib::ThreadPool(kThreads, kQueue);
+  };
   server.set_exception_handler(
       [](const auto&, httplib::Response& response, const auto&) {
         response.status = 400;
@@ -323,6 +334,8 @@ PairingHost::PairingHost(const std::string& address)
 
 PairingHost::~PairingHost() {
   impl_->server->stop();
+  // It would otherwise wait for whoever says nothing, or says it slowly.
+  impl_->connections.CloseAll();
   impl_->thread.join();
 }
 
@@ -383,6 +396,17 @@ struct Doorkeeper::Impl {
   std::unique_ptr<Remote> remote;
   VaultKey key;
   std::string lock_secret;
+
+  // Nobody is let in with a key that somebody removed may have.
+  void CheckKey() const {
+    if (key.later.empty() || (!key.later.back().empty() && !EndsEarlier(key))) {
+      return;
+    }
+    // Connecting with the passphrase makes a good key.
+    throw std::runtime_error(
+        Tr("Connect this computer again first, with a code and the "
+           "passphrase"));
+  }
 };
 
 Doorkeeper::Doorkeeper(const std::filesystem::path& root,
@@ -400,13 +424,7 @@ Doorkeeper::Doorkeeper(const std::filesystem::path& root,
   impl_->key =
       UnlockVault(*impl_->remote, passphrase,
                   ChangeHash(LastChange(config->key)), &impl_->lock_secret);
-  if (!impl_->key.later.empty() &&
-      (impl_->key.later.back().empty() || EndsEarlier(impl_->key))) {
-    // Connecting with the passphrase makes a good key.
-    throw std::runtime_error(
-        Tr("Connect this computer again first, with a code and the "
-           "passphrase"));
-  }
+  impl_->CheckKey();
 }
 
 Doorkeeper::~Doorkeeper() {
@@ -414,6 +432,13 @@ Doorkeeper::~Doorkeeper() {
 }
 
 std::string Doorkeeper::Admit(const PairingGuest& guest) {
+  // A device may have been removed since the passphrase was typed.
+  const auto changes = impl_->remote->Changes();
+  while (impl_->key.changes.size() < changes.size()) {
+    impl_->key = TakeChange(impl_->key, changes[impl_->key.changes.size()],
+                            impl_->lock_secret);
+  }
+  impl_->CheckKey();
   auto key = impl_->key;
   key.membership = MakeMembership(JoiningKey(impl_->lock_secret), key.vault_id,
                                   {IdOf(guest.public_key), guest.public_key,
