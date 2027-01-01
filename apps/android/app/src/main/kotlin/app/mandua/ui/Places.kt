@@ -83,9 +83,14 @@ class Places(saved: String? = null, private val first: Place = Place.Home) {
         if (canLeave) stack = stack.dropLast(1)
     }
 
-    /** Out of the open note, to the place where it was opened. */
+    /** Out of the open note, to the place where it was opened. Connecting goes on. */
     fun leaveNote() {
-        stack = stack.takeWhile { it in roots }.ifEmpty { listOf(first) }
+        stack = stack.filter { it in roots || it == Place.Setup }.ifEmpty { listOf(first) }
+    }
+
+    /** Out of connecting, and of what was opened from there. */
+    fun leaveSetup() {
+        stack = stack.takeWhile { it != Place.Setup }.ifEmpty { listOf(first) }
     }
 
     fun has(place: Place) = place in stack

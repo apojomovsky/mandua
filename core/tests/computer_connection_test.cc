@@ -1,0 +1,149 @@
+#include "mandua/sync/computer_connection.h"
+
+#include <chrono>
+#include <functional>
+#include <string>
+#include <thread>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "mandua/files.h"
+#include "mandua/sync/home_server.h"
+#include "mandua/sync/http.h"
+#include "mandua/sync/joiner.h"
+#include "mandua/sync/pairing.h"
+#include "mandua/sync/phone_connection.h"
+#include "mandua/sync/sync.h"
+
+#include "test_directory.h"
+
+namespace {
+
+using namespace std::chrono_literals;
+namespace sync = mandua::sync;
+using Step = sync::ComputerStep;
+
+constexpr const char* kPassphrase = "correct horse";
+
+bool Becomes(const std::function<bool()>& so) {
+  for (int i = 0; i < 750; ++i) {
+    if (so()) return true;
+    std::this_thread::sleep_for(20ms);
+  }
+  return false;
+}
+
+bool Reaches(const sync::ComputerConnection& phone, Step step) {
+  return Becomes([&] {
+    return phone.State().step == step;
+  });
+}
+
+bool Reaches(const sync::PhoneConnection& computer, sync::PhoneStep step) {
+  return Becomes([&] {
+    const auto state = computer.State();
+    return state.step == step && !state.busy;
+  });
+}
+
+std::string Wrong(const std::string& number) {
+  return number == "0000" ? "0001" : "0000";
+}
+
+void Synchronize(const std::filesystem::path& root) {
+  const auto config = sync::LoadConfig(root).value();
+  const auto remote = sync::Connect(config.server);
+  sync::Synchronize(root, *remote, config.key);
+}
+
+}  // namespace
+
+TEST_CASE("a phone connects to a computer, and both have all notes", "[sync]") {
+  const auto here = sync::AddressHere();
+  if (here.empty() || here.starts_with("127.")) SKIP("No network here");
+  const TemporaryDirectory one;
+  const TemporaryDirectory other;
+  mandua::WriteFileAtomically(one.Path() / "Garden.md", "# Garden\n");
+  mandua::WriteFileAtomically(other.Path() / "Ideas.md", "# Ideas\n");
+  sync::PhoneConnection computer(one.Path(), {}, {1, 8U << 10U});
+  computer.Create(kPassphrase, kPassphrase);
+  REQUIRE(Reaches(computer, sync::PhoneStep::kRecovery));
+  computer.ConfirmSaved();
+  REQUIRE(Reaches(computer, sync::PhoneStep::kCode));
+
+  sync::ComputerConnection phone(other.Path());
+  CHECK(phone.State().step == Step::kCode);
+  phone.Take("mandua://nothing");
+  CHECK_FALSE(phone.State().error.empty());
+  phone.Take(computer.State().link);
+  CHECK(phone.State().step == Step::kConfirm);
+  CHECK(phone.State().error.empty());
+  CHECK(phone.State().address == here);
+  // A link alone does nothing.
+  std::this_thread::sleep_for(300ms);
+  CHECK(computer.State().step == sync::PhoneStep::kCode);
+
+  SECTION("with its number") {
+    phone.Confirm("Pixel 9");
+    REQUIRE(Reaches(phone, Step::kNumber));
+    REQUIRE(Reaches(computer, sync::PhoneStep::kNumber));
+    CHECK(computer.State().phone == "Pixel 9");
+    CHECK_FALSE(sync::LoadConfig(other.Path()));
+    computer.Enter(phone.State().number);
+    REQUIRE(Reaches(phone, Step::kDone));
+    CHECK(phone.State().configured);
+    CHECK(phone.State().number.empty());
+    REQUIRE(Reaches(computer, sync::PhoneStep::kDone));
+    Synchronize(other.Path());
+    Synchronize(one.Path());
+    Synchronize(other.Path());
+    for (const auto& root : {one.Path(), other.Path()}) {
+      CHECK(std::filesystem::exists(root / "Garden.md"));
+      CHECK(std::filesystem::exists(root / "Ideas.md"));
+    }
+    // Another link changes nothing.
+    sync::ComputerConnection again(other.Path());
+    CHECK(again.State().step == Step::kTaken);
+    again.Take("anything");
+    CHECK(again.State().step == Step::kTaken);
+  }
+
+  SECTION("not with three mistakes") {
+    phone.Confirm("Pixel 9");
+    REQUIRE(Reaches(phone, Step::kNumber));
+    REQUIRE(Reaches(computer, sync::PhoneStep::kNumber));
+    const auto wrong = Wrong(phone.State().number);
+    for (int i = 0; i < 3; ++i) {
+      computer.Enter(wrong);
+      REQUIRE(Becomes([&] {
+        return !computer.State().busy;
+      }));
+    }
+    REQUIRE(Reaches(phone, Step::kCode));
+    CHECK_FALSE(phone.State().error.empty());
+    CHECK_FALSE(phone.State().busy);
+    CHECK_FALSE(sync::LoadConfig(other.Path()));
+  }
+
+  SECTION("not if it is not the computer") {
+    phone.Return();
+    CHECK(phone.State().step == Step::kCode);
+    phone.Confirm("Pixel 9");
+    CHECK(phone.State().step == Step::kCode);
+  }
+}
+
+TEST_CASE("a computer that does not answer can be asked again", "[sync]") {
+  const auto here = sync::AddressHere();
+  if (here.empty() || here.starts_with("127.")) SKIP("No network here");
+  const TemporaryDirectory folder;
+  sync::PairingCode code{here, 1, std::string(16, 'f'), std::string(5, 's')};
+  sync::ComputerConnection phone(folder.Path());
+  phone.Take(sync::WritePairingCode(code));
+  phone.Confirm("Pixel 9");
+  REQUIRE(Becomes([&] {
+    return !phone.State().busy;
+  }));
+  CHECK(phone.State().step == Step::kConfirm);
+  CHECK_FALSE(phone.State().error.empty());
+}

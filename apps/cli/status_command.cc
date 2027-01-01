@@ -19,6 +19,7 @@
 #include "mandua/language.h"
 #include "mandua/notes_folder.h"
 #include "mandua/settings.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/status.h"
 #include "mandua/sync/sync.h"
@@ -64,6 +65,8 @@ Finding LookAtServer(const fs::path& notes) {
       return found;
     }
     found.text = config->server.url;
+    // This computer may be the one that serves them, with no app open.
+    const auto served = sync::HomeServer::Resume(notes);
     const auto vault = sync::Connect(config->server)->Vault();
     if (!vault || vault->id != config->key.vault_id) {
       found.text = Tr("{0} has other notes now", config->server.url);

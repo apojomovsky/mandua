@@ -717,6 +717,10 @@ msgstr "Cambiar el dispositivo siempre encendido"
 msgid "Change..."
 msgstr "Cambiar..."
 
+#: core/src/sync/computer_connection.cc
+msgid "Changes pass between both while your computer is on and Mandu'a is running there."
+msgstr "Los cambios pasan entre ambos mientras tu computadora esté encendida y Mandu'a abierto en ella."
+
 #: core/src/sync/status.cc
 msgid "Changes to send"
 msgstr "Cambios por enviar"
@@ -847,6 +851,7 @@ msgid "Closing the window"
 msgstr "Al cerrar la ventana"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/format_bar.cc
 #: core/include/mandua/commands.h
 msgid "Code"
@@ -946,6 +951,15 @@ msgstr "Primero vuelve a conectar esta computadora, con un código y la frase de
 #: core/src/sync/status.cc
 msgid "Connect this device again"
 msgstr "Conecta de nuevo este dispositivo"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
+#: core/include/mandua/commands.h
+msgid "Connect to My Computer..."
+msgstr "Conectar a mi computadora..."
+
+#: core/src/sync/computer_connection.cc
+msgid "Connect to your computer"
+msgstr "Conecta tu computadora"
 
 #: core/src/sync/setup.cc
 msgid "Connect your always-on device"
@@ -1612,6 +1626,10 @@ msgstr "Ya guardé la clave de recuperación"
 msgid "INSERT"
 msgstr "INSERTAR"
 
+#: core/src/sync/computer_connection.cc
+msgid "If the camera does not read it, choose there to type it, and type it here."
+msgstr "Si la cámara no lo lee, elige allí escribirlo y escríbelo aquí."
+
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/remind/notifier.cc
 #: apps/remind/notifier_windows.cc
@@ -1674,6 +1692,10 @@ msgstr "Nombre de nota no válido"
 msgid "Invalid revision"
 msgstr "Revisión no válida"
 
+#: core/src/sync/computer_connection.cc
+msgid "Is this your computer?"
+msgstr "¿Es esta tu computadora?"
+
 #: apps/android/app/src/main/kotlin/app/mandua/Pictures.kt
 msgid "It cannot be drawn"
 msgstr "No se puede dibujar"
@@ -1722,6 +1744,10 @@ msgstr "Contiene {0}. No se podrán restaurar en esta computadora."
 msgid "It holds {0}. You can restore it from the trash."
 msgstr "Contiene {0}. Puedes restaurarla desde la papelera."
 
+#: core/src/sync/computer_connection.cc
+msgid "It is asking for it now. So it knows that this is your phone."
+msgstr "Ahora lo está pidiendo. Así sabe que este es tu teléfono."
+
 #: apps/desktop/board.cc
 #: apps/terminal/tui.cc
 msgid "It is in a note, and stays there"
@@ -1741,6 +1767,10 @@ msgstr "Ya no está en la papelera"
 #: core/src/sync/phone_connection.cc
 msgid "It protects your notes on the way between your devices. You type it on this computer each time that you add one, and never on the phone."
 msgstr "Protege tus notas en el camino entre tus dispositivos. La escribes en esta computadora cada vez que agregas uno, y nunca en el teléfono."
+
+#: core/src/sync/computer_connection.cc
+msgid "It shares its notes with your other devices, so nothing was changed."
+msgstr "Comparte sus notas con tus otros dispositivos, así que no se cambió nada."
 
 #: apps/desktop/settings_dialog.cc
 msgid "It starts without a window, with its icon beside those of the system, and stays there when you close the window."
@@ -2666,6 +2696,10 @@ msgstr "En papel, con tus documentos importantes. No junto a tus dispositivos ni
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
 msgid "On the Minute"
 msgstr "Avisar a la hora exacta"
+
+#: core/src/sync/computer_connection.cc
+msgid "On the computer, open Mandu'a and choose Connect My Phone. Point the camera of this phone at the code that it shows, and touch the link that appears."
+msgstr "En la computadora, abre Mandu'a y elige Conectar mi teléfono. Apunta la cámara de este teléfono al código que muestra y toca el enlace que aparece."
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid ""
@@ -3846,6 +3880,10 @@ msgstr "El código no cabe aquí. Agranda la ventana o escríbelo."
 msgid "The code is not complete, or a letter is another. Look at it again"
 msgstr "El código no está completo o tiene una letra equivocada. Revísalo"
 
+#: core/src/sync/computer_connection.cc
+msgid "The code leads to a computer of this Wi-Fi, at {0}. Go on only if you see the code on your own computer."
+msgstr "El código lleva a una computadora de esta red Wi-Fi, en {0}. Sigue solo si ves el código en tu propia computadora."
+
 #: core/src/sync/pairing.cc
 msgid "The computer did not let this device in"
 msgstr "La computadora no dejó entrar a este dispositivo"
@@ -4185,6 +4223,10 @@ msgstr "Esta nota es de solo lectura"
 msgid "This phone"
 msgstr "Este teléfono"
 
+#: core/src/sync/computer_connection.cc
+msgid "This phone is connected already"
+msgstr "Este teléfono ya está conectado"
+
 #: apps/terminal/tui.cc
 msgid "This task can only be ticked in the editor"
 msgstr "Esta tarea solo se puede marcar en el editor"
@@ -4344,6 +4386,10 @@ msgstr "Escribe el número que muestra el teléfono"
 msgid "Type this key where it asks for the passphrase."
 msgstr "Escribe esta clave donde pide la frase de contraseña."
 
+#: core/src/sync/computer_connection.cc
+msgid "Type this number on your computer"
+msgstr "Escribe este número en tu computadora"
+
 #: apps/desktop/main_frame.cc
 msgid "U restore    Space mark    Delete erase    Esc notes"
 msgstr "U restaurar    Espacio marcar    Supr borrar    Esc notas"
@@ -4474,6 +4520,10 @@ msgstr "Modo Vim"
 msgid "Vim mode"
 msgstr "Modo Vim"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Waiting for the number…"
+msgstr "Esperando el número…"
+
 #: core/src/trash_view.cc
 msgid "Was in no folder"
 msgstr "No estaba en ninguna carpeta"
@@ -4549,6 +4599,10 @@ msgstr "Windows no permite este nombre."
 msgid "Windows does not let Mandu'a change what starts with it"
 msgstr "Windows no permite que Mandu'a cambie lo que se abre al iniciar sesión"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SettingsScreen.kt
+msgid "With nothing else, on the same Wi-Fi"
+msgstr "Sin nada más, en la misma red Wi-Fi"
+
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
 msgid "Without text it is removed"
@@ -4559,9 +4613,17 @@ msgstr "Sin texto se quita"
 msgid "Word wrap"
 msgstr "Ajuste de línea"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Yes, Connect"
+msgstr "Sí, conectar"
+
 #: core/src/tasks_view.cc
 msgid "Yesterday"
 msgstr "Ayer"
+
+#: core/src/sync/computer_connection.cc
+msgid "You are connected"
+msgstr "Todo conectado"
 
 #: core/src/sync/away.cc
 msgid "You can change this whenever you want, in Devices, on any of them."
@@ -4723,6 +4785,10 @@ msgstr "Tu carpeta de notas no está aquí"
 #: apps/desktop/welcome_panel.cc
 msgid "Your notes stay here and go nowhere else. You can connect another device any day."
 msgstr "Tus notas se guardan aquí y en ningún otro lugar. Puedes conectar otro dispositivo cuando quieras."
+
+#: core/src/sync/computer_connection.cc
+msgid "Your notes will be on both. If both have notes, they will be combined, and nothing is deleted."
+msgstr "Tus notas estarán en las dos. Si ambas tienen notas, se combinarán y no se borrará nada."
 
 #: core/src/sync/status.cc
 msgid "Your notes will synchronize at home, as you chose. If you are there, your always-on device may be off."

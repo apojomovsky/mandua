@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mandua.Command
 import app.mandua.R
@@ -113,6 +114,7 @@ fun SetupScreen(actions: Actions) {
     var advanced by remember { mutableStateOf(false) }
     // Not kept by Android for later, as they are secrets.
     val code = remember { TextFieldState() }
+    val typed = remember { TextFieldState() }
     val url = remember { TextFieldState() }
     val token = remember { TextFieldState() }
     var allowHttp by remember { mutableStateOf(false) }
@@ -127,6 +129,7 @@ fun SetupScreen(actions: Actions) {
             "server" ->
                 if (advanced) url.text.isNotBlank() && token.text.isNotBlank()
                 else code.text.isNotBlank()
+            "scan" -> typed.text.isNotBlank()
             "unlock" -> secret.text.isNotEmpty()
             "create" -> passphrase.text.isNotEmpty() && repeated.text.isNotEmpty()
             "recovery" -> saved
@@ -146,6 +149,8 @@ fun SetupScreen(actions: Actions) {
                         model.continueSetup { join(code.told()) }
                     }
                 }
+            "scan" -> model.continueSetup { takeCode(typed.told()) }
+            "confirm" -> actions.askForHome { model.continueSetup { confirmComputer() } }
             "unlock" -> model.continueSetup { unlock(secret.told()) }
             "create" -> model.continueSetup { createVault(passphrase.told(), repeated.told()) }
             "recovery" -> model.continueSetup { confirmSaved() }
@@ -156,7 +161,9 @@ fun SetupScreen(actions: Actions) {
 
     actions.sheet?.let { SheetDialog(it, actions) }
     Column(Modifier.fillMaxSize()) {
-        Bar(Command.SetUpSync.title.removeSuffix("..."), actions::back)
+        val beside = state.step in listOf("scan", "confirm", "number", "taken")
+        val command = if (beside) Command.ConnectComputer else Command.SetUpSync
+        Bar(command.title.removeSuffix("..."), actions::back)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
         ) {
@@ -179,6 +186,20 @@ fun SetupScreen(actions: Actions) {
                     } else {
                         Field(tr("Connection code"), code, !state.busy, onDone = ::next)
                     }
+                "scan" -> Field(tr("Code"), typed, !state.busy, secret = false, onDone = ::next)
+                "confirm",
+                "taken" -> {}
+                "number" ->
+                    Text(
+                        state.number,
+                        Modifier.fillMaxWidth().testTag("number"),
+                        style =
+                            MaterialTheme.typography.displayLarge.copy(
+                                fontFamily = LocalFonts.current.code
+                            ),
+                        color = LocalColours.current.bright.shown,
+                        textAlign = TextAlign.Center,
+                    )
                 "unlock" ->
                     Field(
                         tr("Passphrase or recovery key"),
@@ -233,7 +254,8 @@ fun SetupScreen(actions: Actions) {
             Gap(8)
             if (state.busy) {
                 Text(
-                    tr("Contacting your device\u2026"),
+                    if (state.step == "number") tr("Waiting for the number\u2026")
+                    else tr("Contacting your device\u2026"),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -268,12 +290,14 @@ fun SetupScreen(actions: Actions) {
             }
             Spacer(Modifier.weight(1f))
             // That page has an answer in each button.
-            if (state.step != "away")
+            if (state.step != "away" && state.step != "number")
                 Button(::next, enabled = ready) {
                     Text(
                         when (state.step) {
                             "unlock" -> tr("Connect")
                             "create" -> tr("Encrypt and Connect")
+                            "confirm" -> tr("Yes, Connect")
+                            "taken",
                             "done" -> tr("Close")
                             else -> tr("Continue")
                         }

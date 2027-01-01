@@ -154,6 +154,19 @@ class MainActivity : ComponentActivity(), Outside {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openReminder(intent)
+        openComputer(intent)
+    }
+
+    // The camera read the code that a computer shows.
+    private fun openComputer(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        val link = intent.dataString ?: return
+        // Turning the phone is not scanning it again.
+        intent.data = null
+        // Nor is coming back to it from the recent apps, when the code is old.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            actions.openComputer(link)
+        }
     }
 
     private fun openReminder(intent: Intent) {
@@ -227,13 +240,16 @@ class MainActivity : ComponentActivity(), Outside {
                 enableEdgeToEdge(style, style)
             }
         }
-        if (savedInstanceState == null) openReminder(intent)
+        if (savedInstanceState == null) {
+            openReminder(intent)
+            openComputer(intent)
+        }
         setContent { App(actions) }
     }
 
     // Android may have ended the process since the user left; the model starts empty then.
     private fun restore(places: Places, note: String?) {
-        if (places.has(Place.Setup) && model.setup.value == null) places.leaveNote()
+        if (places.has(Place.Setup) && model.setup.value == null) places.leaveSetup()
         if (!places.has(Place.Note) || model.note.value != null) return
         places.leaveNote()
         if (note != null) actions.showNote(model.open(note))

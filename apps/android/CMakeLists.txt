@@ -27,4 +27,6 @@ if(BUILD_TESTING AND NOT ANDROID)
   target_link_libraries(mandua_android_tests PRIVATE mandua_bridge mandua_diagram
     nlohmann_json::nlohmann_json)
   mandua_discover_tests(mandua_android_tests)
+  add_executable(mandua_computer tests/computer.cc)
+  target_link_libraries(mandua_computer PRIVATE mandua_shared)
 endif()

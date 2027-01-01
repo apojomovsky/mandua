@@ -18,7 +18,7 @@ import org.junit.runner.Description
 
 /** The app through the eyes and fingers of its user. */
 open class Phone {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    protected val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val device: UiDevice = UiDevice.getInstance(instrumentation)
 
     /** Pictures of the end of each journey, for a person to look at. */

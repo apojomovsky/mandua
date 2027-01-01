@@ -36,6 +36,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The code that a computer shows, read by the camera. Android verifies with the
+                 website that the link belongs to this app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="apojomovsky.github.io" />
+                <data android:path="/mandua/connect" />
+            </intent-filter>
         </activity>
         <!-- Alarms are forgotten when the phone starts, and are wrong when its clock changes. -->
         <receiver

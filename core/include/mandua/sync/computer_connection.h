@@ -1,0 +1,107 @@
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <thread>
+
+#include "mandua/sync/setup.h"
+
+namespace mandua::sync {
+
+/** @brief What connecting to a computer that is beside this device needs next.
+ */
+enum class ComputerStep {
+  /** @brief The code that the computer shows. */
+  kCode,
+  /** @brief A yes to connecting to the computer of the code. */
+  kConfirm,
+  /** @brief Nothing here; the number is typed on the computer. */
+  kNumber,
+  /** @brief Nothing; this device is connected. */
+  kDone,
+  /** @brief Nothing can be done, as this device was connected before. */
+  kTaken,
+};
+
+/** @brief Where connecting to a computer is. */
+struct ComputerState {
+  /** @brief Current step. */
+  ComputerStep step = ComputerStep::kCode;
+  /** @brief Whether something runs that has to be waited for. In kNumber it
+   * does, and can be abandoned. */
+  bool busy = false;
+  /** @brief Why the last attempt failed, and what to try; may be empty. */
+  std::string error;
+  /** @brief Address of the computer; from kConfirm on. */
+  std::string address;
+  /** @brief Four digits to show; only in kNumber. */
+  std::string number;
+  /** @brief Whether this folder is connected, and can be synchronized. */
+  bool configured = false;
+};
+
+/** @brief Gets what to tell the user, the same in every interface.
+ * @param state Where it is.
+ * @return Heading and explanation.
+ */
+[[nodiscard]] StepText TextOf(const ComputerState& state);
+
+/** @brief Takes a phone through connecting to a computer that is beside it, the
+ * other side of PhoneConnection.
+ *
+ * What waits is done on another thread, so only the destructor may take some
+ * seconds. A method that does not suit the current step does nothing.
+ */
+class ComputerConnection {
+ public:
+  /** @brief Starts with the code.
+   * @param root Notes directory.
+   * @param changed Told, on another thread, that the state is another; may be
+   * empty.
+   */
+  explicit ComputerConnection(std::filesystem::path root,
+                              std::function<void()> changed = {});
+
+  /** @brief Gives up, if it is not connected. */
+  ~ComputerConnection();
+
+  ComputerConnection(const ComputerConnection&) = delete;
+  ComputerConnection& operator=(const ComputerConnection&) = delete;
+
+  /** @brief Gets where it is.
+   * @return Copy of the state.
+   */
+  [[nodiscard]] ComputerState State() const;
+
+  /** @brief Takes the code. It connects nothing yet.
+   * @param text What was typed, or the link that was scanned.
+   */
+  void Take(std::string_view text);
+
+  /** @brief Confirms that it is the computer of the user.
+   * @param name Name of this device, to be shown there.
+   */
+  void Confirm(std::string name);
+
+  /** @brief Goes back to the code. */
+  void Return();
+
+ private:
+  struct Visit;
+  void Connect(const std::string& name);
+  void Tell(const std::function<void(ComputerState&)>& change);
+
+  const std::filesystem::path root_;
+  const std::function<void()> changed_;
+  mutable std::mutex mutex_;
+  ComputerState state_;
+  bool leaving_ = false;
+  std::unique_ptr<Visit> visit_;
+  std::thread worker_;
+};
+
+}  // namespace mandua::sync

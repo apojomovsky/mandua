@@ -76,8 +76,8 @@ A disk may not be connected, or the folder may have been moved. That is not a fi
   serves once and for two minutes, and renews itself for ten.
 - The number is random, made by the computer and sent over that connection. Three mistakes cancel.
   Whoever photographs the code can use it up, but the phone of the user then shows no number.
-- The same code can be typed, for a computer, a phone without a camera or one whose camera does not
-  read codes, and then lasts ten minutes.
+- The same code can be typed, for a phone without a camera or one whose camera does not read codes,
+  and then lasts ten minutes. Another computer is connected with *Add Another Device*.
 - The computer is found again when its address changes.
 - The name that a device gives itself proves nothing, and is shown as such.
 

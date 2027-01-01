@@ -153,6 +153,15 @@ serve() {
 on_computer() {
   "$host/mandua" "$work/computer" "$@"
 }
+# After a restart its network may come later than the rest.
+phone_has_network() {
+  tries=60
+  until adb shell ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "the phone has no network"
+    sleep 1
+  done
+}
 # Waits until a journey says so, by leaving a file.
 phone_says() {
   tries=300
@@ -162,11 +171,53 @@ phone_says() {
     sleep 0.1
   done
 }
+# Without a server, as most people will have it.
+test_app_beside() {
+  echo "A phone and a computer:"
+  phone_has_network
+  adb shell pm grant $app android.permission.ACCESS_LOCAL_NETWORK
+  mkdir "$work/beside"
+  printf 'Hello, phone\n' | "$host/mandua" "$work/beside" put "From the computer"
+  mkfifo "$work/typed"
+  "$host/mandua_computer" "$work/beside" <"$work/typed" >"$work/link" &
+  beside=$!
+  exec 3>"$work/typed"
+  tries=100
+  until [ -s "$work/link" ]; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail "the computer gave no code"
+    sleep 0.1
+  done
+  (
+    tries=600
+    until number=$(adb shell "ls $there" | tr -d '\r' | sed -n 's/^number-//p') && [ -n "$number" ]; do
+      tries=$((tries - 1))
+      [ "$tries" -gt 0 ] || exit 1
+      sleep 0.1
+    done
+    echo "$number" >&3
+    # The app would do it by itself, through the same window.
+    until grep -q connected "$work/link"; do sleep 0.1; done
+    "$host/mandua" "$work/beside" sync >/dev/null
+  ) &
+  typing=$!
+  journey -e class app.mandua.journeys.ComputerTest -e link "'$(head -n 1 "$work/link")'"
+  wait "$typing" || fail "no number was shown"
+  exec 3>&-
+  wait "$beside" || fail "the computer did not connect the phone"
+  # The command serves the notes while it runs.
+  "$host/mandua" "$work/beside" sync >/dev/null
+  "$host/mandua" "$work/beside" show "From the phone" | grep -q "Hello, computer" ||
+    fail "nothing came from the phone beside"
+  adb shell pm clear $app >/dev/null
+}
 test_app_connected() {
   install_app
   echo "In Spanish:"
   journey -e class app.mandua.journeys.SpanishTest
   adb shell pm clear $app >/dev/null
+  adb shell cmd locale set-app-locales $app --user 0 --locales en
+  test_app_beside
   adb shell cmd locale set-app-locales $app --user 0 --locales en
   echo "Journeys with a server:"
   serve
@@ -178,13 +229,7 @@ test_app_connected() {
   mkdir "$work/computer/assets"
   cp "$picture" "$work/computer/assets/picture.png"
   on_computer sync setup >/dev/null
-  # After a restart its network may come later than the rest.
-  tries=60
-  until adb shell ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1; do
-    tries=$((tries - 1))
-    [ "$tries" -gt 0 ] || fail "the phone has no network"
-    sleep 1
-  done
+  phone_has_network
   # What the phone calls this computer.
   code=$("$host/mandua-server" "$work/server" code --address 10.0.2.2:18787)
   journey -e class app.mandua.journeys.SyncTest#a_connects -e code "'$code'"

@@ -321,6 +321,16 @@ class Actions(
         }
     }
 
+    /** The camera read the code of a computer. It only leads to a question. */
+    fun openComputer(link: String) {
+        val setup = model.setup.value
+        // A recovery key that was not saved is not left behind.
+        if (setup != null && (setup.busy || !setup.mayLeave)) return
+        finish?.invoke()
+        model.beginComputer(link)
+        if (places.here != Place.Setup) places.go(Place.Setup)
+    }
+
     private fun leaveSetup() {
         val setup = model.setup.value
         if (setup != null && !setup.mayLeave) {
@@ -345,6 +355,10 @@ class Actions(
             Command.Settings -> places.go(Place.Settings)
             Command.About -> places.go(Place.About)
             Command.Sync -> model.synchronize { run(Command.SetUpSync) }
+            Command.ConnectComputer -> {
+                model.beginComputer()
+                places.go(Place.Setup)
+            }
             Command.SetUpSync -> {
                 model.beginSetup()
                 places.go(Place.Setup)

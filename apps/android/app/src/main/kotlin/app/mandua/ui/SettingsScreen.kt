@@ -182,6 +182,14 @@ fun SettingsScreen(actions: Actions) {
             ) { on ->
                 model.set { copy(autoSync = on) }
             }
+            if (!sync.connected) {
+                Chosen(
+                    Command.ConnectComputer.title.removeSuffix("..."),
+                    tr("With nothing else, on the same Wi-Fi"),
+                ) {
+                    actions.run(Command.ConnectComputer)
+                }
+            }
             Chosen(
                 if (sync.connected) tr("Change Always-On Device")
                 else tr("Connect an Always-On Device"),

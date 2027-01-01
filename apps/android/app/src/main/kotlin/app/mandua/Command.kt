@@ -22,6 +22,7 @@ enum class Command(val english: String) {
     Trash("Move to Trash"),
     TrashView("Trash"),
     Sync("Sync Now"),
+    ConnectComputer("Connect to My Computer..."),
     SetUpSync("Connect an Always-On Device..."),
     AddDevice("Add Another Device..."),
     Devices("Devices..."),

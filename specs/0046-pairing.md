@@ -11,7 +11,8 @@ memberships of [0040](0040-device-keys.md). What a person sees is in 0038.
 - Whoever has only the code gets nothing of the notes, nor a device in.
 - It is the same whether the computer uses an always-on device or serves the notes itself.
 
-Not included: the screens, which are the next part of step 4 of 0038.
+Not included: the texts and steps of the screens, which the core also has: `PhoneConnection` for the
+computer, and `ComputerConnection` for the phone.
 
 ## The code
 
@@ -51,6 +52,7 @@ synchronizing away from home and everything else are the same.
   notes. It has only what an always-on device would have, sealed.
 - It begins with the first device that is connected. What an earlier try left is used again.
 - Whichever program synchronizes first runs it: the desktop, the terminal or the one for agents.
+  `mandua sync` and `mandua status` run it for as long as they last.
   The others use it, and one of them goes on when that one ends. With none running, other devices
   wait.
 - It keeps the port that it got the first time, as the others know it, and listens in every network
@@ -99,4 +101,6 @@ less than a second, before trying a relay.
 - A code with a letter changed is refused, except one in 256, and then it leads nowhere.
 - A folder is served without another device; one program at a time does it, the next one goes on,
   always at the same port; a copy on another computer is not served.
+- An emulated phone follows a link, shows its number, and both have the notes of the other. The same
+  with the window of the desktop, and one that pretends to be a phone.
 - Only who knows a server finds it, and a device goes on with the computer at another address.

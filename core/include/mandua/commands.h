@@ -116,6 +116,7 @@ enum class CommandId : std::uint8_t {
   kReveal,
   kSync,
   kConnectPhone,
+  kConnectComputer,
   kSetUpSync,
   kAddDevice,
   /** @brief Shows who shares the notes. */
@@ -309,6 +310,10 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kConnectPhone,
      "Connect My Phone...",
      {App::kPhone, "The computer shows the code that connects it"}},
+    {CommandId::kConnectComputer,
+     "Connect to My Computer...",
+     {App::kDesktop | App::kTerminal,
+      "Add Another Device connects one computer to another"}},
     {CommandId::kSetUpSync, "Connect an Always-On Device..."},
     {CommandId::kAddDevice, "Add Another Device..."},
     {CommandId::kDevices, "Devices..."},
