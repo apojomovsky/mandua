@@ -373,12 +373,12 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Settings& settings,
                    : Tr("It starts without a window. This desktop does not "
                         "show icons of apps, so open Mandu'a as always to see "
                         "it."));
-  auto* server = new wxButton(body_, wxID_ANY, Tr("Set Up..."));
+  auto* server = new wxButton(body_, wxID_ANY, Tr("Devices..."));
   server->Bind(wxEVT_BUTTON,
                [this, set_up_sync = std::move(set_up_sync)](wxCommandEvent&) {
                  set_up_sync(this);
                });
-  row(Tr("Always-on device"), server);
+  row(Tr("Connected devices"), server);
   section(Tr("Reminders"));
   toggle(Tr("Remind of tasks"), &Settings::reminders);
 #ifdef __WXGTK__

@@ -27,7 +27,8 @@ enum class ComputerStep {
   kNumber,
   /** @brief Nothing; this device is connected. */
   kDone,
-  /** @brief Nothing can be done, as this device was connected before. */
+  /** @brief A yes to leaving the devices that it is connected to, for those of
+   * the computer of the code. */
   kTaken,
 };
 
@@ -46,6 +47,8 @@ struct ComputerState {
   std::string number;
   /** @brief Whether this folder is connected, and can be synchronized. */
   bool configured = false;
+  /** @brief Whether it was connected, and has to be again. */
+  bool again = false;
 };
 
 /** @brief Gets what to tell the user, the same in every interface.
@@ -100,6 +103,7 @@ class ComputerConnection {
  private:
   struct Visit;
   void Connect(const std::string& name);
+  void Restart();
   void Tell(const std::function<void(ComputerState&)>& change);
 
   const std::filesystem::path root_;

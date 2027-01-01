@@ -1,13 +1,17 @@
 #include "mandua/sync/phone_connection.h"
 
 #include <chrono>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <thread>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/files.h"
 #include "mandua/sync/home_server.h"
+#include "mandua/sync/http.h"
 #include "mandua/sync/pairing.h"
 #include "mandua/sync/sync.h"
 
@@ -161,4 +165,33 @@ TEST_CASE("a phone that goes away once let in does not stop the others",
   const auto after = At(connection, Step::kCode);
   CHECK(Failed(after));
   CHECK(after.link != before);
+}
+
+TEST_CASE("a computer begins again, with its notes", "[sync]") {
+  if (!HasNetwork()) SKIP("No network here");
+  const TemporaryDirectory folder;
+  mandua::WriteFileAtomically(folder.Path() / "Garden.md", "# Garden\n");
+  const auto connect = [&folder](const std::string& passphrase, bool anew) {
+    sync::PhoneConnection connection(folder.Path(), {}, kCheap, {}, anew);
+    CHECK(connection.State().step == Step::kCreate);
+    connection.Create(passphrase, passphrase);
+    CHECK_FALSE(At(connection, Step::kRecovery).recovery_key.empty());
+    connection.ConfirmSaved();
+    At(connection, Step::kCode);
+    const auto config = sync::LoadConfig(folder.Path()).value();
+    sync::Synchronize(folder.Path(), *sync::Connect(config.server), config.key);
+    return config;
+  };
+  const auto before = connect(kPassphrase, /*anew=*/false);
+  {
+    // Nothing is another until there is a passphrase.
+    const sync::PhoneConnection looked(folder.Path(), {}, kCheap, {}, true);
+    CHECK(sync::LoadConfig(folder.Path())->server.url == before.server.url);
+  }
+  // Another passphrase, as the one of before may be forgotten.
+  const auto after = connect("battery staple", /*anew=*/true);
+  CHECK(after.key.vault_id != before.key.vault_id);
+  CHECK(after.server.fingerprint != before.server.fingerprint);
+  std::ifstream note(folder.Path() / "Garden.md");
+  CHECK(std::string(std::istreambuf_iterator<char>(note), {}) == "# Garden\n");
 }

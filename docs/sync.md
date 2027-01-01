@@ -11,7 +11,7 @@ where they were written. There are two ways, and you can begin with the first:
 
 Both have to be on the same Wi-Fi.
 
-1. On the computer choose *Connect My Phone*, in the *Devices* menu. The first time you choose a
+1. On the computer choose *Devices*, *Add a Phone*. The first time you choose a
    passphrase and save a recovery key. After that you type the same passphrase for each device that
    you add, always on the computer and never on the phone.
 2. Point the camera of the phone at the code, and touch the link. It opens Mandu'a, which asks whether
@@ -19,13 +19,22 @@ Both have to be on the same Wi-Fi.
 3. Type on the computer the four digits that the phone shows.
 
 The notes of both are combined, and nothing is deleted. If the camera does not read the code, choose
-*Type It Instead*, and on the phone *Connect to My Computer*.
+*Type It Instead*, and in the settings of the phone *Devices*, *I Have a Code*.
 
 - **The computer has to be on, with Mandu'a running.** Its window may be closed if you let it stay in the
   tray. What you write meanwhile waits on the phone.
 - If the phone says that your computer does not answer, a firewall on the computer may be in the way,
   or a Wi-Fi for guests that keeps devices apart. Windows asks the first time: allow *private networks*.
-- To add another computer, choose *Add Another Device*.
+- To add another computer, choose *Devices*, *Add a Computer* on the one that has your notes, and give
+  its code in *Devices*, *I Have a Code* on the other.
+
+### If a device is not connected any more
+
+It may have been removed, or the device that it was connected to was replaced. Its notes stay on it, and
+nothing is lost. *Devices* then says what to do: get a code from one that still works. If none does,
+choose *None of Them Works* and *Begin Again* on the computer with your notes, and add the others to
+it. A phone that is connected elsewhere can also change to another computer: point its camera at the code,
+and it asks.
 
 ## With an always-on device
 
@@ -63,15 +72,13 @@ from home](#away-from-home) is up to you.
 
 Open an app and paste the code:
 
-- On the home of a new, empty folder, choose *I already use Mandu'a somewhere else*.
-- Otherwise choose *Connect an Always-On Device*, which is in the settings of every app, among the
-  commands of the desktop and terminal apps, and in the Devices menu of both.
+- In the app: *Devices*, *I Have a Code*. On the phone, *Devices* is in the settings.
 - Without opening an app: `mandua connect`.
 
-Each device needs a code of its own. *Add Another Device* makes one on any device that is
+Each device needs a code of its own. *Devices*, *Add a Computer* makes one on any device that is
 connected, and so does `mandua server code you@host`.
 
-*Devices...*, among the commands and in the settings of the phone, lists every device that shares
+*Devices* also lists every device that shares
 the notes, with when it was last seen. There you can give each a name that you recognize.
 
 ### Away from home

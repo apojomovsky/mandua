@@ -515,7 +515,7 @@ TEST_CASE("status: what arrived is named, and failures are told once") {
   status.error = "gone";
   mandua::sync::SyncNews other;
   status.refused = true;
-  CHECK(other.Read(status).text == "gone");
+  CHECK(other.Read(status).text == "This device is not connected");
   status.refused = false;
   CHECK(news.Read(status).text == "Sync failed: gone");
   CHECK(news.Read(status).text.empty());

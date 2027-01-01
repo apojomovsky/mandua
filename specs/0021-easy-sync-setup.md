@@ -189,7 +189,7 @@ with keyboard and mouse.
 4. **First synchronization.** Shows how many files are done, then the result. It
    can be left running in the background.
 
-*Add Another Device* makes a code, hidden until asked, with a *Copy*
+*Add a Computer*, in [*Devices*](0038-onboarding.md#one-window), makes a code, hidden until asked, with a *Copy*
 button and what to do with it. It is available once a folder is set up with a code.
 
 Secrets are hidden while typed. The apps keep responding while the server is

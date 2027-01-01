@@ -185,9 +185,8 @@ You set it up from another Linux computer that reaches it through SSH, with
 mandua server install ana@192.0.2.5
 ```
 
-Put your own user and address there. It prints a code: paste it in the app, under *Connect an
-Always-On Device*. Each device needs a code of its own, and *Add Another Device* makes the next
-one. [Synchronization](docs/sync.md) goes through it step by step.
+Put your own user and address there. It prints a code: paste it in the app, in *Devices*,
+*I Have a Code*. Each device needs a code of its own, and *Devices* makes the next one. [Synchronization](docs/sync.md) goes through it step by step.
 
 ## Good to know
 

@@ -2,7 +2,7 @@
 
 Status: accepted
 
-The exchange behind *Connect My Phone* of [0038](0038-onboarding.md#connecting), with the keys and
+The exchange behind *Add a Phone* of [0038](0038-onboarding.md#connecting), with the keys and
 memberships of [0040](0040-device-keys.md). What a person sees is in 0038.
 
 ## Goal

@@ -9,6 +9,7 @@
 #include "desktop/language.h"
 #include "desktop/names.h"
 #include "desktop/recovery_page.h"
+#include "desktop/sketch_panel.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -20,6 +21,23 @@ using sync::PhoneStep;
 constexpr int kWidth = 480;
 // Six for each square of the link, with its margin.
 constexpr int kDrawing = 270;
+
+// What each step shows; the code and the recovery key need all the room.
+std::optional<Sketch> SketchOf(const sync::PhoneState& state) {
+  switch (state.step) {
+    case PhoneStep::kUnlock:
+    case PhoneStep::kCreate:
+      return Sketch::kLocked;
+    case PhoneStep::kNumber:
+      return Sketch::kNumberFromPhone;
+    case PhoneStep::kDone:
+      return Sketch::kComputerJoined;
+    case PhoneStep::kRecovery:
+    case PhoneStep::kCode:
+      break;
+  }
+  return std::nullopt;
+}
 
 wxPanel* Page(wxWindow* dialog) {
   auto* page = new wxPanel(dialog);
@@ -44,20 +62,25 @@ wxTextCtrl* PhoneDialog::Field(wxWindow* page, const wxString& label,
 }
 
 PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
-                         std::function<void()> configured)
-    : wxDialog(parent, wxID_ANY, Tr("Connect My Phone")),
+                         std::function<void()> configured, Purpose purpose)
+    : wxDialog(parent, wxID_ANY, Tr("Devices")),
       root_(root),
       configured_(std::move(configured)),
-      connection_(root, [this] {
-        // Called on another thread.
-        CallAfter([this] {
-          Follow();
-        });
-      }) {
+      purpose_(purpose),
+      connection_(
+          root,
+          [this] {
+            // Called on another thread.
+            CallAfter([this] {
+              Follow();
+            });
+          },
+          {}, {}, purpose == Purpose::kAnew) {
   told_ = connection_.State().configured;
   MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
+  sketch_ = new SketchPanel(this, Sketch::kLocked);
   title_ = new wxStaticText(this, wxID_ANY, "");
   title_->SetFont(UiFont(14, wxFONTWEIGHT_BOLD));
   explanation_ = new wxStaticText(this, wxID_ANY, "");
@@ -129,7 +152,10 @@ PhoneDialog::PhoneDialog(wxWindow* parent, const std::filesystem::path& root,
   buttons->Add(next_);
   const int side = wxLEFT | wxRIGHT;
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  sizer->Add(title_, 0, side | wxTOP, Px(this, 24));
+  sizer->AddSpacer(Px(this, 24));
+  sizer->Add(sketch_, 0, wxEXPAND | side, Px(this, 24));
+  sizer->AddSpacer(Px(this, 12));
+  sizer->Add(title_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 10));
   sizer->Add(explanation_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 16));
@@ -174,6 +200,8 @@ void PhoneDialog::Enter(const sync::PhoneState& state) {
   typing_ = state.typing;
   const bool code = state.step == PhoneStep::kCode;
   const auto told = sync::TextOf(state);
+  if (const auto sketch = SketchOf(state)) sketch_->SetSketch(*sketch);
+  sketch_->Show(SketchOf(state).has_value());
   title_->SetLabel(Utf(told.title));
   explanation_->SetLabel(Utf(told.explanation));
   explanation_->Wrap(Px(this, kWidth));
@@ -264,6 +292,13 @@ void PhoneDialog::Leave() {
 
 void PhoneDialog::Follow() {
   const auto state = connection_.State();
+  // The notes are shared, which is all that was asked for.
+  if (purpose_ == Purpose::kShare && state.step == PhoneStep::kCode) {
+    if (!told_) configured_();
+    told_ = true;
+    if (IsModal()) EndModal(wxID_OK);
+    return;
+  }
   if (state.configured && !std::exchange(told_, true)) configured_();
   if (!step_ || state.step != *step_ || state.link != link_ ||
       state.typing != typing_) {

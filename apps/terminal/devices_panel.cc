@@ -10,6 +10,7 @@
 
 #include "mandua/language.h"
 #include "mandua/sync/away.h"
+#include "mandua/sync/home_server.h"
 
 #include "terminal/colours.h"
 
@@ -20,7 +21,7 @@ using ftxui::Event;
 
 constexpr int kWidth = 64;
 // Of everything but the devices.
-constexpr int kOtherRows = 17;
+constexpr int kOtherRows = 19;
 
 }  // namespace
 
@@ -31,6 +32,7 @@ DevicesPanel::DevicesPanel(const std::filesystem::path& root,
         auto cursor = ftxui::text(" ") | ftxui::focusCursorBarBlinking;
         return ftxui::hbox({cursor, ftxui::filler()});
       })),
+      shares_(sync::SharesItself(root)),
       list_(root, std::move(wake)) {
   ftxui::InputOption option;
   option.multiline = false;
@@ -48,8 +50,7 @@ DevicesPanel::DevicesPanel(const std::filesystem::path& root,
 
 void DevicesPanel::Away() {
   if (away_.empty()) return;
-  elsewhere_ = true;
-  closed_ = true;
+  Want(Wish::kAway);
 }
 
 void DevicesPanel::Refresh() {
@@ -105,8 +106,8 @@ void DevicesPanel::AskToRemove() {
   removing_ = device && !device->ours && !state_.busy && state_.current;
 }
 
-void DevicesPanel::Another() {
-  another_ = true;
+void DevicesPanel::Want(Wish wish) {
+  wish_ = wish;
   closed_ = true;
 }
 
@@ -142,7 +143,11 @@ bool DevicesPanel::OnEvent(Event event) {
              event == Event::F2) {
     Name();
   } else if (event == Event::Character('a')) {
-    Another();
+    Want(Wish::kPhone);
+  } else if (event == Event::Character('c')) {
+    Want(Wish::kComputer);
+  } else if (event == Event::Character('o') && shares_) {
+    Want(Wish::kAlwaysOn);
   } else if (event == Event::Character('w')) {
     Away();
   } else if (event == Event::Character('d') || event == Event::Delete) {
@@ -167,7 +172,11 @@ void DevicesPanel::Point(const ftxui::Mouse& mouse) {
       mouse.motion != ftxui::Mouse::Pressed) {
     return;
   }
-  if (add_box_.Contain(mouse.x, mouse.y)) return Another();
+  if (phone_box_.Contain(mouse.x, mouse.y)) return Want(Wish::kPhone);
+  if (computer_box_.Contain(mouse.x, mouse.y)) return Want(Wish::kComputer);
+  if (shares_ && always_box_.Contain(mouse.x, mouse.y)) {
+    return Want(Wish::kAlwaysOn);
+  }
   if (!away_.empty() && away_box_.Contain(mouse.x, mouse.y)) return Away();
   if (close_box_.Contain(mouse.x, mouse.y)) {
     closed_ = true;
@@ -241,17 +250,26 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
                   reflect(away_box_));
     all.push_back(text(""));
   }
-  all.push_back(hbox({text(Tr("Add Another Device...")) |
-                          color(Colours().accent) | reflect(add_box_),
-                      filler(), text(Tr("Close")) | reflect(close_box_)}));
+  if (shares_) {
+    all.push_back(hbox({text(Tr("Works while this computer is on")), filler(),
+                        text(Tr("Add an Always-On Device")) |
+                            color(Colours().accent) | reflect(always_box_)}));
+    all.push_back(text(""));
+  }
+  all.push_back(hbox(
+      {text(Tr("Add a Phone")) | color(Colours().accent) | reflect(phone_box_),
+       text("   "),
+       text(Tr("Add a Computer")) | color(Colours().accent) |
+           reflect(computer_box_),
+       filler(), text(Tr("Close")) | reflect(close_box_)}));
   return finish();
 }
 
 std::string DevicesPanel::Keys() const {
   return removing_ && Chosen() != nullptr ? Tr("y remove   Esc cancel")
          : away_.empty()
-             ? Tr("↑↓ move  ⏎ rename  d remove  a add  Esc close")
-             : Tr("↑↓ move  ⏎ rename  d remove  a add  w away  Esc close");
+             ? Tr("↑↓ move  ⏎ rename  d remove  a phone  c computer  Esc close")
+             : Tr("↑↓ move  ⏎ rename  d remove  a phone  c computer  w away");
 }
 
 }  // namespace mandua

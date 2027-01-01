@@ -2,7 +2,7 @@
 
 #include <wx/sizer.h>
 
-#include <exception>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -10,6 +10,7 @@
 #include "desktop/language.h"
 #include "desktop/names.h"
 #include "desktop/recovery_page.h"
+#include "desktop/sketch_panel.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -20,8 +21,22 @@ using sync::SetupStep;
 
 constexpr int kWidth = 480;
 
-std::string Trimmed(const wxTextCtrl& field) {
-  return field.GetValue().Strip(wxString::both).utf8_string();
+// What each step shows; the recovery key needs all the room.
+std::optional<Sketch> SketchOf(const sync::SetupState& state) {
+  switch (state.step) {
+    case SetupStep::kServer:
+      return state.removed || state.forgotten ? Sketch::kComputerApart
+                                              : Sketch::kCodeFromComputer;
+    case SetupStep::kUnlock:
+    case SetupStep::kCreate:
+      return Sketch::kLocked;
+    case SetupStep::kRecovery:
+      return std::nullopt;
+    case SetupStep::kAway:
+    case SetupStep::kDone:
+      break;
+  }
+  return Sketch::kComputerJoined;
 }
 
 wxPanel* Page(wxWindow* dialog) {
@@ -47,8 +62,8 @@ wxTextCtrl* SyncDialog::Field(wxWindow* page, const wxString& label,
 }
 
 SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
-                       std::function<void()> configured, bool* stay_open)
-    : wxDialog(parent, wxID_ANY, Tr("Connect an Always-On Device")),
+                       std::function<void()> configured)
+    : wxDialog(parent, wxID_ANY, Tr("Devices")),
       root_(root),
       configured_(std::move(configured)),
       setup_(root, [this] {
@@ -60,22 +75,13 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
+  sketch_ = new SketchPanel(this, Sketch::kLocked);
   title_ = new wxStaticText(this, wxID_ANY, "");
   title_->SetFont(UiFont(14, wxFONTWEIGHT_BOLD));
   explanation_ = new wxStaticText(this, wxID_ANY, "");
 
   code_page_ = Page(this);
-  code_ = Field(code_page_, Tr("Connection code"), wxTE_PASSWORD);
-  code_->SetHint("mandua://...");
-
-  address_page_ = Page(this);
-  url_ = Field(address_page_, Tr("Address"));
-  url_->SetHint("https://notes.example.org");
-  token_ = Field(address_page_, Tr("Access token"), wxTE_PASSWORD);
-  allow_http_ =
-      new wxCheckBox(address_page_, wxID_ANY,
-                     Tr("Allow unencrypted HTTP (trusted networks only)"));
-  address_page_->GetSizer()->Add(allow_http_, 0, wxBOTTOM, Px(this, 14));
+  code_ = Field(code_page_, Tr("Code"), wxTE_PASSWORD);
 
   unlock_page_ = Page(this);
   secret_ =
@@ -94,17 +100,8 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
         next_->Enable(recovery_page_->IsSaved());
       });
 
-  if (stay_open != nullptr) {
-    stay_ = new wxCheckBox(this, wxID_ANY,
-                           Tr("Keep running with the window closed, so that "
-                              "devices stay up to date"));
-    stay_->SetValue(*stay_open);
-    stay_->Bind(wxEVT_CHECKBOX, [this, stay_open](wxCommandEvent&) {
-      *stay_open = stay_->GetValue();
-    });
-  }
   status_ = new wxStaticText(this, wxID_ANY, "");
-  swap_ = new wxButton(this, wxID_ANY, Tr("Advanced"));
+  swap_ = new wxButton(this, wxID_ANY, Tr("Back"));
   swap_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     Swap();
   });
@@ -135,40 +132,23 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   buttons->Add(next_);
   const int side = wxLEFT | wxRIGHT;
   auto* sizer = new wxBoxSizer(wxVERTICAL);
-  // Apart, as the title is not on every page.
   sizer->AddSpacer(Px(this, 24));
+  sizer->Add(sketch_, 0, wxEXPAND | side, Px(this, 24));
+  sizer->AddSpacer(Px(this, 12));
   sizer->Add(title_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 10));
   sizer->Add(explanation_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 16));
-  for (wxWindow* page :
-       std::initializer_list<wxWindow*>{code_page_, address_page_, unlock_page_,
-                                        create_page_, recovery_page_}) {
+  for (wxWindow* page : std::initializer_list<wxWindow*>{
+           code_page_, unlock_page_, create_page_, recovery_page_}) {
     sizer->Add(page, 0, wxEXPAND | side, Px(this, 24));
   }
   sizer->Add(status_, 0, wxEXPAND | side, Px(this, 24));
-  if (stay_ != nullptr) {
-    sizer->Add(stay_, 0, side | wxTOP, Px(this, 24));
-  }
   sizer->Add(buttons, 0, wxEXPAND | wxALL, Px(this, 24));
   SetSizer(sizer);
   sizer->SetMinSize(Px(this, kWidth + 48), -1);
 
-  wxString problem;
-  try {
-    const auto before = sync::LoadConfig(root);
-    // A server with a code is changed by pasting another.
-    if (before && before->server.fingerprint.empty()) {
-      advanced_ = true;
-      url_->SetValue(Utf(before->server.url));
-      token_->SetValue(Utf(before->server.token));
-      allow_http_->SetValue(before->server.allow_http);
-    }
-  } catch (const std::exception& error) {
-    problem = Utf(error.what());
-  }
   Enter(setup_.State());
-  if (!problem.empty()) Say(problem, /*warning=*/true);
   CentreOnParent();
 }
 
@@ -178,25 +158,24 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   const bool away = step_ == SetupStep::kAway;
   const bool done = step_ == SetupStep::kDone;
   const auto told = sync::TextOf(state);
+  if (const auto sketch = SketchOf(state)) sketch_->SetSketch(*sketch);
+  sketch_->Show(SketchOf(state).has_value());
   title_->SetLabel(Utf(told.title));
-  // The first page is called as the window, which says it already.
-  title_->Show(step_ != SetupStep::kServer);
   explanation_->SetLabel(Utf(told.explanation));
   explanation_->Wrap(Px(this, kWidth));
-  code_page_->Show(server && !advanced_);
-  address_page_->Show(server && advanced_);
+  code_page_->Show(server);
   unlock_page_->Show(step_ == SetupStep::kUnlock);
   create_page_->Show(step_ == SetupStep::kCreate);
   recovery_page_->Show(step_ == SetupStep::kRecovery);
   recovery_page_->SetKey(Utf(state.recovery_key));
-  if (stay_ != nullptr) stay_->Show(done);
-  swap_->Show(server || away || state.may_return);
+  // Without another device that works, this one can begin again.
+  const bool lost = server && (state.removed || state.forgotten);
+  swap_->Show(lost || away || state.may_return);
   home_->Show(away);
   swap_->SetLabel(away          ? Tr("How does this work?")
-                  : state.again ? Tr("Use a Code")
-                  : !server     ? Tr("Back")
-                  : advanced_   ? Tr("Use a Code")
-                                : Tr("Advanced"));
+                  : state.again ? Tr("I Have a Code")
+                  : lost        ? Tr("None of Them Works")
+                                : Tr("Back"));
   cancel_->Show(step_ != SetupStep::kRecovery && !away && !done);
   next_->SetLabel(step_ == SetupStep::kUnlock   ? Tr("Connect")
                   : step_ == SetupStep::kCreate ? Tr("Encrypt and Connect")
@@ -210,7 +189,7 @@ void SyncDialog::Enter(const sync::SetupState& state) {
     Say("", /*warning=*/false);
   }
   wxWindow* first =
-      server ? static_cast<wxWindow*>(advanced_ ? url_ : code_)
+      server                          ? static_cast<wxWindow*>(code_)
       : step_ == SetupStep::kUnlock   ? static_cast<wxWindow*>(secret_)
       : step_ == SetupStep::kCreate   ? static_cast<wxWindow*>(passphrase_)
       : step_ == SetupStep::kRecovery ? static_cast<wxWindow*>(recovery_page_)
@@ -224,12 +203,7 @@ void SyncDialog::Next() {
   if (busy_) return;
   switch (step_) {
     case SetupStep::kServer:
-      if (advanced_) {
-        setup_.Connect(
-            {Trimmed(*url_), Trimmed(*token_), allow_http_->GetValue()});
-      } else {
-        setup_.Join(code_->GetValue().utf8_string());
-      }
+      setup_.Join(code_->GetValue().utf8_string());
       break;
     case SetupStep::kUnlock:
       setup_.Unlock(secret_->GetValue().utf8_string());
@@ -254,12 +228,9 @@ void SyncDialog::Next() {
 void SyncDialog::Swap() {
   if (busy_) return;
   if (step_ == SetupStep::kAway) return ShowAwayPage(this, root_);
-  if (step_ == SetupStep::kServer) {
-    advanced_ = !advanced_;
-  } else {
-    setup_.Return();
-    secret_->Clear();
-  }
+  if (step_ == SetupStep::kServer) return EndModal(wxID_RETRY);
+  setup_.Return();
+  secret_->Clear();
   Enter(setup_.State());
 }
 
@@ -279,7 +250,7 @@ void SyncDialog::Follow() {
   const bool answered = busy_ && !state.busy;
   busy_ = state.busy;
   for (wxWindow* page : std::initializer_list<wxWindow*>{
-           code_page_, address_page_, unlock_page_, create_page_}) {
+           code_page_, unlock_page_, create_page_}) {
     page->Enable(!busy_);
   }
   next_->Enable(!busy_ &&

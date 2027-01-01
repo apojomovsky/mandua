@@ -160,7 +160,8 @@ int Connect(const fs::path& folder) {
   } else {
     std::cout
         << Tr("Each device needs a new connection code. To get one: mandua "
-              "server code\nyou@host, or Add Another Device in an app that "
+              "server code\nyou@host, or Devices, Add a Computer in an app "
+              "that "
               "is connected.")
         << '\n';
   }

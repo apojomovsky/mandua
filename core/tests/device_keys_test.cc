@@ -311,7 +311,7 @@ TEST_CASE("a removed device can be authorized again, and nothing is lost") {
     CHECK(setup.State().step == sync::SetupStep::kServer);
     const auto text = sync::TextOf(setup.State());
     CHECK(text.title == "Connect this device again");
-    CHECK(text.explanation.find("Its notes are still here") !=
+    CHECK(text.explanation.find("Your notes are safe here") !=
           std::string::npos);
   }
 

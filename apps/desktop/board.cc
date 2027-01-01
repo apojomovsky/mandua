@@ -97,13 +97,10 @@ wxWindow* MainFrame::BuildBoard(wxWindow* parent) {
                         StartHere();
                       },
                       [this] {
-                        ConnectPhoneCommand();
+                        DevicesCommand();
                       },
                       [this] {
                         ChooseFolder();
-                      },
-                      [this] {
-                        SetUpSyncCommand();
                       }};
   board_panel_ = new BoardPanel(parent, settings_, std::move(handlers));
   board_panel_->Hide();

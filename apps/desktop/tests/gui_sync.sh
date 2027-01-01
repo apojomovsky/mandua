@@ -14,7 +14,9 @@ pid=
 wm=
 served=
 fresh=
+joined=
 cleanup() {
+  [ -z "$joined" ] || kill "$joined" 2>/dev/null || true
   [ -z "$fresh" ] || kill "$fresh" 2>/dev/null || true
   [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
   [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
@@ -217,15 +219,15 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 
-# Setup in the app: join the vault above, after a wrong passphrase.
-connect() {
-  key Tab space
-  text "$1"
-  key Tab
-  text "$MANDUA_TOKEN"
-  key Return
-  sleep 1
-}
+# Setup in the app: join a vault that there is, after a wrong passphrase.
+env -u MANDUA_TOKEN "$server" "$work/joined" --port 18790 >"$work/joined.log" &
+joined=$!
+eventually curl -sk -o /dev/null https://127.0.0.1:18790
+code() { "$server" "$work/joined" code --address 127.0.0.1:18790; }
+mkdir "$work/seed"
+printf 'from elsewhere\n' >"$work/seed/shared.md"
+MANDUA_CODE=$(code) "$cli" "$work/seed" sync setup >/dev/null
+"$cli" "$work/seed" sync >/dev/null
 notes=$work/c
 mkdir "$notes"
 start
@@ -233,15 +235,15 @@ shot 23-first-launch
 key ctrl+shift+p
 text "sync now"
 key Return
+shot 23-start
+# After the two large ones.
+key Tab Tab space
 shot 23-sync-setup
 text "mandua://127.0.0.1/#cut-short"
 key Return
 shot 23-sync-bad-code
-connect http://127.0.0.1:18789
-shot 23-sync-no-answer
-key shift+Tab
 key ctrl+a
-text http://127.0.0.1:18788
+text "$(code)"
 key Return
 sleep 1
 text "not the passphrase"
@@ -255,7 +257,13 @@ key Return
 eventually grep -q "from elsewhere" "$notes/shared.md"
 sleep 1
 shot 24-sync-joined
+# Only at home, then the end, and the devices.
+key Tab
+key space
+sleep 1
 key Return
+sleep 1
+key Escape
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
@@ -269,8 +277,9 @@ mkdir "$notes"
 printf '# First\n' >"$notes/first.md"
 start
 key ctrl+shift+p
-text "connect an always"
+text "devices"
 key Return
+key Tab Tab Tab space
 MANDUA_CODE=$("$server" "$work/fresh" code --address 127.0.0.1:18789)
 export MANDUA_CODE
 text "$MANDUA_CODE"
@@ -313,9 +322,10 @@ key space
 sleep 1
 shot 26-after-setup
 key Return
-key ctrl+shift+p
-text "add another"
-key Return
+sleep 1
+shot 26-devices
+# With the keyboard on the list.
+key c
 sleep 1
 shot 26-device-hidden
 key Return
@@ -327,6 +337,8 @@ case $given in
 esac
 key shift+Tab space
 shot 26-device-shown
+key Escape
+sleep 1
 key Escape
 key ctrl+q
 wait "$pid" || fail "application exited with an error"

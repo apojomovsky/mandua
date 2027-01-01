@@ -126,6 +126,10 @@
 - On the desktop, the recovery key is seen whole when you save it.
 - A second server on the same port says that it cannot listen there, instead of taking some of the
   connections of the first.
+- Everything about devices is in one window, *Devices*: add a phone, a computer or an always-on device,
+  give a code, and see those that are connected. It takes the place of four commands.
+- If no other device works any more, a computer can begin again with its notes and the others are added
+  to it. A phone that is connected can change to another computer, after asking.
 - When an always-on device no longer knows a device, or was installed anew, the app goes straight to
   where the new code is given, and a phone can also use the code that the computer shows. Before, it
   insisted on the old passphrase.

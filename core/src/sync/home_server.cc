@@ -84,6 +84,16 @@ ServerAccess AsOthersReach(const std::filesystem::path& root,
   return access;
 }
 
+bool SharesItself(const std::filesystem::path& root) {
+  try {
+    const auto config = LoadConfig(root);
+    const auto served = FindServed(root);
+    return config && served && config->server.url == UrlHere(served->port);
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
 struct HomeServer::Impl {
   explicit Impl(const std::filesystem::path& directory)
       : lock(directory),
@@ -126,7 +136,7 @@ std::unique_ptr<HomeServer> HomeServer::Start(const std::filesystem::path& root,
 }
 
 std::unique_ptr<HomeServer> HomeServer::Create(
-    const std::filesystem::path& root) {
+    const std::filesystem::path& root, bool anew) {
   if (!KeepsSecrets()) {
     throw std::runtime_error(
         Tr("There is no lasting place here for the key to the notes. Start "
@@ -134,7 +144,7 @@ std::unique_ptr<HomeServer> HomeServer::Create(
   }
   // What was held went to an always-on device, which has the same key.
   const auto served = FindServed(root);
-  if (served && !Held::Is(ServerDatabase(ServedData(served->name)))) {
+  if (served && !anew && !Held::Is(ServerDatabase(ServedData(served->name)))) {
     return Start(root, served->name, served->port);
   }
   return Start(root, NewSecretName(), 0);

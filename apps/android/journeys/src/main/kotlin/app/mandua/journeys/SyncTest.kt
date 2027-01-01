@@ -20,8 +20,9 @@ class SyncTest : Phone() {
     fun a_connects() {
         see(By.text("Your notes and tasks live with you"))
         picture("welcome")
-        tap("I already use Mandu'a somewhere else...")
-        see(By.res("Connection code")).text = "mandua://nothing"
+        tap("Connect to My Computer")
+        tap("I Have a Code")
+        see(By.res("Code")).text = "mandua://nothing"
         tap("Continue")
         // Android asks before it lets the app reach the server.
         tap(REFUSE)
@@ -29,7 +30,7 @@ class SyncTest : Phone() {
         tap("Allow Access")
         tap(ALLOW)
         gone(By.text("Allow Access"))
-        see(By.res("Connection code")).text = argument("code")
+        see(By.res("Code")).text = argument("code")
         tap("Continue")
         see(By.res("Passphrase or recovery key")).text = "wrong"
         tap("Connect")
@@ -136,7 +137,7 @@ class SyncTest : Phone() {
         see(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.hasObject(By.text("Devices")))
         tap("Devices")
         see(By.text("Linux · In use lately"))
-        tap("Add Another Device")
+        tap("Add a Computer")
         see(By.res("code"), 20)
         picture("device_code")
         press("Back")
