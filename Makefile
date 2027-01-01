@@ -213,7 +213,7 @@ sync-setup: build
 # Replaces the previous image so rebuilding does not fill the disk.
 server-image: build
 	@mkdir -p .build/server/lib
-	$(DOCKER_RUN) sh -c 'for name in mandua-server lib/libmandua.so; do llvm-strip-22 -o .build/server/$$name .build/$${name##*/}; done'
+	$(DOCKER_RUN) sh -c 'for name in mandua-server lib/libmandua.so; do llvm-strip-22 -o .build/server/$$name .build/$${name##*/}; done; cp /opt/reach/lib/libmandua_reach.so .build/server/lib/'
 	@old=$$(docker image inspect -f '{{.Id}}' $(SERVER_IMAGE) 2>/dev/null); \
 	  docker build -q -t $(SERVER_IMAGE) -f docker/server.Dockerfile .build/server && \
 	  new=$$(docker image inspect -f '{{.Id}}' $(SERVER_IMAGE)) && \
@@ -236,7 +236,7 @@ server-code server-backup server-restore server-uninstall: server-%:
 # Keeps the version that agents of this computer use, which has another name.
 agent-image: build
 	@mkdir -p .build/agent/lib .build/agent/fonts
-	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp mandua-pdf lib/libmandua.so lib/libmandua_diagram.so; do llvm-strip-22 -o .build/agent/$$name .build/$${name##*/}; done; cp /opt/merman/lib/libmerman_ffi.so .build/agent/lib/; cp /opt/fonts/* .build/agent/fonts/'
+	$(DOCKER_RUN) sh -c 'for name in mandua mandua-mcp mandua-pdf lib/libmandua.so lib/libmandua_diagram.so; do llvm-strip-22 -o .build/agent/$$name .build/$${name##*/}; done; cp /opt/merman/lib/libmerman_ffi.so /opt/reach/lib/libmandua_reach.so .build/agent/lib/; cp /opt/fonts/* .build/agent/fonts/'
 	@old=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE) 2>/dev/null); \
 	  docker build -q -t $(AGENT_IMAGE) -f docker/agent.Dockerfile .build/agent && \
 	  new=$$(docker image inspect -f '{{.Id}}' $(AGENT_IMAGE)) && \

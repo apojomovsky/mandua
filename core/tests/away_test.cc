@@ -1,16 +1,25 @@
 // Synchronizing from another network, over a relay of this computer.
 #ifndef _WIN32
 
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -68,6 +77,104 @@ class Relay {
   pid_t child_ = 0;
   int input_ = -1;
   std::string address_;
+};
+
+// Stands before a relay, and keeps what goes through.
+class Listener {
+ public:
+  explicit Listener(const std::string& relay)
+      : relay_(static_cast<std::uint16_t>(
+            std::stoi(relay.substr(relay.rfind(':') + 1)))) {
+    door_ = socket(AF_INET, SOCK_STREAM, 0);
+    auto place = Place(0);
+    REQUIRE(bind(door_, reinterpret_cast<sockaddr*>(&place), sizeof(place)) ==
+            0);
+    REQUIRE(listen(door_, 16) == 0);
+    socklen_t size = sizeof(place);
+    getsockname(door_, reinterpret_cast<sockaddr*>(&place), &size);
+    address_ = "http://127.0.0.1:" + std::to_string(ntohs(place.sin_port));
+    thread_ = std::thread([this] {
+      Pass();
+    });
+  }
+  Listener(const Listener&) = delete;
+  Listener& operator=(const Listener&) = delete;
+  ~Listener() {
+    stopping_ = true;
+    thread_.join();
+    close(door_);
+  }
+
+  [[nodiscard]] const std::string& Address() const { return address_; }
+
+  // What went through until now.
+  [[nodiscard]] std::string Heard() {
+    const std::lock_guard lock(mutex_);
+    return heard_;
+  }
+
+ private:
+  static sockaddr_in Place(std::uint16_t port) {
+    sockaddr_in place = {};
+    place.sin_family = AF_INET;
+    place.sin_port = htons(port);
+    place.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    return place;
+  }
+
+  void Pass() {
+    std::vector<std::pair<int, int>> pairs;
+    while (!stopping_) {
+      std::vector<pollfd> wait = {{door_, POLLIN, 0}};
+      for (const auto& [from, to] : pairs) wait.push_back({from, POLLIN, 0});
+      if (poll(wait.data(), wait.size(), 50) <= 0) continue;
+      for (std::size_t i = wait.size(); i-- > 1;) {
+        if (wait[i].revents == 0) continue;
+        const auto [from, to] = pairs[i - 1];
+        std::array<char, 65536> piece = {};
+        const auto read = recv(from, piece.data(), piece.size(), 0);
+        if (read <= 0) {
+          // The other half ends by itself when its side does.
+          shutdown(to, SHUT_WR);
+          pairs.erase(pairs.begin() + static_cast<std::ptrdiff_t>(i) - 1);
+          continue;
+        }
+        for (ssize_t sent = 0; sent < read;) {
+          const auto now =
+              send(to, piece.data() + sent,
+                   static_cast<std::size_t>(read - sent), MSG_NOSIGNAL);
+          if (now <= 0) break;
+          sent += now;
+        }
+        const std::lock_guard lock(mutex_);
+        heard_.append(piece.data(), static_cast<std::size_t>(read));
+      }
+      if (wait[0].revents != 0) {
+        const int in = accept(door_, nullptr, nullptr);
+        const int out = socket(AF_INET, SOCK_STREAM, 0);
+        const auto place = Place(relay_);
+        if (connect(out, reinterpret_cast<const sockaddr*>(&place),
+                    sizeof(place)) != 0) {
+          close(in);
+          close(out);
+          continue;
+        }
+        sockets_.insert(sockets_.end(), {in, out});
+        pairs.insert(pairs.end(), {{in, out}, {out, in}});
+      }
+    }
+    for (const int each : sockets_) close(each);
+  }
+
+  std::uint16_t relay_ = 0;
+  int door_ = -1;
+  std::string address_;
+  std::atomic<bool> stopping_{false};
+  std::mutex mutex_;
+  std::string heard_;
+  // Closed at the end, so that no number is used twice.
+  std::vector<int> sockets_;
+  std::thread thread_;
 };
 
 struct Folder {
@@ -159,6 +266,25 @@ TEST_CASE("a device synchronizes from another network, if that was chosen") {
                      *sync::Connect(config.server), config.key,
                      devices[devices[0].ours ? 1 : 0].id);
   CHECK_THROWS_AS(home.phone.Sync(), sync::Removed);
+}
+
+TEST_CASE("another network: the relay sees no name, text or key") {
+  const Home home;
+  Listener listener(home.relay.Address());
+  home.Choose({listener.Address()});
+  home.phone.Leave(kNobody);
+  home.phone.Write("Diary of Ana.md", "a secret that nobody reads");
+  home.phone.SyncSoon();
+  home.laptop.Sync();
+  REQUIRE(home.laptop.Read("Diary of Ana.md") == "a secret that nobody reads");
+  const auto heard = listener.Heard();
+  // It was indeed by there.
+  CHECK(heard.size() > 1000);
+  CHECK(heard.find("Diary") == std::string::npos);
+  CHECK(heard.find("nobody reads") == std::string::npos);
+  CHECK(heard.find(home.phone.Config().server.token) == std::string::npos);
+  CHECK(heard.find(home.phone.Config().key.key) == std::string::npos);
+  CHECK(heard.find("/v1/") == std::string::npos);
 }
 
 TEST_CASE("only at home, another network is not tried") {
