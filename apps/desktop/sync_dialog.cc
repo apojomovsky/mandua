@@ -2,7 +2,7 @@
 
 #include <wx/sizer.h>
 
-#include <exception>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -10,6 +10,7 @@
 #include "desktop/language.h"
 #include "desktop/names.h"
 #include "desktop/recovery_page.h"
+#include "desktop/sketch_panel.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -19,6 +20,24 @@ namespace {
 using sync::SetupStep;
 
 constexpr int kWidth = 480;
+
+// What each step shows; the recovery key needs all the room.
+std::optional<Sketch> SketchOf(const sync::SetupState& state) {
+  switch (state.step) {
+    case SetupStep::kServer:
+      return state.removed || state.forgotten ? Sketch::kComputerApart
+                                              : Sketch::kCodeFromComputer;
+    case SetupStep::kUnlock:
+    case SetupStep::kCreate:
+      return Sketch::kLocked;
+    case SetupStep::kRecovery:
+      return std::nullopt;
+    case SetupStep::kAway:
+    case SetupStep::kDone:
+      break;
+  }
+  return Sketch::kComputerJoined;
+}
 
 wxPanel* Page(wxWindow* dialog) {
   auto* page = new wxPanel(dialog);
@@ -56,6 +75,7 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   MatchTitleBar(this);
   // Controls created below inherit it.
   SetFont(UiFont(10));
+  sketch_ = new SketchPanel(this, Sketch::kLocked);
   title_ = new wxStaticText(this, wxID_ANY, "");
   title_->SetFont(UiFont(14, wxFONTWEIGHT_BOLD));
   explanation_ = new wxStaticText(this, wxID_ANY, "");
@@ -113,6 +133,8 @@ SyncDialog::SyncDialog(wxWindow* parent, const std::filesystem::path& root,
   const int side = wxLEFT | wxRIGHT;
   auto* sizer = new wxBoxSizer(wxVERTICAL);
   sizer->AddSpacer(Px(this, 24));
+  sizer->Add(sketch_, 0, wxEXPAND | side, Px(this, 24));
+  sizer->AddSpacer(Px(this, 12));
   sizer->Add(title_, 0, side, Px(this, 24));
   sizer->AddSpacer(Px(this, 10));
   sizer->Add(explanation_, 0, side, Px(this, 24));
@@ -136,6 +158,8 @@ void SyncDialog::Enter(const sync::SetupState& state) {
   const bool away = step_ == SetupStep::kAway;
   const bool done = step_ == SetupStep::kDone;
   const auto told = sync::TextOf(state);
+  if (const auto sketch = SketchOf(state)) sketch_->SetSketch(*sketch);
+  sketch_->Show(SketchOf(state).has_value());
   title_->SetLabel(Utf(told.title));
   explanation_->SetLabel(Utf(told.explanation));
   explanation_->Wrap(Px(this, kWidth));

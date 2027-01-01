@@ -17,6 +17,7 @@
 namespace mandua::gui {
 
 class RecoveryPage;
+class SketchPanel;
 
 /** @brief Connects a phone that is beside the computer, step by step. */
 class PhoneDialog : public wxDialog {
@@ -62,6 +63,7 @@ class PhoneDialog : public wxDialog {
   bool told_;
   std::optional<QrCode> picture_;
 
+  SketchPanel* sketch_;
   wxStaticText* title_;
   wxStaticText* explanation_;
   wxPanel* unlock_page_;

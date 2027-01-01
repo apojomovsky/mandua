@@ -4,6 +4,7 @@
 #include <wx/sizer.h>
 
 #include "desktop/language.h"
+#include "desktop/sketch_panel.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -64,6 +65,8 @@ DeviceDialog::DeviceDialog(wxWindow* parent, const std::filesystem::path& root)
   buttons->Add(close);
   auto* column = new wxBoxSizer(wxVERTICAL);
   column->SetMinSize(Px(this, kWidth), -1);
+  column->Add(new SketchPanel(this, Sketch::kCodeFromComputer), 0,
+              wxEXPAND | wxBOTTOM, Px(this, 12));
   column->Add(title, 0, wxBOTTOM, Px(this, 10));
   column->Add(help, 0, wxBOTTOM, Px(this, 16));
   column->Add(field_, 0, wxEXPAND | wxBOTTOM, Px(this, 8));

@@ -11,6 +11,7 @@
 
 #include "desktop/icons.h"
 #include "desktop/language.h"
+#include "desktop/sketch_panel.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
 
@@ -27,8 +28,8 @@ struct Choice {
 };
 
 // Fills a dialog with a question, two large answers, and others below.
-void Build(wxDialog* dialog, const wxString& title, const wxString& text,
-           std::initializer_list<Choice> large,
+void Build(wxDialog* dialog, Sketch sketch, const wxString& title,
+           const wxString& text, std::initializer_list<Choice> large,
            std::initializer_list<Choice> others,
            const std::function<void(DevicesChoice)>& choose) {
   MatchTitleBar(dialog);
@@ -64,6 +65,8 @@ void Build(wxDialog* dialog, const wxString& title, const wxString& text,
   below->Add(new wxButton(dialog, wxID_CANCEL, Tr("Close")));
   auto* column = new wxBoxSizer(wxVERTICAL);
   column->SetMinSize(Px(dialog, kWidth), -1);
+  column->Add(new SketchPanel(dialog, sketch), 0, wxEXPAND | wxBOTTOM,
+              Px(dialog, 12));
   column->Add(heading, 0, wxBOTTOM, Px(dialog, 10));
   column->Add(explanation, 0, wxBOTTOM, Px(dialog, 18));
   column->Add(answers, 0, wxEXPAND | wxBOTTOM, Px(dialog, 20));
@@ -80,7 +83,7 @@ void Build(wxDialog* dialog, const wxString& title, const wxString& text,
 
 StartDialog::StartDialog(wxWindow* parent)
     : wxDialog(parent, wxID_ANY, Tr("Devices")) {
-  Build(this, Tr(sync::kStartTitle), Tr(sync::kStartHelp),
+  Build(this, Sketch::kNotJoined, Tr(sync::kStartTitle), Tr(sync::kStartHelp),
         {{Tr("Add a Phone"), DevicesChoice::kPhone, Icon::kPhone},
          {Tr("Add a Computer"), DevicesChoice::kComputer, Icon::kComputer}},
         {{Tr("I Have a Code"), DevicesChoice::kCode},
@@ -98,7 +101,8 @@ DevicesChoice StartDialog::Ask() {
 DevicesChoice AskWhichHasNotes(wxWindow* parent) {
   wxDialog dialog(parent, wxID_ANY, Tr("Devices"));
   auto chosen = DevicesChoice::kNothing;
-  Build(&dialog, Tr(sync::kWhichTitle), Tr(sync::kWhichHelp),
+  Build(&dialog, Sketch::kWhichComputer, Tr(sync::kWhichTitle),
+        Tr(sync::kWhichHelp),
         {{Tr("This One"), DevicesChoice::kComputer, Icon::kComputer},
          {Tr("The Other One"), DevicesChoice::kCode, Icon::kComputer}},
         {}, [&](DevicesChoice choice) {

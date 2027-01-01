@@ -121,8 +121,8 @@ command "mostrar diagramas"
 dialog "^Diagrama$" 06-diagram
 command "acerca de"
 dialog "^Acerca de Mandu'a$" 07-about
-command "conectar un dispositivo"
-dialog "^Conectar un dispositivo siempre encendido$" 08-connect
+command "dispositivos"
+dialog "^Dispositivos$" 08-connect
 key alt+a
 shot 09-menu-file
 key Escape Escape

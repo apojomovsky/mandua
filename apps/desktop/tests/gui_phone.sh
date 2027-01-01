@@ -60,8 +60,11 @@ eventually xdotool search --onlyvisible --class mandua-gui
 sleep 1
 
 key ctrl+shift+p
-xdotool type "connect my phone"
+xdotool type "devices"
 key Return
+says "Have your notes on all your devices"
+shot 0-start
+key space
 says "Choose a passphrase"
 shot 1-passphrase
 xdotool type "correct horse"
@@ -74,10 +77,10 @@ key Escape
 says "Save your recovery key"
 shot 2-recovery-key
 key space Return
-says "Connect your phone"
+says "Point the camera"
 shot 3-scan
 key shift+Tab space
-says "Open Mandu"
+says "Type this code on the phone"
 shot 4-type
 code=$(grep -oE '([0-9A-Z]{5}[ -]){8}[0-9A-Z]{5}' "$MANDUA_NAMES" | head -n 1)
 [ -n "$code" ] || fail "no code to type"
@@ -98,11 +101,8 @@ says "Your phone is connected"
 shot 6-connected
 key Return
 sleep 2
-# It goes on serving, and the devices are two.
-key ctrl+shift+p
-xdotool type "devices"
-key Return
-sleep 2
+# It goes on serving, and leads to the devices, which are two.
+says "These devices share your notes"
 shot 7-devices
 key Escape
 key ctrl+q

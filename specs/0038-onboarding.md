@@ -124,6 +124,20 @@ phone is in or the window closes.
   typed one. It has no scanner of its own, so it asks for no camera. One may come later, with the
   same code.
 
+### The drawings
+
+What to do is also drawn, above the text, as not everybody reads it.
+
+- All use four pieces: a computer, a phone, a small box, which is the always-on device, and a sheet.
+  The outline is muted. What one has to act on has the accent colour, a connection that works is
+  green, and a problem is amber. No drawing says something that the text does not.
+- The core describes each one once, in `mandua/sketch.h`: boxes, lines, arcs, dots and short texts on
+  320 x 110 units, with names of colours. The desktop (`sketch_panel.cc`) and the phone
+  (`SketchPicture.kt`) only paint that list, in their theme and at any size. The terminal has none.
+- Each has a description for who hears the screen, in both languages.
+- Tests of the core check that they fit, and that each has its description. `make sketches` takes
+  pictures of all in both themes, to look at, and a test of the phone leaves its own.
+
 ## Staying reachable
 
 - Once a device is connected, closing the window leaves Mandu'a running, with an icon in the

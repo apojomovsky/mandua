@@ -15,6 +15,7 @@
 namespace mandua::gui {
 
 class RecoveryPage;
+class SketchPanel;
 
 /** @brief Connects a notes directory with a code, step by step. It ends with
  * `wxID_RETRY` if somebody wants to begin again from this computer. */
@@ -52,6 +53,7 @@ class SyncDialog : public wxDialog {
   // It may end while the recovery key is still being saved.
   sync::AutoStatus progress_;
 
+  SketchPanel* sketch_;
   wxStaticText* title_;
   wxStaticText* explanation_;
   wxPanel* code_page_;

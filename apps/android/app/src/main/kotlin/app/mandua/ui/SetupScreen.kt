@@ -63,6 +63,8 @@ import app.mandua.core.DevicesState
 import app.mandua.core.Form
 import app.mandua.core.Invitation
 import app.mandua.core.Language
+import app.mandua.core.SetupState
+import app.mandua.core.Sketch
 import app.mandua.core.tr
 import java.io.File
 
@@ -104,6 +106,21 @@ private fun SheetDialog(file: File, actions: Actions) {
         },
     )
 }
+
+/** What each step shows; the recovery key needs all the room. */
+private fun sketchOf(state: SetupState) =
+    when (state.step) {
+        "server" -> Sketch.CodeFromComputer
+        "scan" -> if (state.again) Sketch.PhoneApart else Sketch.PhoneReadsCode
+        "confirm",
+        "taken" -> Sketch.PhoneReadsCode
+        "send" -> Sketch.PhoneSendsNotes
+        "number" -> Sketch.NumberFromPhone
+        "unlock",
+        "create" -> Sketch.Locked
+        "recovery" -> null
+        else -> Sketch.PhoneJoined
+    }
 
 /** Connects the notes to a server, step by step. */
 @Composable
@@ -184,6 +201,7 @@ fun SetupScreen(actions: Actions) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
         ) {
+            sketchOf(state)?.let { SketchPicture(it, Modifier.padding(vertical = 8.dp)) }
             Text(
                 state.title,
                 Modifier.padding(vertical = 8.dp).semantics { heading() },
@@ -312,7 +330,10 @@ fun SetupScreen(actions: Actions) {
             }
             Spacer(Modifier.weight(1f))
             // That page has an answer in each button.
-            if (state.step != "away" && state.step != "number")
+            if (state.step == "scan" && !typing) {
+                // What is advised is the camera.
+                OutlinedButton(::next, enabled = ready) { Text(tr("I Have a Code")) }
+            } else if (state.step != "away" && state.step != "number")
                 Button(
                     { if (state.step == "taken") actions.back() else next() },
                     enabled = ready,
@@ -323,7 +344,6 @@ fun SetupScreen(actions: Actions) {
                             "create" -> tr("Encrypt and Connect")
                             "confirm" -> tr("Yes, Connect")
                             "send" -> tr("Send My Notes")
-                            "scan" -> if (typing) tr("Continue") else tr("I Have a Code")
                             "taken" -> tr("Stay as It Is")
                             "done" -> tr("Close")
                             else -> tr("Continue")
