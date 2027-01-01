@@ -108,6 +108,7 @@
   one says how many steps are done. Agents can read and change them too.
 - On a tablet on its side, the list of notes stays beside the open one and the lists beside the
   tasks, with *Home*, *Notes* and *Tasks* at the top.
+- On Windows, a link or a picture in a note can no longer lead to a file out of the notes.
 - On Windows, tasks remind with a notification while Mandu'a runs, also with its window closed.
 
 ## 0.1.1
