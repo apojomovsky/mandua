@@ -86,6 +86,7 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
       secret_input_(Input(&secret_, /*hidden=*/true)),
       passphrase_input_(Input(&passphrase_, /*hidden=*/true)),
       repeated_input_(Input(&repeated_, /*hidden=*/true)),
+      relay_input_(Input(&relay_, /*hidden=*/false)),
       // FTXUI shows no cursor in an empty field, so this takes its place.
       empty_(ftxui::Renderer([] {
         auto cursor = ftxui::text(" ") | ftxui::focusCursorBarBlinking;
@@ -236,19 +237,39 @@ std::vector<SetupPanel::Control> SetupPanel::AwayControls() {
         Control::Kind::kButton, std::move(label), nullptr, nullptr, nullptr,
         std::move(press)};
   };
+  const auto swap = [this] {
+    owning_ = !owning_;
+    at_ = 0;
+  };
+  if (owning_) {
+    return {Control{Control::Kind::kField,
+                    Tr("Address of your relay"),
+                    relay_input_,
+                    &relay_,
+                    nullptr,
+                    {}},
+            button(Tr("Use It"),
+                   [this] {
+                     Submit();
+                   }),
+            button(Tr("Back"), swap)};
+  }
   // First what answers nothing, as Enter may have been pressed before.
-  return {button(Tr("How does this work?"),
-                 [this] {
-                   explaining_ = true;
-                   scroll_ = 0;
-                 }),
-          button(Tr("Use a Relay"),
-                 [this] {
-                   Choose(/*relay=*/true);
-                 }),
-          button(Tr("Only at Home"), [this] {
-            Choose(/*relay=*/false);
-          })};
+  std::vector<Control> controls{button(Tr("How does this work?"),
+                                       [this] {
+                                         explaining_ = true;
+                                         scroll_ = 0;
+                                       }),
+                                button(Tr("Use a Relay"),
+                                       [this] {
+                                         Choose(/*relay=*/true);
+                                       }),
+                                button(Tr("Only at Home"), [this] {
+                                  Choose(/*relay=*/false);
+                                })};
+  // To connect there is enough to decide; it can be changed in Devices.
+  if (away_) controls.push_back(button(Tr("My Own Relay..."), swap));
+  return controls;
 }
 
 void SetupPanel::Choose(bool relay) {
@@ -319,6 +340,10 @@ void SetupPanel::SaveSheet() {
 
 void SetupPanel::Submit() {
   message_.clear();
+  if (away_) {
+    chosen_ = true;
+    return away_->UseOwn(relay_);
+  }
   switch (step_) {
     case SetupStep::kServer:
       return advanced_ ? setup_.Connect({url_, token_, allow_http_})

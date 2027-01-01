@@ -437,6 +437,43 @@ TEST_CASE("relays: one's own choice is not an error away from home") {
   CHECK(trouble->title == "Not at home");
 }
 
+TEST_CASE("one's own relay is tried before it is used") {
+  const Home home;
+  std::atomic<int> told = 0;
+  sync::AwayChoice choice(home.phone.directory.Path(), [&told] {
+    ++told;
+  });
+  const auto use = [&](const std::string& typed) {
+    const int before = told;
+    choice.UseOwn(typed);
+    for (int i = 0; i < 1500 && told == before; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return choice.State();
+  };
+  choice.UseOwn("http://relay.example.org");
+  CHECK_FALSE(choice.State().error.empty());
+  CHECK_FALSE(choice.State().busy);
+  // Nobody is there.
+  CHECK_FALSE(use("http://127.0.0.1:1").error.empty());
+  CHECK_FALSE(choice.State().away.chosen);
+  const auto now = use(" " + home.relay.Address() + "\n");
+  CHECK(now.error.empty());
+  CHECK(now.away.relays == std::vector{home.relay.Address()});
+  CHECK(sync::AwayLabel(now.away) == "Anywhere, with your own relay");
+}
+
+TEST_CASE("the address of a relay is read as people write it") {
+  CHECK(sync::ReadRelay("relay.example.org") == "https://relay.example.org");
+  CHECK(sync::ReadRelay(" Https://Relay.example.org/?token=Ab ") ==
+        "https://Relay.example.org/?token=Ab");
+  for (const char* wrong :
+       {"", " ", "http://relay.example.org", "ftp://a", "a b", "a,b", "a~b"}) {
+    CAPTURE(wrong);
+    CHECK_THROWS_AS(sync::ReadRelay(wrong), std::invalid_argument);
+  }
+}
+
 TEST_CASE("only addresses of relays are kept") {
   CHECK(sync::AreRelays({}));
   CHECK(sync::AreRelays({"https://relay.example.org"}));

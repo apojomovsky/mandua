@@ -11,7 +11,7 @@ It uses the network only for what you ask of it:
 | When | What goes where |
 | --- | --- |
 | You connect an [always-on device](sync.md) | Your notes, encrypted before they leave, to that computer, which is yours. It cannot read them. It sees how many devices you have and the network address of each one, when they connect, how many files there are, how big each one is and when it changes |
-| You choose to synchronize [away from home](sync.md#away-from-home) too | Your devices find each other through a relay of n0, the makers of iroh. It sees the internet address of each one, when they connect and how much they send. Your notes may pass through it, encrypted: it cannot read them |
+| You choose to synchronize [away from home](sync.md#away-from-home) too | Your devices find each other through a relay of n0, the makers of iroh. It sees the internet address of each one, when they connect and how much they send. Your notes may pass through it, encrypted: it cannot read them. With [a relay of your own](relay.md), n0 takes no part |
 | You install one with `mandua server install` | It reaches the computer that you name, through SSH, and works with Docker on both |
 | You open a link of a note | Your browser goes there. Mandu'a does not |
 | You let an [AI assistant](agents.md) use your notes | What it reads may go to the company behind it, under the terms of that company |

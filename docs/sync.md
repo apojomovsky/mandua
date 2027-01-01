@@ -63,7 +63,7 @@ the codes made from then on also connect a new device from anywhere.
 
 The relays are the public ones of [n0](https://www.iroh.computer), the makers of iroh, which Mandu'a
 uses for this. They are free and come with no guarantee: if they close one day, you go on
-synchronizing at home.
+synchronizing at home. Who has a server on the internet can use [a relay of their own](relay.md).
 
 ### If you lose a device
 

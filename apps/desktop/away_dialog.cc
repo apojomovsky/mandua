@@ -8,6 +8,7 @@
 
 #include "desktop/language.h"
 #include "desktop/markdown_view.h"
+#include "desktop/palette.h"
 #include "desktop/scroll.h"
 #include "desktop/theme.h"
 #include "desktop/top_row.h"
@@ -73,13 +74,18 @@ AwayDialog::AwayDialog(wxWindow* parent, const std::filesystem::path& root)
     text->Wrap(Px(this, kWidth));
     column->Add(text, 0, wxBOTTOM, Px(this, 10));
   }
+  how_ = new wxButton(this, wxID_ANY, Tr("How does this work?"));
+  column->Add(how_, 0, wxTOP | wxBOTTOM, Px(this, 4));
   status_ = new wxStaticText(this, wxID_ANY, "");
   column->Add(status_, 0, wxTOP | wxBOTTOM, Px(this, 10));
-  how_ = new wxButton(this, wxID_ANY, Tr("How does this work?"));
+  own_ = new wxButton(this, wxID_ANY, Tr("My Own Relay..."));
   home_ = new wxButton(this, wxID_ANY, Tr("Only at Home"));
   relay_ = new wxButton(this, wxID_ANY, Tr("Use a Relay"));
   how_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     ShowAwayPage(this, root_);
+  });
+  own_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    UseOwn();
   });
   home_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     Choose(/*relay=*/false);
@@ -88,8 +94,8 @@ AwayDialog::AwayDialog(wxWindow* parent, const std::filesystem::path& root)
     Choose(/*relay=*/true);
   });
   auto* buttons = new wxBoxSizer(wxHORIZONTAL);
-  buttons->Add(how_);
   buttons->AddStretchSpacer(1);
+  buttons->Add(own_, 0, wxRIGHT, Px(this, 8));
   buttons->Add(home_, 0, wxRIGHT, Px(this, 8));
   buttons->Add(relay_);
   column->Add(buttons, 0, wxEXPAND | wxTOP, Px(this, 10));
@@ -111,9 +117,26 @@ void AwayDialog::Choose(bool relay) {
   Follow();
 }
 
+void AwayDialog::UseOwn() {
+  Palette palette(this, Tr("Address of your relay"), [](const wxString& query) {
+    std::vector<ListItem> items;
+    if (!query.Strip(wxString::both).empty()) {
+      items.push_back({ListItem::Kind::kCreate, query,
+                       Tr("Use the relay \"{0}\"", query), "", 0, true});
+    }
+    return items;
+  });
+  palette.Shrink(1);
+  const auto address = palette.Choose();
+  if (!address) return;
+  told_ = true;
+  choice_.UseOwn(address->key.utf8_string());
+  Follow();
+}
+
 void AwayDialog::Follow() {
   const auto state = choice_.State();
-  for (auto* button : {home_, relay_}) {
+  for (auto* button : {home_, relay_, own_}) {
     button->Enable(state.possible && !state.busy);
   }
   if (told_ && !state.busy && state.error.empty()) return EndModal(wxID_OK);

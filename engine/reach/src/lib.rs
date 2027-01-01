@@ -14,7 +14,7 @@ use std::{
 
 use iroh::{
     dns::{BoxIter, DnsError, DnsResolver, Resolver, TxtRecordData},
-    Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey, TransportAddr, Watcher,
+    Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMap, RelayMode, RelayUrl, SecretKey, TransportAddr, Watcher,
     endpoint::{Connection, QuicTransportConfig, RecvStream, SendStream, presets},
 };
 use n0_error::e;
@@ -58,16 +58,26 @@ fn runtime() -> Result<&'static Runtime, Any> {
         .ok_or_else(|| "no threads".into())
 }
 
-/// The relays, one in each line. They go over HTTPS, save for one of this computer.
-pub fn read_relays(text: &str) -> Result<Vec<RelayUrl>, Any> {
+/// The relays, one in each line. They go over HTTPS, save for one of this computer. One that is
+/// only for some has its password at the end, as in `https://relay.example.org/?token=secret`.
+pub fn read_relays(text: &str) -> Result<Vec<RelayConfig>, Any> {
     let mut relays = Vec::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
-        let url: RelayUrl = line.parse()?;
+        let (address, token) = match line.split_once("?token=") {
+            Some((address, token)) => (address, Some(token)),
+            None => (line, None),
+        };
+        let url: RelayUrl = address.parse()?;
         let here = matches!(url.host_str(), Some("127.0.0.1" | "[::1]" | "localhost"));
         if url.scheme() != "https" && !(url.scheme() == "http" && here) {
             return Err("a relay needs an address with https".into());
         }
-        relays.push(url);
+        let relay = RelayConfig::from(url);
+        relays.push(match token {
+            Some("") => return Err("the token of the relay is missing".into()),
+            Some(token) => relay.with_auth_token(token),
+            None => relay,
+        });
     }
     if relays.is_empty() {
         return Err("no relay".into());
@@ -121,7 +131,7 @@ impl Resolver for System {
 }
 
 /// Uses only these relays, and tells no lookup service where the device is.
-async fn bind(secret: SecretKey, relays: &[RelayUrl]) -> Result<Endpoint, Any> {
+async fn bind(secret: SecretKey, relays: &[RelayConfig]) -> Result<Endpoint, Any> {
     let transport = QuicTransportConfig::builder()
         .max_concurrent_bidi_streams(MOST_STREAMS.into())
         .max_concurrent_uni_streams(0u32.into())
@@ -129,7 +139,7 @@ async fn bind(secret: SecretKey, relays: &[RelayUrl]) -> Result<Endpoint, Any> {
     Ok(Endpoint::builder(presets::Minimal)
         .secret_key(secret)
         .alpns(vec![PROTOCOL.to_vec()])
-        .relay_mode(RelayMode::custom(relays.iter().cloned()))
+        .relay_mode(RelayMode::Custom(relays.iter().cloned().collect::<RelayMap>()))
         .transport_config(transport)
         .dns_resolver(DnsResolver::custom(System))
         .bind()
@@ -209,7 +219,7 @@ pub async fn serve(secret: [u8; 32], relays: &str, address: &str) -> Result<Reac
 pub async fn open(id: &str, relays: &str) -> Result<(Reach, u16), Any> {
     let relays = read_relays(relays)?;
     let id: EndpointId = id.parse()?;
-    let to = relays.iter().fold(EndpointAddr::new(id), |to, url| to.with_relay_url(url.clone()));
+    let to = relays.iter().fold(EndpointAddr::new(id), |to, relay| to.with_relay_url(relay.url.clone()));
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let port = listener.local_addr()?.port();
     // Nobody has to know it again, so it has a new key each time.

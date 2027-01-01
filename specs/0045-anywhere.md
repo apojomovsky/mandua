@@ -98,7 +98,9 @@ device is erased, and the passphrase and the recovery key are the same.
 1. The lock of the vault, as it changes its form. Done.
 2. The library, and the always-on device and the other devices over it. Done.
 3. The phone, the question and its page. Done.
-4. A relay of one's own, and its guide.
+4. A relay of one's own, and [its guide](../docs/relay.md). Done. It is chosen in *Devices*, and not in
+   the question, which has enough to decide. It is tried before it is kept, and its address may have
+   a secret at the end (`?token=`), so that it serves nobody else.
 
 ## Verification
 

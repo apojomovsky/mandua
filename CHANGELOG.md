@@ -117,6 +117,7 @@
 - **Synchronize from anywhere, without a VPN.** Connecting asks once whether to do it away from home
   too, through a relay that cannot read your notes, or only at home. *Devices* changes it.
 - If you accepted a relay, a new device can be connected while you are away from home too.
+- To synchronize away from home you can use [a relay of your own](docs/relay.md).
 
 ## 0.1.1
 
