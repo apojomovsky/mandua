@@ -46,6 +46,12 @@ class HomeServer {
   [[nodiscard]] static std::unique_ptr<HomeServer> Resume(
       const std::filesystem::path& root);
 
+  /** @brief Tells whether it is the one that somebody uses.
+   * @param access How they reach theirs, from this computer.
+   * @return Whether it is this one.
+   */
+  [[nodiscard]] bool Serves(const ServerAccess& access) const;
+
   /** @brief Stops. */
   ~HomeServer();
 

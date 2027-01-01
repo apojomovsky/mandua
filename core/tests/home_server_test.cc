@@ -19,6 +19,7 @@
 #include "crowd.h"
 #include "sync/finder.h"
 #include "test_directory.h"
+#include "test_server.h"
 
 namespace {
 
@@ -112,6 +113,22 @@ TEST_CASE("synchronizing starts the server of this computer", "[sync]") {
   }
   sync::AutoSync later(sync::DeviceJob(computer.Path()), {}, false);
   CHECK(later.Run().has_value());
+}
+
+TEST_CASE("a folder that goes to another server is not served any more",
+          "[sync]") {
+  const TemporaryDirectory computer;
+  Begin(computer.Path()).reset();
+  sync::AutoSync app(sync::DeviceJob(computer.Path()), {}, false);
+  CHECK(app.Run().has_value());
+  CHECK_THROWS(sync::HomeServer::Create(computer.Path()));
+
+  TestServer other;
+  other.Connect(computer.Path(), kPassphrase);
+  CHECK(app.Run().has_value());
+  CHECK_FALSE(sync::HomeServer::Resume(computer.Path()));
+  // Nobody has it now.
+  CHECK_NOTHROW(sync::HomeServer::Create(computer.Path()));
 }
 
 TEST_CASE("a folder from another computer serves nothing here", "[sync]") {

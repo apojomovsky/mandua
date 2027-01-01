@@ -232,6 +232,22 @@ TEST_CASE("without the number nobody gets anything", "[sync]") {
   CHECK(host.Now() == State::kLetIn);
 }
 
+TEST_CASE("the name of a phone cannot change the text around it", "[sync]") {
+  const auto shown = [](const std::string& name) {
+    sync::PairingHost host("127.0.0.1");
+    sync::PairingVisit visit(host.Offer(1min));
+    static_cast<void>(visit.Ask(name));
+    return host.Guest()->name;
+  };
+  // What turns text, ends a line, hides or begins an order of a terminal.
+  CHECK(shown("\u202eAna\u2066\u2028\u200b\u009b\n\x1b") == "Ana");
+  CHECK(shown("Teléfono de Ñandú 手机 \U0001f4f1") ==
+        "Teléfono de Ñandú 手机 \U0001f4f1");
+  std::string longest;
+  for (int i = 0; i < 40; ++i) longest += "ñ";
+  CHECK(shown(longest + "ñ") == longest);
+}
+
 TEST_CASE("giving up ends the wait for the number", "[sync]") {
   sync::PairingHost host("127.0.0.1");
   sync::PairingVisit visit(host.Offer(1min));
