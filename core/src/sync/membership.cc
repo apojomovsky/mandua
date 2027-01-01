@@ -23,13 +23,21 @@ Self JoiningKey(std::string_view lock_secret) {
 }
 
 std::string MakeMembership(const Self& joining, std::string_view vault_id,
-                           const Self& member, std::string_view credential) {
+                           const Membership& member) {
   const auto body = Json{{"vault", vault_id},
                          {"key", Hex(member.public_key)},
-                         {"receiving", Hex(ReceiverOf(member).public_key)},
-                         {"credential", Hex(Hash(credential, {}))}}
+                         {"receiving", Hex(member.receiving)},
+                         {"credential", Hex(member.credential)}}
                         .dump();
   return Hex(Sign(joining, Signed(body))) + '\n' + body;
+}
+
+std::string MakeMembership(const Self& joining, std::string_view vault_id,
+                           const Self& member, std::string_view credential) {
+  return MakeMembership(
+      joining, vault_id,
+      Membership{member.id, member.public_key, ReceiverOf(member).public_key,
+                 Hash(credential, {})});
 }
 
 std::optional<Membership> ReadMembership(std::string_view joining,

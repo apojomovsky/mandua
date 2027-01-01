@@ -188,6 +188,15 @@ bool Joiner::Enter() {
   return Present(before->key.membership, before->server.token);
 }
 
+void Joiner::EnterWith(const Admission& admission) {
+  impl_->key = admission.key;
+  impl_->seed = admission.seed;
+  if (!Present(admission.key.membership, admission.credential)) {
+    throw std::runtime_error(
+        Tr("Your always-on device is busy; try again in a while"));
+  }
+}
+
 bool Joiner::Combines() {
   return impl_->joined && HoldsFiles(impl_->root) &&
          !impl_->joined->List().empty();

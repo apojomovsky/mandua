@@ -1,0 +1,67 @@
+# 0046: Letting in a device that is beside the computer
+
+Status: accepted
+
+The exchange behind *Connect My Phone* of [0038](0038-onboarding.md#connecting), with the keys and
+memberships of [0040](0040-device-keys.md). What a person sees is in 0038.
+
+## Goal
+
+- The new device needs a short code and a number, and never the passphrase.
+- Whoever has only the code gets nothing of the notes, nor a device in.
+- It is the same whether the computer uses an always-on device or serves the notes itself.
+
+Not included: the computer serving notes, finding it again, and the screens. They are the next
+parts of step 4 of 0038.
+
+## The code
+
+28 bytes: the IPv4 address and port of the computer, 128 bits of the fingerprint of its key, a
+secret of 40 bits, and one byte that tells a mistake in typing. Typed, they are nine groups of five
+letters and digits, without I, L, O and U; those that look alike are read as the same. The link of
+0038 has the same after its `#`.
+
+An address that is not of a local network is refused, both on writing and on reading.
+
+## The exchange
+
+The computer listens with TLS 1.3 only while it shows a code, on a port of its own and with a key
+made for that window. It is not the server of the notes, and knows two requests.
+
+1. The device checks the key against the code before it sends anything. It sends the secret, its
+   name, its public keys and the hash of a credential that it made.
+2. The secret is used up. The computer answers a *claim* of 256 bits and the number of four digits.
+3. The device shows the number, and asks with its claim until somebody typed it on the computer.
+   The third mistake cancels.
+4. The computer signs a membership for those public keys and that hash, asks the always-on device
+   for an invitation, and answers with both, the keys of the vault, and where the always-on device
+   is.
+5. The device checks that the membership is for itself, and joins as with any code.
+
+What comes from the passphrase is in the memory of the computer from before the code is shown until
+the window closes. It is never sent, and neither is the secret half of the lock. The credential
+never leaves the new device, except to the always-on device.
+
+## Who could get in the way
+
+| Who | What happens |
+| --- | --- |
+| Somebody photographs the code and is first | They get a number, but the phone of the user shows that the code was used, and no number. Nobody types one |
+| Somebody in the network answers for the computer | Their key is not the one of the code, and the device sends nothing |
+| Somebody in the network asks the computer | Without the secret the answer is always the same. It is one of 2^40, for some minutes |
+| Somebody guesses the number | It is typed on the computer, so they have to be there; and three mistakes cancel |
+| A link sent by somebody else | It can only lead to a computer in the same network, and the phone asks first. Who accepts sees the notes of that computer, and after typing the number there, their notes go there too |
+
+## Approaches considered
+
+| | For | Against |
+| --- | --- | --- |
+| **The membership is signed on the computer** (chosen) | The passphrase is typed where there is a keyboard | The keys travel once between two devices |
+| The phone asks for the passphrase | Nothing new | The worst keyboard for it |
+| A password protocol (PAKE) with only the number | No fingerprint in the code | A new piece of cryptography for the same result |
+
+## Verification
+
+- Unit: a device enters with the code and the number, and both have the same notes. Three mistakes,
+  a used or old code, another key, a claim that is not good, or giving up let nobody in.
+- A code with a letter changed is refused, except one in 256, and then it leads nowhere.

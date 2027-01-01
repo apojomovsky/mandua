@@ -162,8 +162,8 @@ msgstr "Vence 1 tarea"
 msgid "1 week"
 msgstr "1 semana"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
-#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "A / makes folders, as in work/Plan"
 msgstr "Usa / para crear carpetas, por ejemplo trabajo/Plan"
 
@@ -221,6 +221,7 @@ msgstr "Color de acento"
 msgid "Access token"
 msgstr "Token de acceso"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/DateSheet.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 #: apps/desktop/date_dialog.cc
@@ -426,6 +427,10 @@ msgstr "Android no permite que Mandu'a se conecte a otros dispositivos de tu red
 msgid "Android may delay reminders while the phone sleeps, unless you allow alarms"
 msgstr "Android puede retrasar los recordatorios mientras el teléfono está en reposo, a menos que permitas las alarmas"
 
+#: core/src/sync/pairing.cc
+msgid "Another computer answered. Ask for a new code"
+msgstr "Respondió otra computadora. Pide un código nuevo"
+
 #: core/src/sync/http.cc
 msgid "Another device answers at this address. If yours was installed anew, connect it again with its new code"
 msgstr "En esta dirección responde otro dispositivo. Si reinstalaste el tuyo, vuelve a conectarlo con su código nuevo"
@@ -509,6 +514,7 @@ msgstr "La sincronización automática está desactivada"
 msgid "Autosave delay (ms)"
 msgstr "Retraso del autoguardado (ms)"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/devices_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -596,6 +602,10 @@ msgstr "Calendario"
 msgid "Cancel"
 msgstr "Cancelar"
 
+#: core/src/sync/pairing.cc
+msgid "Cancelled"
+msgstr "Cancelado"
+
 #: core/src/sync/vault.cc
 msgid "Cannot derive a key from the passphrase"
 msgstr "No se pudo generar la clave a partir de la frase de contraseña"
@@ -605,6 +615,7 @@ msgid "Cannot initialize cryptography"
 msgstr "No se pudo iniciar el cifrado"
 
 #: core/src/sync/http.cc
+#: core/src/sync/pairing.cc
 msgid "Cannot listen on {0}"
 msgstr "No se pudo escuchar en {0}"
 
@@ -891,8 +902,13 @@ msgid "Connect an Always-On Device..."
 msgstr "Conectar un dispositivo siempre encendido..."
 
 #: core/src/sync/joiner.cc
+#: core/src/sync/pairing.cc
 msgid "Connect an always-on device first, to have one to share"
 msgstr "Para agregar otro dispositivo, primero conecta uno siempre encendido"
+
+#: core/src/sync/pairing.cc
+msgid "Connect this computer again first, with a code and the passphrase"
+msgstr "Primero vuelve a conectar esta computadora, con un código y la frase de contraseña"
 
 #: core/src/sync/setup.cc
 #: core/src/sync/status.cc
@@ -993,6 +1009,7 @@ msgstr "Copia para restaurar:"
 msgid "Could not create a temporary folder for the note"
 msgstr "No se pudo crear una carpeta temporal para la nota"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "Create"
@@ -1506,6 +1523,7 @@ msgstr "Ocultar el código"
 msgid "Home"
 msgstr "Inicio"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -2567,6 +2585,7 @@ msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} nota"
 msgid "Now it is {1}, with the links of {0} notes"
 msgstr "Ahora se llama {1}; se actualizaron los enlaces de {0} notas"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/terminal/setup_panel.cc
 msgid "Now: {0}."
@@ -2607,6 +2626,7 @@ msgstr "En el otro dispositivo, abre \"Conectar un dispositivo siempre encendido
 msgid "On this phone, when they are due"
 msgstr "En este teléfono, cuando venzan"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -3464,7 +3484,7 @@ msgstr "Paso {0}"
 msgid "Subtitle"
 msgstr "Subtítulo"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 msgid "Such as Pay rent friday 9pm"
 msgstr "Por ejemplo: Pagar el alquiler el viernes 9pm"
 
@@ -3716,6 +3736,14 @@ msgstr "No se puede usar el certificado de tu dispositivo siempre encendido"
 msgid "The certificate of your always-on device is not trusted, so nothing was sent. Connect with a code from it instead"
 msgstr "El certificado de tu dispositivo siempre encendido no es de confianza, así que no se envió nada. Conéctate con un código de ese dispositivo"
 
+#: core/src/sync/pairing.cc
+msgid "The code is not complete, or a letter is another. Look at it again"
+msgstr "El código no está completo o tiene una letra equivocada. Revísalo"
+
+#: core/src/sync/pairing.cc
+msgid "The computer did not let this device in"
+msgstr "La computadora no dejó entrar a este dispositivo"
+
 #: core/src/sync/connection.cc
 msgid "The connection code is not complete; copy all of it"
 msgstr "El código de conexión está incompleto; cópialo entero"
@@ -3920,14 +3948,26 @@ msgstr "Lo que está en la papelera se borra después de {0} días, con una sema
 msgid "This changed meanwhile, here or on another device. Now it says: {0}"
 msgstr "Esto cambió mientras tanto, aquí o en otro dispositivo. Ahora dice: {0}"
 
+#: core/src/sync/pairing.cc
+msgid "This code is not of a computer in your network"
+msgstr "Este código no es de una computadora de tu red"
+
 #: core/src/sync/setup.cc
 msgid "This code was used already, or is more than a day old. Open Add Another Device on a device that is connected, to get a new one"
 msgstr "Este código ya se usó o tiene más de un día. Abre Agregar otro dispositivo en un dispositivo conectado para obtener uno nuevo"
+
+#: core/src/sync/pairing.cc
+msgid "This code was used or is old. Ask for a new one"
+msgstr "Este código ya se usó o ha caducado. Pide uno nuevo"
 
 #: apps/cli/status_command.cc
 #: apps/desktop/welcome_panel.cc
 msgid "This computer"
 msgstr "Esta computadora"
+
+#: core/src/sync/pairing.cc
+msgid "This computer is not in a local network"
+msgstr "Esta computadora no está en una red local"
 
 #: core/src/sync/away.cc
 #: core/src/sync/devices.cc
@@ -4124,7 +4164,7 @@ msgstr "Activar o desactivar mouse"
 msgid "Toggle Preview"
 msgstr "Mostrar u ocultar vista previa"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+#: apps/android/app/src/main/kotlin/app/mandua/Command.kt
 #: core/include/mandua/commands.h
 msgid "Toggle Sidebar"
 msgstr "Mostrar u ocultar barra lateral"
@@ -4238,6 +4278,7 @@ msgstr "Usar esta carpeta"
 msgid "Use a Code"
 msgstr "Usar un código"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/away_dialog.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
@@ -4494,6 +4535,10 @@ msgstr "Tu dispositivo siempre encendido envió un nombre de archivo no seguro"
 #: core/src/sync/versions.cc
 msgid "Your always-on device sent something that cannot be read"
 msgstr "Tu dispositivo siempre encendido envió algo que no se puede leer"
+
+#: core/src/sync/pairing.cc
+msgid "Your computer does not answer. See that both are on the same Wi-Fi"
+msgstr "Tu computadora no responde. Comprueba que ambos estén en la misma red Wi-Fi"
 
 #: core/src/sync/away.cc
 msgid "Your devices"

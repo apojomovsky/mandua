@@ -38,6 +38,15 @@ Self JoiningKey(std::string_view lock_secret);
 std::string MakeMembership(const Self& joining, std::string_view vault_id,
                            const Self& member, std::string_view credential);
 
+/** @brief Lets in a device that is elsewhere, from what it says of itself.
+ * @param joining Joining key.
+ * @param vault_id Vault it is for.
+ * @param member Its public keys and the hash of its credential.
+ * @return Signed membership.
+ */
+std::string MakeMembership(const Self& joining, std::string_view vault_id,
+                           const Membership& member);
+
 /** @brief Reads a membership, if it is good.
  * @param joining Public half of the joining key.
  * @param vault_id Vault it has to be for.

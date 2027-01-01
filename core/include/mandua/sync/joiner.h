@@ -8,8 +8,19 @@
 
 #include "mandua/sync/remote.h"
 #include "mandua/sync/sync.h"
+#include "mandua/sync/vault.h"
 
 namespace mandua::sync {
+
+/** @brief How a device enters that another one let in. */
+struct Admission {
+  /** @brief The unlocked vault, with the membership. */
+  VaultKey key;
+  /** @brief Seed of the identity that the membership is for. */
+  std::string seed;
+  /** @brief Credential that the membership is for. */
+  std::string credential;
+};
 
 /** @brief Connects a folder to a server with an invitation, step by step.
  *
@@ -68,6 +79,13 @@ class Joiner {
    * @throws std::runtime_error if there is a vault already or the server fails.
    */
   std::string Create(std::string_view passphrase, KdfCost cost = {});
+
+  /** @brief Joins with what another device gave, which signed it with the
+   * passphrase. The invitation is the one of the constructor.
+   * @param admission What it gave, and the secrets made here for it.
+   * @throws std::runtime_error if the server fails or removed that device.
+   */
+  void EnterWith(const Admission& admission);
 
   /** @brief Keeps the connection in the folder. After one of the others.
    * @throws std::runtime_error if it cannot be written.
