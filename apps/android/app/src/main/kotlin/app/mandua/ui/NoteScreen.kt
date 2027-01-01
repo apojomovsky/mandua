@@ -228,6 +228,11 @@ fun NoteScreen(actions: Actions, onList: (() -> Unit)? = null) {
     val backlinks by model.backlinks.collectAsState()
     val note = open ?: return
     val editing = remember { Editing(actions) }
+    // Turning the phone may move the text to beside the list, and Android takes the keyboard away
+    // from what moves. Asked here, before that.
+    val wide = LocalWide.current
+    val writing = remember(wide) { editing.focused }
+    LaunchedEffect(wide) { if (writing) editing.view?.showKeyboard() }
     var asked by remember { mutableStateOf<Asked?>(null) }
     var finding by remember { mutableStateOf(false) }
     var replacing by remember { mutableStateOf(false) }
