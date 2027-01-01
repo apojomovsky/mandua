@@ -1,6 +1,7 @@
 package app.mandua
 
 import app.mandua.core.About
+import app.mandua.core.AwayState
 import app.mandua.core.Backlink
 import app.mandua.core.Block
 import app.mandua.core.Board
@@ -120,6 +121,7 @@ class Model(
     private val _tasks = MutableStateFlow(Board())
     private val _setup = MutableStateFlow<SetupState?>(null)
     private val _devices = MutableStateFlow<DevicesState?>(null)
+    private val _away = MutableStateFlow<AwayState?>(null)
     private val _invitation = MutableStateFlow<Invitation?>(null)
     private val _trash = MutableStateFlow<List<TrashedRow>?>(null)
     private var trashQuery = ""
@@ -148,6 +150,7 @@ class Model(
 
     /** Those that share the notes, while they are shown. */
     val devices: StateFlow<DevicesState?> = _devices.asStateFlow()
+    val away: StateFlow<AwayState?> = _away.asStateFlow()
 
     /** The code for another device, while it is shown. */
     val invitation: StateFlow<Invitation?> = _invitation.asStateFlow()
@@ -933,6 +936,7 @@ class Model(
         when (event) {
             Event.Setup -> if (_setup.value != null) readSetup()
             Event.Devices -> if (_devices.value != null) readDevices()
+            Event.Away -> if (_away.value != null) readAway()
             Event.Invitation ->
                 if (_invitation.value != null) _invitation.value = core { invitation() }
             Event.Sync -> readSync()
@@ -976,6 +980,27 @@ class Model(
     fun endInvitation() {
         _invitation.value = null
     }
+
+    private suspend fun readAway() {
+        val now = core { away() }
+        if (_away.value != null) _away.value = now
+    }
+
+    fun beginAway() = change { _away.value = core { beginAway() } }
+
+    /** Synchronizes away from home too, by a [relay], or only at home. */
+    fun chooseAway(relay: Boolean) = change {
+        val now = core { chooseAway(relay) }
+        if (_away.value != null) _away.value = now
+    }
+
+    fun endAway() = change {
+        _away.value = null
+        core { endAway() }
+    }
+
+    /** How synchronizing away from home works, in Markdown. */
+    suspend fun awayPage(): String = withContext(io) { notebook.awayPage() }
 
     private suspend fun readDevices() {
         val now = core { devices() }

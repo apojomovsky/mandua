@@ -80,6 +80,11 @@ class NotebookTest : RealCore() {
             assertEquals("server", it.beginSetup().step)
             assertEquals("server", it.setupState().step)
             assertTrue(it.endSetup())
+            // With nothing to synchronize with, there is nothing to choose.
+            assertFalse(it.beginAway().possible)
+            assertEquals("", it.beginDevices().away)
+            assertTrue(it.endDevices() && it.endAway())
+            assertTrue(it.awayPage().startsWith("```mermaid"))
             assertNull(it.read("nothing"))
             assertFalse(Notebook.synchronizeOnce(root))
         }

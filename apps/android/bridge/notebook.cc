@@ -33,6 +33,7 @@
 #include "mandua/reminders.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/away.h"
 #include "mandua/sync/devices.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/setup.h"
@@ -372,6 +373,7 @@ class Notebook::Impl {
 
   ~Impl() {
     // They call this object, so they end before the rest of it.
+    away_.reset();
     devices_.reset();
     setup_.reset();
     sync_.reset();
@@ -502,6 +504,12 @@ class Notebook::Impl {
         {"confirmSaved", &Impl::ConfirmSaved},
         {"returnToCode", &Impl::ReturnToCode},
         {"endSetup", &Impl::EndSetup},
+        {"chooseInSetup", &Impl::ChooseInSetup},
+        {"beginAway", &Impl::BeginAway},
+        {"away", &Impl::Away},
+        {"chooseAway", &Impl::ChooseAway},
+        {"endAway", &Impl::EndAway},
+        {"awayPage", &Impl::AwayPage},
     };
     return actions;
   }
@@ -1733,7 +1741,9 @@ class Notebook::Impl {
                                          Tr(sync::kRemovalHelp)},
                          {"ours", device.ours}});
     }
+    const auto away = sync::AwayChoice(root_).State();
     return {{"busy", state.busy},
+            {"away", away.possible ? sync::AwayLabel(away.away) : ""},
             {"current", state.current},
             {"note", sync::DeviceListNote(state, now)},
             {"wrong", state.unreachable || !state.error.empty()},
@@ -1838,6 +1848,47 @@ class Notebook::Impl {
     return Told(Ongoing().State());
   }
 
+  Json ChooseInSetup(const Json& input) {
+    Ongoing().Choose(input.at("relay").get<bool>());
+    return Told(Ongoing().State());
+  }
+
+  Json BeginAway(const Json& input) {
+    away_ = std::make_unique<sync::AwayChoice>(root_, [this] {
+      listener_("away");
+    });
+    return Away(input);
+  }
+
+  Json Away(const Json& /*input*/) {
+    const auto state = away_ ? away_->State() : sync::AwayState();
+    std::string text;
+    for (const auto& paragraph : sync::AwayExplanation()) {
+      text += (text.empty() ? "" : "\n\n") + paragraph;
+    }
+    return {{"busy", state.busy},
+            {"possible", state.possible},
+            {"now", sync::AwayLabel(state.away)},
+            {"error", state.error},
+            {"question", Tr(sync::kAwayQuestion)},
+            {"explanation", text}};
+  }
+
+  Json ChooseAway(const Json& input) {
+    if (away_) {
+      away_->Choose(input.at("relay").get<bool>() ? sync::PublicRelays()
+                                                  : std::vector<std::string>());
+    }
+    return Away(input);
+  }
+
+  Json EndAway(const Json& /*input*/) {
+    away_.reset();
+    return true;
+  }
+
+  static Json AwayPage(const Json& /*input*/) { return sync::AwayPage(); }
+
   Json EndSetup(const Json& /*input*/) {
     setup_.reset();
     return true;
@@ -1871,6 +1922,7 @@ class Notebook::Impl {
   bool changed_ = false;
   std::unique_ptr<sync::AutoSync> sync_;
   std::unique_ptr<sync::DeviceList> devices_;
+  std::unique_ptr<sync::AwayChoice> away_;
   std::unique_ptr<sync::Invitation> invitation_;
   std::unique_ptr<sync::Setup> setup_;
 };

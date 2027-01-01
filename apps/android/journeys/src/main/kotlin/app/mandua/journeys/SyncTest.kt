@@ -36,6 +36,13 @@ class SyncTest : Phone() {
         see(By.res("error"))
         see(By.res("Passphrase or recovery key")).text = "correct horse battery"
         tap("Connect")
+        see(By.text("Also when you are away from home?"))
+        picture("away")
+        tap("How does this work?")
+        see(By.textStartsWith("At home your devices find each other"))
+        picture("away_page")
+        press("Back")
+        tap("Only at Home")
         tap("Close")
         tap("From the computer")
         says("Hello, phone")

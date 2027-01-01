@@ -25,6 +25,12 @@ sealed interface Place {
 
     @Serializable data object Devices : Place
 
+    /** Whether to synchronize away from home. */
+    @Serializable data object Away : Place
+
+    /** How that works. */
+    @Serializable data object AwayPage : Place
+
     @Serializable data object Trash : Place
 
     /** One thing of the trash, by its deletion. */
