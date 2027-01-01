@@ -173,7 +173,10 @@ abstract class Screen {
         tap("New Note")
         write(field, name)
         tap("Create")
-        until("the keyboard is for the note") { editor.isFocused }
+        // In a wide window the one before is there, with the keyboard, until this one comes.
+        until("the keyboard is for the note") {
+            editor.isFocused && editor.text!!.startsWith("# ${name.substringAfterLast('/')}")
+        }
     }
 
     /** Touches the note where some of its text is drawn, or a bit to the left of it. */
