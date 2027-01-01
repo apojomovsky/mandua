@@ -6,7 +6,8 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 notes=${1:-$HOME/mandua-notes}
 [ $# -eq 0 ] || shift
-image=mandua-dev:$(cat "$root/docker/dev.Dockerfile" "$root"/engine/* | sha256sum | cut -c1-16)
+image=mandua-dev:$(cd "$root" && cat docker/dev.Dockerfile $(find engine -type f | LC_ALL=C sort) |
+  sha256sum | cut -c1-16)
 if [ ! -x "$root/.build/mandua-mcp" ] ||
   ! docker image inspect "$image" >/dev/null 2>&1; then
   echo "mandua: run 'make build' in $root first" >&2

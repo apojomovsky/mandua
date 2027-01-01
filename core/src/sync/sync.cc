@@ -903,6 +903,7 @@ Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& given,
           std::chrono::duration_cast<std::chrono::seconds>(now).count()));
   try {
     CheckIn(root, remote, key);
+    LearnTheWay(root, remote);
   } catch (const std::exception&) {
     // The notes are synchronized, which is what matters; told the next time.
   }

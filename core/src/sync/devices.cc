@@ -304,6 +304,14 @@ bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key) {
   return true;
 }
 
+void LearnTheWay(const std::filesystem::path& root, Remote& remote) {
+  const auto away = remote.WhereAway().value_or(Away{});
+  auto config = LoadConfig(root);
+  if (!config || config->server.away == away) return;
+  config->server.away = away;
+  SaveConfig(root, *config);
+}
+
 VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
                       VaultKey key, std::string_view id) {
   const auto self = FindSelf(State(root), key.vault_id);

@@ -26,12 +26,14 @@ phone() {
   configure "$build/$abi" -DVCPKG_TARGET_TRIPLET="$2" \
     -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-30 \
-    -DMANDUA_ENGINE="/opt/merman-$abi" -DBUILD_TESTING="$3"
+    -DMANDUA_ENGINE="/opt/merman-$abi" -DMANDUA_REACH="/opt/reach-$abi" \
+    -DBUILD_TESTING="$3"
   cmake --build "$build/$abi" -j$(($(nproc) / 2 + 1))
   mkdir -p "$build/jniLibs/$abi"
   llvm-strip-22 --strip-unneeded -o "$build/$abi/stripped.so" "$build/$abi/libmandua_android.so"
   copy "$build/$abi/stripped.so" "$build/jniLibs/$abi/libmandua_android.so"
   copy "/opt/merman-$abi/lib/libmerman_ffi.so" "$build/jniLibs/$abi/libmerman_ffi.so"
+  copy "/opt/reach-$abi/lib/libmandua_reach.so" "$build/jniLibs/$abi/libmandua_reach.so"
 }
 # Side by side; the tests of the core run in the emulator.
 phone x86_64 x64-android ON &
@@ -59,5 +61,6 @@ for font in /opt/fonts/*; do copy "$font" "$build/assets/fonts/${font##*/}"; don
   title "merman" && cat /opt/merman/licences/LICENSE-MIT /opt/merman/licences/THIRD_PARTY_NOTICES.md
   title "Jetpack Compose, AndroidX, Kotlin, its libraries, and parts of merman"
   cat /opt/merman/licences/LICENSE-APACHE
+  title "iroh" && cat /opt/reach/licences/LICENCES.txt
 } >"$build/licences.txt"
 copy "$build/licences.txt" "$build/assets/licences.txt"

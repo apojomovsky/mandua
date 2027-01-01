@@ -56,9 +56,23 @@ RUN for abi in aarch64 x86_64; do \
       mkdir -p /opt/android-merman/$abi/lib; \
       cp target/$abi-linux-android/release/libmerman_ffi.so /opt/android-merman/$abi/lib/ || exit 1; \
     done
+RUN cd /reach && for abi in aarch64 x86_64; do \
+      name=$(echo $abi | tr a-z A-Z); clang=/ndk/bin/$abi-linux-android28-clang; \
+      export CARGO_TARGET_${name}_LINUX_ANDROID_LINKER=$clang \
+        CC_${abi}_linux_android=$clang AR_${abi}_linux_android=/ndk/bin/llvm-ar; \
+      cargo rustc --lib --crate-type cdylib --release --locked \
+        --target $abi-linux-android -Zbuild-std=std,panic_unwind \
+        -Zbuild-std-features=optimize_for_size,panic-unwind \
+        -- -C link-arg=-Wl,-soname,libmandua_reach.so \
+           -C link-arg=-Wl,--gc-sections,--icf=all,--pack-dyn-relocs=android,-z,max-page-size=16384 \
+      || exit 1; \
+      mkdir -p /opt/android-reach/$abi/lib; \
+      cp target/$abi-linux-android/release/libmandua_reach.so /opt/android-reach/$abi/lib/ || exit 1; \
+    done
 
 FROM scratch AS compiled
 COPY --from=diagrams /opt/android-merman /opt/android-merman
+COPY --from=diagrams /opt/android-reach /opt/android-reach
 
 FROM ${ENGINES} AS engines
 
@@ -91,10 +105,14 @@ COPY <<'END' /opt/android/platforms/android-37.1/package.xml
 END
 COPY --from=engines /opt/android-merman/aarch64 /opt/merman-arm64-v8a
 COPY --from=engines /opt/android-merman/x86_64 /opt/merman-x86_64
+COPY --from=engines /opt/android-reach/aarch64 /opt/reach-arm64-v8a
+COPY --from=engines /opt/android-reach/x86_64 /opt/reach-x86_64
 # The triplets of vcpkg, made smaller as in dev.Dockerfile.
 RUN for name in arm64 x64; do \
       sed "s#triplets/x64-linux#triplets/$name-android#" /opt/overlay/triplets/x64-linux.cmake \
         >/opt/overlay/triplets/$name-android.cmake; \
-      cp -R /opt/merman/include /opt/merman/version /opt/merman/licences \
-        /opt/merman-$(test $name = x64 && echo x86_64 || echo arm64-v8a)/; \
+      for part in merman reach; do \
+        cp -R /opt/$part/include /opt/$part/version /opt/$part/licences \
+          /opt/$part-$(test $name = x64 && echo x86_64 || echo arm64-v8a)/; \
+      done; \
     done

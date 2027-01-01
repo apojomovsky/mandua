@@ -1,4 +1,4 @@
-# Draws diagrams. Compiled apart, as nothing else needs Rust. Optimised for size, the
+# Draws diagrams, and reaches other networks. Compiled apart, as nothing else needs Rust. Optimised for size, the
 # standard library of Rust included, except for what turns drawings into pictures. Those
 # are hardly compressed, as they stay in memory: that took most of the time. Without
 # the parts whose licence is not permissive (layout-elk).
@@ -53,6 +53,22 @@ RUN cargo rustc -p merman-ffi --lib --crate-type cdylib --release --locked --no-
     && cp -R LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES \
        /opt/merman/licences/ \
     && echo 0.13.1 >/opt/merman/version
+# Reaches the always-on device from another network. Apart, so that those who stay at
+# home do not load it.
+COPY reach /reach
+RUN cd /reach && cargo rustc --lib --crate-type cdylib --release --locked \
+      --target x86_64-unknown-linux-gnu -Zbuild-std=std,panic_unwind \
+      -Zbuild-std-features=optimize_for_size,panic-unwind \
+      -- -C link-arg=-fuse-ld=lld -C link-arg=-Wl,-soname,libmandua_reach.so \
+         -C link-arg=-Wl,--gc-sections,--icf=all,-z,pack-relative-relocs \
+    && cargo build --example relay --locked \
+    && mkdir -p /opt/reach/lib /opt/reach/bin /opt/reach/licences /reach-licences \
+    && cp target/x86_64-unknown-linux-gnu/release/libmandua_reach.so /opt/reach/lib/ \
+    && strip -o /opt/reach/bin/relay target/debug/examples/relay \
+    && cp -R include /opt/reach/ \
+    && sh licences.sh /opt/reach/licences/LICENCES.txt /reach-licences \
+    && sed -n '/^iroh = /s/.*"=\([0-9.]*\)".*/\1/p' Cargo.toml >/opt/reach/version \
+    && grep -q . /opt/reach/version
 
 # The fonts of an installed app: every character, without the other shapes that some
 # have and nothing asks for.
@@ -192,6 +208,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=diagrams /opt/merman /opt/merman
+COPY --from=diagrams /opt/reach /opt/reach
 COPY --from=fonts /opt/fonts /opt/fonts
 
 ENV VCPKG_ROOT=/opt/vcpkg

@@ -42,6 +42,9 @@ void WriteSecrets(const std::string& name, const DeviceConfig& config) {
                {"token", config.server.token},
                {"allow_http", config.server.allow_http},
                {"fingerprint", Hex(config.server.fingerprint)},
+               {"away", config.server.away.id},
+               {"relays", config.server.away.relays},
+               {"relays_chosen", config.server.away.chosen},
                {"vault_id", Hex(config.key.vault_id)},
                {"key", Hex(config.key.key)},
                {"lock", Hex(config.key.lock)},
@@ -65,7 +68,12 @@ std::optional<DeviceConfig> ReadSecrets(const std::string& name) {
     return DeviceConfig{
         {json->at("url").get<std::string>(),
          json->at("token").get<std::string>(),
-         json->at("allow_http").get<bool>(), bytes("fingerprint")},
+         json->at("allow_http").get<bool>(),
+         bytes("fingerprint"),
+         {},
+         {json->value("away", ""),
+          json->value("relays", std::vector<std::string>()),
+          json->value("relays_chosen", false)}},
         {bytes("vault_id"), bytes("key"), Unhex(json->value("lock", "")),
          std::move(later), json->value("changes", std::vector<std::string>()),
          Unhex(json->value("joining", "")), json->value("membership", "")}};

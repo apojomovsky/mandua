@@ -8,6 +8,9 @@
 #include <utility>
 #include <vector>
 
+#include "mandua/language.h"
+#include "mandua/sync/connection.h"
+
 namespace mandua::sync {
 
 /** @brief Largest file that is synchronized. */
@@ -250,6 +253,23 @@ class Remote {
     static_cast<void>(base);
     static_cast<void>(data);
     return std::nullopt;
+  }
+
+  /** @brief Asks how this remote is found from other networks.
+   * @return Nothing if it cannot be, or is of an earlier version.
+   * @throws std::runtime_error if the server cannot be used.
+   */
+  virtual std::optional<Away> WhereAway() { return std::nullopt; }
+
+  /** @brief Chooses the relays for all devices.
+   * @param relays Addresses; none to synchronize only at home.
+   * @throws std::runtime_error if the server does not take them.
+   */
+  virtual void ChooseRelays(const std::vector<std::string>& relays) {
+    static_cast<void>(relays);
+    throw std::runtime_error(
+        Tr("Your always-on device has an earlier version of Mandu'a. Update it "
+           "first"));
   }
 
   /** @brief Waits until something is newer than a revision, or for a while.

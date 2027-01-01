@@ -14,14 +14,15 @@ if [ "${1:-}" = tests ]; then
 fi
 cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=$testing \
   -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-  -DMANDUA_ENGINE=/opt/windows-merman -DVCPKG_APPLOCAL_DEPS=OFF \
+  -DMANDUA_ENGINE=/opt/windows-merman -DMANDUA_REACH=/opt/windows-reach -DVCPKG_APPLOCAL_DEPS=OFF \
   -DCMAKE_TOOLCHAIN_FILE=/opt/vcpkg/scripts/buildsystems/vcpkg.cmake \
   -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE=/opt/mingw/toolchain.cmake \
   -DVCPKG_TARGET_TRIPLET=x64-mingw-mandua -DVCPKG_HOST_TRIPLET=x64-linux
 if [ $testing = ON ]; then
   ninja -C "$build" mandua_core_tests
   mkdir -p "$build/run/fonts"
-  cp "$build/mandua_core_tests.exe" /opt/windows-merman/lib/merman_ffi.dll "$build/run/"
+  cp "$build/mandua_core_tests.exe" /opt/windows-merman/lib/merman_ffi.dll \
+    /opt/windows-reach/lib/mandua_reach.dll "$build/run/"
   cp /opt/fonts/* "$build/run/fonts/"
   exit
 fi
@@ -31,7 +32,7 @@ trial=.build/windows-trial
 rm -rf "$trial"
 mkdir -p "$trial/Mandua/fonts"
 x86_64-w64-mingw32-strip -o "$trial/Mandua/mandua-gui.exe" "$build/mandua-gui.exe"
-cp /opt/windows-merman/lib/merman_ffi.dll "$trial/Mandua/"
+cp /opt/windows-merman/lib/merman_ffi.dll /opt/windows-reach/lib/mandua_reach.dll "$trial/Mandua/"
 # For the notifications.
 rsvg-convert -w 128 -h 128 assets/icon.svg -o "$trial/Mandua/mandua.png"
 cp /opt/fonts/* "$trial/Mandua/fonts/"

@@ -61,6 +61,13 @@ void CheckIn(const std::filesystem::path& root, Remote& remote,
  */
 bool CatchUp(const std::filesystem::path& root, Remote& remote, VaultKey& key);
 
+/** @brief Keeps how the server is found from other networks, as it says now.
+ * @param root Notes directory; its connection is updated if that changed.
+ * @param remote Server to use.
+ * @throws std::runtime_error if the server cannot be used.
+ */
+void LearnTheWay(const std::filesystem::path& root, Remote& remote);
+
 /** @brief Shuts a device out: the server refuses it, and what comes after is
  * encrypted with a key that it does not get. Nothing is erased from it.
  * @param root Notes directory; its connection is updated if it has one.

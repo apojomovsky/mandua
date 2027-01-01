@@ -39,6 +39,8 @@ there. It is one try with two networks: in others all goes through the relay, se
 - Both use the same list of relays. If one does not answer, the next is tried. The lookup service
   of iroh, which would publish where each device is, is off.
 - With no relay accepted, the program connects to no one outside, and does not start iroh.
+- The system looks up the names of the relays, as for any other program. Left to itself, iroh would
+  ask name servers of others where it cannot learn those of the network, as on a phone.
 
 ## Relays
 
@@ -85,15 +87,15 @@ device is erased, and the passphrase and the recovery key are the same.
 
 ## What it costs
 
-- About 4.6 MB more in the phone and 5.6 MB in Linux, under 3 MB more to download. On Windows it is
-  still to be measured. The limits of size grow by that.
+- About 4.6 MB more in the phone, 5.7 MB in Linux and 4.8 MB on Windows, under 3 MB more to
+  download, and 0.5 MB of licences. The limits of size grow by that.
 - A library in Rust with some 360 packages, all with permissive licences. Nobody independent is known
   to have reviewed it, which is why nothing depends on its encryption alone.
 
 ## Steps
 
 1. The lock of the vault, as it changes its form. Done.
-2. The library, and the always-on device and the desktop over it.
+2. The library, and the always-on device and the other devices over it. Done.
 3. The phone, the question and its page.
 4. A relay of one's own, and its guide.
 

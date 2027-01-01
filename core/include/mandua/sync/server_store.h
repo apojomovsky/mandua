@@ -88,6 +88,17 @@ class ServerStore : public Remote {
   std::optional<std::int64_t> PutRecord(std::string_view id, std::int64_t base,
                                         std::string_view data) override;
 
+  /** @brief Gets the relays that somebody chose.
+   * @return Nothing if nobody did; empty to synchronize only at home.
+   */
+  std::optional<std::vector<std::string>> Relays();
+
+  /** @brief Keeps the relays to use.
+   * @param relays Addresses.
+   * @throws std::invalid_argument if they are not good.
+   */
+  void KeepRelays(const std::vector<std::string>& relays);
+
  private:
   /** @brief Database connection and its lock. */
   struct Impl;

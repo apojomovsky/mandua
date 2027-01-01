@@ -8,6 +8,7 @@
 //   GET     /v1/objects/<id>      sealed bytes, revision in a header
 //   PUT     /v1/objects/<id>?base=<revision>
 //   The same three requests for /v1/records, which change nothing below
+//   GET/PUT /v1/away              how to find it from other networks
 //   GET     /v1/changes?since=<revision>  latest revision, once later
 // Every request carries the credential of a device. An invitation allows only
 // reading the vault and the changes of key, and joining. Answers: 401 to who is
@@ -62,8 +63,14 @@ inline int PollUntilCancelled(WSAPOLLFD* sockets, ULONG count, int timeout) {
 #include <condition_variable>
 #include <csignal>
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
+#include <thread>
+#include <utility>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -72,6 +79,7 @@ inline int PollUntilCancelled(WSAPOLLFD* sockets, ULONG count, int timeout) {
 
 #include "sync/connections.h"
 #include "sync/crypto.h"
+#include "sync/reach.h"
 #include "sync/tls.h"
 
 namespace mandua::sync {
@@ -100,6 +108,8 @@ constexpr std::size_t kNewcomers = 48;
 // code count as one.
 constexpr std::size_t kEach = 12;
 constexpr int kWaitingEach = 6;
+// How long it is looked for at home before doing it over the internet.
+constexpr auto kLooking = std::chrono::seconds(2);
 
 std::string Encode(const VaultRecord& vault) {
   return Json{{"id", vault.id},
@@ -171,102 +181,213 @@ void SurviveClosedConnections() {
 #endif
 }
 
+// The ways to other networks that this program has open. All who need the same
+// share it, as connecting takes a while.
+class Ways {
+ public:
+  static Ways& Get() {
+    // Never destroyed: who uses it may be another thread, until the end.
+    static auto* const ways = new Ways;
+    return *ways;
+  }
+
+  std::shared_ptr<Reach> Open(const Away& away) {
+    const std::lock_guard lock(mutex_);
+    auto& place = places_[Name(away)];
+    if (!place.way) place.way = Reach::Open(away);
+    return place.way;
+  }
+
+  // It was not at home a moment ago. It is looked for there again after that.
+  bool IsAway(const Away& away) {
+    const std::lock_guard lock(mutex_);
+    const auto at = places_.find(Name(away));
+    return at != places_.end() && at->second.left &&
+           std::chrono::steady_clock::now() - *at->second.left < kFor;
+  }
+
+  void Left(const Away& away) {
+    const std::lock_guard lock(mutex_);
+    places_[Name(away)].left = std::chrono::steady_clock::now();
+  }
+
+  // At home nobody outside is connected to.
+  void Returned(const Away& away) {
+    std::shared_ptr<Reach> ending;
+    const std::lock_guard lock(mutex_);
+    const auto at = places_.find(Name(away));
+    if (at == places_.end()) return;
+    ending = std::move(at->second.way);
+    places_.erase(at);
+  }
+
+ private:
+  struct Place {
+    std::shared_ptr<Reach> way;
+    std::optional<std::chrono::steady_clock::time_point> left;
+  };
+
+  static constexpr auto kFor = std::chrono::minutes(2);
+
+  static std::string Name(const Away& away) {
+    auto name = away.id;
+    for (const auto& relay : away.relays) name += ' ' + relay;
+    return name;
+  }
+
+  std::mutex mutex_;
+  std::map<std::string, Place> places_;
+};
+
 class HttpRemote : public Remote {
  public:
   HttpRemote(const std::string& origin, std::string prefix,
-             const std::string& token, std::string fingerprint)
-      : client_(origin), prefix_(std::move(prefix)) {
-    if (!client_.is_valid())
-      throw std::invalid_argument(Tr("That is not an address"));
+             const ServerAccess& access)
+      : access_(access),
+        prefix_(std::move(prefix)),
+        // Nothing else says that it is the same one in another network.
+        travels_(!access.fingerprint.empty() && !access.away.id.empty() &&
+                 !access.away.relays.empty() && AreRelays(access.away.relays) &&
+                 Reach::IsPossible()) {
     SurviveClosedConnections();
-    client_.set_bearer_token_auth(token);
-    client_.set_keep_alive(true);
-    // Otherwise small requests wait out the peer's delayed acknowledgement.
-    client_.set_tcp_nodelay(true);
-    client_.set_connection_timeout(10);
-    client_.set_read_timeout(120);
-    client_.set_write_timeout(120);
-    if (!fingerprint.empty()) {
-      // Runs before anything is sent, the token included.
-      client_.set_server_certificate_verifier(
-          [this, fingerprint = std::move(fingerprint)](SSL* ssl) {
-            const auto* certificate = SSL_get0_peer_certificate(ssl);
-            stranger_ = certificate == nullptr ||
-                        FingerprintOf(certificate) != fingerprint;
-            return stranger_
-                       ? httplib::SSLVerifierResponse::CertificateRejected
-                       : httplib::SSLVerifierResponse::CertificateAccepted;
-          });
-      return;
-    }
-    // The bundled OpenSSL does not know where the system keeps certificates.
-    const char* system = "/etc/ssl/certs/ca-certificates.crt";
-    if (origin.starts_with("https:") && std::filesystem::exists(system)) {
-      client_.set_ca_cert_path(system);
+    home_ = Make(origin);
+    if (!home_->is_valid())
+      throw std::invalid_argument(Tr("That is not an address"));
+    if (travels_) {
+      home_->set_connection_timeout(kLooking);
+      if (Ways::Get().IsAway(access.away)) static_cast<void>(Leave());
     }
   }
 
   void Cancel() override {
     cancelled_ = true;
-    client_.stop();
+    const std::lock_guard lock(places_);
+    home_->stop();
+    if (away_) away_->stop();
+  }
+
+  std::optional<Away> WhereAway() override {
+    const auto response = Ask(
+        [&](httplib::Client& to) {
+          return to.Get(Prefix() + "/v1/away");
+        },
+        {200, 404});
+    if (response.status == 404) return std::nullopt;
+    const auto json = Json::parse(response.body);
+    Away away{json.at("id").get<std::string>(),
+              json.at("relays").get<std::vector<std::string>>(),
+              json.at("chosen").get<bool>()};
+    if (!AreRelays(away.relays)) {
+      throw std::runtime_error(Tr("What arrived is damaged, and was not used"));
+    }
+    return away;
+  }
+
+  void ChooseRelays(const std::vector<std::string>& relays) override {
+    const auto body = Json(relays).dump();
+    static_cast<void>(Ask(
+        [&](httplib::Client& to) {
+          return to.Put(Prefix() + "/v1/away", body, kJson);
+        },
+        {201}));
   }
 
   std::optional<VaultRecord> Vault() override {
-    const auto response = Check(Ready().Get(prefix_ + "/v1/vault"), {200, 404});
+    const auto response = Ask(
+        [&](httplib::Client& to) {
+          return to.Get(Prefix() + "/v1/vault");
+        },
+        {200, 404});
     if (response.status == 404) return std::nullopt;
     return Decode(response.body);
   }
 
   bool CreateVault(const VaultRecord& vault) override {
-    return Check(Ready().Put(prefix_ + "/v1/vault", Encode(vault), kJson),
-                 {201, 409})
+    return Ask(
+               [&](httplib::Client& to) {
+                 return to.Put(Prefix() + "/v1/vault", Encode(vault), kJson);
+               },
+               {201, 409})
                .status == 201;
   }
 
   std::string Challenge() override {
-    return Check(Ready().Get(prefix_ + "/v1/vault/joining"), {200}).body;
+    return Ask(
+               [&](httplib::Client& to) {
+                 return to.Get(Prefix() + "/v1/vault/joining");
+               },
+               {200})
+        .body;
   }
 
   bool SetJoining(std::string_view joining, std::string_view proof) override {
     const auto body =
         Json{{"joining", Hex(joining)}, {"proof", Hex(proof)}}.dump();
-    return Check(Ready().Put(prefix_ + "/v1/vault/joining", body, kJson),
-                 {201, 409})
+    return Ask(
+               [&](httplib::Client& to) {
+                 return to.Put(Prefix() + "/v1/vault/joining", body, kJson);
+               },
+               {201, 409})
                .status == 201;
   }
 
   std::vector<std::string> Changes() override {
-    return Json::parse(Check(Ready().Get(prefix_ + "/v1/keys"), {200}).body)
+    return Json::parse(Ask(
+                           [&](httplib::Client& to) {
+                             return to.Get(Prefix() + "/v1/keys");
+                           },
+                           {200})
+                           .body)
         .get<std::vector<std::string>>();
   }
 
   bool PutChange(std::string_view change, bool all) override {
-    return Check(Ready().Put(prefix_ + (all ? "/v1/keys?all=1" : "/v1/keys"),
-                             std::string(change), kJson),
-                 {201, 409})
+    return Ask(
+               [&](httplib::Client& to) {
+                 return to.Put(Prefix() + (all ? "/v1/keys?all=1" : "/v1/keys"),
+                               std::string(change), kJson);
+               },
+               {201, 409})
                .status == 201;
   }
 
   std::vector<std::string> Members() override {
-    return Json::parse(Check(Ready().Get(prefix_ + "/v1/devices"), {200}).body)
+    return Json::parse(Ask(
+                           [&](httplib::Client& to) {
+                             return to.Get(Prefix() + "/v1/devices");
+                           },
+                           {200})
+                           .body)
         .get<std::vector<std::string>>();
   }
 
   bool Join(std::string_view membership, std::string_view credential) override {
     const auto body =
         Json{{"membership", membership}, {"credential", credential}}.dump();
-    return Check(Ready().Post(prefix_ + "/v1/devices", body, kJson), {201, 409})
+    return Ask(
+               [&](httplib::Client& to) {
+                 return to.Post(Prefix() + "/v1/devices", body, kJson);
+               },
+               {201, 409})
                .status == 201;
   }
 
   void Invite(std::string_view invitation) override {
-    Check(Ready().Post(prefix_ + "/v1/invitations", std::string(invitation),
-                       "text/plain"),
-          {201});
+    Ask(
+        [&](httplib::Client& to) {
+          return to.Post(Prefix() + "/v1/invitations", std::string(invitation),
+                         "text/plain");
+        },
+        {201});
   }
 
   std::vector<RemoteObject> List() override {
-    return DecodeList(Check(Ready().Get(prefix_ + "/v1/objects"), {200}).body);
+    return DecodeList(Ask(
+                          [&](httplib::Client& to) {
+                            return to.Get(Prefix() + "/v1/objects");
+                          },
+                          {200})
+                          .body);
   }
 
   std::optional<Blob> Get(std::string_view id) override {
@@ -275,17 +396,22 @@ class HttpRemote : public Remote {
 
   std::optional<std::int64_t> ShowAgain(std::string_view id,
                                         std::int64_t base) override {
-    const auto response =
-        Check(Ready().Post(prefix_ + "/v1/objects/" + std::string(id) +
-                           "?base=" + std::to_string(base)),
-              {200, 409});
+    const auto response = Ask(
+        [&](httplib::Client& to) {
+          return to.Post(Prefix() + "/v1/objects/" + std::string(id) +
+                         "?base=" + std::to_string(base));
+        },
+        {200, 409});
     if (response.status == 409) return std::nullopt;
     return Number(response.get_header_value(kRevisionHeader));
   }
 
   std::optional<std::vector<RemoteObject>> ListRecords() override {
-    const auto response =
-        Check(Ready().Get(prefix_ + "/v1/records"), {200, 404});
+    const auto response = Ask(
+        [&](httplib::Client& to) {
+          return to.Get(Prefix() + "/v1/records");
+        },
+        {200, 404});
     if (response.status == 404) return std::nullopt;
     return DecodeList(response.body);
   }
@@ -306,28 +432,109 @@ class HttpRemote : public Remote {
 
   std::optional<std::int64_t> WaitForChange(std::int64_t since) override {
     // Closing an app waits for a connection being made.
-    client_.set_connection_timeout(3);
-    client_.set_read_timeout(kLongestWait + std::chrono::seconds(15));
-    const auto response = Check(
-        Ready().Get(prefix_ + "/v1/changes?since=" + std::to_string(since)),
+    if (!travels_) home_->set_connection_timeout(3);
+    home_->set_read_timeout(kLongestWait + std::chrono::seconds(15));
+    const auto response = Ask(
+        [&](httplib::Client& to) {
+          return to.Get(Prefix() +
+                        "/v1/changes?since=" + std::to_string(since));
+        },
         {200, 404, 503});
     if (response.status != 200) return std::nullopt;
     return Number(response.body);
   }
 
  private:
-  httplib::Client& Ready() {
-    if (cancelled_)
-      throw std::runtime_error(Tr("Synchronization was cancelled"));
+  std::unique_ptr<httplib::Client> Make(const std::string& origin) {
+    auto client = std::make_unique<httplib::Client>(origin);
+    if (!client->is_valid()) return client;
+    client->set_bearer_token_auth(access_.token);
+    client->set_keep_alive(true);
+    // Otherwise small requests wait out the peer's delayed acknowledgement.
+    client->set_tcp_nodelay(true);
+    client->set_connection_timeout(10);
+    client->set_read_timeout(120);
+    client->set_write_timeout(120);
+    if (!access_.fingerprint.empty()) {
+      // Runs before anything is sent, the token included.
+      client->set_server_certificate_verifier([this](SSL* ssl) {
+        const auto* certificate = SSL_get0_peer_certificate(ssl);
+        stranger_ = certificate == nullptr ||
+                    FingerprintOf(certificate) != access_.fingerprint;
+        return stranger_ ? httplib::SSLVerifierResponse::CertificateRejected
+                         : httplib::SSLVerifierResponse::CertificateAccepted;
+      });
+      return client;
+    }
+    // The bundled OpenSSL does not know where the system keeps certificates.
+    const char* system = "/etc/ssl/certs/ca-certificates.crt";
+    if (origin.starts_with("https:") && std::filesystem::exists(system)) {
+      client->set_ca_cert_path(system);
+    }
+    return client;
+  }
+
+  // Through a relay there is no address before the one of the server.
+  [[nodiscard]] std::string Prefix() const {
+    return away_ ? std::string() : prefix_;
+  }
+
+  // Goes on from another network. False if it cannot.
+  bool Leave() {
+    try {
+      way_ = Ways::Get().Open(access_.away);
+      auto client = Make("https://127.0.0.1:" + std::to_string(way_->Port()));
+      client->set_read_timeout(kLongestWait + std::chrono::seconds(15));
+      const std::lock_guard lock(places_);
+      away_ = std::move(client);
+      // It may have been cancelled before there was this one to stop.
+      return !cancelled_;
+    } catch (const std::exception&) {
+      // The network is not ready, or there are no more files to open.
+      return false;
+    }
+  }
+
+  // Whether nobody was found at home, or somebody else: in another network the
+  // same address may be of anybody. What was sent is not asked again, as it may
+  // have arrived.
+  [[nodiscard]] bool NobodyHome(const httplib::Result& result) const {
+    using httplib::Error;
+    return !result && (stranger_ || result.error() == Error::Connection ||
+                       result.error() == Error::ConnectionTimeout ||
+                       result.error() == Error::SSLConnection);
+  }
+
+  template <typename Request>
+  httplib::Response Ask(const Request& request,
+                        std::initializer_list<int> expected) {
+    const auto send = [&] {
+      if (cancelled_)
+        throw std::runtime_error(Tr("Synchronization was cancelled"));
 #ifdef _WIN32
-    request_cancelled = &cancelled_;
+      request_cancelled = &cancelled_;
 #endif
-    return client_;
+      stranger_ = false;
+      return request(away_ ? *away_ : *home_);
+    };
+    auto result = send();
+    if (travels_ && !away_ && NobodyHome(result) && !cancelled_) {
+      if (Leave()) {
+        result = send();
+        if (result) Ways::Get().Left(access_.away);
+      }
+    } else if (travels_ && !away_ && result) {
+      Ways::Get().Returned(access_.away);
+    }
+    return Check(result, expected);
   }
 
   std::optional<Blob> GetFrom(const char* place, std::string_view id) {
-    const auto response =
-        Check(Ready().Get(prefix_ + place + std::string(id)), {200, 404});
+    const auto response = Ask(
+        [&](httplib::Client& to) {
+          return to.Get(Prefix() + place + std::string(id));
+        },
+        {200, 404});
     if (response.status == 404) return std::nullopt;
     return Blob{Number(response.get_header_value(kRevisionHeader)),
                 response.body};
@@ -336,10 +543,13 @@ class HttpRemote : public Remote {
   std::optional<std::int64_t> PutInto(const char* place, std::string_view id,
                                       std::int64_t base,
                                       std::string_view data) {
-    const auto response = Check(Ready().Put(prefix_ + place + std::string(id) +
-                                                "?base=" + std::to_string(base),
-                                            data.data(), data.size(), kBinary),
-                                {200, 409});
+    const auto response = Ask(
+        [&](httplib::Client& to) {
+          return to.Put(Prefix() + place + std::string(id) +
+                            "?base=" + std::to_string(base),
+                        data.data(), data.size(), kBinary);
+        },
+        {200, 409});
     if (response.status == 409) return std::nullopt;
     return Number(response.get_header_value(kRevisionHeader));
   }
@@ -391,8 +601,16 @@ class HttpRemote : public Remote {
         Tr("Your always-on device answered {0}", result->status));
   }
 
-  httplib::Client client_;
-  std::string prefix_;
+  const ServerAccess access_;
+  const std::string prefix_;
+  // Whether it can be reached from other networks.
+  const bool travels_;
+  // Held to change a place or to stop both, which another thread does.
+  std::mutex places_;
+  std::unique_ptr<httplib::Client> home_;
+  // Only once it was needed. Before the client, which goes through it.
+  std::shared_ptr<Reach> way_;
+  std::unique_ptr<httplib::Client> away_;
   std::atomic<bool> cancelled_{false};
   // Whether the last connection met a key other than the server's.
   bool stranger_ = false;
@@ -418,12 +636,68 @@ struct HttpServer::Impl {
   // Held from looking at who asks until it is done, so that nothing is done for
   // a device after it was removed.
   std::mutex doing;
+  // What it is found by from other networks; empty if it cannot be.
+  std::string secret;
+  // Where it listens.
+  std::string address;
+  // Those to use, or none.
+  std::vector<std::string> relays;
+  // Whether they changed since they are in use.
+  bool moved = true;
+  // Keeps the way open, as opening and ending it may take a second.
+  std::thread traveller;
+
+  void Travel();
+
   // Last, as it ends its connections when it goes.
   std::unique_ptr<httplib::Server> server;
 };
 
+// Lets others find this one while there are relays.
+void HttpServer::Impl::Travel() {
+  constexpr auto answer = std::chrono::milliseconds(500);
+  constexpr auto again = std::chrono::minutes(1);
+  std::unique_ptr<Reach> reach;
+  std::unique_lock lock(mutex);
+  while (!stopping) {
+    if (!moved) {
+      changed.wait(lock, [this] {
+        return stopping || moved;
+      });
+      if (stopping) break;
+      // Who asked for it may come this way, and waits for the answer.
+      changed.wait_for(lock, answer, [this] {
+        return stopping;
+      });
+      if (stopping) break;
+    }
+    moved = false;
+    const auto now = relays;
+    lock.unlock();
+    reach.reset();
+    bool failed = false;
+    try {
+      if (!now.empty()) reach = Reach::Serve(secret, now, address);
+    } catch (const std::exception&) {
+      // As when the computer starts and has no network yet.
+      failed = true;
+    }
+    lock.lock();
+    if (!failed) continue;
+    changed.wait_for(lock, again, [this] {
+      return stopping || moved;
+    });
+    moved = true;
+  }
+  lock.unlock();
+}
+
 HttpServer::HttpServer(ServerStore& storage, const Identity& identity)
     : impl_(std::make_unique<Impl>()) {
+  if (Reach::IsPossible()) {
+    // The same as long as it has the same certificate.
+    impl_->secret = Hash("mandua away 1", Hash(identity.key, {}));
+  }
   impl_->server = std::make_unique<httplib::SSLServer>([this, &identity](
                                                            SSL_CTX& context) {
     impl_->connections.Watch(context);
@@ -456,6 +730,7 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
   server.new_task_queue = [] {
     return new httplib::ThreadPool(kThreads);
   };
+  impl_->relays = storage.Relays().value_or(std::vector<std::string>());
   for (const auto& object : storage.List()) {
     impl_->latest = std::max(impl_->latest, object.revision);
   }
@@ -592,6 +867,37 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
           }
         }
       }));
+  server.Get("/v1/away", guarded([this, &storage](const auto&,
+                                                  httplib::Response& response) {
+               if (impl_->secret.empty()) {
+                 response.status = 404;
+                 return;
+               }
+               const auto relays = storage.Relays();
+               response.set_content(
+                   Json{{"id", Reach::IdOf(impl_->secret)},
+                        {"relays", relays.value_or(std::vector<std::string>())},
+                        {"chosen", relays.has_value()}}
+                       .dump(),
+                   kJson);
+             }));
+  server.Put(
+      "/v1/away", guarded([this, &storage](const httplib::Request& request,
+                                           httplib::Response& response) {
+        if (impl_->secret.empty()) {
+          response.status = 404;
+          return;
+        }
+        auto relays = Json::parse(request.body).get<std::vector<std::string>>();
+        storage.KeepRelays(relays);
+        {
+          const std::lock_guard lock(impl_->mutex);
+          impl_->relays = std::move(relays);
+          impl_->moved = true;
+        }
+        impl_->changed.notify_all();
+        response.status = 201;
+      }));
   server.Get("/v1/vault/joining",
              guarded([&storage](const auto&, httplib::Response& response) {
                response.set_content(storage.Challenge(), kBinary);
@@ -725,6 +1031,7 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
 
 HttpServer::~HttpServer() {
   Stop();
+  if (impl_->traveller.joinable()) impl_->traveller.join();
 }
 
 int HttpServer::Bind(const std::string& host, int port) {
@@ -734,10 +1041,22 @@ int HttpServer::Bind(const std::string& host, int port) {
     port = -1;
   }
   if (port < 0) throw std::runtime_error(Tr("Cannot listen on {0}", host));
+  // One that listens everywhere does it here too.
+  const bool all = host == "0.0.0.0" || host == "::" || host.empty();
+  const bool six = host.find(':') != std::string::npos;
+  impl_->address = (all   ? "127.0.0.1"
+                    : six ? "[" + host + "]"
+                          : host) +
+                   ":" + std::to_string(port);
   return port;
 }
 
 void HttpServer::Serve() {
+  if (!impl_->secret.empty() && !impl_->traveller.joinable()) {
+    impl_->traveller = std::thread([impl = impl_.get()] {
+      impl->Travel();
+    });
+  }
   impl_->server->listen_after_bind();
 }
 
@@ -780,8 +1099,7 @@ std::unique_ptr<Remote> Connect(const ServerAccess& access) {
     throw std::invalid_argument(
         Tr("Plain HTTP would expose the token; use https:// or --allow-http"));
   }
-  return std::make_unique<HttpRemote>(origin, std::move(prefix), access.token,
-                                      access.fingerprint);
+  return std::make_unique<HttpRemote>(origin, std::move(prefix), access);
 }
 
 }  // namespace mandua::sync

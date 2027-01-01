@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <mutex>
+#include <sstream>
 #include <stdexcept>
 
 #include "mandua/language.h"
@@ -13,6 +14,7 @@
 #include "sync/changes.h"
 #include "sync/crypto.h"
 #include "sync/membership.h"
+#include "sync/reach.h"
 
 namespace mandua::sync {
 namespace {
@@ -194,6 +196,10 @@ ServerStore::ServerStore(const std::filesystem::path& database)
                // know.
                "DROP TABLE IF EXISTS vault_before;"
                // The revision that a restored backup continues from.
+               // One row once somebody chose, with an address in each line.
+               "CREATE TABLE IF NOT EXISTS relays("
+               "one INTEGER PRIMARY KEY CHECK (one = 1), "
+               "addresses TEXT NOT NULL);"
                "CREATE TABLE IF NOT EXISTS restored("
                "one INTEGER PRIMARY KEY CHECK (one = 1), "
                "revision INTEGER NOT NULL)");
@@ -384,6 +390,28 @@ bool ServerStore::PutChange(std::string_view change, bool all) {
     stored = true;
   });
   return stored;
+}
+
+std::optional<std::vector<std::string>> ServerStore::Relays() {
+  const std::lock_guard lock(impl_->mutex);
+  const auto query =
+      sql::Prepare(impl_->database.get(), "SELECT addresses FROM relays");
+  if (!sql::Step(impl_->database.get(), query.get())) return std::nullopt;
+  std::istringstream lines(sql::Column(query.get(), 0));
+  std::vector<std::string> relays;
+  for (std::string line; std::getline(lines, line);) relays.push_back(line);
+  return relays;
+}
+
+void ServerStore::KeepRelays(const std::vector<std::string>& relays) {
+  if (!AreRelays(relays)) throw std::invalid_argument("not relays");
+  std::string lines;
+  for (const auto& relay : relays) lines += relay + '\n';
+  const std::lock_guard lock(impl_->mutex);
+  const auto write = sql::Prepare(impl_->database.get(),
+                                  "INSERT OR REPLACE INTO relays VALUES(1, ?)");
+  sql::Bind(impl_->database.get(), write.get(), 1, lines);
+  sql::Run(impl_->database.get(), write.get());
 }
 
 bool ServerStore::Join(std::string_view membership,

@@ -24,9 +24,20 @@ RUN PATH=/opt/mingw/bin:$PATH \
     && mkdir -p /opt/windows-merman/lib \
     && cp target/x86_64-pc-windows-gnullvm/release/merman_ffi.dll \
           target/x86_64-pc-windows-gnullvm/release/libmerman_ffi.dll.a /opt/windows-merman/lib/
+RUN cd /reach && PATH=/opt/mingw/bin:$PATH \
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang \
+    CC_x86_64_pc_windows_gnullvm=x86_64-w64-mingw32-clang \
+    AR_x86_64_pc_windows_gnullvm=llvm-ar \
+    cargo rustc --lib --crate-type cdylib --release --locked \
+      --target x86_64-pc-windows-gnullvm -Zbuild-std=std,panic_unwind \
+      -Zbuild-std-features=optimize_for_size,panic-unwind \
+    && mkdir -p /opt/windows-reach/lib \
+    && cp target/x86_64-pc-windows-gnullvm/release/mandua_reach.dll \
+          target/x86_64-pc-windows-gnullvm/release/libmandua_reach.dll.a /opt/windows-reach/lib/
 
 FROM scratch AS compiled
 COPY --from=diagrams /opt/windows-merman /opt/windows-merman
+COPY --from=diagrams /opt/windows-reach /opt/windows-reach
 
 FROM ${ENGINES} AS engines
 
@@ -88,7 +99,9 @@ RUN mkdir -p /wx/build && tar xf /wx.tar.bz2 -C /wx --strip-components=1 && pyth
 
 FROM tools
 COPY --from=engines /opt/windows-merman /opt/windows-merman
-RUN cp -R /opt/merman/include /opt/merman/version /opt/windows-merman/
+COPY --from=engines /opt/windows-reach /opt/windows-reach
+RUN cp -R /opt/merman/include /opt/merman/version /opt/windows-merman/ \
+    && cp -R /opt/reach/include /opt/reach/version /opt/windows-reach/
 COPY --from=widgets /opt/windows-wx /opt/windows-wx
 COPY <<'END' /opt/overlay/triplets/x64-mingw-mandua.cmake
 include(/opt/overlay/triplets/x64-linux.cmake)
@@ -115,4 +128,4 @@ ENV CC= CXX= LDFLAGS=
 # The installer, and pictures for the icon.
 RUN apt-get update && apt-get install -y --no-install-recommends nsis librsvg2-bin \
     && rm -rf /var/lib/apt/lists/*
-RUN chmod -R a+rX /opt/mingw /opt/windows-merman /opt/windows-wx /opt/overlay
+RUN chmod -R a+rX /opt/mingw /opt/windows-merman /opt/windows-reach /opt/windows-wx /opt/overlay

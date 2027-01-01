@@ -1,6 +1,6 @@
 #!/bin/sh
-# Prints the image that has the diagram engine compiled for phones or for Windows. It is
-# named after what the engine is made from, so it is compiled only if that changed, which
+# Prints the image that has the diagram engine, and what reaches other networks, compiled
+# for phones or for Windows. It is named after what they are made from, so it is compiled only if that changed, which
 # takes long. All the working trees of a computer share it.
 # Usage: engine_image.sh android|windows <development image> [folder]
 # A folder keeps it as a file too, for computers that forget their images.
@@ -15,7 +15,7 @@ recipe=docker/$for.Dockerfile
 made_from=$({
   sed '/^FROM .* AS engines$/,$d' "$recipe"
   sed '/^FROM .* AS fonts$/,$d' docker/dev.Dockerfile
-  cat engine/*
+  find engine -type f | LC_ALL=C sort | xargs cat
 } | sed 's,/[0-9]*T000000Z,,' | sha256sum | cut -c1-16)
 image=mandua-engine:$for-$made_from
 

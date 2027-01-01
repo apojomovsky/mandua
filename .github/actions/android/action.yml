@@ -20,7 +20,7 @@ runs:
         path: |
           .cache/engines
           .cache/vcpkg
-        key: android-${{ hashFiles('vcpkg.json', 'docker/dev.Dockerfile', 'docker/android.Dockerfile', 'engine/*') }}
+        key: android-${{ hashFiles('vcpkg.json', 'docker/dev.Dockerfile', 'docker/android.Dockerfile', 'engine/**') }}
         restore-keys: android-
     - uses: ./.github/actions/compiled
       with:
