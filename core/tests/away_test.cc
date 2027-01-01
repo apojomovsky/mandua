@@ -338,11 +338,11 @@ TEST_CASE("relays: it is asked once, for all the devices") {
     }
     return setup.State();
   };
-  constexpr sync::KdfCost kCheap{1, 8U << 10U};
+  constexpr sync::KdfCost cheap{1, 8U << 10U};
   const Folder first;
   const Folder second;
   {
-    sync::Setup setup(first.directory.Path(), {}, kCheap);
+    sync::Setup setup(first.directory.Path(), {}, cheap);
     setup.Join(server.Code());
     wait(setup);
     setup.Create(kPassphrase, kPassphrase);
