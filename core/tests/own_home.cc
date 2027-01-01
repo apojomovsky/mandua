@@ -1,11 +1,14 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <string>
 
+#include <catch2/catch_translate_exception.hpp>
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
 #include <catch2/reporters/catch_reporter_registrars.hpp>
 
 #include "mandua/places.h"
+#include "mandua/sync/remote.h"
 
 #include "test_directory.h"
 
@@ -44,3 +47,8 @@ class OwnHome : public Catch::EventListenerBase {
 CATCH_REGISTER_LISTENER(OwnHome)
 
 }  // namespace
+
+// What the library said is not for people, but it tells why a test failed.
+CATCH_TRANSLATE_EXCEPTION(const mandua::sync::Unreachable& error) {
+  return std::string(error.what()) + " (" + error.Detail() + ")";
+}
