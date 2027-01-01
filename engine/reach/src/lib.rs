@@ -5,16 +5,19 @@
 use std::{
     ffi::{CStr, CString, c_char, c_int},
     future::Future,
-    net::Ipv4Addr,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr},
+    pin::Pin,
     ptr,
     sync::{Arc, OnceLock},
     time::Duration,
 };
 
 use iroh::{
+    dns::{BoxIter, DnsError, DnsResolver, Resolver, TxtRecordData},
     Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey, TransportAddr, Watcher,
     endpoint::{Connection, QuicTransportConfig, RecvStream, SendStream, presets},
 };
+use n0_error::e;
 use tokio::{
     net::{TcpListener, TcpStream},
     runtime::Runtime,
@@ -72,6 +75,51 @@ pub fn read_relays(text: &str) -> Result<Vec<RelayUrl>, Any> {
     Ok(relays)
 }
 
+/// Asks the system for the addresses of a name. Without this, iroh would ask the name servers
+/// of the network by itself or, where it cannot learn them as on a phone, those of others.
+#[derive(Debug)]
+struct System;
+
+type Answer<T> = Pin<Box<dyn Future<Output = Result<BoxIter<T>, DnsError>> + Send>>;
+
+fn ask<T: Send + 'static>(host: String, pick: fn(IpAddr) -> Option<T>) -> Answer<T> {
+    Box::pin(async move {
+        let found = tokio::net::lookup_host((host, 0)).await.map_err(|_| e!(DnsError::NoResponse))?;
+        let found: Vec<T> = found.filter_map(|address| pick(address.ip())).collect();
+        if found.is_empty() {
+            return Err(e!(DnsError::NoResponse));
+        }
+        Ok(Box::new(found.into_iter()) as BoxIter<T>)
+    })
+}
+
+impl Resolver for System {
+    fn lookup_ipv4(&self, host: String) -> Answer<Ipv4Addr> {
+        ask(host, |address| match address {
+            IpAddr::V4(address) => Some(address),
+            IpAddr::V6(_) => None,
+        })
+    }
+
+    fn lookup_ipv6(&self, host: String) -> Answer<Ipv6Addr> {
+        ask(host, |address| match address {
+            IpAddr::V4(_) => None,
+            IpAddr::V6(address) => Some(address),
+        })
+    }
+
+    /// Only the lookup service asks for these, and it is off.
+    fn lookup_txt(&self, _host: String) -> Answer<TxtRecordData> {
+        Box::pin(async { Err(e!(DnsError::NoResponse)) })
+    }
+
+    fn clear_cache(&self) {}
+
+    fn reset(&self) -> Box<dyn Resolver> {
+        Box::new(System)
+    }
+}
+
 /// Uses only these relays, and tells no lookup service where the device is.
 async fn bind(secret: SecretKey, relays: &[RelayUrl]) -> Result<Endpoint, Any> {
     let transport = QuicTransportConfig::builder()
@@ -83,6 +131,7 @@ async fn bind(secret: SecretKey, relays: &[RelayUrl]) -> Result<Endpoint, Any> {
         .alpns(vec![PROTOCOL.to_vec()])
         .relay_mode(RelayMode::custom(relays.iter().cloned()))
         .transport_config(transport)
+        .dns_resolver(DnsResolver::custom(System))
         .bind()
         .await?)
 }
@@ -308,5 +357,18 @@ pub unsafe extern "C" fn mandua_reach_close(reach: *mut Reach) {
     let reach = unsafe { Box::from_raw(reach) };
     if let Ok(runtime) = runtime() {
         runtime.block_on(reach.close());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn names_are_asked_to_the_system() {
+        let found: Vec<_> = System.lookup_ipv4("localhost".into()).await.unwrap().collect();
+        assert_eq!(found, [Ipv4Addr::LOCALHOST]);
+        assert!(System.lookup_ipv4("nobody.invalid".into()).await.is_err());
+        assert!(System.lookup_txt("localhost".into()).await.is_err());
     }
 }

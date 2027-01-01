@@ -16,6 +16,7 @@ name = "relay"
 
 [dependencies]
 iroh = { version = "=1.7.0", default-features = false, features = ["portmapper", "tls-ring-ml-kem"] }
+n0-error = "1.0.3"
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "macros", "net", "io-util", "sync"] }
 
 [dev-dependencies]
