@@ -112,6 +112,11 @@ SetupPanel::SetupPanel(const std::filesystem::path& root, Purpose purpose,
       repeated_input_(Input(&repeated_, /*hidden=*/true)),
       relay_input_(Input(&relay_, /*hidden=*/false)),
       number_input_(Input(&number_, /*hidden=*/false)),
+      // It is seen, as it is chosen now and typed only once.
+      server_passphrase_input_(Input(&passphrase_, /*hidden=*/false)),
+      server_host_input_(Input(&server_host_, /*hidden=*/false)),
+      server_user_input_(Input(&server_user_, /*hidden=*/false)),
+      server_password_input_(Input(&server_password_, /*hidden=*/true)),
       // FTXUI shows no cursor in an empty field, so this takes its place.
       empty_(ftxui::Renderer([] {
         auto cursor = ftxui::text(" ") | ftxui::focusCursorBarBlinking;
@@ -134,6 +139,15 @@ void SetupPanel::Become(Purpose purpose) {
   }
   if (purpose_ == Purpose::kAway) {
     away_ = std::make_unique<sync::AwayChoice>(root_, host_.wake);
+  }
+  server_.reset();
+  if (purpose_ == Purpose::kServer) {
+    if (host_.server) server_ = host_.server();
+    // Otherwise one is installed by hand, and prints a code.
+    if (!server_) return Become(Purpose::kConnect);
+    server_step_ = server_->State().step;
+    controls_ = ServerControls(server_->State());
+    return;
   }
   controls_ =
       phone_ ? PhoneControls(phone_->State()) : Controls(setup_.State());
@@ -172,7 +186,7 @@ std::vector<SetupPanel::Control> SetupPanel::Choices() {
   return {to(Tr("Add a Phone"), Purpose::kPhone),
           to(Tr("Add a Computer"), Purpose::kWhich),
           to(Tr("I Have a Code"), Purpose::kConnect),
-          to(Tr("Add an Always-On Device"), Purpose::kConnect),
+          to(Tr("Add an Always-On Device"), Purpose::kServer),
           button(Tr("Close"), [this] {
             Leave();
           })};
@@ -355,6 +369,110 @@ std::vector<SetupPanel::Control> SetupPanel::PhoneControls(
   return {button(Tr("Close"), leave)};
 }
 
+std::vector<SetupPanel::Control> SetupPanel::ServerControls(
+    const sync::ServerSetupState& state) {
+  using Kind = Control::Kind;
+  using sync::ServerStep;
+  const auto field = [](std::string label, ftxui::Component input,
+                        std::string* text) {
+    return Control{Kind::kField, std::move(label), std::move(input),
+                   text,         nullptr,          {}};
+  };
+  const auto button = [](std::string label, std::function<void()> press) {
+    return Control{Kind::kButton, std::move(label), nullptr,
+                   nullptr,       nullptr,          std::move(press)};
+  };
+  const auto submit = [this] {
+    SubmitServer();
+  };
+  const auto leave = [this] {
+    Leave();
+  };
+  switch (state.step) {
+    case ServerStep::kCreate:
+      return {field(Tr("Passphrase"), server_passphrase_input_, &passphrase_),
+              button(Tr("Continue"), submit), button(Tr("Cancel"), leave)};
+    case ServerStep::kRecovery:
+      return {button(Tr("Save Recovery Sheet"),
+                     [this] {
+                       SaveSheet();
+                     }),
+              button(Tr("Copy"),
+                     [this] {
+                       Copy(server_->State().recovery_key);
+                     }),
+              Control{Kind::kToggle,
+                      Tr("I saved the recovery key"),
+                      nullptr,
+                      nullptr,
+                      &saved_,
+                      {}},
+              button(Tr("Continue"), submit)};
+    case ServerStep::kPlace: {
+      std::vector<Control> controls;
+      if (state.problem != sync::ServerProblem::kHasOne) {
+        controls = {
+            field(Tr("Its name or address"), server_host_input_, &server_host_),
+            field(Tr("Your user there"), server_user_input_, &server_user_),
+            field(Tr("Password there"), server_password_input_,
+                  &server_password_),
+            button(Tr("Set It Up"), submit)};
+      }
+      if (state.problem == sync::ServerProblem::kTaken) {
+        controls.push_back(button(Tr("I Have a Code"), [this] {
+          Become(Purpose::kConnect);
+        }));
+      }
+      controls.push_back(button(Tr("What Do I Need?"), [this] {
+        explaining_ = true;
+        scroll_ = 0;
+      }));
+      controls.push_back(button(Tr("Cancel"), leave));
+      return controls;
+    }
+    case ServerStep::kWorking:
+      return {button(Tr("Close"), leave), button(Tr("Cancel"), [this] {
+                server_->Cancel();
+              })};
+    case ServerStep::kDone:
+      break;
+  }
+  return {button(Tr("Close"), leave)};
+}
+
+void SetupPanel::SubmitServer() {
+  using sync::ServerStep;
+  message_.clear();
+  switch (server_step_) {
+    case ServerStep::kCreate:
+      return server_->Create(passphrase_);
+    case ServerStep::kRecovery:
+      return saved_ ? server_->ConfirmSaved() : Leave();
+    case ServerStep::kPlace:
+      return server_->Install({server_host_, server_user_, server_password_});
+    case ServerStep::kWorking:
+    case ServerStep::kDone:
+      return;
+  }
+}
+
+void SetupPanel::RefreshServer() {
+  const auto state = server_->State();
+  if (state.step != server_step_) {
+    server_step_ = state.step;
+    at_ = 0;
+    cursor_ = 0;
+    message_.clear();
+    if (state.step == sync::ServerStep::kDone) {
+      server_password_.clear();
+      if (host_.configured) host_.configured();
+      if (sync::AsksAboutAway(root_)) return Become(Purpose::kAway);
+    }
+  }
+  controls_ = ServerControls(state);
+  at_ = std::min(at_, controls_.size() - 1);
+}
+
 void SetupPanel::SubmitPhone() {
   using sync::PhoneStep;
   message_.clear();
@@ -466,11 +584,17 @@ void SetupPanel::Choose(bool relay) {
 
 bool SetupPanel::Busy() const {
   if (phone_) return phone_->State().busy;
+  if (server_) {
+    const auto state = server_->State();
+    // Meanwhile it can be closed or cancelled.
+    return state.busy && state.step != sync::ServerStep::kWorking;
+  }
   return away_ ? away_->State().busy : setup_.State().busy;
 }
 
 void SetupPanel::Refresh() {
   if (phone_) return RefreshPhone();
+  if (server_) return RefreshServer();
   if (away_ && chosen_) {
     const auto state = away_->State();
     if (!state.busy && state.error.empty()) closed_ = true;
@@ -490,6 +614,7 @@ void SetupPanel::Refresh() {
 }
 
 bool SetupPanel::MayLeave() const {
+  if (server_) return server_->State().may_leave;
   return phone_ ? phone_->State().may_leave : setup_.State().may_leave;
 }
 
@@ -518,8 +643,9 @@ void SetupPanel::SaveSheet() {
   try {
     message_ =
         Tr("Saved to {0}",
-           ShortPath(host_.sheet(phone_ ? phone_->State().recovery_key
-                                        : setup_.State().recovery_key))) +
+           ShortPath(host_.sheet(server_  ? server_->State().recovery_key
+                                 : phone_ ? phone_->State().recovery_key
+                                          : setup_.State().recovery_key))) +
         ". " + Tr("Print it and keep it on paper. Then delete the file.");
   } catch (const std::exception& error) {
     message_ = error.what();
@@ -528,6 +654,7 @@ void SetupPanel::SaveSheet() {
 
 void SetupPanel::Submit() {
   if (phone_) return SubmitPhone();
+  if (server_) return SubmitServer();
   message_.clear();
   if (away_) {
     chosen_ = true;
@@ -648,8 +775,9 @@ Element SetupPanel::DrawPage(int columns, int rows) {
   using namespace ftxui;  // NOLINT(google-build-using-namespace)
   const int width = std::min(kPageWidth, std::max(columns - 6, 20));
   targets_ = {};
-  auto page = RenderMarkdown(markdown::Parse(sync::AwayPage()), targets_,
-                             diagrams_, width);
+  auto page = RenderMarkdown(
+      markdown::Parse(server_ ? sync::ServerGuide() : sync::AwayPage()),
+      targets_, diagrams_, width);
   // Above and below are the title, the keys and the border.
   const int height = std::max(rows - 9, 4);
   auto content = std::move(page) | size(WIDTH, EQUAL, width);
@@ -660,7 +788,8 @@ Element SetupPanel::DrawPage(int columns, int rows) {
   const int last = scroll_ == 0 ? 0 : scroll_ + height - 1;
   auto box =
       hbox({text(" "),
-            vbox({text(Tr("Away from home")) | bold | color(Colours().accent),
+            vbox({text(server_ ? Tr("What you need") : Tr("Away from home")) |
+                      bold | color(Colours().accent),
                   text(""),
                   std::move(content) | focusPosition(0, last) | yframe |
                       size(HEIGHT, LESS_THAN, height),
@@ -691,13 +820,20 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
     state.busy = phone.busy;
     state.error = phone.error;
   }
+  const auto server = server_ ? server_->State() : sync::ServerSetupState();
+  if (server_) {
+    state = {};
+    state.busy = server.busy && server.step != sync::ServerStep::kWorking;
+    state.error = server.error;
+  }
   const bool share = purpose_ == Purpose::kShare;
   // Inside the border and a blank on each side.
   const int room = std::max(columns - 6, 20);
   const int width = std::min(share && shown_ ? kWideWidth : kWidth, room);
 
   const auto told =
-      phone_ ? sync::TextOf(phone)
+      phone_    ? sync::TextOf(phone)
+      : server_ ? sync::TextOf(server)
       : purpose_ == Purpose::kStart
           ? sync::StepText{Tr(sync::kStartTitle), Tr(sync::kStartHelp)}
       : purpose_ == Purpose::kWhich
@@ -724,6 +860,15 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
       rows.push_back(DrawPhone(phone, width, screen_rows));
       rows.push_back(text(""));
     }
+  } else if (server_) {
+    const auto lines = sync::LinesOf(server);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+      rows.push_back(text((i + 1 < lines.size() ? "✓ " : "● ") + lines[i]));
+    }
+    if (server.step == sync::ServerStep::kRecovery) {
+      rows.push_back(Text(server.recovery_key, width) | bold);
+    }
+    if (rows.size() > 4) rows.push_back(text(""));
   } else if (state.step == SetupStep::kRecovery) {
     rows.push_back(Text(state.recovery_key, width) | bold);
     rows.push_back(text(""));
@@ -767,8 +912,9 @@ Element SetupPanel::Draw(int columns, int screen_rows) {
   const std::string& problem = message_.empty() ? state.error : message_;
   if (state.busy || !problem.empty()) {
     rows.push_back(text(""));
-    rows.push_back(state.busy ? text(phone_ ? Tr("One moment…")
-                                            : Tr("Contacting your device…")) |
+    rows.push_back(state.busy ? text(phone_ || server_
+                                         ? Tr("One moment…")
+                                         : Tr("Contacting your device…")) |
                                     color(Colours().muted)
                               : Text(problem, width) | color(Colours().accent));
   }

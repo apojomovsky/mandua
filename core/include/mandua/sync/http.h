@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -37,6 +38,16 @@ class HttpServer {
    * @throws std::runtime_error if the address is unavailable.
    */
   int Bind(const std::string& host, int port);
+
+  /** @brief Lets the devices of the user find it again in the local network
+   * when its address changes. After Bind, and only with a certificate and if
+   * others can reach it.
+   * @param waiting File that, while it is there, says that nobody uses the
+   * server yet. Then nobody finds it, over a relay either, as the one that it
+   * takes the place of may still answer. The first device that writes
+   * something removes the file. May be empty.
+   */
+  void LetItBeFound(const std::filesystem::path& waiting = {});
 
   /** @brief Answers requests until Stop is called. Requires Bind. */
   void Serve();

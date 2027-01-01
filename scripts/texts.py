@@ -25,6 +25,8 @@ NOT_SHOWN = [
     "core/src/search_index.cc",
     "core/src/sync/server_store.cc",
     "core/src/sync/data_directory.cc",
+    "core/src/sync/home_data.cc",
+    "core/src/sync/server_scripts.h",
     "core/src/text.cc",
     "apps/desktop/theme.cc",
 ]
@@ -48,6 +50,13 @@ EXCUSED = [
     r"^Alexis Pojomovsky$",
     r"^(Inter|JetBrains Mono|JetBrainsMono|Regular|Italic|Bold|BoldItalic|GTK|wxWidgets)-?$",
     r"^(English|Español|Success|GET|PUT|Bearer |Authorization|Content-Type|Connection|Retry-After)$",
+    # Options and words of ssh, and what gives it a password.
+    r"^(UserKnownHostsFile|StrictHostKeyChecking|LogLevel|AddressFamily|ConnectTimeout)=",
+    r"^(ServerAlive\w+|ClearAllForwardings|ForwardAgent|BatchMode|PubkeyAuthentication)=",
+    r"^(PreferredAuthentications|NumberOfPasswordPrompts)=|^#!/bin/sh",
+    r"^(Host key verification failed|Permission denied|Too many authentication failures)$",
+    # Commands that somebody types.
+    r"^\n\n```sh\nsudo ",
     r"^(ABCDEF|X-Mandua|MANDUA|Claude Code$|<[A-Za-z]|Ctrl|Shift|Alt|Esc$|Del$|Tab$|PgUp|PgDn)",
     r"\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE|PRAGMA|ALTER|FROM|WHERE|VALUES)\b",
     r"^\nCommit \$",

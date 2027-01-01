@@ -660,8 +660,20 @@ struct HttpServer::Impl {
   bool moved = true;
   // Keeps the way open, as opening and ending it may take a second.
   std::thread traveller;
+  // Of the certificate; empty without one.
+  std::string fingerprint;
+  int port = 0;
+  // Whether others can reach it.
+  bool open = false;
+  // Nobody may find it while this is there; empty if they may.
+  std::filesystem::path waiting_file;
+  // Answers in the local network, if it was asked to.
+  bool announces = false;
+  std::unique_ptr<Beacon> beacon;
 
   void Travel();
+  void BeginToBeFound();
+  void Used();
 
   // Last, as it ends its connections when it goes.
   std::unique_ptr<httplib::Server> server;
@@ -687,6 +699,25 @@ Away AwayOf(ServerStore& storage, const std::string& secret) {
 Away WayTo(ServerStore& storage, const Identity& identity) {
   const auto secret = SecretToBeFound(identity);
   return secret.empty() ? Away{} : AwayOf(storage, secret);
+}
+
+void HttpServer::Impl::BeginToBeFound() {
+  if (announces && open && !fingerprint.empty()) {
+    beacon = std::make_unique<Beacon>(fingerprint, port);
+  }
+  if (!secret.empty() && !traveller.joinable()) {
+    traveller = std::thread([this] {
+      Travel();
+    });
+  }
+}
+
+// A device is about to write something. The caller holds `doing`.
+void HttpServer::Impl::Used() {
+  if (waiting_file.empty()) return;
+  std::filesystem::remove(waiting_file);
+  waiting_file.clear();
+  BeginToBeFound();
 }
 
 // Lets others find this one while there are relays.
@@ -731,6 +762,7 @@ void HttpServer::Impl::Travel() {
 HttpServer::HttpServer(ServerStore& storage, const Identity& identity)
     : impl_(std::make_unique<Impl>()) {
   impl_->secret = SecretToBeFound(identity);
+  impl_->fingerprint = Fingerprint(identity);
   impl_->server = std::make_unique<httplib::SSLServer>([this, &identity](
                                                            SSL_CTX& context) {
     impl_->connections.Watch(context);
@@ -830,7 +862,9 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
     return [this, may, work](const httplib::Request& request,
                              httplib::Response& response) {
       const std::lock_guard lock(impl_->doing);
-      if (may(request, response)) work(request, response);
+      if (!may(request, response)) return;
+      if (request.method != "GET") impl_->Used();
+      work(request, response);
     };
   };
   server.set_exception_handler([](const httplib::Request&,
@@ -1063,6 +1097,7 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
 
 HttpServer::~HttpServer() {
   Stop();
+  const std::lock_guard lock(impl_->doing);
   if (impl_->traveller.joinable()) impl_->traveller.join();
 }
 
@@ -1092,14 +1127,22 @@ int HttpServer::Bind(const std::string& host, int port) {
                     : six ? "[" + host + "]"
                           : host) +
                    ":" + std::to_string(port);
+  impl_->port = port;
+  impl_->open = !IsLoopback(six ? "[" + host + "]" : host);
   return port;
 }
 
+void HttpServer::LetItBeFound(const std::filesystem::path& waiting) {
+  impl_->announces = true;
+  if (std::filesystem::exists(waiting)) {
+    impl_->waiting_file = waiting;
+  }
+}
+
 void HttpServer::Serve() {
-  if (!impl_->secret.empty() && !impl_->traveller.joinable()) {
-    impl_->traveller = std::thread([impl = impl_.get()] {
-      impl->Travel();
-    });
+  {
+    const std::lock_guard lock(impl_->doing);
+    if (impl_->waiting_file.empty()) impl_->BeginToBeFound();
   }
   impl_->server->listen_after_bind();
 }

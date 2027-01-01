@@ -68,7 +68,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(CHECKING) $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sketches sync-test android-image android-native android android-apk android-bundle android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test protocol-test lint texts format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test always-on-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-server gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sketches sync-test android-image android-native android android-apk android-bundle android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test protocol-test lint texts format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -103,6 +103,7 @@ help:
 	  'server-test  Install, update, restore and remove a throwaway server here' \
 	  'program-test Install the program into a throwaway home directory and use it' \
 	  'agent-test   The same with what agents use' \
+	  'always-on-test   Set up an always-on device as the app does, in a throwaway computer with SSH' \
 	  'bootstrap  Install repository hooks and set the author email' \
 	  'build      Configure and build incrementally in Docker (BUILD_TYPE=Debug to debug)' \
 	  'run        Run the development CLI in Docker (ARGS="...")' \
@@ -268,6 +269,11 @@ server-test: build
 agent-test: build
 	@sh apps/mcp/tests/agent_install.sh
 
+# Sets up an always-on device in a container that passes for another computer.
+ALWAYS_ON_SYSTEM ?= debian
+always-on-test: .build/stage | .build/passwd
+	@sh tests/always_on.sh $(IMAGE) $(ALWAYS_ON_SYSTEM)
+
 # Installs into a throwaway home directory and runs there, without Docker.
 program-test: .build/stage
 	@sh tests/program.sh
@@ -384,7 +390,7 @@ tidy: configure
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j16 $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j16 $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-server gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
 
 # Nothing is checked here, so it is no part of gui-test.
 sketches: configure
@@ -425,6 +431,9 @@ gui-title:
 
 gui-names:
 	$(GUI_RUN) sh apps/desktop/tests/gui_names.sh $(PROGRAMS)/mandua-gui .build/screenshots/names
+
+gui-server: .build/stage
+	$(GUI_RUN) sh apps/desktop/tests/gui_server.sh .build/stage/mandua-gui .build/screenshots/server $(PROGRAMS)
 
 gui-phone:
 	$(GUI_RUN) sh apps/desktop/tests/gui_phone.sh $(PROGRAMS)/mandua-gui .build/screenshots/phone

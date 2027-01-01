@@ -16,6 +16,7 @@ if(BUILD_TESTING)
                  tests/tui_mouse_test.cc
                  tests/tui_palette_test.cc
                  tests/tui_panes_test.cc
+                 tests/tui_server_test.cc
                  tests/tui_setup_test.cc
                  tests/tui_spanish_test.cc
                  tests/tui_tables_test.cc

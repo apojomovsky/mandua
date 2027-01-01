@@ -173,6 +173,13 @@ What to do is also drawn, above the text, as not everybody reads it.
 
 `gui_login.sh` checks it on Linux, with several apps started at once. Windows is tried in Wine.
 
+### An always-on device from the app
+
+Whoever has another computer that is always on, with Linux and SSH, gives its address, user and
+password, and the app does the rest: [0021](0021-easy-sync-setup.md#set-up-by-the-app). Devices that
+were connected to this computer have nothing to do. The texts of its steps are in the core
+(`TextOf` and `LinesOf` of `ServerSetup`).
+
 ## Connecting again
 
 A device that was connected never reaches a place with no way on:

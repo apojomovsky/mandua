@@ -4,6 +4,8 @@
 
 - When a note cannot be saved, the apps say which one and why, as in "the disk is full", for as long
   as it is so. They try again every few seconds, without having to type.
+- Devices find an always-on device again by themselves when its address in the local network changes, unless
+  it runs in Docker.
 - A note that changed in two places at once says *2 versions* in the list, on all your devices, and
   above its text, until you keep one. The other goes to the trash.
 - If your notes folder is not there, as when its disk is not connected, Mandu'a says so and offers to
@@ -126,6 +128,9 @@
   connections of the first.
 - Everything about devices is in one window, *Devices*: add a phone, a computer or an always-on device,
   give a code, and see those that are connected. It takes the place of four commands.
+- The app for Linux sets up an always-on device by itself: give the address of a computer with Linux and
+  SSH, and your user and password there. It needs no Docker, and the devices that were connected go on
+  without doing anything.
 - If no other device works any more, a computer can begin again with its notes and the others are added
   to it. A phone that is connected can change to another computer, after asking.
 - When an always-on device no longer knows a device, or was installed anew, the app goes straight to

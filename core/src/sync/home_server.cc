@@ -1,7 +1,6 @@
 #include "mandua/sync/home_server.h"
 
 #include <array>
-#include <charconv>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -17,54 +16,14 @@
 #include "mandua/sync/sync.h"
 
 #include "sync/finder.h"
+#include "sync/home_data.h"
 #include "sync/http_library.h"
 #include "sync/secret_files.h"
-#include "sync/state.h"
 
 namespace mandua::sync {
 namespace {
 
-// Where its data is, among those of this computer, and the port it had first.
-constexpr const char* kServes = "serves";
-constexpr const char* kPort = "serves_port";
 constexpr std::string_view kHere = "https://127.0.0.1:";
-
-std::string UrlHere(int port) {
-  return std::string(kHere) + std::to_string(port);
-}
-
-std::filesystem::path DataOf(const std::string& name) {
-  return CurrentPlaces().state / "served" / name;
-}
-
-int Number(const std::string& text) {
-  int number = 0;
-  std::from_chars(text.data(), text.data() + text.size(), number);
-  return number;
-}
-
-// The folder may have been copied from elsewhere, and is not to be believed.
-bool IsName(std::string_view name) {
-  return !name.empty() &&
-         name.find_first_not_of("0123456789abcdef") == std::string_view::npos;
-}
-
-struct Served {
-  std::string name;
-  int port = 0;
-};
-
-// What serves a folder in this computer, whether it is used or not.
-std::optional<Served> FindServed(const std::filesystem::path& root) {
-  const State state(root);
-  Served served{state.Setting(kServes).value_or(""),
-                Number(state.Setting(kPort).value_or(""))};
-  if (!IsName(served.name) || served.port == 0 ||
-      !std::filesystem::exists(ServerDatabase(DataOf(served.name)))) {
-    return std::nullopt;
-  }
-  return served;
-}
 
 void Close(socket_t socket) {
 #ifdef _WIN32
@@ -169,14 +128,10 @@ HomeServer::~HomeServer() {
 std::unique_ptr<HomeServer> HomeServer::Start(const std::filesystem::path& root,
                                               const std::string& name,
                                               int port) {
-  auto impl = std::make_unique<Impl>(DataOf(name));
+  auto impl = std::make_unique<Impl>(ServedData(name));
   // Others keep the port, so it has to be the same every time.
   impl->port = impl->http.Bind("0.0.0.0", port);
-  if (port == 0) {
-    State state(root);
-    state.Set(kPort, std::to_string(impl->port));
-    state.Set(kServes, name);
-  }
+  if (port == 0) KeepServed(root, {name, impl->port});
   return std::unique_ptr<HomeServer>(new HomeServer(std::move(impl)));
 }
 
@@ -187,7 +142,9 @@ std::unique_ptr<HomeServer> HomeServer::Create(
         Tr("There is no lasting place here for the key to the notes. Start "
            "Mandu'a with its own commands"));
   }
-  if (const auto served = FindServed(root); served && !anew) {
+  // What was held went to an always-on device, which has the same key.
+  const auto served = FindServed(root);
+  if (served && !anew && !Held::Is(ServerDatabase(ServedData(served->name)))) {
     return Start(root, served->name, served->port);
   }
   return Start(root, NewSecretName(), 0);
@@ -202,7 +159,10 @@ std::unique_ptr<HomeServer> HomeServer::Resume(
     return nullptr;
   }
   try {
-    return Start(root, served->name, served->port);
+    auto server = Start(root, served->name, served->port);
+    // It was to go elsewhere, and the program ended before.
+    Held::End(ServerDatabase(ServedData(served->name)));
+    return server;
   } catch (const Busy&) {
     return nullptr;
   }

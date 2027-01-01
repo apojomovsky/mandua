@@ -38,9 +38,25 @@ and it asks.
 
 ## With an always-on device
 
-A server of yours keeps the reference copy. Devices work offline and synchronize when they
-can reach it. Everything is encrypted before it leaves the device, so the server cannot read
-your notes.
+A computer that stays on keeps an encrypted copy, which it cannot read, and passes changes between your
+devices at any time.
+
+From a computer with Linux choose *Devices*, *Add an Always-On Device*. Give the address of that computer
+and the user and password that you have there, and Mandu'a does the rest. Devices that are connected
+already go on by themselves. It needs:
+
+- Linux: Debian 13, Ubuntu 24.04, Fedora 39, or a later one, with a processor from Intel or AMD.
+- SSH turned on. *What Do I Need?* in the app says how, and where to find its address.
+
+The first time, be sure that the address is right: whatever computer answers there gets the password
+that you type. It is not kept.
+
+Mandu'a puts a program in the home directory of that user, which starts with the computer. Its port is
+open on every network of that computer. **Do not expose it to the internet.**
+
+## With an always-on device, by command
+
+This way is for who prefers a container, or has an older Linux there.
 
 ### 1. Install the server
 

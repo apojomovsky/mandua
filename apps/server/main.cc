@@ -151,6 +151,7 @@ int Run(int argc, char** argv) {
   auto server = http ? mandua::sync::HttpServer(store, std::string(token))
                      : mandua::sync::HttpServer(store, store.GetIdentity());
   server.Bind(host, port);
+  if (!http) server.LetItBeFound(mandua::sync::WaitingFile(directory));
   // Writes are transactions, so stopping at any point is safe.
   for (const int signal : {SIGINT, SIGTERM}) {
     std::signal(signal, [](int) {

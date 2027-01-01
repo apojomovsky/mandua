@@ -19,6 +19,7 @@
 
 #include "sync/changes.h"
 #include "sync/crypto.h"
+#include "sync/home_data.h"
 #include "sync/kept_devices.h"
 #include "sync/membership.h"
 #include "sync/secret_files.h"
@@ -326,6 +327,15 @@ void LearnTheWay(const std::filesystem::path& root, Remote& remote) {
   config->server.away = away;
   if (!found.empty()) config->server.url = found;
   SaveConfig(root, *config);
+}
+
+void MoveServer(const std::filesystem::path& root, const std::string& url) {
+  const std::lock_guard lock(ConfigMutex());
+  auto config = LoadConfig(root).value();
+  config.server.url = url;
+  SaveConfig(root, config);
+  // The next synchronization writes something, and then others find it.
+  State(root).Drop(kCheckedIn);
 }
 
 VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,

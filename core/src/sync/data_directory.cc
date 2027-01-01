@@ -166,6 +166,10 @@ fs::path ServerDatabase(const fs::path& directory) {
   return directory / "server.sqlite";
 }
 
+fs::path WaitingFile(const fs::path& directory) {
+  return directory / "waiting";
+}
+
 struct DataLock::Impl {
   sql::Database database;
 };

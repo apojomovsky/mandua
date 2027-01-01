@@ -82,8 +82,9 @@ parts in use. `docker/dev.Dockerfile` has how:
 - An agent on this computer runs without Docker, on the remembered folder. On another
   one it is installed as in [0023](0023-agents-elsewhere.md).
 - `mandua <folder> list|show|put|delete|restore|search|sync` keep working for scripts.
-- Docker is still needed for the server, and here to send programs to another
-  computer.
+- Docker is still needed for `mandua server` and here to send programs to another computer, but not for
+  the always-on device that the app sets up ([0021](0021-easy-sync-setup.md#set-up-by-the-app)). That
+  one is for x86_64 and glibc 2.38 too, so neither Debian 12 nor Ubuntu 22.04 serve.
 
 Accepted costs: the programs need x86_64 and glibc 2.38, which installing checks; the
 MCP server loses the isolation of a container, though it still reaches only the

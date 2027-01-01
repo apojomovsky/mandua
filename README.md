@@ -176,17 +176,13 @@ Every `.md` file in it is a note, and nothing is converted or moved. Mandu'a kee
 settings, search and trash in hidden folders there. From Obsidian, `[[links]]` work; front matter,
 `![[embeds]]` and plugins have no special support.
 
-**Then connect your devices.** This is optional, and the part that asks most of you. You need a
-Linux computer that stays on, such as an old PC at home. Mandu'a calls it your *always-on device*.
-You set it up from another Linux computer that reaches it through SSH, with
-[Docker](https://docs.docker.com/engine/install) on both:
+**Then connect your devices**, if you want the same notes on all of them. On the computer choose
+*Devices*, *Add a Phone*, and point the camera of the phone at the code. Changes pass while that
+computer is on.
 
-```sh
-mandua server install ana@192.0.2.5
-```
-
-Put your own user and address there. It prints a code: paste it in the app, in *Devices*,
-*I Have a Code*. Each device needs a code of its own, and *Devices* makes the next one. [Synchronization](docs/sync.md) goes through it step by step.
+If you have another computer that stays on, such as an old PC at home, choose *Add an Always-On Device*
+there too, and your devices keep up at any time. Mandu'a sets it up for you; *What Do I Need?* says
+what that computer has to have. [Synchronization](docs/sync.md) goes through all of it.
 
 ## Good to know
 

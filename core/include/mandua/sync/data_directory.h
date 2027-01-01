@@ -14,6 +14,14 @@ namespace mandua::sync {
 [[nodiscard]] std::filesystem::path ServerDatabase(
     const std::filesystem::path& directory);
 
+/** @brief The file that says that nobody uses a server yet, as it was only
+ * prepared. See HttpServer::LetItBeFound.
+ * @param directory Data directory.
+ * @return Path of the file, which may not be there.
+ */
+[[nodiscard]] std::filesystem::path WaitingFile(
+    const std::filesystem::path& directory);
+
 /** @brief Keeps a data directory for one server, until destroyed. */
 class DataLock {
  public:

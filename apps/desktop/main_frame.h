@@ -26,6 +26,7 @@
 #include "mandua/saving_pause.h"
 #include "mandua/settings.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/server_setup.h"
 #include "mandua/sync/status.h"
 #include "mandua/tasks_view.h"
 #include "mandua/trash_period.h"
@@ -47,6 +48,7 @@
 
 namespace mandua::gui {
 
+class ServerDialog;
 class SyncDialog;
 class BoardPanel;
 class TrashPanel;
@@ -304,6 +306,8 @@ class MainFrame : public wxFrame {
   bool GiveCode(wxWindow* parent);
   bool ConnectPhone(wxWindow* parent, bool anew);
   bool AddComputer(wxWindow* parent);
+  bool SetUpServer(wxWindow* parent);
+  void FollowServer();
   void DevicesCommand() { ShowDevices(this); }
   void StartHere();
   void ChooseFolder();
@@ -459,6 +463,9 @@ class MainFrame : public wxFrame {
   // The choices of a new folder, over the empty state.
   // Open while a server is being set up.
   SyncDialog* sync_dialog_ = nullptr;
+  ServerDialog* server_dialog_ = nullptr;
+  // Goes on with its window closed.
+  std::unique_ptr<sync::ServerSetup> server_setup_;
   wxWindow* backlinks_ = nullptr;
   Bar* backlinks_title_ = nullptr;
   NoteList* backlink_list_ = nullptr;

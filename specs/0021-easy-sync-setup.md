@@ -17,9 +17,8 @@ same ones as `mandua server ...`, see [spec 0024](0024-installed-program.md).
 - A device joins by pasting one code, in any app.
 - The server's data is in a directory the user chose, can see and can back up.
 
-Not included: finding servers on the network, QR codes, removing a single device, which came with [0040](0040-device-keys.md),
-disconnecting a folder, changing a passphrase, servers that are not x86_64 or
-have no Docker, rootless Docker.
+Not included: finding servers that nobody knows on the network, QR codes, removing a single device, which came with [0040](0040-device-keys.md),
+disconnecting a folder, changing a passphrase, servers that are not x86_64, rootless Docker.
 
 ## Approaches considered
 
@@ -115,6 +114,65 @@ to `mandua-server` in the home directory.
   a VPN. The documentation advises against exposing it to the internet, as the
   design has had no security audit.
 
+## Set up by the app
+
+`ServerSetup` in the core puts the server in another computer for somebody who has only an app. They
+give its address, a user and the password there. Neither computer needs Docker, and nothing needs
+`sudo`.
+
+What it does, in order. Until step 6 nothing changes in this computer, and a failure or *Cancel* also
+takes away what was put in the other one:
+
+1. Enters with the `ssh` of the system and looks: Linux on x86_64, glibc 2.38 or later, a free port,
+   and no server there. One that is there is never touched, in Docker or not: the app says to get a
+   code from a device that uses it.
+2. Copies `mandua-server` and its two libraries to `~/.local/lib/mandua-server`.
+3. Copies the data of the server that this computer runs ([0046](0046-pairing.md#the-computer-that-serves)),
+   with the backup and restore of above, to `~/mandua-server`. If nothing was connected, one is begun
+   here first, only for this, with the passphrase and the recovery key. So there is a single way.
+4. Starts it as a service of the user, which starts with the computer as the system lets users ask for
+   that themselves (`loginctl enable-linger`). If it does not, `cron` does it. With neither, it says so.
+5. Connects to it from here, with its key and the credential of this device. An answer that comes
+   from this computer, which has the same key, does not count.
+6. Refuses changes in the data of here, and compares both: keys, devices, notes, records and relays. If
+   a device changed something meanwhile, it goes back to 3. If they are equal, this folder uses the
+   other one from then on.
+7. Synchronizes, and the computer stops serving. The other devices find the same server at its new
+   address by themselves.
+
+**Nobody uses it yet.** From 3 to 7 two servers have the same key, and a device that wrote in the wrong
+one would lose what it wrote. So the new one has a file `waiting`: while it is there it does not
+answer to who looks for it, neither in the network nor over a relay. The first thing that a device
+writes removes it, and this computer writes only after step 6. A server with that file can be
+replaced by another try, which puts aside what it did not make itself. If the app is killed between 6
+and 7, any later synchronization does what is missing. What was served here stays in this computer and
+is not used again, as another server with that key would confuse the devices.
+
+### What is lost, and what is checked
+
+- **The isolation of the container.** The server runs as that user and can read and write what that
+  user can. It only has `NoNewPrivileges`, a limit of memory with systemd, and files that only that
+  user reads. Whoever wants the container installs it with the command, as above.
+- **The first visit proves nothing.** Nobody can tell that computer from one that pretends to be it in
+  the same network, and such a one gets the password that was typed. After that its key is kept, in
+  `known_hosts` of the state folder, and another one is refused before the password is sent. A key that
+  the user knows from their own ssh counts from the first time.
+- It would get no notes: they go encrypted, as to any server. But it would have the credentials' hashes
+  and the key of the server, and could pose as it.
+- **The password** is in the memory of the app while it works, and is forgotten then. `ssh` gets it
+  from a pipe, through `SSH_ASKPASS`, so it is in no argument, environment, file or log. Without one,
+  the SSH keys of the user are used.
+- The port is open on every network of that computer, as with Docker. A firewall there applies.
+
+Not included: computers with ARM, Windows or macOS; the app for Windows, whose `ssh` needs another way to
+get the password and which does not have the program for Linux; updating that server from the app;
+moving from an always-on device to another; IPv6.
+
+| | For | Against |
+| --- | --- | --- |
+| **The `ssh` of the system** (chosen) | Nothing to add; its fixes come with the system | Its answers have to be told apart by their words |
+| A library for SSH | The same in all systems | A large dependency that guards a password |
+
 ## Joining from the apps
 
 *Connect to Server* has the same steps in every app, from the command list, the settings,
@@ -173,4 +231,10 @@ fresh is remembered. Writing a note is always possible meanwhile.
   an unreachable server.
 - Devices set up before this change still synchronize with a `--http` server.
 
-Installing over SSH to a different computer can only be verified with the user.
+- `make always-on-test` has the app set one up in a container with systemd and sshd, from another one:
+  with a wrong password, a firewall, a restart of that computer and another key. A phone that was
+  connected finds it without doing anything. `ALWAYS_ON_SYSTEM` is `debian`, `ubuntu` or `fedora`.
+- With a stand-in for ssh: every refusal leaves both computers as they were, what a phone writes while
+  the server moves is not lost, and the password is in no argument nor environment.
+
+Real computers, with their routers and firewalls, can only be verified with the user.

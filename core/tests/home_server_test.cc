@@ -18,6 +18,7 @@
 
 #include "mandua/places.h"
 #include "mandua/sync/auto_sync.h"
+#include "mandua/sync/data_directory.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/joiner.h"
 #include "mandua/sync/pairing.h"
@@ -198,6 +199,44 @@ TEST_CASE("a device finds the computer again when its address changes",
   Synchronize(phone.Path());
   CHECK(sync::LoadConfig(phone.Path())->server.url ==
         "https://" + network + port);
+}
+
+TEST_CASE("an always-on device is found once somebody uses it", "[sync]") {
+  const std::string here = "127.0.0.1";
+  const TemporaryDirectory directory;
+  const auto waiting = sync::WaitingFile(directory.Path());
+  std::ofstream(waiting) << "";
+  sync::ServerStore store(sync::ServerDatabase(directory.Path()));
+  store.KeepRelays({});
+  const auto identity = store.GetIdentity();
+  const auto fingerprint = sync::Fingerprint(identity);
+  sync::HttpServer server(store, identity);
+  const int port = server.Bind("0.0.0.0", 0);
+  server.LetItBeFound(waiting);
+  std::thread serving([&server] {
+    server.Serve();
+  });
+  server.WaitUntilReady();
+
+  const auto invitation = sync::NewInvitation();
+  store.Invite(invitation);
+  const sync::ServerAccess access{"https://127.0.0.1:" + std::to_string(port),
+                                  invitation, false, fingerprint};
+  // Looking is not using it, and neither is asking without being known.
+  auto stranger = access;
+  stranger.token = sync::NewInvitation();
+  CHECK_THROWS(sync::Connect(stranger)->Invite(sync::NewInvitation()));
+  const TemporaryDirectory folder;
+  sync::Joiner joiner(folder.Path(), access);
+  CHECK_FALSE(joiner.HasVault());
+  CHECK_FALSE(sync::FindAtHome(fingerprint, port, 300ms, here));
+  CHECK(fs::exists(waiting));
+
+  joiner.Create(kPassphrase, {1, 8U << 10U});
+  CHECK(sync::FindAtHome(fingerprint, port, 3s, here) == here);
+  CHECK_FALSE(fs::exists(waiting));
+  server.Stop();
+  serving.join();
 }
 
 TEST_CASE("serving ends at once, also with devices connected", "[sync]") {

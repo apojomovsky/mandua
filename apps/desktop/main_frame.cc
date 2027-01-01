@@ -32,6 +32,7 @@
 #include "mandua/sync/setup.h"
 #include "mandua/text.h"
 
+#include "desktop/away_dialog.h"
 #include "desktop/board_panel.h"
 #include "desktop/device_dialog.h"
 #include "desktop/devices_dialog.h"
@@ -44,6 +45,7 @@
 #include "desktop/phone_dialog.h"
 #include "desktop/popup.h"
 #include "desktop/question.h"
+#include "desktop/server_dialog.h"
 #include "desktop/start_dialog.h"
 #include "desktop/sync_dialog.h"
 #include "desktop/system_look.h"
@@ -629,6 +631,40 @@ bool MainFrame::AddComputer(wxWindow* parent) {
   return true;
 }
 
+bool MainFrame::SetUpServer(wxWindow* parent) {
+  // Otherwise one is installed by hand, and prints a code.
+  if (!sync::ServerSetup::IsPossible()) return GiveCode(parent);
+  if (!server_setup_) {
+    server_setup_ = std::make_unique<sync::ServerSetup>(root_, [this] {
+      // Called on another thread.
+      CallAfter([this] {
+        FollowServer();
+      });
+    });
+  }
+  ServerDialog dialog(parent, root_, *server_setup_);
+  server_dialog_ = &dialog;
+  const int end = dialog.ShowModal();
+  server_dialog_ = nullptr;
+  if (!server_setup_->State().busy) server_setup_.reset();
+  if (end == wxID_RETRY) return GiveCode(parent);
+  if (end == wxID_OK && sync::AsksAboutAway(root_)) {
+    AwayDialog(parent, root_).ShowModal();
+  }
+  return true;
+}
+
+void MainFrame::FollowServer() {
+  if (!server_setup_) return;
+  // This computer stops serving the notes at once.
+  if (server_setup_->State().step == sync::ServerStep::kDone) RequestSync();
+  if (server_dialog_ != nullptr) return server_dialog_->Follow();
+  // If it failed, it is told when its window is opened again.
+  if (server_setup_->State().step == sync::ServerStep::kDone) {
+    server_setup_.reset();
+  }
+}
+
 void MainFrame::ShowDevices(wxWindow* parent) {
   documents_->SaveAll();
   // Each thing leads back to where it was asked for.
@@ -652,8 +688,10 @@ void MainFrame::ShowDevices(wxWindow* parent) {
         AddComputer(parent);
         break;
       case DevicesChoice::kCode:
-      case DevicesChoice::kAlwaysOn:
         GiveCode(parent);
+        break;
+      case DevicesChoice::kAlwaysOn:
+        SetUpServer(parent);
         break;
     }
   }
@@ -2270,6 +2308,7 @@ void MainFrame::HandleClose(wxCloseEvent& event) {
   gdk_display_flush(gdk_display_get_default());
 #endif
   workspace_.OnChange({});
+  server_setup_.reset();
   // Sending the last edits may take a few seconds.
   sync_.reset();
   // Tearing down the tabs must not call back into a half-destroyed window.
