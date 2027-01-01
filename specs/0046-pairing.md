@@ -55,6 +55,7 @@ synchronizing away from home and everything else are the same.
   `mandua sync` and `mandua status` run it for as long as they last.
   The others use it, and one of them goes on when that one ends. With none running, other devices
   wait.
+- The same server can move to an always-on device, with its data, key and port.
 - It keeps the port that it got the first time, as the others know it, and listens in every network
   that the computer is in. Who has no credential gets nothing, as with an always-on device.
 - To others it gives the address of the computer in its network, and never the one that leads back
@@ -71,7 +72,9 @@ less than a second, before trying a relay.
 - The question is a datagram to all of the local network, at the port of the server: 16 random bytes
   and their hash, with the fingerprint of the server as the key. Only the devices of the user have
   that, so to others it looks different every time and says nothing of whose it is.
-- The computer answers only to a good one, with another hash, and with less than it was asked.
+- The computer answers only to a good one, with another hash, and with less than it was asked. So does
+  an always-on device, once somebody uses it ([0021](0021-easy-sync-setup.md#set-up-by-the-app)), but not
+  from inside a container of Docker, which the question does not reach.
 - The answer only gives an address. The device connects there as always, accepting only the key that
   it knows before it sends anything. Once it answered, the new address is kept.
 - Some networks, as those for guests, do not let devices see each other. There only a relay helps.
