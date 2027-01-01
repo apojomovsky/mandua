@@ -1,8 +1,15 @@
 #include "mandua/sync/home_server.h"
 
+#ifdef __linux__
+#include <sys/resource.h>
+#endif
+
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
@@ -195,14 +202,31 @@ TEST_CASE("serving ends at once, also with devices connected", "[sync]") {
   waiting.join();
 }
 
-#ifndef _WIN32
+#ifdef __linux__
 TEST_CASE("strangers leave files to a program that serves its notes",
           "[sync]") {
+  // The strangers are in this program too, and take files of it.
+  rlimit limit = {};
+  REQUIRE(getrlimit(RLIMIT_NOFILE, &limit) == 0);
+  const rlimit usual = limit;
+  limit.rlim_cur = std::min<rlim_t>(limit.rlim_max, 4096);
+  REQUIRE(setrlimit(RLIMIT_NOFILE, &limit) == 0);
+  const auto files = [] {
+    return std::distance(fs::directory_iterator("/proc/self/fd"), {});
+  };
   const TemporaryDirectory computer;
   const auto server = sync::HomeServer::Create(computer.Path());
   const auto url = server->Invite().url;
-  const Crowd crowd(std::stoi(url.substr(url.rfind(':') + 1)), 900);
-  std::this_thread::sleep_for(200ms);
-  CHECK(crowd.Open() < 600);
+  const auto before = files();
+  constexpr int many = 900;
+  const Crowd crowd(std::stoi(url.substr(url.rfind(':') + 1)), many);
+  std::ptrdiff_t most = 0;
+  for (int i = 0; i < 100; ++i) {
+    most = std::max(most, files() - before - many);
+    std::this_thread::sleep_for(10ms);
+  }
+  setrlimit(RLIMIT_NOFILE, &usual);
+  // A program may have 1024.
+  CHECK(most < 600);
 }
 #endif
