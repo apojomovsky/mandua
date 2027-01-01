@@ -986,7 +986,7 @@ msgstr "Conectar a mi computadora"
 
 #: core/src/sync/computer_connection.cc
 msgid "Connect to your computer"
-msgstr "Conecta tu computadora"
+msgstr "Conecta este teléfono a tu computadora"
 
 #: core/src/sync/phone_connection.cc
 msgid "Connect your phone"
