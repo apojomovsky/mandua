@@ -60,17 +60,16 @@ android {
     }
     // One for phones and one for the emulator, as the library is most of the size.
     // The store makes them itself from a bundle.
-    val processors = arrayOf("arm64-v8a", "x86_64")
     val bundled = providers.gradleProperty("mandua.bundle").isPresent
     splits {
         abi {
             isEnable = !bundled
             reset()
-            include(*processors)
+            include("arm64-v8a", "x86_64")
         }
     }
     // Or it would offer the app to phones of 32 bits, as a library has a part for them.
-    if (bundled) defaultConfig.ndk.abiFilters += processors
+    if (bundled) defaultConfig.ndk.abiFilters += listOf("arm64-v8a", "x86_64")
     // The store would leave out the languages that the phone does not use, and the one of
     // the app is chosen apart.
     bundle { language { enableSplit = false } }
