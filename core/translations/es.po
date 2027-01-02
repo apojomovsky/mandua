@@ -1957,6 +1957,10 @@ msgstr "Ya se había restaurado: {0}"
 msgid "It was connected with an earlier version: only your passphrase is needed."
 msgstr "Se conectó con una versión anterior: solo hace falta tu frase de contraseña."
 
+#: core/src/sync/devices.cc
+msgid "It was last at {0}."
+msgstr "Estaba en {0} la última vez."
+
 #: core/src/sync/setup.cc
 msgid "It was removed from your devices."
 msgstr "Se quitó de tus dispositivos."
@@ -4901,6 +4905,10 @@ msgstr "Sincronizado hace {0} min"
 #: core/src/sync/status.cc
 msgid "Up to date, {0} sent"
 msgstr "Sincronizado. Enviados: {0}"
+
+#: core/src/sync/devices.cc
+msgid "Up to date. The device at {0} shares your notes."
+msgstr "Sincronizado. El dispositivo en {0} comparte tus notas."
 
 #: core/src/tasks_view.cc
 msgid "Upcoming"

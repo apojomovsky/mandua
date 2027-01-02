@@ -131,6 +131,8 @@
 - The app for Linux sets up an always-on device by itself: give the address of a computer with Linux and
   SSH, and your user and password there. It needs no Docker, and the devices that were connected go on
   without doing anything.
+- *Devices* says at which address the device that shares your notes is, and where it was last if it does not
+  answer.
 - When the app is newer than an always-on device that it set up, *Devices* says so, and *Update It* updates
   it with the password of that computer. Its data is copied first, and the version of before goes on if the
   new one does not start.

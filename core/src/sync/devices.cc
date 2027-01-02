@@ -529,12 +529,11 @@ std::string DeviceLabel(const Device& device, Clock::time_point now) {
          SeenLabel(device, now);
 }
 
-std::string DeviceListNote(const DeviceListState& state,
-                           Clock::time_point now) {
-  if (state.busy) return Tr("Looking for changes…");
-  if (!state.unreachable) {
-    return state.error.empty() ? Tr("Up to date") : state.error;
-  }
+namespace {
+
+// That nothing answers, and since when the list is.
+std::string UnreachableNote(const DeviceListState& state,
+                            Clock::time_point now) {
   if (!state.known) {
     return Tr(
         "Your always-on device cannot be reached. The others will "
@@ -552,6 +551,24 @@ std::string DeviceListNote(const DeviceListState& state,
   }
   return Tr("Your always-on device cannot be reached. This is the list of {0}.",
             LongDay(known.day));
+}
+
+}  // namespace
+
+std::string DeviceListNote(const DeviceListState& state,
+                           Clock::time_point now) {
+  if (state.busy) return Tr("Looking for changes…");
+  if (!state.unreachable) {
+    if (!state.error.empty()) return state.error;
+    return state.shared_by.empty()
+               ? Tr("Up to date")
+               : Tr("Up to date. The device at {0} shares your notes.",
+                    state.shared_by);
+  }
+  const auto note = UnreachableNote(state, now);
+  return state.shared_by.empty()
+             ? note
+             : note + ' ' + Tr("It was last at {0}.", state.shared_by);
 }
 
 void KeepDevices(const std::filesystem::path& root, const VaultKey& key,

@@ -1,5 +1,6 @@
 #include "sync/home_data.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <exception>
@@ -53,6 +54,17 @@ int Number(const std::string& text) {
 
 std::string UrlHere(int port) {
   return "https://127.0.0.1:" + std::to_string(port);
+}
+
+std::string HostOf(const std::string& url) {
+  const auto start = url.find("://");
+  if (start == std::string::npos) return {};
+  const auto from = start + 3;
+  // Those of IPv6 have colons inside their brackets.
+  const auto end = url.find_first_of(
+      ":/",
+      url[from] == '[' ? std::min(url.find(']', from), url.size()) : from);
+  return url.substr(from, end - from);
 }
 
 std::filesystem::path ServedData(const std::string& name) {
