@@ -112,6 +112,21 @@ bool NameBefore(const Part& left, const Part& right) {
   return left.name < right.name;
 }
 
+// Nothing if they have the same name and date.
+std::optional<bool> PartBefore(const Part& one, const Part& other, bool by_date,
+                               bool backwards) {
+  if (one.date.has_value() != other.date.has_value()) {
+    return one.date.has_value();
+  }
+  if (one.date != other.date) {
+    return backwards ? *one.date < *other.date : *one.date > *other.date;
+  }
+  if (one.name == other.name) return std::nullopt;
+  // The same date does not turn the names around.
+  return backwards && !by_date ? NameBefore(other, one)
+                               : NameBefore(one, other);
+}
+
 bool Before(const Entry& left, const Entry& right, bool by_date,
             bool backwards) {
   for (std::size_t i = 0;; ++i) {
@@ -123,16 +138,38 @@ bool Before(const Entry& left, const Entry& right, bool by_date,
       if (!folder) return false;
       continue;
     }
-    if (one.date.has_value() != other.date.has_value()) {
-      return one.date.has_value();
-    }
-    if (one.date != other.date) {
-      return backwards ? *one.date < *other.date : *one.date > *other.date;
-    }
-    // The same date does not turn the names around.
-    return backwards && !by_date ? NameBefore(other, one)
-                                 : NameBefore(one, other);
+    return PartBefore(one, other, by_date, backwards).value_or(false);
   }
+}
+
+// As if they all were in one folder.
+bool FlatBefore(const Entry& left, const Entry& right, bool by_date,
+                bool backwards) {
+  const auto before =
+      PartBefore(left.parts.back(), right.parts.back(), by_date, backwards);
+  return before ? *before : left.id < right.id;
+}
+
+using Comparison = bool (*)(const Entry&, const Entry&, bool, bool);
+
+void Sort(std::vector<std::string>& ids, NoteOrder order,
+          const NoteDates& dates, Comparison before) {
+  const bool by_date =
+      order == NoteOrder::kNewest || order == NoteOrder::kOldest;
+  const bool backwards =
+      order == NoteOrder::kNameBackwards || order == NoteOrder::kOldest;
+  Reader reader(by_date ? &dates : nullptr);
+  std::vector<Entry> entries;
+  entries.reserve(ids.size());
+  for (const auto& id : ids) entries.push_back(reader.Read(id));
+  std::sort(entries.begin(), entries.end(),
+            [&](const Entry& left, const Entry& right) {
+              return before(left, right, by_date, backwards);
+            });
+  std::vector<std::string> sorted;
+  sorted.reserve(ids.size());
+  for (const auto& entry : entries) sorted.emplace_back(entry.id);
+  ids = std::move(sorted);
 }
 
 }  // namespace
@@ -164,22 +201,12 @@ void DateFolders(NoteDates& dates) {
 
 void SortNotes(std::vector<std::string>& ids, NoteOrder order,
                const NoteDates& dates) {
-  const bool by_date =
-      order == NoteOrder::kNewest || order == NoteOrder::kOldest;
-  const bool backwards =
-      order == NoteOrder::kNameBackwards || order == NoteOrder::kOldest;
-  Reader reader(by_date ? &dates : nullptr);
-  std::vector<Entry> entries;
-  entries.reserve(ids.size());
-  for (const auto& id : ids) entries.push_back(reader.Read(id));
-  std::sort(entries.begin(), entries.end(),
-            [by_date, backwards](const Entry& left, const Entry& right) {
-              return Before(left, right, by_date, backwards);
-            });
-  std::vector<std::string> sorted;
-  sorted.reserve(ids.size());
-  for (const auto& entry : entries) sorted.emplace_back(entry.id);
-  ids = std::move(sorted);
+  Sort(ids, order, dates, Before);
+}
+
+void SortWithoutFolders(std::vector<std::string>& ids, NoteOrder order,
+                        const NoteDates& dates) {
+  Sort(ids, order, dates, FlatBefore);
 }
 
 }  // namespace mandua

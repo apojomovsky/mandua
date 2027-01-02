@@ -78,4 +78,12 @@ void DateFolders(NoteDates& dates);
 void SortNotes(std::vector<std::string>& ids, NoteOrder order,
                const NoteDates& dates = {});
 
+/** @brief Puts notes in order as if all were in the same folder.
+ * @param ids Note identifiers.
+ * @param order Order to follow.
+ * @param dates Dates of the notes; only used by those by change.
+ */
+void SortWithoutFolders(std::vector<std::string>& ids, NoteOrder order,
+                        const NoteDates& dates = {});
+
 }  // namespace mandua

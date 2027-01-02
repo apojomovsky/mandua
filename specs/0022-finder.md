@@ -37,6 +37,30 @@ both apps. They follow renames.
   at the start of words, follow under *In the text*, the best 20 of them. Notes
   already found by name are not repeated.
 - Each shows the line with most of the words. Opening it puts the cursor there.
+- If more notes have them, a row after those says so, and choosing it searches the same in the
+  [list of notes](#the-list-of-notes), which has them all. The phone does not have it yet.
+
+## The list of notes
+
+Searching in the sidebar of the desktop and the terminal shows what it found instead of the folders.
+
+- It is a flat list. Each note has a row with its name and its folder, or that it has several
+  versions, and below it the lines found, with the words marked.
+- The lines are those with the most of the words, the first three. If there are more, a row says how
+  many and leads to the first of them. Words that are only in the path have no line.
+- [Which notes](0003-search-index.md) are found is as before. They follow the
+  [order that was chosen](0043-note-order.md).
+- Of more than 100 notes, the others show only their name, so that typing does not lag. They also open
+  at their first line.
+- It says how many notes there are, or *No matching notes*, and each key typed shows it from the top.
+- Choosing a line, with a click or `Enter`, opens the note there, ready to type. Choosing the name does
+  the same with its first line; if there is none, the note opens as from the folders. `Enter` while
+  typing chooses the first one, or in the terminal the one selected. The arrows show each without
+  leaving the list.
+- Typing opens nothing by itself.
+- `Esc`, in the field or in the list, and emptying the field bring the folders back: folded as they
+  were, and scrolled to the same place.
+- Nothing is moved by dragging it there, as there are no folders; *Move to Folder...* works.
 
 ## Popup
 
@@ -57,4 +81,6 @@ Searching by tag or date, and remembering queries.
 
 - Tests cover matching, ranking, recent notes, text matches and their lines in the
   core, and the popup in both apps.
-- The time per key is measured with 5000 notes.
+- The time per key is measured with 5000 notes, also in the list.
+- In both apps, a search finds words at the end of a long note, opens it and types there; the first
+  result is in sight though the list was scrolled, and the folders come back as they were.

@@ -25,6 +25,7 @@
 #include "mandua/files.h"
 #include "mandua/markdown.h"
 #include "mandua/note_order.h"
+#include "mandua/note_search.h"
 #include "mandua/note_tree.h"
 #include "mandua/note_versions.h"
 #include "mandua/notes_folder.h"
@@ -283,6 +284,17 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          RefreshSidebar();
        },
        [this](const std::string& id) {
+         // The lines found may be elsewhere now, or gone.
+         if (!Searched().empty()) {
+           CallAfter([this] {
+             Guard([this] {
+               if (const auto query = Searched(); !query.empty()) {
+                 ShowNotes(query);
+               }
+             });
+           });
+           return;
+         }
          // By date it goes to its place, once.
          if (listed_.dated && listed_.saved != id) {
            CallAfter([this, id] {
@@ -739,19 +751,19 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   search_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
     Guard([this] {
       // The one on top, by value as opening it lists them again.
-      if (!listed_.ids.empty() && !search_->IsEmpty()) {
-        const std::string first = listed_.ids.front();
-        OpenNote(first);
-      }
+      const ListItem* first = Searched().empty() ? nullptr : tree_->First();
+      if (first != nullptr) OpenRow(ListItem(*first), /*preview=*/false);
     });
   });
   search_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
     Guard([this] {
-      RefreshSidebar();
+      SearchTyped();
     });
   });
   search_->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent& event) {
     if (event.GetKeyCode() == WXK_DOWN) {
+      // Results are gone through from the first.
+      if (!Searched().empty()) tree_->Deselect();
       tree_->SetFocus();
       tree_->Move(1);
     } else {
@@ -763,7 +775,7 @@ wxWindow* MainFrame::BuildSidebar(wxWindow* parent) {
   NameIt(tree_, Tr("Notes"));
   tree_->SetHandlers({[this](const ListItem& item) {
                         if (item.kind != ListItem::Kind::kNote) return;
-                        OpenNote(item.key.utf8_string(), /*preview=*/true);
+                        OpenRow(item, /*preview=*/true);
                       },
                       [this](const ListItem& item) {
                         Activate(item);
@@ -1109,25 +1121,21 @@ ListedNotes MainFrame::ListNotes(const std::string& query) {
   return now;
 }
 
-void MainFrame::RefreshSidebar() {
-  const auto query = search_->GetValue().utf8_string();
-  const auto [ids, dates] = ListNotes(query);
-  sort_button_->SetHint(
-      Hint(CommandId::kSortNotes) + "\n" +
-      Tr("Sorted: {0}", Tr(NoteOrderOf(settings_.sort).title)));
+std::string MainFrame::Searched() const {
+  return search_->GetValue().Strip(wxString::both).utf8_string();
+}
+
+std::vector<ListItem> MainFrame::TreeItems(const ListedNotes& listed) {
   const auto now = Now();
   KeepFoldedFolders(root_, collapsed_);
-  // Search results are always shown, even inside collapsed folders.
-  const auto rows = BuildTree(
-      ids, query.empty() ? collapsed_ : std::set<std::string>{}, dates);
   std::vector<ListItem> items;
-  for (const auto& row : rows) {
+  for (const auto& row : BuildTree(listed.ids, collapsed_, listed.dates)) {
     ListItem item;
     item.kind = row.folder ? ListItem::Kind::kFolder : ListItem::Kind::kNote;
     item.key = Utf(row.path);
     item.label = Utf(row.name);
     item.depth = row.depth;
-    item.expanded = !query.empty() || !collapsed_.count(row.path);
+    item.expanded = !collapsed_.count(row.path);
     item.icon = Icon::kFile;
     if (row.versions > 0) {
       item.detail = Utf(VersionsLabel(row.versions));
@@ -1138,11 +1146,95 @@ void MainFrame::RefreshSidebar() {
     }
     items.push_back(std::move(item));
   }
-  versions_ = CountVersions(query.empty() ? ids : workspace_.Tree());
+  return items;
+}
+
+std::vector<ListItem> MainFrame::FoundItems(
+    const std::string& query, const std::vector<std::string>& ids) {
+  std::vector<ListItem> items;
+  ListItem count;
+  count.kind = ListItem::Kind::kHeading;
+  count.label = ids.empty() ? Tr("No matching notes")
+                            : Trn(ids.size(), "{0} note", "{0} notes");
+  items.push_back(std::move(count));
+  for (const auto& row : SearchRows(workspace_, query, ids)) {
+    ListItem item;
+    item.key = Utf(row.id);
+    item.label = Utf(row.text.text);
+    item.marks = Characters(row.text);
+    item.at = row.at;
+    if (row.line > 0) {
+      item.depth = 1;
+    } else {
+      item.icon = Icon::kFile;
+      item.detail = Utf(row.folder);
+      if (const auto at = versions_.find(row.id); at != versions_.end()) {
+        item.detail = Utf(VersionsLabel(at->second));
+        item.warns = true;
+      }
+    }
+    items.push_back(std::move(item));
+  }
+  return items;
+}
+
+std::vector<std::string> MainFrame::ShowNotes(const std::string& query) {
+  const auto listed = ListNotes(query);
+  auto items =
+      query.empty() ? TreeItems(listed) : FoundItems(query, listed.ids);
+  const wxString open = Current() ? Utf(Current()->Id()) : wxString();
+  if (std::exchange(listed_.query, query).empty() == query.empty()) {
+    tree_->Replace(std::move(items), open);
+  } else {
+    tree_->SetItems(std::move(items), open);
+  }
+  return listed.ids;
+}
+
+void MainFrame::SearchTyped() {
+  const auto query = Searched();
+  if (query == listed_.query) return;
+  if (listed_.query.empty()) listed_.top = tree_->Top();
+  // Nobody has pointed at these yet.
+  listed_.ids.clear();
+  if (query.empty()) {
+    RefreshSidebar();
+    return tree_->ScrollTo(listed_.top);
+  }
+  ShowNotes(query);
+  tree_->ScrollTo(0);
+}
+
+void MainFrame::SearchFor(const wxString& query) {
+  LeaveBoard();
+  SearchCommand();
+  search_->SetValue(query);
+  search_->SetInsertionPointEnd();
+}
+
+void MainFrame::OpenRow(const ListItem& item, bool preview) {
+  const std::string id = item.key.utf8_string();
+  auto at = item.at;
+  if (const auto query = Searched(); !at && !query.empty()) {
+    Guard([&] {
+      at = PlaceFound(workspace_, query, id);
+    });
+  }
+  auto* document = OpenNote(id, preview);
+  if (document != nullptr && at) document->GoTo(*at);
+}
+
+void MainFrame::RefreshSidebar() {
+  const auto query = Searched();
+  sort_button_->SetHint(
+      Hint(CommandId::kSortNotes) + "\n" +
+      Tr("Sorted: {0}", Tr(NoteOrderOf(settings_.sort).title)));
+  // What was found tells them too.
+  if (!query.empty()) versions_ = CountVersions(workspace_.Tree());
+  const auto ids = ShowNotes(query);
+  if (query.empty()) versions_ = CountVersions(ids);
   ShowVersions();
   documents_->MarkMissing();
-  tree_->Replace(std::move(items),
-                 Current() ? Utf(Current()->Id()) : wxString());
   RefreshBacklinks();
   RefreshBoard();
 }
@@ -1359,6 +1451,8 @@ Document* MainFrame::OpenNote(const std::string& id, bool preview) {
 // The sidebar folder a dragged row would move to, if that changes anything.
 std::optional<std::string> MainFrame::DropFolder(const ListItem& item,
                                                  const wxPoint& point) const {
+  // There are no folders in what was found.
+  if (!Searched().empty()) return std::nullopt;
   const auto folder = tree_->FolderAt(point);
   if (!folder) return std::nullopt;
   const auto chosen = tree_->Chosen();
@@ -1742,7 +1836,7 @@ void MainFrame::Activate(const ListItem& item) {
       tree_->Select(path, ListItem::Kind::kFolder);
     });
   } else {
-    OpenNote(key);
+    OpenRow(item, /*preview=*/false);
   }
 }
 
@@ -2204,6 +2298,9 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       notice_.clear();
       taken_.clear();
       Report("");
+    } else if (tree_->HasFocus() && !Searched().empty() &&
+               tree_->Chosen().empty()) {
+      search_->Clear();
     } else {
       event.Skip();
     }

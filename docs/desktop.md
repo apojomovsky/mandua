@@ -38,7 +38,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Alt+V`, `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
 | `Ctrl+H` | Replace in the note: one match, or all of them at once, which one `Ctrl+Z` undoes |
-| `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
+| `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result where it was found |
 | `Ctrl+W`, `Ctrl+Shift+W` | Close this tab; `Ctrl+K Ctrl+W` closes all |
 | `Ctrl+Shift+T` | Reopen a closed tab |
 | `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab; also `Alt+Right`, `Alt+Left`, `Ctrl+Tab`, and `Alt+1` to `9` |
@@ -52,7 +52,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Ctrl+Shift+D` | Move the open note to the trash; *Undo* at the bottom brings it back |
 | `Alt+Delete` | [The trash](files.md#the-trash) |
 | `Ctrl+,` | Settings |
-| `Esc` | Leave search or find, or dismiss a notice |
+| `Esc` | Leave search, back to the folders as they were, leave find, or dismiss a notice |
 | `Ctrl+Q` | Save and quit |
 
 *Export to PDF* in the File menu [makes a file to share](writing.md#exporting-to-pdf).

@@ -9,6 +9,8 @@
 #include "mandua/recent_notes.h"
 #include "mandua/search_index.h"
 
+#include "excerpts.h"
+
 namespace mandua {
 namespace {
 
@@ -19,97 +21,22 @@ constexpr std::size_t kLeastLetters = 2;
 // Wins over a similar match, not over a better one.
 constexpr int kRecentBonus = 3 * kFuzzyPoint;
 
-// Letters shown of a line, and before the first match in it.
-constexpr std::size_t kLineLetters = 160;
+// Letters shown of a line before the first match in it.
 constexpr std::size_t kLeadLetters = 24;
 
 constexpr std::size_t kPreviewLines = 80;
 constexpr std::size_t kPreviewBytes = 8192;
 constexpr int kLinesBefore = 3;
 
-FoundNote Named(const std::string& id, const std::vector<Span>& marks) {
-  FoundNote note;
-  note.id = id;
-  const auto slash = id.find_last_of('/');
-  const std::size_t name = slash == std::string::npos ? 0 : slash + 1;
-  note.name.text = id.substr(name);
-  if (name > 0) note.folder.text = id.substr(0, slash);
-  for (const auto& mark : marks) {
-    // One can reach over the slash.
-    if (mark.end > name) {
-      note.name.marks.push_back(
-          {std::max(mark.begin, name) - name, mark.end - name});
-    }
-    if (mark.begin < note.folder.text.size()) {
-      note.folder.marks.push_back(
-          {mark.begin, std::min(mark.end, note.folder.text.size())});
-    }
-  }
-  return note;
-}
-
-struct Line {
-  std::size_t begin = 0;
-  std::size_t end = 0;
-  // Letters that match, as places in the folded text.
-  std::vector<Span> marks;
-};
-
-// The first of the lines with most of the words.
-Line BestLine(const std::u32string& text,
-              const std::vector<std::u32string>& words) {
-  Line best;
-  std::size_t most = 0;
-  for (std::size_t begin = 0; begin < text.size() && most < words.size();) {
-    const auto end = std::min(text.find(U'\n', begin), text.size());
-    std::vector<Span> marks;
-    std::set<std::size_t> found;
-    for (std::size_t at = begin; at < end; ++at) {
-      if (!StartsWord(text, at)) continue;
-      for (std::size_t i = 0; i < words.size(); ++i) {
-        if (text.compare(at, words[i].size(), words[i]) != 0) continue;
-        found.insert(i);
-        if (marks.empty() || marks.back().end <= at) {
-          marks.push_back({at, at + words[i].size()});
-        }
-      }
-    }
-    if (found.size() > most) {
-      most = found.size();
-      // Without the rest of a line end of Windows.
-      const bool cut = end > begin && text[end - 1] == U'\r';
-      best = {begin, cut ? end - 1 : end, std::move(marks)};
-    }
-    begin = end + 1;
-  }
-  return best;
-}
-
 void Describe(FoundNote& note, const std::string& body,
               const std::vector<std::u32string>& words) {
   const auto folded = FoldLetters(body);
-  const Line line = BestLine(folded.letters, words);
-  if (line.marks.empty()) return;
+  const auto best =
+      FindBestLines(folded.letters, words, /*keep=*/1, /*all=*/false);
+  if (best.lines.empty()) return;
+  const auto& line = best.lines.front();
   note.at = folded.starts[line.marks.front().begin];
-  std::size_t begin = line.begin;
-  while (begin < line.marks.front().begin && folded.letters[begin] <= U' ') {
-    ++begin;
-  }
-  const std::size_t first = line.marks.front().begin;
-  if (first > begin + 2 * kLeadLetters) {
-    begin = first - kLeadLetters;
-    while (begin < first && !StartsWord(folded.letters, begin)) ++begin;
-    note.line.text = "…";
-  }
-  const std::size_t end = std::min(line.end, begin + kLineLetters);
-  const std::size_t shift = note.line.text.size();
-  const std::size_t from = folded.starts[begin];
-  note.line.text += body.substr(from, folded.starts[end] - from);
-  for (const auto& mark : line.marks) {
-    if (mark.end > end) break;
-    note.line.marks.push_back({folded.starts[mark.begin] - from + shift,
-                               folded.starts[mark.end] - from + shift});
-  }
+  note.line = Excerpt(body, folded, line, kLeadLetters);
 }
 
 }  // namespace
@@ -140,6 +67,7 @@ bool Finder::Exists(std::string_view id) const {
 }
 
 std::vector<FoundNote> Finder::Find(std::string_view query) {
+  more_texts_ = false;
   const FuzzyQuery wanted(query);
   struct Match {
     FuzzyMatch match;
@@ -161,7 +89,7 @@ std::vector<FoundNote> Finder::Find(std::string_view query) {
   }
   std::vector<FoundNote> found;
   for (std::size_t i = 0; i < std::min(matches.size(), kMostNames); ++i) {
-    found.push_back(Named(*matches[i].id, matches[i].match.marks));
+    found.push_back(NamedNote(*matches[i].id, matches[i].match.marks));
   }
 
   const auto words = FoldWords(query);
@@ -175,8 +103,12 @@ std::vector<FoundNote> Finder::Find(std::string_view query) {
   const auto skip = [&](const std::string& id) {
     return named.count(id) != 0;
   };
-  for (const auto& note : workspace_.FindText(query, kMostTexts, skip)) {
-    auto result = Named(note.id, {});
+  // One more, to know whether these are all.
+  auto texts = workspace_.FindText(query, kMostTexts + 1, skip);
+  more_texts_ = texts.size() > kMostTexts;
+  if (more_texts_) texts.pop_back();
+  for (const auto& note : texts) {
+    auto result = NamedNote(note.id, {});
     result.by_text = true;
     Describe(result, note.body, words);
     found.push_back(std::move(result));
