@@ -509,8 +509,8 @@ msgid "Another computer answered. Ask for a new code"
 msgstr "Respondió otra computadora. Pide un código nuevo"
 
 #: core/src/sync/ssh.cc
-msgid "Another computer answers at {0}, or it was installed anew. The password was not sent. If you know that it was installed anew, remove the line of {0} from {1}, and try again"
-msgstr "En {0} responde otra computadora, o se instaló de nuevo. La contraseña no se envió. Si sabes que se instaló de nuevo, quita la línea de {0} de {1} e intenta otra vez"
+msgid "Another computer answers at {0}, or it was installed anew. The password was not sent. Go on only if you know that its system was installed anew: otherwise, somebody may be posing as it."
+msgstr "En {0} responde otra computadora, o se instaló de nuevo. La contraseña no se envió. Sigue solo si sabes que se instaló de nuevo su sistema: si no, alguien puede estar haciéndose pasar por ella."
 
 #: core/src/sync/http.cc
 msgid "Another device answers at this address. If yours was installed anew, connect it again with its new code"
@@ -800,6 +800,7 @@ msgstr "No se pudo escribir el archivo: {0}"
 
 #: core/src/copy.cc
 #: core/src/pdf_format.cc
+#: core/src/sync/ssh.cc
 msgid "Cannot write {0}"
 msgstr "No se pudo escribir {0}"
 
@@ -1839,6 +1840,11 @@ msgstr "Revisión no válida"
 #: core/src/sync/computer_connection.cc
 msgid "Is this your computer?"
 msgstr "¿Es esta tu computadora?"
+
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/setup_panel.cc
+msgid "It Was Installed Anew"
+msgstr "Se instaló de nuevo"
 
 #: apps/android/app/src/main/kotlin/app/mandua/Pictures.kt
 msgid "It cannot be drawn"

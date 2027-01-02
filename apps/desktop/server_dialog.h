@@ -36,6 +36,7 @@ class ServerDialog : public wxDialog {
   wxTextCtrl* Field(wxWindow* page, const wxString& label, long style);
   void Enter(const sync::ServerSetupState& state);
   void Next();
+  void Install(bool anew);
   void Leave();
   void Say(const wxString& text, bool warning);
 
@@ -57,6 +58,7 @@ class ServerDialog : public wxDialog {
   wxStaticText* status_;
   wxButton* guide_;
   wxButton* code_;
+  wxButton* anew_;
   wxButton* cancel_;
   wxButton* next_;
 };
