@@ -534,10 +534,10 @@ void Documents::Watch(Document& document) {
     });
   });
   editor.OnLinks(
-      [this, page](const std::string& target) {
-        CallAfter([this, page, target] {
+      [this, page](const markdown::Link& link) {
+        CallAfter([this, page, link] {
           if (Contains(page) && handlers_.follow) {
-            handlers_.follow(*page, "wiki:" + target);
+            handlers_.follow(*page, (link.wiki ? "wiki:" : "") + link.target);
           }
         });
       },

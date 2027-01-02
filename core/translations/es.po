@@ -2580,6 +2580,10 @@ msgstr "Sin cuenta. Todo va cifrado y no se borra nada."
 msgid "No app could open {0}"
 msgstr "Ninguna aplicación pudo abrir {0}"
 
+#: apps/desktop/main_frame.cc
+msgid "No browser opened. The link was copied"
+msgstr "No se abrió ningún navegador. Se copió el enlace"
+
 #: apps/terminal/tui.cc
 msgid "No closed tab to reopen"
 msgstr "No hay pestañas cerradas para reabrir"

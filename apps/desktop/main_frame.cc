@@ -2118,6 +2118,12 @@ void MainFrame::OfferUnmake(const std::string& id, const std::string& origin) {
 }
 
 void MainFrame::Follow(Document& from, const std::string& target) {
+  if (markdown::IsWebAddress(target)) {
+    if (!wxLaunchDefaultBrowser(Utf(target))) {
+      CopyText(Utf(target), Tr("No browser opened. The link was copied"));
+    }
+    return;
+  }
   const View view = from.Showing();
   const auto go = [&](const LinkedNote& to) {
     Document* opened = OpenNote(to.id);
