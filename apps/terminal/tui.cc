@@ -41,6 +41,7 @@
 #include "mandua/fuzzy.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/note_history.h"
 #include "mandua/note_names.h"
 #include "mandua/note_order.h"
 #include "mandua/note_search.h"
@@ -159,6 +160,10 @@ const Event kAltA = Event::Special(
     "\x1b"
     "a");
 // Alt+Home, as terminals write it.
+// Alt with the left and right arrows.
+constexpr std::string_view kBackKey = "\x1b[1;3D";
+constexpr std::string_view kForwardKey = "\x1b[1;3C";
+
 bool IsHomeKey(const std::string& code) {
   return code == "\x1b[1;3H" || code == "\x1b\x1b[H" || code == "\x1b\x1b[1~" ||
          code == "\x1b[1;3~";
@@ -1668,6 +1673,7 @@ class Tui : public ftxui::ComponentBase {
   // Renames or moves a note or folder, which stays selected.
   // The open notes, and the closed ones, go by their new names.
   void FollowMove(const FolderMove& move) {
+    history_.Rename(move.notes);
     for (const auto& [before, after] : move.notes) {
       std::replace(closed_.begin(), closed_.end(), before, after);
       if (auto* tab = TabOf(before)) {
@@ -1759,6 +1765,7 @@ class Tui : public ftxui::ComponentBase {
         path = workspace_.Rename(item.path, name, &changed);
       }
       std::replace(closed_.begin(), closed_.end(), item.path, path);
+      history_.Rename({{item.path, path}});
       relinked = changed.size();
     }
     RevealPath(collapsed_, path);
@@ -1967,10 +1974,10 @@ class Tui : public ftxui::ComponentBase {
     }
     if (mode_ == Mode::kDate) return HandleDate(std::move(event));
     if (mode_ == Mode::kBoard && task_) {
-      const bool elsewhere = event == Event::F10 || event == kMenuKey ||
-                             event == Event::CtrlG || event == Event::CtrlP ||
-                             event == Event::CtrlB || IsHomeKey(code) ||
-                             code == "\x1bn";
+      const bool elsewhere =
+          event == Event::F10 || event == kMenuKey || event == Event::CtrlG ||
+          event == Event::CtrlP || event == Event::CtrlB || IsHomeKey(code) ||
+          code == kBackKey || code == kForwardKey || code == "\x1bn";
       if (!elsewhere) {
         // It may be closed by the key.
         const auto task = task_;
@@ -1985,14 +1992,16 @@ class Tui : public ftxui::ComponentBase {
     if (IsHomeKey(code)) return Home();
     if (code == "\x1bn") return NewTask();
     if (code == "\x1b[3;3~" || code == "\x1b\x1b[3~") return ShowTrash();
+    if (code == kBackKey) return Back();
+    if (code == kForwardKey) return Forward();
     if (mode_ == Mode::kBoard && HandleBoard(event)) return;
     if (event == kReadKey) return SwitchPreview();
     if (event == Event::CtrlP) return QuickOpen();
     if (AsksForCommands(event)) return CommandPalette();
     if (event == Event::CtrlW) return CloseCurrent();
     if (event == Event::CtrlB) return ToggleSidebar();
-    if (code == "\x1b[6;5~" || code == "\x1b[1;3C") return NextTab();
-    if (code == "\x1b[5;5~" || code == "\x1b[1;3D") return PreviousTab();
+    if (code == "\x1b[6;5~") return NextTab();
+    if (code == "\x1b[5;5~") return PreviousTab();
     if (code == "\x1b[6;6~" || code == "\x1b[1;4C") return MoveTabRight();
     if (code == "\x1b[5;6~" || code == "\x1b[1;4D") return MoveTabLeft();
     if (code == "\x1c") return SplitRight();
@@ -2047,10 +2056,12 @@ class Tui : public ftxui::ComponentBase {
   void FollowRow(std::size_t index) {
     // By value, as opening the note changes them.
     const LinkRow row = links_[index];
+    const std::string from = tab_->session.Id();
     Follow(row.target);
-    if (row.line > 0) {
-      tab_->editor->SetCursor(StartOfLine(tab_->editor->Text(), row.line));
-    }
+    if (row.line == 0) return;
+    const auto at = StartOfLine(tab_->editor->Text(), row.line);
+    if (tab_->session.Id() == from) LeaveFor(at);
+    tab_->editor->SetCursor(at);
   }
 
   // Opens the linked note, creating it if there is none. Editing goes on, and
@@ -2062,6 +2073,7 @@ class Tui : public ftxui::ComponentBase {
     const auto [id, at, created] = workspace_.OpenLink(from, target);
     query_.clear();
     const auto box = tab_->view_box;
+    if (at && id == from) LeaveFor(*at);
     Show(id);
     // Another tab has no size until it is drawn.
     tab_->view_box = box;
@@ -2443,7 +2455,6 @@ class Tui : public ftxui::ComponentBase {
 
   // Shows a place of the formatted note a few rows from the top.
   void ScrollPreview(Tab& tab, std::size_t at) {
-    using namespace ftxui;  // NOLINT(google-build-using-namespace)
     const int columns = tab.view_box.x_max - tab.view_box.x_min + 1;
     if (columns <= 0) return;
     auto above = markdown::Parse(tab.editor->Text());
@@ -2452,11 +2463,97 @@ class Tui : public ftxui::ComponentBase {
                                return block.begin && *block.begin >= at;
                              }),
                 above.end());
+    tab.scroll = RowsTo(above, columns);
+    tab.brought = {at, tab.scroll};
+  }
+
+  // The first row to show for what comes after some blocks.
+  int RowsTo(const std::vector<markdown::Block>& above, int columns) {
+    using namespace ftxui;  // NOLINT(google-build-using-namespace)
+    if (above.empty()) return 0;
     PreviewTargets targets;
     auto drawn = RenderMarkdown(above, targets, diagrams_, columns) |
                  size(WIDTH, EQUAL, columns);
     const int rows = Dimension::Fit(drawn, /*extend_beyond_screen=*/true).dimy;
-    tab.scroll = above.empty() ? 0 : std::max(rows - 2, 0);
+    return std::max(rows - 2, 0);
+  }
+
+  // The place of the formatted note that is in sight.
+  std::size_t ReadHere(Tab& tab) {
+    const int columns = tab.view_box.x_max - tab.view_box.x_min + 1;
+    if (tab.scroll == tab.brought.second || columns <= 0) {
+      return tab.brought.first;
+    }
+    const auto blocks = markdown::Parse(tab.editor->Text());
+    std::size_t first = 0;
+    std::size_t after = blocks.size();
+    while (after - first > 1) {
+      const auto middle = first + (after - first) / 2;
+      const std::vector above(
+          blocks.begin(), blocks.begin() + static_cast<std::ptrdiff_t>(middle));
+      (RowsTo(above, columns) <= tab.scroll ? first : after) = middle;
+    }
+    while (first > 0 && !blocks[first].begin) --first;
+    return blocks.empty() ? 0 : blocks[first].begin.value_or(0);
+  }
+
+  // Where the user is, if in a note.
+  std::optional<NotePlace> PlaceNow() {
+    if (tab_->session.Id().empty()) return std::nullopt;
+    const bool reads = Reading(*tab_) && !tab_->editor->Editing();
+    return PlaceIn(tab_->session.Id(), tab_->editor->Text(),
+                   reads ? ReadHere(*tab_) : tab_->editor->InSight());
+  }
+
+  // Call these before a jump, to another note or to a place of the same one.
+  // Going through the list only glances at notes.
+  void LeaveNote(bool glance = false) {
+    if (auto here = PlaceNow()) history_.Leave(std::move(*here), glance);
+  }
+  void LeaveFor(std::size_t at, bool glance = false) {
+    auto here = PlaceNow();
+    if (!here) return;
+    history_.LeaveFor(std::move(*here),
+                      PlaceIn(tab_->session.Id(), tab_->editor->Text(), at),
+                      glance);
+  }
+
+  void Back() { Return(/*forward=*/false); }
+  void Forward() { Return(/*forward=*/true); }
+
+  // Goes to the place before or after in the history.
+  void Return(bool forward) {
+    // The note that was left is right below the tasks.
+    if (mode_ == Mode::kBoard && !forward && !tab_->session.Id().empty()) {
+      return LeaveBoard();
+    }
+    if (mode_ == Mode::kBoard && !CloseTask()) return;
+    if (Editing()) tab_->editor->FinishDate();
+    if (!Save()) return;
+    status_.clear();
+    const auto now = PlaceNow();
+    const auto& root = workspace_.Root();
+    const auto to =
+        forward ? history_.Forward(now, root) : history_.Back(now, root);
+    if (!to) {
+      status_ = forward ? Tr("Nothing to go forward to")
+                        : Tr("Nothing to go back to");
+      return;
+    }
+    if (mode_ == Mode::kBoard) LeaveBoard();
+    mode_ = Editing() ? Mode::kEditor : Mode::kList;
+    const auto box = tab_->view_box;
+    if (to->id != tab_->session.Id()) OpenTab(to->id);
+    if (tab_->session.Id() != to->id) return;
+    // Another tab has no size until it is drawn.
+    if (tab_->view_box.IsEmpty()) tab_->view_box = box;
+    ShowTab();
+    // If it is as it was left, nothing moves.
+    const auto here = PlaceNow();
+    const auto at = FindPlace(tab_->editor->Text(), *to);
+    if (here && PlaceIn(to->id, tab_->editor->Text(), at).line != here->line) {
+      GoToFound(at);
+    }
   }
 
   Element PreviewView(Tab& tab, int columns) {
@@ -2542,6 +2639,7 @@ class Tui : public ftxui::ComponentBase {
     const auto at = FoundAt();
     const auto box = tab_->view_box;
     const std::string id = chosen_.path;
+    if (at && id == tab_->session.Id()) LeaveFor(*at);
     if (id != tab_->session.Id()) Open(id);
     if (tab_->session.Id() != id) return;
     // Another tab has no size until it is drawn.
@@ -3464,6 +3562,7 @@ class Tui : public ftxui::ComponentBase {
     preview_ = Editing() || tab_->beside || !preview_;
     tab_->beside = false;
     tab_->scroll = 0;
+    tab_->brought = {0, 0};
     FocusList();
   }
 
@@ -3820,8 +3919,8 @@ class Tui : public ftxui::ComponentBase {
         {"", &Tui::CloseRight, CommandId::kCloseRight, 0},
         {"", &Tui::CloseAll, CommandId::kCloseAll, 0},
         {"t", &Tui::Reopen, CommandId::kReopen, 't'},
-        {"Alt+→", &Tui::NextTab, CommandId::kNextTab, 0},
-        {"Alt+←", &Tui::PreviousTab, CommandId::kPreviousTab, 0},
+        {"Ctrl+PgDn", &Tui::NextTab, CommandId::kNextTab, 0},
+        {"Ctrl+PgUp", &Tui::PreviousTab, CommandId::kPreviousTab, 0},
         {"Alt+Shift+→", &Tui::MoveTabRight, CommandId::kMoveTabRight, 0},
         {"Alt+Shift+←", &Tui::MoveTabLeft, CommandId::kMoveTabLeft, 0},
         {"Ctrl+\\", &Tui::SplitRight, CommandId::kSplitRight, 0},
@@ -3880,6 +3979,8 @@ class Tui : public ftxui::ComponentBase {
         {"", &Tui::ToNotes, CommandId::kNotes, 0},
         {"Ctrl+G", &Tui::Tasks, CommandId::kTaskLists, 'g'},
         {"F12", &Tui::FollowLink, CommandId::kFollowLink, 0},
+        {"Alt+←", &Tui::Back, CommandId::kBack, 0},
+        {"Alt+→", &Tui::Forward, CommandId::kForward, 0},
         {"", &Tui::Reveal, CommandId::kReveal, 0},
         {"", &Tui::About, CommandId::kAbout, 0},
     };
@@ -4712,11 +4813,14 @@ class Tui : public ftxui::ComponentBase {
     LeaveBoard();
     if (mode_ == Mode::kBoard) return;
     query_.clear();
+    const bool same = due.id == tab_->session.Id();
     Show(due.id);
     if (tab_->session.Id() != due.id) return;
+    const auto at = EndOfTask(tab_->editor->Text(), due.task);
+    if (same) LeaveFor(at);
     tab_->kept = true;
     Edit();
-    tab_->editor->SetCursor(EndOfTask(tab_->editor->Text(), due.task));
+    tab_->editor->SetCursor(at);
   }
 
   // False for the keys that mean the same everywhere.
@@ -5191,6 +5295,7 @@ class Tui : public ftxui::ComponentBase {
       return SearchFor(offer.key);
     } else {
       query_.clear();
+      if (offer.at && offer.key == tab_->session.Id()) LeaveFor(*offer.at);
       Show(offer.key);
       tab_->kept = true;
       Edit();
@@ -5385,7 +5490,13 @@ class Tui : public ftxui::ComponentBase {
 
   // Shows a note, in the preview tab of the focused pane unless it has a tab
   // already. The note shown before is taken to be saved.
-  void Open(const std::string& id) {
+  void Open(const std::string& id, bool glance = false) {
+    if (id != tab_->session.Id()) LeaveNote(glance);
+    OpenTab(id);
+  }
+
+  // The same, when it is no jump.
+  void OpenTab(const std::string& id) {
     if (auto* tab = TabOf(id)) return Activate(*tab);
     auto tab = NewTab();
     if (!tab->session.Open(id)) return;
@@ -5529,6 +5640,7 @@ class Tui : public ftxui::ComponentBase {
     if (Editing()) tab_->editor->FinishDate();
     if (!Save()) return;
     if (mode_ == Mode::kFind || mode_ == Mode::kFormat) mode_ = Mode::kEditor;
+    if (&tab != tab_) LeaveNote();
     Activate(tab);
     ShowTab();
   }
@@ -5668,6 +5780,7 @@ class Tui : public ftxui::ComponentBase {
     tab->kept = true;
     if (from != nullptr) Tidy(*from);
     if (mode_ == Mode::kFind || mode_ == Mode::kFormat) mode_ = Mode::kEditor;
+    if (tab != tab_) LeaveNote();
     Activate(*tab);
     ShowTab();
   }
@@ -5702,7 +5815,7 @@ class Tui : public ftxui::ComponentBase {
       Guard([&] {
         if (TabOf(id) != nullptr) return;
         pane_ = &pane;
-        Open(id);
+        OpenTab(id);
         if (auto* tab = TabOf(id)) tab->kept = keep;
       });
     }
@@ -6010,7 +6123,7 @@ class Tui : public ftxui::ComponentBase {
   void Reload() {
     Relist();
     if (std::exchange(strayed_, false) && !chosen_.folder) {
-      return Open(chosen_.path);
+      return Open(chosen_.path, /*glance=*/true);
     }
     if (!tab_->session.Refresh()) return;
     if (tab_->session.Id().empty()) {
@@ -6028,11 +6141,13 @@ class Tui : public ftxui::ComponentBase {
                rows_[selected_].line};
     list_follow_ = true;
     const auto box = tab_->view_box;
-    if (!chosen_.folder && chosen_.path != tab_->session.Id())
-      Open(chosen_.path);
+    const bool other = chosen_.path != tab_->session.Id();
+    if (!chosen_.folder && other) Open(chosen_.path, /*glance=*/true);
     if (!Searching()) return;
     tab_->view_box = box;
-    GoToFound(FoundAt());
+    const auto at = FoundAt();
+    if (at && !other) LeaveFor(*at, /*glance=*/true);
+    GoToFound(at);
   }
 
   template <typename Action>
@@ -6056,6 +6171,7 @@ class Tui : public ftxui::ComponentBase {
   Pane* pane_;
   Tab* tab_;
   std::vector<std::string> closed_;
+  NoteHistory history_;
   // The split being resized.
   Pane* sizing_ = nullptr;
   // What is listed to insert, and the folder it is in.

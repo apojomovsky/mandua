@@ -48,6 +48,7 @@ other notes that link to it. Only wiki links count.
 Choosing one opens the note at that line. Notes open at a place in the same way for
 backlinks, headings and what was found in the text: in the source and in the
 formatted text alike, a third from the top, and without moving if it shows already.
+[*Back*](0047-back-and-forward.md) returns from there.
 
 ## Interfaces
 

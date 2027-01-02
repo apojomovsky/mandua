@@ -15,7 +15,7 @@ Tabs follow the desktop ([spec 0009](0009-desktop-workbench.md)):
 
 | Keys | Action |
 | --- | --- |
-| `Tab`, `Shift+Tab` in the list; `Alt` + right, left; `Ctrl+PageDown`, `Ctrl+PageUp` | Next, previous tab |
+| `Tab`, `Shift+Tab` in the list; `Ctrl+PageDown`, `Ctrl+PageUp` | Next, previous tab |
 | `Alt+1` … `Alt+9` | Show that tab |
 | `Alt+Shift+Right`, `Alt+Shift+Left`, `Ctrl+Shift+PageDown`, `Ctrl+Shift+PageUp` | Move the tab, up to the ends |
 | `Ctrl+W`, or `w` in the list | Close the tab, as `:q` does |
