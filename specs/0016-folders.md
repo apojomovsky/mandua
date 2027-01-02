@@ -13,7 +13,7 @@ file manager.
 
 - The sidebar shows folders holding nothing, besides those holding notes. Hidden
   files do not count. A folder with only other files, such as `assets`, stays
-  out of the way. Search results show only folders with matches.
+  out of the way. Search results are a flat list, without them.
 - *New Folder* is in the File menu, the palette, the menu of the empty sidebar
   and a button beside `+`. *New Folder Here* is in the menu of a folder. `/`
   separates nested folders.

@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "mandua/commands.h"
+#include "mandua/finder.h"
 #include "mandua/note_order.h"
 #include "mandua/pdf.h"
 #include "mandua/recent_notes.h"
@@ -230,6 +231,21 @@ class MainFrame : public wxFrame {
   void ChangeSettings();
   void RefreshSidebar();
   ListedNotes ListNotes(const std::string& query);
+  // What is searched in the list; empty if nothing is.
+  std::string Searched() const;
+  // Shows the folders, or what was found, and returns the notes in it.
+  std::vector<std::string> ShowNotes(const std::string& query);
+  // What is highlighted, counted in characters instead of bytes.
+  static std::vector<Span> Characters(const MarkedText& marked);
+  std::vector<ListItem> TreeItems(const ListedNotes& listed);
+  std::vector<ListItem> FoundItems(const std::string& query,
+                                   const std::vector<std::string>& ids);
+  // After a key in the search of the list.
+  void SearchTyped();
+  // Searches the list for something typed elsewhere.
+  void SearchFor(const wxString& query);
+  // Opens a row of the list, at the line found if it was searched.
+  void OpenRow(const ListItem& item, bool preview);
   bool HandInTree() const;
   void SortNotesBy(const NoteOrderChoice& chosen);
   void ShowCurrent();
@@ -243,6 +259,8 @@ class MainFrame : public wxFrame {
     return board_open_ || trash_open_ ? nullptr : documents_->Current();
   }
   Document* OpenNote(const std::string& id, bool preview = false);
+  // Goes to the place before or after in the history.
+  void Return(bool forward);
   std::optional<std::string> DropFolder(const ListItem& item,
                                         const wxPoint& point) const;
   void DragRow(const ListItem& item, const wxPoint& point);
@@ -384,6 +402,8 @@ class MainFrame : public wxFrame {
   void PreviousTabCommand();
   void MoveTabLeftCommand() { documents_->MoveTab(-1); }
   void MoveTabRightCommand() { documents_->MoveTab(1); }
+  void BackCommand() { Return(/*forward=*/false); }
+  void ForwardCommand() { Return(/*forward=*/true); }
   void RevealCommand();
   void ApplyFormat(markdown::Format format);
   template <markdown::Format format>
@@ -506,6 +526,9 @@ class MainFrame : public wxFrame {
     // Whether it is by date, and the note that took its place last.
     bool dated = false;
     std::string saved;
+    // What was searched, and how far the folders were scrolled before.
+    std::string query;
+    int top = 0;
   } listed_;
   bool chord_ = false;
   // After Ctrl+T, until the next key.

@@ -9,7 +9,7 @@ writing column and keyboard access to everything. Linux first, using wxWidgets.
 ## Acceptance criteria
 
 1. The sidebar shows notes as a collapsible folder tree, folders first. A search
-   box filters it by path substring or full text.
+   box shows instead [what it finds](0022-finder.md#the-list-of-notes), by path or full text.
 2. The editor shows the selected note with Markdown styling. Saving keeps the
    note's bytes, including tabs and line endings.
 3. Edits are saved automatically shortly after typing stops, when switching

@@ -93,7 +93,7 @@ class DatePicker {
   /** @brief Where the keyboard is. */
   enum class Part { kList, kCalendar, kTime, kRemind };
 
-  /** @brief Opens it with today chosen.
+  /** @brief Opens it with the day of the task chosen, or today if it has none.
    * @param now The time of the device.
    * @param before When the task is due until now, whose time is kept.
    */
@@ -237,7 +237,8 @@ class DatePicker {
    */
   void Select(std::size_t index);
 
-  /** @brief Chooses another row, around the ends.
+  /** @brief Chooses another row, around the ends. From the day of the task it
+   * goes to the first one, or to the last one.
    * @param delta Rows to move.
    */
   void Step(int delta);

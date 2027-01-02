@@ -142,6 +142,15 @@ class Workspace {
       std::string_view query, std::size_t limit,
       const std::function<bool(const std::string&)>& skip);
 
+  /** @brief Reads notes from the index; see SearchIndex::Read.
+   * @param ids Notes to read.
+   * @param use Receives the place of each in `ids` and its text.
+   * @throws std::runtime_error if notes or the index cannot be read.
+   */
+  void ReadIndexed(
+      const std::vector<std::string>& ids,
+      const std::function<void(std::size_t, const std::string&)>& use);
+
   /** @brief Lists what the sidebar shows: every note and empty folder.
    * @return Entries for BuildTree, where empty folders end in `/`.
    * @throws std::runtime_error if the directory cannot be read.
@@ -149,6 +158,8 @@ class Workspace {
   [[nodiscard]] std::vector<std::string> Tree() const;
 
   /** @brief Lists what the sidebar shows, in the order that was chosen.
+   *
+   * What was searched is in no folder; SearchRows() says what to show of it.
    * @param query What was searched there, as for Notes(); empty lists all, as
    *   Tree() does.
    * @param order Order to follow.

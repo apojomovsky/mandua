@@ -12,10 +12,6 @@
 namespace mandua::sync {
 namespace {
 
-// Folder of the private keys, among the secrets of the user.
-constexpr const char* kKeys = "devices";
-// Setting of the folder.
-constexpr const char* kDevice = "device";
 constexpr std::size_t kIdBytes = 16;
 
 }  // namespace
@@ -45,21 +41,21 @@ Receiver ReceiverOf(const Self& self) {
 }
 
 std::optional<Self> FindSelf(const State& state, std::string_view vault_id) {
-  const auto name = state.Setting(kDevice);
-  const auto json = name ? ReadSecret(kKeys, *name) : std::nullopt;
+  const auto name = state.Setting(kDeviceSetting);
+  const auto json = name ? ReadSecret(kDeviceKeys, *name) : std::nullopt;
   if (!json || json->value("vault_id", "") != vault_id) return std::nullopt;
   return FromSeed(Unhex(json->value("seed", "")));
 }
 
 void KeepSelf(State& state, std::string_view vault_id,
               const std::string& seed) {
-  const auto before = state.Setting(kDevice);
+  const auto before = state.Setting(kDeviceSetting);
   const auto name = NewSecretName();
-  WriteSecret(kKeys, name, {{"vault_id", vault_id}, {"seed", Hex(seed)}});
-  state.Set(kDevice, name);
+  WriteSecret(kDeviceKeys, name, {{"vault_id", vault_id}, {"seed", Hex(seed)}});
+  state.Set(kDeviceSetting, name);
   // The others do not know the new one yet.
   state.Drop("checked_in");
-  if (before) RemoveSecret(kKeys, *before);
+  if (before) RemoveSecret(kDeviceKeys, *before);
 }
 
 Self MakeSelf(State& state, std::string_view vault_id) {

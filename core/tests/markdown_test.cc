@@ -224,3 +224,45 @@ TEST_CASE("markdown: the date of a task is named in full") {
   CHECK(text("- [ ] Pay `due:2027-01-01`") == "Pay due:2027-01-01");
   CHECK(text("- [ ] Pay due:soon") == "Pay due:soon");
 }
+
+TEST_CASE("the link around a place is found, with or without brackets") {
+  const auto at = [](const std::string& source, const std::string& place) {
+    const auto link = mandua::markdown::LinkAt(source, source.find(place));
+    return link ? (link->wiki ? "wiki " : "") + link->target : std::string();
+  };
+  const std::string line =
+      "see [the **big** site](https://a.org/x_(y)?a=1&b=2 \"A\") or "
+      "https://b.org/c, [[Plan|it]] and [b](b.md).\n";
+  for (const char* place : {"[the", "the", "big", "site", "a.org", "b=2"}) {
+    CAPTURE(place);
+    CHECK(at(line, place) == "https://a.org/x_(y)?a=1&b=2");
+  }
+  CHECK(at(line, "b.org") == "https://b.org/c");
+  CHECK(at(line, "Plan") == "wiki Plan");
+  CHECK(at(line, "b.md") == "b.md");
+  for (const char* place : {"see", " or", ", [[", " and", ".\n"}) {
+    CAPTURE(place);
+    CHECK(at(line, place).empty());
+  }
+  CHECK(at("<https://a.org>", "a.org") == "https://a.org");
+  CHECK(at("[a][r]\n\n[r]: https://a.org\n", "r]") == "https://a.org");
+  CHECK(at("| a |\n|---|\n| [b](https://c.org) |\n", "b]") == "https://c.org");
+  // Code and images are not links.
+  CHECK(at("`https://a.org`", "a.org").empty());
+  CHECK(at("```\nhttps://a.org\n```\n", "a.org").empty());
+  CHECK(at("![a](https://a.org/b.png)", "a.org").empty());
+  CHECK(at("", "").empty());
+}
+
+TEST_CASE("only http and https are given to a browser") {
+  using mandua::markdown::IsWebAddress;
+  CHECK(IsWebAddress("https://a.org"));
+  CHECK(IsWebAddress("HTTP://a.org/b?c#d"));
+  for (const char* other :
+       {"", "https://", "file:///etc/passwd", "javascript:alert(1)",
+        "mailto:ana@example.org", "https.md", "-https://a.org",
+        "https://a.org/b c", "https://a.org/\n"}) {
+    CAPTURE(other);
+    CHECK_FALSE(IsWebAddress(other));
+  }
+}

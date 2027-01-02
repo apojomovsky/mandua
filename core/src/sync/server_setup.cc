@@ -150,15 +150,9 @@ Ssh::Place ReadPlace(const ServerPlace& typed) {
         ServerProblem::kNotLetIn,
         Tr("Type the user and the password that you have in that computer"));
   }
+  place.anew = typed.anew;
+  if (place.anew) Ssh::ForgetKey(place);
   return place;
-}
-
-// As in "https://192.0.2.50:8787".
-std::string HostOf(const std::string& url) {
-  const auto start = url.find("://");
-  if (start == std::string::npos) return {};
-  const auto from = start + 3;
-  return url.substr(from, url.find_first_of(":/", from) - from);
 }
 
 int PortOf(const std::string& url) {

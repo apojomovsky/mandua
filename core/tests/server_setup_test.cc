@@ -454,6 +454,29 @@ TEST_CASE("what fails in the other computer changes nothing here", "[sync]") {
   if (held) CHECK(Read(far.Data() / "server.sqlite") == "of somebody");
 }
 
+TEST_CASE("only the key of a computer installed anew is forgotten", "[sync]") {
+  const Far far;
+  const TemporaryDirectory computer;
+  const auto known = mandua::CurrentPlaces().state / "known_hosts";
+  WriteTo(known,
+          "192.0.2.50 ssh-ed25519 old\n192.0.2.5 ssh-ed25519 other\n"
+          "[192.0.2.50]:2222 ssh-ed25519 third\n192.0.2.50 ssh-rsa old\n");
+  Serve(computer.Path()).reset();
+  ServerSetup setup(computer.Path(), {}, kCheap, far.Options());
+  setup.Install({"192.0.2.50", "ana", "wrong"});
+  Wait(setup);
+  CHECK(Read(known).find("old") != std::string::npos);
+  CHECK(far.Log().find(".ssh/known_hosts") != std::string::npos);
+  setup.Install({"192.0.2.50", "ana", "wrong", true});
+  Wait(setup);
+  CHECK(Read(known) ==
+        "192.0.2.5 ssh-ed25519 other\n[192.0.2.50]:2222 ssh-ed25519 third\n");
+  const auto log = far.Log();
+  const auto last = log.rfind("UserKnownHostsFile");
+  CHECK(log.find(".ssh/known_hosts", last) == std::string::npos);
+  fs::remove(known);
+}
+
 TEST_CASE("giving up leaves both computers as they were", "[sync]") {
   const Far far;
   const TemporaryDirectory computer;

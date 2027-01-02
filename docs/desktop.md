@@ -25,7 +25,8 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Ctrl+Shift+P`, `F1` | Find a command by some letters of its name, and run it |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
-| `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
+| `F12`, `Ctrl+]`, `Ctrl+click` | Follow the link; a web address opens in the browser |
+| `Alt+←`, `Alt+→` | Back to the place you came from, as after a link or a search, and forward again; closed notes open again |
 | `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, tables, ticking a task and more. The letters are shown below |
 | `Tab`, `Shift+Tab` | In a list, move an item in or out, with what is below it; outside the text, go to the next or previous part of the window |
 | `Shift+F10` or the menu key | Menu of the selected note, folder or task |
@@ -38,10 +39,10 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Alt+V`, `Ctrl+K V` | Show the formatted note beside the source |
 | `Ctrl+F` | Find in the note; `Enter` next, `Shift+Enter` previous |
 | `Ctrl+H` | Replace in the note: one match, or all of them at once, which one `Ctrl+Z` undoes |
-| `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result |
+| `Ctrl+Shift+F` | Search all notes; `Enter` opens the first result where it was found |
 | `Ctrl+W`, `Ctrl+Shift+W` | Close this tab; `Ctrl+K Ctrl+W` closes all |
 | `Ctrl+Shift+T` | Reopen a closed tab |
-| `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab; also `Alt+Right`, `Alt+Left`, `Ctrl+Tab`, and `Alt+1` to `9` |
+| `Ctrl+PageDown`, `Ctrl+PageUp` | Next and previous tab; also `Ctrl+Tab`, `Ctrl+Shift+Tab`, and `Alt+1` to `9` |
 | `Ctrl+Shift+PageDown`, `Ctrl+Shift+PageUp` | Move the tab to the right or left; also `Alt+Shift` with the arrows |
 | `Ctrl+Shift+C`, `Ctrl+Shift+V` | Copy and paste, as in a terminal; also without `Shift` |
 | `Ctrl+\` | Split to the right |
@@ -52,7 +53,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Ctrl+Shift+D` | Move the open note to the trash; *Undo* at the bottom brings it back |
 | `Alt+Delete` | [The trash](files.md#the-trash) |
 | `Ctrl+,` | Settings |
-| `Esc` | Leave search or find, or dismiss a notice |
+| `Esc` | Leave search, back to the folders as they were, leave find, or dismiss a notice |
 | `Ctrl+Q` | Save and quit |
 
 *Export to PDF* in the File menu [makes a file to share](writing.md#exporting-to-pdf).

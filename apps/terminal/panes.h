@@ -45,6 +45,9 @@ struct Tab {
   ftxui::Box end_box{0, -1, 0, -1};
   /** @brief First row of the rendered note that shows. */
   int scroll = 0;
+  /** @brief Byte that it was last brought to, and the row that was then first.
+   */
+  std::pair<std::size_t, int> brought{0, 0};
   /** @brief Whether the tab stays, instead of being taken by the next note. */
   bool kept = false;
   /** @brief Whether the rendered note shows beside its source. */

@@ -174,6 +174,28 @@ done
 key shift+Tab Return
 eventually grep -qx https://github.com/apojomovsky/mandua "$work/browsed"
 key Escape
+
+# An address in a note opens with Ctrl and a click, or with the key of links.
+# Only those of the web do.
+click 1 500 400
+key ctrl+a
+text "https://example.org/click"
+xdotool mousemove 420 160 keydown ctrl
+sleep 0.3
+shot address
+xdotool click 1 keyup ctrl
+eventually grep -qx https://example.org/click "$work/browsed"
+key ctrl+a
+text "[a page](https://example.org/key)"
+key Left Left F12
+eventually grep -qx https://example.org/key "$work/browsed"
+key ctrl+a
+text "[a file](file:///etc/hosts)"
+key Left Left F12
+sleep 0.5
+if grep -q hosts "$work/browsed"; then fail "a file was opened"; fi
+[ "$(xclip -selection clipboard -o)" = file:///etc/hosts ] ||
+  fail "the other link was not copied"
 quit
 
 # Without a proxy or a container, paths are those of the notes.

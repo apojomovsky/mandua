@@ -34,10 +34,8 @@
 #include "desktop/table_dialog.h"
 
 namespace mandua::gui {
-namespace {
 
-// What is highlighted, counted in characters instead of bytes.
-std::vector<Span> Characters(const MarkedText& marked) {
+std::vector<Span> MainFrame::Characters(const MarkedText& marked) {
   std::vector<Span> marks;
   for (const auto& mark : marked.marks) {
     marks.push_back({Utf(marked.text.substr(0, mark.begin)).size(),
@@ -45,8 +43,6 @@ std::vector<Span> Characters(const MarkedText& marked) {
   }
   return marks;
 }
-
-}  // namespace
 
 wxString MainFrame::Title(const Command& command) {
   return Tr(CommandTitle(command.id));
@@ -151,6 +147,8 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kTaskLists, kInMenu, &MainFrame::TasksCommand},
       {CommandId::kTrashView, kInMenu, &MainFrame::TrashViewCommand},
       {CommandId::kFollowLink, kInMenu, &MainFrame::FollowLinkCommand},
+      {CommandId::kBack, kInMenu, &MainFrame::BackCommand},
+      {CommandId::kForward, kInMenu, &MainFrame::ForwardCommand},
       {CommandId::kNextTab, kElsewhere, &MainFrame::NextTabCommand},
       {CommandId::kPreviousTab, kElsewhere, &MainFrame::PreviousTabCommand},
       {CommandId::kMoveTabLeft, kElsewhere, &MainFrame::MoveTabLeftCommand},
@@ -554,8 +552,8 @@ void MainFrame::FollowLinkCommand() {
   auto* document = Editable();
   if (document == nullptr) return;
   Editor& editor = document->Text();
-  if (const auto target = editor.LinkAt(editor.GetCurrentPos())) {
-    Follow(*document, "wiki:" + *target);
+  if (const auto link = editor.LinkAt(editor.GetCurrentPos())) {
+    Follow(*document, (link->wiki ? "wiki:" : "") + link->target);
   } else {
     Report(Tr("No link at the cursor"));
   }
@@ -793,6 +791,10 @@ void MainFrame::OpenPalette(const wxString& initial) {
       }
       items.push_back(std::move(item));
     }
+    if (finder->MoreTexts()) {
+      items.push_back({ListItem::Kind::kMore, query,
+                       Tr("There are more: see all in the list"), "", 0, true});
+    }
     if (!finder->Exists(query.utf8_string()) &&
         !query.Strip(wxString::both).empty()) {
       items.push_back({ListItem::Kind::kCreate, query,
@@ -824,9 +826,11 @@ void MainFrame::OpenPalette(const wxString& initial) {
     if (const Command* command = CommandNamed(choice->key)) Run(*command);
   } else if (choice->kind == ListItem::Kind::kCreate) {
     CreateNote(choice->key.utf8_string());
+  } else if (choice->kind == ListItem::Kind::kMore) {
+    return SearchFor(choice->key);
   } else if (auto* document = OpenNote(choice->key.utf8_string());
              document != nullptr && choice->at) {
-    document->GoTo(*choice->at);
+    documents_->GoTo(*document, *choice->at);
   }
   // It was chosen, however soon it is left.
   if (!commands) visits_.Keep();

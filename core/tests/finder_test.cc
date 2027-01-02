@@ -146,6 +146,21 @@ TEST_CASE("finder: a match far into a long line is still seen") {
   CHECK(Marked(found[0].line) == "needle");
 }
 
+TEST_CASE("finder: it says when the text of more notes has the words") {
+  TemporaryDirectory temporary;
+  mandua::Workspace notes(temporary.Path());
+  for (int i = 0; i < 20; ++i) Write(notes, std::to_string(i), "a road\n");
+  Finder all(notes, "");
+  CHECK(all.Find("road").size() == 20);
+  CHECK_FALSE(all.MoreTexts());
+  Write(notes, "another", "a road\n");
+  Finder some(notes, "");
+  CHECK(some.Find("road").size() == 20);
+  CHECK(some.MoreTexts());
+  CHECK(some.Find("another").size() == 1);
+  CHECK_FALSE(some.MoreTexts());
+}
+
 TEST_CASE("finder: without a query, notes used lately come first") {
   TemporaryDirectory temporary;
   mandua::Workspace notes(temporary.Path());

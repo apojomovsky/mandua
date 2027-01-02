@@ -438,6 +438,12 @@ std::vector<SetupPanel::Control> SetupPanel::ServerControls(
           Become(Purpose::kConnect);
         }));
       }
+      if (state.problem == sync::ServerProblem::kOtherKey) {
+        controls.push_back(button(Tr("It Was Installed Anew"), [this] {
+          server_->Install(
+              {server_host_, server_user_, server_password_, /*anew=*/true});
+        }));
+      }
       controls.push_back(button(Tr("What Do I Need?"), [this] {
         explaining_ = true;
         scroll_ = 0;
@@ -464,6 +470,8 @@ void SetupPanel::SubmitServer() {
     case ServerStep::kRecovery:
       return saved_ ? server_->ConfirmSaved() : Leave();
     case ServerStep::kPlace:
+      // It may fail before this is drawn again, and then begins at the top too.
+      server_step_ = ServerStep::kWorking;
       return server_->Install({server_host_, server_user_, server_password_});
     case ServerStep::kWorking:
     case ServerStep::kDone:

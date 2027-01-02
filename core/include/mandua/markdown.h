@@ -138,6 +138,29 @@ void MarkMissing(std::vector<Block>& blocks,
 [[nodiscard]] std::optional<std::size_t> FindHeading(std::string_view source,
                                                      std::string_view heading);
 
+/** @brief Where a link leads. */
+struct Link {
+  /** @brief Its target, as written. */
+  std::string target;
+  /** @brief Whether it is that of a `[[wiki link]]`. */
+  bool wiki = false;
+};
+
+/** @brief Finds the link around a place, ignoring code: between brackets, or an
+ * address alone.
+ * @param source Note contents.
+ * @param at Byte offset.
+ * @return The link, or an empty optional.
+ */
+[[nodiscard]] std::optional<Link> LinkAt(std::string_view source,
+                                         std::size_t at);
+
+/** @brief Tells whether a browser can be given a link.
+ * @param target Link as written.
+ * @return True only for http and https.
+ */
+[[nodiscard]] bool IsWebAddress(std::string_view target);
+
 /** @brief Gets the heading that a relative link names.
  * @param target Link as written, possibly percent-encoded.
  * @return What follows its `#`; empty if nothing does.

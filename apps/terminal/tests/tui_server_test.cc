@@ -86,12 +86,21 @@ TEST_CASE("an always-on device is set up from the terminal app", "[sync]") {
   Type(*panel, "192.0.2.50");
   Type(*panel, "wrong");
   Type(*panel, "river stone");
+  // The answer may come before the panel is drawn again.
+  const auto until =
+      std::chrono::steady_clock::now() + std::chrono::seconds(20);
+  while (setup->State().busy && std::chrono::steady_clock::now() < until) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
   REQUIRE(Says(*panel, "did not let you in"));
   CHECK(Shown(*panel).find("river stone") == std::string::npos);
 
   panel->OnEvent(Event::Tab);
   for (int i = 0; i < 5; ++i) panel->OnEvent(Event::Backspace);
-  Type(*panel, "ana");
+  for (const char c : {'a', 'n', 'a'}) panel->OnEvent(Event::Character(c));
+  // It was typed in its field.
+  REQUIRE(Shown(*panel).find("wrong") == std::string::npos);
+  panel->OnEvent(Event::Return);
   panel->OnEvent(Event::Return);
   REQUIRE(Says(*panel, "Setting up 192.0.2.50"));
   CHECK(Says(*panel, "Looking for it"));

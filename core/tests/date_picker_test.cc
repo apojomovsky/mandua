@@ -125,10 +125,10 @@ TEST_CASE("date picker: the calendar moves by days, weeks and months") {
 TEST_CASE("date picker: the time is kept unless another is typed") {
   DatePicker picker(kNow, Due{*ReadDay("2026-12-20"), DayTime(21 * 60)});
   CHECK(picker.Time() == "21:00");
-  CHECK(Written(picker) == "2026-12-29 21:00");
+  CHECK(Written(picker) == "2026-12-20 21:00");
   // The field may say again what it has.
   picker.SetTime("21:00");
-  CHECK(Written(picker) == "2026-12-29 21:00");
+  CHECK(Written(picker) == "2026-12-20 21:00");
   // A new time alone keeps the day of the task.
   picker.SetTime("8");
   CHECK(Written(picker) == "2026-12-20 08:00");
@@ -149,6 +149,30 @@ TEST_CASE("date picker: the time is kept unless another is typed") {
   CHECK(Written(picker) == "2026-12-20 19:00");
   picker.SetQuery("no date");
   CHECK(Written(picker) == "no date");
+}
+
+TEST_CASE("date picker: it begins on the date that the task has") {
+  const Due due{*ReadDay("2027-03-15"), DayTime(21 * 60),
+                ReadReminds("remind:1h")};
+  DatePicker picker(kNow, due);
+  CHECK(Written(picker) == "2027-03-15 21:00");
+  CHECK(picker.Answer()->due->reminds == due.reminds);
+  CHECK(picker.Chosen() == due.day);
+  CHECK(picker.Month() == due.day);
+  CHECK_FALSE(picker.Listed());
+  // The list begins at its first row, or at its last one backwards.
+  picker.Step(1);
+  CHECK(Written(picker) == "2026-12-29 21:00");
+  picker.Step(1);
+  CHECK(Written(picker) == "2026-12-30 21:00");
+  // Erasing what was typed goes back to it.
+  picker.SetQuery("fri");
+  picker.SetQuery("");
+  CHECK(Written(picker) == "2027-03-15 21:00");
+  picker.Step(-1);
+  CHECK(Written(picker) == "no date");
+  // That of today is in the list.
+  CHECK(DatePicker(kNow, Due{kNow.day}).Listed());
 }
 
 TEST_CASE("date picker: the usual times are chosen and taken off") {

@@ -69,7 +69,7 @@ GUI_RUN = docker run --rm --init --tmpfs /tmp:exec,mode=1777 \
 	$(DOCKER_OPTIONS) -e LANG=C.UTF-8 \
 	-e NO_AT_BRIDGE=1 -e GTK_CSD=0 $(CHECKING) $(IMAGE) timeout 180 xvfb-run -a -s "-screen 0 1280x800x24"
 
-.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test always-on-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-server gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sketches sync-test android-image android-native android android-apk android-bundle android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test protocol-test lint texts format format-staged format-test tidy docs check clean FORCE
+.PHONY: windows-image windows-trial windows-tests help install uninstall program-test print-image print-images image bootstrap configure build run tui gui mcp-config sync sync-setup server-image server server-test $(SERVER_COMMANDS) agent-image agent-install agent-uninstall agent-test always-on-test install-test gui-test gui-smoke $(GUI_SMOKE) gui-finder gui-history gui-search gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-server gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES) sketches sync-test android-image android-native android android-apk android-bundle android-reset android-check android-unit-test android-phone-test android-phone-alone android-phone-reminders android-phone-editor android-phone-connected pictures pictures-desktop pictures-terminal pictures-phone release release-test release-files-test release-publish test coverage memory-test protocol-test lint texts format format-staged format-test tidy docs check clean FORCE
 help:
 	@printf '%s\n' 'install    Install the program for this user (PREFIX=dir, default ~/.local)' \
 	  'uninstall  Remove it, keeping notes and preferences' \
@@ -167,8 +167,12 @@ configure: .build/build.ninja
 	  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	@touch $@
 
+# Whoever only installs does not wait for the tests. Those that stage.sh takes, with their libraries.
+INSTALLED = mandua mandua-tui mandua-gui mandua-pdf mandua-mcp mandua-server mandua-remind
+ONLY = $(if $(filter-out install,$(MAKECMDGOALS)),,--target $(INSTALLED))
+
 build: configure
-	$(DOCKER_RUN) cmake --build .build
+	$(DOCKER_RUN) cmake --build .build $(ONLY)
 
 # The app asks the file manager through a proxy that forwards nothing else.
 gui: build
@@ -331,7 +335,7 @@ memory-test: configure | .build/passwd
 	  ctest --test-dir $(MEMORY) --output-on-failure --no-tests=error -j8 -LE time \
 	  -E 'is fast$$|reminders with no app open' || failed=1; \
 	$(MAKE) --no-print-directory -k -j4 PROGRAMS=$(MEMORY) CHECKING='$(MEMORY_OPTIONS)' \
-	  $(GUI_SMOKE) $(GUI_FOLDERS) $(GUI_PANES) gui-finder gui-sync gui-tables gui-tasks gui-task-open gui-trash || failed=1; \
+	  $(GUI_SMOKE) $(GUI_FOLDERS) $(GUI_PANES) gui-finder gui-history gui-search gui-sync gui-tables gui-tasks gui-task-open gui-trash || failed=1; \
 	for report in $(MEMORY)/reports/*; do [ ! -f "$$report" ] || { cat "$$report"; failed=1; }; done; \
 	[ -z "$$failed" ]
 
@@ -391,7 +395,7 @@ tidy: configure
 # Each part has its own container and display, so they run side by side.
 gui-test: build
 	@rm -rf .build/screenshots
-	@$(MAKE) --no-print-directory -j16 $(GUI_SMOKE) gui-finder gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-server gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
+	@$(MAKE) --no-print-directory -j16 $(GUI_SMOKE) gui-finder gui-history gui-search gui-sync gui-format gui-code gui-diagrams gui-reading gui-pictures gui-scroll gui-spanish gui-export gui-tables gui-tasks gui-task-open gui-places gui-welcome gui-menus gui-buttons gui-title gui-names gui-phone gui-server gui-trash gui-tray gui-login gui-reminders $(GUI_FOLDERS) $(GUI_PANES)
 
 # Nothing is checked here, so it is no part of gui-test.
 sketches: configure
@@ -407,6 +411,12 @@ $(GUI_SMOKE): gui-smoke-%:
 
 gui-finder:
 	$(GUI_RUN) sh apps/desktop/tests/gui_finder.sh $(PROGRAMS)/mandua-gui .build/screenshots/finder
+
+gui-history:
+	$(GUI_RUN) sh apps/desktop/tests/gui_history.sh $(PROGRAMS)/mandua-gui .build/screenshots/history
+
+gui-search:
+	$(GUI_RUN) sh apps/desktop/tests/gui_search.sh $(PROGRAMS)/mandua-gui .build/screenshots/search
 
 gui-sync:
 	$(GUI_RUN) sh apps/desktop/tests/gui_sync.sh $(PROGRAMS)/mandua-gui .build/screenshots/sync \

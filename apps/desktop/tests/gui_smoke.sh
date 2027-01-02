@@ -266,17 +266,17 @@ key ctrl+s
 grep -q "lastbefore" "$notes/beta.md" || fail "the tab did not move to the end"
 # The arrows do the same with Alt.
 key alt+shift+Left alt+shift+Left alt+shift+Left
-key alt+Right alt+Left
+key ctrl+Next ctrl+Prior
 key ctrl+End
 text "arrows"
 key ctrl+s
 grep -q "lastbeforearrows" "$notes/beta.md" || fail "Alt and the arrows left the tab"
-key alt+Right
+key ctrl+Tab
 key ctrl+End
 text "beside"
 key ctrl+s
-if grep -q "beside" "$notes/beta.md"; then fail "Alt+Right did not change tab"; fi
-key alt+Left
+if grep -q "beside" "$notes/beta.md"; then fail "Ctrl+Tab did not change tab"; fi
+key ctrl+shift+Tab
 key alt+shift+Right alt+shift+Right alt+shift+Right
 key alt+3
 key ctrl+End

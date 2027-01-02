@@ -18,7 +18,7 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `M` | Move the note to a folder, found by some letters or new; `u` right after moves it back |
 | `Space` | Mark the note, or not; `M` and `d` then act on all the marked ones, and `Esc` leaves none |
 | `c` | Copy the note |
-| `/` | Search all notes; `Enter` keeps the filter, `Esc` clears it |
+| `/` | Search all notes; `Enter` opens the one selected where it was found, `Esc` goes back to the folders |
 | `d` | Move a note or folder to the trash; only a folder asks first |
 | `u` | Restore what was last moved to the trash; again, the one before |
 | `D`, `Alt+Delete` | [The trash](files.md#the-trash) |
@@ -26,11 +26,12 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `z` | Show the diagrams and wide tables of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `F12`, `Ctrl+]` | In the editor, follow the link at the cursor |
+| `Alt+←`, `Alt+→` | Back to the place you came from, as after a link or a search, and forward again; closed notes open again |
 | `g`, `Ctrl+G` | [*Tasks*](writing.md#tasks-and-lists): your lists, and what is due |
 | `Alt+Home` | *Home*: what is due, and the last notes |
 | `Alt+N` | New task, from anywhere |
 | `,` | Settings: language, Vim mode, theme, accent colour and more |
-| `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
+| `Tab`, `Shift+Tab` | Next and previous tab; `Ctrl+PageDown`, `Ctrl+PageUp` or `Alt` with `1` to `9` while editing |
 | `Alt+Shift` with `→` `←` | Move the tab; also `Ctrl+Shift+PageDown` and `PageUp` |
 | `w`, `Ctrl+W` | Close the tab |
 | `t` | Reopen the last closed tab |

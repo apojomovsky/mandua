@@ -16,6 +16,9 @@ struct Served {
 
 /** @brief Returns how this computer reaches its own server. */
 std::string UrlHere(int port);
+/** @brief Returns the name or address in the URL of a server, as 192.0.2.50 in
+ * `https://192.0.2.50:8787`. */
+std::string HostOf(const std::string& url);
 /** @brief Returns the folder of data called @p name. */
 std::filesystem::path ServedData(const std::string& name);
 /** @brief Returns what serves @p root in this computer, used or not. */

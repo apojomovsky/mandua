@@ -1113,6 +1113,18 @@ class Model(
         if (_devices.value != null) _devices.value = now
     }
 
+    fun leaveDevices(anyway: Boolean) = change {
+        val now = core { leaveDevices(anyway) }
+        if (_devices.value != null) _devices.value = now
+    }
+
+    /** This phone was disconnected. */
+    fun left() = change {
+        say(tr("This device is disconnected. Its notes are still here."), lasting = true)
+        core { requestSync() }
+        readSync()
+    }
+
     fun endDevices() = change {
         _devices.value = null
         core { endDevices() }

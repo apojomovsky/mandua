@@ -16,6 +16,8 @@
 
 #include "mandua/dates.h"
 #include "mandua/places.h"
+#include "mandua/sync/home_server.h"
+#include "mandua/sync/sync.h"
 
 #include "sync/changes.h"
 #include "sync/crypto.h"
@@ -38,6 +40,8 @@ constexpr const char* kKept = "devices";
 // Kinds of statements: a device about itself, and any about the name of one.
 constexpr const char* kCard = "device";
 constexpr const char* kName = "name";
+// In the card of a device that disconnected itself.
+constexpr const char* kLeft = "left";
 // How each form is written, in the order of DeviceForm.
 constexpr const char* kForms[] = {"computer", "phone", "tablet"};
 constexpr std::int64_t kBetweenCheckIns = 3600;
@@ -223,8 +227,10 @@ std::int64_t RevisionOf(Remote& remote, const std::string& record) {
   return 0;
 }
 
-// Writes the card of this device, keeping since when it is here.
-void Announce(Remote& remote, const VaultKey& key, const Self& self) {
+// Writes the card of this device, keeping since when it is here. Returns
+// whether it could.
+bool Announce(Remote& remote, const VaultKey& key, const Self& self,
+              bool leaves = false) {
   const auto record = RecordId(key, kCard, self.id);
   const auto now = Seconds(Clock::now());
   for (int attempt = 0; attempt < kAttempts; ++attempt) {
@@ -244,19 +250,29 @@ void Announce(Remote& remote, const VaultKey& key, const Self& self) {
         }
       }
     }
-    const Json card = {{"kind", kCard},
-                       {"about", self.id},
-                       {"count", count + 1},
-                       {"name", Clean(CurrentPlaces().device_name)},
-                       {"system", CurrentPlaces().device_system},
-                       {"form", Text(CurrentPlaces().device_form)},
-                       {"joined", joined},
-                       {"seen", now}};
+    Json card = {{"kind", kCard},
+                 {"about", self.id},
+                 {"count", count + 1},
+                 {"name", Clean(CurrentPlaces().device_name)},
+                 {"system", CurrentPlaces().device_system},
+                 {"form", Text(CurrentPlaces().device_form)},
+                 {"joined", joined},
+                 {"seen", now}};
+    if (leaves) card[kLeft] = true;
     if (remote.PutRecord(record, revision,
                          Seal(key, record, Write(self, key, card)))) {
-      return;
+      return true;
     }
   }
+  return false;
+}
+
+// Only the device itself signs its card, so nobody else can say it.
+bool SaysItLeft(const VaultKey& key, const Statements& statements,
+                const std::string& id) {
+  const auto* card = Find(statements, RecordId(key, kCard, id));
+  return card != nullptr && card->body.contains(kLeft) &&
+         card->body[kLeft] == true;
 }
 
 }  // namespace
@@ -272,7 +288,11 @@ void CheckIn(const std::filesystem::path& root, Remote& remote,
     const auto passed = now - std::strtoll(before->c_str(), nullptr, 10);
     if (passed >= 0 && passed < kBetweenCheckIns) return;
   }
-  if (remote.ListRecords()) Announce(remote, key, *self);
+  if (remote.ListRecords()) {
+    Announce(remote, key, *self);
+    auto latest = key;
+    RemoveWhoLeft(root, remote, latest);
+  }
   state.Set(kCheckedIn, std::to_string(now));
 }
 
@@ -365,6 +385,54 @@ VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
   }
   throw std::runtime_error(
       Tr("Your always-on device is busy; try again in a while"));
+}
+
+void LeaveDevices(const std::filesystem::path& root, Remote& remote,
+                  const VaultKey& key) {
+  auto latest = key;
+  // The app may be doing it, and then once more is quick.
+  for (int attempt = 0;; ++attempt) {
+    try {
+      static_cast<void>(Synchronize(root, remote, latest));
+      break;
+    } catch (const Busy&) {
+      if (attempt == kAttempts * kAttempts) throw;
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+  }
+  CatchUp(root, remote, latest);
+  const auto self = FindSelf(State(root), key.vault_id);
+  // Without an identity the others never knew it.
+  if (self && remote.ListRecords() && !Announce(remote, latest, *self, true)) {
+    throw std::runtime_error(
+        Tr("Your always-on device is busy; try again in a while"));
+  }
+  Disconnect(root);
+}
+
+void RemoveWhoLeft(const std::filesystem::path& root, Remote& remote,
+                   VaultKey& key) {
+  const auto self = FindSelf(State(root), key.vault_id);
+  if (!self) return;
+  const auto ours = Ours(remote, key);
+  const auto statements = Read(remote, key, ours);
+  if (!statements) return;
+  for (const auto& [id, membership] : ours) {
+    if (id == self->id || !SaysItLeft(key, *statements, id)) continue;
+    key = RemoveDevice(root, remote, key, id);
+  }
+}
+
+std::string DepartureHelp(const std::filesystem::path& root) {
+  auto help =
+      Tr("Its notes stay here, and those of your other devices stay there, but "
+         "changes no longer pass between them. You can connect it again "
+         "whenever you want.");
+  if (SharesItself(root)) {
+    help += ' ' + Tr("The others get their changes from this computer, so they "
+                     "stop too, until you connect them to another one.");
+  }
+  return help;
 }
 
 std::optional<std::vector<Device>> ListDevices(
@@ -461,12 +529,11 @@ std::string DeviceLabel(const Device& device, Clock::time_point now) {
          SeenLabel(device, now);
 }
 
-std::string DeviceListNote(const DeviceListState& state,
-                           Clock::time_point now) {
-  if (state.busy) return Tr("Looking for changes…");
-  if (!state.unreachable) {
-    return state.error.empty() ? Tr("Up to date") : state.error;
-  }
+namespace {
+
+// That nothing answers, and since when the list is.
+std::string UnreachableNote(const DeviceListState& state,
+                            Clock::time_point now) {
   if (!state.known) {
     return Tr(
         "Your always-on device cannot be reached. The others will "
@@ -484,6 +551,24 @@ std::string DeviceListNote(const DeviceListState& state,
   }
   return Tr("Your always-on device cannot be reached. This is the list of {0}.",
             LongDay(known.day));
+}
+
+}  // namespace
+
+std::string DeviceListNote(const DeviceListState& state,
+                           Clock::time_point now) {
+  if (state.busy) return Tr("Looking for changes…");
+  if (!state.unreachable) {
+    if (!state.error.empty()) return state.error;
+    return state.shared_by.empty()
+               ? Tr("Up to date")
+               : Tr("Up to date. The device at {0} shares your notes.",
+                    state.shared_by);
+  }
+  const auto note = UnreachableNote(state, now);
+  return state.shared_by.empty()
+             ? note
+             : note + ' ' + Tr("It was last at {0}.", state.shared_by);
 }
 
 void KeepDevices(const std::filesystem::path& root, const VaultKey& key,

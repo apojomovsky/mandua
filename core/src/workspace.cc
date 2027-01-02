@@ -138,6 +138,13 @@ std::vector<TextMatch> Workspace::FindText(
   return index_->Find(query, limit, skip);
 }
 
+void Workspace::ReadIndexed(
+    const std::vector<std::string>& ids,
+    const std::function<void(std::size_t, const std::string&)>& use) {
+  RefreshIndex();
+  index_->Read(ids, use);
+}
+
 std::vector<std::string> Workspace::Tree() const {
   auto result = store_.List();
   for (const auto& folder : store_.EmptyFolders()) {
@@ -168,7 +175,11 @@ ListedNotes Workspace::Listed(std::string_view query, NoteOrder order) {
     }
     DateFolders(listed.dates);
   }
-  if (order != NoteOrder::kName) SortNotes(listed.ids, order, listed.dates);
+  if (!all) {
+    SortWithoutFolders(listed.ids, order, listed.dates);
+  } else if (order != NoteOrder::kName) {
+    SortNotes(listed.ids, order, listed.dates);
+  }
   return listed;
 }
 

@@ -16,6 +16,7 @@
 #include <map>
 #include <set>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 
 #include "mandua/files.h"
@@ -290,6 +291,20 @@ sql::Database Lock(const fs::path& root) {
     throw Busy(Tr("Another synchronization is running"));
   }
   return database;
+}
+
+// Waits for what is synchronizing to end, within reason.
+sql::Database LockSoon(const fs::path& root) {
+  const auto until =
+      std::chrono::steady_clock::now() + std::chrono::seconds(30);
+  while (true) {
+    try {
+      return Lock(root);
+    } catch (const Busy&) {
+      if (std::chrono::steady_clock::now() > until) throw;
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+  }
 }
 
 class Run {
@@ -864,6 +879,11 @@ std::size_t CountUnsent(const fs::path& root) {
 
 bool HoldsFiles(const fs::path& root) {
   return !LocalFiles(root, 1).empty();
+}
+
+void Disconnect(const fs::path& root) {
+  const auto lock = LockSoon(root);
+  ForgetConnection(root);
 }
 
 Report Synchronize(const fs::path& root, Remote& remote, const VaultKey& given,

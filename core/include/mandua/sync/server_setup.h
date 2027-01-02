@@ -127,6 +127,9 @@ struct ServerPlace {
   std::string user;
   /** @brief Password there. Empty to enter with the SSH keys of the user. */
   std::string password;
+  /** @brief Whether the user says that its system was installed anew, so
+   * another key than before is right. Only after kOtherKey. */
+  bool anew = false;
 };
 
 /** @brief What tests replace. */

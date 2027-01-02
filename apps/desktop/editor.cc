@@ -300,8 +300,8 @@ Editor::Editor(SmoothView* parent, const Settings& settings)
     }
     if (event.ControlDown() && OpenDiagram(event.GetPosition())) return;
     if (event.ControlDown() && follow_) {
-      if (const auto target = NoteAt(event.GetPosition())) {
-        return follow_(*target);
+      if (const auto link = LinkUnder(event.GetPosition())) {
+        return follow_(*link);
       }
     }
     message_.clear();
@@ -340,21 +340,12 @@ void Editor::CloseLink() {
   GotoPos(position + 2);
 }
 
-std::optional<std::string> Editor::LinkAt(int position) {
-  const std::string_view text(GetCharacterPointer(),
-                              static_cast<std::size_t>(GetTextLength()));
-  const auto at = static_cast<std::size_t>(position);
-  for (auto& link : FindWikiLinks(text)) {
-    if (at >= link.begin && at < link.end) return std::move(link.target);
-  }
-  return std::nullopt;
+std::optional<markdown::Link> Editor::LinkAt(int position) {
+  return markdown::LinkAt(Contents(), static_cast<std::size_t>(position));
 }
 
-std::optional<std::string> Editor::NoteAt(const wxPoint& point) {
-  if (auto spot = TableAt(point)) {
-    if (spot->link.empty()) return std::nullopt;
-    return std::move(spot->link);
-  }
+std::optional<markdown::Link> Editor::LinkUnder(const wxPoint& point) {
+  if (auto spot = TableAt(point)) return std::move(spot->link);
   const int position = PositionFromPointClose(point.x, point.y);
   return position < 0 ? std::nullopt : LinkAt(position);
 }
@@ -1004,17 +995,20 @@ void Editor::ShowPointer(const wxPoint& point, bool control) {
   if (picture != nullptr && picture->kind != Kind::kTable) {
     pointer = wxSTC_CURSORARROW;
   }
+  const auto link = (control && follow_) || !missing_.empty() ? LinkUnder(point)
+                                                              : std::nullopt;
   if (TaskAt(point) != nullptr || DateAt(point) != nullptr ||
-      (control && (diagram || (follow_ && NoteAt(point))))) {
+      (control && (diagram || (follow_ && link)))) {
     // Scintilla has a hand too, which wxWidgets gives no name.
     pointer = 8;
   }
   if (pointer != GetSTCCursor()) SetSTCCursor(pointer);
-  const auto note =
-      missing_.empty() ? std::optional<std::string>() : NoteAt(point);
   wxString hint;
-  if (note && missing_.contains(*note)) {
+  if (link && link->wiki && missing_.contains(link->target)) {
     hint = Tr("There is no such note yet. Following the link creates it");
+  } else if (link && control && markdown::IsWebAddress(link->target)) {
+    // The text may say another.
+    hint = Utf(link->target);
   }
   if (hint != GetToolTipText()) SetToolTip(hint);
 }
@@ -1288,6 +1282,15 @@ void Editor::Reveal(std::size_t begin, std::size_t end) {
   // A picture may give way to its source, which moves the rest.
   ShowLive();
   Uncover(begin);
+}
+
+std::size_t Editor::InSight() {
+  const int cursor = GetCurrentPos();
+  const int y = PointFromPosition(cursor).y;
+  const bool shows = y >= 0 && y < GetClientSize().GetHeight();
+  return static_cast<std::size_t>(
+      shows ? cursor
+            : PositionFromLine(DocLineFromVisible(GetFirstVisibleLine())));
 }
 
 void Editor::Uncover(std::size_t position) {

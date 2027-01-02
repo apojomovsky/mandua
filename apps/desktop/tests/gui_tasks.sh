@@ -105,19 +105,20 @@ shot typed
 key Return
 key ctrl+s
 has Plan "- [ ] Someday due:$(day 3) at:21:00"
+# The calendar begins on the day that the task has.
 key ctrl+e
 key Tab Down Right
 shot calendar
 key Return
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:21:00"
+has Plan "- [ ] Someday due:$(day 11) at:21:00"
 key ctrl+e
 key Tab Tab
 text "8"
 key Return
 key ctrl+s
 # A time alone keeps the day.
-has Plan "- [ ] Someday due:$(day 8) at:08:00"
+has Plan "- [ ] Someday due:$(day 11) at:08:00"
 # The hours are one click away. A click on a day chooses it, and the hour may
 # follow; the button, or a second click, sets both.
 key ctrl+e
@@ -139,10 +140,10 @@ key Tab Tab Down
 shot next-hour
 key Return
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:09:00"
+has Plan "- [ ] Someday due:$(day 11) at:09:00"
 key ctrl+z
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:08:00"
+has Plan "- [ ] Someday due:$(day 11) at:08:00"
 key ctrl+e
 key Escape
 # When to remind is after the hour, and goes with it.
@@ -151,11 +152,11 @@ key Tab Tab Tab Right Right Right space
 shot remind
 key Return
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:08:00 remind:0m,1h"
+has Plan "- [ ] Someday due:$(day 11) at:08:00 remind:0m,1h"
 shot reminds
 key ctrl+z
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:08:00"
+has Plan "- [ ] Someday due:$(day 11) at:08:00"
 # Any other length: three minutes less than 48, then days with the arrows.
 key ctrl+e
 key Tab Tab Tab Right Right Right Right Right Right space
@@ -170,17 +171,17 @@ text "3"
 key Right Right
 key Return Return
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:08:00 remind:0m,45m,3d"
+has Plan "- [ ] Someday due:$(day 11) at:08:00 remind:0m,45m,3d"
 key ctrl+z
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:08:00"
+has Plan "- [ ] Someday due:$(day 11) at:08:00"
 # So does a click outside, whatever was typed.
 key ctrl+e
 text "tomorrow"
 xdotool mousemove 800 700 click 1
 sleep 0.4
 key ctrl+s
-has Plan "- [ ] Someday due:$(day 8) at:08:00"
+has Plan "- [ ] Someday due:$(day 11) at:08:00"
 key ctrl+e
 key Delete
 key ctrl+s
@@ -258,7 +259,8 @@ key ctrl+z
 eventually grep -q '^- \[ \] Call Ana' "$notes/Plan.md"
 key Up
 key ctrl+e
-key Down Return
+# From its own date, the list begins at today.
+key Down Down Return
 eventually grep -q "drip line due:$(day 1)" "$notes/Plan.md"
 key Up Up
 text "Buy milk"

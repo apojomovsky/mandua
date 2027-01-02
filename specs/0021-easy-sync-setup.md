@@ -18,7 +18,7 @@ same ones as `mandua server ...`, see [spec 0024](0024-installed-program.md).
 - The server's data is in a directory the user chose, can see and can back up.
 
 Not included: finding servers that nobody knows on the network, QR codes, removing a single device, which came with [0040](0040-device-keys.md),
-disconnecting a folder, changing a passphrase, servers that are not x86_64, rootless Docker.
+disconnecting a folder, which came with [0040](0040-device-keys.md#leaving), changing a passphrase, servers that are not x86_64, rootless Docker.
 
 ## Approaches considered
 
@@ -157,6 +157,9 @@ is not used again, as another server with that key would confuse the devices.
   the same network, and such a one gets the password that was typed. After that its key is kept, in
   `known_hosts` of the state folder, and another one is refused before the password is sent. A key that
   the user knows from their own ssh counts from the first time.
+- When another key answers, the app says that somebody may be posing as it, and offers *It Was Installed
+  Anew*, which is never the button that `Enter` presses. Then it forgets the key of that computer in its own
+  file, and only what answers now counts: the file of the user's own ssh is not read that time, nor changed.
 - It would get no notes: they go encrypted, as to any server. But it would have the credentials' hashes
   and the key of the server, and could pose as it.
 - **The password** is in the memory of the app while it works, and is forgotten then. `ssh` gets it

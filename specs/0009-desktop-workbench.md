@@ -74,6 +74,7 @@ the editor, sidebar notes, folders, the empty sidebar and tabs.
 | `Ctrl+PageDown`, `Ctrl+Tab` (`Ctrl+PageUp`, `Ctrl+Shift+Tab`) | Next (previous) tab |
 | `Ctrl+Shift+PageDown`, `Ctrl+Shift+PageUp` | Move the tab right, left, up to the ends |
 | `Ctrl+Shift+C`, `Ctrl+Shift+V` | Copy, paste, for hands used to terminals |
+| `Alt+Left`, `Alt+Right` | [Back, forward](0047-back-and-forward.md) |
 | `Alt+P` | Preview |
 | `Alt+1` … `Alt+9` | Show that tab |
 | `Ctrl+\` | Split right |
