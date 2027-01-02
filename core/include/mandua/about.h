@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace mandua {
@@ -16,6 +17,18 @@ struct BuildInfo {
   /** @brief Compiler and its version. */
   std::string compiler;
 };
+
+/** @brief Says which build this is, to compare it with that of another device.
+ * @return Version and time of its commit, as in `0.2.0 1798761600`.
+ */
+[[nodiscard]] std::string BuildStamp();
+
+/** @brief Compares two builds.
+ * @param there What BuildStamp() said in another device.
+ * @param here The same of this one.
+ * @return Whether that one is earlier; false if either cannot be read.
+ */
+[[nodiscard]] bool IsOlderBuild(std::string_view there, std::string_view here);
 
 /** @brief Who makes Mandu'a. */
 inline constexpr const char* kAuthor = "Alexis Pojomovsky";

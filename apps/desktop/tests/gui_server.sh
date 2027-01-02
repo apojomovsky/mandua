@@ -14,7 +14,9 @@ export GTK_MODULES="$names"
 export HOME="$work/home" XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$work/config"
 pid=
 wm=
+served=
 cleanup() {
+  [ -z "$served" ] || kill "$served" 2>/dev/null || true
   [ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true
   [ -z "$wm" ] || kill "$wm" 2>/dev/null || true
   rm -rf -- "${work:?}"
@@ -120,4 +122,48 @@ key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=
 [ -z "$(ls "$XDG_STATE_HOME/mandua/served" 2>/dev/null)" ] || fail "a server was left here"
+
+# One that the app set up long ago offers to be updated.
+stage=$(dirname "$app")
+mkdir -p "$work/old/lib"
+cp "$stage/mandua-server" "$work/old/"
+cp "$stage"/lib/libmandua.so "$stage"/lib/libmandua_reach.so "$work/old/lib/"
+# Its version, with the same length.
+sed -i -E 's/([0-9]+\.[0-9]+\.[0-9]+ )[0-9]{10}/\11000000000/g' "$work/old/lib/libmandua.so"
+"$work/old/mandua-server" "$work/data" --port 18791 --from-app >/dev/null &
+served=$!
+eventually "$work/old/mandua-server" "$work/data" code --address 127.0.0.1:18791
+notes=$work/updated
+mkdir -p "$notes/.mandua"
+printf '# Garden\n' >"$notes/Garden.md"
+echo 'start_home=off' >"$notes/.mandua/settings"
+code=$("$work/old/mandua-server" "$work/data" code --address 127.0.0.1:18791)
+MANDUA_CODE=$code MANDUA_PASSPHRASE="correct horse" "$stage/mandua" "$notes" sync setup >/dev/null
+: >"$MANDUA_NAMES"
+"$app" "$notes" &
+pid=$!
+eventually xdotool search --onlyvisible --class mandua-gui
+sleep 1
+key ctrl+shift+p
+xdotool type "devices"
+key Return
+says "There is an update for your always-on device"
+shot 7-outdated
+key u
+says "Update your always-on device"
+# The user is not known in this computer, as another one set it up.
+xdotool type "ana"
+key Tab
+xdotool type "river stone"
+shot 8-update
+key Return
+says "Updating 127.0.0.1"
+shot 9-updating
+key shift+Tab space
+says "Cancelled"
+key Escape
+key Escape
+key ctrl+q
+wait "$pid" || fail "application exited with an error"
+pid=
 echo "gui server test passed"

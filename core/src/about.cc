@@ -1,7 +1,11 @@
 #include "mandua/about.h"
 
 #include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstdint>
 #include <format>
+#include <optional>
 #include <string_view>
 
 #include "mandua/language.h"
@@ -9,6 +13,38 @@
 #include "mandua_build_info.h"
 
 namespace mandua {
+namespace {
+
+// Major, minor and patch, and the time of the commit.
+using Stamp = std::array<std::int64_t, 4>;
+
+std::optional<Stamp> ReadStamp(std::string_view text) {
+  constexpr std::string_view ends = ".. ";
+  Stamp stamp = {};
+  const char* at = text.data();
+  const char* const end = at + text.size();
+  for (std::size_t i = 0; i < stamp.size(); ++i) {
+    const auto read = std::from_chars(at, end, stamp[i]);
+    if (read.ec != std::errc() || stamp[i] < 0) return std::nullopt;
+    at = read.ptr;
+    if (i == ends.size()) break;
+    if (at == end || *at != ends[i]) return std::nullopt;
+    ++at;
+  }
+  return at == end ? std::optional(stamp) : std::nullopt;
+}
+
+}  // namespace
+
+std::string BuildStamp() {
+  return MANDUA_VERSION " " MANDUA_COMMIT_TIME;
+}
+
+bool IsOlderBuild(std::string_view there, std::string_view here) {
+  const auto one = ReadStamp(there);
+  const auto other = ReadStamp(here);
+  return one && other && *one < *other;
+}
 
 BuildInfo AboutBuild() {
 #if defined(__clang__)

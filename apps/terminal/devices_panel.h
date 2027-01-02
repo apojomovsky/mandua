@@ -45,6 +45,8 @@ class DevicesPanel : public ftxui::ComponentBase {
     kComputer,
     /** @brief Connecting a device that is always on. */
     kAlwaysOn,
+    /** @brief Updating the one that there is. */
+    kUpdate,
     /** @brief Choosing what to do away from home. */
     kAway,
   };
@@ -96,6 +98,7 @@ class DevicesPanel : public ftxui::ComponentBase {
   [[nodiscard]] const sync::Device* Chosen() const;
   void Want(Wish wish);
   void Away();
+  [[nodiscard]] bool MayUpdate() const;
 
   bool closed_ = false;
   Wish wish_ = Wish::kNothing;
@@ -116,6 +119,7 @@ class DevicesPanel : public ftxui::ComponentBase {
   ftxui::Box phone_box_;
   ftxui::Box computer_box_;
   ftxui::Box always_box_;
+  ftxui::Box update_box_;
   ftxui::Box away_box_;
   ftxui::Box close_box_;
   // Whether they get changes only while this computer is on.

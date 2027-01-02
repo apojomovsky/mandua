@@ -51,6 +51,10 @@ already go on by themselves. It needs:
 The first time, be sure that the address is right: whatever computer answers there gets the password
 that you type. It is not kept.
 
+When the app is newer than what it put there, *Devices* says so: choose *Update It* and type that password
+again. The data there is copied first, to `mandua-server-before-update`, and if the new version does not
+start, the one of before goes on. Your notes stay on each device meanwhile.
+
 Mandu'a puts a program in the home directory of that user, which starts with the computer. Its port is
 open on every network of that computer. **Do not expose it to the internet.**
 

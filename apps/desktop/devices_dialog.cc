@@ -9,6 +9,7 @@
 
 #include "mandua/sync/away.h"
 #include "mandua/sync/home_server.h"
+#include "mandua/sync/server_setup.h"
 
 #include "desktop/away_dialog.h"
 #include "desktop/language.h"
@@ -74,6 +75,9 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
         return Choose(DevicesChoice::kPhone);
       case 'c':
         return Choose(DevicesChoice::kComputer);
+      case 'u':
+        if (update_->IsShown()) Choose(DevicesChoice::kUpdate);
+        return;
       case 'w':
         return ChangeAway();
       case 'q':
@@ -96,6 +100,12 @@ DevicesDialog::DevicesDialog(wxWindow* parent,
   column->Add(help, 0, wxBOTTOM, Px(this, 14));
   column->Add(rows_, 0, wxEXPAND | wxBOTTOM, Px(this, 14));
   column->Add(state, 0, wxEXPAND | wxBOTTOM, Px(this, 20));
+  auto* news = new wxBoxSizer(wxHORIZONTAL);
+  notice_ = new wxStaticText(this, wxID_ANY, Tr(sync::kUpdateNotice));
+  update_ = adds(Tr("Update It"), DevicesChoice::kUpdate);
+  news->Add(notice_, 1, wxALIGN_CENTRE_VERTICAL | wxRIGHT, Px(this, 8));
+  news->Add(update_, 0, wxALIGN_CENTRE_VERTICAL);
+  column->Add(news, 0, wxEXPAND | wxBOTTOM, Px(this, 8));
   if (sync::SharesItself(root)) {
     auto* depends = new wxBoxSizer(wxHORIZONTAL);
     depends->Add(
@@ -142,6 +152,10 @@ void DevicesDialog::Follow() {
   status_->Wrap(Px(this, kWidth - 20));
   // With nothing else to do here, it is what stands out.
   if (count == 1 && state.current) phone_->SetDefault();
+
+  const bool outdated = state.outdated && sync::ServerSetup::IsPossible();
+  notice_->Show(outdated);
+  update_->Show(outdated);
 
   const auto away = sync::AwayChoice(root_).State();
   away_->Show(away.possible);
