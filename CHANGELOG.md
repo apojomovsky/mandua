@@ -18,6 +18,8 @@
   and what to do. Its words are no longer cut.
 - On the desktop, `Ctrl` and a click on a web address opens it in the browser. Links between brackets that
   lead to notes are followed in the editor too.
+- Changing the date of a task begins on the date that it has. `Enter` without choosing another moved it to
+  today.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
 - *Devices* and *Add Another Device* ask for your passphrase when an update needs it, and a device that
   was removed says so when it is connected again.

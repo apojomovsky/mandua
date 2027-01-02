@@ -51,6 +51,8 @@ not a task it makes it one, as a single step to undo; with several selected, all
 
 - The field has the focus and *Today* is chosen: `Ctrl+E` `Enter` is due today, `Ctrl+E`
   `Down` `Enter` tomorrow. Typing filters the list, and a date it understands goes first.
+- If the task has another date, that is what is chosen, in the calendar: `Enter` leaves it as it was, and
+  `Down` goes to *Today*.
 - `Tab` goes to the calendar and then the time. `Del` in the empty field removes the date.
   `Esc` or a click outside changes nothing.
 - A click on a row sets it. One on a day only chooses it, as an hour may follow; a double
