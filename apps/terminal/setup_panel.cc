@@ -438,6 +438,12 @@ std::vector<SetupPanel::Control> SetupPanel::ServerControls(
           Become(Purpose::kConnect);
         }));
       }
+      if (state.problem == sync::ServerProblem::kOtherKey) {
+        controls.push_back(button(Tr("It Was Installed Anew"), [this] {
+          server_->Install(
+              {server_host_, server_user_, server_password_, /*anew=*/true});
+        }));
+      }
       controls.push_back(button(Tr("What Do I Need?"), [this] {
         explaining_ = true;
         scroll_ = 0;

@@ -57,6 +57,7 @@ echo 'start_home=off' >"$notes/.mandua/settings"
 cat >"$work/bin/ssh" <<'END'
 #!/bin/sh
 case "$*" in
+  *"-l other"*) echo "REMOTE HOST IDENTIFICATION HAS CHANGED!" >&2; exit 255 ;;
   *"-l wrong"*) echo "Permission denied (password)." >&2; exit 255 ;;
 esac
 exec sleep 60
@@ -103,6 +104,11 @@ key Return
 says "192.0.2.50 did not let you in"
 shot 4-refused
 key shift+Tab ctrl+a
+xdotool type "other"
+key Return
+says "Another computer answers at 192.0.2.50"
+shot 4-other-key
+key Tab ctrl+a
 xdotool type "ana"
 key Return
 says "Setting up 192.0.2.50"

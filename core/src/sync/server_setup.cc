@@ -150,6 +150,8 @@ Ssh::Place ReadPlace(const ServerPlace& typed) {
         ServerProblem::kNotLetIn,
         Tr("Type the user and the password that you have in that computer"));
   }
+  place.anew = typed.anew;
+  if (place.anew) Ssh::ForgetKey(place);
   return place;
 }
 
