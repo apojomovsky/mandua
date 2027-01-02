@@ -25,7 +25,7 @@ changes. *Settings* and the forms to connect stay until they are closed.
 | `Ctrl+Shift+P`, `F1` | Find a command by some letters of its name, and run it |
 | `Ctrl+N` | New note |
 | `F2` | Rename the note; `/` moves it to a folder |
-| `F12`, `Ctrl+]`, `Ctrl+click` | Follow the wiki link |
+| `F12`, `Ctrl+]`, `Ctrl+click` | Follow the link; a web address opens in the browser |
 | `Ctrl+T`, then a letter | Format: titles, bold, lists, checklists, tables, ticking a task and more. The letters are shown below |
 | `Tab`, `Shift+Tab` | In a list, move an item in or out, with what is below it; outside the text, go to the next or previous part of the window |
 | `Shift+F10` or the menu key | Menu of the selected note, folder or task |

@@ -554,8 +554,8 @@ void MainFrame::FollowLinkCommand() {
   auto* document = Editable();
   if (document == nullptr) return;
   Editor& editor = document->Text();
-  if (const auto target = editor.LinkAt(editor.GetCurrentPos())) {
-    Follow(*document, "wiki:" + *target);
+  if (const auto link = editor.LinkAt(editor.GetCurrentPos())) {
+    Follow(*document, (link->wiki ? "wiki:" : "") + link->target);
   } else {
     Report(Tr("No link at the cursor"));
   }

@@ -16,6 +16,8 @@
   used to say that everything was up to date.
 - When the synchronization has trouble, choosing its state says what is wrong, that your notes are safe
   and what to do. Its words are no longer cut.
+- On the desktop, `Ctrl` and a click on a web address opens it in the browser. Links between brackets that
+  lead to notes are followed in the editor too.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
 - *Devices* and *Add Another Device* ask for your passphrase when an update needs it, and a device that
   was removed says so when it is connected again.

@@ -973,25 +973,11 @@ class Notebook::Impl {
   static Json LinkAt(const Json& input) {
     const auto text = Text(input, "text");
     const auto at = Units(text).ToByte(Number(input, "at"));
-    for (const auto& link : FindWikiLinks(text)) {
-      if (at >= link.begin && at <= link.end) {
-        return {{"target", link.target}, {"wiki", true}};
-      }
-    }
-    // `[text](address)`, within the line.
-    const auto before = at == 0 ? std::string::npos : text.rfind('\n', at - 1);
-    const auto start = before == std::string::npos ? 0 : before + 1;
-    const std::string line = text.substr(start, text.find('\n', at) - start);
-    for (auto middle = line.find("]("); middle != std::string::npos;
-         middle = line.find("](", middle + 1)) {
-      const auto open = line.rfind('[', middle);
-      const auto end = line.find(')', middle);
-      if (open == std::string::npos || end == std::string::npos) continue;
-      if (at - start < open || at - start > end + 1) continue;
-      return {{"target", line.substr(middle + 2, end - middle - 2)},
-              {"wiki", false}};
-    }
-    return nullptr;
+    auto link = markdown::LinkAt(text, at);
+    // The cursor may be just after it.
+    if (!link && at > 0) link = markdown::LinkAt(text, at - 1);
+    if (!link) return nullptr;
+    return {{"target", link->target}, {"wiki", link->wiki}};
   }
 
   static Json Parse(const Json& input) {
