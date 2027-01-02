@@ -81,6 +81,7 @@ Section
   ; What an older version had and this one has not. Only where there is one.
   IfFileExists "$INSTDIR\mandua-gui.exe" 0 new
   RMDir /r "$INSTDIR\fonts"
+  RMDir /r "$INSTDIR\server"
   RMDir /r "$INSTDIR\licences"
   new:
   File /r "${PROGRAM}\*.*"
@@ -104,7 +105,9 @@ SectionEnd
 Section un.
   Call un.WaitUntilClosed
   Delete "$INSTDIR\mandua-gui.exe"
+  Delete "$INSTDIR\mandua-answer.exe"
   Delete "$INSTDIR\merman_ffi.dll"
+  RMDir /r "$INSTDIR\server"
   Delete "$INSTDIR\mandua.png"
   RMDir /r "$INSTDIR\fonts"
   RMDir /r "$INSTDIR\licences"

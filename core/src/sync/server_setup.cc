@@ -9,7 +9,9 @@
 #include <stdexcept>
 #include <utility>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <dlfcn.h>
 #endif
 
@@ -62,23 +64,29 @@ class Problem : public std::runtime_error {
 // Where the programs are, if this is an installed one: a library of ours is in
 // its folder `lib`.
 fs::path InstalledPrograms() {
+  fs::path folder;
+  std::error_code ignored;
 #if defined(__linux__) && !defined(__ANDROID__)
   Dl_info self = {};
   if (dladdr(reinterpret_cast<const void*>(&InstalledPrograms), &self) == 0 ||
       self.dli_fname == nullptr) {
     return {};
   }
-  std::error_code ignored;
-  const auto folder =
-      fs::canonical(self.dli_fname, ignored).parent_path().parent_path();
-  const bool whole =
-      std::all_of(kFiles.begin(), kFiles.end(), [&](const char* file) {
-        return fs::is_regular_file(folder / file);
-      });
-  return whole ? folder : fs::path();
+  folder = fs::canonical(self.dli_fname, ignored).parent_path().parent_path();
+#elif defined(_WIN32)
+  // Those for Linux, which the installer puts apart.
+  std::wstring self(32768, L'\0');
+  self.resize(GetModuleFileNameW(nullptr, self.data(),
+                                 static_cast<DWORD>(self.size())));
+  folder = fs::path(self).parent_path() / "server";
 #else
   return {};
 #endif
+  const bool whole =
+      std::all_of(kFiles.begin(), kFiles.end(), [&](const char* file) {
+        return fs::is_regular_file(folder / file, ignored);
+      });
+  return whole ? folder : fs::path();
 }
 
 using Facts = std::map<std::string, std::string>;

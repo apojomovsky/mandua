@@ -190,8 +190,21 @@ It never does it by itself: that would need the password to be kept, or a way in
 
 It works from any computer with Linux that is connected, with a user and password of there.
 
-Not included: computers with ARM, Windows or macOS; the app for Windows, whose `ssh` needs another way to
-get the password and which does not have the program for Linux; moving from an always-on device to another; IPv6.
+### From Windows
+
+The app for Windows does the same, with the `ssh` that Windows brings and never another one:
+
+- The password waits in a named pipe that only this user can open and no other computer can. A small
+  program beside the app, `mandua-answer`, gives it to `ssh`, which there cannot run a script.
+- That needs OpenSSH 8.4, as one before would wait for ever for somebody to type. The app asks it for its
+  version, and without one that serves it asks for a code, as if it could not do it.
+- The installer brings the three files that are put in the other computer, in `server`.
+- `ssh` and what it starts end together, also if the app ends.
+
+Checked with a stand-in for `ssh` on a real Windows, for each change. That the real one takes the
+password this way was tried once, on Windows Server 2022, with its own server of SSH.
+
+Not included: an always-on device with ARM, Windows or macOS; moving from an always-on device to another; IPv6.
 
 | | For | Against |
 | --- | --- | --- |

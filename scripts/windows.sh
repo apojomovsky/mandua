@@ -19,20 +19,25 @@ cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=$test
   -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE=/opt/mingw/toolchain.cmake \
   -DVCPKG_TARGET_TRIPLET=x64-mingw-mandua -DVCPKG_HOST_TRIPLET=x64-linux
 if [ $testing = ON ]; then
-  ninja -C "$build" mandua_core_tests
+  ninja -C "$build" mandua_core_tests mandua-answer ssh-stand-in
   mkdir -p "$build/run/fonts"
-  cp "$build/mandua_core_tests.exe" /opt/windows-merman/lib/merman_ffi.dll \
+  cp "$build/mandua_core_tests.exe" "$build/mandua-answer.exe" "$build/ssh-stand-in.exe" /opt/windows-merman/lib/merman_ffi.dll \
     /opt/windows-reach/lib/mandua_reach.dll "$build/run/"
   cp /opt/fonts/* "$build/run/fonts/"
   exit
 fi
-ninja -C "$build" mandua-gui
+ninja -C "$build" mandua-gui mandua-answer
 
 trial=.build/windows-trial
 rm -rf "$trial"
 mkdir -p "$trial/Mandua/fonts"
 x86_64-w64-mingw32-strip -o "$trial/Mandua/mandua-gui.exe" "$build/mandua-gui.exe"
 cp /opt/windows-merman/lib/merman_ffi.dll /opt/windows-reach/lib/mandua_reach.dll "$trial/Mandua/"
+x86_64-w64-mingw32-strip -o "$trial/Mandua/mandua-answer.exe" "$build/mandua-answer.exe"
+# What it puts in the computer of an always-on device, which has Linux.
+mkdir -p "$trial/Mandua/server/lib"
+cp .build/stage/mandua-server "$trial/Mandua/server/"
+cp .build/stage/lib/libmandua.so .build/stage/lib/libmandua_reach.so "$trial/Mandua/server/lib/"
 # For the notifications.
 rsvg-convert -w 128 -h 128 assets/icon.svg -o "$trial/Mandua/mandua.png"
 cp /opt/fonts/* "$trial/Mandua/fonts/"

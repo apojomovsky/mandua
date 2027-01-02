@@ -143,7 +143,7 @@ windows-image: image
 	  { sh scripts/old_images.sh mandua-windows | xargs -r docker rmi || true; }; }
 
 # A trial of the desktop app for Windows, in .build/windows-trial.
-windows-trial: windows-image
+windows-trial: windows-image .build/stage
 	docker run --rm $(DOCKER_OPTIONS) $(WINDOWS_IMAGE) sh scripts/windows.sh
 
 # The tests of the core for Windows, in .build/windows-tests/run. They have to run there.
