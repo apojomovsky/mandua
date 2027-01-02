@@ -40,6 +40,8 @@ class DevicesDialog : public wxDialog {
   DeviceRows* rows_;
   wxStaticText* dot_;
   wxStaticText* status_;
+  wxStaticText* notice_;
+  wxButton* update_;
   wxStaticText* away_;
   wxButton* change_;
   wxButton* phone_;

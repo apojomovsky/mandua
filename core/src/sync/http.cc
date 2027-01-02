@@ -52,6 +52,7 @@ namespace {
 using Json = nlohmann::json;
 
 constexpr const char* kRevisionHeader = "X-Mandua-Revision";
+constexpr const char* kBuildHeader = "X-Mandua-Build";
 constexpr const char* kObjectPath = "/v1/objects/([0-9a-f]{64})";
 constexpr const char* kRecordPath = "/v1/records/([0-9a-f]{64})";
 constexpr const char* kBinary = "application/octet-stream";
@@ -238,6 +239,8 @@ class HttpRemote : public Remote {
   }
 
   std::string FoundAt() override { return found_; }
+
+  std::string BuildThere() override { return build_there_; }
 
   std::optional<Away> WhereAway() override {
     const auto response = Ask(
@@ -564,7 +567,7 @@ class HttpRemote : public Remote {
   }
 
   httplib::Response Check(const httplib::Result& result,
-                          std::initializer_list<int> expected) const {
+                          std::initializer_list<int> expected) {
 #ifdef _WIN32
     request_cancelled = nullptr;
 #endif
@@ -586,7 +589,12 @@ class HttpRemote : public Remote {
                         httplib::to_string(result.error()));
     }
     for (const int status : expected) {
-      if (result->status == status) return *result;
+      if (result->status == status) {
+        if (result->has_header(kBuildHeader)) {
+          build_there_ = result->get_header_value(kBuildHeader);
+        }
+        return *result;
+      }
     }
     if (result->status == 401) {
       throw Refused(Tr(
@@ -626,6 +634,7 @@ class HttpRemote : public Remote {
   std::shared_ptr<Reach> way_;
   std::unique_ptr<httplib::Client> away_;
   std::atomic<bool> cancelled_{false};
+  std::string build_there_;
   // Whether the last connection met a key other than the server's.
   bool stranger_ = false;
 };
@@ -658,6 +667,8 @@ struct HttpServer::Impl {
   std::vector<std::string> relays;
   // Whether they changed since they are in use.
   bool moved = true;
+  // What devices are told about this program; may be empty.
+  std::string build;
   // Keeps the way open, as opening and ending it may take a second.
   std::thread traveller;
   // Of the certificate; empty without one.
@@ -787,6 +798,10 @@ HttpServer::HttpServer(ServerStore& storage, const std::string& token)
   Prepare(storage, token);
 }
 
+void HttpServer::TellBuild(std::string stamp) {
+  impl_->build = std::move(stamp);
+}
+
 void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
   auto& server = *impl_->server;
   server.set_payload_max_length(kMaxObjectBytes);
@@ -863,6 +878,9 @@ void HttpServer::Prepare(ServerStore& storage, const std::string& token) {
                              httplib::Response& response) {
       const std::lock_guard lock(impl_->doing);
       if (!may(request, response)) return;
+      if (!impl_->build.empty()) {
+        response.set_header(kBuildHeader, impl_->build);
+      }
       if (request.method != "GET") impl_->Used();
       work(request, response);
     };

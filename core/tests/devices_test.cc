@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/about.h"
 #include "mandua/files.h"
 #include "mandua/places.h"
 #include "mandua/sync/http.h"
@@ -428,4 +429,26 @@ TEST_CASE("an interface gets the devices without waiting") {
   CHECK(Names(state.devices) == std::vector<std::string>{"Desk"});
   CHECK(state.known);
   CHECK_FALSE(state.current);
+}
+
+TEST_CASE("the list tells whether the always-on device is older", "[sync]") {
+  const auto asked = [](const std::string& build) {
+    TestServer server;
+    server.http.TellBuild(build);
+    const TemporaryDirectory folder;
+    server.Connect(folder.Path(), "correct horse");
+    const mandua::sync::DeviceList list(folder.Path());
+    const auto until =
+        std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (list.State().busy) {
+      REQUIRE(std::chrono::steady_clock::now() < until);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    CHECK(list.State().error.empty());
+    return list.State().outdated;
+  };
+  CHECK(asked("0.0.1 1"));
+  CHECK_FALSE(asked(mandua::BuildStamp()));
+  // One that the app does not update.
+  CHECK_FALSE(asked(""));
 }

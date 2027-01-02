@@ -43,7 +43,8 @@ class SetupPanel : public ftxui::ComponentBase {
     std::function<std::filesystem::path(const std::string& key)> sheet;
     /** @brief Gets what sets up a computer that is always on, which goes on
      * without the panel. */
-    std::function<std::shared_ptr<sync::ServerSetup>()> server;
+    std::function<std::shared_ptr<sync::ServerSetup>(sync::ServerPurpose)>
+        server;
   };
 
   /** @brief What the panel is for. */
@@ -66,6 +67,8 @@ class SetupPanel : public ftxui::ComponentBase {
     kAway,
     /** @brief Setting up a computer that is always on. */
     kServer,
+    /** @brief Updating it. */
+    kUpdate,
   };
 
   /** @brief Creates the panel.

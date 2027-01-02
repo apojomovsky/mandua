@@ -41,3 +41,19 @@ TEST_CASE("every bundled library has a version") {
     return l.name == "catch2" || l.name.starts_with("vcpkg");
   }));
 }
+TEST_CASE("builds are told apart by version and then by time") {
+  using mandua::IsOlderBuild;
+  CHECK(IsOlderBuild("0.1.9 1798761600", "0.2.0 1798000000"));
+  CHECK(IsOlderBuild("0.2.0 1798761600", "0.2.0 1798761601"));
+  CHECK_FALSE(IsOlderBuild("0.2.0 1798761600", "0.2.0 1798761600"));
+  CHECK_FALSE(IsOlderBuild("0.10.0 1", "0.9.0 2"));
+  // What cannot be read offers nothing.
+  for (const auto* wrong :
+       {"", "0.2", "0.2.0", "0.2.0 ", "0.2.0 1 ", "-1.2.0 1", "a.b.c 1",
+        "99999999999999999999.0.0 1"}) {
+    INFO(wrong);
+    CHECK_FALSE(IsOlderBuild(wrong, "9.0.0 1"));
+    CHECK_FALSE(IsOlderBuild("0.0.1 1", wrong));
+  }
+  CHECK(IsOlderBuild("0.0.0 1", mandua::BuildStamp()));
+}

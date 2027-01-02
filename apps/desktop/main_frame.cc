@@ -646,16 +646,19 @@ bool MainFrame::AddComputer(wxWindow* parent) {
   return ConnectPhone(parent, PhoneDialog::Purpose::kComputer);
 }
 
-bool MainFrame::SetUpServer(wxWindow* parent) {
+bool MainFrame::SetUpServer(wxWindow* parent, sync::ServerPurpose purpose) {
   // Otherwise one is installed by hand, and prints a code.
   if (!sync::ServerSetup::IsPossible()) return GiveCode(parent);
   if (!server_setup_) {
-    server_setup_ = std::make_unique<sync::ServerSetup>(root_, [this] {
-      // Called on another thread.
-      CallAfter([this] {
-        FollowServer();
-      });
-    });
+    server_setup_ = std::make_unique<sync::ServerSetup>(
+        root_,
+        [this] {
+          // Called on another thread.
+          CallAfter([this] {
+            FollowServer();
+          });
+        },
+        sync::KdfCost(), sync::ServerSetupOptions(), purpose);
   }
   ServerDialog dialog(parent, root_, *server_setup_);
   server_dialog_ = &dialog;
@@ -704,7 +707,10 @@ void MainFrame::ShowDevices(wxWindow* parent) {
         GiveCode(parent);
         break;
       case DevicesChoice::kAlwaysOn:
-        SetUpServer(parent);
+        SetUpServer(parent, sync::ServerPurpose::kSetUp);
+        break;
+      case DevicesChoice::kUpdate:
+        SetUpServer(parent, sync::ServerPurpose::kUpdate);
         break;
     }
   }

@@ -326,7 +326,7 @@ class MainFrame : public wxFrame {
   bool ConnectPhone(wxWindow* parent, PhoneDialog::Purpose purpose);
   bool AddComputer(wxWindow* parent);
   void AskAboutAway(wxWindow* parent);
-  bool SetUpServer(wxWindow* parent);
+  bool SetUpServer(wxWindow* parent, sync::ServerPurpose purpose);
   void FollowServer();
   void DevicesCommand() { ShowDevices(this); }
   void StartHere();

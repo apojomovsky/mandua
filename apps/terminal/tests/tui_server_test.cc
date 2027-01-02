@@ -63,7 +63,7 @@ TEST_CASE("an always-on device is set up from the terminal app", "[sync]") {
   const auto setup = std::make_shared<mandua::sync::ServerSetup>(
       notes.Path(), nullptr, mandua::sync::KdfCost{1, 8U << 10U}, options);
   SetupPanel::Host host;
-  host.server = [&setup] {
+  host.server = [&setup](mandua::sync::ServerPurpose) {
     return setup;
   };
   const auto open = [&] {

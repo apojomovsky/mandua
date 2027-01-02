@@ -67,6 +67,14 @@ enum class ServerProblem {
   kOther,
 };
 
+/** @brief What ServerSetup is for. */
+enum class ServerPurpose {
+  /** @brief Setting one up. */
+  kSetUp,
+  /** @brief Updating the one that the folder uses. */
+  kUpdate,
+};
+
 /** @brief Where setting up an always-on device is. */
 struct ServerSetupState {
   /** @brief Current step. */
@@ -88,6 +96,10 @@ struct ServerSetupState {
   std::optional<int> percent;
   /** @brief The other computer, as it was typed. */
   std::string host;
+  /** @brief User of before there, if it is known. */
+  std::string user;
+  /** @brief Whether the one that there is gets this version. */
+  bool updating = false;
 };
 
 /** @brief Gets what to tell the user, the same in every interface.
@@ -158,10 +170,12 @@ class ServerSetup {
    * empty.
    * @param cost Cost of deriving a key from a new passphrase.
    * @param options What tests replace.
+   * @param purpose What it is for. To update it starts with the other computer.
    */
   explicit ServerSetup(std::filesystem::path root,
                        std::function<void()> changed = {}, KdfCost cost = {},
-                       ServerSetupOptions options = {});
+                       ServerSetupOptions options = {},
+                       ServerPurpose purpose = ServerPurpose::kSetUp);
 
   /** @brief Ends. What runs is abandoned, which may leave in the other computer
    * a server that nobody uses and that the next try replaces: call Cancel and
@@ -184,8 +198,8 @@ class ServerSetup {
   /** @brief Confirms that the recovery key was saved. */
   void ConfirmSaved();
 
-  /** @brief Sets the other computer up. Once it is done, whoever synchronizes
-   * the folder should do it again soon: see AutoSync::Request.
+  /** @brief Sets the other computer up, or updates it. Once it is done, whoever
+   * synchronizes the folder should do it again soon: see AutoSync::Request.
    * @param place The other computer. Its password is forgotten when this ends.
    */
   void Install(ServerPlace place);
@@ -201,6 +215,8 @@ class ServerSetup {
            std::function<void(ServerSetupState&)> task);
   void Tell(ServerStage stage, std::optional<int> percent = {});
   void Move(const ServerPlace& place);
+  void Renew(const ServerPlace& place);
+  [[nodiscard]] std::filesystem::path Programs() const;
 
   const std::filesystem::path root_;
   const std::function<void()> changed_;

@@ -1111,8 +1111,9 @@ msgstr "Continuar:"
 #: apps/desktop/commands.cc
 #: apps/desktop/device_dialog.cc
 #: apps/terminal/editor.cc
+#: core/src/sync/server_setup.cc
 msgid "Copied"
-msgstr "Copiado"
+msgstr "Copiada"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/desktop/about_dialog.cc
@@ -1136,6 +1137,10 @@ msgstr "Copiar ruta"
 #: apps/terminal/tui.cc
 msgid "Copy to bring back:"
 msgstr "Copia para restaurar:"
+
+#: core/src/sync/server_setup.cc
+msgid "Copying the new version"
+msgstr "Copiando la versión nueva"
 
 #: core/src/files.cc
 msgid "Could not create a temporary folder for the note"
@@ -1846,6 +1851,10 @@ msgstr "No se pudo sincronizar"
 msgid "It exists: ⏎ again replaces it"
 msgstr "Ya existe: ⏎ otra vez para reemplazarlo"
 
+#: core/src/sync/server_setup.cc
+msgid "It goes on passing changes between your devices."
+msgstr "Sigue pasando los cambios entre tus dispositivos."
+
 #: apps/desktop/notes_place.cc
 msgid "It has {0} note. Nothing is moved or converted. Mandu'a keeps its settings there, in a hidden folder."
 msgstr "Tiene {0} nota. No se moverá ni se convertirá nada. Mandu'a guardará ahí su configuración, en una carpeta oculta."
@@ -1934,6 +1943,10 @@ msgstr "Se quitó de tus dispositivos."
 #: core/src/sync/status.cc
 msgid "It was updated, and asks for it once. Until then nothing is sent or received."
 msgstr "Se actualizó y la pide una sola vez. Hasta entonces no se envía ni se recibe nada."
+
+#: core/src/sync/server_setup.cc
+msgid "It was updated, but this computer cannot reach it yet. Synchronize in a while to see that it works."
+msgstr "Se actualizó, pero esta computadora todavía no llega hasta él. Sincroniza dentro de un rato para ver que funciona."
 
 #: core/src/sync/server_setup.cc
 msgid "It works while the others are off, and cannot read your notes. It needs Linux, with SSH turned on. The password is not kept."
@@ -3816,6 +3829,10 @@ msgstr "Empezar aquí"
 msgid "Start when I log in"
 msgstr "Abrir al iniciar sesión"
 
+#: core/src/sync/server_setup.cc
+msgid "Starting it"
+msgstr "Arrancándola"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 msgid "Stay as It Is"
 msgstr "Dejar todo como está"
@@ -4212,6 +4229,10 @@ msgstr "El nombre está incompleto"
 msgid "The name of the folder has a line break"
 msgstr "El nombre de la carpeta tiene un salto de línea"
 
+#: core/src/sync/server_setup.cc
+msgid "The new version did not start there, so it goes on with the one of before"
+msgstr "La versión nueva no arrancó ahí, así que sigue con la de antes"
+
 #: core/src/markdown_store.cc
 msgid "The notes folder is not a folder"
 msgstr "El lugar de las notas no es una carpeta"
@@ -4290,6 +4311,10 @@ msgstr "Esta nota no tiene diagramas"
 msgid "There are no notes yet."
 msgstr "Aún no hay notas."
 
+#: core/include/mandua/sync/devices.h
+msgid "There is an update for your always-on device"
+msgstr "Hay una actualización para tu dispositivo siempre encendido"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TaskSheet.kt
 #: apps/desktop/task_card.cc
 #: apps/terminal/task_panel.cc
@@ -4332,6 +4357,10 @@ msgstr "No hay ninguna lista con ese nombre"
 #: apps/terminal/tui.cc
 msgid "There is no room for another pane"
 msgstr "No hay espacio para otro panel"
+
+#: core/src/sync/server_setup.cc
+msgid "There is no room in that computer for a copy of its data, so it was not updated. It goes on with the version of before."
+msgstr "En esa computadora no hay espacio para una copia de sus datos, así que no se actualizó. Sigue con la versión de antes."
 
 #: apps/desktop/editor.cc
 #: apps/desktop/markdown_view.cc
@@ -4796,6 +4825,10 @@ msgstr "Escribe este número en tu computadora"
 msgid "Type this there. It is the first number, such as 192.0.2.50:"
 msgstr "Escribe esto en ella. Es el primer número, como 192.0.2.50:"
 
+#: core/src/sync/server_setup.cc
+msgid "Type your password there again, as it is not kept. The data there is copied first. If the new version does not start, the one of before goes on."
+msgstr "Escribe otra vez tu contraseña de ahí, porque no se guarda. Primero se copian los datos que tiene. Si la versión nueva no arranca, sigue la de antes."
+
 #: apps/desktop/main_frame.cc
 msgid "U restore    Space mark    Delete erase    Esc notes"
 msgstr "U restaurar    Espacio marcar    Supr borrar    Esc notas"
@@ -4850,6 +4883,21 @@ msgstr "Sincronizado. Enviados: {0}"
 #: core/src/tasks_view.cc
 msgid "Upcoming"
 msgstr "Próximas"
+
+#: apps/desktop/devices_dialog.cc
+#: apps/desktop/server_dialog.cc
+#: apps/terminal/devices_panel.cc
+#: apps/terminal/setup_panel.cc
+msgid "Update It"
+msgstr "Actualizarlo"
+
+#: core/src/sync/server_setup.cc
+msgid "Update your always-on device"
+msgstr "Actualiza tu dispositivo siempre encendido"
+
+#: core/src/sync/server_setup.cc
+msgid "Updating {0}"
+msgstr "Actualizando {0}"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
 #: apps/terminal/setup_panel.cc
@@ -5174,8 +5222,16 @@ msgid "Your always-on device is new. Choose a passphrase: it encrypts your notes
 msgstr "Tu dispositivo siempre encendido es nuevo. Elige una frase de contraseña: con ella se cifran tus notas, y tus otros dispositivos te la pedirán."
 
 #: core/src/sync/server_setup.cc
+msgid "Your always-on device is not there for that user. It is at {0}, with the user that set it up."
+msgstr "Tu dispositivo siempre encendido no está ahí con ese usuario. Está en {0}, con el usuario que lo instaló."
+
+#: core/src/sync/server_setup.cc
 msgid "Your always-on device is ready"
 msgstr "Tu dispositivo siempre encendido está listo"
+
+#: core/src/sync/server_setup.cc
+msgid "Your always-on device is up to date"
+msgstr "Tu dispositivo siempre encendido está al día"
 
 #: core/src/sync/device_list.cc
 msgid "Your always-on device needs an update to tell which devices use it"
