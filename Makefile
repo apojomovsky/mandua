@@ -167,8 +167,12 @@ configure: .build/build.ninja
 	  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	@touch $@
 
+# Whoever only installs does not wait for the tests. Those that stage.sh takes, with their libraries.
+INSTALLED = mandua mandua-tui mandua-gui mandua-pdf mandua-mcp mandua-server mandua-remind
+ONLY = $(if $(filter-out install,$(MAKECMDGOALS)),,--target $(INSTALLED))
+
 build: configure
-	$(DOCKER_RUN) cmake --build .build
+	$(DOCKER_RUN) cmake --build .build $(ONLY)
 
 # The app asks the file manager through a proxy that forwards nothing else.
 gui: build
