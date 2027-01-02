@@ -105,6 +105,7 @@ Section un.
   Call un.WaitUntilClosed
   Delete "$INSTDIR\mandua-gui.exe"
   Delete "$INSTDIR\merman_ffi.dll"
+  Delete "$INSTDIR\mandua_reach.dll"
   Delete "$INSTDIR\mandua.png"
   RMDir /r "$INSTDIR\fonts"
   RMDir /r "$INSTDIR\licences"
