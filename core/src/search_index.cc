@@ -279,6 +279,19 @@ std::vector<TextMatch> SearchIndex::Find(
   return matches;
 }
 
+void SearchIndex::Read(
+    const std::vector<std::string>& ids,
+    const std::function<void(std::size_t, const std::string&)>& use) const {
+  sqlite3* database = impl_->database.get();
+  for (std::size_t i = 0; i < ids.size(); ++i) {
+    auto body = Prepare(database,
+                        "SELECT body FROM bodies WHERE rowid = "
+                        "(SELECT row FROM files WHERE id = ?)");
+    Bind(database, body.get(), 1, ids[i]);
+    if (sql::Step(database, body.get())) use(i, sql::Column(body.get(), 0));
+  }
+}
+
 std::vector<IndexedLink> SearchIndex::Links() const {
   sqlite3* database = impl_->database.get();
   auto query = Prepare(database,

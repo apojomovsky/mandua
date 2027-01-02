@@ -107,8 +107,15 @@ TEST_CASE("the list and a search in it follow the order") {
   const auto newest = workspace.Listed("", NoteOrder::kNewest);
   CHECK(newest.ids == Ids{"work/Plan", "new/", "Zoo", "Apple"});
   CHECK((newest.dates.at("work/") == newest.dates.at("work/Plan")));
+  // What a search finds is in no folder.
   CHECK(workspace.Listed("text", NoteOrder::kOldest).ids ==
         Ids{"work/Plan", "Apple", "Zoo"});
+  CHECK(workspace.Listed("text", NoteOrder::kNewest).ids ==
+        Ids{"Zoo", "Apple", "work/Plan"});
+  CHECK(workspace.Listed("text", NoteOrder::kName).ids ==
+        Ids{"Apple", "work/Plan", "Zoo"});
+  CHECK(workspace.Listed("text", NoteOrder::kNameBackwards).ids ==
+        Ids{"Zoo", "work/Plan", "Apple"});
   CHECK(workspace.Listed("", NoteOrder::kNameBackwards).ids ==
         Ids{"work/Plan", "new/", "Zoo", "Apple"});
   CHECK(workspace.Listed("", NoteOrder::kName).dates.empty());

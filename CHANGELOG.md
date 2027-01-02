@@ -143,6 +143,9 @@
 - A connection code pasted where the passphrase goes is understood.
 - `mandua server install` asks before making a second always-on device by mistake, tells where yours
   is, and connects again the notes of this computer.
+- On the desktop and in the terminal, searching the list shows each note with its folder and the lines found,
+  from the top and with how many there are. Choosing a line opens the note there, ready to type, and `Esc`
+  brings the folders back as they were. *Quick Open* says when more notes have the words, and leads to them.
 
 ## 0.1.1
 

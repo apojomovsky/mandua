@@ -52,6 +52,11 @@ class Finder {
    */
   [[nodiscard]] std::vector<FoundNote> Find(std::string_view query);
 
+  /** @brief Tells whether the last query is in the text of more notes than
+   * those that were given.
+   * @return False if they were all. */
+  [[nodiscard]] bool MoreTexts() const { return more_texts_; }
+
   /** @brief Tells whether a note is called exactly so.
    * @param id Identifier typed.
    * @return True if it cannot be created.
@@ -63,6 +68,7 @@ class Finder {
   // Those used lately first, then in the order of the sidebar.
   std::vector<std::string> ids_;
   std::size_t recent_ = 0;
+  bool more_texts_ = false;
 };
 
 /** @brief Cuts the part of a note to show before opening it.
