@@ -195,6 +195,7 @@ std::optional<int> RunSsh(const std::vector<std::string>& words,
   auto last = Clock::now();
   bool ended = false;
   const auto read_from = [&](File& file, std::string& text) {
+    if (file.Get() < 0) return;
     std::array<char, 4096> piece = {};
     const auto got = recv(file.Get(), piece.data(), piece.size(), MSG_DONTWAIT);
     if (got > 0 && text.size() < kMostOutput) {
@@ -219,7 +220,7 @@ std::optional<int> RunSsh(const std::vector<std::string>& words,
                                     {out.Get(), POLLIN, 0},
                                     {errors.Get(), POLLIN, 0}}};
     if (poll(files.data(), files.size(), 100) <= 0) continue;
-    if (files[0].revents != 0) {
+    if (files[0].revents != 0 && in.Get() >= 0) {
       const auto went =
           send(in.Get(), left.data(), left.size(), MSG_NOSIGNAL | MSG_DONTWAIT);
       if (went > 0) {

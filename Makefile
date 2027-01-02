@@ -167,9 +167,9 @@ configure: .build/build.ninja
 	  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	@touch $@
 
-# Whoever only installs does not wait for the tests. Those that stage.sh takes, with their libraries.
+# Whoever only installs, or makes the app for Windows, does not wait for the tests. Those that stage.sh takes, with their libraries.
 INSTALLED = mandua mandua-tui mandua-gui mandua-pdf mandua-mcp mandua-server mandua-remind
-ONLY = $(if $(filter-out install,$(MAKECMDGOALS)),,--target $(INSTALLED))
+ONLY = $(if $(filter-out install windows-trial,$(MAKECMDGOALS)),,--target $(INSTALLED))
 
 build: configure
 	$(DOCKER_RUN) cmake --build .build $(ONLY)
