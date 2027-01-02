@@ -137,6 +137,8 @@ DatePicker::DatePicker(const Moment& now, const std::optional<Due>& before)
 void DatePicker::SetQuery(std::string_view query) {
   choices_ = DateChoices(query, now_, before_);
   Select(0);
+  // Accepting it as it opens changes nothing.
+  if (query.empty() && before_ && before_->day != now_.day) Pick(before_->day);
   settled_ = !query.empty();
   time_last_ = false;
 }
@@ -342,6 +344,8 @@ void DatePicker::Select(std::size_t index) {
 
 void DatePicker::Step(int delta) {
   if (choices_.empty()) return;
+  // From the day of the task, which is in no row, to the first or the last one.
+  if (picked_ && !settled_) return Select(delta > 0 ? 0 : choices_.size() - 1);
   const int count = static_cast<int>(choices_.size());
   const int next = (static_cast<int>(selected_) + delta) % count;
   Select(static_cast<std::size_t>((next + count) % count));
