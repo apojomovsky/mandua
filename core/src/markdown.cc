@@ -14,6 +14,7 @@
 #include "mandua/language.h"
 #include "mandua/tasks.h"
 #include "mandua/text.h"
+#include "mandua/wiki_links.h"
 
 namespace mandua::markdown {
 namespace {
@@ -784,6 +785,109 @@ std::optional<std::size_t> FindHeading(std::string_view source,
     return std::nullopt;
   };
   return find(Parse(source));
+}
+
+namespace {
+
+// Looks for the link between brackets, or alone, around a place.
+struct AddressFinder {
+  std::string_view source;
+  std::size_t at = 0;
+  std::string target;
+  // What it shows, if that is in the source.
+  std::size_t first = std::string_view::npos;
+  std::size_t last = 0;
+  bool inside = false;
+  std::optional<Link> found = {};
+
+  void End() {
+    inside = false;
+    if (found || first == std::string_view::npos) return;
+    // The marks of bold and others come before the bracket.
+    const auto close = source.find_first_not_of("*_~`", last);
+    if (close != std::string_view::npos && source[close] == ']') {
+      const auto open = source.rfind('[', first);
+      if (open != std::string_view::npos) first = open;
+      last = close + 1;
+      const char next = last < source.size() ? source[last] : ' ';
+      if (next == '(') {
+        int depth = 0;
+        for (; last < source.size() && source[last] != '\n'; ++last) {
+          if (source[last] == '(') ++depth;
+          if (source[last] == ')' && --depth == 0) break;
+        }
+        ++last;
+      } else if (next == '[') {
+        last = std::min(source.find(']', last), source.size() - 1) + 1;
+      }
+    }
+    if (at >= first && at < last) found = Link{target, false};
+  }
+};
+
+}  // namespace
+
+std::optional<Link> LinkAt(std::string_view source, std::size_t at) {
+  for (auto& link : FindWikiLinks(source)) {
+    if (at >= link.begin && at < link.end) {
+      return Link{std::move(link.target), true};
+    }
+  }
+  const auto nothing = [](MD_BLOCKTYPE, void*, void*) {
+    return 0;
+  };
+  MD_PARSER parser{};
+  parser.flags = MD_FLAG_TABLES | MD_FLAG_TASKLISTS | MD_FLAG_STRIKETHROUGH |
+                 MD_FLAG_PERMISSIVEAUTOLINKS | MD_FLAG_NOHTML |
+                 MD_FLAG_WIKILINKS;
+  parser.enter_block = nothing;
+  parser.leave_block = nothing;
+  parser.enter_span = [](MD_SPANTYPE type, void* detail, void* data) {
+    if (type == MD_SPAN_A) {
+      auto& finder = *static_cast<AddressFinder*>(data);
+      finder.target = Attribute(static_cast<MD_SPAN_A_DETAIL*>(detail)->href);
+      finder.first = std::string_view::npos;
+      finder.inside = true;
+    }
+    return 0;
+  };
+  parser.leave_span = [](MD_SPANTYPE type, void*, void* data) {
+    if (type == MD_SPAN_A) static_cast<AddressFinder*>(data)->End();
+    return 0;
+  };
+  parser.text = [](MD_TEXTTYPE, const MD_CHAR* text, MD_SIZE size, void* data) {
+    auto& finder = *static_cast<AddressFinder*>(data);
+    const char* begin = finder.source.data();
+    // Some text, such as line breaks, is not part of the source.
+    if (!finder.inside || std::less<>()(text, begin) ||
+        !std::less<>()(text, begin + finder.source.size())) {
+      return 0;
+    }
+    const auto place = static_cast<std::size_t>(text - begin);
+    finder.first = std::min(finder.first, place);
+    finder.last = place + size;
+    return 0;
+  };
+  AddressFinder finder{source, at, {}};
+  if (md_parse(source.data(), static_cast<MD_SIZE>(source.size()), &parser,
+               &finder) != 0) {
+    return std::nullopt;
+  }
+  return finder.found;
+}
+
+bool IsWebAddress(std::string_view target) {
+  const auto starts = [target](std::string_view scheme) {
+    return target.size() > scheme.size() &&
+           std::equal(scheme.begin(), scheme.end(), target.begin(),
+                      [](char wanted, char c) {
+                        return wanted == (c >= 'A' && c <= 'Z' ? c + 32 : c);
+                      });
+  };
+  return (starts("http://") || starts("https://")) &&
+         std::none_of(target.begin(), target.end(), [](unsigned char c) {
+           return c <= ' ' || c == 0x7f;
+         });
 }
 
 std::string LinkedHeading(std::string_view target) {

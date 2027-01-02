@@ -98,6 +98,24 @@ whoever made the bad one.
 
 What was there is not encrypted again: the removed device had it already.
 
+### Leaving
+
+*Disconnect...* beside this device, in *Devices*, is for who gives it away or stops using it. It asks
+first, and says that the notes stay. The phone asks for its screen lock before.
+
+- It synchronizes once more, writes in its own signed card that it left, and erases its credential and
+  its keys. The folder is then one that was never connected.
+- The next of the others that looks at *Devices*, or within an hour the next that synchronizes, removes it
+  as above, by itself. A device cannot make that change for itself: a change is signed by one that stays.
+- Nobody else can say it, as each signs its own card. So neither the server nor another device can have
+  one removed in this way.
+- If the others cannot be told, it says so and offers to disconnect anyway. Then they go on listing it
+  until somebody removes it.
+- If this computer serves the others, it says that they stop too until they are connected to another. What
+  was served stays in its state folder, encrypted, and is not used again.
+- Nothing is erased from the folder of notes. Erasing a device is up to its system.
+- Like any removal, it cancels the codes that were not used.
+
 ### Authorizing again
 
 It is connecting: a new code and the passphrase, a new identity, a new credential. A code made by a
@@ -178,6 +196,8 @@ A vault of before 0.1.0, without a lock, is refused: removed devices can open it
   left with a key that others do not have.
 - Killed or without network at each step of a removal: afterwards it happened or it did not.
 - The passphrase and the recovery key open the vault after several removals.
+- A device leaves with and without the server, and no file of its state has its credential after. What it
+  had not sent arrives first, and it can be connected again.
 - A used, old or cancelled invitation connects nobody. Two devices with the same code: one does.
 - End to end with three devices: remove, write on all of them, authorize again; no note is lost.
 - Nobody gets in with a stolen device, a code, the membership of another or one that it signed.

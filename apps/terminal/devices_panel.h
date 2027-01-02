@@ -47,6 +47,8 @@ class DevicesPanel : public ftxui::ComponentBase {
     kAlwaysOn,
     /** @brief Updating the one that there is. */
     kUpdate,
+    /** @brief Nothing more, as this device was disconnected. */
+    kLeft,
     /** @brief Choosing what to do away from home. */
     kAway,
   };
@@ -109,6 +111,10 @@ class DevicesPanel : public ftxui::ComponentBase {
   bool naming_ = false;
   // Whether removing the one selected is being asked.
   bool removing_ = false;
+  // Whether leaving without telling the others is being asked, and whether how
+  // it went was not told yet.
+  bool anyway_ = false;
+  bool leaving_ = false;
   std::string name_;
   int cursor_ = 0;
   ftxui::Component input_;
@@ -124,6 +130,8 @@ class DevicesPanel : public ftxui::ComponentBase {
   ftxui::Box close_box_;
   // Whether they get changes only while this computer is on.
   const bool shares_;
+  // What disconnecting this one does.
+  const std::string departure_;
   // Last, so that it stops before what it tells goes away.
   sync::DeviceList list_;
 };

@@ -452,3 +452,100 @@ TEST_CASE("the list tells whether the always-on device is older", "[sync]") {
   // One that the app does not update.
   CHECK_FALSE(asked(""));
 }
+
+TEST_CASE("a device that disconnects itself keeps its notes", "[sync]") {
+  Vault vault;
+  const TemporaryDirectory laptop;
+  const TemporaryDirectory phone;
+  std::ofstream(laptop.Path() / "Plan.md") << "one\n";
+  vault.Sync(laptop, "laptop");
+  vault.Sync(phone, "phone");
+  // Not sent yet.
+  std::ofstream(phone.Path() / "Late.md") << "two\n";
+  const auto secret = mandua::sync::LoadConfig(phone.Path())->server.token;
+  const auto wait = [](const mandua::sync::DeviceList& list) {
+    const auto until =
+        std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (list.State().busy) {
+      REQUIRE(std::chrono::steady_clock::now() < until);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return list.State();
+  };
+
+  SECTION("and the others see that it left") {
+    mandua::sync::DeviceList list(phone.Path());
+    wait(list);
+    list.Leave(false);
+    const auto state = wait(list);
+    INFO(state.error);
+    CHECK(state.left);
+    CHECK_FALSE(state.cannot_leave);
+    // Whoever looks takes it out, and then it is refused.
+    mandua::sync::DeviceList others(laptop.Path());
+    CHECK(Names(wait(others).devices) == std::vector<std::string>{"laptop"});
+    CHECK(vault.server.store.Recognize(secret).guest ==
+          mandua::sync::ServerStore::Guest::kRemoved);
+    const auto config = mandua::sync::LoadConfig(laptop.Path()).value();
+    CHECK(config.key.changes.size() == 1);
+    mandua::sync::Synchronize(
+        laptop.Path(), *mandua::sync::Connect(config.server), config.key);
+    CHECK(std::filesystem::exists(laptop.Path() / "Late.md"));
+  }
+  SECTION("also if the others cannot be told") {
+    vault.server.Stop();
+    mandua::sync::DeviceList list(phone.Path());
+    wait(list);
+    list.Leave(false);
+    auto state = wait(list);
+    CHECK(state.cannot_leave);
+    CHECK_FALSE(state.left);
+    CHECK(mandua::sync::LoadConfig(phone.Path()));
+    list.Leave(true);
+    state = wait(list);
+    CHECK(state.left);
+  }
+  CHECK_FALSE(mandua::sync::LoadConfig(phone.Path()));
+  CHECK(mandua::sync::MustConnect(phone.Path()));
+  CHECK(std::filesystem::exists(phone.Path() / "Plan.md"));
+  CHECK(std::filesystem::exists(phone.Path() / "Late.md"));
+  // Nothing that opens anything stays.
+  const auto& state = mandua::CurrentPlaces().state;
+  for (const auto& entry :
+       std::filesystem::recursive_directory_iterator(state)) {
+    if (!entry.is_regular_file()) continue;
+    std::ifstream file(entry.path(), std::ios::binary);
+    const std::string text{std::istreambuf_iterator<char>(file), {}};
+    CHECK(text.find(secret) == std::string::npos);
+  }
+}
+
+TEST_CASE("a device that left can be connected again", "[sync]") {
+  Vault vault;
+  const TemporaryDirectory laptop;
+  const TemporaryDirectory phone;
+  vault.Sync(laptop, "laptop");
+  vault.Sync(phone, "phone");
+  {
+    const auto config = mandua::sync::LoadConfig(phone.Path()).value();
+    LeaveDevices(phone.Path(), *mandua::sync::Connect(config.server),
+                 config.key);
+  }
+  std::ofstream(phone.Path() / "Apart.md") << "alone\n";
+  {
+    auto config = mandua::sync::LoadConfig(laptop.Path()).value();
+    RemoveWhoLeft(laptop.Path(), *mandua::sync::Connect(config.server),
+                  config.key);
+  }
+  vault.server.Connect(phone.Path(), "correct horse");
+  for (const auto* folder : {&phone, &laptop}) {
+    const auto config = mandua::sync::LoadConfig(folder->Path()).value();
+    mandua::sync::Synchronize(
+        folder->Path(), *mandua::sync::Connect(config.server), config.key);
+  }
+  CHECK(std::filesystem::exists(laptop.Path() / "Apart.md"));
+  const auto config = mandua::sync::LoadConfig(laptop.Path()).value();
+  CHECK(ListDevices(laptop.Path(), *mandua::sync::Connect(config.server),
+                    config.key)
+            ->size() == 2);
+}

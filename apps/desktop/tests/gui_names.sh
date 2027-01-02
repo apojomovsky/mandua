@@ -75,6 +75,15 @@ names "Find or create a note" "Results"
 xdotool type Shed
 told aloud "Shed"
 key Escape
+# What is searched in the list, each line too.
+key ctrl+shift+f
+xdotool type Water
+sleep 0.3
+key Down
+row "Garden"
+key Down
+told told "Water"
+key Escape
 key alt+Home
 row "Continue: Garden"
 key Down

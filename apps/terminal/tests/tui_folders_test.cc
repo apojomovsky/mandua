@@ -34,11 +34,10 @@ TEST_CASE("folders: they fold by key and by click") {
   CHECK(Sidebar(bench) == Rows{" ▸ a", " n"});
   // Search looks inside, and nothing folds there.
   Type(bench.tui, "/deep");
-  CHECK(Sidebar(bench) == Rows{" ▾ a", "   ▾ b", "     deep"});
-  bench.Press(Event::Return);
-  Click(bench, "▾ b");
+  CHECK(Sidebar(bench) == Rows{" deep  a/b", "   deep"});
+  bench.Press(Event::Return).Press(Event::Escape, 2);
   bench.Press(Event::ArrowLeft);
-  CHECK(Sidebar(bench).size() == 3);
+  CHECK(Sidebar(bench).size() == 2);
   bench.Press(Event::Escape);
   CHECK(Sidebar(bench) == Rows{" ▸ a", " n"});
   // Editing the note shown unfolds what hides it, and goes on after a click.
