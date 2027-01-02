@@ -16,7 +16,8 @@ only if the list says why. The build fails when a command is missing without a r
 present despite one; for the Android app, whose names are in Kotlin, a test does.
 
 The reason is that the command makes no sense there, such as zoom in a terminal or tabs on
-a phone. One that is still to be done has to say so with *so far*; today there is none.
+a phone. One that is still to be done has to say so with *so far*: today, going
+[back and forward](0047-back-and-forward.md) between notes on a phone.
 
 ## Menus
 

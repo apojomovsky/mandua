@@ -16,7 +16,7 @@ void MainFrame::GoToTask(const DueTask& due) {
   auto* document = OpenNote(due.id);
   if (document == nullptr) return;
   if (document->Showing() == View::kReading) ShowAs(*document, View::kSource);
-  document->GoTo(EndOfTask(document->Text().Bytes(), due.task));
+  documents_->GoTo(*document, EndOfTask(document->Text().Bytes(), due.task));
 }
 
 void MainFrame::OpenReminder(const std::string& tag) {

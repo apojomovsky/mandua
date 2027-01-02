@@ -147,6 +147,8 @@ std::span<const MainFrame::Command> MainFrame::Commands() {
       {CommandId::kTaskLists, kInMenu, &MainFrame::TasksCommand},
       {CommandId::kTrashView, kInMenu, &MainFrame::TrashViewCommand},
       {CommandId::kFollowLink, kInMenu, &MainFrame::FollowLinkCommand},
+      {CommandId::kBack, kInMenu, &MainFrame::BackCommand},
+      {CommandId::kForward, kInMenu, &MainFrame::ForwardCommand},
       {CommandId::kNextTab, kElsewhere, &MainFrame::NextTabCommand},
       {CommandId::kPreviousTab, kElsewhere, &MainFrame::PreviousTabCommand},
       {CommandId::kMoveTabLeft, kElsewhere, &MainFrame::MoveTabLeftCommand},
@@ -828,7 +830,7 @@ void MainFrame::OpenPalette(const wxString& initial) {
     return SearchFor(choice->key);
   } else if (auto* document = OpenNote(choice->key.utf8_string());
              document != nullptr && choice->at) {
-    document->GoTo(*choice->at);
+    documents_->GoTo(*document, *choice->at);
   }
   // It was chosen, however soon it is left.
   if (!commands) visits_.Keep();

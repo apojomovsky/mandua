@@ -26,11 +26,12 @@ Open it with `mandua`, or `mandua ~/other` for another folder. How notes are wri
 | `z` | Show the diagrams and wide tables of the note whole, one at a time; the arrows move around |
 | `l` | List the links to and from the note |
 | `F12`, `Ctrl+]` | In the editor, follow the link at the cursor |
+| `Alt+←`, `Alt+→` | Back to the place you came from, as after a link or a search, and forward again; closed notes open again |
 | `g`, `Ctrl+G` | [*Tasks*](writing.md#tasks-and-lists): your lists, and what is due |
 | `Alt+Home` | *Home*: what is due, and the last notes |
 | `Alt+N` | New task, from anywhere |
 | `,` | Settings: language, Vim mode, theme, accent colour and more |
-| `Tab`, `Shift+Tab` | Next and previous tab; `Alt` with `→` `←` or `1` to `9` while editing |
+| `Tab`, `Shift+Tab` | Next and previous tab; `Ctrl+PageDown`, `Ctrl+PageUp` or `Alt` with `1` to `9` while editing |
 | `Alt+Shift` with `→` `←` | Move the tab; also `Ctrl+Shift+PageDown` and `PageUp` |
 | `w`, `Ctrl+W` | Close the tab |
 | `t` | Reopen the last closed tab |

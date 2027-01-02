@@ -108,6 +108,7 @@ Section un.
   Delete "$INSTDIR\mandua-answer.exe"
   Delete "$INSTDIR\merman_ffi.dll"
   RMDir /r "$INSTDIR\server"
+  Delete "$INSTDIR\mandua_reach.dll"
   Delete "$INSTDIR\mandua.png"
   RMDir /r "$INSTDIR\fonts"
   RMDir /r "$INSTDIR\licences"

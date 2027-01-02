@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "mandua/edit_session.h"
+#include "mandua/note_history.h"
 #include "mandua/pane_layout.h"
 #include "mandua/scroll_motion.h"
 #include "mandua/settings.h"
@@ -67,6 +68,11 @@ class Document : public wxPanel {
    * @param position Byte of the note.
    */
   void GoTo(std::size_t position);
+
+  /** @brief Gets the place that the user has in sight, however it is shown.
+   * @return Byte of the note: that of the cursor if it shows.
+   */
+  [[nodiscard]] std::size_t InSight();
 
   /** @brief Gets how the note is shown.
    * @return Current view.
@@ -270,6 +276,21 @@ class Documents : public wxPanel {
    */
   Document* Open(const std::string& id, bool preview);
 
+  /** @brief Shows a place of the note that Open has just shown.
+   * @param document What it returned.
+   * @param position Byte of the note.
+   */
+  void GoTo(Document& document, std::size_t position);
+
+  /** @brief Returns to a place that was left by a jump; see NoteHistory.
+   *
+   * A note that was closed opens again.
+   * @param forward Whether to go forward again, instead of back.
+   * @return The tab, or `nullptr` if there is nowhere to go.
+   * @throws std::runtime_error if the note cannot be read.
+   */
+  Document* Return(bool forward);
+
   /** @brief Gets the current tab.
    * @return Tab, or `nullptr` when none is open.
    */
@@ -453,6 +474,9 @@ class Documents : public wxPanel {
   };
   enum class Drag { kNone, kActive, kCancelled };
 
+  // Open, when it is no jump.
+  Document* OpenTab(const std::string& id, bool preview);
+  static NotePlace Here(Document& document);
   void Watch(Document& document);
   void Switched();
   void Activate(TabPane& pane);
@@ -486,6 +510,12 @@ class Documents : public wxPanel {
   const Settings& settings_;
   Handlers handlers_;
   std::vector<std::string> closed_;
+  NoteHistory history_;
+  // The tab whose place was told to the history already, while another opens.
+  Document* left_ = nullptr;
+  // Whether Open found its note already shown, and was for a preview.
+  bool stayed_ = false;
+  bool glanced_ = false;
   Document* last_ = nullptr;
   std::unique_ptr<Node> root_;
   TabPane* active_ = nullptr;

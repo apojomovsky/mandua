@@ -716,6 +716,20 @@ void Editor::Scroll(int pages) {
   ScrollRows(pages * std::max(height_ - 1, 1));
 }
 
+std::size_t Editor::InSight() {
+  if (follow_) return cursor_;
+  Sync();
+  const std::size_t its = LineOf(cursor_);
+  auto left = static_cast<std::size_t>(std::max(height_, 1)) + top_row_;
+  for (auto line = top_line_; line < lines_.size(); ++line) {
+    if (line == its) return cursor_;
+    const auto rows = Lay(line).Height();
+    if (left <= rows) break;
+    left -= rows;
+  }
+  return lines_[top_line_];
+}
+
 float Editor::Progress() {
   Sync();
   std::size_t line = top_line_;

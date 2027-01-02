@@ -622,6 +622,7 @@ msgstr "Fuera de casa: {0}"
 #: apps/desktop/recovery_page.cc
 #: apps/desktop/sync_dialog.cc
 #: apps/terminal/setup_panel.cc
+#: core/include/mandua/commands.h
 msgid "Back"
 msgstr "Atrás"
 
@@ -1655,6 +1656,10 @@ msgstr "Barra de formato"
 #: apps/desktop/settings_dialog.cc
 msgid "Formatting bar"
 msgstr "Barra de formato"
+
+#: core/include/mandua/commands.h
+msgid "Forward"
+msgstr "Adelante"
 
 #: core/src/sync/server_setup.cc
 msgid "Found"
@@ -2857,6 +2862,16 @@ msgstr "Sin resultados"
 #: core/src/tasks_view.cc
 msgid "Nothing to do here"
 msgstr "No hay nada por hacer aquí"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Nothing to go back to"
+msgstr "No hay adónde volver"
+
+#: apps/desktop/main_frame.cc
+#: apps/terminal/tui.cc
+msgid "Nothing to go forward to"
+msgstr "No hay adónde avanzar"
 
 #: core/src/vim.cc
 msgid "Nothing to replace"

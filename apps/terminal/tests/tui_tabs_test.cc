@@ -128,7 +128,7 @@ TEST_CASE("tabs: keys and clicks switch, close and reopen them") {
   bench.Press(kNextTab);
   CHECK(bench.Screen()[0] == "n");
   Type(bench.tui, "X");
-  bench.Press(kAltLeft);
+  bench.Press(kPreviousTab);
   CHECK(Disk(bench) == "Xn\n");
   CHECK(bench.Screen()[0] == "c");
   bench.Press(

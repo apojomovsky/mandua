@@ -103,6 +103,17 @@ class Editor : public ftxui::ComponentBase {
    */
   void ScrollRows(int rows);
 
+  /** @brief Tells whether the note is being worked on.
+   * @return What SetEditing was last told.
+   */
+  [[nodiscard]] bool Editing() const { return editing_; }
+
+  /** @brief Gets the place of the note that the user has in sight.
+   * @return Byte offset of the cursor, or of the first line that shows if the
+   * view was scrolled away from it.
+   */
+  [[nodiscard]] std::size_t InSight();
+
   /** @brief Tells which part of the note is being looked at.
    * @return How far down the note it is, from 0 to 1: the cursor while editing,
    * unless the view was scrolled away, or else the middle of the view.

@@ -42,6 +42,11 @@ cp .build/stage/lib/libmandua.so .build/stage/lib/libmandua_reach.so "$trial/Man
 rsvg-convert -w 128 -h 128 assets/icon.svg -o "$trial/Mandua/mandua.png"
 cp /opt/fonts/* "$trial/Mandua/fonts/"
 sh scripts/windows_licences.sh "$build" "$trial/Mandua/licences"
+# The uninstaller deletes only what it names.
+for file in "$trial"/Mandua/*; do
+  grep -qE "^  (Delete|RMDir /r) \"[\$]INSTDIR\\\\${file##*/}\"" apps/desktop/installer.nsi ||
+    { echo "windows.sh: uninstalling leaves ${file##*/}" >&2; exit 1; }
+done
 # What the installer has at its left, twice as big for dense screens.
 rsvg-convert -w 200 -h 200 assets/icon.svg -o "$build/side.png"
 convert -size 328x628 xc:'#f3efe9' "$build/side.png" -gravity center -geometry +0-60 -composite \

@@ -11,7 +11,7 @@ if(BUILD_TESTING)
                  tests/tui_colours_test.cc
                  tests/tui_diagrams_test.cc
                  tests/tui_editing_test.cc
-                 tests/tui_folders_test.cc tests/tui_search_test.cc
+                 tests/tui_folders_test.cc tests/tui_history_test.cc tests/tui_search_test.cc
                  tests/tui_menu_test.cc
                  tests/tui_mouse_test.cc
                  tests/tui_palette_test.cc

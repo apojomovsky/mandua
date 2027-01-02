@@ -945,7 +945,7 @@ wxWindow* MainFrame::BuildBacklinks(wxWindow* parent) {
     const std::size_t line = item.number;
     auto* document = OpenNote(item.key.utf8_string());
     if (document == nullptr || line == 0) return;
-    document->GoTo(StartOfLine(document->Text().Bytes(), line));
+    documents_->GoTo(*document, StartOfLine(document->Text().Bytes(), line));
   };
   backlink_list_->SetHandlers(std::move(handlers));
   auto* sizer = new wxBoxSizer(wxVERTICAL);
@@ -1227,7 +1227,7 @@ void MainFrame::OpenRow(const ListItem& item, bool preview) {
     });
   }
   auto* document = OpenNote(id, preview);
-  if (document != nullptr && at) document->GoTo(*at);
+  if (document != nullptr && at) documents_->GoTo(*document, *at);
 }
 
 void MainFrame::RefreshSidebar() {
@@ -1452,6 +1452,21 @@ Document* MainFrame::OpenNote(const std::string& id, bool preview) {
   // Previewing from the sidebar leaves the keyboard there.
   if (preview && focus == tree_) tree_->SetFocus();
   return document;
+}
+
+void MainFrame::Return(bool forward) {
+  // The note that was left is right below the tasks or the trash.
+  const bool covered = board_open_ || trash_open_;
+  if (covered && !forward && documents_->Current() != nullptr) {
+    return LeaveBoard();
+  }
+  auto* document = documents_->Return(forward);
+  if (document == nullptr) {
+    return Report(forward ? Tr("Nothing to go forward to")
+                          : Tr("Nothing to go back to"));
+  }
+  LeaveBoard();
+  document->Focus();
 }
 
 // The sidebar folder a dragged row would move to, if that changes anything.
@@ -1799,6 +1814,7 @@ std::optional<std::string> MainFrame::MoveNote(const std::string& id,
     } else {
       renamed = workspace_.Rename(id, name, &relinked);
     }
+    documents_->Follow({renamed, {{id, renamed}}, {}});
     documents_->Reload();
     RefreshSidebar();
     UpdateState();
@@ -2129,7 +2145,7 @@ void MainFrame::Follow(Document& from, const std::string& target) {
     Document* opened = OpenNote(to.id);
     if (opened == nullptr) return;
     ShowAs(*opened, view);
-    if (to.at) opened->GoTo(*to.at);
+    if (to.at) documents_->GoTo(*opened, *to.at);
   };
   // A missing note is created, and headings are looked for on disk.
   if (!documents_->SaveAll()) return;
@@ -2330,11 +2346,9 @@ void MainFrame::HandleShortcut(wxKeyEvent& event) {
       return Run(command);
     }
   }
-  if (event.AltDown() && !event.ControlDown() &&
+  if (event.GetModifiers() == (wxMOD_ALT | wxMOD_SHIFT) &&
       (key == WXK_LEFT || key == WXK_RIGHT)) {
-    const int step = key == WXK_RIGHT ? 1 : -1;
-    event.ShiftDown() ? documents_->MoveTab(step) : documents_->Step(step);
-    return;
+    return documents_->MoveTab(key == WXK_RIGHT ? 1 : -1);
   }
   if (event.AltDown() && !event.ControlDown() && key >= '1' && key <= '9' &&
       document != nullptr) {

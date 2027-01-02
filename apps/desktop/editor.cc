@@ -1284,6 +1284,15 @@ void Editor::Reveal(std::size_t begin, std::size_t end) {
   Uncover(begin);
 }
 
+std::size_t Editor::InSight() {
+  const int cursor = GetCurrentPos();
+  const int y = PointFromPosition(cursor).y;
+  const bool shows = y >= 0 && y < GetClientSize().GetHeight();
+  return static_cast<std::size_t>(
+      shows ? cursor
+            : PositionFromLine(DocLineFromVisible(GetFirstVisibleLine())));
+}
+
 void Editor::Uncover(std::size_t position) {
   scroller_->Reveal(PixelOf(position), TextHeight(0));
 }

@@ -160,6 +160,9 @@
 - On the desktop and in the terminal, searching the list shows each note with its folder and the lines found,
   from the top and with how many there are. Choosing a line opens the note there, ready to type, and `Esc`
   brings the folders back as they were. *Quick Open* says when more notes have the words, and leads to them.
+- On the desktop and in the terminal, *Back* (`Alt+←`) returns to where you were before following a link,
+  choosing a result or changing note, also if you closed it, and *Forward* (`Alt+→`) goes there again. Those
+  keys no longer change of tab: `Ctrl+PageUp` and `Ctrl+PageDown` do, and `Ctrl+Tab` on the desktop.
 
 ## 0.1.1
 
