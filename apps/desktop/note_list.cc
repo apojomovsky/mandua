@@ -239,7 +239,8 @@ void NoteList::Release(const wxMouseEvent& event) {
     return Choose(item.key, event.ShiftDown());
   }
   Forget();
-  if (handlers_.select && item.kind == ListItem::Kind::kNote) {
+  // A place in a note is chosen with the click, and not only shown.
+  if (handlers_.select && item.kind == ListItem::Kind::kNote && !item.at) {
     handlers_.select(item);
   } else if (handlers_.activate) {
     handlers_.activate(item);
@@ -292,8 +293,9 @@ void NoteList::Choose(const wxString& key, bool through) {
   if (through && !anchor_.empty()) {
     chosen_.clear();
     bool within = false;
-    for (const auto& item : items_) {
-      if (item.kind != ListItem::Kind::kNote) continue;
+    for (std::size_t i = 0; i < items_.size(); ++i) {
+      const ListItem& item = items_[i];
+      if (item.kind != ListItem::Kind::kNote || Continues(i)) continue;
       const bool end = item.key == key || item.key == anchor_;
       if (within || end) chosen_.insert(item.key);
       if (end && key != anchor_) within = !within;
@@ -313,8 +315,10 @@ void NoteList::Forget() {
 
 std::vector<wxString> NoteList::Chosen() const {
   std::vector<wxString> keys;
-  for (const auto& item : items_) {
-    if (item.kind == ListItem::Kind::kNote && chosen_.contains(item.key)) {
+  for (std::size_t i = 0; i < items_.size(); ++i) {
+    const ListItem& item = items_[i];
+    if (item.kind == ListItem::Kind::kNote && !Continues(i) &&
+        chosen_.contains(item.key)) {
       keys.push_back(item.key);
     }
   }
@@ -364,11 +368,40 @@ void NoteList::SetItems(std::vector<ListItem> items, const wxString& selected) {
 
 void NoteList::Replace(std::vector<ListItem> items, const wxString& selected) {
   const wxString before = Selected() ? Current()->key : wxString();
-  const int at = GetViewStart().y;
+  const int at = Top();
+  // Which of the rows of its note is selected.
+  int within = 0;
+  while (Selected() && Continues(static_cast<std::size_t>(selected_))) {
+    --selected_;
+    ++within;
+  }
   SetItems(std::move(items), selected);
   if (Selected() && Current()->key != before) return;
+  while (Selected() && within > 0 && selected_ + 1 < std::ssize(items_) &&
+         Continues(static_cast<std::size_t>(selected_) + 1)) {
+    ++selected_;
+    --within;
+  }
+  ScrollTo(at);
+}
+
+const ListItem* NoteList::First() const {
+  const auto found =
+      std::find_if(items_.begin(), items_.end(), [](const ListItem& item) {
+        return item.kind != ListItem::Kind::kHeading;
+      });
+  return found == items_.end() ? nullptr : &*found;
+}
+
+void NoteList::ScrollTo(int top) {
   glide_.Stop();
-  Scroll(0, at);
+  Scroll(0, top);
+}
+
+bool NoteList::Continues(std::size_t row) const {
+  const auto note = ListItem::Kind::kNote;
+  return row > 0 && items_[row].kind == note && items_[row - 1].kind == note &&
+         items_[row].key == items_[row - 1].key;
 }
 
 bool NoteList::InSight() const {
@@ -383,6 +416,12 @@ void NoteList::RevealSelected() {
 
 bool NoteList::Select(const wxString& key, ListItem::Kind kind) {
   if (key.empty()) return false;
+  // It may be a line of that note.
+  if (Selected() && Current()->kind == kind && Current()->key == key) {
+    Reveal(selected_);
+    Refresh();
+    return true;
+  }
   for (std::size_t i = 0; i < items_.size(); ++i) {
     if (IsHeading(static_cast<int>(i))) continue;
     const bool folder = items_[i].kind == ListItem::Kind::kFolder;
@@ -436,6 +475,8 @@ void NoteList::Move(int delta) {
     Reveal(selected_ > 0 && IsHeading(selected_ - 1) ? selected_ - 1
                                                      : selected_);
   }
+  // There may be nothing but a heading.
+  if (!Selected()) return;
   const auto row = static_cast<std::size_t>(selected_);
   Reveal(selected_);
   Refresh();
@@ -655,7 +696,10 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   const wxColour muted = selected ? Colours().text : Colours().muted;
   wxColour colour = selected ? Colours().bright : Colours().text;
   if (IsRemark(item)) colour = muted;
-  if (item.kind == ListItem::Kind::kCreate) colour = Colours().accent;
+  if (item.kind == ListItem::Kind::kCreate ||
+      item.kind == ListItem::Kind::kMore) {
+    colour = Colours().accent;
+  }
   if (item.kind == ListItem::Kind::kHeading) {
     colour = Colours().muted;
     dc.SetPen(wxPen(Colours().border));
@@ -668,8 +712,9 @@ void NoteList::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
   }
   const int room = right - left - detail_width;
   // The end of a name often tells it from others; that of a line does not.
-  const auto where =
-      item.depth > 0 && !InSidebar() ? wxELLIPSIZE_END : wxELLIPSIZE_MIDDLE;
+  const auto where = item.depth > 0 && (item.at || !InSidebar())
+                         ? wxELLIPSIZE_END
+                         : wxELLIPSIZE_MIDDLE;
   const int whole = dc.GetTextExtent(item.label).GetWidth();
   if (whole > (item.line.empty() ? room : room / 2)) cut_.insert(row);
   if (item.line.empty()) {

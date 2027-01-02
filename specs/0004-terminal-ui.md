@@ -56,7 +56,7 @@ The list follows [spec 0016](0016-folders.md), over the same operations.
 - Dragging a note or folder onto a folder moves it there, onto a note into the
   folder of that note, and below the last row out of all folders. The folder that
   would receive it is highlighted. Any key cancels.
-- Search results show matching notes with their folders, which do not fold.
+- Search results are [a flat list with the lines found](0022-finder.md#the-list-of-notes).
 - A note opened by a link, or just created, unfolds the folders around it. What
   is folded is forgotten on quitting, as on the desktop.
 - After trashing, the next note is selected.

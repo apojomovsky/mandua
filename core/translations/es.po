@@ -53,6 +53,14 @@ msgstr "&Dispositivos"
 msgid "&Discard"
 msgstr "&Descartar"
 
+#: apps/desktop/devices_dialog.cc
+msgid "&Disconnect"
+msgstr "&Desconectar"
+
+#: apps/desktop/devices_dialog.cc
+msgid "&Disconnect Anyway"
+msgstr "&Desconectar de todos modos"
+
 #: core/include/mandua/commands.h
 msgid "&Edit"
 msgstr "&Edición"
@@ -1300,6 +1308,24 @@ msgstr "Los diagramas no están disponibles"
 msgid "Discard"
 msgstr "Descartar"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/devices_dialog.cc
+msgid "Disconnect"
+msgstr "Desconectar"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+msgid "Disconnect Anyway"
+msgstr "Desconectar de todos modos"
+
+#: core/include/mandua/sync/devices.h
+msgid "Disconnect this device?"
+msgstr "¿Desconectar este dispositivo?"
+
+#: apps/android/app/src/main/kotlin/app/mandua/ui/SetupScreen.kt
+#: apps/desktop/device_rows.cc
+msgid "Disconnect..."
+msgstr "Desconectar..."
+
 #: apps/android/app/src/main/kotlin/app/mandua/Reminding.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/Reader.kt
 #: apps/desktop/board_panel.cc
@@ -1968,6 +1994,10 @@ msgstr "Su nombre es demasiado largo para este dispositivo."
 msgid "Its name or address"
 msgstr "Su nombre o dirección"
 
+#: core/src/sync/devices.cc
+msgid "Its notes stay here, and those of your other devices stay there, but changes no longer pass between them. You can connect it again whenever you want."
+msgstr "Sus notas se quedan aquí, y las de tus otros dispositivos se quedan allá, pero los cambios ya no pasan entre ellos. Puedes volver a conectarlo cuando quieras."
+
 #: core/include/mandua/sync/setup.h
 msgid "Its notes stay. Then you add your other devices again, and the notes of all are combined. Nothing is deleted."
 msgstr "Sus notas se quedan. Después vuelves a agregar tus otros dispositivos y se combinan las notas de todos. No se borra nada."
@@ -2593,6 +2623,7 @@ msgstr "Ninguna nota tiene enlaces a esta"
 msgid "No matches"
 msgstr "Sin resultados"
 
+#: apps/desktop/main_frame.cc
 #: apps/terminal/tui.cc
 msgid "No matching notes"
 msgstr "No se encontraron notas"
@@ -4239,6 +4270,10 @@ msgstr "El número del teléfono se escribe en la computadora"
 msgid "The other computer went away before it was connected. Here is a new code, to begin again"
 msgstr "La otra computadora se fue antes de conectarse. Aquí tienes un código nuevo para empezar otra vez"
 
+#: core/src/sync/devices.cc
+msgid "The others get their changes from this computer, so they stop too, until you connect them to another one."
+msgstr "Los otros reciben los cambios de esta computadora, así que también se detienen, hasta que los conectes a otra."
+
 #: apps/cli/sync_command.cc
 msgid "The passphrases differ"
 msgstr "Las frases de contraseña no coinciden"
@@ -4287,6 +4322,11 @@ msgstr "Tema"
 #: core/src/sync/phone_connection.cc
 msgid "Then touch the link that appears. Both have to be on the same Wi-Fi."
 msgstr "Después toca el enlace que aparece. Los dos tienen que estar en el mismo wifi."
+
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "There are more: see all in the list"
+msgstr "Hay más: ver todas en la lista"
 
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 msgid "There are no diagrams in this note"
@@ -4409,6 +4449,10 @@ msgstr "Están solo en esta computadora. Para conectarlas: mandua connect"
 msgid "They cannot be restored on this computer."
 msgstr "No se podrán restaurar en esta computadora."
 
+#: core/include/mandua/sync/devices.h
+msgid "They go on showing this one in Devices until you remove it there."
+msgstr "Van a seguir mostrando este en Dispositivos hasta que lo quites ahí."
+
 #: apps/terminal/tui.cc
 msgid "They stay here and go nowhere else"
 msgstr "Se guardan aquí y en ningún otro lugar"
@@ -4500,6 +4544,11 @@ msgstr "Este dispositivo no tiene la clave del contenido nuevo. Vuelve a conecta
 #: core/src/sync/setup.cc
 msgid "This device is connected. From now on it synchronizes by itself, and you can go on working meanwhile."
 msgstr "Este dispositivo ya está conectado. A partir de ahora se sincroniza automáticamente, y puedes seguir trabajando mientras tanto."
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+#: core/include/mandua/sync/devices.h
+msgid "This device is disconnected. Its notes are still here."
+msgstr "Este dispositivo está desconectado. Sus notas siguen aquí."
 
 #: core/src/sync/status.cc
 msgid "This device is not connected"
@@ -5333,6 +5382,10 @@ msgstr "Tus notas, en tus dispositivos, con cifrado de extremo a extremo."
 msgid "Your notes."
 msgstr "Tus notas."
 
+#: core/include/mandua/sync/devices.h
+msgid "Your other devices could not be told. Disconnect anyway?"
+msgstr "No se pudo avisar a tus otros dispositivos. ¿Desconectar de todos modos?"
+
 #: apps/desktop/staying.cc
 msgid "Your other devices stay up to date with this computer while it runs, also with its window closed. To see it again, use its icon beside those of the system, or open it as always. You can change this in the settings."
 msgstr "Mientras Mandu'a siga en segundo plano, tus otros dispositivos se mantendrán al día con esta computadora, aunque la ventana esté cerrada. Para volver a verla, usa el ícono de Mandu'a, junto a los del sistema, o abre la aplicación como siempre. Puedes cambiar esto en la configuración."
@@ -5732,7 +5785,6 @@ msgid "trashed"
 msgstr "papelera"
 
 #: apps/terminal/trash_panel.cc
-#: apps/terminal/tui.cc
 msgid "type to filter  ↑↓ select  ⏎ keep  Esc clear"
 msgstr "escribe para filtrar  ↑↓ elegir  ⏎ aplicar  Esc limpiar"
 
@@ -5751,6 +5803,10 @@ msgstr "escribe una lista o el nombre de una nueva  ⏎ aceptar  Esc cerrar"
 #: apps/terminal/tui.cc
 msgid "type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close"
 msgstr "escribe para buscar  > comandos  ↑↓ elegir  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "type to search  ↑↓ select  ⏎ open  Esc folders"
+msgstr "escribe para buscar  ↑↓ elegir  ⏎ abrir  Esc carpetas"
 
 #: apps/terminal/tui.cc
 msgid "u restore  Esc dismiss"
@@ -5792,6 +5848,10 @@ msgstr "x ver la otra  X conservar esta"
 #: apps/terminal/tui.cc
 msgid "y confirm  any other key cancels"
 msgstr "s confirmar  cualquier otra tecla cancela"
+
+#: apps/terminal/devices_panel.cc
+msgid "y disconnect   Esc cancel"
+msgstr "s desconectar   Esc cancelar"
 
 #: apps/terminal/devices_panel.cc
 msgid "y remove   Esc cancel"
@@ -5957,6 +6017,14 @@ msgstr "{0} más"
 #: apps/terminal/tui.cc
 msgid "{0} more below"
 msgstr "{0} más abajo"
+
+#: core/src/note_search.cc
+msgid "{0} more line"
+msgstr "{0} línea más"
+
+#: core/src/note_search.cc
+msgid "{0} more lines"
+msgstr "{0} líneas más"
 
 #: apps/terminal/table_panel.cc
 msgid "{0} more →"

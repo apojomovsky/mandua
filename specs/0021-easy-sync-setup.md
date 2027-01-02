@@ -18,7 +18,7 @@ same ones as `mandua server ...`, see [spec 0024](0024-installed-program.md).
 - The server's data is in a directory the user chose, can see and can back up.
 
 Not included: finding servers that nobody knows on the network, QR codes, removing a single device, which came with [0040](0040-device-keys.md),
-disconnecting a folder, changing a passphrase, servers that are not x86_64, rootless Docker.
+disconnecting a folder, which came with [0040](0040-device-keys.md#leaving), changing a passphrase, servers that are not x86_64, rootless Docker.
 
 ## Approaches considered
 

@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "mandua/sync/sync.h"
@@ -17,6 +18,10 @@ namespace mandua::sync {
 /** @brief Setting that is "1" since this device was removed, until it is
  * connected again. */
 inline constexpr const char* kRemovedSetting = "removed";
+/** @brief Setting with the file of the key of this device. */
+inline constexpr const char* kDeviceSetting = "device";
+/** @brief Folder of secrets with the keys of devices. */
+inline constexpr const char* kDeviceKeys = "devices";
 /** @brief "1" while the server does not know this device, or is another. */
 inline constexpr const char* kForgottenSetting = "forgotten";
 
@@ -105,6 +110,12 @@ class State {
                                      const std::string& name, bool moving);
   /** @brief Overwrites the space of dropped secrets, if still pending. */
   void ClearTraces();
+  /**
+   * @brief Drops all that the folder knows of its connection, all or nothing.
+   * @return The files of secrets that are of no use now: of the connection and
+   * of the device. Either may be empty.
+   */
+  std::pair<std::string, std::string> Disconnect();
   /** @brief Drops all file records, as when the vault changes. */
   void ForgetFiles();
 
@@ -112,5 +123,9 @@ class State {
   /** @brief The open database. */
   sql::Database database_;
 };
+
+/** @brief Makes a folder one that was never connected, with its notes as they
+ * are. Nobody else is told, and nothing may be synchronizing. */
+void ForgetConnection(const std::filesystem::path& root);
 
 }  // namespace mandua::sync

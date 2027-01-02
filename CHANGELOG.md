@@ -134,6 +134,8 @@
 - When the app is newer than an always-on device that it set up, *Devices* says so, and *Update It* updates
   it with the password of that computer. Its data is copied first, and the version of before goes on if the
   new one does not start.
+- *Disconnect...*, beside this device in *Devices*, stops sharing its notes, which stay on it. The others take
+  it off their lists by themselves.
 - If the computer of an always-on device was installed anew, a button says so, and there is no file to edit.
 - Another computer is connected like a phone: a short code typed there and a number typed back, with the
   passphrase only on the one that has the notes. For one that is not in the same Wi-Fi there is the long code.
@@ -147,6 +149,9 @@
 - A connection code pasted where the passphrase goes is understood.
 - `mandua server install` asks before making a second always-on device by mistake, tells where yours
   is, and connects again the notes of this computer.
+- On the desktop and in the terminal, searching the list shows each note with its folder and the lines found,
+  from the top and with how many there are. Choosing a line opens the note there, ready to type, and `Esc`
+  brings the folders back as they were. *Quick Open* says when more notes have the words, and leads to them.
 
 ## 0.1.1
 

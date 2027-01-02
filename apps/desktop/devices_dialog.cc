@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 #include "mandua/sync/away.h"
 #include "mandua/sync/home_server.h"
@@ -140,7 +141,13 @@ void DevicesDialog::Follow() {
   const auto state = list_.State();
   const auto count = state.devices.size();
   const bool wrong = state.unreachable || !state.error.empty();
-  rows_->Show(state.devices, state.current && !state.busy);
+  if (state.left) return Choose(DevicesChoice::kLeft);
+  if (state.cannot_leave && std::exchange(leaving_, false)) {
+    CallAfter([this] {
+      AskToLeaveAnyway();
+    });
+  }
+  rows_->Show(state.devices, state.current && !state.busy, !state.busy);
   dot_->SetForegroundColour(state.busy ? Colours().muted
                             : wrong    ? Colours().warning
                                        : Colours().good);
@@ -192,7 +199,31 @@ void DevicesDialog::Rename(const sync::Device& device) {
   Follow();
 }
 
+void DevicesDialog::Leave() {
+  if (!Question(this, Tr("Disconnect"),
+                {Tr(sync::kDepartureQuestion), Utf(sync::DepartureHelp(root_)),
+                 Tr("&Disconnect"), Tr("&Cancel")})
+           .Ask()) {
+    return;
+  }
+  leaving_ = true;
+  list_.Leave(/*anyway=*/false);
+  Follow();
+}
+
+void DevicesDialog::AskToLeaveAnyway() {
+  if (!Question(this, Tr("Disconnect"),
+                {Tr(sync::kLeaveAnywayQuestion), Tr(sync::kLeaveAnywayHelp),
+                 Tr("&Disconnect Anyway"), Tr("&Cancel")})
+           .Ask()) {
+    return;
+  }
+  list_.Leave(/*anyway=*/true);
+  Follow();
+}
+
 void DevicesDialog::Remove(const sync::Device& device) {
+  if (device.ours) return Leave();
   if (!Question(this, Tr("Remove"),
                 {Utf(sync::RemovalQuestion(device)), Tr(sync::kRemovalHelp),
                  Tr("&Remove"), Tr("&Cancel")})

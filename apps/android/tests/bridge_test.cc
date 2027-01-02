@@ -69,6 +69,10 @@ class Phone {
   Notebook notebook_;
 };
 
+bool Shows(const Json& value, const std::string& text) {
+  return value.get<std::string>().find(text) != std::string::npos;
+}
+
 std::string Disk(const Phone& phone, const std::string& name) {
   std::ifstream file(phone.Root() / name, std::ios::binary);
   return {std::istreambuf_iterator<char>(file), {}};
@@ -568,6 +572,31 @@ TEST_CASE("notebook: two phones share notes through a server") {
   });
   CHECK(first("requestSync") == false);
   CHECK(Disk(second, "plan.md") == "changed");
+}
+
+TEST_CASE("notebook: a phone disconnects itself and keeps its notes") {
+  TestServer server;
+  Phone phone;
+  server.Connect(phone.Root(), "correct horse");
+  phone("create", {{"name", "plan"}});
+  Write(phone, "plan", "mine");
+  const auto quiet = [](const Json& state) {
+    return state["busy"] == false;
+  };
+  phone("beginDevices");
+  auto listed = phone.Until("devices", quiet);
+  CHECK(listed["left"] == false);
+  CHECK(listed["cannotLeave"] == "");
+  CHECK(Shows(listed["devices"][0]["removal"], "Disconnect this device?"));
+  server.Stop();
+  phone("leaveDevices", {{"anyway", false}});
+  listed = phone.Until("devices", quiet);
+  CHECK(listed["left"] == false);
+  CHECK(Shows(listed["cannotLeave"], "Disconnect anyway?"));
+  phone("leaveDevices", {{"anyway", true}});
+  CHECK(phone.Until("devices", quiet)["left"] == true);
+  CHECK(phone("requestSync") == false);
+  CHECK(Disk(phone, "plan.md") == "mine");
 }
 
 TEST_CASE("notebook: a folder without a server has nothing to synchronize") {

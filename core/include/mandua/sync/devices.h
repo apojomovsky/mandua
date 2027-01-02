@@ -18,6 +18,8 @@
 
 namespace mandua::sync {
 
+struct DeviceConfig;
+
 /** @brief A folder of notes, on some computer or phone, that shares a vault. */
 struct Device {
   /** @brief Identifier, made from its public key. */
@@ -83,6 +85,27 @@ void LearnTheWay(const std::filesystem::path& root, Remote& remote);
 VaultKey RemoveDevice(const std::filesystem::path& root, Remote& remote,
                       VaultKey key, std::string_view id);
 
+/** @brief Tells the others that this device leaves, and makes the folder one
+ * that was never connected. The next of the others that looks removes it. Its
+ * notes stay here, and were synchronized first.
+ * @param root Notes directory, connected to a server.
+ * @param remote Server to use.
+ * @param key Unlocked vault.
+ * @throws std::runtime_error if the server or the disk fails; it is connected
+ * as before then.
+ */
+void LeaveDevices(const std::filesystem::path& root, Remote& remote,
+                  const VaultKey& key);
+
+/** @brief Removes the devices that said that they left.
+ * @param root Notes directory.
+ * @param remote Server to use.
+ * @param key Unlocked vault, which gets the new keys.
+ * @throws std::runtime_error if the server fails.
+ */
+void RemoveWhoLeft(const std::filesystem::path& root, Remote& remote,
+                   VaultKey& key);
+
 /** @brief Gets the devices that share the vault.
  * @param root Notes directory.
  * @param remote Server to use.
@@ -143,6 +166,10 @@ struct DeviceListState {
   bool unreachable = false;
   /** @brief Why it failed otherwise, for the user; empty if it did not. */
   std::string error;
+  /** @brief Whether this device left, so there is nothing more to show. */
+  bool left = false;
+  /** @brief Whether it was asked to leave, and the others could not be told. */
+  bool cannot_leave = false;
   /** @brief Whether the always-on device is one that an app set up, with an
    * earlier version than this one. */
   bool outdated = false;
@@ -200,8 +227,19 @@ class DeviceList {
    */
   void Remove(std::string id);
 
+  /** @brief Disconnects this device. The state tells how it went.
+   * @param anyway Whether to do it without telling the others.
+   */
+  void Leave(bool anyway);
+
  private:
+  // Does something with the server, and asks for the devices.
   void Run(std::function<void(Remote&, VaultKey&)> work);
+  // Changes the state on another thread, and tells it.
+  void Start(std::function<void(DeviceListState&)> work);
+  [[nodiscard]] DeviceConfig Connected() const;
+  // Destroying this cancels it from then on.
+  std::shared_ptr<Remote> Reach(const DeviceConfig& config);
 
   const std::filesystem::path root_;
   const std::function<void()> changed_;
@@ -224,5 +262,27 @@ inline constexpr const char* kRemovalHelp = Mark(
     "It stops receiving your notes. Those already on it stay there, and "
     "whoever gets past its screen lock can read them. You can connect it again "
     "whenever you want.");
+
+/** @brief Asks whether to disconnect this device; say DepartureHelp too. */
+inline constexpr const char* kDepartureQuestion =
+    Mark("Disconnect this device?");
+
+/** @brief What is asked if the others cannot be told. */
+inline constexpr const char* kLeaveAnywayQuestion =
+    Mark("Your other devices could not be told. Disconnect anyway?");
+
+/** @brief What happens then. */
+inline constexpr const char* kLeaveAnywayHelp =
+    Mark("They go on showing this one in Devices until you remove it there.");
+
+/** @brief What is said once it is done. */
+inline constexpr const char* kDeparted =
+    Mark("This device is disconnected. Its notes are still here.");
+
+/** @brief Tells what disconnecting this device does and does not.
+ * @param root Notes directory.
+ * @return Text for the user.
+ */
+[[nodiscard]] std::string DepartureHelp(const std::filesystem::path& root);
 
 }  // namespace mandua::sync

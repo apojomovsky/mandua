@@ -18,6 +18,8 @@ enum class DevicesChoice {
   kAlwaysOn,
   /** @brief Updating the one that there is. */
   kUpdate,
+  /** @brief This device was disconnected. */
+  kLeft,
 };
 
 /** @brief Asks what to connect, before this computer shares its notes. */
