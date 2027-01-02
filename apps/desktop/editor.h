@@ -160,11 +160,11 @@ class Editor : public wxStyledTextCtrl {
    */
   void OnModeChange(std::function<void()> callback);
 
-  /** @brief Sets what wiki links do.
-   * @param follow Receives the target of a Ctrl+clicked link.
+  /** @brief Sets what links do.
+   * @param follow Receives a Ctrl+clicked link.
    * @param names Supplies the targets offered after `[[` is typed.
    */
-  void OnLinks(std::function<void(const std::string&)> follow,
+  void OnLinks(std::function<void(const markdown::Link&)> follow,
                std::function<std::vector<std::string>()> names) {
     follow_ = std::move(follow);
     names_ = std::move(names);
@@ -175,11 +175,11 @@ class Editor : public wxStyledTextCtrl {
    */
   void SetMissing(std::set<std::string> targets);
 
-  /** @brief Gets the wiki link around a position.
+  /** @brief Gets the link around a position.
    * @param position Byte offset.
-   * @return Its target, or an empty optional.
+   * @return The link, or an empty optional.
    */
-  [[nodiscard]] std::optional<std::string> LinkAt(int position);
+  [[nodiscard]] std::optional<markdown::Link> LinkAt(int position);
 
   /** @brief Applies or removes formatting at the selection.
    * @param format What to apply.
@@ -329,7 +329,7 @@ class Editor : public wxStyledTextCtrl {
   bool TickAt(const wxPoint& point);
   bool Tick(std::size_t position);
   // The note that a link at a place goes to.
-  std::optional<std::string> NoteAt(const wxPoint& point);
+  std::optional<markdown::Link> LinkUnder(const wxPoint& point);
   // The cell of a drawn table at a place.
   [[nodiscard]] std::optional<TableSpot> TableAt(const wxPoint& point) const;
   // Widest that pictures can be.
@@ -380,7 +380,7 @@ class Editor : public wxStyledTextCtrl {
   bool restoring_ = false;
   int restored_at_ = -1;
   std::function<void()> mode_changed_;
-  std::function<void(const std::string&)> follow_;
+  std::function<void(const markdown::Link&)> follow_;
   std::function<std::vector<std::string>()> names_;
   std::function<bool()> paste_;
   std::function<void(const wxArrayString&)> drop_;

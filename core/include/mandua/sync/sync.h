@@ -148,4 +148,12 @@ using ProgressListener = std::function<void(const Progress&)>;
 Report Synchronize(const std::filesystem::path& root, Remote& remote,
                    const VaultKey& key, const ProgressListener& progress = {});
 
+/** @brief Makes a folder one that was never connected. Its notes stay, and
+ * nobody is told. See LeaveDevices.
+ * @param root Notes directory.
+ * @throws Busy if it is being synchronized.
+ * @throws std::runtime_error if the disk fails.
+ */
+void Disconnect(const std::filesystem::path& root);
+
 }  // namespace mandua::sync

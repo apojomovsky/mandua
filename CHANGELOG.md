@@ -16,6 +16,8 @@
   used to say that everything was up to date.
 - When the synchronization has trouble, choosing its state says what is wrong, that your notes are safe
   and what to do. Its words are no longer cut.
+- On the desktop, `Ctrl` and a click on a web address opens it in the browser. Links between brackets that
+  lead to notes are followed in the editor too.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
 - *Devices* and *Add Another Device* ask for your passphrase when an update needs it, and a device that
   was removed says so when it is connected again.
@@ -134,6 +136,8 @@
 - When the app is newer than an always-on device that it set up, *Devices* says so, and *Update It* updates
   it with the password of that computer. Its data is copied first, and the version of before goes on if the
   new one does not start.
+- *Disconnect...*, beside this device in *Devices*, stops sharing its notes, which stay on it. The others take
+  it off their lists by themselves.
 - Another computer is connected like a phone: a short code typed there and a number typed back, with the
   passphrase only on the one that has the notes. For one that is not in the same Wi-Fi there is the long code.
 - Connecting the first device takes less: the passphrase is typed once, and seen; saving the recovery sheet

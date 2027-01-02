@@ -52,10 +52,14 @@ formatted text alike, a third from the top, and without moving if it shows alrea
 
 ## Interfaces
 
-- Desktop: `[[` offers note names; `Ctrl+click` or `F12` follows a link;
+- Desktop: `[[` offers note names; `Ctrl+click` or `F12` follows a link, also those that are
+  not wiki links: notes and headings open, a web address opens in the browser, and any other
+  address is copied. Only `http` and `https` go to the browser, and nothing opens by itself.
+  While `Ctrl` is held, the address is shown, as the text may say another;
   links are clickable in the formatted text; `Ctrl+Shift+B` shows backlinks.
 - Terminal: `Ctrl+]` follows the link at the cursor; `l` lists the links to and
-  from the selected note.
+  from the selected note. It opens no web addresses: it may run in another computer, and
+  terminals do it themselves, most with `Ctrl+click`.
 - Android: `[[` offers note names; a button follows the link at the cursor, and a tap
   does in the formatted note; *Show Backlinks* is in the menu of a note.
 - Agents: `note_links` returns both directions; `rename_note` reports the notes

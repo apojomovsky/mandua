@@ -589,6 +589,10 @@ data class DevicesState(
     val busy: Boolean = false,
     /** Whether the server answered, so that they can be named. */
     val current: Boolean = false,
+    /** Whether this phone was disconnected. */
+    val left: Boolean = false,
+    /** What to ask if the others could not be told; empty if there is nothing. */
+    val cannotLeave: String = "",
     /** How the list is, in words, and whether that is a problem. */
     val note: String = "",
     val wrong: Boolean = false,
@@ -1108,6 +1112,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     /** It gets nothing more from now on. */
     fun removeDevice(id: String): DevicesState = call("removeDevice") { put("id", id) }
+
+    /** Disconnects this phone, [anyway] if the others cannot be told. */
+    fun leaveDevices(anyway: Boolean): DevicesState = call("leaveDevices") { put("anyway", anyway) }
 
     fun endDevices(): Boolean = call("endDevices")
 

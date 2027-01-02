@@ -164,7 +164,7 @@ std::optional<TableSpot> TableView::At(const markdown::Block& table, int width,
   spot.begin = cells[std::min(c, cells.size() - 1)].begin.value_or(0);
   const auto& row = place.layout.rows[r];
   for (const auto& part : row.parts) {
-    if (part.column != c || !part.look->wiki) continue;
+    if (part.column != c || part.look->link.empty()) continue;
     int wide = 0;
     const wxFont font = FontOf(*part.look, row.header);
     window_->GetTextExtent(Text(part.text), &wide, nullptr, nullptr, nullptr,
@@ -173,7 +173,9 @@ std::optional<TableSpot> TableView::At(const markdown::Block& table, int width,
         place.across[c] + 1 + side_ + static_cast<int>(std::lround(part.x)),
         place.down[r] + 1 + above_ + static_cast<int>(part.line) * line_, wide,
         line_);
-    if (area.Contains(point)) spot.link = part.look->link;
+    if (area.Contains(point)) {
+      spot.link = markdown::Link{part.look->link, part.look->wiki};
+    }
   }
   return spot;
 }

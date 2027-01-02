@@ -15,8 +15,8 @@ namespace mandua::gui {
 struct TableSpot {
   /** @brief Byte of its source where the text of the cell begins. */
   std::size_t begin = 0;
-  /** @brief Target of the link to a note that is there, or empty. */
-  std::string link;
+  /** @brief The link that is there, if any. */
+  std::optional<markdown::Link> link = {};
 };
 
 /** @brief Draws tables in the current theme, sharp on the screen of a window.

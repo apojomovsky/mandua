@@ -227,7 +227,7 @@ it, makes a PDF page to print or store: the key on one line, how to use it, and 
 | Lost phone | Remove it from the computer; connect the new one |
 | Found again | Authorize it again |
 | Lost computer | Remove it from the phone; a new computer shows the code and gets everything |
-| Selling a device | *Disconnect* there, which offers to erase its notes once others have them |
+| Selling a device | *Disconnect...* there, and then its system erases it: its notes stay until then |
 | All lost | Only a copy, or an always-on device with a recovery sheet, brings the notes back |
 
 ## The list of devices
