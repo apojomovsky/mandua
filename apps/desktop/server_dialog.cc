@@ -126,6 +126,7 @@ ServerDialog::ServerDialog(wxWindow* parent, const std::filesystem::path& root,
   SetSizer(sizer);
   sizer->SetMinSize(Px(this, kWidth + 48), -1);
   host_->SetValue(Utf(setup_.State().host));
+  user_->SetValue(Utf(setup_.State().user));
   Follow();
   CentreOnParent();
 }
@@ -153,6 +154,7 @@ void ServerDialog::Enter(const sync::ServerSetupState& state) {
   cancel_->Show(!recovery && !done);
   next_->Show(!recovery);
   next_->SetLabel(done || state.step == ServerStep::kWorking ? Tr("Close")
+                  : state.updating                           ? Tr("Update It")
                   : state.step == ServerStep::kPlace         ? Tr("Set It Up")
                                                              : Tr("Continue"));
   wxWindow* first = next_;
@@ -165,7 +167,9 @@ void ServerDialog::Enter(const sync::ServerSetupState& state) {
       break;
     case ServerStep::kPlace:
       first = again && state.problem == ServerProblem::kNotLetIn ? password_
-                                                                 : host_;
+              : !state.updating                                  ? host_
+              : state.user.empty()                               ? user_
+                                                                 : password_;
       break;
     case ServerStep::kWorking:
     case ServerStep::kDone:

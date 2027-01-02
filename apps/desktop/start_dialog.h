@@ -16,6 +16,8 @@ enum class DevicesChoice {
   kCode,
   /** @brief Connecting a device that is always on. */
   kAlwaysOn,
+  /** @brief Updating the one that there is. */
+  kUpdate,
 };
 
 /** @brief Asks what to connect, before this computer shares its notes. */

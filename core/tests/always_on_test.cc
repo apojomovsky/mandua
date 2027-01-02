@@ -51,11 +51,14 @@ void Ask(const std::string& what) {
   }
 }
 
-sync::ServerSetupState Install(const fs::path& root,
-                               const std::string& password) {
+sync::ServerSetupState Install(
+    const fs::path& root, const std::string& password,
+    sync::ServerPurpose purpose = sync::ServerPurpose::kSetUp,
+    const fs::path& programs = {}) {
   sync::ServerSetupOptions options;
-  options.programs = Given("ALWAYS_ON_PROGRAMS");
-  sync::ServerSetup setup(root, {}, kCheap, options);
+  options.programs =
+      programs.empty() ? fs::path(Given("ALWAYS_ON_PROGRAMS")) : programs;
+  sync::ServerSetup setup(root, {}, kCheap, options, purpose);
   setup.Install({Given("ALWAYS_ON_HOST"), "ana", password});
   const auto until = std::chrono::steady_clock::now() + 120s;
   while (setup.State().busy) {
@@ -69,6 +72,20 @@ void Synchronize(const fs::path& root) {
   const auto config = sync::LoadConfig(root).value();
   const auto remote = sync::Connect(config.server);
   sync::Synchronize(root, *remote, config.key);
+}
+
+// Once it answers.
+void SynchronizeSoon(const fs::path& root) {
+  const auto until = std::chrono::steady_clock::now() + 60s;
+  while (true) {
+    try {
+      Synchronize(root);
+      break;
+    } catch (const sync::Unreachable&) {
+      REQUIRE(std::chrono::steady_clock::now() < until);
+      std::this_thread::sleep_for(500ms);
+    }
+  }
 }
 
 }  // namespace
@@ -128,20 +145,34 @@ TEST_CASE("the app sets up an always-on device over ssh", "[.always-on]") {
 
   // It starts with that computer, and nobody enters it.
   Ask("restart");
-  const auto until = std::chrono::steady_clock::now() + 60s;
-  while (true) {
-    try {
-      Synchronize(phone.Path());
-      break;
-    } catch (const sync::Unreachable&) {
-      REQUIRE(std::chrono::steady_clock::now() < until);
-      std::this_thread::sleep_for(500ms);
-    }
-  }
+  SynchronizeSoon(phone.Path());
   std::ofstream(phone.Path() / "Shopping.md") << "bread, milk\n";
   Synchronize(phone.Path());
   app.Run();
   CHECK(Read(computer.Path() / "Shopping.md") == "bread, milk\n");
+
+  // One that does not start gives its place back to the one of before.
+  const auto update = sync::ServerPurpose::kUpdate;
+  const TemporaryDirectory broken;
+  fs::create_directory(broken.Path() / "lib");
+  for (const char* library : {"lib/libmandua.so", "lib/libmandua_reach.so"}) {
+    std::ofstream(broken.Path() / library) << "";
+  }
+  std::ofstream(broken.Path() / "mandua-server")
+      << "#!/bin/sh\n[ $# = 0 ] && exit 2\necho broken >\"$1/server.sqlite\"\n"
+         "exit 1\n";
+  state = Install(computer.Path(), password, update, broken.Path());
+  INFO(state.error);
+  CHECK(state.step == sync::ServerStep::kPlace);
+  CHECK_FALSE(state.error.empty());
+  std::ofstream(phone.Path() / "Shopping.md") << "bread, milk, tea\n";
+  SynchronizeSoon(phone.Path());
+
+  state = Install(computer.Path(), password, update);
+  INFO(state.error);
+  REQUIRE(state.step == sync::ServerStep::kDone);
+  app.Run();
+  CHECK(Read(computer.Path() / "Shopping.md") == "bread, milk, tea\n");
 
   // It is not replaced by other notes, and nobody can pose as it.
   const TemporaryDirectory other;

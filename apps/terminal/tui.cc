@@ -2961,10 +2961,11 @@ class Tui : public ftxui::ComponentBase {
   }
 
   // What sets up a computer that is always on; null if this one cannot.
-  std::shared_ptr<sync::ServerSetup> Server() {
+  std::shared_ptr<sync::ServerSetup> Server(sync::ServerPurpose purpose) {
     if (!server_ && sync::ServerSetup::IsPossible()) {
-      server_ =
-          std::make_shared<sync::ServerSetup>(workspace_.Root(), host_.wake);
+      server_ = std::make_shared<sync::ServerSetup>(
+          workspace_.Root(), host_.wake, sync::KdfCost(),
+          sync::ServerSetupOptions(), purpose);
     }
     return server_;
   }
@@ -2989,8 +2990,8 @@ class Tui : public ftxui::ComponentBase {
                          [this](const std::string& key) {
                            return SaveSheet(key);
                          },
-                         [this] {
-                           return Server();
+                         [this](sync::ServerPurpose purpose) {
+                           return Server(purpose);
                          }});
     Add(panel_);
     back_ = Editing() ? Mode::kEditor : Mode::kList;
@@ -3037,6 +3038,7 @@ class Tui : public ftxui::ComponentBase {
     if (wish == Wish::kPhone) OpenPanel(SetupPanel::Purpose::kPhone);
     if (wish == Wish::kComputer) OpenPanel(SetupPanel::Purpose::kComputer);
     if (wish == Wish::kAlwaysOn) OpenPanel(SetupPanel::Purpose::kServer);
+    if (wish == Wish::kUpdate) OpenPanel(SetupPanel::Purpose::kUpdate);
     if (wish == Wish::kAway) OpenPanel(SetupPanel::Purpose::kAway);
   }
 

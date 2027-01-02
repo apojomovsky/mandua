@@ -49,6 +49,12 @@ class HttpServer {
    */
   void LetItBeFound(const std::filesystem::path& waiting = {});
 
+  /** @brief Tells the devices of the user which build this is, so that they can
+   * offer to update it. Before Serve.
+   * @param stamp What BuildStamp() says.
+   */
+  void TellBuild(std::string stamp);
+
   /** @brief Answers requests until Stop is called. Requires Bind. */
   void Serve();
 

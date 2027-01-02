@@ -11,6 +11,7 @@
 #include "mandua/language.h"
 #include "mandua/sync/away.h"
 #include "mandua/sync/home_server.h"
+#include "mandua/sync/server_setup.h"
 
 #include "terminal/colours.h"
 
@@ -21,7 +22,7 @@ using ftxui::Event;
 
 constexpr int kWidth = 64;
 // Of everything but the devices.
-constexpr int kOtherRows = 19;
+constexpr int kOtherRows = 21;
 
 }  // namespace
 
@@ -51,6 +52,10 @@ DevicesPanel::DevicesPanel(const std::filesystem::path& root,
 void DevicesPanel::Away() {
   if (away_.empty()) return;
   Want(Wish::kAway);
+}
+
+bool DevicesPanel::MayUpdate() const {
+  return state_.outdated && sync::ServerSetup::IsPossible();
 }
 
 void DevicesPanel::Refresh() {
@@ -148,6 +153,8 @@ bool DevicesPanel::OnEvent(Event event) {
     Want(Wish::kComputer);
   } else if (event == Event::Character('o') && shares_) {
     Want(Wish::kAlwaysOn);
+  } else if (event == Event::Character('u') && MayUpdate()) {
+    Want(Wish::kUpdate);
   } else if (event == Event::Character('w')) {
     Away();
   } else if (event == Event::Character('d') || event == Event::Delete) {
@@ -176,6 +183,9 @@ void DevicesPanel::Point(const ftxui::Mouse& mouse) {
   if (computer_box_.Contain(mouse.x, mouse.y)) return Want(Wish::kComputer);
   if (shares_ && always_box_.Contain(mouse.x, mouse.y)) {
     return Want(Wish::kAlwaysOn);
+  }
+  if (MayUpdate() && update_box_.Contain(mouse.x, mouse.y)) {
+    return Want(Wish::kUpdate);
   }
   if (!away_.empty() && away_box_.Contain(mouse.x, mouse.y)) return Away();
   if (close_box_.Contain(mouse.x, mouse.y)) {
@@ -248,6 +258,12 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
   if (!away_.empty()) {
     all.push_back(paragraph(Tr("Away from home: {0}", away_)) |
                   reflect(away_box_));
+    all.push_back(text(""));
+  }
+  if (MayUpdate()) {
+    all.push_back(hbox({paragraph(Tr(sync::kUpdateNotice)) | flex,
+                        text("  " + Tr("Update It") + " (u)") |
+                            color(Colours().accent) | reflect(update_box_)}));
     all.push_back(text(""));
   }
   if (shares_) {

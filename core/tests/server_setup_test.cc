@@ -20,6 +20,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "mandua/about.h"
 #include "mandua/places.h"
 #include "mandua/sync/auto_sync.h"
 #include "mandua/sync/data_directory.h"
@@ -297,6 +298,87 @@ TEST_CASE("the server of a computer moves with its devices", "[sync]") {
   const auto moved = sync::LoadConfig(computer.Path())->server.fingerprint;
   CHECK(sync::HomeServer::Create(computer.Path())->Invite().fingerprint !=
         moved);
+}
+
+TEST_CASE("the always-on device is updated where it is", "[sync]") {
+  const Far far;
+  const TemporaryDirectory computer;
+  WriteTo(computer.Path() / "Plan.md", "one\n");
+  Serve(computer.Path()).reset();
+  {
+    ServerSetup setup(computer.Path(), {}, kCheap, far.Options());
+    REQUIRE(Install(setup).step == ServerStep::kDone);
+  }
+  Synchronize(computer.Path());
+  const auto before = sync::LoadConfig(computer.Path())->server;
+  const auto kept = Read(far.Programs() / "mandua-server");
+  auto options = far.Options();
+  const auto program = options.programs / "mandua-server";
+  // Another program than the one of before, which does the same.
+  const auto text = Read(program) + "# new\n";
+  WriteProgram(program, text);
+  ServerSetup update(computer.Path(), {}, kCheap, options,
+                     sync::ServerPurpose::kUpdate);
+  CHECK(update.State().step == ServerStep::kPlace);
+  CHECK(update.State().problem == ServerProblem::kNone);
+  CHECK(update.State().host == "127.0.0.1");
+  CHECK(update.State().user == "ana");
+  bool updated = false;
+  std::string password = kPassword;
+
+  SECTION("with a copy of its data") {
+    updated = true;
+  }
+  SECTION("not with another password") {
+    password = "correct horse";
+  }
+  SECTION("not with a program that does not run there") {
+    WriteProgram(program, "#!/bin/sh\nexit 127\n");
+  }
+  SECTION("not with a program that does not start") {
+    WriteProgram(program,
+                 "#!/bin/sh\n[ $# = 0 ] && exit 2\n"
+                 "echo broken >\"$1/server.sqlite\"\nexit 1\n");
+  }
+  SECTION("not without room for a copy") {
+    far.Replace("cp", "exit 1");
+  }
+  SECTION("not one that is somewhere else") {
+    auto config = sync::LoadConfig(computer.Path()).value();
+    config.server.url = "https://192.0.2.7:" + std::to_string(far.port);
+    sync::SaveConfig(computer.Path(), config);
+  }
+  const auto state = Install(update, password);
+  INFO(state.error);
+  CHECK((state.step == ServerStep::kDone) == updated);
+  CHECK(state.error.empty() == updated);
+  sync::SaveConfig(computer.Path(), [&] {
+    auto config = sync::LoadConfig(computer.Path()).value();
+    config.server = before;
+    return config;
+  }());
+  CHECK(Read(far.Programs() / "mandua-server") == (updated ? text : kept));
+  CHECK_FALSE(fs::exists(far.Programs().string() + ".new"));
+  CHECK_FALSE(fs::exists(far.Programs().string() + ".old"));
+  CHECK(far.Crontab().find("@reboot") != std::string::npos);
+  if (updated) {
+    CHECK(IsPrivate(far.Data().string() + "-before-update"));
+  }
+  // Whatever happened, it goes on with the same notes.
+  WriteTo(computer.Path() / "Plan.md", "two\n");
+  const auto until = std::chrono::steady_clock::now() + 20s;
+  while (true) {
+    try {
+      Synchronize(computer.Path());
+      break;
+    } catch (const sync::Unreachable&) {
+      REQUIRE(std::chrono::steady_clock::now() < until);
+      std::this_thread::sleep_for(50ms);
+    }
+  }
+  const auto remote = sync::Connect(before);
+  CHECK_FALSE(remote->List().empty());
+  CHECK(remote->BuildThere() == mandua::BuildStamp());
 }
 
 TEST_CASE("what fails in the other computer changes nothing here", "[sync]") {

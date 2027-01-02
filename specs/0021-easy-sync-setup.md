@@ -164,9 +164,31 @@ is not used again, as another server with that key would confuse the devices.
   the SSH keys of the user are used.
 - The port is open on every network of that computer, as with Docker. A firewall there applies.
 
+### Updating it
+
+What the app put there is as old as the day it was put, so the app that is newer offers to update it.
+It never does it by itself: that would need the password to be kept, or a way in that is always open.
+
+- A server that the app set up (`--from-app`) tells its version and the time of its commit to the devices
+  that it knows, with each answer. If that is earlier than the app's own, *Devices* says that there is an
+  update, with the button *Update It*. One that was installed by command tells nothing, and is updated as
+  it was installed.
+- It asks for the password there again. The address and the user are filled in; the user is kept in this
+  computer once it worked, and the password never.
+- It enters, and goes on only if the program and its data are there, and that is the computer that this
+  device uses. It copies the new program beside the one of before, and checks that it runs.
+- It stops the server, copies `mandua-server` to `mandua-server-before-update`, which replaces the copy
+  of the update before, puts the new program in place and starts it. Without room for the copy, or if the
+  new one does not start, it goes on with the program and the data of before. The data that the new one
+  may have touched is set aside and not erased. No device can have written in it, as it never answered.
+- From when it stops the server it cannot be cancelled, and goes on there even if this computer goes
+  away.
+- Meanwhile the devices keep their notes and changes, and synchronize when it answers again.
+
+It works from any computer with Linux that is connected, with a user and password of there.
+
 Not included: computers with ARM, Windows or macOS; the app for Windows, whose `ssh` needs another way to
-get the password and which does not have the program for Linux; updating that server from the app;
-moving from an always-on device to another; IPv6.
+get the password and which does not have the program for Linux; moving from an always-on device to another; IPv6.
 
 | | For | Against |
 | --- | --- | --- |
@@ -234,6 +256,9 @@ fresh is remembered. Writing a note is always possible meanwhile.
 - `make always-on-test` has the app set one up in a container with systemd and sshd, from another one:
   with a wrong password, a firewall, a restart of that computer and another key. A phone that was
   connected finds it without doing anything. `ALWAYS_ON_SYSTEM` is `debian`, `ubuntu` or `fedora`.
+- The same test updates it, first with a program that does not start, after which it goes on as before,
+  and then with a good one.
+- With a stand-in for ssh: an update that fails at each step leaves the same program and notes working.
 - With a stand-in for ssh: every refusal leaves both computers as they were, what a phone writes while
   the server moves is not lost, and the password is in no argument nor environment.
 
