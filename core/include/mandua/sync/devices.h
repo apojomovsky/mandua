@@ -173,6 +173,9 @@ struct DeviceListState {
   /** @brief Whether the always-on device is one that an app set up, with an
    * earlier version than this one. */
   bool outdated = false;
+  /** @brief Name or address of the device that shares the notes, as it was last
+   * found; empty if it is this computer. */
+  std::string shared_by;
 };
 
 /** @brief What is said of an always-on device to update; translated by Tr(). */

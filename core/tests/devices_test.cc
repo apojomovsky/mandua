@@ -366,6 +366,14 @@ TEST_CASE("a list of devices says how it is") {
   const auto now = system_clock::now();
   mandua::sync::DeviceListState state;
   CHECK(DeviceListNote(state, now) == "Up to date");
+  state.shared_by = "192.0.2.50";
+  CHECK(DeviceListNote(state, now) ==
+        "Up to date. The device at 192.0.2.50 shares your notes.");
+  state.unreachable = true;
+  CHECK(DeviceListNote(state, now)
+            .ends_with("when it can. It was last at 192.0.2.50."));
+  state.unreachable = false;
+  state.shared_by.clear();
   state.busy = true;
   CHECK(DeviceListNote(state, now) == "Looking for changes…");
   state.busy = false;
@@ -445,6 +453,7 @@ TEST_CASE("the list tells whether the always-on device is older", "[sync]") {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     CHECK(list.State().error.empty());
+    CHECK(list.State().shared_by == "127.0.0.1");
     return list.State().outdated;
   };
   CHECK(asked("0.0.1 1"));

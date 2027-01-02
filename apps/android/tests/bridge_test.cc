@@ -552,7 +552,8 @@ TEST_CASE("notebook: two phones share notes through a server") {
   REQUIRE(listed["devices"].size() == 2);
   CHECK(listed["wrong"] == false);
   CHECK(listed["current"] == true);
-  CHECK(listed["note"] == "Up to date");
+  CHECK(listed["note"] ==
+        "Up to date. The device at 127.0.0.1 shares your notes.");
   CHECK(listed["devices"][0]["ours"] == true);
   CHECK(listed["devices"][0]["details"] == "Linux · This device");
   CHECK(listed["devices"][0]["form"] == "computer");
