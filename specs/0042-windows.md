@@ -35,6 +35,8 @@ uses Windows finds that its windows still behave as all the others there.
   removed. Installing a newer one over it replaces the program and nothing else.
 - **If Mandu'a is open** it asks to close it first, as its notes may be being saved.
 - **Removing it leaves the notes and the settings**, and says so.
+- It brings `mandua-answer` and, in `server`, programs for Linux, to set up an always-on device:
+  see [0021](0021-easy-sync-setup.md#from-windows).
 - **It is not signed yet**, so Windows says that it does not know who made it.
 
 It is made with NSIS (zlib licence). An `.msi` mostly helps companies that manage many computers.

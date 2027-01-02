@@ -71,7 +71,7 @@ else()
 endif()
 
 add_library(mandua_sync OBJECT src/sync/auto_sync.cc src/sync/changes.cc src/sync/connection.cc src/sync/connections.cc src/sync/data_directory.cc src/sync/devices.cc src/sync/device_list.cc src/sync/finder.cc src/sync/home_data.cc src/sync/home_server.cc src/sync/http.cc
-            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/pairing.cc src/sync/phone_connection.cc src/sync/computer_connection.cc src/sync/away.cc src/sync/reach.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_setup.cc src/sync/server_store.cc src/sync/ssh.cc src/sync/setup.cc
+            src/sync/identity.cc src/sync/joiner.cc src/sync/membership.cc src/sync/pairing.cc src/sync/phone_connection.cc src/sync/computer_connection.cc src/sync/away.cc src/sync/reach.cc src/sync/secret_files.cc src/sync/self.cc src/sync/server_setup.cc src/sync/server_store.cc src/sync/ssh.cc src/sync/ssh_linux.cc src/sync/ssh_windows.cc src/sync/setup.cc
             src/sync/state.cc src/sync/status.cc src/sync/sync.cc src/sync/vault.cc src/sync/versions.cc)
 target_include_directories(mandua_sync PRIVATE src)
 target_include_directories(mandua_sync SYSTEM PRIVATE "${REACH_INCLUDE}")
@@ -107,6 +107,12 @@ endif()
 if(UNIX AND NOT APPLE AND NOT ANDROID)
   target_link_options(mandua_shared PRIVATE
                       "LINKER:--exclude-libs,ALL,-Bsymbolic-functions,--no-undefined")
+endif()
+
+if(WIN32)
+  # Gives ssh a password, which there takes no script.
+  add_executable(mandua-answer src/sync/answer_windows.cc)
+  target_link_options(mandua-answer PRIVATE -static)
 endif()
 
 # Apart, as only the apps draw: agents and the server do without the engine.
@@ -147,6 +153,8 @@ if(BUILD_TESTING)
     # Says that paths and texts are UTF-8.
     enable_language(RC)
     target_sources(mandua_core_tests PRIVATE tests/windows.rc)
+    add_executable(ssh-stand-in tests/ssh_stand_in.cc)
+    target_link_options(ssh-stand-in PRIVATE -static)
   endif()
   mandua_discover_tests(mandua_core_tests TEST_SPEC "~[time]")
   # What they measure would depend on the tests beside them.

@@ -143,7 +143,7 @@ windows-image: image
 	  { sh scripts/old_images.sh mandua-windows | xargs -r docker rmi || true; }; }
 
 # A trial of the desktop app for Windows, in .build/windows-trial.
-windows-trial: windows-image
+windows-trial: windows-image .build/stage
 	docker run --rm $(DOCKER_OPTIONS) $(WINDOWS_IMAGE) sh scripts/windows.sh
 
 # The tests of the core for Windows, in .build/windows-tests/run. They have to run there.
@@ -167,9 +167,9 @@ configure: .build/build.ninja
 	  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	@touch $@
 
-# Whoever only installs does not wait for the tests. Those that stage.sh takes, with their libraries.
+# Whoever only installs, or makes the app for Windows, does not wait for the tests. Those that stage.sh takes, with their libraries.
 INSTALLED = mandua mandua-tui mandua-gui mandua-pdf mandua-mcp mandua-server mandua-remind
-ONLY = $(if $(filter-out install,$(MAKECMDGOALS)),,--target $(INSTALLED))
+ONLY = $(if $(filter-out install windows-trial,$(MAKECMDGOALS)),,--target $(INSTALLED))
 
 build: configure
 	$(DOCKER_RUN) cmake --build .build $(ONLY)
