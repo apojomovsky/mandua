@@ -159,11 +159,11 @@ bool AsksForCommands(const Event& event) {
 const Event kAltA = Event::Special(
     "\x1b"
     "a");
-// Alt+Home, as terminals write it.
 // Alt with the left and right arrows.
 constexpr std::string_view kBackKey = "\x1b[1;3D";
 constexpr std::string_view kForwardKey = "\x1b[1;3C";
 
+// Alt+Home, as terminals write it.
 bool IsHomeKey(const std::string& code) {
   return code == "\x1b[1;3H" || code == "\x1b\x1b[H" || code == "\x1b\x1b[1~" ||
          code == "\x1b[1;3~";
