@@ -79,6 +79,15 @@ class SearchIndex {
       std::string_view query, std::size_t limit,
       const std::function<bool(const std::string&)>& skip) const;
 
+  /** @brief Reads notes as they were when they were indexed.
+   * @param ids Notes to read; those that are not indexed are left out.
+   * @param use Receives the place of each in `ids` and its text.
+   * @throws std::runtime_error if the query fails.
+   */
+  void Read(
+      const std::vector<std::string>& ids,
+      const std::function<void(std::size_t, const std::string&)>& use) const;
+
   /** @brief Gets the wiki links of all indexed notes.
    * @return Links ordered by source, then position.
    * @throws std::runtime_error if the query fails.

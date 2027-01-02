@@ -47,7 +47,9 @@ names with numbers were out of order. *Sort Notes...* chooses one of four:
   otherwise the list goes to its beginning.
 - Each folder of notes on each device has its own, with the other [preferences](0025-where-things-are-kept.md).
 
-It applies to the list of notes and to a search in it, where `Enter` opens the first note shown.
+It applies to the list of notes and to a [search in it](0022-finder.md#the-list-of-notes), which is
+flat: each note goes by its own name or date, whatever its folder, and shows that folder and not its
+age.
 Quick Open, *Home*, *Tasks* and the trash have orders of their own. `mandua list` and agents do
 not depend on what somebody chose on a screen.
 

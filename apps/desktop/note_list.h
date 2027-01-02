@@ -20,7 +20,7 @@ namespace mandua::gui {
 /** @brief One row of a note list. */
 struct ListItem {
   /** @brief What a row stands for. */
-  enum class Kind { kNote, kFolder, kCreate, kHeading };
+  enum class Kind { kNote, kFolder, kCreate, kHeading, kMore };
 
   /** @brief Kind of row. */
   Kind kind = Kind::kNote;
@@ -128,6 +128,18 @@ class NoteList : public wxScrolledCanvas {
    */
   [[nodiscard]] bool InSight() const;
 
+  /** @brief Gets the first row that is not a heading.
+   * @return The row, or `nullptr`. */
+  [[nodiscard]] const ListItem* First() const;
+
+  /** @brief Tells how far it is scrolled.
+   * @return Pixels above what is seen. */
+  [[nodiscard]] int Top() const { return GetViewStart().y; }
+
+  /** @brief Scrolls at once.
+   * @param top Pixels to leave above, as from Top(). */
+  void ScrollTo(int top);
+
   /** @brief Scrolls to the highlighted row, if there is one. */
   void RevealSelected();
 
@@ -192,6 +204,8 @@ class NoteList : public wxScrolledCanvas {
   int RowAt(const wxMouseEvent& event) const { return RowAt(event.GetY()); }
   bool Selected() const;
   bool IsHeading(int row) const;
+  // Whether it is one more row of the note over it.
+  bool Continues(std::size_t row) const;
   static bool IsRemark(const ListItem& item);
   void Turn(bool right);
   void Choose(const wxString& key, bool through);

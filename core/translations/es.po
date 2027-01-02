@@ -2621,6 +2621,7 @@ msgstr "Ninguna nota tiene enlaces a esta"
 msgid "No matches"
 msgstr "Sin resultados"
 
+#: apps/desktop/main_frame.cc
 #: apps/terminal/tui.cc
 msgid "No matching notes"
 msgstr "No se encontraron notas"
@@ -4320,6 +4321,11 @@ msgstr "Tema"
 msgid "Then touch the link that appears. Both have to be on the same Wi-Fi."
 msgstr "Después toca el enlace que aparece. Los dos tienen que estar en el mismo wifi."
 
+#: apps/desktop/commands.cc
+#: apps/terminal/tui.cc
+msgid "There are more: see all in the list"
+msgstr "Hay más: ver todas en la lista"
+
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
 msgid "There are no diagrams in this note"
 msgstr "Esta nota no tiene diagramas"
@@ -5781,7 +5787,6 @@ msgid "trashed"
 msgstr "papelera"
 
 #: apps/terminal/trash_panel.cc
-#: apps/terminal/tui.cc
 msgid "type to filter  ↑↓ select  ⏎ keep  Esc clear"
 msgstr "escribe para filtrar  ↑↓ elegir  ⏎ aplicar  Esc limpiar"
 
@@ -5800,6 +5805,10 @@ msgstr "escribe una lista o el nombre de una nueva  ⏎ aceptar  Esc cerrar"
 #: apps/terminal/tui.cc
 msgid "type to find a note  > commands  ↑↓ select  ⏎ accept  Esc close"
 msgstr "escribe para buscar  > comandos  ↑↓ elegir  ⏎ aceptar  Esc cerrar"
+
+#: apps/terminal/tui.cc
+msgid "type to search  ↑↓ select  ⏎ open  Esc folders"
+msgstr "escribe para buscar  ↑↓ elegir  ⏎ abrir  Esc carpetas"
 
 #: apps/terminal/tui.cc
 msgid "u restore  Esc dismiss"
@@ -6010,6 +6019,14 @@ msgstr "{0} más"
 #: apps/terminal/tui.cc
 msgid "{0} more below"
 msgstr "{0} más abajo"
+
+#: core/src/note_search.cc
+msgid "{0} more line"
+msgstr "{0} línea más"
+
+#: core/src/note_search.cc
+msgid "{0} more lines"
+msgstr "{0} líneas más"
 
 #: apps/terminal/table_panel.cc
 msgid "{0} more →"
