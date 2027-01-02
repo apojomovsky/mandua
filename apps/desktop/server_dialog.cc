@@ -82,6 +82,10 @@ ServerDialog::ServerDialog(wxWindow* parent, const std::filesystem::path& root,
   code_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     EndModal(wxID_RETRY);
   });
+  anew_ = new wxButton(this, wxID_ANY, Tr("It Was Installed Anew"));
+  anew_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    Install(/*anew=*/true);
+  });
   cancel_ = new wxButton(this, wxID_ANY, Tr("Cancel"));
   cancel_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
     if (setup_.State().step != ServerStep::kWorking) return Leave();
@@ -106,6 +110,7 @@ ServerDialog::ServerDialog(wxWindow* parent, const std::filesystem::path& root,
   buttons->Add(guide_);
   buttons->AddStretchSpacer(1);
   buttons->Add(code_, 0, wxRIGHT, Px(this, 8));
+  buttons->Add(anew_, 0, wxRIGHT, Px(this, 8));
   buttons->Add(cancel_, 0, wxRIGHT, Px(this, 8));
   buttons->Add(next_);
   const int side = wxLEFT | wxRIGHT;
@@ -190,14 +195,18 @@ void ServerDialog::Next() {
       setup_.ConfirmSaved();
       break;
     case ServerStep::kPlace:
-      setup_.Install({host_->GetValue().utf8_string(),
-                      user_->GetValue().utf8_string(),
-                      password_->GetValue().utf8_string()});
-      break;
+      return Install(/*anew=*/false);
     case ServerStep::kWorking:
     case ServerStep::kDone:
       return Leave();
   }
+  Follow();
+}
+
+void ServerDialog::Install(bool anew) {
+  setup_.Install({host_->GetValue().utf8_string(),
+                  user_->GetValue().utf8_string(),
+                  password_->GetValue().utf8_string(), anew});
   Follow();
 }
 
@@ -222,6 +231,10 @@ void ServerDialog::Follow() {
   if (next_->IsEnabled()) next_->SetDefault();
   cancel_->Enable(state.may_leave);
   code_->Show(state.problem == ServerProblem::kTaken);
+  const bool other_key = state.problem == ServerProblem::kOtherKey;
+  anew_->Show(other_key);
+  // There is no room for both, and it is no help with that.
+  guide_->Show(state.step == ServerStep::kPlace && !other_key);
   wxString lines;
   const auto all = sync::LinesOf(state);
   for (std::size_t i = 0; i < all.size(); ++i) {

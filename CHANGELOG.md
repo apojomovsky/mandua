@@ -138,6 +138,7 @@
   new one does not start.
 - *Disconnect...*, beside this device in *Devices*, stops sharing its notes, which stay on it. The others take
   it off their lists by themselves.
+- If the computer of an always-on device was installed anew, a button says so, and there is no file to edit.
 - Another computer is connected like a phone: a short code typed there and a number typed back, with the
   passphrase only on the one that has the notes. For one that is not in the same Wi-Fi there is the long code.
 - Connecting the first device takes less: the passphrase is typed once, and seen; saving the recovery sheet

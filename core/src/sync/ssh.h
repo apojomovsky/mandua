@@ -46,6 +46,8 @@ class Ssh {
     std::string user;
     /** @brief Password there; empty to enter with the keys of the user. */
     std::string password;
+    /** @brief Whether only its key of now counts: see ForgetKey. */
+    bool anew = false;
   };
   /** @brief What came out of a command. */
   struct Answer {
@@ -68,6 +70,13 @@ class Ssh {
   ~Ssh();
   Ssh(const Ssh&) = delete;
   Ssh& operator=(const Ssh&) = delete;
+
+  /**
+   * @brief Forgets the key that this app kept of a computer, so that the next
+   * one that answers is taken. Only for who knows that it was installed anew.
+   * @param place Which one.
+   */
+  static void ForgetKey(const Place& place);
 
   /** @brief Tells whether this system can do it. */
   static bool IsPossible();

@@ -56,6 +56,33 @@ void Ssh::Copy(const std::filesystem::path& file, const std::string& to,
   }
 }
 
+void Ssh::ForgetKey(const Place& place) {
+  const auto file = CurrentPlaces().state / "known_hosts";
+  std::ifstream input(file);
+  if (!input) return;
+  const auto lower = [](std::string text) {
+    for (char& c : text) {
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return text;
+  };
+  const auto host = lower(place.host);
+  const auto name =
+      place.port == 22 ? host : "[" + host + "]:" + std::to_string(place.port);
+  std::string kept;
+  for (std::string line; std::getline(input, line);) {
+    if (lower(line.substr(0, line.find(' '))) != name) kept += line + '\n';
+  }
+  input.close();
+  auto next = file;
+  next += ".new";
+  std::ofstream output(next);
+  output << kept;
+  output.close();
+  if (!output) throw std::runtime_error(Tr("Cannot write {0}", next.string()));
+  std::filesystem::rename(next, file);
+}
+
 #ifndef MANDUA_HAS_SSH
 
 bool Ssh::IsPossible() {
@@ -237,8 +264,10 @@ Ssh::Answer Ssh::Start(const std::string& command, std::istream& input,
   };
   // New ones are written in the first. What the user knows already from their
   // own ssh counts too, and then the first visit is not blind.
-  option("UserKnownHostsFile=" + Quoted(places.state / "known_hosts") + ' ' +
-         Quoted(places.home / ".ssh" / "known_hosts"));
+  auto known = Quoted(places.state / "known_hosts");
+  // That one may have its key of before, and is not ours to change.
+  if (!place_.anew) known += ' ' + Quoted(places.home / ".ssh" / "known_hosts");
+  option("UserKnownHostsFile=" + known);
   option("StrictHostKeyChecking=accept-new");
   option("LogLevel=ERROR");
   option("AddressFamily=inet");
@@ -340,9 +369,9 @@ Ssh::Answer Ssh::Start(const std::string& command, std::istream& input,
       says("Host key verification failed")) {
     throw OtherKey(
         Tr("Another computer answers at {0}, or it was installed anew. The "
-           "password was not sent. If you know that it was installed anew, "
-           "remove the line of {0} from {1}, and try again",
-           place_.host, (places.state / "known_hosts").string()));
+           "password was not sent. Go on only if you know that its system was "
+           "installed anew: otherwise, somebody may be posing as it.",
+           place_.host));
   }
   if (says("Permission denied") || says("Too many authentication failures")) {
     throw NotLetIn(

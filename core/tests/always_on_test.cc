@@ -54,12 +54,12 @@ void Ask(const std::string& what) {
 sync::ServerSetupState Install(
     const fs::path& root, const std::string& password,
     sync::ServerPurpose purpose = sync::ServerPurpose::kSetUp,
-    const fs::path& programs = {}) {
+    const fs::path& programs = {}, bool anew = false) {
   sync::ServerSetupOptions options;
   options.programs =
       programs.empty() ? fs::path(Given("ALWAYS_ON_PROGRAMS")) : programs;
   sync::ServerSetup setup(root, {}, kCheap, options, purpose);
-  setup.Install({Given("ALWAYS_ON_HOST"), "ana", password});
+  setup.Install({Given("ALWAYS_ON_HOST"), "ana", password, anew});
   const auto until = std::chrono::steady_clock::now() + 120s;
   while (setup.State().busy) {
     REQUIRE(std::chrono::steady_clock::now() < until);
@@ -185,6 +185,11 @@ TEST_CASE("the app sets up an always-on device over ssh", "[.always-on]") {
   CHECK(Install(other.Path(), password).problem == ServerProblem::kTaken);
   Ask("change-key");
   CHECK(Install(other.Path(), password).problem == ServerProblem::kOtherKey);
+  // Unless somebody says that it was installed anew. Then that key is kept.
+  const auto setup = sync::ServerPurpose::kSetUp;
+  CHECK(Install(other.Path(), password, setup, {}, true).problem ==
+        ServerProblem::kTaken);
+  CHECK(Install(other.Path(), password).problem == ServerProblem::kTaken);
   Synchronize(phone.Path());
 }
 
