@@ -37,9 +37,12 @@ Job DeviceJob(const std::filesystem::path& root) {
   auto waiting = std::make_shared<Connection>();
   // Only used by the runs, one at a time.
   auto served = std::make_shared<std::unique_ptr<HomeServer>>();
-  return {[root] {
+  return {[root, served] {
             try {
-              return LoadConfig(root).has_value();
+              if (LoadConfig(root)) return true;
+              // It was disconnected.
+              served->reset();
+              return false;
             } catch (const std::exception&) {
               // Let the run fail and report why.
               return true;

@@ -134,6 +134,8 @@
 - When the app is newer than an always-on device that it set up, *Devices* says so, and *Update It* updates
   it with the password of that computer. Its data is copied first, and the version of before goes on if the
   new one does not start.
+- *Disconnect...*, beside this device in *Devices*, stops sharing its notes, which stay on it. The others take
+  it off their lists by themselves.
 - Another computer is connected like a phone: a short code typed there and a number typed back, with the
   passphrase only on the one that has the notes. For one that is not in the same Wi-Fi there is the long code.
 - Connecting the first device takes less: the passphrase is typed once, and seen; saving the recovery sheet

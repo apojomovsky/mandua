@@ -268,6 +268,20 @@ std::optional<std::string> State::Connect(const DeviceConfig& config,
   return unused;
 }
 
+std::pair<std::string, std::string> State::Disconnect() {
+  std::pair<std::string, std::string> unused;
+  sql::Transaction(database_.get(), [&] {
+    unused = {Setting("connection").value_or(""),
+              Setting(kDeviceSetting).value_or("")};
+    for (const char* table : {"files", "left_out", "config"}) {
+      sql::Execute(database_.get(),
+                   (std::string("DELETE FROM ") + table).c_str());
+    }
+    Set(kTraces, "1");
+  });
+  return unused;
+}
+
 void State::ClearTraces() {
   if (!Setting(kTraces)) return;
   auto* database = database_.get();
@@ -306,6 +320,15 @@ void SaveConfig(const fs::path& root, const DeviceConfig& config) {
            "Mandu'a with its own commands"));
   }
   Keep(root, config, false);
+}
+
+void ForgetConnection(const fs::path& root) {
+  State state(root);
+  // If this ends before they are removed, nothing leads to them.
+  const auto [connection, device] = state.Disconnect();
+  if (!connection.empty()) RemoveSecret(kConnections, connection);
+  if (!device.empty()) RemoveSecret(kDeviceKeys, device);
+  state.ClearTraces();
 }
 
 std::optional<std::chrono::system_clock::time_point> LastSynchronized(

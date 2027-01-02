@@ -266,6 +266,7 @@ TEST_CASE("terminal setup: a vault is created and shared with a second one") {
   app.Type(kPassphrase);
   app.Press(Event::Return);
   CHECK(app.Shows("First synchronization"));
+  REQUIRE(app.Asked());
   CHECK(app.requests == 1);
   CHECK(mandua::sync::LoadConfig(second.Path()));
 }

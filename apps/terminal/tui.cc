@@ -3038,6 +3038,11 @@ class Tui : public ftxui::ComponentBase {
     if (wish == Wish::kPhone) OpenPanel(SetupPanel::Purpose::kPhone);
     if (wish == Wish::kComputer) OpenPanel(SetupPanel::Purpose::kComputer);
     if (wish == Wish::kAlwaysOn) OpenPanel(SetupPanel::Purpose::kServer);
+    if (wish == Wish::kLeft) {
+      if (host_.request) host_.request();
+      status_ = Tr(sync::kDeparted);
+      Relist();
+    }
     if (wish == Wish::kUpdate) OpenPanel(SetupPanel::Purpose::kUpdate);
     if (wish == Wish::kAway) OpenPanel(SetupPanel::Purpose::kAway);
   }
