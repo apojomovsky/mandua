@@ -47,6 +47,8 @@ class NotesTest : Phone() {
         // Without leaving the page: nothing tells the app that it ends.
         Thread.sleep(3000)
         close()
+        // Otherwise Android may take the new one for the one that it is ending.
+        gone(By.pkg(APP))
         open()
         place("Notes")
         tap("Bought today")

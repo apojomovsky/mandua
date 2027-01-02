@@ -36,7 +36,7 @@ and undo are those of the system.
 ## Screens
 
 - **Notes**: folders and notes as a tree, *New Note*, which opens a blank page
-  ([0047](0047-name-from-the-text.md)), and the state of the connection.
+  ([0049](0049-name-from-the-text.md)), and the state of the connection.
   Holding a finger on one offers to rename, move, duplicate or delete it.
 - **Find**: notes by name or text as in [spec 0022](0022-finder.md), or a new one.
 - **Note**: editing with [live preview](0015-live-editing.md), and a row of formats above

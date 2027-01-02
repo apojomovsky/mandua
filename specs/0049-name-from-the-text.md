@@ -1,4 +1,4 @@
-# 0047: A new note is written at once and named later
+# 0049: A new note is written at once and named later
 
 Status: accepted
 
