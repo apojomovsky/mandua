@@ -549,6 +549,7 @@ fun AddDeviceScreen(actions: Actions) {
 private fun DeviceRow(
     device: Device,
     ready: Boolean,
+    free: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) =
@@ -575,7 +576,8 @@ private fun DeviceRow(
                 else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Names(device.name, device.details, Modifier.weight(1f).padding(start = 16.dp))
-        if (!device.ours) TextButton(onRemove, enabled = ready) { Text(tr("Remove...")) }
+        if (device.ours) TextButton(onRemove, enabled = free) { Text(tr("Disconnect...")) }
+        else TextButton(onRemove, enabled = ready) { Text(tr("Remove...")) }
     }
 
 /** Lists the devices that share the notes, names them and removes them. */
@@ -586,11 +588,19 @@ fun DevicesScreen(actions: Actions) {
     var naming by remember { mutableStateOf<Device?>(null) }
     var removing by remember { mutableStateOf<Device?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var anyway by remember { mutableStateOf("") }
     DisposableEffect(model) {
         model.beginDevices()
         onDispose { model.endDevices() }
     }
     val state = devices ?: DevicesState(busy = true)
+    LaunchedEffect(state.left) {
+        if (state.left) {
+            model.left()
+            actions.back()
+        }
+    }
+    LaunchedEffect(state.cannotLeave) { anyway = state.cannotLeave }
     Column(Modifier.fillMaxSize()) {
         Bar(tr("Devices"), actions::back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -603,7 +613,7 @@ fun DevicesScreen(actions: Actions) {
             )
             for (device in state.devices) {
                 val ready = state.current && !state.busy
-                DeviceRow(device, ready, { naming = device }) { removing = device }
+                DeviceRow(device, ready, !state.busy, { naming = device }) { removing = device }
             }
             Text(
                 state.note,
@@ -647,8 +657,18 @@ fun DevicesScreen(actions: Actions) {
             confirmButton = { TextButton({ adding = false }) { Text(tr("Close")) } },
         )
     }
+    if (anyway.isNotEmpty()) {
+        ConfirmDialog(anyway, tr("Disconnect Anyway"), onDismiss = { anyway = "" }) {
+            model.leaveDevices(anyway = true)
+        }
+    }
     removing?.let { device ->
-        ConfirmDialog(device.removal, tr("Remove"), onDismiss = { removing = null }) {
+        val yes = if (device.ours) tr("Disconnect") else tr("Remove")
+        ConfirmDialog(device.removal, yes, onDismiss = { removing = null }) {
+            if (device.ours) {
+                actions.askForOwner(tr("Disconnect")) { model.leaveDevices(anyway = false) }
+                return@ConfirmDialog
+            }
             // Whoever finds this phone unlocked cannot remove the others with it.
             actions.askForOwner(tr("Remove {0}", device.name)) { model.removeDevice(device.id) }
         }

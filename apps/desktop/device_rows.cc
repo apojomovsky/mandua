@@ -101,12 +101,14 @@ DeviceRows::DeviceRows(wxWindow* parent,
   });
 }
 
-void DeviceRows::Show(std::vector<sync::Device> devices, bool can_change) {
+void DeviceRows::Show(std::vector<sync::Device> devices, bool can_change,
+                      bool can_leave) {
   const auto chosen = selected_ < static_cast<int>(devices_.size())
                           ? devices_[static_cast<std::size_t>(selected_)].id
                           : std::string();
   devices_ = std::move(devices);
   can_change_ = can_change;
+  can_leave_ = can_leave;
   const auto at = std::find_if(devices_.begin(), devices_.end(),
                                [&chosen](const sync::Device& device) {
                                  return device.id == chosen;
@@ -140,28 +142,37 @@ int DeviceRows::RowAt(int y) const {
   return -1;
 }
 
+wxString DeviceRows::RemovalWord(const sync::Device& device) {
+  return device.ours ? Tr("Disconnect...") : Tr("Remove...");
+}
+
+bool DeviceRows::Can(int row, Word word) const {
+  const bool ours = devices_[static_cast<std::size_t>(row)].ours;
+  // Leaving needs nobody else.
+  return word == Word::kRemove && ours ? can_leave_ : can_change_;
+}
+
 wxRect DeviceRows::Button(int row, Word word) const {
   const auto area = RowArea(row);
   const auto width = [this](const wxString& text) {
     return GetTextExtent(text).GetWidth() + Px(this, 24);
   };
   const int height = Px(this, 32);
-  const int removes = width(Tr("Remove..."));
+  const auto& device = devices_[static_cast<std::size_t>(row)];
+  const int removes = width(RemovalWord(device));
   const int top = area.y + (area.height - height) / 2;
   const int right = area.GetRight() - Px(this, 10);
   if (word == Word::kRemove) return {right - removes, top, removes, height};
-  // In a column, also beside this device, which has no other word.
+  // In a column, as this device is always there.
   const int renames = width(Tr("Rename..."));
-  const int rest = devices_.size() > 1 ? removes : 0;
+  const int rest = std::max(width(Tr("Remove...")), width(Tr("Disconnect...")));
   return {right - rest - renames, top, renames, height};
 }
 
 DeviceRows::Word DeviceRows::WordAt(int row, const wxPoint& at) const {
-  if (row < 0 || !can_change_) return Word::kNone;
-  if (Button(row, Word::kRename).Contains(at)) return Word::kRename;
-  if (!devices_[static_cast<std::size_t>(row)].ours &&
-      Button(row, Word::kRemove).Contains(at)) {
-    return Word::kRemove;
+  if (row < 0) return Word::kNone;
+  for (const auto word : {Word::kRename, Word::kRemove}) {
+    if (Can(row, word) && Button(row, word).Contains(at)) return word;
   }
   return Word::kNone;
 }
@@ -193,15 +204,15 @@ void DeviceRows::Select(int row) {
 }
 
 void DeviceRows::Press(int row, Word word) {
-  if (word == Word::kNone || !can_change_ || row < 0 ||
-      row >= static_cast<int>(devices_.size())) {
+  if (word == Word::kNone || row < 0 ||
+      row >= static_cast<int>(devices_.size()) || !Can(row, word)) {
     return;
   }
   // A copy, as the list may change meanwhile.
   const auto device = devices_[static_cast<std::size_t>(row)];
   if (word == Word::kRename) {
     rename_(device);
-  } else if (!device.ours) {
+  } else {
     remove_(device);
   }
 }
@@ -309,11 +320,11 @@ void DeviceRows::DrawRow(wxDC& dc, std::size_t row, const wxRect& area) const {
       dc.SetBrush(wxBrush(Colours().raised));
       dc.DrawRoundedRectangle(place, Px(this, 8));
     }
-    dc.SetTextForeground(can_change_ ? Colours().text : Colours().muted);
+    dc.SetTextForeground(Can(at, which) ? Colours().text : Colours().muted);
     dc.DrawLabel(text, place, wxALIGN_CENTRE);
   };
   word(Word::kRename, Tr("Rename..."));
-  if (!device.ours) word(Word::kRemove, Tr("Remove..."));
+  word(Word::kRemove, RemovalWord(device));
 }
 
 }  // namespace mandua::gui

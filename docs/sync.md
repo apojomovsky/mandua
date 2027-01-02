@@ -121,6 +121,12 @@ The relays are the public ones of [n0](https://www.iroh.computer), the makers of
 uses for this. They are free and come with no guarantee: if they close one day, you go on
 synchronizing at home. Who has a server on the internet can use [a relay of their own](relay.md).
 
+### If you give a device away
+
+On that one, open *Devices...* and choose *Disconnect...* beside it. It synchronizes once more and then
+stops. **Its notes stay on it**: erase it as its system says before giving it away. The others take it off
+their lists by themselves.
+
 ### If you lose a device
 
 Open *Devices...* on another one and choose *Remove...* beside it.

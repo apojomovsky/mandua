@@ -27,8 +27,9 @@ class DeviceRows : public wxScrolledCanvas {
   /** @brief Replaces the devices, keeping the one that is selected.
    * @param devices What to list.
    * @param can_change Whether they can be named and removed now.
+   * @param can_leave Whether this device can be disconnected now.
    */
-  void Show(std::vector<sync::Device> devices, bool can_change);
+  void Show(std::vector<sync::Device> devices, bool can_change, bool can_leave);
 
   /** @brief Gets how high it is with some devices.
    * @param count How many are in sight; may have a fraction.
@@ -52,6 +53,8 @@ class DeviceRows : public wxScrolledCanvas {
   // The words to click of a row.
   enum class Word { kNone, kRename, kRemove };
   void Press(int row, Word word);
+  static wxString RemovalWord(const sync::Device& device);
+  [[nodiscard]] bool Can(int row, Word word) const;
   wxRect Button(int row, Word word) const;
   Word WordAt(int row, const wxPoint& at) const;
   int RowAt(int y) const;
@@ -61,6 +64,7 @@ class DeviceRows : public wxScrolledCanvas {
   std::function<void(const sync::Device&)> remove_;
   std::vector<sync::Device> devices_;
   bool can_change_ = false;
+  bool can_leave_ = false;
   int selected_ = 0;
   // The word that has the pointer, and its row.
   int pointed_ = -1;

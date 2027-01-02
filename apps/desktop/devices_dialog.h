@@ -35,6 +35,8 @@ class DevicesDialog : public wxDialog {
   void ChangeAway();
   void Rename(const sync::Device& device);
   void Remove(const sync::Device& device);
+  void Leave();
+  void AskToLeaveAnyway();
 
   const std::filesystem::path root_;
   DeviceRows* rows_;
@@ -46,6 +48,8 @@ class DevicesDialog : public wxDialog {
   wxButton* change_;
   wxButton* phone_;
   wxButton* computer_;
+  // Whether how leaving went was not told yet.
+  bool leaving_ = false;
   DevicesChoice chosen_ = DevicesChoice::kNothing;
   // Last, so that it stops before what it tells goes away.
   sync::DeviceList list_;

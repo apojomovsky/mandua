@@ -385,7 +385,18 @@ if "$cli" "$work/e" sync >/dev/null 2>"$work/removed.log"; then
   fail "a removed device synchronizes"
 fi
 grep -q "was removed" "$work/removed.log" || fail "it was not told why"
+# This one disconnects itself, and keeps its notes.
+key Up
+key Delete
+shot 28-disconnect
 key Escape
+"$cli" "$notes" sync >/dev/null || fail "disconnected without a yes"
+key Delete
+key alt+d
+sleep 2
+shot 28-disconnected
+if "$cli" "$notes" sync >/dev/null 2>&1; then fail "it is still connected"; fi
+"$cli" "$notes" show first | grep -q "^# First$" || fail "it lost its notes"
 key ctrl+q
 wait "$pid" || fail "application exited with an error"
 pid=

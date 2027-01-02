@@ -34,6 +34,7 @@ DevicesPanel::DevicesPanel(const std::filesystem::path& root,
         return ftxui::hbox({cursor, ftxui::filler()});
       })),
       shares_(sync::SharesItself(root)),
+      departure_(sync::DepartureHelp(root)),
       list_(root, std::move(wake)) {
   ftxui::InputOption option;
   option.multiline = false;
@@ -60,6 +61,8 @@ bool DevicesPanel::MayUpdate() const {
 
 void DevicesPanel::Refresh() {
   state_ = list_.State();
+  if (state_.left) return Want(Wish::kLeft);
+  if (state_.cannot_leave && std::exchange(leaving_, false)) anyway_ = true;
   const auto& devices = state_.devices;
   if (devices.empty()) return;
   if (std::none_of(devices.begin(), devices.end(), [this](const auto& device) {
@@ -108,7 +111,8 @@ const sync::Device* DevicesPanel::Chosen() const {
 
 void DevicesPanel::AskToRemove() {
   const auto* device = Chosen();
-  removing_ = device && !device->ours && !state_.busy && state_.current;
+  // Leaving needs nobody else.
+  removing_ = device && !state_.busy && (device->ours || state_.current);
 }
 
 void DevicesPanel::Want(Wish wish) {
@@ -128,14 +132,23 @@ bool DevicesPanel::OnEvent(Event event) {
     }
     return true;
   }
-  if (removing_) {
+  if (removing_ || anyway_) {
     const bool yes =
         event == Event::Character('y') ||
         (Spoken() == Language::kSpanish && event == Event::Character('s'));
-    if (yes) list_.Remove(chosen_);
-    if (yes || event == Event::Escape || event == Event::Character('n')) {
-      removing_ = false;
+    const bool no = event == Event::Escape || event == Event::Character('n');
+    if (!yes && !no) return true;
+    const auto* device = Chosen();
+    if (yes && anyway_) {
+      list_.Leave(/*anyway=*/true);
+    } else if (yes && device != nullptr && device->ours) {
+      leaving_ = true;
+      list_.Leave(/*anyway=*/false);
+    } else if (yes) {
+      list_.Remove(chosen_);
     }
+    removing_ = false;
+    anyway_ = false;
     return true;
   }
   if (event == Event::Escape || event == Event::Character('q')) {
@@ -172,7 +185,7 @@ void DevicesPanel::Paste(std::string text) {
 
 void DevicesPanel::Point(const ftxui::Mouse& mouse) {
   Refresh();
-  if (naming_ || removing_) return;
+  if (naming_ || removing_ || anyway_) return;
   if (mouse.button == ftxui::Mouse::WheelDown) return Move(1);
   if (mouse.button == ftxui::Mouse::WheelUp) return Move(-1);
   if (mouse.button != ftxui::Mouse::Left ||
@@ -246,9 +259,17 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
     return vbox(
         {text(""), hbox({filler(), std::move(box), filler()}), filler()});
   };
+  if (anyway_) {
+    all.push_back(paragraph(Tr(sync::kLeaveAnywayQuestion)) | bold);
+    all.push_back(paragraph(Tr(sync::kLeaveAnywayHelp)));
+    return finish();
+  }
   if (const auto* device = Chosen(); removing_ && device) {
-    all.push_back(paragraph(sync::RemovalQuestion(*device)) | bold);
-    all.push_back(paragraph(Tr(sync::kRemovalHelp)));
+    all.push_back(paragraph(device->ours ? Tr(sync::kDepartureQuestion)
+                                         : sync::RemovalQuestion(*device)) |
+                  bold);
+    all.push_back(
+        paragraph(device->ours ? departure_ : Tr(sync::kRemovalHelp)));
     return finish();
   }
   const bool wrong = state_.unreachable || !state_.error.empty();
@@ -282,7 +303,10 @@ ftxui::Element DevicesPanel::Draw(int columns, int rows) {
 }
 
 std::string DevicesPanel::Keys() const {
-  return removing_ && Chosen() != nullptr ? Tr("y remove   Esc cancel")
+  const auto* device = Chosen();
+  const bool leaves = anyway_ || (removing_ && device && device->ours);
+  return leaves                           ? Tr("y disconnect   Esc cancel")
+         : removing_ && device != nullptr ? Tr("y remove   Esc cancel")
          : away_.empty()
              ? Tr("↑↓ move  ⏎ rename  d remove  a phone  c computer  Esc close")
              : Tr("↑↓ move  ⏎ rename  d remove  a phone  c computer  w away");

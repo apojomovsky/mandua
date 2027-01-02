@@ -709,6 +709,12 @@ void MainFrame::ShowDevices(wxWindow* parent) {
       case DevicesChoice::kAlwaysOn:
         SetUpServer(parent, sync::ServerPurpose::kSetUp);
         break;
+      case DevicesChoice::kLeft:
+        go_on = false;
+        RequestSync();
+        notice_ = Tr(sync::kDeparted) + " " + Tr("(Esc to dismiss)");
+        Report("");
+        break;
       case DevicesChoice::kUpdate:
         SetUpServer(parent, sync::ServerPurpose::kUpdate);
         break;

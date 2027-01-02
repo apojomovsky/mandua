@@ -57,60 +57,88 @@ void DeviceList::Remove(std::string id) {
   });
 }
 
+void DeviceList::Leave(bool anyway) {
+  if (anyway) {
+    return Start([this](DeviceListState& next) {
+      Disconnect(root_);
+      next.left = true;
+    });
+  }
+  Start([this](DeviceListState& next) {
+    try {
+      const auto config = Connected();
+      const auto remote = Reach(config);
+      LeaveDevices(root_, *remote, config.key);
+      next.left = true;
+    } catch (const std::exception&) {
+      next.cannot_leave = true;
+      throw;
+    }
+  });
+}
+
+DeviceConfig DeviceList::Connected() const {
+  auto config = LoadConfig(root_);
+  if (!config) throw std::runtime_error(Tr("Synchronization is not set up"));
+  return *std::move(config);
+}
+
+std::shared_ptr<Remote> DeviceList::Reach(const DeviceConfig& config) {
+  std::shared_ptr<Remote> remote = Connect(config.server);
+  const std::lock_guard lock(mutex_);
+  if (leaving_) remote->Cancel();
+  remote_ = remote;
+  return remote;
+}
+
 void DeviceList::Run(std::function<void(Remote&, VaultKey&)> work) {
+  Start([this, work = std::move(work)](DeviceListState& next) {
+    auto config = Connected();
+    const auto remote = Reach(config);
+    CatchUp(root_, *remote, config.key);
+    if (work) work(*remote, config.key);
+    RemoveWhoLeft(root_, *remote, config.key);
+    auto devices = ListDevices(root_, *remote, config.key);
+    next.outdated = IsOlderBuild(remote->BuildThere(), BuildStamp());
+    if (!devices) {
+      throw std::runtime_error(
+          Tr("Your always-on device needs an update to tell which devices "
+             "use it"));
+    }
+    const auto now = std::chrono::system_clock::now();
+    KeepDevices(root_, config.key, *devices, now);
+    next.devices = *std::move(devices);
+    next.known = now;
+    next.current = true;
+  });
+}
+
+void DeviceList::Start(std::function<void(DeviceListState&)> work) {
+  DeviceListState next;
   {
     const std::lock_guard lock(mutex_);
     if (state_.busy) return;
     state_.busy = true;
     state_.error.clear();
     state_.unreachable = false;
+    state_.cannot_leave = false;
+    next = state_;
   }
   if (worker_.joinable()) worker_.join();
-  worker_ = std::thread([this, work = std::move(work)] {
-    std::optional<std::vector<Device>> devices;
-    std::string error;
-    bool unreachable = false;
-    bool outdated = false;
-    const auto now = std::chrono::system_clock::now();
+  worker_ = std::thread([this, work = std::move(work), next]() mutable {
     try {
-      auto config = LoadConfig(root_);
-      if (!config) {
-        throw std::runtime_error(Tr("Synchronization is not set up"));
-      }
-      const std::shared_ptr<Remote> remote = Connect(config->server);
-      {
-        const std::lock_guard lock(mutex_);
-        if (leaving_) return;
-        remote_ = remote;
-      }
-      CatchUp(root_, *remote, config->key);
-      if (work) work(*remote, config->key);
-      devices = ListDevices(root_, *remote, config->key);
-      outdated = IsOlderBuild(remote->BuildThere(), BuildStamp());
-      if (devices) {
-        KeepDevices(root_, config->key, *devices, now);
-      } else {
-        error =
-            Tr("Your always-on device needs an update to tell which devices "
-               "use it");
-      }
+      work(next);
     } catch (const Unreachable&) {
-      unreachable = true;
+      next.unreachable = true;
     } catch (const std::exception& failure) {
-      error = failure.what();
+      next.error = failure.what();
     }
+    next.busy = false;
     {
       const std::lock_guard lock(mutex_);
       remote_.reset();
-      state_.busy = false;
-      state_.error = std::move(error);
-      state_.unreachable = unreachable;
-      state_.outdated = outdated;
-      if (devices) {
-        state_.devices = *std::move(devices);
-        state_.known = now;
-        state_.current = true;
-      }
+      if (leaving_) return;
+      state_ = std::move(next);
     }
     if (changed_) changed_();
   });
