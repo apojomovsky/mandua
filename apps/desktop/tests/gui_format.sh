@@ -210,6 +210,20 @@ key ctrl+t j
 text "?"
 expect "a letter without a format does nothing" "- [ ] one!?"
 
+# The buttons of what is on are marked: of the two words, only one is bold.
+clear
+text "- **word** plain"
+xdotool mousemove 700 500
+shot marks-plain
+key Home Right Right Right Right Right
+shot marks-bold
+[ "$(changed marks-plain marks-bold 26x26+$((bold - 13))+$((row - 13)))" -gt 50 ] ||
+  fail "bold is not marked in a bold word"
+[ "$(changed marks-plain marks-bold 26x26+$((italic - 13))+$((row - 13)))" -eq 0 ] ||
+  fail "italic changes in a bold word"
+[ "$(changed marks-plain marks-bold 26x26+$((bullets - 13))+$((row - 13)))" -eq 0 ] ||
+  fail "the list is not marked along its line"
+
 clear
 text "site"
 click $link $row

@@ -70,13 +70,19 @@ A row above the note offers, for the focused pane only:
 | Code | Inline within a line, a fenced block for several |
 | Link | Makes the selection the text, or the address if it is one |
 
+The button of each format that is on is marked: at the word of the cursor, or in all of the selection,
+which is when pressing it removes the format. *Set date*, *Table* and *Insert File* are in the row too.
+The phone has the same order, with *Indent* and *Outdent* after *Checklist*.
+
 - Repeating an action removes the format.
 - Every action is one undo step, and is in the `Format` menu and the palette.
 - Typing undoes word by word, and a new line is a step too, as in the terminal app. In Vim mode, all that
   was typed in one stay in insert mode is one step.
 - `Toggle Formatting Bar` hides the row. Shown by default. It is also hidden
   in the formatted view.
-- `Ctrl+B` stays with the sidebar, so formatting has no shortcuts.
+- `Ctrl+B` stays with the sidebar. Formats have `Ctrl+T` and a letter, as in the terminal app, which the
+  tooltips tell. While it waits for the letter, the bottom bar shows all of them, in a word each so that
+  they fit at 1024 pixels in Spanish too.
 
 `Enter` in a list item or quote starts the next one, with the following number
 or an unticked box, and renumbers the items below. In an empty one it ends the

@@ -566,6 +566,15 @@ markdown::Format Editor::TextStyle() {
                                static_cast<std::size_t>(GetCurrentPos()));
 }
 
+std::vector<markdown::Format> Editor::Formats() {
+  if (stale_) ShowLive();
+  const auto length = static_cast<std::size_t>(GetTextLength());
+  if (stale_ || live_.bytes.size() != length) return {};
+  return markdown::FormatsAt({GetCharacterPointer(), length}, live_,
+                             static_cast<std::size_t>(GetSelectionStart()),
+                             static_cast<std::size_t>(GetSelectionEnd()));
+}
+
 int Editor::Indent() const {
   const int width = GetClientSize().GetWidth();
   return std::max(Px(this, 40), (width - Px(this, line_width_)) / 2);

@@ -873,6 +873,11 @@ class Model(
         return Command.entries.first { it.english == title }
     }
 
+    fun formatsAt(text: String, begin: Int, end: Int): Set<Command> {
+        val titles = notebook.formatsAt(text, begin, end)
+        return Command.entries.filter { it.english in titles }.toSet()
+    }
+
     fun taskAt(text: String, at: Int) = notebook.taskAt(text, at)
 
     fun setDate(text: String, begin: Int, end: Int, due: Due) =

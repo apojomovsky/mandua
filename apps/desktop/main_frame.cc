@@ -367,6 +367,11 @@ MainFrame::MainFrame(const std::filesystem::path& root, Open open)
          Guard([this, &document, at] {
            EditTable(document, at);
          });
+       },
+       [this] {
+         Guard([this] {
+           InsertFileCommand();
+         });
        }});
 
   wheel_ = std::make_unique<ZoomWheel>(this, [this](int steps) {

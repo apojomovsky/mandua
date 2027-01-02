@@ -32,6 +32,8 @@ eventually() {
   done
 }
 
+. "$(dirname "$0")/window.sh"
+
 key() {
   xdotool key --delay 60 "$@"
   sleep 0.4
@@ -117,6 +119,13 @@ sleep 0.5
 key ctrl+End
 text "hecho"
 shot 05-note
+# What Ctrl+T offers has to fit in a small window, in this longer language.
+window=$(xdotool search --onlyvisible --class mandua-gui | head -n 1)
+resize 1024 700
+key ctrl+t
+shot 14-formats
+key Escape
+resize 1280 760
 command "mostrar diagramas"
 dialog "^Diagrama$" 06-diagram
 command "acerca de"

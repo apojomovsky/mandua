@@ -5,6 +5,9 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
+
+#include "mandua/live_view.h"
 
 namespace mandua::markdown {
 
@@ -120,5 +123,16 @@ struct TextEdit {
  * @return `kTitle`, `kSubtitle`, `kSection` or `kText`.
  */
 [[nodiscard]] Format TextStyleAt(std::string_view source, std::size_t position);
+
+/** @brief Finds the formats that are on, which applying them would remove.
+ * @param source Note contents.
+ * @param view Its live view.
+ * @param begin Start of the selection.
+ * @param end End of the selection; `begin` if there is only a cursor.
+ * @return Those of lists, quote, bold, italic, code and link; not headings.
+ */
+[[nodiscard]] std::vector<Format> FormatsAt(std::string_view source,
+                                            const LiveView& view,
+                                            std::size_t begin, std::size_t end);
 
 }  // namespace mandua::markdown

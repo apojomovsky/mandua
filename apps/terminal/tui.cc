@@ -124,23 +124,23 @@ enum class Mode {
 
 // What `Ctrl+T` offers, by the key that picks it.
 struct FormatKey {
-  std::string_view name;
+  CommandId id;
   char key;
   markdown::Format format;
 };
 constexpr FormatKey kFormats[] = {
-    {Mark("text"), '0', markdown::Format::kText},
-    {Mark("title"), '1', markdown::Format::kTitle},
-    {Mark("subtitle"), '2', markdown::Format::kSubtitle},
-    {Mark("section"), '3', markdown::Format::kSection},
-    {Mark("bold"), 'b', markdown::Format::kBold},
-    {Mark("italic"), 'i', markdown::Format::kItalic},
-    {Mark("list"), 'l', markdown::Format::kBullets},
-    {Mark("numbers"), 'n', markdown::Format::kNumbers},
-    {Mark("checklist"), 'c', markdown::Format::kTasks},
-    {Mark("quote"), 'q', markdown::Format::kQuote},
-    {Mark("code"), 'k', markdown::Format::kCode},
-    {Mark("link"), 'w', markdown::Format::kLink},
+    {CommandId::kText, '0', markdown::Format::kText},
+    {CommandId::kTitle, '1', markdown::Format::kTitle},
+    {CommandId::kSubtitle, '2', markdown::Format::kSubtitle},
+    {CommandId::kSection, '3', markdown::Format::kSection},
+    {CommandId::kBold, 'b', markdown::Format::kBold},
+    {CommandId::kItalic, 'i', markdown::Format::kItalic},
+    {CommandId::kBullets, 'l', markdown::Format::kBullets},
+    {CommandId::kNumbers, 'n', markdown::Format::kNumbers},
+    {CommandId::kTasks, 'c', markdown::Format::kTasks},
+    {CommandId::kQuote, 'q', markdown::Format::kQuote},
+    {CommandId::kCode, 'k', markdown::Format::kCode},
+    {CommandId::kLink, 'w', markdown::Format::kLink},
 };
 
 // Terminals send this byte for Ctrl+].
@@ -819,14 +819,14 @@ class Tui : public ftxui::ComponentBase {
             rows[&choice - kFormats <= std::ssize(kFormats) / 2 ? 0 : 1];
         row.push_back(hbox({text(" " + std::string(1, choice.key)) | bold |
                                 color(Colours().accent),
-                            text(" " + Tr(choice.name) + " ")}) |
+                            text(" " + Tr(WordOf(choice.id)) + " ")}) |
                       reflect(format_boxes_[&choice - kFormats]));
       }
       rows[1].push_back(hbox({text(" x") | bold | color(Colours().accent),
-                              text(" " + Tr("tick"))}) |
+                              text(" " + Tr(WordOf(CommandId::kToggleTask)))}) |
                         reflect(format_boxes_[std::size(kFormats)]));
       rows[1].push_back(hbox({text(" t") | bold | color(Colours().accent),
-                              text(" " + Tr("table"))}) |
+                              text(" " + Tr(WordOf(CommandId::kTable)))}) |
                         reflect(format_boxes_[std::size(kFormats) + 1]));
       prompt = hbox(std::move(rows[0]));
       hints = hbox(std::move(rows[1]));

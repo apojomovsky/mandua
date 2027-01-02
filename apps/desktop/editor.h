@@ -191,6 +191,11 @@ class Editor : public wxStyledTextCtrl {
    */
   [[nodiscard]] markdown::Format TextStyle();
 
+  /** @brief Gets the formats that are on at the cursor or in the selection.
+   * @return Formats, as in markdown::FormatsAt.
+   */
+  [[nodiscard]] std::vector<markdown::Format> Formats();
+
   /** @brief Gets the date of the task with the cursor.
    * @return When it is due, if it says so.
    */

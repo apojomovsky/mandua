@@ -20,6 +20,8 @@
   lead to notes are followed in the editor too.
 - Changing the date of a task begins on the date that it has. `Enter` without choosing another moved it to
   today.
+- The buttons of the formats that are on where the cursor is are marked, on the desktop and the phone. Their
+  tooltips tell the keys, *Insert File* is a button on the desktop too, and the help of `Ctrl+T` fits whole.
 - On the desktop, undo takes away a word at a time, and no longer all that was typed without a pause.
 - *Devices* and *Add Another Device* ask for your passphrase when an update needs it, and a device that
   was removed says so when it is connected again.

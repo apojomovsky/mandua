@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -30,6 +31,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +53,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -668,11 +672,18 @@ private val Styles = listOf(Command.Text, Command.Title, Command.Subtitle, Comma
 @Composable
 private fun Formats(actions: Actions, editing: Editing) {
     var style by remember { mutableStateOf(Command.Text) }
+    var on by remember { mutableStateOf(emptySet<Command>()) }
     var menu by remember { mutableStateOf(false) }
     LaunchedEffect(editing.moves) {
         delay(60)
         val view = editing.view ?: return@LaunchedEffect
         style = actions.model.styleAt(view.contents, view.selectionEnd.coerceAtLeast(0))
+        on =
+            actions.model.formatsAt(
+                view.contents,
+                view.selectionStart.coerceAtLeast(0),
+                view.selectionEnd.coerceAtLeast(0),
+            )
     }
     HorizontalDivider()
     Row(
@@ -703,8 +714,6 @@ private fun Formats(actions: Actions, editing: Editing) {
             listOf(
                 Command.Bold to R.drawable.icon_bold,
                 Command.Italic to R.drawable.icon_italic,
-                Command.Code to R.drawable.icon_code,
-                Command.Link to R.drawable.icon_link,
                 Command.Bullets to R.drawable.icon_bullets,
                 Command.Numbers to R.drawable.icon_numbers,
                 Command.Tasks to R.drawable.icon_tasks,
@@ -712,10 +721,28 @@ private fun Formats(actions: Actions, editing: Editing) {
                 Command.Outdent to R.drawable.icon_outdent,
                 Command.SetDate to R.drawable.icon_calendar,
                 Command.Quote to R.drawable.icon_quote,
+                Command.Code to R.drawable.icon_code,
+                Command.Link to R.drawable.icon_link,
                 Command.Table to R.drawable.icon_table,
                 Command.InsertFile to R.drawable.icon_attach,
             )) {
-            SignButton(icon, command.title.removeSuffix("...")) { actions.run(command) }
+            val marked = command in on
+            SignButton(
+                icon,
+                command.title.removeSuffix("..."),
+                if (marked) {
+                    Modifier.semantics { selected = true }
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            RoundedCornerShape(8.dp),
+                        )
+                } else {
+                    Modifier
+                },
+                tint = if (marked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            ) {
+                actions.run(command)
+            }
         }
     }
 }
