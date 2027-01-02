@@ -30,9 +30,9 @@ class SpanishTest : Phone() {
         press("Atrás")
         place("Notes")
         tap("Nueva nota")
-        see(FIELD).text = "trabajo/Lista"
-        tap("Crear")
-        see(By.hint("Nota"))
+        until("the keyboard is for the note") { see(By.hint("Nota")).isFocused }
+        picture("spanish-blank")
+        type("Lista")
         press("Más")
         text("Mover a la papelera")
         picture("spanish-menu")

@@ -28,12 +28,14 @@ class Languages(private val application: MainApplication) {
     /** Speaks it, and stores it if it was chosen in Android. */
     fun follow() {
         speak()
+        Shortcut.offer(application)
         application.model.follow(ofAndroid())
     }
 
     /** The user chose another one here. */
     fun choose(setting: String) {
         Language.speak(application.root, locale(), setting)
+        Shortcut.offer(application)
         application.model.follow(setting)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         manager().applicationLocales =

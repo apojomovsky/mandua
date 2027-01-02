@@ -5,6 +5,11 @@
 #include <set>
 #include <string_view>
 
+#include "mandua/files.h"
+#include "mandua/markdown.h"
+#include "mandua/note_versions.h"
+#include "mandua/tasks.h"
+
 namespace mandua {
 namespace {
 
@@ -16,6 +21,70 @@ std::string_view LastFolders(std::string_view folder, std::size_t count) {
     if (at == std::string_view::npos) return folder;
   }
   return folder.substr(at + 1);
+}
+
+constexpr std::size_t kLongestName = 60;
+// A file may have 255, and this one may need an ending.
+constexpr std::size_t kMostBytes = 180;
+
+void AddText(const std::vector<markdown::Block>& blocks, std::string& text) {
+  for (const auto& block : blocks) {
+    for (const auto& span : block.spans) text += span.text;
+    text += ' ';
+    AddText(block.children, text);
+  }
+}
+
+// What a line says, without its marks.
+std::string Words(std::string_view line) {
+  const auto tasks = TasksIn(line);
+  if (!tasks.empty()) line = tasks.front().title;
+  std::string text;
+  AddText(markdown::Parse(line), text);
+  return text;
+}
+
+// Without what a file or a link cannot have, and with single spaces.
+std::string OnlyUsable(std::string_view text) {
+  std::string name;
+  for (const char c : text) {
+    const bool control = static_cast<unsigned char>(c) < 0x20 || c == 0x7f;
+    if (!control &&
+        std::string_view(" /\\<>:\"|?*[]").find(c) == std::string_view::npos) {
+      name += c;
+    } else if (!name.empty() && name.back() != ' ') {
+      name += ' ';
+    }
+  }
+  return name;
+}
+
+void TrimName(std::string& name) {
+  name.erase(0, name.find_first_not_of(" ."));
+  name.resize(name.find_last_not_of(" .") + 1);
+}
+
+// Cuts a name that is too long, between words if it can.
+void Shorten(std::string& name) {
+  const FoldedText folded = FoldLetters(name);
+  std::size_t end = 0;
+  std::size_t count = 0;
+  for (std::size_t i = 0; i < folded.letters.size(); ++i) {
+    const auto next = folded.starts[i + 1];
+    // Marks over a letter go with it, and so do emojis that are joined.
+    const bool joined = ColumnsOf(std::string_view(name).substr(
+                            folded.starts[i], next - folded.starts[i])) == 0;
+    if (!joined) {
+      if (count == kLongestName) break;
+      ++count;
+    }
+    if (next > kMostBytes) break;
+    end = next;
+  }
+  if (end == name.size()) return;
+  // A single long word is cut anyway.
+  const auto space = name.rfind(' ', end);
+  name.resize(space != std::string::npos && space > end / 2 ? space : end);
 }
 
 }  // namespace
@@ -68,6 +137,29 @@ std::vector<Span> CutMarks(const std::vector<Span>& marks, Span cut,
     }
   }
   return left;
+}
+
+TextName NameFromText(std::string_view text) {
+  while (!text.empty()) {
+    const auto end = std::min(text.find('\n'), text.size());
+    std::string name = OnlyUsable(Words(text.substr(0, end)));
+    const bool finished = end < text.size();
+    text.remove_prefix(finished ? end + 1 : end);
+    TrimName(name);
+    // Punctuation alone says nothing.
+    if (CountWords(name) == 0) continue;
+    Shorten(name);
+    TrimName(name);
+    // It would pass for a version of another note.
+    while (SharedName(name) != name) name[name.rfind('-')] = ' ';
+    if (!AllowedOnWindows(name)) {
+      std::replace(name.begin(), name.end(), '.', ' ');
+      std::replace(name.begin(), name.end(), '~', ' ');
+      if (!AllowedOnWindows(name)) name += " 1";
+    }
+    return {std::move(name), finished};
+  }
+  return {};
 }
 
 }  // namespace mandua

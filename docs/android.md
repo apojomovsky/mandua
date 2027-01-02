@@ -19,6 +19,10 @@ notes. It does not update by itself.
 - The bar at the bottom goes to *Home*, *Notes* and [*Tasks*](writing.md#tasks-and-lists), with how
   many are due. *Home* has the last note, what is due and the notes that changed lately; its
   button adds a task or a note.
+- *New Note* opens a blank page to write at once. Its first line becomes its name when you go to the next
+  line or leave, and only that time: later, *Rename Note* changes it. A page where nothing was written is
+  not kept.
+- Hold the icon of the app for *New Note* and *New Task*, once you have opened it for the first time.
 - In *Tasks*, choose a list at the top, and add to it at the bottom. Touch and hold a task to move
   it to another list. The menu makes a new list, and renames one.
 - The button with an arrow and lines, above the list, sorts notes and folders by name or by last

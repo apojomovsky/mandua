@@ -23,6 +23,7 @@ import app.mandua.core.Notebook
 import app.mandua.core.PdfFormat
 import app.mandua.core.PdfProfile
 import app.mandua.core.ReminderCheck
+import app.mandua.core.Saved
 import app.mandua.core.SavedCopy
 import app.mandua.core.Scope
 import app.mandua.core.Settings
@@ -67,9 +68,15 @@ data class OpenNote(
     val readOnly: Boolean,
     val loaded: Int,
     val at: Int? = null,
+    /** False for a new one until its first line names it; its [id] is then of no note. */
+    val named: Boolean = true,
 ) {
     val name
-        get() = id.substringAfterLast('/')
+        get() = if (named) id.substringAfterLast('/') else Command.NewNote.title
+
+    /** Path of its folder, empty for the top level. */
+    val folder
+        get() = id.substringBeforeLast('/', "")
 }
 
 /**
@@ -93,6 +100,9 @@ data class Message(
 
 // Milliseconds that typing without a pause puts off saving, at most.
 private const val LONGEST_WITHOUT_SAVING = 5000L
+
+// Name that no note can have, for one that nobody has named.
+private const val UNNAMED = ".new"
 
 // Pause before trying again to save what could not be saved.
 private const val SAVE_AGAIN = 4000L
@@ -212,6 +222,12 @@ class Model(
 
     /** Reads the notes and starts to synchronize. */
     fun start() = change {
+        // The app may have ended while one was being written.
+        try {
+            if (_note.value?.named != false) core { nameLeftNew() }
+        } catch (error: CoreException) {
+            say(error.message.orEmpty(), warning = true, lasting = true)
+        }
         loadTree()
         core { startSync() }
         readSync()
@@ -394,7 +410,14 @@ class Model(
 
     /** Saves the table that is being edited in a note that is not on the screen. */
     suspend fun putTable(id: String): Boolean {
-        val told = order.withLock { askTable { putTable(id) } } ?: return false
+        // The app ended while its note was still blank, and had no name.
+        val blank = id.substringAfterLast('/') == UNNAMED
+        val told =
+            order.withLock {
+                askTable {
+                    if (blank) putNewTable(id.dropLast(UNNAMED.length + 1)) else putTable(id)
+                }
+            } ?: return false
         change {
             reload()
             loadTree()
@@ -435,6 +458,31 @@ class Model(
         val id = core { create(name) }
         loadTree(id)
         load(id, at = Int.MAX_VALUE)
+    }
+
+    /** Opens a blank page, which becomes a note of [folder] named by its first line. */
+    fun begin(folder: String = "") = change {
+        if (!saveNow()) return@change
+        // It would take the place of one that is still waiting.
+        core {
+            nameLeftNew()
+            show("")
+        }
+        edited = null
+        val id = if (folder.isEmpty()) UNNAMED else "$folder/$UNNAMED"
+        _note.value = OpenNote(id, "", readOnly = false, ++loads, Int.MAX_VALUE, named = false)
+        _backlinks.value = emptyList()
+        _versions.value = Versions()
+        _missing.value = emptySet()
+    }
+
+    /** Does what needs the open note to be in the list. */
+    fun whenNamed(work: (String) -> Unit) = scope.launch {
+        if (_note.value?.named == false) save().join()
+        val open = _note.value ?: return@launch
+        // What could not be saved was told.
+        if (open.named) work(open.id)
+        else if (text.isBlank()) say(tr("There is nothing in this note yet"))
     }
 
     fun createFolder(name: String) = change {
@@ -481,7 +529,7 @@ class Model(
     }
 
     private suspend fun showMove(moved: Moved) {
-        _note.value?.let { open ->
+        _note.value?.takeIf(OpenNote::named)?.let { open ->
             val id = moved.moved[open.id] ?: open.id
             _note.value = open.copy(id = id)
             core { show(id) }
@@ -492,11 +540,29 @@ class Model(
 
     /** Renames a note or folder; `/` in the name moves it. */
     fun rename(path: String, folder: Boolean, name: String) = change {
+        val unnamed = _note.value?.takeIf { !it.named && it.id == path && !folder }
         // Links in the open note may have to change too.
         if (!saveNow()) return@change
+        if (unnamed != null) return@change name(name)
         val moved = core { if (folder) renameFolder(path, name) else rename(path, name) }
+        showRenamed(path, folder, moved)
+    }
+
+    // The user named a new note before its first line did.
+    private suspend fun name(name: String) {
+        val open = _note.value ?: return
+        if (open.named) {
+            showRenamed(open.id, folder = false, core { rename(open.id, name) })
+        } else {
+            val id = core { create(name) }
+            loadTree(id)
+            load(id, at = Int.MAX_VALUE)
+        }
+    }
+
+    private suspend fun showRenamed(path: String, folder: Boolean, moved: Moved) {
         val open = _note.value
-        if (open != null) {
+        if (open != null && open.named) {
             val id = if (path == open.id && !folder) moved.id else moved.moved[open.id] ?: open.id
             _note.value = open.copy(id = id)
             core { show(id) }
@@ -740,12 +806,18 @@ class Model(
     // Tells whether nothing that was typed is left. What is typed meanwhile is.
     private suspend fun saveNow(retry: Boolean = false): Boolean {
         val open = _note.value ?: return true
-        val typed = edited ?: return true
+        // One without a name may be on disk, and still has to become a note.
+        val waits = !open.named && !retry && open.base.isNotEmpty()
+        val typed = edited ?: if (waits) open.base else return true
         autosave?.cancel()
         val saved =
             try {
-                core { save(open.id, open.base, typed) }
+                core {
+                    if (open.named) save(open.id, open.base, typed)
+                    else Saved(saveNew(open.folder, typed, !retry) ?: open.id, conflict = false)
+                }
             } catch (error: CoreException) {
+                edited = edited ?: typed
                 // Whoever asks for something that needs it saved is always told why it
                 // does not happen, unless it is on the screen.
                 val shown = _message.value
@@ -764,7 +836,8 @@ class Model(
                 }
                 return false
             }
-        _note.value = open.copy(id = saved.id, base = typed)
+        val becomes = !open.named && saved.id != open.id
+        _note.value = open.copy(id = saved.id, base = typed, named = open.named || becomes)
         remindSoon()
         if (edited == typed) {
             edited = null
@@ -772,12 +845,14 @@ class Model(
             edit(text)
         }
         saveTold = false
-        readMissing()
+        if (becomes) readLinks() else readMissing()
         saveFailure?.let(::told)
         saveFailure = null
-        if (saved.conflict) {
+        if (becomes || saved.conflict) {
             core { show(saved.id) }
             loadTree(saved.id)
+        }
+        if (saved.conflict) {
             say(
                 tr(
                     "Another program changed {0}. What you wrote is in {1}",
@@ -793,7 +868,8 @@ class Model(
 
     // Shows what is on disk now, unless something was typed: saving that will tell.
     private suspend fun reload() {
-        val open = _note.value ?: return
+        // One without a name is only on the screen.
+        val open = _note.value?.takeIf(OpenNote::named) ?: return
         val read = core { read(open.id) }
         if (edited != null || _note.value != open) return
         if (read == null) {
@@ -808,7 +884,9 @@ class Model(
 
     /** Copies a file to the notes. @return the Markdown for it, or null. */
     suspend fun attach(name: String, file: File): String? {
-        val id = _note.value?.id ?: return null
+        val open = _note.value ?: return null
+        // Only its folder counts.
+        val id = if (open.named) open.id else open.id.replace(UNNAMED, "new")
         return try {
             core { attach(id, name, file) }
         } catch (error: CoreException) {
@@ -819,9 +897,9 @@ class Model(
 
     /** Opens what a link of the open note leads to. @param away opens other than notes. */
     fun follow(link: Link, away: (Destination) -> Unit) = change {
-        val from = _note.value?.id ?: return@change
         // A missing note is created; its links must see what is on disk.
         if (!saveNow()) return@change
+        val from = _note.value?.id ?: return@change
         if (link.wiki) {
             val to = core { openLink(from, link.target) }
             loadTree()

@@ -11,6 +11,7 @@
 #include "mandua/files.h"
 #include "mandua/language.h"
 #include "mandua/markdown.h"
+#include "mandua/note_names.h"
 #include "mandua/note_order.h"
 #include "mandua/note_versions.h"
 #include "mandua/recent_notes.h"
@@ -49,6 +50,11 @@ std::string_view BareName(std::string_view id) {
 std::string Heading(std::string_view id) {
   return "# " + std::string(BareName(id)) + "\n\n";
 }
+
+// Where notes are until they have a name, below the folder of notes, and what
+// they are called there, in a folder as the one that they go to.
+constexpr std::string_view kUnnamed = ".mandua/new";
+constexpr std::string_view kNew = "new";
 
 // Changes a title at the beginning that is the name that the note had.
 std::string Retitle(std::string text, std::string_view from,
@@ -488,6 +494,68 @@ std::string Workspace::Create(std::string_view name) {
   }
   Announce();
   return id;
+}
+
+std::optional<std::string> Workspace::SaveNew(std::string_view folder,
+                                              std::string_view text,
+                                              Naming naming) {
+  std::string id(folder);
+  if (!id.empty()) id += '/';
+  id += kNew;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const MarkdownStore unnamed(root_ / kUnnamed);
+    if (Trim(text).empty()) {
+      unnamed.Remove(id);
+      return std::nullopt;
+    }
+    unnamed.Save(id, text);
+    if (naming == Naming::kWhenFinished && !NameFromText(text).finished) {
+      return std::nullopt;
+    }
+    id = PlaceNew(unnamed, id);
+  }
+  Announce();
+  return id;
+}
+
+std::vector<std::string> Workspace::NameLeftNew() {
+  std::vector<std::string> named;
+  if (!std::filesystem::exists(root_ / kUnnamed)) return named;
+  {
+    const std::lock_guard lock(FilesMutex());
+    const MarkdownStore unnamed(root_ / kUnnamed);
+    for (const auto& id : unnamed.List()) {
+      named.push_back(PlaceNew(unnamed, id));
+    }
+  }
+  if (!named.empty()) Announce();
+  return named;
+}
+
+// Moves a note to those that have a name. The caller holds FilesMutex().
+std::string Workspace::PlaceNew(const MarkdownStore& unnamed,
+                                const std::string& id) {
+  const auto folder = id.substr(0, id.size() - BareName(id).size());
+  auto name = NameFromText(unnamed.Read(id).value_or("")).name;
+  if (name.empty()) name = Tr("New Note");
+  std::set<std::string> taken{FoldCase(kInbox)};
+  for (const auto& note : store_.List()) taken.insert(FoldCase(note));
+  const auto first = folder + name;
+  auto place = first;
+  for (int n = 2; taken.contains(FoldCase(place)); ++n) {
+    place = first + " " + std::to_string(n);
+  }
+  // Also refuses a folder that is a link.
+  if (store_.Read(place)) {
+    throw std::runtime_error(Tr("A note named {0} already exists", place));
+  }
+  const auto destination = root_ / PathFromUtf8(place + ".md");
+  CreateFolders(destination.parent_path());
+  // In one step: at no moment is it in neither place, nor in both.
+  std::filesystem::rename(root_ / kUnnamed / PathFromUtf8(id + ".md"),
+                          destination);
+  return place;
 }
 
 SaveResult Workspace::Save(std::string_view id, std::string_view original,

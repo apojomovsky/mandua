@@ -293,7 +293,7 @@ fun App(actions: Actions) {
                         }
                     }
                     FolderDialog(model)
-                    MakingDialog(actions)
+                    TaskDialog(actions)
                     if (table != null) TableScreen(actions, table) else AskToNotify(actions)
                     SnackbarHost(
                         snackbar,
@@ -307,20 +307,17 @@ fun App(actions: Actions) {
     }
 }
 
-/** Asks for a task or a note, from any place. */
+/** Asks for a task, from any place. */
 @Composable
-private fun MakingDialog(actions: Actions) {
-    val making = actions.making ?: return
-    val task = making == Command.NewTask
+private fun TaskDialog(actions: Actions) {
+    if (!actions.askTask) return
     NameDialog(
-        making.title.removeSuffix("..."),
-        if (task) tr("Add") else tr("Create"),
-        hint =
-            if (task) tr("Such as Pay rent friday 9pm")
-            else tr("A / makes folders, as in work/Plan"),
-        onDismiss = { actions.making = null },
+        Command.NewTask.title.removeSuffix("..."),
+        tr("Add"),
+        hint = tr("Such as Pay rent friday 9pm"),
+        onDismiss = { actions.askTask = false },
     ) {
-        if (task) actions.model.addTask(it) else actions.showNote(actions.model.create(it))
+        actions.model.addTask(it)
     }
 }
 

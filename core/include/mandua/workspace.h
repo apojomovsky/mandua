@@ -196,6 +196,36 @@ class Workspace {
    */
   std::string Create(std::string_view name);
 
+  /** @brief When a note that nobody has named gets its name. */
+  enum class Naming {
+    /** @brief Once its first line is finished. */
+    kWhenFinished,
+    /** @brief At once, with what there is. */
+    kNow,
+  };
+
+  /** @brief Writes a new note that has no name yet, which NameFromText() gives.
+   *
+   * Until then it is kept out of the notes, where NameLeftNew() finds it. One
+   * without text leaves nothing behind. There is one for each folder.
+   * @param folder Where the note goes; empty for the top level.
+   * @param text Its contents.
+   * @param naming When to name it.
+   * @return Its identifier once it is a note like any other, or an empty
+   * optional if it still has no name.
+   * @throws std::runtime_error if it cannot be written. What was written before
+   * is still there.
+   */
+  std::optional<std::string> SaveNew(std::string_view folder,
+                                     std::string_view text, Naming naming);
+
+  /** @brief Names the notes of SaveNew() that were left without a name, as when
+   * the app was ended.
+   * @return Their identifiers.
+   * @throws std::runtime_error if one cannot be moved. None is lost.
+   */
+  std::vector<std::string> NameLeftNew();
+
   /** @brief Copies a note beside itself, as `<name> copy`.
    * @param id Existing note identifier.
    * @return Identifier of the copy, numbered if there was one already.
@@ -572,6 +602,8 @@ class Workspace {
   void RefreshIndex();
 
   std::function<void()> changed_;
+  std::string PlaceNew(const MarkdownStore& unnamed, const std::string& id);
+
   std::filesystem::path root_;
   MarkdownStore store_;
   std::unique_ptr<SearchIndex> index_;

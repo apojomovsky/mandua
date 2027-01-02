@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Mandu\'a</string>
     <color name="launcher">#f6f6f1</color>
+    <color name="shortcut">#1c3258</color>
     <color name="first">#fffdfb</color>
     <bool name="light">true</bool>
     <!-- Until the app draws its own. -->

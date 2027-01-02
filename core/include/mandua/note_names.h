@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "mandua/text.h"
@@ -25,5 +26,22 @@ namespace mandua {
  */
 [[nodiscard]] std::vector<Span> CutMarks(const std::vector<Span>& marks,
                                          Span cut, std::size_t length);
+
+/** @brief A name for a note that nobody has named. */
+struct TextName {
+  /** @brief The name, without folders; empty if the text has no words. */
+  std::string name;
+  /** @brief Whether its line is finished, as there is another after it. */
+  bool finished = false;
+};
+
+/** @brief Makes a name from the first line of a text that has words.
+ *
+ * It is one that every system takes for a file, and that a link can have. It
+ * may be that of another note.
+ * @param text Contents of a note.
+ * @return The name, and whether more of it may still be typed.
+ */
+[[nodiscard]] TextName NameFromText(std::string_view text);
 
 }  // namespace mandua

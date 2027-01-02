@@ -38,6 +38,35 @@ class NotesTest : Phone() {
     }
 
     @Test
+    fun aNoteIsBegunWithOneTapAndNeverLost() {
+        place("Notes")
+        tap("New Note")
+        until("the keyboard is for the note") { editor.isFocused }
+        type("Bought today")
+        says("Bought today")
+        // Without leaving the page: nothing tells the app that it ends.
+        Thread.sleep(3000)
+        close()
+        open()
+        place("Notes")
+        tap("Bought today")
+        says("Bought today")
+        press("Back")
+        // The same that holding the icon does.
+        device.executeShellCommand(
+            "am start -a app.mandua.NEW_NOTE -n $APP/app.mandua.MainActivity"
+        )
+        until("the page is blank") { editor.isFocused && "today" !in editor.text.orEmpty() }
+        type("Sold")
+        device.pressHome()
+        Thread.sleep(1500)
+        close()
+        open()
+        place("Notes")
+        text("Sold")
+    }
+
+    @Test
     fun aNoteIsSharedAsPdf() {
         newNote("For Ana")
         type("The plan")

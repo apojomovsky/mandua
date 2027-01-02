@@ -211,9 +211,7 @@ class TasksTest : Screen() {
         text("Added to Inbox")
         press("Add")
         tap("New Note")
-        write(field, "Trip")
-        tap("Create")
-        type("Lisbon")
+        type("Trip\nLisbon")
         press("Back")
         // Going on with it is one touch.
         see(tagged("continue") and hasAnyDescendant(hasText("Trip")) or hasText("Trip"))

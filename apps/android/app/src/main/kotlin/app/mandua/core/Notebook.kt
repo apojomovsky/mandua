@@ -773,6 +773,22 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("text", text)
         }
 
+    /**
+     * Writes a new note that has no name yet.
+     *
+     * @param now whether to name it although its first line may not be finished.
+     * @return its name once it is among the others, or null.
+     */
+    fun saveNew(folder: String, text: String, now: Boolean): String? =
+        callOrNull("saveNew") {
+            put("folder", folder)
+            put("text", text)
+            put("now", now)
+        }
+
+    /** Names what [saveNew] left without a name when the app ended. @return the names. */
+    fun nameLeftNew(): List<String> = call("nameLeftNew")
+
     fun changed(): Boolean = call("changed")
 
     /** @return the Markdown for the file. */
@@ -1007,6 +1023,9 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
 
     /** Saves the table in a note that is not on the screen. @return what to tell. */
     fun putTable(id: String): String = call("putTable") { put("id", id) }
+
+    /** Saves the table in a new note of a folder, which it names. @return what to tell. */
+    fun putNewTable(folder: String): String = call("putNewTable") { put("folder", folder) }
 
     /** @param missing targets of its wiki links that lead to no note. */
     fun parse(text: String, missing: Set<String> = emptySet()): List<Block> =

@@ -465,6 +465,8 @@ class Notebook::Impl {
         {"show", &Impl::Show},
         {"read", &Impl::Read},
         {"save", &Impl::Save},
+        {"saveNew", &Impl::SaveNew},
+        {"nameLeftNew", &Impl::NameLeftNew},
         {"changed", &Impl::Changed},
         {"attach", &Impl::Attach},
         {"backlinks", &Impl::Backlinks},
@@ -490,6 +492,7 @@ class Notebook::Impl {
         {"tableForm", &Impl::EditTable},
         {"writeTable", &Impl::WriteTable},
         {"putTable", &Impl::PutTable},
+        {"putNewTable", &Impl::PutNewTable},
         {"remind", &Impl::Remind},
         {"remindDone", &Impl::RemindDone},
         {"remindLater", &Impl::RemindLater},
@@ -837,6 +840,17 @@ class Notebook::Impl {
                                         Text(input, "text"));
     return {{"id", result.id}, {"conflict", result.conflict}};
   }
+
+  // A note that nobody has named; see Workspace::SaveNew().
+  Json SaveNew(const Json& input) {
+    using Naming = Workspace::Naming;
+    const auto id = workspace_.SaveNew(
+        Text(input, "folder"), Text(input, "text"),
+        input.at("now").get<bool>() ? Naming::kNow : Naming::kWhenFinished);
+    return id ? Json(*id) : Json();
+  }
+
+  Json NameLeftNew(const Json& /*input*/) { return workspace_.NameLeftNew(); }
 
   // Something else changed files.
   Json Changed(const Json& /*input*/) {
@@ -1461,6 +1475,14 @@ class Notebook::Impl {
       workspace_.Save(id, *text, changed);
     }
     return Tr("Saved in {0}", id);
+  }
+
+  Json PutNewTable(const Json& input) {
+    return Tr("Saved in {0}",
+              workspace_
+                  .SaveNew(Text(input, "folder"), Table().Alone(),
+                           Workspace::Naming::kNow)
+                  .value_or(""));
   }
 
   static Instant ThisMinute() {

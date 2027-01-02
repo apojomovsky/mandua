@@ -143,6 +143,9 @@
 - A connection code pasted where the passphrase goes is understood.
 - `mandua server install` asks before making a second always-on device by mistake, tells where yours
   is, and connects again the notes of this computer.
+- On the phone, *New Note* opens a blank page with the keyboard ready, and asks for no name: the first line
+  gives it, once. Nothing typed is lost if the app closes before, and an empty page leaves no note. Holding
+  the icon of the app offers *New Note* and *New Task*.
 
 ## 0.1.1
 
