@@ -101,6 +101,12 @@ class Editor : public wxStyledTextCtrl {
    */
   void Reveal(std::size_t begin, std::size_t end);
 
+  /** @brief Gets the place of the note that the user has in sight.
+   * @return Byte of the cursor, or of the first line that shows if the view was
+   * scrolled away from it.
+   */
+  [[nodiscard]] std::size_t InSight();
+
   /** @brief Brings a place into view, if it does not show.
    * @param position Byte of the note.
    */

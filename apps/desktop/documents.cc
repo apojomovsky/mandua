@@ -216,6 +216,24 @@ void Document::GoTo(std::size_t position) {
   });
 }
 
+std::size_t Document::InSight() {
+  if (view_ != View::kReading) return editor_->InSight();
+  const int top = reader_view_->Position();
+  const int bottom = top + reader_view_->GetClientSize().GetHeight();
+  std::vector<std::pair<int, int>> places;
+  std::optional<std::size_t> first;
+  for (const auto& [byte, pixel] : reader_->Places()) {
+    places.emplace_back(static_cast<int>(byte), pixel);
+    if (!first && pixel >= top) first = byte;
+  }
+  const int cursor = editor_->GetCurrentPos();
+  const int its = Translate(cursor, places);
+  if (!first || (its >= top && its < bottom)) {
+    return static_cast<std::size_t>(cursor);
+  }
+  return *first;
+}
+
 int Document::Above() const {
   if (view_ != View::kReading) return 0;
   // As much as the editor has, so that nothing moves when switching.
@@ -389,6 +407,7 @@ void Documents::Switched() {
   if (moving_) return;
   auto* current = Current();
   if (current == last_) return;
+  if (last_ != nullptr && last_ != left_) history_.Leave(Here(*last_));
   if (current != nullptr && last_ != nullptr) {
     current->Text().InheritVim(last_->Text());
   }
@@ -428,6 +447,58 @@ Document* Documents::FindNote(const std::string& id) const {
 }
 
 Document* Documents::Open(const std::string& id, bool preview) {
+  auto* current = Current();
+  stayed_ = current != nullptr && current->Id() == id;
+  glanced_ = preview;
+  // Before its tab may be taken by the other note.
+  if (current != nullptr && !stayed_) history_.Leave(Here(*current), preview);
+  left_ = current;
+  auto* opened = OpenTab(id, preview);
+  left_ = nullptr;
+  return opened;
+}
+
+NotePlace Documents::Here(Document& document) {
+  return PlaceIn(document.Id(), document.Text().Bytes(), document.InSight());
+}
+
+void Documents::GoTo(Document& document, std::size_t position) {
+  if (stayed_) {
+    history_.LeaveFor(Here(document),
+                      PlaceIn(document.Id(), document.Text().Bytes(), position),
+                      glanced_);
+  }
+  document.GoTo(position);
+}
+
+Document* Documents::Return(bool forward) {
+  auto* current = Current();
+  std::optional<NotePlace> here;
+  if (current != nullptr) here = Here(*current);
+  const View view = current != nullptr ? current->Showing() : View::kSource;
+  const auto& root = workspace_.Root();
+  const auto to =
+      forward ? history_.Forward(here, root) : history_.Back(here, root);
+  if (!to) return nullptr;
+  const bool was_open = FindNote(to->id) != nullptr;
+  left_ = current;
+  auto* document = OpenTab(to->id, /*preview=*/true);
+  left_ = nullptr;
+  if (document == nullptr) return nullptr;
+  if (!was_open) {
+    document->SetView(view);
+    RepaintTabs();
+  }
+  // If it is as it was left, nothing moves.
+  const std::string text = document->Text().Bytes();
+  const std::size_t at = FindPlace(text, *to);
+  if (!was_open || PlaceIn(to->id, text, at).line != Here(*document).line) {
+    document->GoTo(at);
+  }
+  return document;
+}
+
+Document* Documents::OpenTab(const std::string& id, bool preview) {
   if (auto* found = FindNote(id)) {
     if (!preview) Pin(*found);
     ShowTab(*found);
@@ -688,6 +759,7 @@ void Documents::Pin(Document& document) {
 void Documents::Follow(const FolderMove& move) {
   const std::map<std::string, std::string> moved(move.notes.begin(),
                                                  move.notes.end());
+  history_.Rename(move.notes);
   for (auto& id : closed_) {
     if (const auto now = moved.find(id); now != moved.end()) id = now->second;
   }
@@ -1180,6 +1252,8 @@ void Documents::Restore(const Session& session) {
   if (focused != nullptr) ShowTab(*focused);
   RepaintTabs();
   Switched();
+  // Opening them was no jump.
+  history_ = {};
   if (failure) std::rethrow_exception(failure);
 }
 

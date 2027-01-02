@@ -108,6 +108,10 @@ enum class CommandId : std::uint8_t {
   /** @brief Shows what was deleted. */
   kTrashView,
   kFollowLink,
+  /** @brief Returns to the place that a jump left. */
+  kBack,
+  /** @brief Goes there again, after going back. */
+  kForward,
   kReopen,
   kNextTab,
   kPreviousTab,
@@ -188,6 +192,10 @@ inline constexpr Absence kSystemZooms = {
 /** @brief Why there are no commands about tabs and panes. */
 inline constexpr Absence kOneNote = {App::kPhone,
                                      "A phone shows one note at a time"};
+/** @brief Why there are no commands to go through the places in notes. */
+inline constexpr Absence kLeavesNote = {
+    App::kPhone,
+    "Its back gesture leads out of a note, and to no earlier one so far"};
 /** @brief Why there are no commands about the clipboard. */
 inline constexpr Absence kSystemEdits = {
     App::kPhone, "The system offers it beside the selected text"};
@@ -296,6 +304,8 @@ inline constexpr CommandInfo kCommands[] = {
     {CommandId::kTaskLists, "Tasks"},
     {CommandId::kTrashView, "Trash"},
     {CommandId::kFollowLink, "Follow Link"},
+    {CommandId::kBack, "Back", kLeavesNote},
+    {CommandId::kForward, "Forward", kLeavesNote},
     {CommandId::kReopen, "Reopen Closed Tab", kOneNote},
     {CommandId::kNextTab, "Next Tab", kOneNote},
     {CommandId::kPreviousTab, "Previous Tab", kOneNote},
@@ -434,6 +444,8 @@ inline constexpr CommandKey kCommandKeys[] = {
     {CommandId::kTaskLists, "Ctrl+G"},
     {CommandId::kTrashView, "Alt+Delete"},
     {CommandId::kFollowLink, "F12"},
+    {CommandId::kBack, "Alt+Left"},
+    {CommandId::kForward, "Alt+Right"},
     {CommandId::kNextTab, "Ctrl+PgDn"},
     {CommandId::kPreviousTab, "Ctrl+PgUp"},
     {CommandId::kMoveTabLeft, "Ctrl+Shift+PgUp"},

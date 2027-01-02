@@ -259,6 +259,8 @@ class MainFrame : public wxFrame {
     return board_open_ || trash_open_ ? nullptr : documents_->Current();
   }
   Document* OpenNote(const std::string& id, bool preview = false);
+  // Goes to the place before or after in the history.
+  void Return(bool forward);
   std::optional<std::string> DropFolder(const ListItem& item,
                                         const wxPoint& point) const;
   void DragRow(const ListItem& item, const wxPoint& point);
@@ -400,6 +402,8 @@ class MainFrame : public wxFrame {
   void PreviousTabCommand();
   void MoveTabLeftCommand() { documents_->MoveTab(-1); }
   void MoveTabRightCommand() { documents_->MoveTab(1); }
+  void BackCommand() { Return(/*forward=*/false); }
+  void ForwardCommand() { Return(/*forward=*/true); }
   void RevealCommand();
   void ApplyFormat(markdown::Format format);
   template <markdown::Format format>

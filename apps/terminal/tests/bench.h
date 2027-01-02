@@ -259,7 +259,9 @@ inline void Command(Bench& bench, const std::string& title) {
 }
 
 inline const Event kNextTab = Event::Special("\x1b[6;5~");
-inline const Event kAltLeft = Event::Special("\x1b[1;3D");
+inline const Event kPreviousTab = Event::Special("\x1b[5;5~");
+inline const Event kBack = Event::Special("\x1b[1;3D");
+inline const Event kForward = Event::Special("\x1b[1;3C");
 
 // The names on the row of tabs.
 inline std::string Tabs(const Bench& bench) {
