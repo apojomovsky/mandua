@@ -68,7 +68,9 @@ thing that they have, never a method.
   *Add an Always-On Device*. *Add a Computer* asks which of both has the notes: that one chooses the
   passphrase and shows a code, and the other takes it, [as a phone does](0046-pairing.md#another-computer).
 - **Once connected** it lists the devices, with the same two buttons, and what to do away from home. If this
-  computer serves the others, it says that it works while this computer is on.
+  computer serves the others, it says that it works while this computer is on. Otherwise it says at which
+  address the device that shares the notes is, and if it does not answer, where it was last. It does not
+  call it always-on, as it may be another computer.
 - Each thing leads back to the list. The phone has it in its settings, and adds phones from a computer.
 - Any code goes where a code is asked for. The phone tells them apart; a computer that is given the
   code for a phone says where to get its own.

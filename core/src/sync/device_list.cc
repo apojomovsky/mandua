@@ -5,12 +5,22 @@
 
 #include "mandua/about.h"
 #include "mandua/sync/devices.h"
+#include "mandua/sync/home_server.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/sync.h"
 
+#include "sync/home_data.h"
 #include "sync/kept_devices.h"
 
 namespace mandua::sync {
+namespace {
+
+std::string SharedBy(const std::filesystem::path& root,
+                     const DeviceConfig& config) {
+  return SharesItself(root) ? std::string() : HostOf(config.server.url);
+}
+
+}  // namespace
 
 DeviceList::DeviceList(std::filesystem::path root,
                        std::function<void()> changed)
@@ -18,6 +28,7 @@ DeviceList::DeviceList(std::filesystem::path root,
   try {
     if (const auto config = LoadConfig(root_)) {
       state_ = KeptDevices(root_, config->key);
+      state_.shared_by = SharedBy(root_, *config);
     }
   } catch (const std::exception&) {
     // Asking for them meets the same, and tells it.
@@ -109,6 +120,8 @@ void DeviceList::Run(std::function<void(Remote&, VaultKey&)> work) {
     KeepDevices(root_, config.key, *devices, now);
     next.devices = *std::move(devices);
     next.known = now;
+    // It may have been found at another.
+    next.shared_by = SharedBy(root_, Connected());
     next.current = true;
   });
 }
