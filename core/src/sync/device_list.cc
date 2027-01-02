@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "mandua/about.h"
 #include "mandua/sync/devices.h"
 #include "mandua/sync/http.h"
 #include "mandua/sync/sync.h"
@@ -69,6 +70,7 @@ void DeviceList::Run(std::function<void(Remote&, VaultKey&)> work) {
     std::optional<std::vector<Device>> devices;
     std::string error;
     bool unreachable = false;
+    bool outdated = false;
     const auto now = std::chrono::system_clock::now();
     try {
       auto config = LoadConfig(root_);
@@ -84,6 +86,7 @@ void DeviceList::Run(std::function<void(Remote&, VaultKey&)> work) {
       CatchUp(root_, *remote, config->key);
       if (work) work(*remote, config->key);
       devices = ListDevices(root_, *remote, config->key);
+      outdated = IsOlderBuild(remote->BuildThere(), BuildStamp());
       if (devices) {
         KeepDevices(root_, config->key, *devices, now);
       } else {
@@ -102,6 +105,7 @@ void DeviceList::Run(std::function<void(Remote&, VaultKey&)> work) {
       state_.busy = false;
       state_.error = std::move(error);
       state_.unreachable = unreachable;
+      state_.outdated = outdated;
       if (devices) {
         state_.devices = *std::move(devices);
         state_.known = now;

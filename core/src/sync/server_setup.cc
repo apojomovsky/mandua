@@ -13,6 +13,7 @@
 #include <dlfcn.h>
 #endif
 
+#include "mandua/about.h"
 #include "mandua/language.h"
 #include "mandua/sync/data_directory.h"
 #include "mandua/sync/home_server.h"
@@ -24,6 +25,7 @@
 #include "sync/home_data.h"
 #include "sync/server_scripts.h"
 #include "sync/ssh.h"
+#include "sync/state.h"
 
 namespace mandua::sync {
 namespace {
@@ -41,6 +43,7 @@ constexpr std::pair kOldest = {2, 38};
 constexpr int kRounds = 5;
 // From the home directory there.
 constexpr const char* kNewPrograms = ".local/lib/mandua-server.new/";
+constexpr const char* kUser = "always_on_user";
 constexpr const char* kPrograms = ".local/lib/mandua-server/";
 constexpr std::array kFiles = {"mandua-server", "lib/libmandua.so",
                                "lib/libmandua_reach.so"};
@@ -150,6 +153,27 @@ Ssh::Place ReadPlace(const ServerPlace& typed) {
   return place;
 }
 
+// As in "https://192.0.2.50:8787".
+std::string HostOf(const std::string& url) {
+  const auto start = url.find("://");
+  if (start == std::string::npos) return {};
+  const auto from = start + 3;
+  return url.substr(from, url.find_first_of(":/", from) - from);
+}
+
+int PortOf(const std::string& url) {
+  int port = 0;
+  const auto colon = url.rfind(':');
+  const char* end = url.data() + url.size();
+  const auto read = std::from_chars(url.data() + colon + 1, end, port);
+  return read.ec == std::errc() && port > 0 ? port : kPort;
+}
+
+std::string FactOf(const Facts& facts, const char* name) {
+  const auto at = facts.find(name);
+  return at == facts.end() ? std::string() : at->second;
+}
+
 // All that devices get from a server, to tell whether two have the same.
 struct Contents {
   std::string vault;
@@ -222,7 +246,8 @@ bool ServerSetup::IsPossible() {
 }
 
 ServerSetup::ServerSetup(fs::path root, std::function<void()> changed,
-                         KdfCost cost, ServerSetupOptions options)
+                         KdfCost cost, ServerSetupOptions options,
+                         ServerPurpose purpose)
     : root_(std::move(root)),
       changed_(std::move(changed)),
       cost_(cost),
@@ -232,7 +257,11 @@ ServerSetup::ServerSetup(fs::path root, std::function<void()> changed,
     if (const auto config = LoadConfig(root_)) {
       state_.step = ServerStep::kPlace;
       const auto served = FindServed(root_);
-      if (!served || config->server.url != UrlHere(served->port)) {
+      if (purpose == ServerPurpose::kUpdate) {
+        state_.updating = true;
+        state_.host = HostOf(config->server.url);
+        state_.user = sync::State(root_).Setting(kUser).value_or("");
+      } else if (!served || config->server.url != UrlHere(served->port)) {
         state_.problem = ServerProblem::kHasOne;
         state_.error = Tr("Your devices use an always-on device already");
       }
@@ -405,9 +434,113 @@ void ServerSetup::Install(ServerPlace place) {
   }
   Run(ServerStep::kPlace, ServerStep::kWorking, /*may_leave=*/true,
       [this, place = std::move(place)](ServerSetupState& next) {
-        Move(place);
+        next.updating ? Renew(place) : Move(place);
         next.step = ServerStep::kDone;
+        try {
+          sync::State(root_).Set(kUser, Trimmed(place.user));
+        } catch (const std::exception&) {
+          // It is only to type less the next time.
+        }
       });
+}
+
+fs::path ServerSetup::Programs() const {
+  auto programs =
+      options_.programs.empty() ? InstalledPrograms() : options_.programs;
+  if (programs.empty()) {
+    throw std::runtime_error(
+        Tr("This installation does not have the program that it would put in "
+           "the other computer"));
+  }
+  return programs;
+}
+
+// The data stays where it is. Until the new program is there nothing changes,
+// and from then on it is not left halfway.
+void ServerSetup::Renew(const ServerPlace& typed) {
+  const auto place = ReadPlace(typed);
+  const Ssh ssh(options_.ssh, place, cancelled_);
+  const auto programs = Programs();
+  auto access = LoadConfig(root_).value().server;
+  // Only that computer is meant, and not another way to it.
+  access.away = {};
+  const int port = PortOf(access.url);
+  const auto values = "port=" + std::to_string(port) + '\n' + kTogether;
+  const auto seen = ReadFacts(ssh.Run(values + kFind).output);
+  const std::atomic<bool> never = false;
+  const Ssh to_the_end(options_.ssh, place, never);
+  // Also what was prepared to look is taken away if it goes no further.
+  try {
+    const auto& host = place.host;
+    if (FactOf(seen, "system").empty()) {
+      throw Problem(
+          ServerProblem::kUnsuitable,
+          Tr("{0} let you in, but does not run commands for that user", host));
+    }
+    const auto known = HostOf(access.url);
+    const bool same = known == host || known == FactOf(seen, "address");
+    if (!same || FactOf(seen, "installed") != "yes") {
+      throw Problem(
+          ServerProblem::kUnsuitable,
+          Tr("Your always-on device is not there for that user. It is "
+             "at {0}, with the user that set it up.",
+             known));
+    }
+    if (!IsRecent(FactOf(seen, "libc"))) {
+      throw Problem(ServerProblem::kUnsuitable,
+                    Tr("The Linux of that computer is too old, or of another "
+                       "kind. It needs one such as Debian 13, Ubuntu 24.04 or "
+                       "Fedora 39, or a later one."));
+    }
+    if (FactOf(seen, "ready") != "yes") {
+      throw std::runtime_error(Tr("That user cannot write files there"));
+    }
+    Tell(ServerStage::kInstalling);
+    for (const char* file : kFiles) {
+      ssh.Copy(programs / file, std::string(kNewPrograms) + file, {});
+    }
+    if (cancelled_) throw Cancelled(Tr("Cancelled. Nothing was changed"));
+  } catch (const std::exception&) {
+    try {
+      static_cast<void>(to_the_end.Run(values + kTidy));
+    } catch (const std::exception&) {
+      // The next try takes its place.
+    }
+    throw;
+  }
+  Tell(ServerStage::kTelling);
+  const auto done =
+      ReadFacts(to_the_end.Run(values + kKeeping + kRenew).output);
+  const auto problem = FactOf(done, "problem");
+  if (problem == "space") {
+    throw std::runtime_error(
+        Tr("There is no room in that computer for a copy of its data, so it "
+           "was not updated. It goes on with the version of before."));
+  }
+  if (FactOf(done, "running") != "yes") {
+    const auto said = FactOf(done, "said");
+    const auto reason =
+        Tr("The new version did not start there, so it goes on with the one "
+           "of before");
+    throw std::runtime_error(said.empty() ? reason : reason + ": " + said);
+  }
+  const auto until = Clock::now() + options_.answering;
+  constexpr auto pause = std::chrono::milliseconds(200);
+  while (true) {
+    try {
+      const auto remote = Connect(access);
+      static_cast<void>(remote->Vault());
+      if (remote->BuildThere() == BuildStamp()) return;
+    } catch (const Unreachable&) {
+      // It has just begun.
+    }
+    if (Clock::now() > until) {
+      throw Problem(ServerProblem::kUnreachable,
+                    Tr("It was updated, but this computer cannot reach it yet. "
+                       "Synchronize in a while to see that it works."));
+    }
+    std::this_thread::sleep_for(pause);
+  }
 }
 
 // Nothing of this computer changes until the other one has everything. From
@@ -427,21 +560,12 @@ void ServerSetup::Move(const ServerPlace& typed) {
   const int port = options_.port != 0 ? options_.port
                    : work_->joiner    ? kPort
                                       : served->port;
-  const auto programs =
-      options_.programs.empty() ? InstalledPrograms() : options_.programs;
-  if (programs.empty()) {
-    throw std::runtime_error(
-        Tr("This installation does not have the program that it would put in "
-           "the other computer"));
-  }
+  const auto programs = Programs();
   const auto values =
       "run=" + work_->run + "\nport=" + std::to_string(port) + '\n' + kTogether;
 
   const auto seen = ReadFacts(ssh.Run(values + kLook).output);
-  const auto fact = [](const Facts& facts, const char* name) {
-    const auto at = facts.find(name);
-    return at == facts.end() ? std::string() : at->second;
-  };
+  const auto fact = FactOf;
   const auto& host = place.host;
   if (fact(seen, "system").empty()) {
     throw Problem(
@@ -513,7 +637,7 @@ void ServerSetup::Move(const ServerPlace& typed) {
                  Tell(ServerStage::kSending,
                       static_cast<int>(std::min(sent, size) * 100 / size));
                });
-      const auto begun = ReadFacts(ssh.Run(values + kBegin).output);
+      const auto begun = ReadFacts(ssh.Run(values + kKeeping + kBegin).output);
       const auto problem = fact(begun, "problem");
       if (problem == "taken") {
         throw Problem(ServerProblem::kTaken,
@@ -624,6 +748,20 @@ void ServerSetup::Move(const ServerPlace& typed) {
 }
 
 StepText TextOf(const ServerSetupState& state) {
+  if (state.updating) {
+    if (state.step == ServerStep::kDone) {
+      return {Tr("Your always-on device is up to date"),
+              Tr("It goes on passing changes between your devices.")};
+    }
+    if (state.step == ServerStep::kWorking) {
+      return {Tr("Updating {0}", state.host),
+              Tr("You can close this window meanwhile.")};
+    }
+    return {Tr("Update your always-on device"),
+            Tr("Type your password there again, as it is not kept. The data "
+               "there is copied first. If the new version does not start, the "
+               "one of before goes on.")};
+  }
   switch (state.step) {
     case ServerStep::kCreate:
       return {Tr("Choose a passphrase"),
@@ -675,6 +813,17 @@ std::string ServerGuide() {
 
 std::vector<std::string> LinesOf(const ServerSetupState& state) {
   if (state.step != ServerStep::kWorking) return {};
+  if (state.updating) {
+    switch (state.stage) {
+      case ServerStage::kLooking:
+        return {Tr("Looking for it")};
+      case ServerStage::kInstalling:
+      case ServerStage::kSending:
+        return {Tr("Found"), Tr("Copying the new version")};
+      case ServerStage::kTelling:
+        return {Tr("Found"), Tr("Copied"), Tr("Starting it")};
+    }
+  }
   const auto sending =
       state.percent ? Tr("Sending your notes, encrypted: {0}%", *state.percent)
                     : Tr("Sending your notes, encrypted");

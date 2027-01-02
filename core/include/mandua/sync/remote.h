@@ -268,6 +268,12 @@ class Remote {
    */
   virtual std::string FoundAt() { return {}; }
 
+  /** @brief Tells which build the last answer came from.
+   * @return What BuildStamp() says there; empty if it did not answer yet, or if
+   * the app does not update it.
+   */
+  virtual std::string BuildThere() { return {}; }
+
   /** @brief Asks how this remote is found from other networks.
    * @return Nothing if it cannot be, or is of an earlier version.
    * @throws std::runtime_error if the server cannot be used.

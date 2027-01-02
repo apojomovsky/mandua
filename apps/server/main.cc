@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mandua/about.h"
 #include "mandua/places.h"
 #include "mandua/sync/connection.h"
 #include "mandua/sync/data_directory.h"
@@ -25,7 +26,7 @@ constexpr int kPort = 8787;
 int Usage() {
   std::cerr << "Usage: mandua-server <data-directory> [--host <address>] "
                "[--port <number>]\n"
-               "                     [--require-mount] [--http]\n"
+               "                     [--require-mount] [--http] [--from-app]\n"
                "       mandua-server <data-directory> code --address "
                "<host>[:<port>]\n"
                "       MANDUA_CODE=<code> mandua-server check\n"
@@ -37,7 +38,8 @@ int Usage() {
                "code prints what devices need to connect, and check tries "
                "it. --http turns "
                "encryption off, for use behind\na proxy, and takes the token "
-               "from MANDUA_TOKEN.\n";
+               "from MANDUA_TOKEN. --from-app says that an app "
+               "set it up, and can update it.\n";
   return 2;
 }
 
@@ -126,12 +128,15 @@ int Run(int argc, char** argv) {
   std::string host = "127.0.0.1";
   int port = kPort;
   bool http = false;
+  bool from_app = false;
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const bool has_value = i + 1 < arguments.size();
     if (arguments[i] == "--require-mount") {
       RequireMount(directory);
     } else if (arguments[i] == "--http") {
       http = true;
+    } else if (arguments[i] == "--from-app") {
+      from_app = true;
     } else if (arguments[i] == "--host" && has_value) {
       host = arguments[++i];
     } else if (arguments[i] == "--port" && has_value) {
@@ -150,6 +155,8 @@ int Run(int argc, char** argv) {
   mandua::sync::ServerStore store(mandua::sync::ServerDatabase(directory));
   auto server = http ? mandua::sync::HttpServer(store, std::string(token))
                      : mandua::sync::HttpServer(store, store.GetIdentity());
+  // Only then can the app update it.
+  if (from_app) server.TellBuild(mandua::BuildStamp());
   server.Bind(host, port);
   if (!http) server.LetItBeFound(mandua::sync::WaitingFile(directory));
   // Writes are transactions, so stopping at any point is safe.

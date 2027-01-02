@@ -142,12 +142,24 @@ void SetupPanel::Become(Purpose purpose) {
     away_ = std::make_unique<sync::AwayChoice>(root_, host_.wake);
   }
   server_.reset();
-  if (purpose_ == Purpose::kServer) {
-    if (host_.server) server_ = host_.server();
+  if (purpose_ == Purpose::kServer || purpose_ == Purpose::kUpdate) {
+    if (host_.server) {
+      server_ = host_.server(purpose_ == Purpose::kUpdate
+                                 ? sync::ServerPurpose::kUpdate
+                                 : sync::ServerPurpose::kSetUp);
+    }
     // Otherwise one is installed by hand, and prints a code.
     if (!server_) return Become(Purpose::kConnect);
-    server_step_ = server_->State().step;
-    controls_ = ServerControls(server_->State());
+    const auto state = server_->State();
+    server_step_ = state.step;
+    server_host_ = state.host;
+    server_user_ = state.user;
+    controls_ = ServerControls(state);
+    // Only the password is missing.
+    if (state.updating && !state.user.empty() &&
+        state.step == sync::ServerStep::kPlace) {
+      at_ = 2;
+    }
     return;
   }
   controls_ =
@@ -419,7 +431,7 @@ std::vector<SetupPanel::Control> SetupPanel::ServerControls(
             field(Tr("Your user there"), server_user_input_, &server_user_),
             field(Tr("Password there"), server_password_input_,
                   &server_password_),
-            button(Tr("Set It Up"), submit)};
+            button(state.updating ? Tr("Update It") : Tr("Set It Up"), submit)};
       }
       if (state.problem == sync::ServerProblem::kTaken) {
         controls.push_back(button(Tr("I Have a Code"), [this] {

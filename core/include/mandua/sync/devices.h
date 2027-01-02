@@ -143,7 +143,14 @@ struct DeviceListState {
   bool unreachable = false;
   /** @brief Why it failed otherwise, for the user; empty if it did not. */
   std::string error;
+  /** @brief Whether the always-on device is one that an app set up, with an
+   * earlier version than this one. */
+  bool outdated = false;
 };
+
+/** @brief What is said of an always-on device to update; translated by Tr(). */
+inline constexpr const char* kUpdateNotice =
+    Mark("There is an update for your always-on device");
 
 /** @brief Gets what to say below a list of devices.
  * @param state What it shows.
