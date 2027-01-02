@@ -66,8 +66,6 @@ import kotlinx.coroutines.launch
 
 /** What a dialog of the list of notes is about. */
 private sealed interface Asking {
-    data class NewNote(val folder: String) : Asking
-
     data class NewFolder(val folder: String) : Asking
 
     data class Rename(val row: NoteRow) : Asking
@@ -179,7 +177,7 @@ fun NotesScreen(actions: Actions, open: String? = null) {
         }
         if (chosen.isEmpty())
             ExtendedFloatingActionButton(
-                { asking = Asking.NewNote("") },
+                { actions.run(Command.NewNote) },
                 Modifier.align(Alignment.BottomEnd).padding(20.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -190,16 +188,6 @@ fun NotesScreen(actions: Actions, open: String? = null) {
     }
     when (val now = asking) {
         null -> Unit
-        is Asking.NewNote ->
-            NameDialog(
-                Command.NewNote.title,
-                tr("Create"),
-                now.folder,
-                tr("A / makes folders, as in work/Plan"),
-                { asking = null },
-            ) {
-                actions.showNote(model.create(it))
-            }
         is Asking.NewFolder ->
             NameDialog(
                 Command.NewFolder.title,
@@ -502,7 +490,7 @@ private fun TreeRow(
                     },
                 )
             if (row.folder) {
-                item(tr("New Note Here")) { ask(Asking.NewNote("${row.path}/")) }
+                item(tr("New Note Here")) { actions.newNote(row.path) }
                 item(tr("New Folder Here")) { ask(Asking.NewFolder("${row.path}/")) }
                 item(tr("Rename Folder")) { ask(Asking.Rename(row)) }
                 item(Command.CollapseAll.title) { actions.run(Command.CollapseAll) }

@@ -185,6 +185,25 @@ TEST_CASE("notebook: notes are created, edited and listed") {
   CHECK(phone("read", {{"id", "work/plan"}}).is_null());
 }
 
+TEST_CASE("notebook: a new note gets its name from its text") {
+  Phone phone;
+  const auto save = [&phone](const char* text, bool now) {
+    return phone("saveNew", {{"folder", "work"}, {"text", text}, {"now", now}});
+  };
+  CHECK(save("Pla", false).is_null());
+  CHECK(phone("nameLeftNew", Json::object()) == Json{"work/Pla"});
+  CHECK(save("Plan\nmore", false) == "work/Plan");
+  CHECK(Disk(phone, "work/Plan.md") == "Plan\nmore");
+  CHECK(save("Plan", true) == "work/Plan 2");
+  CHECK(save("", true).is_null());
+  // A table whose note had no name when the app ended.
+  Json steps = Json::array();
+  steps.push_back({{"kind", "write"}, {"text", "Sun"}});
+  phone("tableForm", {{"text", ""}, {"at", 0}, {"steps", steps}});
+  CHECK(phone("putNewTable", {{"folder", ""}}) == "Saved in Sun");
+  CHECK(Disk(phone, "Sun.md").starts_with("| Sun"));
+}
+
 TEST_CASE("notebook: what changed elsewhere is kept as a conflict") {
   Phone phone;
   phone("create", {{"name", "a"}});

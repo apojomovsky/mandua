@@ -136,11 +136,12 @@ open class Phone {
     /** To one of `Home`, `Notes` and `TaskLists`. */
     protected fun place(name: String) = tap(By.res("place$name"))
 
+    /** With its name from the beginning, as *Find* makes them. */
     protected fun newNote(name: String) {
         place("Notes")
-        tap("New Note")
+        press("Find")
         see(FIELD).text = name
-        tap("Create")
+        tap("Create \"$name\"")
         until("the keyboard is for the note") { editor.isFocused }
     }
 

@@ -155,6 +155,18 @@ class MainActivity : ComponentActivity(), Outside {
         super.onNewIntent(intent)
         openReminder(intent)
         openComputer(intent)
+        openShortcut(intent)
+    }
+
+    // The icon of the app was held, and something chosen there.
+    private fun openShortcut(intent: Intent) {
+        val chosen = Shortcut.entries.find { it.action == intent.action } ?: return
+        // Turning the phone is not choosing it again.
+        intent.action = Intent.ACTION_MAIN
+        // Nor is coming back to the app from the recent ones.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            actions.run(chosen.command)
+        }
     }
 
     // The camera read the code that a computer shows.
@@ -243,6 +255,7 @@ class MainActivity : ComponentActivity(), Outside {
         if (savedInstanceState == null) {
             openReminder(intent)
             openComputer(intent)
+            openShortcut(intent)
         }
         setContent { App(actions) }
     }
@@ -258,7 +271,8 @@ class MainActivity : ComponentActivity(), Outside {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(PLACES, actions.places.save())
-        outState.putString(NOTE, model.note.value?.id)
+        // A new one without a name becomes a note, which is then in the list.
+        outState.putString(NOTE, model.note.value?.takeIf { it.named }?.id)
         outState.putString(TABLE, actions.tables.save())
     }
 

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -442,4 +443,99 @@ TEST_CASE("a cursor stays at its text when the text around it changes") {
   CHECK(KeepPlace("same", "same", 2) == 2);
   // Never in the middle of a letter.
   CHECK(KeepPlace("\xc3\xa1", "\xc3\xa9", 1) == 0);
+}
+
+namespace {
+
+// Every file in the folder that has notes without a name.
+std::vector<std::string> Unnamed(const std::filesystem::path& root) {
+  std::vector<std::string> files;
+  if (!std::filesystem::exists(root / ".mandua/new")) return files;
+  for (const auto& entry :
+       std::filesystem::recursive_directory_iterator(root / ".mandua/new")) {
+    if (!entry.is_regular_file()) continue;
+    std::ifstream file(entry.path(), std::ios::binary);
+    files.emplace_back(std::istreambuf_iterator<char>(file),
+                       std::istreambuf_iterator<char>());
+  }
+  return files;
+}
+
+using Ids = std::vector<std::string>;
+using Naming = mandua::Workspace::Naming;
+
+}  // namespace
+
+TEST_CASE("a new note is on disk before it has a name") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  int changes = 0;
+  workspace.OnChange([&] {
+    ++changes;
+  });
+  CHECK_FALSE(workspace.SaveNew("", "Shop", Naming::kWhenFinished));
+  CHECK(Unnamed(temporary.Path()) == Ids{"Shop"});
+  // Others do not hear of it.
+  CHECK(workspace.Notes().empty());
+  CHECK(workspace.Tree().empty());
+  CHECK(changes == 0);
+  CHECK(workspace.SaveNew("", "Shopping\nbread", Naming::kWhenFinished) ==
+        "Shopping");
+  CHECK(workspace.Read("Shopping") == "Shopping\nbread");
+  CHECK(Unnamed(temporary.Path()).empty());
+  CHECK(changes == 1);
+}
+
+TEST_CASE("leaving a new note names it as it is, and an empty one is none") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  CHECK(workspace.SaveNew("a/b", "Shop", Naming::kNow) == "a/b/Shop");
+  CHECK(workspace.Read("a/b/Shop") == "Shop");
+  CHECK_FALSE(workspace.SaveNew("", "Typed", Naming::kWhenFinished));
+  CHECK_FALSE(workspace.SaveNew("", " \n ", Naming::kNow));
+  CHECK(Unnamed(temporary.Path()).empty());
+  CHECK(workspace.Notes() == Ids{"a/b/Shop"});
+  // Marks are not nothing.
+  CHECK(workspace.SaveNew("", "- [ ] ", Naming::kNow) == "New Note");
+  CHECK(workspace.Read("New Note") == "- [ ] ");
+}
+
+TEST_CASE("a new note never takes the place of another") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  workspace.Create("shopping");
+  const auto before = workspace.Read("shopping");
+  CHECK(workspace.SaveNew("", "Shopping", Naming::kNow) == "Shopping 2");
+  CHECK(workspace.SaveNew("", "Shopping", Naming::kNow) == "Shopping 3");
+  CHECK(workspace.SaveNew("a", "Shopping", Naming::kNow) == "a/Shopping");
+  CHECK(workspace.Read("shopping") == before);
+  // That one is the Inbox.
+  CHECK(workspace.SaveNew("", "Tasks", Naming::kNow) == "Tasks 2");
+}
+
+TEST_CASE("what was left without a name becomes a note") {
+  TemporaryDirectory temporary;
+  {
+    mandua::Workspace workspace(temporary.Path());
+    CHECK(workspace.NameLeftNew().empty());
+    workspace.SaveNew("", "Half a li", Naming::kWhenFinished);
+    workspace.SaveNew("work", "Other", Naming::kWhenFinished);
+  }
+  mandua::Workspace workspace(temporary.Path());
+  CHECK(workspace.NameLeftNew() == Ids{"Half a li", "work/Other"});
+  CHECK(workspace.Read("Half a li") == "Half a li");
+  CHECK(workspace.Read("work/Other") == "Other");
+  CHECK(workspace.NameLeftNew().empty());
+}
+
+TEST_CASE("a new note that cannot go to its place stays where it was") {
+  TemporaryDirectory temporary;
+  mandua::Workspace workspace(temporary.Path());
+  std::ofstream(temporary.Path() / "work") << "a file";
+  CHECK_THROWS(workspace.SaveNew("work", "Of value", Naming::kNow));
+  CHECK(Unnamed(temporary.Path()) == Ids{"Of value"});
+  CHECK_THROWS(workspace.NameLeftNew());
+  CHECK(Unnamed(temporary.Path()) == Ids{"Of value"});
+  std::filesystem::remove(temporary.Path() / "work");
+  CHECK(workspace.NameLeftNew() == Ids{"work/Of value"});
 }

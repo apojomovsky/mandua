@@ -251,10 +251,11 @@ fun NoteScreen(actions: Actions, onList: (() -> Unit)? = null) {
                 }
                 Command.Rename -> asked = Asked.Rename
                 // The one on the screen now: this lives on when another one is shown.
-                Command.Trash -> model.note.value?.let { model.trash(it.id, folder = false) }
-                Command.MoveToFolder -> model.note.value?.let { model.askFolder(listOf(it.id)) }
-                Command.Duplicate ->
-                    model.note.value?.let { actions.showNote(model.duplicate(it.id)) }
+                Command.Trash ->
+                    if (model.note.value?.named == false && model.text.isBlank()) actions.back()
+                    else model.whenNamed { model.trash(it, folder = false) }
+                Command.MoveToFolder -> model.whenNamed { model.askFolder(listOf(it)) }
+                Command.Duplicate -> model.whenNamed { actions.showNote(model.duplicate(it)) }
                 Command.OtherVersion -> model.otherVersion()
                 Command.KeepVersion ->
                     if (model.versions.value.others.isEmpty()) {
@@ -342,7 +343,7 @@ fun NoteScreen(actions: Actions, onList: (() -> Unit)? = null) {
             NameDialog(
                 Command.Rename.title,
                 tr("Rename"),
-                note.id,
+                if (note.named) note.id else if (note.folder.isEmpty()) "" else note.folder + "/",
                 tr("Another folder before the / moves it"),
                 { asked = null },
             ) {
@@ -539,6 +540,8 @@ private fun Editor(actions: Actions, editing: Editing) {
         version
         val editor = scroller.getChildAt(0) as NoteEditor
         editor.apply(style, settings.livePreview, missing)
+        editor.hint = if (note.named) null else tr("Start writing. The first line names the note.")
+        editor.setHintTextColor(style.muted)
         if (editing.loaded != note.loaded) {
             val first = editing.loaded == -1
             val again = first && actions.place > 0
@@ -551,7 +554,7 @@ private fun Editor(actions: Actions, editing: Editing) {
                 scroller.post {
                     scroller.scrollTo(0, if (at == 0) 0 else editor.yOf(at) - scroller.height / 4)
                     // One that was just created is to be written.
-                    if (note.at == Int.MAX_VALUE && first) editor.showKeyboard()
+                    if (note.at == Int.MAX_VALUE) editor.showKeyboard()
                 }
             }
         } else {

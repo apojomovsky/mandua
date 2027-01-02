@@ -39,10 +39,8 @@ class KeysTest : Screen() {
     @Test
     fun `the keys of the desktop work in the list and in a note`() {
         ctrl(KeyEvent.KEYCODE_N)
-        write(field, "Garden")
-        tap("Create")
         until("the keyboard is for the note") { editor.isFocused }
-        type("Sow")
+        type("Garden\nSow")
         rule.runOnUiThread { editor.setSelection(editor.length() - 3, editor.length()) }
         ctrl(KeyEvent.KEYCODE_T)
         key(KeyEvent.KEYCODE_B)

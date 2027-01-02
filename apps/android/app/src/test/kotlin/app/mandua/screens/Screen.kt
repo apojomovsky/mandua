@@ -168,11 +168,14 @@ abstract class Screen {
     protected fun says(text: String) =
         until("the note says <$text>, but <${editor.text}>") { text in editor.text.toString() }
 
+    /** With its name from the beginning. */
     protected fun newNote(name: String) {
         place("Notes")
         tap("New Note")
+        press("More")
+        tap("Rename Note")
         write(field, name)
-        tap("Create")
+        tap("Rename")
         // In a wide window the one before is there, with the keyboard, until this one comes.
         until("the keyboard is for the note") {
             editor.isFocused && editor.text!!.startsWith("# ${name.substringAfterLast('/')}")

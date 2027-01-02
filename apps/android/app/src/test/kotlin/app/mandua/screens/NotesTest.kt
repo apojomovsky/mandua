@@ -1,5 +1,7 @@
 package app.mandua.screens
 
+import android.content.Intent
+import android.content.pm.ShortcutManager
 import android.text.style.CharacterStyle
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Offset
@@ -14,15 +16,75 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.core.view.drawToBitmap
+import androidx.test.platform.app.InstrumentationRegistry
 import app.mandua.editor.NoteEditor
 import app.mandua.editor.TextLook
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
 class NotesTest : Screen() {
+    private val root
+        get() = File(rule.activity.filesDir, "notes")
+
+    @Test
+    fun `a new note is written at once and named later`() {
+        place("Notes")
+        tap("New Note")
+        until("the keyboard is for the note") { editor.isFocused }
+        assertFalse(there(field))
+        picture("blankPage")
+        type("Shopping\nbread")
+        text("Shopping")
+        says("Shopping\nbread")
+        picture("namedByItsText")
+        press("Back")
+        text("Shopping")
+        assertTrue(File(root, "Shopping.md").exists())
+        // One where nothing was written is not there.
+        tap("New Note")
+        until("the page is blank") { editor.text!!.isEmpty() }
+        press("Back")
+        see(tagged("notes"))
+        menuOf("Shopping", "Rename Note")
+        write(field, "work/Food")
+        tap("Rename")
+        menuOf("work", "New Note Here")
+        until("the page is blank") { editor.text!!.isEmpty() }
+        type("Plan")
+        press("More")
+        tap("Duplicate Note")
+        until("it has a name") { File(root, "work/Plan copy.md").exists() }
+        assertTrue(File(root, "work/Plan.md").exists())
+    }
+
+    @Test
+    fun `holding the icon offers a note and a task`() {
+        newNote("Before")
+        type("unsaved")
+        val offered =
+            rule.activity.getSystemService(ShortcutManager::class.java).dynamicShortcuts.sortedBy {
+                it.rank
+            }
+        assertEquals(listOf("New Note", "New Task"), offered.map { it.shortLabel })
+        fun choose(which: Int) = rule.runOnUiThread {
+            InstrumentationRegistry.getInstrumentation()
+                .callActivityOnNewIntent(rule.activity, Intent(offered[which].intent))
+        }
+        choose(0)
+        until("the page is blank") { editor.text!!.isEmpty() && editor.isFocused }
+        until("the other is saved") { "unsaved" in File(root, "Before.md").readText() }
+        type("After")
+        choose(1)
+        write(field, "Pay rent")
+        tap("Add")
+        until("there is a task") { File(root, "Tasks.md").exists() }
+        says("After")
+    }
+
     @Test
     fun `lists continue and boxes are ticked`() {
         newNote("Shopping")

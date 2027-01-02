@@ -194,11 +194,6 @@ msgstr "3. Su dirección"
 msgid "4. Your user and password there"
 msgstr "4. Tu usuario y tu contraseña en ella"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
-#: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
-msgid "A / makes folders, as in work/Plan"
-msgstr "Usa / para crear carpetas, por ejemplo trabajo/Plan"
-
 #: core/src/sketch.cc
 msgid "A computer and a phone that are not connected yet"
 msgstr "Una computadora y un teléfono que todavía no están conectados"
@@ -1155,7 +1150,6 @@ msgstr "Copiando la versión nueva"
 msgid "Could not create a temporary folder for the note"
 msgstr "No se pudo crear una carpeta temporal para la nota"
 
-#: apps/android/app/src/main/kotlin/app/mandua/ui/App.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/NotesScreen.kt
 #: apps/android/app/src/main/kotlin/app/mandua/ui/TasksScreen.kt
 msgid "Create"
@@ -2516,6 +2510,7 @@ msgstr "Nueva lista..."
 #: apps/desktop/board_panel.cc
 #: apps/desktop/main_frame.cc
 #: core/include/mandua/commands.h
+#: core/src/workspace.cc
 msgid "New Note"
 msgstr "Nueva nota"
 
@@ -3873,6 +3868,10 @@ msgstr "Empezar aquí"
 msgid "Start when I log in"
 msgstr "Abrir al iniciar sesión"
 
+#: apps/android/app/src/main/kotlin/app/mandua/ui/NoteScreen.kt
+msgid "Start writing. The first line names the note."
+msgstr "Empieza a escribir. La primera línea será el nombre de la nota."
+
 #: core/src/sync/server_setup.cc
 msgid "Starting it"
 msgstr "Arrancándola"
@@ -4414,6 +4413,10 @@ msgstr "En esa computadora no hay espacio para una copia de sus datos, así que 
 #: apps/desktop/markdown_view.cc
 msgid "There is no such note yet. Following the link creates it"
 msgstr "Esa nota todavía no existe. Al seguir el enlace se crea"
+
+#: apps/android/app/src/main/kotlin/app/mandua/Model.kt
+msgid "There is nothing in this note yet"
+msgstr "Todavía no hay nada en esta nota"
 
 #: apps/cli/main.cc
 #: apps/desktop/commands.cc

@@ -32,6 +32,165 @@ class ModelTest : RealCore() {
         assertEquals("# plan\ntwo", model.note.value!!.base)
     }
 
+    private fun files() =
+        root
+            .walk()
+            .filter { it.extension == "md" }
+            .map { it.relativeTo(root).path.removeSuffix(".md") }
+            .sorted()
+            .toList()
+
+    private val waiting
+        get() = File(root, ".mandua/new/new.md").takeIf(File::exists)?.readText()
+
+    @Test
+    fun `a new note is on disk at once and named by its first line`() = withModel { model ->
+        model.start().join()
+        model.begin().join()
+        assertFalse(model.note.value!!.named)
+        assertEquals("New Note", model.note.value!!.name)
+        model.edit("Shop")
+        until("it is on disk") { waiting == "Shop" }
+        until("nothing is left to save") { model.saved }
+        assertFalse(model.note.value!!.named)
+        assertTrue(model.tree.value.rows.isEmpty())
+        val loaded = model.note.value!!.loaded
+        model.edit("Shopping\nbr")
+        until("it is in the list") { model.tree.value.rows.isNotEmpty() }
+        assertEquals("Shopping", model.id)
+        assertEquals(listOf("Shopping"), files())
+        assertEquals("Shopping", model.tree.value.rows.single().path)
+        // The text stays where it is, with the cursor.
+        assertEquals(loaded, model.note.value!!.loaded)
+        // Only once.
+        model.edit("Food\nbread")
+        model.leave().join()
+        assertEquals(listOf("Shopping"), files())
+        assertEquals("Food\nbread", read("Shopping"))
+    }
+
+    @Test
+    fun `an empty new note leaves no file`() = withModel { model ->
+        model.begin().join()
+        model.leave().join()
+        assertNull(model.id)
+        model.begin("work").join()
+        model.edit("x")
+        until("it is on disk") { files().isNotEmpty() }
+        model.edit(" \n")
+        model.leave().join()
+        assertNull(model.id)
+        assertEquals(emptyList<String>(), files())
+    }
+
+    @Test
+    fun `leaving the app names a new note, which stays open`() = withModel { model ->
+        model.begin("work").join()
+        model.edit("Half a li")
+        // As when the app goes away.
+        model.save().join()
+        assertEquals("work/Half a li", model.id)
+        model.edit("Half a line\nmore")
+        model.save().join()
+        assertEquals(listOf("work/Half a li"), files())
+        assertEquals("Half a line\nmore", read("work/Half a li"))
+    }
+
+    @Test
+    fun `a new note that was already saved is named when left`() = withModel { model ->
+        model.begin().join()
+        model.edit("Of value")
+        until("it is on disk") { model.saved && waiting == "Of value" }
+        model.open("other").join()
+        assertEquals("Of value", read("Of value"))
+        assertNull(waiting)
+    }
+
+    @Test
+    fun `an app that ends while a new note is written loses nothing`() {
+        withModel { model ->
+            model.begin().join()
+            model.edit("Of great value")
+            until("it is on disk") { waiting != null }
+        }
+        // Nobody left the note: the process was gone.
+        withModel { model ->
+            // What is asked for first does not take its place.
+            model.begin().join()
+            model.start().join()
+            assertEquals("Of great value", read("Of great value"))
+            assertEquals("", model.text)
+            model.edit("Another")
+            model.leave().join()
+        }
+        assertEquals(listOf("Another", "Of great value"), files())
+    }
+
+    @Test
+    fun `what arrives does not touch a new note`() = withModel { model ->
+        model.begin().join()
+        model.edit("Garden")
+        until("it is on disk") { waiting != null && model.saved }
+        val before = model.note.value!!
+        write("Garden", "from another device")
+        model.resume().join()
+        assertEquals(before, model.note.value)
+        assertNull(model.message.value)
+        model.edit("Garden\nmine")
+        model.leave().join()
+        assertEquals("from another device", read("Garden"))
+        assertEquals("Garden\nmine", read("Garden 2"))
+    }
+
+    @Test
+    fun `whoever names a new note decides its name`() = withModel { model ->
+        model.begin("work").join()
+        model.edit("# Draft\ntext")
+        model.rename(model.id!!, folder = false, "work/Plan").join()
+        assertEquals("work/Plan", model.id)
+        assertEquals("# Plan\ntext", model.text)
+        assertEquals(listOf("work/Plan"), files())
+        model.begin().join()
+        model.rename(model.id!!, folder = false, "Early").join()
+        assertEquals("Early", model.id)
+        assertEquals("# Early\n\n", read("Early"))
+    }
+
+    @Test
+    fun `a new note that cannot be saved stays open`() = withModel { model ->
+        model.start().join()
+        // Its folder cannot be made.
+        File(root, "work").writeText("a file")
+        model.begin("work").join()
+        model.edit("Of value")
+        model.leave().join()
+        assertEquals("Of value", model.text)
+        assertTrue(model.message.value!!.warning)
+        assertEquals("Of value", File(root, ".mandua/new/work/new.md").readText())
+        File(root, "work").delete()
+        model.leave().join()
+        assertNull(model.id)
+        assertEquals("Of value", read("work/Of value"))
+    }
+
+    @Test
+    fun `a new note is named when something needs it in the list`() = withModel { model ->
+        model.start().join()
+        model.begin().join()
+        var given: String? = null
+        model.whenNamed { given = it }.join()
+        assertNull(given)
+        assertEquals("There is nothing in this note yet", model.message.value!!.text)
+        model.edit("[[Seeds]] to buy")
+        model.whenNamed { given = it }.join()
+        assertEquals("Seeds to buy", given)
+        model.begin().join()
+        model.edit("See [[Seeds]]")
+        model.follow(Link("Seeds", wiki = true)) { error("It is a note") }.join()
+        assertEquals("Seeds", model.id)
+        assertEquals("See [[Seeds]]", read("See Seeds"))
+    }
+
     @Test
     fun `what is due is ticked, opened and added`() = withModel { model ->
         val today = java.time.LocalDate.now().toString()

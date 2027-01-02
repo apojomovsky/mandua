@@ -127,8 +127,8 @@ class Actions(
     /** Set with [editing]; ends what is being typed, before leaving the text. */
     var finish: (() -> Unit)? = null
 
-    /** What a dialog asks to make, wherever one is. */
-    var making by mutableStateOf<Command?>(null)
+    /** Whether a dialog asks for a new task, wherever one is. */
+    var askTask by mutableStateOf(false)
 
     /** Set while the arrows are on a row of a list, which takes the commands about it. */
     var row: ((Command) -> Boolean)? = null
@@ -187,10 +187,25 @@ class Actions(
         showNote(model.open(id))
     }
 
+    /** Opens a blank page, to write at once. @param folder where the note goes. */
+    fun newNote(folder: String = "") {
+        finish?.invoke()
+        trail.clear()
+        scope.launch {
+            model.begin(folder).join()
+            // What could not be saved stays on the screen.
+            if (model.note.value?.named != false) return@launch
+            reading = false
+            places.go(Place.Note)
+        }
+    }
+
     fun follow(link: Link) {
-        val from = model.note.value?.id ?: return
         rest?.invoke()
         scope.launch {
+            // A new note gets its name first, to come back to it.
+            model.save().join()
+            val from = model.note.value?.id ?: return@launch
             model.follow(link, ::goAway).join()
             if (model.note.value?.id != from) trail += from
         }
@@ -367,16 +382,17 @@ class Actions(
             Command.LivePreview -> model.set { copy(livePreview = !livePreview) }
             Command.FormatBar -> model.set { copy(formatBar = !formatBar) }
             Command.Theme -> model.set { copy(theme = if (light) "dark" else "light") }
-            Command.Reveal -> {
-                val id = model.note.value?.id ?: return
-                revealed = id
-                model.reveal(id)
-                if (!besideList) leaveNote(toList = true)
-            }
+            Command.Reveal ->
+                model.whenNamed {
+                    revealed = it
+                    model.reveal(it)
+                    if (!besideList) leaveNote(toList = true)
+                }
             Command.CollapseAll -> model.foldAll()
             Command.TrashView -> places.go(Place.Trash)
             Command.InsertFile -> outside.chooseFile()
-            Command.ExportPdf -> model.exportPdf(outside.exports) { exported = it }
+            Command.ExportPdf ->
+                model.whenNamed { model.exportPdf(outside.exports) { exported = it } }
             Command.SaveCopy -> model.saveCopy(outside.exports) { copied = it }
             Command.BringBackCopy -> outside.chooseCopy()
             Command.Preview -> {
@@ -384,8 +400,8 @@ class Actions(
                 rest?.invoke()
                 reading = !reading
             }
-            Command.NewNote,
-            Command.NewTask -> making = command
+            Command.NewNote -> newNote()
+            Command.NewTask -> askTask = true
             Command.ToggleSidebar ->
                 if (places.here == Place.Note) toggleList?.invoke() ?: leaveNote(toList = true)
             // These need a dialog, which the list of notes and the note have.
