@@ -871,6 +871,14 @@ class Notebook(val root: File, onEvent: (Event) -> Unit) : Closeable {
             put("at", at)
         }
 
+    /** @return titles of the commands of the formats that are on. */
+    fun formatsAt(text: String, begin: Int, end: Int): List<String> =
+        call("formatsAt") {
+            put("text", text)
+            put("begin", begin)
+            put("end", end)
+        }
+
     fun linkAt(text: String, at: Int): Link? =
         callOrNull("linkAt") {
             put("text", text)

@@ -31,57 +31,43 @@ wxString NameOf(Format style) {
   return "";
 }
 
-Icon IconOf(Format format) {
-  switch (format) {
-    case Format::kBold:
-      return Icon::kBold;
-    case Format::kItalic:
-      return Icon::kItalic;
-    case Format::kNumbers:
-      return Icon::kNumbers;
-    case Format::kTasks:
-      return Icon::kTasks;
-    case Format::kQuote:
-      return Icon::kQuote;
-    case Format::kCode:
-      return Icon::kCode;
-    case Format::kLink:
-      return Icon::kLink;
-    default:
-      return Icon::kBullets;
-  }
-}
-
 }  // namespace
 
 const std::vector<FormatBar::Button>& FormatBar::Buttons() {
   static const std::vector<Button> buttons = {
       {Format::kText, Mark("Text style")},
       {Format::kText, nullptr},
-      {Format::kBold, Mark("Bold")},
-      {Format::kItalic, Mark("Italic")},
+      {Format::kBold, Mark("Bold"), CommandId::kBold, Icon::kBold},
+      {Format::kItalic, Mark("Italic"), CommandId::kItalic, Icon::kItalic},
       {Format::kText, nullptr},
-      {Format::kBullets, Mark("Bulleted list")},
-      {Format::kNumbers, Mark("Numbered list")},
-      {Format::kTasks, Mark("Checklist")},
-      {Format::kTasks, Mark("Set date"), &FormatBar::set_date_},
+      {Format::kBullets, Mark("Bulleted list"), CommandId::kBullets,
+       Icon::kBullets},
+      {Format::kNumbers, Mark("Numbered list"), CommandId::kNumbers,
+       Icon::kNumbers},
+      {Format::kTasks, Mark("Checklist"), CommandId::kTasks, Icon::kTasks},
+      {Format::kText, Mark("Set date"), CommandId::kSetDate, Icon::kCalendar,
+       &FormatBar::set_date_},
       {Format::kText, nullptr},
-      {Format::kQuote, Mark("Quote")},
-      {Format::kCode, Mark("Code")},
-      {Format::kLink, Mark("Link")},
-      {Format::kText, Mark("Table"), &FormatBar::table_},
+      {Format::kQuote, Mark("Quote"), CommandId::kQuote, Icon::kQuote},
+      {Format::kCode, Mark("Code"), CommandId::kCode, Icon::kCode},
+      {Format::kLink, Mark("Link"), CommandId::kLink, Icon::kLink},
+      {Format::kText, Mark("Table"), CommandId::kTable, Icon::kTable,
+       &FormatBar::table_},
+      {Format::kText, Mark("Insert File"), CommandId::kInsertFile,
+       Icon::kAttach, &FormatBar::file_},
   };
   return buttons;
 }
 
 FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply,
                      std::function<void()> set_date,
-                     std::function<void()> table)
+                     std::function<void()> table, std::function<void()> file)
     : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                wxBORDER_NONE),
       apply_(std::move(apply)),
       set_date_(std::move(set_date)),
-      table_(std::move(table)) {
+      table_(std::move(table)),
+      file_(std::move(file)) {
   // GTK would stop at it.
   SetCanFocus(false);
   SetBackgroundStyle(wxBG_STYLE_PAINT);
@@ -94,7 +80,7 @@ FormatBar::FormatBar(wxWindow* parent, std::function<void(Format)> apply,
     if (index == hovered_) return;
     hovered_ = index;
     if (index >= 0) {
-      SetToolTip(Tr(Buttons()[static_cast<std::size_t>(index)].tip));
+      SetToolTip(TipOf(Buttons()[static_cast<std::size_t>(index)]));
     } else {
       UnsetToolTip();
     }
@@ -126,6 +112,28 @@ void FormatBar::SetTextStyle(Format style) {
   if (style == style_) return;
   style_ = style;
   Refresh();
+}
+
+void FormatBar::SetFormats(std::vector<Format> formats) {
+  if (formats == formats_) return;
+  formats_ = std::move(formats);
+  Refresh();
+}
+
+wxString FormatBar::TipOf(const Button& button) {
+  wxString tip = Tr(button.tip);
+  // Each style has a key of its own.
+  const wxString keys = &button == &Buttons().front()
+                            ? wxString()
+                            : wxString(CommandKeys(button.command));
+  if (!keys.empty()) tip += " (" + keys + ")";
+  return tip;
+}
+
+bool FormatBar::On(const Button& button) const {
+  return button.ask == nullptr && button.format != Format::kText &&
+         std::find(formats_.begin(), formats_.end(), button.format) !=
+             formats_.end();
 }
 
 void FormatBar::SetIndent(int margin) {
@@ -212,18 +220,16 @@ void FormatBar::Paint() {
       continue;
     }
     const bool hovered = static_cast<int>(i) == hovered_;
-    if (hovered) {
-      smooth.SetBrush(wxBrush(colours.raised));
+    const bool on = On(Buttons()[i]);
+    if (hovered || on) {
+      smooth.SetBrush(wxBrush(on ? colours.row : colours.raised));
       smooth.DrawRoundedRectangle(area, Px(this, 6));
     }
-    const wxColour& colour = hovered ? colours.bright : colours.muted;
+    const wxColour& colour = on        ? colours.accent
+                             : hovered ? colours.bright
+                                       : colours.muted;
     if (i > 0) {
-      const Button& button = Buttons()[i];
-      DrawIcon(smooth, this,
-               button.ask == &FormatBar::set_date_ ? Icon::kCalendar
-               : button.ask != nullptr             ? Icon::kTable
-                                                   : IconOf(button.format),
-               area, colour);
+      DrawIcon(smooth, this, Buttons()[i].icon, area, colour);
       continue;
     }
     smooth.SetFont(GetFont());

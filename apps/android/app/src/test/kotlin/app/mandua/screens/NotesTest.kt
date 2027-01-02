@@ -108,6 +108,9 @@ class NotesTest : Screen() {
         press("Bold")
         type("strong")
         says("**strong**")
+        until("bold is marked") { there(named("Bold") and chosen) }
+        assertFalse(there(named("Italic") and chosen))
+        picture("formats")
         press("Undo")
         until("it is undone") { "**strong**" !in editor.text!! }
         press("More")

@@ -314,6 +314,9 @@ TEST_CASE("notebook: formats and lists work in units") {
   CHECK(edit["text"] == "\n- [ ] ");
   CHECK(phone("newLine", {{"text", "plain"}, {"cursor", 5}}).is_null());
   CHECK(phone("styleAt", {{"text", "## \xc3\xb1"}, {"at", 4}}) == "Subtitle");
+  CHECK(phone("formatsAt",
+              {{"text", "\xc3\xb1\n- **b**"}, {"begin", 6}, {"end", 6}}) ==
+        Json({"Bulleted List", "Bold"}));
   CHECK_THROWS(phone(
       "format", {{"format", "Blink"}, {"text", ""}, {"begin", 0}, {"end", 0}}));
 }

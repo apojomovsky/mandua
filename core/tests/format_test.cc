@@ -9,6 +9,7 @@ namespace {
 using mandua::markdown::ApplyFormat;
 using mandua::markdown::ContinueLine;
 using mandua::markdown::Format;
+using mandua::markdown::FormatsAt;
 using mandua::markdown::TextEdit;
 using mandua::markdown::TextStyleAt;
 
@@ -204,12 +205,41 @@ TEST_CASE("The text style of a line is known") {
   CHECK(TextStyleAt("", 0) == Format::kText);
 }
 
+TEST_CASE("The formats that are on are known") {
+  const auto on = [](const std::string& marked) {
+    const Marked at = Read(marked);
+    return FormatsAt(at.text, mandua::markdown::ViewLive(at.text), at.begin,
+                     at.end);
+  };
+  using Formats = std::vector<Format>;
+  CHECK(on("|").empty());
+  CHECK(on("pl|ain").empty());
+  CHECK(on("- it|em") == Formats{Format::kBullets});
+  CHECK(on("- [ ] **bo|ld**") == Formats{Format::kTasks, Format::kBold});
+  CHECK(on("> 1. *it|alic*") ==
+        Formats{Format::kNumbers, Format::kQuote, Format::kItalic});
+  CHECK(on("**two |words**") == Formats{Format::kBold});
+  CHECK(on("**two | words**") == Formats{Format::kBold});
+  CHECK(on("**|**") == Formats{Format::kBold});
+  CHECK(on("`co|de`") == Formats{Format::kCode});
+  CHECK(on("[si|te](https://a.org)") == Formats{Format::kLink});
+  CHECK(on("**bold** pl|ain").empty());
+  CHECK(on("**bold**|").empty());
+  // All of what is selected has to have it, as then it would be removed.
+  CHECK(on("{**bold**}") == Formats{Format::kBold});
+  CHECK(on("{**bold** plain}").empty());
+  CHECK(on("{- a\n\n- b}") == Formats{Format::kBullets});
+  CHECK(on("{- a\nb}").empty());
+}
+
 TEST_CASE("Formatting any selection of any text is safe") {
   const std::string text =
       "# a\r\n> - [x] **b** `c`\n1. *d* [e](f)\n\n```\ng\n```\n***\n- ";
+  const auto view = mandua::markdown::ViewLive(text);
   for (std::size_t begin = 0; begin <= text.size(); ++begin) {
     CHECK_NOTHROW(ContinueLine(text, begin));
     for (std::size_t end = begin; end <= text.size(); ++end) {
+      CHECK_NOTHROW(FormatsAt(text, view, begin, end));
       for (int format = 0; format <= static_cast<int>(Format::kLink);
            ++format) {
         const auto edit =

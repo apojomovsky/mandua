@@ -30,6 +30,7 @@ enum class Icon {
   kCalendar,
   /** @brief Rows and columns. */
   kTable,
+  kAttach,
   /** @brief What is due today. */
   kCalendarCheck,
   /** @brief A list. */

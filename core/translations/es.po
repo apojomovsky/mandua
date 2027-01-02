@@ -1797,6 +1797,7 @@ msgid "Indent"
 msgstr "Aumentar sangría"
 
 #: apps/desktop/attach.cc
+#: apps/desktop/format_bar.cc
 msgid "Insert File"
 msgstr "Insertar archivo"
 
@@ -5503,7 +5504,7 @@ msgstr "antes, a las {0}"
 msgid "blue"
 msgstr "azul"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "bold"
 msgstr "negrita"
 
@@ -5515,11 +5516,11 @@ msgstr "no se pudo leer el Markdown"
 msgid "check that its computer is on and in reach. If it has a new address: mandua connect{0}"
 msgstr "revisa que su computadora esté encendida y conectada a la red. Si cambió de dirección: mandua connect{0}"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "checklist"
 msgstr "tareas"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "code"
 msgstr "código"
 
@@ -5596,7 +5597,7 @@ msgstr "horas"
 msgid "i edit  Esc back"
 msgstr "i editar  Esc volver"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "italic"
 msgstr "cursiva"
 
@@ -5620,11 +5621,11 @@ msgstr "l enlaces  Ctrl+P abrir  > comandos  q salir"
 msgid "light"
 msgstr "claro"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "link"
 msgstr "enlace"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "list"
 msgstr "lista"
 
@@ -5657,7 +5658,7 @@ msgstr "ninguno: estas notas están solo en esta computadora"
 msgid "not synchronized"
 msgstr "sin sincronizar"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "numbers"
 msgstr "números"
 
@@ -5693,7 +5694,7 @@ msgstr "p texto  RePág/AvPág mover  z diagramas"
 msgid "p source  z diagrams"
 msgstr "p texto  z diagramas"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "quote"
 msgstr "cita"
 
@@ -5737,7 +5738,7 @@ msgstr "s sincronizar"
 msgid "sealed"
 msgstr "sellado"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "section"
 msgstr "sección"
 
@@ -5745,7 +5746,7 @@ msgstr "sección"
 msgid "sent"
 msgstr "enviado"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "subtitle"
 msgstr "subtítulo"
 
@@ -5753,11 +5754,11 @@ msgstr "subtítulo"
 msgid "system"
 msgstr "sistema"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "table"
 msgstr "tabla"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "text"
 msgstr "texto"
 
@@ -5794,13 +5795,17 @@ msgstr "no existe la opción {0}"
 msgid "this needs the whole program, as it is installed"
 msgstr "para esto hace falta el programa completo, tal como se instala"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "tick"
 msgstr "marcar"
 
-#: apps/terminal/tui.cc
+#: core/include/mandua/commands.h
 msgid "title"
 msgstr "título"
+
+#: apps/desktop/commands.cc
+msgid "titles"
+msgstr "títulos"
 
 #: core/include/mandua/pdf.h
 msgid "to print, or for a computer"

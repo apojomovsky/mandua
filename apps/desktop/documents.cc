@@ -85,6 +85,9 @@ Document::Document(wxWindow* parent, EditSession session,
             if (edit_table_) {
               edit_table_(static_cast<std::size_t>(editor_->GetCurrentPos()));
             }
+          },
+          [this] {
+            if (insert_) insert_();
           })),
       editor_view_(new SmoothView(this)),
       editor_(new Editor(editor_view_, settings)) {
@@ -146,7 +149,9 @@ void Document::PlaceFormats() {
 
 void Document::UpdateFormats(bool current) {
   formats_->SetActive(current);
-  if (current) formats_->SetTextStyle(editor_->TextStyle());
+  if (!current) return;
+  formats_->SetTextStyle(editor_->TextStyle());
+  formats_->SetFormats(editor_->Formats());
 }
 
 void Document::Load() {
@@ -594,6 +599,13 @@ void Documents::Watch(Document& document) {
       if (!Contains(page) || !handlers_.table) return;
       ShowTab(*page);
       handlers_.table(*page, at);
+    });
+  });
+  page->OnInsertFile([this, page] {
+    CallAfter([this, page] {
+      if (!Contains(page) || !handlers_.insert) return;
+      ShowTab(*page);
+      handlers_.insert();
     });
   });
   editor.OnModeChange([this, page] {

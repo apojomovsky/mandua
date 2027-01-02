@@ -427,9 +427,11 @@ class Notebook::Impl {
   // About a text alone. They do not wait for others, as they answer to keys.
   static const std::map<std::string_view, Json (*)(const Json&)>& OfText() {
     static const std::map<std::string_view, Json (*)(const Json&)> actions = {
-        {"format", &Format},   {"newLine", &NewLine}, {"eraseMark", &EraseMark},
-        {"styleAt", &StyleAt}, {"linkAt", &LinkAt},   {"parse", &Parse},
-        {"taskAt", &TaskAt},   {"setDate", &SetDate}, {"typedDate", &TypedDate},
+        {"format", &Format},       {"newLine", &NewLine},
+        {"eraseMark", &EraseMark}, {"styleAt", &StyleAt},
+        {"formatsAt", &FormatsAt}, {"linkAt", &LinkAt},
+        {"parse", &Parse},         {"taskAt", &TaskAt},
+        {"setDate", &SetDate},     {"typedDate", &TypedDate},
         {"tickAt", &TickAt},
     };
     return actions;
@@ -968,6 +970,29 @@ class Notebook::Impl {
     return Told(
         markdown::EraseMark(text, units.ToByte(Number(input, "cursor"))), text,
         units);
+  }
+
+  // The titles of the commands that are on.
+  static Json FormatsAt(const Json& input) {
+    static const std::map<markdown::Format, CommandId> commands = {
+        {markdown::Format::kBullets, CommandId::kBullets},
+        {markdown::Format::kNumbers, CommandId::kNumbers},
+        {markdown::Format::kTasks, CommandId::kTasks},
+        {markdown::Format::kQuote, CommandId::kQuote},
+        {markdown::Format::kBold, CommandId::kBold},
+        {markdown::Format::kItalic, CommandId::kItalic},
+        {markdown::Format::kCode, CommandId::kCode},
+        {markdown::Format::kLink, CommandId::kLink}};
+    const auto text = Text(input, "text");
+    const Units units(text);
+    auto titles = Json::array();
+    for (const auto format :
+         markdown::FormatsAt(text, markdown::ViewLive(text),
+                             units.ToByte(Number(input, "begin")),
+                             units.ToByte(Number(input, "end")))) {
+      titles.push_back(CommandTitle(commands.at(format)));
+    }
+    return titles;
   }
 
   static Json StyleAt(const Json& input) {

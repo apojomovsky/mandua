@@ -173,6 +173,7 @@ class NotebookTest : RealCore() {
             assertEquals(4, it.eraseMark("- a\n- b", 6)!!.begin)
             assertNull(it.eraseMark("- a\n- b", 7))
             assertEquals("Title", it.styleAt("# a", 2))
+            assertEquals(listOf("Bulleted List", "Bold"), it.formatsAt("- **a**", 5, 5))
             assertEquals("b", it.linkAt("[[b]]", 3)!!.target)
             assertNull(it.linkAt("b", 1))
         }

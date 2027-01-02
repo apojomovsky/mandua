@@ -463,6 +463,43 @@ inline constexpr CommandKey kCommandKeys[] = {
   return "";
 }
 
+/** @brief The word for a command among those that `Ctrl+T` offers. */
+struct FormatWord {
+  /** @brief The command. */
+  CommandId id;
+  /** @brief The word, to be translated. */
+  const char* word;
+};
+
+/** @brief What `Ctrl+T` offers, in short, as all of it goes in a row. */
+inline constexpr FormatWord kFormatWords[] = {
+    {CommandId::kText, Mark("text")},
+    {CommandId::kTitle, Mark("title")},
+    {CommandId::kSubtitle, Mark("subtitle")},
+    {CommandId::kSection, Mark("section")},
+    {CommandId::kBold, Mark("bold")},
+    {CommandId::kItalic, Mark("italic")},
+    {CommandId::kBullets, Mark("list")},
+    {CommandId::kNumbers, Mark("numbers")},
+    {CommandId::kTasks, Mark("checklist")},
+    {CommandId::kQuote, Mark("quote")},
+    {CommandId::kCode, Mark("code")},
+    {CommandId::kLink, Mark("link")},
+    {CommandId::kToggleTask, Mark("tick")},
+    {CommandId::kTable, Mark("table")},
+};
+
+/** @brief Gets the word for a command that `Ctrl+T` offers.
+ * @param id Command.
+ * @return The word, to be translated, or empty if it is not offered.
+ */
+[[nodiscard]] constexpr const char* WordOf(CommandId id) {
+  for (const auto& [command, word] : kFormatWords) {
+    if (command == id) return word;
+  }
+  return "";
+}
+
 /** @brief Checks at compile time that an app has the commands it should.
  * @param has Tells how many times the app has a command.
  * @param app The app.

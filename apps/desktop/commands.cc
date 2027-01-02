@@ -254,8 +254,14 @@ wxString MainFrame::FormatKeys() {
     const wxString shown(CommandKeys(command.id));
     wxString key;
     if (!shown.StartsWith(kFormatChord, &key)) continue;
-    if (!keys.empty()) keys += "   ";
-    keys += key + " " + Title(command);
+    // Together, as all of it has to fit in a small window.
+    if (command.id == CommandId::kTitle || command.id == CommandId::kSubtitle ||
+        command.id == CommandId::kSection) {
+      continue;
+    }
+    if (!keys.empty()) keys += "  ";
+    keys += command.id == CommandId::kText ? "0-3 " + Tr("titles")
+                                           : key + " " + Tr(WordOf(command.id));
   }
   return keys;
 }

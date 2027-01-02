@@ -166,16 +166,19 @@ Bar::Room Bar::Arrange() const {
                     {text, right_, state},
                     {text, least, state},
                     {text, least},
-                    {"", least}};
+                    {"", least},
+                    {"", ""}};
   const int wanted = GetTextExtent(left_).GetWidth() + LinkWidth();
   const int needed = whole_ ? wanted : std::min(wanted, Px(this, 120));
   for (Room& room : choices) {
+    // Only what has to be read whole takes all of it.
+    if (&room == &choices[5] && !whole_) break;
     room.left = GetClientSize().GetWidth() - (item_ ? 3 : 2) * padding -
                 RightWidth(room) - ItemWidth(room.item);
     if (room.left >= needed) return room;
   }
   // The state matters more than the name of the note, which is in its tab.
-  return whole_ ? choices[4] : choices[3];
+  return whole_ ? choices[5] : choices[3];
 }
 
 int Bar::ItemLeft(const Room& room) const {

@@ -198,11 +198,28 @@ std::string Symbols(Format format, std::string_view text) {
   return text.find('`') == std::string_view::npos ? "`" : "``";
 }
 
+// What an inline format would be applied to: the word at the cursor, empty if
+// there is none, or the selection in each line.
+std::vector<Range> Parts(Format format, std::string_view source,
+                         std::size_t begin, std::size_t end) {
+  if (begin == end) return {WordAt(source, begin)};
+  std::vector<Range> parts;
+  for (const Range line : Lines(source, begin, end)) {
+    const auto text = line.begin + ReadMarks(Part(source, line)).text;
+    const Range part =
+        Trim(format, source,
+             {std::max(begin, text),
+              std::max(std::max(begin, text), std::min(end, line.end))});
+    if (part.begin < part.end) parts.push_back(part);
+  }
+  return parts;
+}
+
 std::optional<TextEdit> Emphasize(Format format, std::string_view source,
                                   std::size_t begin, std::size_t end) {
-  std::vector<Range> parts;
+  const std::vector<Range> parts = Parts(format, source, begin, end);
   if (begin == end) {
-    const Range word = WordAt(source, begin);
+    const Range word = parts.front();
     if (word.begin == word.end) {
       const auto symbols = Around(format, source, word);
       const auto wrap = Symbols(format, "");
@@ -211,16 +228,6 @@ std::optional<TextEdit> Emphasize(Format format, std::string_view source,
       edit.selection_begin = edit.selection_end =
           symbols > 0 ? edit.begin : begin + wrap.size();
       return edit;
-    }
-    parts.push_back(word);
-  } else {
-    for (const Range line : Lines(source, begin, end)) {
-      const auto text = line.begin + ReadMarks(Part(source, line)).text;
-      const Range part =
-          Trim(format, source,
-               {std::max(begin, text),
-                std::max(std::max(begin, text), std::min(end, line.end))});
-      if (part.begin < part.end) parts.push_back(part);
     }
   }
   if (parts.empty()) return std::nullopt;
@@ -440,6 +447,41 @@ Format TextStyleAt(std::string_view source, std::size_t position) {
   if (marks.mark != Mark::kHeading) return Format::kText;
   if (marks.value == 1) return Format::kTitle;
   return marks.value == 2 ? Format::kSubtitle : Format::kSection;
+}
+
+std::vector<Format> FormatsAt(std::string_view source, const LiveView& view,
+                              std::size_t begin, std::size_t end) {
+  std::vector<Format> on;
+  const auto lines = Lines(source, begin, end);
+  for (const Format format :
+       {Format::kBullets, Format::kNumbers, Format::kTasks, Format::kQuote}) {
+    bool some = false;
+    bool all = true;
+    for (const Range line : lines) {
+      if (AllBlank(Part(source, line))) continue;
+      some = true;
+      all = all && Has(ReadMarks(Part(source, line)), format);
+    }
+    if (some && all) on.push_back(format);
+  }
+  for (const Format format :
+       {Format::kBold, Format::kItalic, Format::kCode, Format::kLink}) {
+    const auto parts = Parts(format, source, begin, end);
+    const bool styled =
+        !parts.empty() &&
+        std::all_of(parts.begin(), parts.end(), [&](Range part) {
+          if (part.begin < part.end) return Extend(format, source, view, part);
+          if (format != Format::kLink && Around(format, source, part) > 0) {
+            return true;
+          }
+          // Between words.
+          return part.begin > 0 && part.begin < source.size() &&
+                 Styled(format, view.bytes[part.begin - 1]) &&
+                 Styled(format, view.bytes[part.begin]);
+        });
+    if (styled) on.push_back(format);
+  }
+  return on;
 }
 
 }  // namespace mandua::markdown

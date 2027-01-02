@@ -143,6 +143,11 @@ class Document : public wxPanel {
     edit_table_ = std::move(edit);
   }
 
+  /** @brief Sets what asks for a file to insert.
+   * @param ask Called by a button.
+   */
+  void OnInsertFile(std::function<void()> ask) { insert_ = std::move(ask); }
+
   /** @brief Gets the note's identifier.
    * @return Identifier.
    */
@@ -196,6 +201,7 @@ class Document : public wxPanel {
   std::function<void(const std::string&)> follow_;
   std::function<void()> menu_;
   std::function<void()> set_date_;
+  std::function<void()> insert_;
   std::function<void(std::size_t)> edit_table_;
   std::function<void(bool keep)> choose_;
   View view_ = View::kSource;
@@ -252,6 +258,8 @@ class Documents : public wxPanel {
     std::function<void()> set_date;
     /** @brief The form of a table was asked for, at a place of a note. */
     std::function<void(Document&, std::size_t at)> table;
+    /** @brief A file to insert in the current note was asked for. */
+    std::function<void()> insert;
   };
 
   /** @brief Creates an area with no tabs.
