@@ -464,6 +464,8 @@ void SetupPanel::SubmitServer() {
     case ServerStep::kRecovery:
       return saved_ ? server_->ConfirmSaved() : Leave();
     case ServerStep::kPlace:
+      // It may fail before this is drawn again, and then begins at the top too.
+      server_step_ = ServerStep::kWorking;
       return server_->Install({server_host_, server_user_, server_password_});
     case ServerStep::kWorking:
     case ServerStep::kDone:
